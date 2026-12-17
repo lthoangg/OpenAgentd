@@ -62,6 +62,7 @@ mod session_pin;
 mod session_turn;
 mod session_workspace_isolation;
 mod side_question;
+mod skill_disable;
 mod skills_note;
 mod snapshot_maintenance;
 mod snapshot_size_cap;

@@ -10,8 +10,8 @@ use crate::tools::invalid_args;
 use appv3_core::settings::settings;
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
 use async_trait::async_trait;
-use frontmatter::try_parse_frontmatter_at;
-use serde_json::{json, Map, Value};
+use frontmatter::{try_parse_frontmatter, try_parse_frontmatter_at};
+use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -258,6 +258,10 @@ pub struct SkillInfo {
     /// skill is left out of the model's list, and the user runs it as a slash
     /// command.
     pub model_invocable: bool,
+    /// True when this app leaves the skill out ([`appv3_core::skill_state`]):
+    /// the state lives beside the skill, so `SKILL.md` and every other tool
+    /// reading the folder are exactly as they were.
+    pub disabled: bool,
     /// False when the frontmatter sets `user-invocable: false`: only the
     /// model loads it, and `/name` does not run it.
     pub user_invocable: bool,
@@ -267,12 +271,6 @@ pub struct SkillInfo {
     pub actions: Vec<actions::SkillAction>,
     /// The form `/name` opens ([`form`]), when it declares a valid one.
     pub form: Option<form::SkillForm>,
-}
-
-impl SkillInfo {
-    pub fn to_json(&self) -> Value {
-        json!({"name": self.name, "description": self.description, "file": self.file, "dir": self.dir.display().to_string()})
-    }
 }
 
 fn meta_str(meta: &Map<String, Value>, key: &str) -> Option<String> {
@@ -288,6 +286,15 @@ fn disables_model_invocation(meta: &Map<String, Value>) -> bool {
         Some(Value::Bool(b)) => *b,
         Some(Value::String(s)) => s.eq_ignore_ascii_case("true"),
         _ => false,
+    }
+}
+
+/// Whether a `SKILL.md`'s text offers the skill to the model, read the way
+/// discovery reads it.
+pub fn model_invocable_in(text: &str) -> bool {
+    match try_parse_frontmatter(text) {
+        Ok((meta, _)) => !disables_model_invocation(&meta),
+        Err(_) => true,
     }
 }
 
@@ -350,11 +357,13 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
         if !seen.insert(name.clone()) {
             continue;
         }
+        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
         skills.push(SkillInfo {
             name,
             description,
             file: path.strip_prefix(&c.root).unwrap_or(path).display().to_string(),
-            dir: path.parent().map(Path::to_path_buf).unwrap_or_default(),
+            disabled: appv3_core::skill_state::is_disabled(&dir),
+            dir,
             plugin: c.plugin.as_ref().map(|p| p.plugin.clone()),
             model_invocable,
             user_invocable,
@@ -393,7 +402,7 @@ pub fn model_skills(workspace: Option<&Path>) -> BTreeMap<String, String> {
 }
 
 fn listed(skills: Vec<SkillInfo>) -> BTreeMap<String, String> {
-    skills.into_iter().filter(|s| s.model_invocable && !s.description.trim().is_empty()).map(|s| (s.name, s.description)).collect()
+    skills.into_iter().filter(|s| s.model_invocable && !s.disabled && !s.description.trim().is_empty()).map(|s| (s.name, s.description)).collect()
 }
 
 /// A skill found by name.
@@ -401,6 +410,10 @@ struct Found {
     name: String,
     /// The skill's body, prefixed with its directory.
     text: String,
+    /// Left out of this app's list by `skills.json`.
+    disabled: bool,
+    /// False when the file sets `disable-model-invocation: true`.
+    model_invocable: bool,
 }
 
 /// The skill called `skill_name` (by frontmatter name or folder name; a
@@ -447,7 +460,9 @@ async fn load_candidate_with_meta(
     tracing::info!("skill_loaded name={} file={}", name, path.strip_prefix(&c.root).unwrap_or(path).display());
     let rendered = c.render(&body, workspace);
     let dir_value = render_tokens("{SKILL_DIR}", path.parent(), workspace);
-    let found = Found { name, text: format!("Skill directory: {dir_value}\n\n{rendered}") };
+    let disabled = appv3_core::skill_state::is_disabled(path.parent().unwrap_or(path.as_path()));
+    let model_invocable = !disables_model_invocation(&meta);
+    let found = Found { name, text: format!("Skill directory: {dir_value}\n\n{rendered}"), disabled, model_invocable };
     Ok(Some((meta, found)))
 }
 
@@ -476,7 +491,20 @@ impl Tool for SkillTool {
         let workspace = ctx_workspace(ctx);
         let roots: Vec<PathBuf> = skill_roots(Some(&workspace)).into_iter().filter(|r| r.is_dir()).collect();
         let plugins = plugin_skills();
-        if let Some(Found { text, .. }) = find_skill(&roots, &plugins, &skill_name, Some(&workspace)).await? {
+        // A skill left out of the model's list is refused even when asked by
+        // name: the list is what the model was told it may load. `/name` reads
+        // the same file through `find_skill`, so the user's own path stays open.
+        if let Some(Found { name, text, disabled, model_invocable }) = find_skill(&roots, &plugins, &skill_name, Some(&workspace)).await? {
+            if disabled {
+                return Err(appv3_tools::ToolError::Execution(format!(
+                    "Skill '{name}' is disabled for this app: it is left out of your skill list, so do not load it. The user can still run it by typing /{name}."
+                )));
+            }
+            if !model_invocable {
+                return Err(appv3_tools::ToolError::Execution(format!(
+                    "Skill '{name}' sets disable-model-invocation in its SKILL.md, so it is left out of your skill list; do not load it. The user can still run it by typing /{name}."
+                )));
+            }
             return Ok(ToolOutput::text(text));
         }
         // Gone from disk: a skill removed since it was listed (or loaded)

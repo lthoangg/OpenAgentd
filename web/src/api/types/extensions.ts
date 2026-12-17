@@ -11,6 +11,12 @@ export interface SkillSummary {
   built_in: boolean
   editable: boolean
   source: string
+  /** Off for OpenAgentd alone: out of the model's list, `/name` still runs it. */
+  disabled: boolean
+  /** False when the file sets `disable-model-invocation: true`: other tools hide it too. */
+  model_invocable: boolean
+  /** The plugin that provides it; the switch is the plugin's then. */
+  plugin: string | null
 }
 
 export interface SkillDetail {
@@ -24,6 +30,17 @@ export interface SkillDetail {
   built_in: boolean
   editable: boolean
   source: string
+  /** Off for OpenAgentd alone: out of the model's list, `/name` still runs it. */
+  disabled: boolean
+  /** False when the file sets `disable-model-invocation: true`: other tools hide it too. */
+  model_invocable: boolean
+  /** The plugin that provides it; the switch is the plugin's then. */
+  plugin: string | null
+}
+
+export interface SkillDisabledResponse {
+  name: string
+  disabled: boolean
 }
 
 export interface SkillDeleteResponse {

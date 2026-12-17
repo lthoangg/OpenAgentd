@@ -6,6 +6,7 @@ import {
   createSkill,
   updateSkill,
   deleteSkill,
+  setSkillDisabled,
 } from '@/api/client'
 import { queryKeys } from './keys'
 
@@ -59,5 +60,18 @@ export function useDeleteSkillMutation() {
   return useMutation({
     mutationFn: (name: string) => deleteSkill(name),
     onSuccess: () => invalidateAll(client),
+  })
+}
+
+export function useSetSkillDisabledMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ name, disabled }: { name: string; disabled: boolean }) =>
+      setSkillDisabled(name, disabled),
+    // The switch changes nothing in the file, so the editor can keep its draft.
+    onSuccess: (_data, { name }) => {
+      invalidateAll(client)
+      client.invalidateQueries({ queryKey: queryKeys.skillFiles.detail(name) })
+    },
   })
 }

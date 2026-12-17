@@ -11,6 +11,7 @@ import type {
   SkillListResponse,
   SkillDetail,
   SkillDeleteResponse,
+  SkillDisabledResponse,
   CommandListResponse,
   CommandRenderResponse,
   SnippetListResponse,
@@ -67,6 +68,17 @@ export async function updateSkill(name: string, content: string): Promise<SkillD
 export async function deleteSkill(name: string): Promise<SkillDeleteResponse> {
   const res = await fetch(`${apiBaseUrl()}/skills/${encodeURIComponent(name)}`, { method: 'DELETE' })
   if (!res.ok) await parseDetailOrThrow(res, `DELETE /skills/${name}`)
+  return res.json()
+}
+
+/** Leaves the skill out of this app's list, or puts it back; its folder is not touched. */
+export async function setSkillDisabled(name: string, disabled: boolean): Promise<SkillDisabledResponse> {
+  const res = await fetch(`${apiBaseUrl()}/skills/${encodeURIComponent(name)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ disabled }),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, `PATCH /skills/${name}`)
   return res.json()
 }
 

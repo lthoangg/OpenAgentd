@@ -11,16 +11,17 @@ const CONTENT = '---\nname: deploy\ndescription: Ship it safely: checks, push\n-
 mock.module('@/queries', () => ({
   useSkillFilesQuery: () => ({
     data: { skills: [
-      { name: 'deploy', description: 'Ship it safely: checks, push', valid: true, error: null, warning: WARNING, built_in: false, editable: true, source: 'project-agents' },
+      { name: 'deploy', description: 'Ship it safely: checks, push', valid: true, error: null, warning: WARNING, built_in: false, editable: true, source: 'project-agents', disabled: false, model_invocable: true, plugin: null },
     ] },
     isLoading: false, isError: false, error: null, refetch: () => {},
   }),
   useSkillFileQuery: () => ({
-    data: { name: 'deploy', path: '/p/.agents/skills/deploy/SKILL.md', content: CONTENT, description: 'Ship it safely: checks, push', error: null, warning: WARNING, editable: true, built_in: false, source: 'project-agents' },
+    data: { name: 'deploy', path: '/p/.agents/skills/deploy/SKILL.md', content: CONTENT, description: 'Ship it safely: checks, push', error: null, warning: WARNING, editable: true, built_in: false, source: 'project-agents', disabled: false, model_invocable: true, plugin: null },
     isLoading: false, isError: false, error: null, refetch: () => {},
   }),
   useUpdateSkillMutation: () => ({ mutateAsync: async () => ({}), isPending: false }),
   useDeleteSkillMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
+  useSetSkillDisabledMutation: () => ({ mutateAsync: async () => ({ name: 'deploy', disabled: true }), isPending: false }),
 }))
 
 const { skillSourceLabel } = await import('@/components/settings/pages/settings.skills')

@@ -15,6 +15,7 @@ import { ConnectorGallery } from '@/components/settings/ConnectorGallery'
 import { SettingsListSkeleton, SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
 import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { PanelLinkRow } from '@/components/ui/link-row'
@@ -41,6 +42,8 @@ interface ExtensionRow {
   detail: string
   /** What failed, for Fix; set only on one that failed. */
   failure?: string
+  /** Off, either for this app or in the skill's own file. */
+  disabled?: boolean
   open: () => void
   /** On or off, where the user owns it (a connector in mcp.json). */
   toggle?: { on: boolean; pending: boolean; set: (on: boolean) => void }
@@ -144,6 +147,7 @@ export function ExtensionsSettingsPage({
       key: `skill:${skill.name}`,
       kind: 'skills' as const,
       title: skill.name,
+      disabled: skill.disabled,
       ...(skill.valid
         ? { detail: skillSourceLabel(skill.source, skill.built_in) }
         : failedDetail(skill.error ?? 'check its file', "its file can't be read")),
@@ -164,6 +168,7 @@ export function ExtensionsSettingsPage({
               hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
               onClick={row.open}
             />
+            {row.disabled && <Chip>Disabled</Chip>}
             {row.failure && (
               <Button type="button" size="sm" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
                 Fix

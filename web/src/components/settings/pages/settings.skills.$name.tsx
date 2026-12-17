@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { useDeleteSkillMutation, useSkillFileQuery, useUpdateSkillMutation } from '@/queries'
+import { useDeleteSkillMutation, useSetSkillDisabledMutation, useSkillFileQuery, useUpdateSkillMutation } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
 import { EditorDeleteRow } from '@/components/settings/EditorDeleteRow'
 import { EditorSubHeader } from '@/components/settings/EditorSubHeader'
@@ -8,6 +8,9 @@ import { SaveBar } from '@/components/settings/SaveBar'
 import { contentEquals } from '@/components/settings/frontmatter'
 import { validateSkillDraft } from '@/components/settings/schema'
 import { PanelSection } from '@/components/ui/panel-section'
+import { PanelRow } from '@/components/ui/panel-row'
+import { SectionCard } from '@/components/ui/section-card'
+import { Switch } from '@/components/ui/switch'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { InlineCode } from '@/components/ui/inline-code'
@@ -27,6 +30,7 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
   const { data, isLoading, isError, isFetching, error, refetch } = useSkillFileQuery(name)
   const updateMut = useUpdateSkillMutation()
   const deleteMut = useDeleteSkillMutation()
+  const disabledMut = useSetSkillDisabledMutation()
   const [draft, setDraft] = useState<string>(() => data?.content ?? '')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -77,6 +81,16 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
     }
   }
 
+  // The switch names the state, so "on" is the skill being available to this
+  // app's agents; the wire keeps the one `disabled` field.
+  const setEnabled = async (on: boolean) => {
+    try {
+      await disabledMut.mutateAsync({ name, disabled: !on })
+    } catch (err) {
+      push(failureToast(`Couldn't turn ${on ? 'on' : 'off'} "${name}"`, err))
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
       <EditorSubHeader
@@ -106,6 +120,27 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
           )}
           {data?.warning && (
             <Callout className="mb-4" tone="warning">{data.warning}</Callout>
+          )}
+          {data && data.model_invocable === false && (
+            <Callout className="mb-4" tone="warning" title="Its file hides it from the model">
+              Its SKILL.md sets <InlineCode>disable-model-invocation: true</InlineCode>, so other tools hide it too.
+              Turning it on here does not remove that line.
+            </Callout>
+          )}
+          {data && !data.plugin && (
+            <SectionCard className="mb-4 md:mb-6">
+              <PanelRow
+                label="Enabled"
+                description="Off hides it from this app's agents from your next message. Its file stays; /name still runs it."
+              >
+                <Switch
+                  checked={!data.disabled}
+                  aria-label={`${data.disabled ? 'Turn on' : 'Turn off'} ${name}`}
+                  disabled={disabledMut.isPending}
+                  onCheckedChange={(on) => { void setEnabled(on) }}
+                />
+              </PanelRow>
+            </SectionCard>
           )}
           {data && (
             <PanelSection title="Skill file" description="SKILL.md, loaded by an agent when a task needs it.">

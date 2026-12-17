@@ -24,6 +24,7 @@ pub mod schema_version;
 pub mod secret_files;
 pub mod server_yaml;
 pub mod settings;
+pub mod skill_state;
 pub mod slug;
 pub mod theme;
 pub mod update_run;

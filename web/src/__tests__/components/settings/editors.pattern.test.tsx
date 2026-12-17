@@ -8,11 +8,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 mock.module('@/queries', () => ({
   useRegistryQuery: () => ({ data: { tools: [{ name: 'read', description: 'Read a file.' }], skills: [], providers: [], models: [] }, isLoading: false, isError: false, isPlaceholderData: false, refetch: () => {} }),
   useSkillFileQuery: () => ({
-    data: { name: 'mine', path: '/cfg/skills/mine/SKILL.md', content: '---\nname: mine\ndescription: x\n---\nDo.\n', editable: true, built_in: false },
+    data: { name: 'mine', path: '/cfg/skills/mine/SKILL.md', content: '---\nname: mine\ndescription: x\n---\nDo.\n', editable: true, built_in: false, disabled: false, model_invocable: true },
     isLoading: false, isError: false, error: null, refetch: () => {},
   }),
   useUpdateSkillMutation: () => ({ mutateAsync: async () => ({}), isPending: false }),
   useDeleteSkillMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
+  useSetSkillDisabledMutation: () => ({ mutateAsync: async () => ({ name: 'mine', disabled: true }), isPending: false }),
 }))
 mock.module('@/queries/useLspSettingsQuery', () => ({
   useLspSettingsQuery: () => ({ data: { enabled: true } }),

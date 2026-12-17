@@ -33,7 +33,7 @@ function renderPage(kind: 'skills' | 'connectors', seed?: (client: QueryClient) 
     ],
   })
   client.setQueryData(queryKeys.skillFiles.list(), {
-    skills: [{ name: 'review', description: 'Review a diff', source: 'global-agents', built_in: false, editable: true, valid: true }],
+    skills: [{ name: 'review', description: 'Review a diff', source: 'global-agents', built_in: false, editable: true, valid: true, disabled: false, model_invocable: true, plugin: null }],
   })
   client.setQueryData(queryKeys.mcp.gallery(), {
     source: 'cloud',
@@ -85,6 +85,23 @@ describe('ExtensionsSettingsPage', () => {
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('reviewFrom ~/.agents')])
   })
 
+  it('marks a skill this app leaves out, so it is found and turned back on', () => {
+    renderPage('skills', (client) => client.setQueryData(queryKeys.skillFiles.list(), {
+      skills: [{ name: 'deploy', description: 'Ship it', source: 'global-openagentd', built_in: false, editable: true, valid: true, disabled: true, model_invocable: true, plugin: null }],
+    }))
+    const row = screen.getByRole('button', { name: /^deploy/ }).closest('li') as HTMLElement
+    expect(within(row).getByText('Disabled')).toBeInTheDocument()
+    expect(row).toHaveTextContent('From config')
+  })
+
+  it('leaves a skill whose own file hides it from the model unmarked, since the user still runs it', () => {
+    renderPage('skills', (client) => client.setQueryData(queryKeys.skillFiles.list(), {
+      skills: [{ name: 'onboard', description: 'Get started', source: 'builtin', built_in: true, editable: false, valid: true, disabled: false, model_invocable: false, plugin: null }],
+    }))
+    const row = screen.getByRole('button', { name: /^onboard/ }).closest('li') as HTMLElement
+    expect(within(row).queryByText('Disabled')).toBeNull()
+  })
+
   it('says when a page has none yet', () => {
     renderPage('skills', (client) => client.setQueryData(queryKeys.skillFiles.list(), { skills: [] }))
     expect(screen.getByText('No skills yet')).toBeInTheDocument()
@@ -120,7 +137,7 @@ describe('ExtensionsSettingsPage', () => {
 
   it('says a skill with a broken file is invalid in one line, its error behind Details', () => {
     renderPage('skills', (client) => client.setQueryData(queryKeys.skillFiles.list(), {
-      skills: [{ name: 'broken', description: '', source: 'global-agents', built_in: false, editable: true, valid: false, error: 'YAML parse error at line 3: mapping values are not allowed' }],
+      skills: [{ name: 'broken', description: '', source: 'global-agents', built_in: false, editable: true, valid: false, error: 'YAML parse error at line 3: mapping values are not allowed', disabled: false, model_invocable: true, plugin: null }],
     }))
     const row = screen.getByRole('button', { name: /^broken/ }).closest('li') as HTMLElement
     expect(row).toHaveTextContent("Its file can't be read. Fix asks the agent to sort it out.")

@@ -69,10 +69,16 @@ Full instructions the agent reads when it calls skill("skill-name").
   `Description` column (and optionally `Category`): the `/` menu offers
   them after `/<skill> `.
 - `disable-model-invocation: true` leaves the skill out of the model's skill
-  list: the user runs it from the `/` menu, and the `skill` tool still loads
-  it by name. `user-invocable: false` does the opposite: the skill stays out
-  of the `/` menu and only the model loads it. `argument-hint` is shown after
-  the skill's name in the `/` menu.
+  list, and it hides the skill from other tools that read the folder too; the
+  user runs it from the `/` menu. `user-invocable: false` does the opposite:
+  the skill stays out of the `/` menu and only the model loads it.
+  `argument-hint` is shown after the skill's name in the `/` menu.
+- Settings → Skills switches a skill off for OpenAgentd alone, from the
+  Enabled row in its editor: the state is kept in `skills.json` in the config
+  folder, keyed by the skill's folder, so `SKILL.md` is never edited and
+  another tool still reads and runs the skill. The `skill` tool refuses a
+  skill left out of its list for either reason; the user still runs it by
+  typing `/name`, and Delete removes the folder and its entry.
 - `$ARGUMENTS` in the body is replaced by the text typed after `/name`
   (`$0`, `$1`… by its words); without a placeholder that text follows as
   `ARGUMENTS: …`.

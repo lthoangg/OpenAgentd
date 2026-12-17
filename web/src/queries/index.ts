@@ -14,6 +14,7 @@ export {
   useCreateSkillMutation,
   useUpdateSkillMutation,
   useDeleteSkillMutation,
+  useSetSkillDisabledMutation,
 } from './useSkillFilesQuery'
 export {
   useMemoryTreeQuery,

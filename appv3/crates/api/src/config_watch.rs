@@ -120,6 +120,9 @@ impl Layout {
         } else if path.parent() == Some(self.config.as_path()) && name == appv3_plugins::STATE_FILE {
             // Which plugins are off: a reload starts or stops them.
             Some("plugins")
+        } else if path.parent() == Some(self.config.as_path()) && name == appv3_core::skill_state::FORMAT.file {
+            // Which skills are off: the session's list and the editor both read it.
+            Some("skills")
         } else if under(&self.agents) {
             Some("agents")
         } else if self.skills.iter().any(|r| under(r)) {
@@ -250,6 +253,7 @@ mod tests {
         assert_eq!(l.classify(Path::new("/cfg/commands/review.md")), Some("commands"));
         assert_eq!(l.classify(Path::new("/cfg/plugins/scrub-kit/dev.openagentd/plugin.ts")), Some("plugins"));
         assert_eq!(l.classify(Path::new("/cfg/plugins.json")), Some("plugins"), "turning a plugin on or off reloads the plugins");
+        assert_eq!(l.classify(Path::new("/cfg/skills.json")), Some("skills"), "turning a skill off changes the session's list");
         assert_eq!(l.classify(Path::new("/cfg/config.toml")), Some("settings"));
         assert_eq!(l.classify(Path::new("/cfg/.settings.yaml.swp")), None);
         assert_eq!(l.resources(Path::new("/cfg/settings.yaml")), vec!["settings", "agents"], "the agent's model lives there");

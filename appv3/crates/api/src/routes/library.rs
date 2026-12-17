@@ -23,7 +23,7 @@ pub fn snippets_router() -> Router<AppState> {
 }
 
 pub fn skills_router() -> Router<AppState> {
-    Router::new().route("/", get(list_skills).post(create_skill)).route("/{*name}", get(get_skill).put(update_skill).delete(delete_skill))
+    Router::new().route("/", get(list_skills).post(create_skill)).route("/{*name}", get(get_skill).put(update_skill).patch(patch_skill).delete(delete_skill))
 }
 
 // ── shared markdown helpers ─────────────────────────────────────────────────
@@ -413,11 +413,6 @@ pub fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
     appv3_core::secret_files::write_atomic(path, content)
 }
 
-fn skill_detail(name: &str, path: &Path, content: &str, desc: &str, error: Option<String>, warning: Option<String>) -> Value {
-    let source = skill_source(path);
-    json!({"name": name, "path": path.display().to_string(), "content": content, "description": desc, "error": error, "warning": warning, "built_in": source == "builtin", "editable": editable(path), "source": source})
-}
-
 async fn list_skills() -> Response {
     let rows = blocking(|| {
         let mut rows = vec![];
@@ -426,10 +421,10 @@ async fn list_skills() -> Response {
             let path = info.dir.join("SKILL.md");
             let (source, can_edit) = classify(&path, &roots);
             match std::fs::read_to_string(&path) {
-                Err(e) => rows.push((info.name.clone(), json!({"name": info.name, "description": "", "valid": false, "error": e.to_string(), "built_in": source == "builtin", "editable": false, "source": source}))),
+                Err(e) => rows.push((info.name.clone(), json!({"name": info.name, "description": "", "valid": false, "error": e.to_string(), "built_in": source == "builtin", "editable": false, "source": source, "disabled": info.disabled, "model_invocable": info.model_invocable, "plugin": info.plugin}))),
                 Ok(text) => {
                     let (desc, err, warning) = read_skill(frontmatter_name(&info), &text);
-                    rows.push((info.name.clone(), json!({"name": info.name, "description": desc, "valid": err.is_none(), "error": err, "warning": warning, "built_in": source == "builtin", "editable": can_edit, "source": source})));
+                    rows.push((info.name.clone(), json!({"name": info.name, "description": desc, "valid": err.is_none(), "error": err, "warning": warning, "built_in": source == "builtin", "editable": can_edit, "source": source, "disabled": info.disabled, "model_invocable": info.model_invocable, "plugin": info.plugin})));
                 }
             }
         }
@@ -455,7 +450,21 @@ async fn get_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
     let path = info.dir.join("SKILL.md");
     let content = std::fs::read_to_string(&path).map_err(|e| ApiError::not_found(e.to_string()))?;
     let (desc, err, warning) = read_skill(frontmatter_name(&info), &content);
-    Ok(json(skill_detail(&name, &path, &content, &desc, err, warning)))
+    let source = skill_source(&path);
+    Ok(json(json!({
+        "name": name,
+        "path": path.display().to_string(),
+        "content": content,
+        "description": desc,
+        "error": err,
+        "warning": warning,
+        "built_in": source == "builtin",
+        "editable": editable(&path),
+        "source": source,
+        "disabled": info.disabled,
+        "model_invocable": info.model_invocable,
+        "plugin": info.plugin,
+    })))
 }
 
 pub fn write_body(raw: &[u8]) -> ApiResult<(String, String)> {
@@ -493,7 +502,7 @@ async fn create_skill(raw: Bytes) -> ApiResult<Response> {
     tracing::info!("skill_fs_write name={} bytes={}", name, content.len());
     Ok(json_code(
         201,
-        json!({"name": name, "path": file.display().to_string(), "content": content, "description": desc, "error": null, "built_in": false, "editable": true, "source": "global-openagentd"}),
+        json!({"name": name, "path": file.display().to_string(), "content": content, "description": desc, "error": null, "built_in": false, "editable": true, "source": "global-openagentd", "disabled": appv3_core::skill_state::is_disabled(file.parent().unwrap_or(file.as_path())), "model_invocable": skills::model_invocable_in(&content), "plugin": null}),
     ))
 }
 
@@ -516,8 +525,35 @@ async fn update_skill(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Res
     atomic_write(&path, &content).map_err(|e| ApiError::bad_request(e.to_string()))?;
     let source = skill_source(&path);
     Ok(json(
-        json!({"name": name, "path": path.display().to_string(), "content": content, "description": desc, "error": null, "built_in": source == "builtin", "editable": true, "source": source}),
+        json!({"name": name, "path": path.display().to_string(), "content": content, "description": desc, "error": null, "built_in": source == "builtin", "editable": true, "source": source, "disabled": info.disabled, "model_invocable": skills::model_invocable_in(&content), "plugin": info.plugin}),
     ))
+}
+
+/// `{"disabled": bool}` of a `PATCH /skills/{name}` body.
+fn disabled_body(raw: &[u8]) -> ApiResult<bool> {
+    let body = body_value(raw)?;
+    match body.get("disabled") {
+        Some(Value::Bool(off)) => Ok(*off),
+        None => Err(ApiError::validation(vec![verr("missing", &loc(&["body", "disabled"]), "Field required", body)])),
+        Some(other) => Err(ApiError::validation(vec![verr("bool_type", &loc(&["body", "disabled"]), "Input should be a valid boolean", other.clone())])),
+    }
+}
+
+/// `PATCH /skills/{name}`: leaves the skill out of this app's list, or puts it
+/// back. No file in the skill's folder is read for writing or changed, so
+/// another tool still uses the skill; Delete stays the only action that removes
+/// the folder, and it clears the entry.
+async fn patch_skill(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
+    validate_route_name(&name)?;
+    let disabled = disabled_body(&raw)?;
+    let n = name.clone();
+    let Some(info) = blocking(move || find_skill(&n)).await else { return Err(ApiError::not_found(format!("Skill '{name}' not found."))) };
+    if let Some(plugin) = &info.plugin {
+        return Err(ApiError::new(403, format!("Skill '{name}' comes from the {plugin} plugin, so it is switched where that plugin is.")));
+    }
+    appv3_core::skill_state::set_disabled(&info.dir, disabled).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    tracing::info!("skill_disable name={} disabled={}", name, disabled);
+    Ok(json(json!({"name": name, "disabled": disabled})))
 }
 
 async fn delete_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
@@ -532,6 +568,11 @@ async fn delete_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
         return Err(ApiError::not_found(format!("Skill '{}' not found.", path.display())));
     }
     std::fs::remove_file(&path).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    // The entry goes with the folder: a skill created later at this path is
+    // not silently off.
+    if let Err(e) = appv3_core::skill_state::set_disabled(&info.dir, false) {
+        tracing::warn!("skill_disable_clear_failed name={} error={}", name, e);
+    }
     let parent = path.parent().unwrap().to_path_buf();
     if std::fs::remove_dir(&parent).is_ok() {
         let grand = parent.parent().map(Path::to_path_buf);

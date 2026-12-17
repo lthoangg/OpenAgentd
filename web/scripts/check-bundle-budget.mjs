@@ -186,7 +186,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // the store field the marketplace reads run before Settings loads. The
 // install dialog and Remove plugin are in the lazy Plugins page, and the
 // remove request moved out of the shared client. The limits rose by that much.
-export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_500, largestChunkBytes: 1_014_600 }
+// A lead's fold showing its newest five agents with Show more / Show fewer,
+// and session lists kept due for a refetch after a row patch, added 0.9 kB
+// raw / 0.55 kB gzip (2.0162 MB / 681.5 kB, the index chunk 1.0156 MB). Both
+// are the sidebar and its event handling on the first screen, so the limits
+// rose by that much.
+export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_550, largestChunkBytes: 1_015_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

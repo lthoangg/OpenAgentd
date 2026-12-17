@@ -57,3 +57,17 @@ export async function updatePlugin({ name, rev }: { name: string; rev: string })
   })
   if (!res.ok) await parseDetailOrThrow(res, `POST /plugins/bundles/${name}/update`)
 }
+
+/**
+ * Installs marketplace entry `id` at `rev`, the commit whose summary the
+ * user saw (v3 `api.plugin_install`). The server refuses (409) when it is
+ * installed or the marketplace has moved on, with a message to show.
+ */
+export async function installPlugin({ id, rev }: { id: string; rev: string }): Promise<void> {
+  const res = await fetch(`${apiBaseUrl()}/plugins/marketplace/${encodeURIComponent(id)}/install`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rev }),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, `POST /plugins/marketplace/${id}/install`)
+}

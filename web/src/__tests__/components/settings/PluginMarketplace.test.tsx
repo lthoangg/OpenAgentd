@@ -1,8 +1,9 @@
 /**
  * The plugin marketplace on Settings → Plugins: each plugin with who made it
- * and how many installed it, Add for one not installed (a new session with
- * the pinned install command typed in) and "Installed" for one that is, and
- * a line for each state the list can be in.
+ * and how many installed it, Add for one not installed (a dialog that
+ * installs the commit it shows, or on an older server a new session with
+ * the pinned install command typed in) and "Installed" for one that is,
+ * and a line for each state the list can be in.
  */
 import '@testing-library/jest-dom'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
@@ -83,7 +84,7 @@ describe('PluginMarketplace', () => {
     expect(revealSetting(document.body, 'Marketplace')).toBe(true)
   })
 
-  it('Add opens a new session with the pinned install command typed in, not sent', async () => {
+  it('on a server that cannot install, Add opens a new session with the pinned install command typed in, not sent', async () => {
     serve({ source: 'cloud', plugins: [plugin({ id: 'release-notes', name: 'Release notes' })] })
     renderCard()
     await userEvent.click(await screen.findByRole('button', { name: 'Add Release notes' }))
@@ -91,6 +92,54 @@ describe('PluginMarketplace', () => {
     expect(draft.mock.calls[0][0]).toBe(
       `Install the "Release notes" plugin from the marketplace: agentd plugin add https://github.com/openagentd/plugins.git --path release-notes --rev ${REV} --sha256 ${SHA}`,
     )
+  })
+
+  it('Add shows what the plugin adds and installs the commit shown', async () => {
+    serve({ source: 'cloud', plugins: [plugin({ id: 'release-notes', name: 'Release notes', author: 'OpenAgentd', adds: { commands: 3, permissions: ['net'] } })] })
+    const posts: unknown[] = []
+    server.use(
+      http.post('http://localhost/api/plugins/marketplace/release-notes/install', async ({ request }) => {
+        posts.push(await request.json())
+        serve({ source: 'cloud', plugins: [plugin({ id: 'release-notes', name: 'Release notes', installed: true })] })
+        return HttpResponse.json({ ok: true })
+      }),
+      http.get('http://localhost/api/plugins', () => HttpResponse.json({ dirs: [], bundles: [] })),
+    )
+    renderCard(['api.plugin_install'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Release notes' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Install Release notes?' })
+    expect(dialog).toHaveTextContent('by OpenAgentd')
+    expect(dialog).toHaveTextContent('Adds 3 commands · Asks for net')
+    expect(dialog).toHaveTextContent('Pinned to commit 8ed688b · files checked by fingerprint')
+    expect(dialog).not.toHaveTextContent('runs outside the sandbox')
+    expect(draft).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('button', { name: 'Install plugin' })).toHaveFocus()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Install plugin' }))
+    await waitFor(() => expect(posts).toEqual([{ rev: REV }]))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const row = screen.getByRole('listitem', { name: 'Release notes' })
+    await waitFor(() => expect(within(row).getByText('Installed')).toBeInTheDocument())
+  })
+
+  it('says a connector runs outside the sandbox, keeps a refusal in the dialog, and still offers an agent', async () => {
+    serve({ source: 'cloud', plugins: [plugin({ id: 'office', name: 'Office', adds: { mcpServers: 1, permissions: [] } })] })
+    server.use(
+      http.post('http://localhost/api/plugins/marketplace/office/install', () =>
+        HttpResponse.json({ detail: 'The marketplace has a newer version of Office. Check what it adds again.' }, { status: 409 })),
+      http.get('http://localhost/api/plugins', () => HttpResponse.json({ dirs: [], bundles: [] })),
+    )
+    renderCard(['api.plugin_install'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Office' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Install Office?' })
+    expect(dialog).toHaveTextContent('Adds a connector. A local connector runs outside the sandbox, with your access to this computer.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Install plugin' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The marketplace has a newer version of Office. Check what it adds again.')
+    expect(screen.getByRole('dialog', { name: 'Install Office?' })).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set up with an agent instead' }))
+    expect(draft).toHaveBeenCalledTimes(1)
+    expect(String(draft.mock.calls[0][0]).startsWith('Install the "Office" plugin from the marketplace: agentd plugin add ')).toBe(true)
   })
 
   it('an installed plugin says so instead of Add', async () => {

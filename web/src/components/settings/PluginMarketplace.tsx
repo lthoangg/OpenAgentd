@@ -4,16 +4,20 @@
  * installed it. It follows the Model providers pattern (DESIGN.md → Panels and
  * management surfaces): the first four, then "Show N more".
  *
- * Add installs nothing by itself. It opens a new session whose composer
- * holds the entry's pinned `agentd plugin add` command; the user sends it,
- * and the agent shows what the plugin adds before installing exactly that
- * commit. A plugin already in a plugin folder says "Installed" instead.
+ * Add opens a dialog that says what the plugin adds and asks for, from the
+ * list, and the commit it is pinned to; Install plugin has the server
+ * install exactly that commit (`POST /plugins/marketplace/{id}/install`).
+ * The sha256 pin ties the files to the ones the list's summary was counted
+ * from. "Set up with an agent instead", and Add on a server from before
+ * `api.plugin_install`, open a new session whose composer holds the entry's
+ * pinned `agentd plugin add` command, for the user to send. A plugin
+ * already in a plugin folder says "Installed" instead.
  *
  * Installed marketplace plugins update themselves (`appv3_api::plugin_updates`)
  * when the new version asks for nothing new. Their row says when; one that
  * asks for more says what and waits for Update. A switch turns this off.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Puzzle } from 'lucide-react'
 
 import { ApiValidationError, type MarketplacePlugin, type MarketplacePluginAdds } from '@/api/client'
@@ -21,6 +25,8 @@ import type { PluginInstallRecord } from '@/api/client/plugin-updates'
 import { SettingsListSkeletonRows, SettingsLoadError } from '@/components/settings/SettingsPage'
 import { TEXT } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
+import { Callout } from '@/components/ui/callout'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { DisclosureButton } from '@/components/ui/link-row'
 import { PanelRow } from '@/components/ui/panel-row'
@@ -31,7 +37,14 @@ import { plural } from '@/lib/plural'
 import { cn } from '@/lib/utils'
 import { failureToast } from '@/lib/failure-toast'
 import { usePluginMarketplaceQuery } from '@/queries/usePluginsQuery'
-import { usePluginUpdatesQuery, useSetPluginAutoUpdateMutation, useUpdatePluginMutation, useUpdatingPlugins } from '@/queries/usePluginUpdatesQuery'
+import {
+  useInstallPluginMutation,
+  usePluginInstallSupported,
+  usePluginUpdatesQuery,
+  useSetPluginAutoUpdateMutation,
+  useUpdatePluginMutation,
+  useUpdatingPlugins,
+} from '@/queries/usePluginUpdatesQuery'
 import { useToastStore } from '@/stores/useToastStore'
 import { timeAgo } from '@/utils/telemetryFormat'
 
@@ -88,6 +101,83 @@ export function addsLine(adds: MarketplacePluginAdds | null | undefined): string
 }
 
 const shortRev = (rev: string) => rev.slice(0, 7)
+
+/**
+ * Add's dialog: what `plugin` is, adds and asks for, and the commit it is
+ * pinned to; Install plugin installs that commit. A refusal stays in the
+ * dialog; one because the marketplace moved on shows the new entry once
+ * the list refreshes (`plugin` is read from it).
+ */
+function InstallDialog({ plugin, onClose, onAgent }: {
+  plugin: MarketplacePlugin | null
+  onClose: () => void
+  onAgent: (p: MarketplacePlugin) => void
+}) {
+  const install = useInstallPluginMutation()
+  const push = useToastStore((s) => s.push)
+  const [refusal, setRefusal] = useState<{ status: number; message: string } | null>(null)
+  const installRef = useRef<HTMLButtonElement>(null)
+  // The words it opened with stay while it fades out.
+  const last = useRef(plugin)
+  if (plugin) last.current = plugin
+  const p = last.current
+  if (!p) return null
+  const pending = install.isPending
+  const close = () => {
+    if (pending) return
+    setRefusal(null)
+    onClose()
+  }
+  const handleInstall = () => {
+    setRefusal(null)
+    install.mutate({ id: p.id, rev: p.rev }, {
+      onSuccess: () => {
+        push({ tone: 'success', title: `Installed ${p.name}`, description: 'New sessions get its tools, skills and connectors.' })
+        onClose()
+      },
+      onError: (cause) => setRefusal({
+        status: cause instanceof ApiValidationError ? cause.status : 0,
+        message: cause instanceof Error ? cause.message : String(cause),
+      }),
+    })
+  }
+  const line = byline(p)
+  const adds = addsLine(p.adds)
+  return (
+    <Dialog open={plugin !== null} onOpenChange={(next) => { if (!next) close() }}>
+      <DialogContent showCloseButton={false} alert={false} initialFocus={installRef}>
+        <DialogHeader>
+          <DialogTitle>{`Install ${p.name}?`}</DialogTitle>
+          <DialogDescription>{p.description}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-0.5">
+          {line && <p className={TEXT.subtle}>{line}</p>}
+          {adds && <p className={TEXT.subtle}>{adds}</p>}
+          <p className={TEXT.subtle}>
+            {'Pinned to commit '}<span className="font-mono">{shortRev(p.rev)}</span>{' · files checked by fingerprint'}
+          </p>
+          {(p.adds?.mcpServers ?? 0) > 0 && (
+            <p className="pt-1.5 text-meta leading-relaxed text-pretty text-(--accent-orange-text)">
+              Adds a connector. A local connector runs outside the sandbox, with your access to this computer.
+            </p>
+          )}
+          {refusal && (
+            <Callout role="alert" tone={refusal.status === 409 ? 'warning' : 'error'} className="mt-2">{refusal.message}</Callout>
+          )}
+          <Button variant="link" size="inline" className="mt-1.5 text-meta" disabled={pending} onClick={() => { close(); onAgent(p) }}>
+            Set up with an agent instead
+          </Button>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="secondary" disabled={pending} onClick={close}>Cancel</Button>
+          <Button ref={installRef} type="button" pending={pending} onClick={handleInstall}>
+            {pending ? 'Installing…' : 'Install plugin'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 /** What became of the last update, or null when there is nothing to say. */
 export function updateLine(record: PluginInstallRecord | undefined, nowMs: number): string | null {
@@ -174,6 +264,8 @@ export function PluginMarketplace() {
   const updates = usePluginUpdatesQuery()
   const update = useUpdatePluginMutation()
   const updating = useUpdatingPlugins()
+  const installs = usePluginInstallSupported()
+  const [adding, setAdding] = useState<string | null>(null)
   const push = useToastStore((s) => s.push)
   const records = updates.data?.plugins ?? {}
 
@@ -190,6 +282,8 @@ export function PluginMarketplace() {
   const plugins = data?.plugins ?? []
   const shown = showAll ? plugins : plugins.slice(0, MARKETPLACE_SHOWN)
   const more = plugins.length - shown.length
+  const addingPlugin = plugins.find((p) => p.id === adding) ?? null
+  const handleAdd = (p: MarketplacePlugin) => (installs ? setAdding(p.id) : draft(installPrompt(p)))
 
   let body
   if (isLoading) {
@@ -209,7 +303,7 @@ export function PluginMarketplace() {
             plugin={p}
             record={records[p.id]}
             updating={updating.includes(p.id)}
-            onAdd={(entry) => draft(installPrompt(entry))}
+            onAdd={handleAdd}
             onUpdate={handleUpdate}
           />
         ))}
@@ -228,12 +322,15 @@ export function PluginMarketplace() {
     <PanelSection
       aria-label="Marketplace"
       title="Marketplace"
-      description="Plugins people have shared. Add starts a session with the install command typed in, for you to send. Installed ones update themselves unless an update asks for more."
+      description={installs
+        ? 'Plugins people have shared. Add shows what a plugin adds, then installs it here. Installed ones update themselves unless an update asks for more.'
+        : 'Plugins people have shared. Add starts a session with the install command typed in, for you to send. Installed ones update themselves unless an update asks for more.'}
       actions={plugins.length > 0 ? <span className={cn('tabular-nums', TEXT.hint)}>{plural(plugins.length, 'plugin')}</span> : undefined}
       flush
     >
       <AutoUpdateRow />
       {body}
+      <InstallDialog plugin={addingPlugin} onClose={() => setAdding(null)} onAgent={(p) => draft(installPrompt(p))} />
     </PanelSection>
   )
 }

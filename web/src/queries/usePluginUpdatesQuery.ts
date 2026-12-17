@@ -1,5 +1,5 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getPluginUpdates, setPluginAutoUpdate, updatePlugin } from '@/api/client/plugin-updates'
+import { getPluginUpdates, installPlugin, setPluginAutoUpdate, updatePlugin } from '@/api/client/plugin-updates'
 import { queryKeys } from './keys'
 import { useServerCapability } from './useHealthQuery'
 import { invalidateBundleContent } from './usePluginsQuery'
@@ -33,6 +33,30 @@ export function useUpdatePluginMutation() {
   return useMutation({
     mutationKey: UPDATE_PLUGIN_KEY,
     mutationFn: updatePlugin,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.plugins() })
+      invalidateBundleContent(client)
+    },
+  })
+}
+
+/**
+ * Whether the server installs and removes plugins when asked
+ * (`api.plugin_install`); an older one leaves that to an agent.
+ */
+export function usePluginInstallSupported(): boolean {
+  return useServerCapability('api.plugin_install')
+}
+
+/**
+ * Installs a marketplace plugin; the plugins (the marketplace's marks
+ * among them), their content and the records refresh after, also after a
+ * refusal, so a moved entry shows its new version.
+ */
+export function useInstallPluginMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: installPlugin,
     onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.plugins() })
       invalidateBundleContent(client)

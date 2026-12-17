@@ -1,10 +1,11 @@
 //! The marketplace's `plugins` list: plugins a user adds from Settings →
 //! Plugins, each pinned to a commit and a fingerprint of its files.
 //!
-//! An entry is data only. The app never adds one itself: **Add** puts
-//! [`PluginEntry::install_command`] in a new chat, the agent runs it, and
-//! `agentd plugin add` fetches exactly that commit, refuses other files and
-//! shows the user what the plugin adds before it is installed. Once
+//! An entry is data only. **Add** shows the user what it adds and asks for,
+//! and Install plugin has the server run `agentd plugin add <id> --rev
+//! <commit>` (`crate::plugin_updates::install_now`), which fetches exactly
+//! that commit and refuses other files; or the user hands
+//! [`PluginEntry::install_command`] to an agent in a new chat. Once
 //! installed, a newer pin of the same entry installs by itself when it asks
 //! for nothing new, and waits for the user's OK otherwise
 //! (`crate::plugin_updates`).

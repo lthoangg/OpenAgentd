@@ -19,6 +19,8 @@ pub fn router() -> Router<AppState> {
 /// the plugin and module status APIs.
 /// `chat.command_files`: a chat message `/name args` runs the user's command
 /// file of that name, so the client sends it as typed instead of expanding it.
+/// `api.plugin_install`: Settings → Plugins installs marketplace plugins and
+/// removes plugins itself, instead of handing that to an agent.
 pub const CAPABILITIES: &[&str] = &[
     "events.workspace_files_changed",
     "events.config_changed",
@@ -31,6 +33,7 @@ pub const CAPABILITIES: &[&str] = &[
     "api.keybindings",
     "api.themes",
     "api.plugin_updates",
+    "api.plugin_install",
     "chat.command_files",
 ];
 

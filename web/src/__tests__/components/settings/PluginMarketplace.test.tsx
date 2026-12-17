@@ -20,6 +20,8 @@ mock.module('@/hooks/useDraftInNewChat', () => ({ useDraftInNewChat: () => draft
 import { addsLine, installsLabel, PluginMarketplace, updateLine } from '@/components/settings/PluginMarketplace'
 import { queryKeys } from '@/queries/keys'
 import { revealSetting } from '@/components/settings/settings-index'
+import { useSettingsStore } from '@/stores/useSettingsStore'
+import { useToastStore } from '@/stores/useToastStore'
 import type { MarketplacePlugin } from '@/api/client'
 
 const server = setupServer()
@@ -148,6 +150,31 @@ describe('PluginMarketplace', () => {
     const row = await screen.findByRole('listitem', { name: 'Review kit' })
     expect(within(row).getByText('Installed')).toBeInTheDocument()
     expect(within(row).queryByRole('button')).toBeNull()
+  })
+
+  it('a link opens its plugin\'s dialog once, past the first four too, and installs nothing by itself', async () => {
+    const posts: unknown[] = []
+    server.use(http.post('http://localhost/api/plugins/marketplace/:id/install', () => { posts.push(1); return HttpResponse.json({ ok: true }) }))
+    serve({ source: 'cloud', plugins: ['a', 'b', 'c', 'd', 'e'].map((id) => plugin({ id: `p-${id}`, name: `Plugin ${id}` })) })
+    useSettingsStore.setState({ pluginToInstall: 'p-e' })
+    renderCard(['api.plugin_install'])
+    expect(await screen.findByRole('dialog', { name: 'Install Plugin e?' })).toBeInTheDocument()
+    expect(useSettingsStore.getState().pluginToInstall).toBeNull()
+    expect(posts).toEqual([])
+  })
+
+  it('a link to a plugin that is installed, or not listed, says so and opens nothing', async () => {
+    useToastStore.setState({ toasts: [] })
+    serve({ source: 'cloud', plugins: [plugin({ id: 'review-kit', name: 'Review kit', installed: true })] })
+    useSettingsStore.setState({ pluginToInstall: 'review-kit' })
+    const { unmount } = renderCard(['api.plugin_install'])
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['Review kit is already installed.']))
+    unmount()
+    useSettingsStore.setState({ pluginToInstall: 'nope-kit' })
+    renderCard(['api.plugin_install'])
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('No plugin named nope-kit in the marketplace.'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(useSettingsStore.getState().pluginToInstall).toBeNull()
   })
 
   it('shows four, then the rest on Show more', async () => {

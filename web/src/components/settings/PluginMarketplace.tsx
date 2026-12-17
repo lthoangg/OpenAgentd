@@ -13,11 +13,16 @@
  * pinned `agentd plugin add` command, for the user to send. A plugin
  * already in a plugin folder says "Installed" instead.
  *
+ * A link (`openagentd://plugin/<id>`, `/settings/plugins?install=<id>`)
+ * leaves the id in `useSettingsStore.pluginToInstall`; once the list is
+ * here it opens that plugin's dialog, as Add would, or says it is
+ * installed or not in the marketplace. A link never installs by itself.
+ *
  * Installed marketplace plugins update themselves (`appv3_api::plugin_updates`)
  * when the new version asks for nothing new. Their row says when; one that
  * asks for more says what and waits for Update. A switch turns this off.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Puzzle } from 'lucide-react'
 
 import { ApiValidationError, type MarketplacePlugin, type MarketplacePluginAdds } from '@/api/client'
@@ -45,6 +50,7 @@ import {
   useUpdatePluginMutation,
   useUpdatingPlugins,
 } from '@/queries/usePluginUpdatesQuery'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { timeAgo } from '@/utils/telemetryFormat'
 
@@ -268,6 +274,26 @@ export function PluginMarketplace() {
   const [adding, setAdding] = useState<string | null>(null)
   const push = useToastStore((s) => s.push)
   const records = updates.data?.plugins ?? {}
+  const linked = useSettingsStore((s) => s.pluginToInstall)
+
+  // A link's plugin, once the list is here: its dialog opens, or why not shows. Once only.
+  useEffect(() => {
+    if (!linked || (!data && !error)) return
+    useSettingsStore.getState().setPluginToInstall(null)
+    if (!data) return
+    const p = data.plugins.find((e) => e.id === linked)
+    if (!p) {
+      push({ tone: 'error', title: `No plugin named ${linked} in the marketplace.` })
+    } else if (p.installed) {
+      push({ tone: 'info', title: `${p.name} is already installed.` })
+      setShowAll(true)
+      requestAnimationFrame(() => document.querySelector(`[data-plugin="${p.id}"]`)?.scrollIntoView({ block: 'center' }))
+    } else if (installs) {
+      setAdding(p.id)
+    } else {
+      draft(installPrompt(p))
+    }
+  }, [linked, data, error, installs, draft, push])
 
   const handleUpdate = (p: MarketplacePlugin, rev: string) => {
     update.mutate({ name: p.id, rev }, {

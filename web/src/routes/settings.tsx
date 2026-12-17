@@ -3,11 +3,15 @@
  * modal: open it (on the section when it names one) and hand the URL back
  * to the workspace. Without this route "settings" read as a session id and
  * the window sat on "Opening session…".
+ *
+ * `/settings/plugins?install=<id>` also asks the marketplace to open the
+ * install dialog of plugin `<id>` (`useSettingsStore.pluginToInstall`).
  */
 import { useEffect } from 'react'
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { LoadingSplash } from '@/components/LoadingSplash'
 import { SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { isPluginId } from '@/lib/plugin-id'
 import { MOVED_SECTIONS, useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 
 /** A sidebar page, or where an old page went; an editor needs its item, so links never name one. */
@@ -19,12 +23,15 @@ function sectionFrom(value: unknown): SettingsSection | undefined {
 export function SettingsPage() {
   const navigate = useNavigate()
   const params = useParams({ strict: false }) as { section?: unknown }
+  const search = useSearch({ strict: false }) as { install?: unknown }
   const section = sectionFrom(params.section)
+  const install = section === 'plugins' && isPluginId(search.install) ? search.install : null
 
   useEffect(() => {
+    if (install) useSettingsStore.getState().setPluginToInstall(install)
     useSettingsStore.getState().openSettings(section)
     void navigate({ to: '/', replace: true })
-  }, [section, navigate])
+  }, [section, install, navigate])
 
   return <LoadingSplash label="Opening Settings" message="Opening Settings…" />
 }

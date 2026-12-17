@@ -8,9 +8,11 @@ import { cleanup, render } from '@testing-library/react'
 
 const navigate = mock(() => Promise.resolve())
 let params: Record<string, unknown> = {}
+let search: Record<string, unknown> = {}
 mock.module('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useParams: () => params,
+  useSearch: () => search,
 }))
 
 import { SettingsPage } from '@/routes/settings'
@@ -20,7 +22,8 @@ afterEach(() => {
   cleanup()
   navigate.mockClear()
   params = {}
-  useSettingsStore.setState({ open: false, section: 'appearance' })
+  search = {}
+  useSettingsStore.setState({ open: false, section: 'appearance', pluginToInstall: null })
 })
 
 describe('/settings', () => {
@@ -65,5 +68,21 @@ describe('/settings', () => {
     params = { section: 'skills-edit' }
     render(<SettingsPage />)
     expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'memory' })
+  })
+
+  it('hands a plugin to install to the marketplace, only on Plugins and only a plugin name', () => {
+    params = { section: 'plugins' }
+    search = { install: 'release-notes' }
+    render(<SettingsPage />)
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'plugins', pluginToInstall: 'release-notes' })
+    cleanup()
+    useSettingsStore.setState({ pluginToInstall: null })
+    for (const [section, install] of [['models', 'release-notes'], ['plugins', '../x'], ['plugins', 42]] as const) {
+      params = { section }
+      search = { install }
+      render(<SettingsPage />)
+      expect(useSettingsStore.getState().pluginToInstall).toBeNull()
+      cleanup()
+    }
   })
 })

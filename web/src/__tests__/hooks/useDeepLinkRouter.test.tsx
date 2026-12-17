@@ -114,6 +114,15 @@ describe('parseDeepLinkUrl', () => {
     expect(parseDeepLinkUrl('openagentd://settings/a/b')).toEqual({ kind: 'unknown' })
   })
 
+  it('opens the install dialog of the marketplace plugin a link names, and nothing for anything else', () => {
+    expect(parseDeepLinkUrl('openagentd://plugin/release-notes')).toEqual({ kind: 'install_plugin', id: 'release-notes' })
+    expect(parseDeepLinkUrl('openagentd-dev://plugin/review-kit')).toEqual({ kind: 'install_plugin', id: 'review-kit' })
+    for (const url of ['openagentd://plugin', 'openagentd://plugin/', 'openagentd://plugin/a/b', 'openagentd://plugin/..%2Fx',
+      'openagentd://plugin/Review-Kit', 'openagentd://plugin/review kit', 'openagentd://plugin/1kit', `openagentd://plugin/${'a'.repeat(41)}`]) {
+      expect(parseDeepLinkUrl(url)).toEqual({ kind: 'unknown' })
+    }
+  })
+
   it('opens telemetry on the range, trace or session a link names', () => {
     expect(parseDeepLinkUrl('openagentd://telemetry')).toEqual({ kind: 'open_telemetry' })
     expect(parseDeepLinkUrl('openagentd://telemetry?days=7&traceId=t1&session=s1')).toEqual({ kind: 'open_telemetry', days: 7, traceId: 't1', session: 's1' })

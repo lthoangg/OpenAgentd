@@ -210,6 +210,7 @@ describe('useDeepLinkRouter Tauri deep-link bridge', () => {
     getCurrent.mockImplementation(() => Promise.resolve([
       'openagentd://settings/models',
       'openagentd://settings',
+      'openagentd://plugin/release-notes',
       'openagentd://telemetry?days=30&traceId=abc&session=s1',
     ]))
 
@@ -218,6 +219,7 @@ describe('useDeepLinkRouter Tauri deep-link bridge', () => {
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith({ href: '/settings/models' })
       expect(navigate).toHaveBeenCalledWith({ href: '/settings' })
+      expect(navigate).toHaveBeenCalledWith({ href: '/settings/plugins?install=release-notes' })
       expect(navigate).toHaveBeenCalledWith({ href: '/telemetry?days=30&traceId=abc&session=s1' })
     })
   })

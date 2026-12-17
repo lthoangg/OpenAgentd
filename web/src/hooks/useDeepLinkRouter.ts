@@ -13,6 +13,7 @@ import { loadLastWorkspace } from '@/utils/workspace'
 import { isMobileApp } from '@/lib/mobile-app'
 import { deliveredKey, linkSequence } from '@/lib/link-sequence'
 import { isTelemetryRange, type TelemetryRange } from '@/stores/useTelemetryStore'
+import { isPluginId } from '@/lib/plugin-id'
 
 /** Longest ``prompt`` a ``new`` link fills in; the rest is cut. */
 export const DEEP_LINK_PROMPT_MAX = 8000
@@ -40,6 +41,8 @@ export type DeepLinkParsed =
   | { kind: 'open_scheduler'; task: string | null }
   /** Settings, on ``section`` when set (an unknown one opens its first page). */
   | { kind: 'open_settings'; section: string | null }
+  /** The install dialog of marketplace plugin ``id``, in Settings → Plugins; never an install. */
+  | { kind: 'install_plugin'; id: string }
   /** The telemetry view, on a range, trace or session when set. */
   | { kind: 'open_telemetry'; days?: TelemetryRange; traceId?: string; session?: string }
   | { kind: 'unknown' }
@@ -132,6 +135,10 @@ export function parseDeepLinkUrl(urlStr: string): DeepLinkParsed {
 
     if (host === 'settings' && !pathname.includes('/')) {
       return { kind: 'open_settings', section: pathname || null }
+    }
+
+    if (host === 'plugin') {
+      return isPluginId(pathname) ? { kind: 'install_plugin', id: pathname } : { kind: 'unknown' }
     }
 
     if (host === 'telemetry' && pathname === '') {
@@ -267,6 +274,8 @@ export function useDeepLinkRouter(): void {
       } else if (parsed.kind === 'open_settings') {
         // The /settings pages open the Settings modal and return to the workspace.
         void router.navigate({ href: parsed.section ? `/settings/${encodeURIComponent(parsed.section)}` : '/settings' })
+      } else if (parsed.kind === 'install_plugin') {
+        void router.navigate({ href: `/settings/plugins?install=${parsed.id}` })
       } else if (parsed.kind === 'open_telemetry') {
         const search = new URLSearchParams()
         if (parsed.days) search.set('days', String(parsed.days))

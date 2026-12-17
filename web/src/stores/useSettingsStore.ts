@@ -110,6 +110,13 @@ interface SettingsStore {
    * section list; passing it opens that section directly.
    */
   openSettings: (section?: SettingsSection, name?: string | null) => void
+  /**
+   * A marketplace plugin a link asked to install (`openagentd://plugin/<id>`,
+   * `/settings/plugins?install=<id>`). The marketplace opens its install
+   * dialog once and clears it; the link itself installs nothing. Not persisted.
+   */
+  pluginToInstall: string | null
+  setPluginToInstall: (id: string | null) => void
   setSection: (section: SettingsSection, name?: string | null) => void
   /** Phones: back to the section list, guarded by the unsaved-changes prompt. */
   showIndex: () => void
@@ -147,6 +154,8 @@ export const useSettingsStore = create<SettingsStore>()(
         section: 'appearance',
         selectedName: null,
         mobileView: 'index',
+        pluginToInstall: null,
+        setPluginToInstall: (id) => set((state) => { state.pluginToInstall = id }),
         openSettings: (section, name = null) => {
           if (get().open && section !== undefined && Object.keys(get().dirtyDrafts).length) {
             get().setSection(section, name)

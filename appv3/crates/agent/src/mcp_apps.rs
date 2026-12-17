@@ -26,7 +26,6 @@
 use appv3_db::DbPool;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -54,10 +53,6 @@ fn html_dir() -> PathBuf {
     appv3_core::settings::settings().data_dir.join("mcp-apps")
 }
 
-fn sha256_hex(text: &str) -> String {
-    Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
-}
-
 fn is_sha256_hex(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
@@ -70,7 +65,7 @@ pub async fn store_html(app: &mut Value) {
 
 async fn store_html_in(dir: &Path, app: &mut Value) {
     let Some(html) = app.get(HTML_KEY).and_then(Value::as_str).filter(|h| !h.is_empty()).map(String::from) else { return };
-    let sha = sha256_hex(&html);
+    let sha = appv3_core::digest::sha256_hex(&html);
     let path = dir.join(format!("{sha}.html"));
     let written = async {
         if tokio::fs::try_exists(&path).await? {
@@ -173,7 +168,7 @@ pub struct StorageChange {
 
 /// A server's name can hold `/` (a plugin's server), so its file is named by hash.
 fn storage_file(dir: &Path, server: &str) -> PathBuf {
-    dir.join("storage").join(format!("{}.json", sha256_hex(server)))
+    dir.join("storage").join(format!("{}.json", appv3_core::digest::sha256_hex(server)))
 }
 
 fn storage_lock() -> &'static tokio::sync::Mutex<()> {

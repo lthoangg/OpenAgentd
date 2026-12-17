@@ -233,10 +233,7 @@ pub fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
             Ok(json!(hex::encode(b)))
         }
         "uuid" => Ok(json!(if arg.get("version").and_then(|x| x.as_i64()) == Some(7) { uuid::Uuid::now_v7() } else { uuid::Uuid::new_v4() }.to_string())),
-        "sha256" => {
-            use sha2::Digest;
-            Ok(json!(hex::encode(sha2::Sha256::digest(bytes_arg(&arg)?))))
-        }
+        "sha256" => Ok(json!(appv3_core::digest::sha256_hex(bytes_arg(&arg)?))),
         "base64Encode" => {
             let b = bytes_arg(&arg)?;
             let url = arg.get("url").and_then(|x| x.as_bool()).unwrap_or(false);

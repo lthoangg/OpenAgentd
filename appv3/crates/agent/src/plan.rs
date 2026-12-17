@@ -35,7 +35,6 @@ use appv3_tools::paths;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -199,7 +198,7 @@ pub struct SaveOutcome {
 }
 
 fn sha(text: &str) -> String {
-    Sha256::digest(text.trim().as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    appv3_core::digest::sha256_hex(text.trim())
 }
 
 fn read_state(dir: &Path) -> Option<PlanState> {

@@ -28,7 +28,6 @@ tempfile = "3"
 reqwest.workspace = true
 futures.workspace = true
 async-trait.workspace = true
-sha2.workspace = true
 base64 = "0.23"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 memchr = "2"

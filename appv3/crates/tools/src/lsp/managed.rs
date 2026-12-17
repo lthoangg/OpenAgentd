@@ -4,7 +4,6 @@
 use super::is_executable;
 use regex::Regex;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -167,11 +166,6 @@ pub struct BunAsset {
     pub executable_member: String,
 }
 
-fn sha256_hex(b: &[u8]) -> String {
-    let d = Sha256::digest(b);
-    d.iter().map(|x| format!("{x:02x}")).collect()
-}
-
 fn open_zip(payload: &[u8]) -> IResult<zip::ZipArchive<std::io::Cursor<&[u8]>>> {
     zip::ZipArchive::new(std::io::Cursor::new(payload)).map_err(|_| InstallError::Other("File is not a zip file".into()))
 }
@@ -189,7 +183,7 @@ fn read_member(archive: &mut zip::ZipArchive<std::io::Cursor<&[u8]>>, member: &s
 }
 
 pub fn verified_bun_binary(payload: &[u8], asset: &BunAsset) -> IResult<Vec<u8>> {
-    if sha256_hex(payload) != asset.sha256 {
+    if appv3_core::digest::sha256_hex(payload) != asset.sha256 {
         return Err(InstallError::Value("Bun archive checksum verification failed".into()));
     }
     let mut archive = open_zip(payload)?;
@@ -268,7 +262,7 @@ pub fn select_python_tool_wheel(name: &str, version: &str, urls: &[Value]) -> IR
 }
 
 pub fn verified_python_tool_binary(payload: &[u8], name: &str, version: &str, expected_sha256: &str) -> IResult<Vec<u8>> {
-    if sha256_hex(payload) != expected_sha256 {
+    if appv3_core::digest::sha256_hex(payload) != expected_sha256 {
         return Err(InstallError::Value(format!("{name} wheel checksum verification failed")));
     }
     let exe = executable_name(name);

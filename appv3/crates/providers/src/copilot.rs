@@ -213,13 +213,13 @@ pub async fn model_catalog() -> Arc<Catalog> {
         return c;
     }
     let cat = Arc::new(fetch_catalog(&token, &base).await);
-    catalog_cache().lock().unwrap().insert((crate::plugin::sha256_hex(&token), base), (Instant::now(), cat.clone()));
+    catalog_cache().lock().unwrap().insert((appv3_core::digest::sha256_hex(&token), base), (Instant::now(), cat.clone()));
     cat
 }
 
 /// The cached `/models` catalog for this token, if younger than the TTL.
 fn fresh_cached_catalog(token: &str, base: &str) -> Option<Arc<Catalog>> {
-    let key = (crate::plugin::sha256_hex(token), base.to_string());
+    let key = (appv3_core::digest::sha256_hex(token), base.to_string());
     catalog_cache().lock().unwrap().get(&key).filter(|(t, _)| t.elapsed() < CATALOG_TTL).map(|(_, c)| c.clone())
 }
 

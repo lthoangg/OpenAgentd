@@ -177,7 +177,7 @@ fn resolve_aws_credentials_in(base: &Path, profile_name: Option<&str>) -> Result
     // sha256 of its ARN in the filename. Reading whichever file sorts first
     // would answer as another account, or as an expired session, so this
     // profile's own file is the only one tried.
-    let own = login_session_arn(&read_ini(&aws.join("config")).unwrap_or_default(), &profile).map(|arn| format!("{}.json", hex::encode(Sha256::digest(arn.as_bytes()))));
+    let own = login_session_arn(&read_ini(&aws.join("config")).unwrap_or_default(), &profile).map(|arn| format!("{}.json", appv3_core::digest::sha256_hex(arn.as_bytes())));
     if let Some(name) = own.as_deref() {
         for dir in [aws.join("login").join("cache"), aws.join("sso").join("cache"), aws.join("cli").join("cache")] {
             let Ok(data) = std::fs::read(dir.join(name)).map(|b| serde_json::from_slice::<Value>(&b)) else { continue };
@@ -298,9 +298,9 @@ pub fn sign_bearer_token(creds: &Creds, region: &str, now: chrono::DateTime<chro
     }
     params.sort();
     let cq = params.iter().map(|(k, v)| format!("{}={}", quote(k), quote(v))).collect::<Vec<_>>().join("&");
-    let payload_hash = hex::encode(Sha256::digest(b""));
+    let payload_hash = appv3_core::digest::sha256_hex(b"");
     let canonical = format!("POST\n/\n{cq}\nhost:{host}\n\nhost\n{payload_hash}");
-    let sts = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", hex::encode(Sha256::digest(canonical.as_bytes())));
+    let sts = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", appv3_core::digest::sha256_hex(canonical.as_bytes()));
     let k_date = hmac_sha256(format!("AWS4{sk}").as_bytes(), date.as_bytes());
     let k_region = hmac_sha256(&k_date, region.as_bytes());
     let k_service = hmac_sha256(&k_region, service.as_bytes());
@@ -582,8 +582,7 @@ mod tests {
         for (arn, expires_at, key_id) in cache {
             let dir = aws.join("login").join("cache");
             std::fs::create_dir_all(&dir).unwrap();
-            use sha2::{Digest as _, Sha256};
-            let name = format!("{}{}", hex::encode(Sha256::digest(arn.as_bytes())), ".json");
+            let name = format!("{}{}", appv3_core::digest::sha256_hex(arn.as_bytes()), ".json");
             std::fs::write(
                 dir.join(name),
                 json!({"accessToken": {"accessKeyId": key_id, "secretAccessKey": format!("sk-{key_id}"), "sessionToken": "st", "expiresAt": expires_at, "accountId": "1"}})

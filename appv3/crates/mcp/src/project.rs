@@ -17,7 +17,6 @@ use crate::tool::McpTool;
 use crate::{publish_status, McpManager, Runner, RunnerState, ServerState, ServerStatus};
 use appv3_agent::confirm::Proposal;
 use serde_json::{Map, Value};
-use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,16 +38,11 @@ pub fn project_file(workspace: &Path) -> PathBuf {
     workspace.join(".agents").join("mcp.json")
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
 /// The key a project's server runs under: `<name>@<first 10 hex digits of
 /// the workspace path's SHA-256>`. A name from `mcp.json` has no `@`, and a
 /// plugin's has a `/`, so it never meets either.
 pub fn runner_key(workspace: &str, name: &str) -> String {
-    let digest = Sha256::digest(workspace.as_bytes());
-    format!("{name}@{}", &hex(&digest)[..10])
+    format!("{name}@{}", &appv3_core::digest::sha256_hex(workspace)[..10])
 }
 
 /// Whether `key` is a project server's [`runner_key`].
@@ -62,7 +56,7 @@ pub fn fingerprint(cfg: &ServerConfig) -> String {
     if let Some(dir) = cfg.cwd() {
         v["cwd"] = Value::String(dir.display().to_string());
     }
-    hex(&Sha256::digest(cfgmod::py_dumps_indent2_sorted(&v).as_bytes()))
+    appv3_core::digest::sha256_hex(cfgmod::py_dumps_indent2_sorted(&v))
 }
 
 /// Validate a project file's JSON. `mcpServers` is read as `servers` (and

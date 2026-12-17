@@ -3,6 +3,7 @@
 
 pub mod auth;
 pub mod credentials;
+pub mod digest;
 pub mod env;
 pub mod error;
 pub mod home;

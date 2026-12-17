@@ -5,7 +5,6 @@ use appv3_core::pyyaml::Py;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -129,8 +128,7 @@ impl MemoryError {
 }
 
 pub fn compute_etag(raw: &[u8]) -> String {
-    let d = Sha256::digest(raw);
-    format!("\"{}\"", d.iter().map(|b| format!("{b:02x}")).collect::<String>())
+    format!("\"{}\"", appv3_core::digest::sha256_hex(raw))
 }
 
 fn canon(p: &Path) -> PathBuf {

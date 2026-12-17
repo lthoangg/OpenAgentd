@@ -1086,6 +1086,22 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(otherList)?.isInvalidated).toBe(false)
   })
 
+  // A new agent cannot be patched into its lead's fold: the fold reads its
+  // agents again, even when no chat store saw the `team` call end (a phone's
+  // Sessions page is not mounted while the lead's chat is open).
+  it("refreshes the lead's fold when a new agent starts", async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const row = (id: string, extra: Partial<SessionResponse> = {}) => ({ id, title: id, agent_name: 'code', workspace: '/repo', created_at: null, updated_at: null, ...extra })
+    const page = (rows: unknown[]) => ({ pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
+    const fold = queryKeys.session.sessions.agents('lead-a')
+    client.setQueryData(fold, page([row('agent-a', { parent_session_id: 'lead-a' })]))
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'agent-new', parent_session_id: 'lead-a' }, 1, () => 1)
+
+    expect(client.getQueryState(fold)?.isInvalidated).toBe(true)
+  })
+
   // The server sums a lead's chip from its own agents only, so an agent of
   // an agent changes its parent's row, which sits in the top lead's fold.
   it("refreshes the top lead's fold, which holds the parent, when an agent of an agent starts", async () => {

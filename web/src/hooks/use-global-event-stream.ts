@@ -195,6 +195,10 @@ function markSessionRunning(
       predicate: (query) => holdsRow(query.state.data as CachedPages, leadId),
     })
     queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
+    // A new agent is in no fold yet and cannot be patched in: its lead's
+    // fold reads its agents again.
+    const fold = queryKeys.session.sessions.agents(leadId)
+    if (!holdsRow(queryClient.getQueryData<CachedPages>(fold), sessionId)) queryClient.invalidateQueries({ queryKey: fold })
     return
   }
   if (!patched && !bumped) {

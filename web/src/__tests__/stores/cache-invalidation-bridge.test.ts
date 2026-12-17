@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, mock } from 'bun:test'
 import { QueryClient, type InfiniteData } from '@tanstack/react-query'
-import { bumpSessionActivity, removeFromTeam, applyCacheInvalidations, patchSessionRunning, patchSessionTitle, prependSession, prependWorkspaceSession } from '@/stores/cache-invalidation-bridge'
+import { bumpSessionActivity, removeFromTeam, applyCacheInvalidations, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle, prependSession, prependWorkspaceSession } from '@/stores/cache-invalidation-bridge'
 import { queryKeys } from '@/queries'
 import type { CacheInvalidation } from '@/stores/useAgentStore'
 import type { SessionPageResponse, SessionResponse } from '@/api/types'
@@ -24,6 +24,8 @@ function makeMockClient() {
     // that branch so the stubs just satisfy the BridgeQueryClient
     // type without observing behaviour.
     getQueryData: mock(() => undefined),
+    getQueriesData: mock(() => []),
+    getQueryState: mock(() => undefined),
     setQueryData: mock(() => undefined),
     setQueriesData: mock(() => []),
   }
@@ -658,6 +660,8 @@ function makeSpiedBridgeClient(client: QueryClient) {
     bridge: {
       invalidateQueries,
       getQueryData: client.getQueryData.bind(client),
+      getQueriesData: client.getQueriesData.bind(client),
+      getQueryState: client.getQueryState.bind(client),
       setQueryData: client.setQueryData.bind(client),
       setQueriesData: client.setQueriesData.bind(client),
     },
@@ -687,6 +691,38 @@ describe('applyCacheInvalidations — session_running', () => {
       queryKey: queryKeys.session.sessions.all(),
     })
   })
+})
+
+// A patch mirrors one row; it does not make a list current. TanStack marks
+// any written query fresh and valid, so a list invalidated while off screen
+// (a phone's Sessions page behind a chat) never read itself again.
+describe('row patches keep a list due for its refetch', () => {
+  const lists = (client: QueryClient) => {
+    const holding = queryKeys.session.sessions.agents('lead')
+    const other = queryKeys.session.sessions.workspace('/elsewhere', 'activity')
+    seedInfinite(client, [[makeSession('s1', 'A')]], holding)
+    seedInfinite(client, [[makeSession('s9', 'Z')]], other)
+    const before = client.getQueryState(holding)!.dataUpdatedAt
+    void client.invalidateQueries({ queryKey: queryKeys.session.sessions.all(), refetchType: 'none' })
+    return { holding, other, before }
+  }
+  const patches: [string, (client: QueryClient) => void][] = [
+    ['patchSessionRunning', (client) => patchSessionRunning(client, 's1', true)],
+    ['patchSessionActivity', (client) => patchSessionActivity(client, 's1', 'working')],
+    ['bumpSessionActivity', (client) => bumpSessionActivity(client, 's1')],
+    ['patchSessionTitle', (client) => patchSessionTitle(client, 's1', 'B')],
+    ['patchSessionGoalStatus', (client) => patchSessionGoalStatus(client, 's1', 'active')],
+  ]
+  for (const [name, patch] of patches) {
+    it(`${name} patches the row and leaves every list invalidated`, () => {
+      const client = new QueryClient()
+      const { holding, other, before } = lists(client)
+      patch(client)
+      expect(client.getQueryState(holding)?.isInvalidated).toBe(true)
+      expect(client.getQueryState(holding)?.dataUpdatedAt).toBe(before)
+      expect(client.getQueryState(other)?.isInvalidated).toBe(true)
+    })
+  }
 })
 
 describe('removeFromTeam', () => {

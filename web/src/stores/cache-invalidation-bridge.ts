@@ -7,8 +7,47 @@ import { queryKeys } from '@/queries/keys'
 
 type BridgeQueryClient = Pick<
   QueryClient,
-  'invalidateQueries' | 'setQueryData' | 'setQueriesData'
+  'invalidateQueries' | 'setQueryData' | 'setQueriesData' | 'getQueriesData' | 'getQueryState' | 'getQueryData'
 >
+
+/** What a row patch needs of the query client. */
+type PatchClient = Pick<QueryClient, 'getQueriesData' | 'getQueryData' | 'getQueryState' | 'setQueryData' | 'invalidateQueries'>
+
+/**
+ * Write a row patch into one cached query, leaving it as due for a refetch
+ * as it was. A patch mirrors one row; it does not make the query current,
+ * but TanStack marks any written query fresh and valid, so a list
+ * invalidated while off screen (a phone's Sessions page behind a chat) would
+ * never read itself again. An unchanged query is not written at all.
+ */
+function writePatch<T>(client: PatchClient, queryKey: readonly unknown[], old: T, next: T): void {
+  if (next === old || next === undefined) return
+  const state = client.getQueryState(queryKey)
+  client.setQueryData(queryKey, next, { updatedAt: state?.dataUpdatedAt })
+  if (state?.isInvalidated) void client.invalidateQueries({ queryKey, exact: true, refetchType: 'none' })
+}
+
+/** Patch every cached session list (`patch` returns the list itself to leave it). */
+function patchSessionLists(
+  client: PatchClient,
+  patch: (old: InfiniteData<SessionPageResponse>, queryKey: readonly unknown[]) => InfiniteData<SessionPageResponse>,
+  predicate?: (queryKey: readonly unknown[]) => boolean,
+): void {
+  const lists = client.getQueriesData<InfiniteData<SessionPageResponse>>({
+    queryKey: queryKeys.session.sessions.all(),
+    ...(predicate ? { predicate: (query: { queryKey: readonly unknown[] }) => predicate(query.queryKey) } : {}),
+  })
+  for (const [queryKey, old] of lists) {
+    if (isInfiniteSessionData(old)) writePatch(client, queryKey, old, patch(old, queryKey))
+  }
+}
+
+/** Patch one session's cached detail row. */
+function patchSessionDetail(client: PatchClient, sessionId: string, patch: (row: SessionResponse) => SessionResponse): void {
+  const queryKey = queryKeys.session.sessions.detail(sessionId)
+  const old = client.getQueryData<SessionResponse>(queryKey)
+  if (old) writePatch(client, queryKey, old, patch(old))
+}
 
 export function applyCacheInvalidations(
   queryClient: BridgeQueryClient,
@@ -113,7 +152,7 @@ function isInfiniteSessionData(value: unknown): value is InfiniteData<SessionPag
  * server's word leaves it needing you (opening its chat ends a run locally).
  */
 export function patchSessionRunning(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
+  queryClient: PatchClient,
   sessionId: string,
   running: boolean,
   needsInput: boolean = false,
@@ -131,37 +170,28 @@ export function patchSessionRunning(
     return next
   }
 
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      let changed = false
-      const pages = old.pages.map((page) => {
-        let pageChanged = false
-        const data = page.data.map((session) => {
-          if (session.id === sessionId) {
-            found = true
-            const patched = patchRow(session)
-            if (patched !== session) pageChanged = true
-            return patched
-          }
-          return session
-        })
-        if (!pageChanged) return page
-        changed = true
-        return { ...page, data }
+  patchSessionLists(queryClient, (old) => {
+    let changed = false
+    const pages = old.pages.map((page) => {
+      let pageChanged = false
+      const data = page.data.map((session) => {
+        if (session.id === sessionId) {
+          found = true
+          const patched = patchRow(session)
+          if (patched !== session) pageChanged = true
+          return patched
+        }
+        return session
       })
-      // Return the original reference when nothing moved so subscribers of an
-      // already-correct list are not re-rendered.
-      return changed ? { ...old, pages } : old
-    },
-  )
-
-  queryClient.setQueryData<SessionResponse>(
-    queryKeys.session.sessions.detail(sessionId),
-    (old) => (old ? patchRow(old) : old),
-  )
-
+      if (!pageChanged) return page
+      changed = true
+      return { ...page, data }
+    })
+    // The original reference when nothing moved: the list is not written,
+    // and subscribers of an already-correct list are not re-rendered.
+    return changed ? { ...old, pages } : old
+  })
+  patchSessionDetail(queryClient, sessionId, patchRow)
   return found
 }
 
@@ -171,29 +201,25 @@ export function patchSessionRunning(
  * when a cached row had it.
  */
 export function patchSessionActivity(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
+  queryClient: PatchClient,
   sessionId: string,
   activity: SessionActivity,
 ): boolean {
   let found = false
   const patchRow = (row: SessionResponse) => (row.activity === activity ? row : { ...row, activity })
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      let changed = false
-      const pages = old.pages.map((page) => {
-        if (!page.data.some((s) => s.id === sessionId)) return page
-        found = true
-        const data = page.data.map((s) => (s.id === sessionId ? patchRow(s) : s))
-        if (data.every((s, i) => s === page.data[i])) return page
-        changed = true
-        return { ...page, data }
-      })
-      return changed ? { ...old, pages } : old
-    },
-  )
-  queryClient.setQueryData<SessionResponse>(queryKeys.session.sessions.detail(sessionId), (old) => (old ? patchRow(old) : old))
+  patchSessionLists(queryClient, (old) => {
+    let changed = false
+    const pages = old.pages.map((page) => {
+      if (!page.data.some((s) => s.id === sessionId)) return page
+      found = true
+      const data = page.data.map((s) => (s.id === sessionId ? patchRow(s) : s))
+      if (data.every((s, i) => s === page.data[i])) return page
+      changed = true
+      return { ...page, data }
+    })
+    return changed ? { ...old, pages } : old
+  })
+  patchSessionDetail(queryClient, sessionId, patchRow)
   return found
 }
 
@@ -258,82 +284,64 @@ function findCachedRow(
  * nothing to move or insert, and only a refetch can show the session.
  */
 export function bumpSessionActivity(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData' | 'getQueriesData' | 'getQueryData'>,
+  queryClient: PatchClient,
   sessionId: string,
   at: string = new Date().toISOString(),
 ): boolean {
   const newer = (current: string | null | undefined) =>
     !current || Date.parse(current) < Date.parse(at)
 
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      let changed = false
-      const pages = old.pages.map((page) => {
-        if (!page.data.some((session) => session.id === sessionId && newer(session.last_message_at))) return page
-        changed = true
-        return { ...page, data: page.data.map((session) => (session.id === sessionId ? { ...session, last_message_at: at } : session)) }
-      })
-      return changed ? { ...old, pages } : old
-    },
-  )
+  patchSessionLists(queryClient, (old) => {
+    let changed = false
+    const pages = old.pages.map((page) => {
+      if (!page.data.some((session) => session.id === sessionId && newer(session.last_message_at))) return page
+      changed = true
+      return { ...page, data: page.data.map((session) => (session.id === sessionId ? { ...session, last_message_at: at } : session)) }
+    })
+    return changed ? { ...old, pages } : old
+  })
 
   // Read after the patch above, so the row carries the new time and turn state.
   const cachedRow = findCachedRow(queryClient, sessionId)
 
-  const activityLists = queryClient.getQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all(), predicate: (query) => isActivitySortedList(query.queryKey) },
-  )
-  for (const [queryKey] of activityLists) {
-    queryClient.setQueryData<InfiniteData<SessionPageResponse>>(queryKey, (old) => {
-      if (!isInfiniteSessionData(old) || old.pages.length === 0) return old
-      if (old.pages[0].data[0]?.id === sessionId) return old
-      const pageIndex = old.pages.findIndex((page) => page.data.some((session) => session.id === sessionId))
-      if (pageIndex < 0) {
-        if (!cachedRow || !listShouldHold(queryKey, cachedRow)) return old
-        const row = newer(cachedRow.last_message_at) ? { ...cachedRow, last_message_at: at } : cachedRow
-        const [first, ...rest] = old.pages
-        return { ...old, pages: [{ ...first, data: [row, ...first.data] }, ...rest] }
-      }
-      const row = old.pages[pageIndex].data.find((session) => session.id === sessionId)!
-      const pages = old.pages.map((page, index) => {
-        const data = index === pageIndex ? page.data.filter((session) => session.id !== sessionId) : page.data
-        return index === 0 ? { ...page, data: [row, ...data] } : index === pageIndex ? { ...page, data } : page
-      })
-      return { ...old, pages }
+  patchSessionLists(queryClient, (old, queryKey) => {
+    if (old.pages.length === 0) return old
+    if (old.pages[0].data[0]?.id === sessionId) return old
+    const pageIndex = old.pages.findIndex((page) => page.data.some((session) => session.id === sessionId))
+    if (pageIndex < 0) {
+      if (!cachedRow || !listShouldHold(queryKey, cachedRow)) return old
+      const row = newer(cachedRow.last_message_at) ? { ...cachedRow, last_message_at: at } : cachedRow
+      const [first, ...rest] = old.pages
+      return { ...old, pages: [{ ...first, data: [row, ...first.data] }, ...rest] }
+    }
+    const row = old.pages[pageIndex].data.find((session) => session.id === sessionId)!
+    const pages = old.pages.map((page, index) => {
+      const data = index === pageIndex ? page.data.filter((session) => session.id !== sessionId) : page.data
+      return index === 0 ? { ...page, data: [row, ...data] } : index === pageIndex ? { ...page, data } : page
     })
-  }
+    return { ...old, pages }
+  }, isActivitySortedList)
 
-  queryClient.setQueryData<SessionResponse>(
-    queryKeys.session.sessions.detail(sessionId),
-    (old) => (old && newer(old.last_message_at) ? { ...old, last_message_at: at } : old),
-  )
+  patchSessionDetail(queryClient, sessionId, (old) => (newer(old.last_message_at) ? { ...old, last_message_at: at } : old))
   return cachedRow !== null
 }
 
 export function patchSessionTitle(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
+  queryClient: PatchClient,
   sessionId: string,
   title: string,
 ): void {
-  queryClient.setQueryData<SessionResponse>(
-    queryKeys.session.sessions.detail(sessionId),
-    (old) => old ? { ...old, title } : old,
-  )
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      return {
-        ...old,
-        pages: old.pages.map((page) => ({
-          ...page,
-          data: page.data.map((s) => (s.id === sessionId ? { ...s, title } : s)),
-        })),
-      }
-    },
-  )
+  patchSessionDetail(queryClient, sessionId, (old) => (old.title === title ? old : { ...old, title }))
+  patchSessionLists(queryClient, (old) => {
+    if (!old.pages.some((page) => page.data.some((s) => s.id === sessionId && s.title !== title))) return old
+    return {
+      ...old,
+      pages: old.pages.map((page) => ({
+        ...page,
+        data: page.data.map((s) => (s.id === sessionId ? { ...s, title } : s)),
+      })),
+    }
+  })
 }
 
 /**
@@ -342,28 +350,21 @@ export function patchSessionTitle(
  * ``null`` means no live goal.
  */
 export function patchSessionGoalStatus(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
+  queryClient: PatchClient,
   sessionId: string,
   status: 'active' | 'paused' | null,
 ): void {
   const same = (current: SessionResponse['goal_status']) => (current ?? null) === status
-  queryClient.setQueryData<SessionResponse>(
-    queryKeys.session.sessions.detail(sessionId),
-    (old) => (old && !same(old.goal_status) ? { ...old, goal_status: status } : old),
-  )
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      let changed = false
-      const pages = old.pages.map((page) => {
-        if (!page.data.some((s) => s.id === sessionId && !same(s.goal_status))) return page
-        changed = true
-        return { ...page, data: page.data.map((s) => (s.id === sessionId ? { ...s, goal_status: status } : s)) }
-      })
-      return changed ? { ...old, pages } : old
-    },
-  )
+  patchSessionDetail(queryClient, sessionId, (old) => (same(old.goal_status) ? old : { ...old, goal_status: status }))
+  patchSessionLists(queryClient, (old) => {
+    let changed = false
+    const pages = old.pages.map((page) => {
+      if (!page.data.some((s) => s.id === sessionId && !same(s.goal_status))) return page
+      changed = true
+      return { ...page, data: page.data.map((s) => (s.id === sessionId ? { ...s, goal_status: status } : s)) }
+    })
+    return changed ? { ...old, pages } : old
+  })
 }
 
 function prependSessionToInfiniteData(

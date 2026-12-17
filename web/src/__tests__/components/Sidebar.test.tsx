@@ -18,7 +18,7 @@ import {
   workspaceTreeResponse,
 } from './Sidebar/harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar frame and drawer', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cleanupSidebarHarness, fx, renderSidebarWithProps, resetSidebarHarness, seedSessions } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar Locate folder and Change folder', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

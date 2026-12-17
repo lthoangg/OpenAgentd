@@ -9,7 +9,7 @@ import {
   resetSidebarHarness,
 } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar row keys', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

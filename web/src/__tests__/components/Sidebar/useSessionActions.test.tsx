@@ -15,7 +15,7 @@ import {
   updateSessionTitleMutate,
 } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar session actions', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

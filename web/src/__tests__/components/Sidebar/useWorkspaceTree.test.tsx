@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, waitFor } from '@testing-library/react'
 import { cleanupSidebarHarness, renderSidebarForSessions, resetSidebarHarness } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar workspace tree refresh', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

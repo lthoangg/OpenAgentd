@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cleanupSidebarHarness, fx, navigate, renderSidebarForSessions, renderSidebarWithProps, resetSidebarHarness } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar Needs you section', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

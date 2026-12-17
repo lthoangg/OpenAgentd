@@ -11,7 +11,7 @@ import {
   seedSessions,
 } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar session search', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

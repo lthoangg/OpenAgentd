@@ -17,7 +17,7 @@ import {
 } from './harness'
 import { runOf } from '@/stores/useAgentStore/run-state'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar checkout menu', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

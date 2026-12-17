@@ -4,7 +4,7 @@ import { act, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanupSidebarHarness, fx, renderSidebarWithProps, resetSidebarHarness } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar frame width and resize', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

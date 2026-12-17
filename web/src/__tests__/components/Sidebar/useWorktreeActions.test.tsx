@@ -12,7 +12,7 @@ import {
   worktreeChip,
 } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar worktree actions', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

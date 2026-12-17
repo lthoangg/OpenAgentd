@@ -15,7 +15,7 @@ import {
   workspaceTreeResponse,
 } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar Open workspace dialog and trust prompt', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 

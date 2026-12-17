@@ -108,7 +108,7 @@ function DropdownItem({
       data-highlighted={highlighted || undefined}
       className={cn(
         MENU_ITEM_CLASS,
-        'outline-none',
+        'shrink-0 outline-none',
         'text-(--color-text)',
         className,
       )}
@@ -177,7 +177,12 @@ function Dropdown({
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   usePresenceMotion(panelRef, panelMounted, panelClosing)
-  const [pos, setPos] = useState({ top: 0, left: 0, width: 0, flipsUp: false })
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight?: number; flipsUp: boolean }>({
+    top: 0,
+    left: 0,
+    width: 0,
+    flipsUp: false,
+  })
   const uid = useId()
   /** Index of the keyboard's active option, or -1 for none. */
   const [highlight, setHighlight] = useState(-1)
@@ -186,18 +191,22 @@ function Dropdown({
     const t = triggerRef.current
     if (!t) return
     const rect = t.getBoundingClientRect()
-    const panelH = panelRef.current?.offsetHeight ?? 200
-    const panelW = panelRef.current?.offsetWidth ?? rect.width
+    const panel = panelRef.current
+    const panelH = (panel && Math.max(panel.scrollHeight, panel.offsetHeight)) || 200
+    const panelW = panel?.offsetWidth ?? rect.width
     // Measure against the *visible* area: on iOS the soft keyboard covers the
     // bottom of the screen without shrinking ``innerHeight``.
-    const flipsUp = rect.bottom + 4 + panelH > getVisibleViewport().bottom
-    const left = align === 'end'
-      ? Math.max(8, rect.right - Math.max(panelW, rect.width))
-      : rect.left
+    const vp = getVisibleViewport()
+    const below = vp.bottom - rect.bottom - 12
+    const above = rect.top - vp.top - 12
+    // Flip upward only when the panel overflows below and there is more room above.
+    const flipsUp = panelH > below && above > below
+    const space = Math.max(0, Math.floor(flipsUp ? above : below))
     setPos({
-      top: flipsUp ? rect.top - panelH - 4 + window.scrollY : rect.bottom + 4 + window.scrollY,
-      left: left + window.scrollX,
+      top: flipsUp ? Math.max(vp.top + 8, rect.top - Math.min(panelH, space || panelH) - 4) : rect.bottom + 4,
+      left: align === 'end' ? Math.max(8, rect.right - Math.max(panelW, rect.width)) : rect.left,
       width: rect.width,
+      maxHeight: space || undefined,
       flipsUp,
     })
   }, [align])
@@ -205,10 +214,13 @@ function Dropdown({
   useEffect(() => {
     if (!panelMounted) return
     reposition()
-    window.addEventListener('scroll', reposition, { passive: true, capture: true })
+    const onScroll = (e: Event) => {
+      if (!panelRef.current?.contains(e.target as Node)) reposition()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true })
     const stopViewport = onVisibleViewportChange(reposition)
     return () => {
-      window.removeEventListener('scroll', reposition, { capture: true })
+      window.removeEventListener('scroll', onScroll, { capture: true })
       stopViewport()
     }
   }, [panelMounted, reposition])
@@ -236,11 +248,12 @@ function Dropdown({
   // Opening it closes the other menus and popovers, not the one it sits in.
   const layer = useKeyLayer(open, { kind: 'transient', onClose: () => setOpen(false) })
 
-  // Drop the active option when the menu closes so a stale
-  // aria-activedescendant never points at a hidden node.
+  // Drop the active option when closed; while open, keep it scrolled into view
+  // since focus stays on the trigger.
   useEffect(() => {
     if (!open) setHighlight(-1)
-  }, [open])
+    else if (highlight >= 0) document.getElementById(`${uid}-item-${highlight}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, highlight, uid])
 
   // In select mode: derive display label + inject active+onSelect into items
   const childrenArray = Children.toArray(children)
@@ -410,10 +423,8 @@ function Dropdown({
           data-slot="dropdown-panel"
           className={cn(
             // The menu layer (ui/menu/context-menu MENU_LAYER_CLASS): above notices.
-            'fixed z-70 flex flex-col gap-0.5',
-            'min-w-(--dropdown-anchor-width) overscroll-contain',
+            'fixed z-70 flex flex-col gap-0.5 overflow-y-auto overflow-x-hidden min-w-(--dropdown-anchor-width) overscroll-contain outline-none',
             MENU_PANEL_CLASS,
-            'outline-none',
             // Grow out of the corner at the trigger (usePresenceMotion: in at
             // ``base`` on ``ease-out``, out at ``fast``, interruptible).
             pos.flipsUp
@@ -421,7 +432,12 @@ function Dropdown({
               : (align === 'end' ? 'origin-top-right' : 'origin-top-left'),
             panelClassName,
           )}
-          style={{ top: pos.top, left: pos.left, '--dropdown-anchor-width': `${pos.width}px` } as React.CSSProperties}
+          style={{
+            top: pos.top,
+            left: pos.left,
+            maxHeight: pos.maxHeight,
+            '--dropdown-anchor-width': `${pos.width}px`,
+          } as React.CSSProperties}
         >
           <KeyLayerScope layer={layer}>{items}</KeyLayerScope>
         </div>,

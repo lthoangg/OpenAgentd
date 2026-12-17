@@ -5,8 +5,8 @@ use crate::events::{self, UsageFrame};
 use crate::plan;
 use crate::prompts;
 use crate::stream_store::store;
-use crate::streaming::{merge_consecutive_user_messages, RetryItem, RetryStream};
-use appv3_providers::{registry::get_model_limits, usage::usage_to_dict, ChatMessage, ContentBlock, Kwargs, LlmProvider, MessageMeta};
+use crate::streaming::merge_consecutive_user_messages;
+use appv3_providers::{registry::get_model_limits, ChatMessage, ContentBlock, LlmProvider, MessageMeta};
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::otel::{set_usage_span_attributes, WORKSPACE_ATTR};
+use super::otel::WORKSPACE_ATTR;
 use appv3_core::otel::{self, Span, SpanKind};
 
 /// Who a summarization span belongs to. The LLM-call span carries it too:
@@ -27,13 +27,6 @@ fn span_identity(ctx: &RunContext) -> Vec<(&'static str, Value)> {
         attrs.push((WORKSPACE_ATTR, json!(ws)));
     }
     attrs
-}
-
-/// A failed summariser LLM call: its error type and message.
-struct LlmFailure {
-    name: String,
-    message: String,
-    cancelled: bool,
 }
 
 pub const DEFAULT_PROMPT_TOKEN_THRESHOLD: i64 = 250_000;
@@ -578,121 +571,6 @@ impl SummarizationHook {
         }
     }
 
-    /// The LLM call inside the `summarization_llm_call` CLIENT span.
-    async fn call_llm(&self, ctx: &RunContext, messages: Vec<ChatMessage>, tools: Option<&[Value]>, max_tokens: Option<i64>) -> Result<(String, Option<Value>), LlmFailure> {
-        let span = Span::start("summarization_llm_call", SpanKind::Client, span_identity(ctx));
-        let t0 = std::time::Instant::now();
-        let model_id = self.model_id.clone().or_else(|| self.provider.cost_model_id()).filter(|m| !m.is_empty());
-        let mut provider_name = self.provider.provider_name().filter(|p| !p.is_empty()).map(String::from);
-        span.set_attr("gen_ai.operation.name", "summarization");
-        if let Some(p) = &provider_name {
-            span.set_attr("gen_ai.provider.name", p.as_str());
-        }
-        if let Some(mid) = &model_id {
-            let mut model_name = mid.clone();
-            if let Some((pp, pm)) = mid.split_once(':') {
-                if provider_name.is_none() {
-                    provider_name = Some(pp.to_string()).filter(|p| !p.is_empty());
-                }
-                if !pm.is_empty() {
-                    model_name = pm.to_string();
-                }
-            }
-            span.set_attr("gen_ai.request.model", model_name);
-            if let Some(p) = &provider_name {
-                span.set_attr("gen_ai.provider.name", p.as_str());
-            }
-        }
-        if let Some(m) = max_tokens {
-            span.set_attr("gen_ai.request.max_tokens", m);
-        }
-        let res =
-            otel::scope(Some(span.ctx()), self.call_llm_inner(ctx, messages, tools, max_tokens, model_id.clone(), crate::streaming::routes_by_session(provider_name.as_deref())))
-                .await;
-        match res {
-            Err(f) => {
-                if f.cancelled {
-                    span.exit_with_exception(crate::errors::CANCELLED, "");
-                } else {
-                    span.set_attr("error.type", f.name.as_str());
-                    span.set_error();
-                    span.exit_with_exception(&f.name, &f.message);
-                }
-                Err(f)
-            }
-            Ok((text, last_usage)) => {
-                span.set_attr("summarization.llm_duration_s", json!(appv3_core::pymath::py_round(t0.elapsed().as_secs_f64(), 3)));
-                span.set_attr("summarization.response_length", text.chars().count());
-                let usage = last_usage.map(|u| usage_to_dict(&u, model_id.as_deref()));
-                if let Some(u) = &usage {
-                    tracing::info!(
-                        "summarization_usage model={:?} input={:?} output={:?} cache={}",
-                        model_id,
-                        u.get("input"),
-                        u.get("output"),
-                        u.get("cache").cloned().unwrap_or(json!(0))
-                    );
-                    set_usage_span_attributes(&span, u);
-                }
-                span.set_ok();
-                span.end();
-                Ok((text.trim().to_string(), usage))
-            }
-        }
-    }
-
-    async fn call_llm_inner(
-        &self,
-        ctx: &RunContext,
-        messages: Vec<ChatMessage>,
-        tools: Option<&[Value]>,
-        max_tokens: Option<i64>,
-        model_id: Option<String>,
-        send_session_id: bool,
-    ) -> Result<(String, Option<appv3_providers::Usage>), LlmFailure> {
-        let mut kw = Kwargs::new();
-        if let Some(m) = max_tokens {
-            kw.insert("max_tokens".into(), json!(m));
-        }
-        kw.insert("tool_choice".into(), json!("none"));
-        if send_session_id {
-            if let Some(s) = &ctx.session_id {
-                kw.insert("session_id".into(), json!(s));
-            }
-        }
-        let label = model_id.clone().unwrap_or_else(|| "summarizer".into());
-        let messages = crate::streaming::fit_request_images(messages, &label).await;
-        let mut rs = RetryStream::new(self.provider.clone(), label, &messages, tools, kw, None, None);
-        let mut text = String::new();
-        let mut last_usage = None;
-        loop {
-            match rs.next().await {
-                Ok(Some(RetryItem::Restart)) => text.clear(),
-                Ok(Some(RetryItem::Chunk(c))) => {
-                    if c.usage.is_some() {
-                        last_usage = c.usage.clone();
-                    }
-                    if let Some(content) = c.choices.first().and_then(|ch| ch.delta.content.clone()).filter(|s| !s.is_empty()) {
-                        text.push_str(&content);
-                        if let Some(sid) = &ctx.session_id {
-                            store().push_event(sid, &events::summarization_content(&ctx.agent_name, &content), false);
-                        }
-                    }
-                }
-                Ok(None) => break,
-                Err(e) => {
-                    return Err(match e {
-                        crate::streaming::ModelError::Agent(a) => {
-                            LlmFailure { name: crate::errors::error_type(&a).into(), message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
-                        }
-                        crate::streaming::ModelError::Transient { error_type, message } => LlmFailure { name: error_type, message, cancelled: false },
-                    })
-                }
-            }
-        }
-        Ok((text, last_usage))
-    }
-
     fn note_failure(&self, forced: bool) {
         if !forced {
             *self.failed_at.lock().unwrap() = Some(std::time::Instant::now());
@@ -980,6 +858,7 @@ impl Hook for SummarizationHook {
 }
 
 pub mod ledger;
+mod llm;
 pub mod threshold;
 use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
 

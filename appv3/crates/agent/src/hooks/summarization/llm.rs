@@ -1,0 +1,179 @@
+//! The summariser's model call: its CLIENT span, the request, and one retry
+//! without media when the provider refuses the request over a file.
+
+use super::{span_identity, SummarizationHook};
+use crate::events;
+use crate::hooks::otel::set_usage_span_attributes;
+use crate::hooks::RunContext;
+use crate::stream_store::store;
+use crate::streaming::{RetryItem, RetryStream};
+use appv3_core::otel::{self, Span, SpanKind};
+use appv3_providers::{usage::usage_to_dict, ChatMessage, ContentBlock, Kwargs};
+use serde_json::{json, Value};
+
+/// A failed summariser LLM call: its error type and message.
+pub(super) struct LlmFailure {
+    pub(super) name: String,
+    pub(super) message: String,
+    pub(super) cancelled: bool,
+}
+
+impl SummarizationHook {
+    /// The LLM call inside the `summarization_llm_call` CLIENT span.
+    pub(super) async fn call_llm(
+        &self,
+        ctx: &RunContext,
+        messages: Vec<ChatMessage>,
+        tools: Option<&[Value]>,
+        max_tokens: Option<i64>,
+    ) -> Result<(String, Option<Value>), LlmFailure> {
+        let span = Span::start("summarization_llm_call", SpanKind::Client, span_identity(ctx));
+        let t0 = std::time::Instant::now();
+        let model_id = self.model_id.clone().or_else(|| self.provider.cost_model_id()).filter(|m| !m.is_empty());
+        let mut provider_name = self.provider.provider_name().filter(|p| !p.is_empty()).map(String::from);
+        span.set_attr("gen_ai.operation.name", "summarization");
+        if let Some(p) = &provider_name {
+            span.set_attr("gen_ai.provider.name", p.as_str());
+        }
+        if let Some(mid) = &model_id {
+            let mut model_name = mid.clone();
+            if let Some((pp, pm)) = mid.split_once(':') {
+                if provider_name.is_none() {
+                    provider_name = Some(pp.to_string()).filter(|p| !p.is_empty());
+                }
+                if !pm.is_empty() {
+                    model_name = pm.to_string();
+                }
+            }
+            span.set_attr("gen_ai.request.model", model_name);
+            if let Some(p) = &provider_name {
+                span.set_attr("gen_ai.provider.name", p.as_str());
+            }
+        }
+        if let Some(m) = max_tokens {
+            span.set_attr("gen_ai.request.max_tokens", m);
+        }
+        let res =
+            otel::scope(Some(span.ctx()), self.call_llm_inner(ctx, messages, tools, max_tokens, model_id.clone(), crate::streaming::routes_by_session(provider_name.as_deref())))
+                .await;
+        match res {
+            Err(f) => {
+                if f.cancelled {
+                    span.exit_with_exception(crate::errors::CANCELLED, "");
+                } else {
+                    span.set_attr("error.type", f.name.as_str());
+                    span.set_error();
+                    span.exit_with_exception(&f.name, &f.message);
+                }
+                Err(f)
+            }
+            Ok((text, last_usage)) => {
+                span.set_attr("summarization.llm_duration_s", json!(appv3_core::pymath::py_round(t0.elapsed().as_secs_f64(), 3)));
+                span.set_attr("summarization.response_length", text.chars().count());
+                let usage = last_usage.map(|u| usage_to_dict(&u, model_id.as_deref()));
+                if let Some(u) = &usage {
+                    tracing::info!(
+                        "summarization_usage model={:?} input={:?} output={:?} cache={}",
+                        model_id,
+                        u.get("input"),
+                        u.get("output"),
+                        u.get("cache").cloned().unwrap_or(json!(0))
+                    );
+                    set_usage_span_attributes(&span, u);
+                }
+                span.set_ok();
+                span.end();
+                Ok((text.trim().to_string(), usage))
+            }
+        }
+    }
+
+    async fn call_llm_inner(
+        &self,
+        ctx: &RunContext,
+        messages: Vec<ChatMessage>,
+        tools: Option<&[Value]>,
+        max_tokens: Option<i64>,
+        model_id: Option<String>,
+        send_session_id: bool,
+    ) -> Result<(String, Option<appv3_providers::Usage>), LlmFailure> {
+        let mut kw = Kwargs::new();
+        if let Some(m) = max_tokens {
+            kw.insert("max_tokens".into(), json!(m));
+        }
+        kw.insert("tool_choice".into(), json!("none"));
+        if send_session_id {
+            if let Some(s) = &ctx.session_id {
+                kw.insert("session_id".into(), json!(s));
+            }
+        }
+        let label = model_id.clone().unwrap_or_else(|| "summarizer".into());
+        let mut messages = crate::streaming::fit_request_images(messages, &label).await;
+        let mut result = self.stream_summary(ctx, &messages, tools, kw.clone(), &label).await;
+        // A provider refuses the whole request over one file it cannot
+        // decode, such as a video read while it was still being rendered.
+        // The summary is worth more than the media, so try once without it.
+        if let Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400), .. })) = &result {
+            if drop_media(&mut messages) {
+                tracing::warn!("summarization_media_refused model={label}: retrying once without images, audio or video");
+                result = self.stream_summary(ctx, &messages, tools, kw, &label).await;
+            }
+        }
+        result.map_err(|e| match e {
+            crate::streaming::ModelError::Agent(a) => {
+                LlmFailure { name: crate::errors::error_type(&a).into(), message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
+            }
+            crate::streaming::ModelError::Transient { error_type, message } => LlmFailure { name: error_type, message, cancelled: false },
+        })
+    }
+
+    async fn stream_summary(
+        &self,
+        ctx: &RunContext,
+        messages: &[ChatMessage],
+        tools: Option<&[Value]>,
+        kw: Kwargs,
+        label: &str,
+    ) -> Result<(String, Option<appv3_providers::Usage>), crate::streaming::ModelError> {
+        let mut rs = RetryStream::new(self.provider.clone(), label, messages, tools, kw, None, None);
+        let mut text = String::new();
+        let mut last_usage = None;
+        loop {
+            match rs.next().await? {
+                Some(RetryItem::Restart) => text.clear(),
+                Some(RetryItem::Chunk(c)) => {
+                    if c.usage.is_some() {
+                        last_usage = c.usage.clone();
+                    }
+                    if let Some(content) = c.choices.first().and_then(|ch| ch.delta.content.clone()).filter(|s| !s.is_empty()) {
+                        text.push_str(&content);
+                        if let Some(sid) = &ctx.session_id {
+                            store().push_event(sid, &events::summarization_content(&ctx.agent_name, &content), false);
+                        }
+                    }
+                }
+                None => break,
+            }
+        }
+        Ok((text, last_usage))
+    }
+}
+
+/// Replaces every image, audio and video block with a one-line note; false
+/// when there were none.
+fn drop_media(messages: &mut [ChatMessage]) -> bool {
+    let mut dropped = false;
+    for m in messages.iter_mut() {
+        let (ChatMessage::User { parts: Some(p), .. } | ChatMessage::Tool { parts: Some(p), .. }) = m else { continue };
+        for b in p.iter_mut() {
+            let note = match b {
+                ContentBlock::Text { .. } => continue,
+                ContentBlock::MediaFile { path, .. } => format!("[{path}: left out of the summary request]"),
+                _ => "[Image: left out of the summary request]".to_string(),
+            };
+            *b = ContentBlock::text(note);
+            dropped = true;
+        }
+    }
+    dropped
+}

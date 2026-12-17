@@ -911,3 +911,42 @@ fn summary_prompts_know_the_session_log_keeps_the_lists() {
     // The log lists only changed files, so the summary still names files the agent only read.
     assert!(prompts::s("summary_coding").contains("why it matters: read only, or edited"));
 }
+
+/// A provider that refuses the summary request over one media file it
+/// cannot decode (a video read mid-render) gets it once more without media;
+/// a refusal with no media in the request is not retried.
+#[tokio::test]
+async fn a_summary_refused_over_media_is_asked_again_without_it() {
+    use appv3_providers::mock::MockTurn;
+    let refused = || MockTurn::Error(appv3_providers::ProviderError::http(400, "https://provider.test/v1", "media data is malformed".into(), vec![]));
+    let video = || ChatMessage::Tool {
+        content: Some("[Video: clip.mp4]".into()),
+        tool_call_id: "t1".into(),
+        name: Some("read".into()),
+        parts: Some(vec![ContentBlock::text("[Video: clip.mp4]"), ContentBlock::MediaFile { path: "/w/clip.mp4".into(), media_type: "video/mp4".into() }]),
+        meta: Default::default(),
+    };
+    let watch = || {
+        let [call, _] = tool_turn("t1", "read", json!({"path": "clip.mp4"}), "");
+        vec![ChatMessage::user("Review the clip."), call, video(), ChatMessage::assistant("Text is cut off at 0:03.")]
+    };
+
+    let provider = Arc::new(MockProvider::new(vec![refused(), MockProvider::text("Summary.")]));
+    let state = compact_with(&hook_with(provider.clone(), 0), watch()).await;
+    summary_index(&state);
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    let parts: Vec<ContentBlock> = summariser_request(&provider, 1)
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::Tool { parts: Some(p), .. } => Some(p.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(parts, vec![ContentBlock::text("[Video: clip.mp4]"), ContentBlock::text("[/w/clip.mp4: left out of the summary request]")]);
+
+    let provider = Arc::new(MockProvider::new(vec![refused(), MockProvider::text("Summary.")]));
+    let mut state = AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")], String::new());
+    assert!(!hook_with(provider.clone(), 0).summarise(&ctx(), &mut state, "sys").await);
+    assert_eq!(provider.calls.lock().unwrap().len(), 1, "no media: the refusal stands");
+}

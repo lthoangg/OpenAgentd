@@ -603,8 +603,8 @@ impl Sidecar {
         log::info!("shutting down sidecar pid={pid}");
         #[cfg(unix)]
         {
-            // SIGTERM lets uvicorn drain in-flight requests + run shutdown hooks
-            // (mcp.stop(), team.stop(), otel.shutdown(), …).
+            // SIGTERM starts the server's graceful shutdown: it finishes
+            // in-flight requests and runs its shutdown steps before exiting.
             use nix::sys::signal::{kill, Signal};
             use nix::unistd::Pid;
             let _ = kill(Pid::from_raw(pid as i32), Signal::SIGTERM);
@@ -981,7 +981,7 @@ mod tests {
 
     #[test]
     fn ordinary_stdout_lines_are_left_alone() {
-        let line = "INFO uvicorn running on http://127.0.0.1:58255";
+        let line = "INFO server listening on http://127.0.0.1:58255";
 
         assert_eq!(redact_handshake_token(line), line);
     }

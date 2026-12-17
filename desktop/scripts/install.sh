@@ -2,8 +2,8 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # OpenAgentd installer for macOS + Linux.
 #
-# Windows users: run the bundled ``OpenAgentd-x.y.z-x64.msi`` installer
-# instead. It already handles registration, Start Menu shortcut, and
+# Windows users: run `install.ps1`, or the ``OpenAgentd_<version>_x64_en-US.msi``
+# installer instead. It already handles registration, Start Menu shortcut, and
 # uninstall. (SmartScreen may warn on first launch — click "More info"
 # → "Run anyway"; the binary is unsigned but not malicious.)
 #

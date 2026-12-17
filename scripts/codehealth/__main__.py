@@ -1,14 +1,15 @@
 """Code-health analyzer CLI.
 
 Ranks "god files" and maps intra-project import dependencies across the
-Python backend and the TS/React frontend, and detects circular imports.
+Python scripts (`scripts/`) and the TS/React frontend (`web/src`), and
+detects circular imports. The Rust backend is not analyzed.
 
 Examples
 --------
     # Top god files across the whole repo (text report)
     python3 -m scripts.codehealth
 
-    # Backend only, JSON for tooling/baselines
+    # Python scripts only, JSON for tooling/baselines
     python3 -m scripts.codehealth --lang python --json > health.json
 
     # CI gate: fail if any file scores above a budget, or cycles exist

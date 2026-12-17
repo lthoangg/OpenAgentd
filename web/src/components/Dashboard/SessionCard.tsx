@@ -2,7 +2,7 @@
  * One session on the Dashboard: its state mark, title and how long it has
  * been at it, and a second line with an agent's handle and what it does now. One
  * that needs you shows its one action at rest: Review plan, Answer or
- * Approve. A click (or Enter) does that action, or shows its Changes when it
+ * Approve. A click (or Enter) does that action, or opens the session when it
  * needs nothing (`cardAction`); Review plan and Changes open beside the
  * Dashboard, and the card whose canvas is open stays marked. Right-click (or
  * Shift+F10) offers Open, Stop and Changes as a menu. Space, or resting
@@ -10,8 +10,8 @@
  * full, the running call's last output lines and the same actions. Escape
  * closes the peek. A press sinks it to 98% (not under Reduce motion).
  *
- * `touch` (the phone): a tap does what it needs from you, else opens the
- * chat; a long press opens an action sheet with Open, Changes and Stop. No
+ * `touch` (the phone): a tap does the same; a long press opens an action
+ * sheet with Open, Changes and Stop. No
  * peek and no hover buttons.
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
@@ -79,9 +79,7 @@ export function SessionCard({
   }
   const needsYou = session.state === 'needs_input'
   const done = session.state === 'done'
-  const act = cardAction(session, git, actions)
-  // A phone keeps Changes for the sheet: a tap that needs nothing opens the chat.
-  const tap = touch && !session.ask ? () => actions.open(session.id) : act
+  const act = cardAction(session, actions)
   const canStop = session.state === 'working' || session.state === 'waiting'
   const nowLine = done ? 'Done' : session.now?.label ?? STATE_LABEL[session.state]
   const time = done ? '' : elapsed(session.since, now)
@@ -148,7 +146,7 @@ export function SessionCard({
         aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${STATE_LABEL[session.state]}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
         aria-haspopup={touch ? 'dialog' : undefined}
-        onClick={tap}
+        onClick={act}
         onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
         className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left phone:h-14 [-webkit-touch-callout:none]"
       >

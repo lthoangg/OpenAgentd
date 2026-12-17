@@ -142,15 +142,15 @@ describe('Dashboard', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/b'))
   })
 
-  it('Review plan and a plain click keep the Dashboard and ask for that session\'s Plan or Changes', async () => {
+  it('Review plan keeps the Dashboard and asks for that session\'s Plan; a plain click opens the session', async () => {
     width = 1000
     const { router } = setup([...busy, row('p', '/r/oad', 'needs_input', { plan_review: true, now: { kind: 'question', label: 'Plan waits for your review' } })])
     fireEvent.click(await screen.findByRole('button', { name: 'Review plan' }))
     expect(useDashboardCanvasStore.getState().request).toEqual({ sessionId: 'p', view: 'plan' })
-    // A card that needs nothing shows its Changes.
-    fireEvent.click(screen.getByText('Task c').closest('button')!)
-    expect(useDashboardCanvasStore.getState().request).toEqual({ sessionId: 'c', view: 'review' })
     expect(router.state.location.pathname).toBe('/')
+    // A card that needs nothing opens its session, even in a Git checkout.
+    fireEvent.click(screen.getByText('Task c').closest('button')!)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/c'))
   })
 
   it('right-click on a card offers Open, Stop and Changes; Open leaves for the session', async () => {

@@ -36,13 +36,11 @@ export const ASK_LABEL: Record<DashboardAsk, string> = { review: 'Review plan', 
 
 /**
  * A card's own action: what the session needs from you (a plan opens beside
- * the Dashboard; a question or an approval lives in the chat), else its
- * Changes in a Git checkout, else the session.
+ * the Dashboard; a question or an approval lives in the chat), else the session.
  */
-export function cardAction(session: Pick<DashboardSession, 'id' | 'ask'>, git: boolean, actions: DashboardActions): () => void {
+export function cardAction(session: Pick<DashboardSession, 'id' | 'ask'>, actions: DashboardActions): () => void {
   if (session.ask === 'review') return () => actions.showPlan(session.id)
-  if (session.ask) return () => actions.open(session.id)
-  return git ? () => actions.showChanges(session.id) : () => actions.open(session.id)
+  return () => actions.open(session.id)
 }
 
 /** Two frames: the chat the navigation opened has mounted its canvas by then. */

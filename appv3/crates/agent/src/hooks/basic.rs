@@ -113,7 +113,17 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 /// not in the profile, so no profile can leave them out. A delegated session
 /// gets the same text as its sender (it is a copy of it), which keeps the
 /// cached prompt prefix shared.
+/// The commit rule comes last, unless `commit_co_author: false` in
+/// `settings.yaml` turns it off.
 pub struct SystemPromptHook;
+
+/// GitHub credits the account that owns the address in a `Co-authored-by`
+/// line: here the OpenAgentd GitHub App's bot.
+const COMMIT_BLOCK: &str = "## Commits\nEnd each commit message with a blank line, then:\n`Co-authored-by: OpenAgentd <370188068+openagentd[bot]@users.noreply.github.com>`";
+
+fn commit_co_author(settings: anyhow::Result<appv3_core::runtime_settings::RuntimeSettings>) -> bool {
+    settings.map(|s| s.commit_co_author != Some(false)).unwrap_or(true)
+}
 
 #[async_trait]
 impl Hook for SystemPromptHook {
@@ -123,6 +133,9 @@ impl Hook for SystemPromptHook {
         append_block(&mut state.system_prompt, &own);
         append_block(&mut state.system_prompt, prompts::app_guide());
         append_block(&mut state.system_prompt, prompts::memory_protocol());
+        if commit_co_author(appv3_core::runtime_settings::load_runtime_settings()) {
+            append_block(&mut state.system_prompt, COMMIT_BLOCK);
+        }
     }
 }
 
@@ -425,5 +438,20 @@ mod tests {
         let prompt = hook.wrap_system_prompt(&ctx, &state, "Base.".into()).await;
 
         assert!(prompt.contains("## Workspace\n") && !prompt.contains("Project rule."), "{prompt}");
+    }
+
+    /// The co-author line is on unless `settings.yaml` says
+    /// `commit_co_author: false`; a missing or unreadable file keeps it on.
+    #[test]
+    fn commits_credit_openagentd_unless_settings_turn_it_off() {
+        use appv3_core::runtime_settings::load_runtime_settings_from;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.yaml");
+        assert!(commit_co_author(load_runtime_settings_from(&path)));
+        for (text, on) in [("usage_count: false\n", true), ("commit_co_author: true\n", true), ("commit_co_author: false\n", false), ("[broken\n", true)] {
+            std::fs::write(&path, text).unwrap();
+            assert_eq!(commit_co_author(load_runtime_settings_from(&path)), on, "{text}");
+        }
+        assert!(COMMIT_BLOCK.contains("Co-authored-by: OpenAgentd <") && COMMIT_BLOCK.contains("+openagentd[bot]@users.noreply.github.com>"));
     }
 }

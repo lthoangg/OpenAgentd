@@ -263,7 +263,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// user who asks what is running to it.
 /// Raised by 141 for `patch` to say a step's edits and commands run in the
 /// order written, so a model puts several edits and their test in one step.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_386;
+/// Raised by 136 for the commit block, so commits credit OpenAgentd as a
+/// co-author unless `settings.yaml` turns it off.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_522;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

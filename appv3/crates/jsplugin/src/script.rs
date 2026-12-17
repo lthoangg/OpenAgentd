@@ -20,8 +20,9 @@
 //! TypeScript stripping, which regenerates the code). A script run from a
 //! file may import modules from its own folder and below, and nothing else.
 
-use crate::runtime::{normalize, rethrow, PluginLoader};
+use crate::runtime::{rethrow, PluginLoader};
 use crate::transpile::{self, line_col};
+use appv3_plugin_host::sandbox::normalize;
 use appv3_plugin_host::ImportJail;
 use futures::stream::{FuturesUnordered, StreamExt};
 use rquickjs::loader::{ImportAttributes, Resolver};

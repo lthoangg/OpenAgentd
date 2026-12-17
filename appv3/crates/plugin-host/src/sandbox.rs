@@ -18,7 +18,7 @@ use appv3_plugins::{Net, Permissions, WorkspaceAccess};
 use serde_json::{json, Value};
 use std::cell::OnceCell;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::Duration;
 
@@ -358,6 +358,22 @@ fn same_program(allowed: &str, cmd_name: &str) -> bool {
     } else {
         allowed == cmd_name
     }
+}
+
+/// `p` with `.` and `..` resolved by its text, before an import is
+/// looked up and checked against the [`ImportJail`].
+pub fn normalize(p: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
 }
 
 /// Module imports of a bundle stay inside its folder.

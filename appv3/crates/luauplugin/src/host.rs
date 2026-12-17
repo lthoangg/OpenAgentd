@@ -1,24 +1,11 @@
 //! Luau bridge to `appv3-plugin-host`'s native functions (`__n`).
 
+use appv3_plugin_host::sandbox::normalize;
 use appv3_plugin_host::{async_call, envelope, sync_call, HostState, ImportJail, NativeError};
 use mlua::{Lua, LuaSerdeExt, Table, Value as LuaValue};
 use serde_json::{json, Value};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
-
-fn normalize(p: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for c in p.components() {
-        match c {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
-}
 
 /// Resolve a relative Luau module (`./helper`, `./sub/mod`) inside `jail`.
 fn resolve_luau(from: &str, spec: &str, jail: Option<&ImportJail>) -> Result<PathBuf, String> {

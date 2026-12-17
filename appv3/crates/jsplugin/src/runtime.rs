@@ -12,6 +12,7 @@
 
 use crate::host;
 use crate::transpile;
+use appv3_plugin_host::sandbox::normalize;
 use appv3_plugin_host::{
     CallResult, CommandCtx, HostState, ImportJail, LoadOptions, LoadedPlugin, Mode, PluginError as JsError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BUSY_LIMIT,
     LOAD_TIMEOUT,
@@ -22,7 +23,7 @@ use rquickjs::{AsyncContext, AsyncRuntime, Ctx, Function, JobError, Module, Obje
 use serde_json::{Map, Value};
 use std::cell::Cell;
 use std::future::Future;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -677,20 +678,6 @@ async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, 
         state.declare_provider(id);
     }
     Ok((rt, ctx, describe))
-}
-
-pub(crate) fn normalize(p: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for c in p.components() {
-        match c {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
 }
 
 struct PluginResolver {

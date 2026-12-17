@@ -1,4 +1,5 @@
-//! Automatic plugin updates (the `plugin_updates` module).
+//! Plugin updates (automatic and approved), and installs and removals the
+//! user starts in Settings → Plugins.
 //!
 //! Ten minutes after the server starts and then once a day, it runs
 //! `agentd plugin update --auto` (this binary, argument list only). That
@@ -19,6 +20,12 @@
 //! Off with `plugin_auto_update: false` in `settings.yaml` (Settings →
 //! Plugins, `GET|PUT /api/plugins/updates`), or with the marketplace off;
 //! also off while `settings.yaml` cannot be read.
+//!
+//! Installs and removals run the same way, in the same queue:
+//! [`install_now`] runs `agentd plugin add <id> --rev <commit> --yes` for a
+//! marketplace entry still at the commit the user saw, and [`remove_now`]
+//! runs `agentd plugin remove <name> --yes` for a plugin the server found
+//! in a plugin folder. The request names a plugin, never a source or a path.
 
 use appv3_core::plugin_installs::{self, Installs};
 use appv3_core::runtime_settings as rs;
@@ -190,11 +197,14 @@ pub async fn check() {
     settle(&before).await;
 }
 
-/// Why [`update_now`] installed nothing.
+/// Why [`update_now`], [`install_now`] or [`remove_now`] changed nothing.
 #[derive(Debug)]
-pub enum UpdateError {
+pub enum ChangeError {
+    /// No such marketplace entry, or no such installed plugin.
+    NotFound(String),
     /// Nothing waits for an OK at that commit, or the marketplace moved on
-    /// (its new asks are recorded as pending).
+    /// (for an update, its new asks are recorded as pending), or the plugin
+    /// is already installed.
     Conflict(String),
     Failed(String),
 }
@@ -202,28 +212,28 @@ pub enum UpdateError {
 /// Installs the pending commit `rev` of `name`, the user having seen what
 /// it asks for. Runs as its own task, so it finishes even when the request
 /// that started it is dropped.
-pub async fn update_now(name: String, rev: String) -> Result<(), UpdateError> {
+pub async fn update_now(name: String, rev: String) -> Result<(), ChangeError> {
     tokio::spawn(async move {
         let _run = RUNS.lock().await;
         let before = records();
         let waiting = before.plugins.get(&name).and_then(|r| r.pending.as_ref()).map(|p| p.rev.clone());
         match waiting {
-            None => return Err(UpdateError::Conflict(format!("No update of {name} is waiting for your OK."))),
-            Some(p) if p != rev => return Err(UpdateError::Conflict(format!("A newer version of {name} is waiting; check what it asks for again."))),
+            None => return Err(ChangeError::Conflict(format!("No update of {name} is waiting for your OK."))),
+            Some(p) if p != rev => return Err(ChangeError::Conflict(format!("A newer version of {name} is waiting; check what it asks for again."))),
             Some(_) => {}
         }
         let ran = run_cli(&["plugin", "update", &name, "--rev", &rev, "--yes"]).await;
         settle(&before).await;
         let ran = ran.map_err(|e| {
             tracing::warn!("plugin_update_failed plugin={} error={}", name, e);
-            UpdateError::Failed("Couldn't run the update.".to_string())
+            ChangeError::Failed("Couldn't run the update.".to_string())
         })?;
         match ran.code {
             Some(0) => Ok(()),
-            Some(3) => Err(UpdateError::Conflict(format!("The marketplace has a newer version of {name} than the one you approved; check what it asks for again."))),
+            Some(3) => Err(ChangeError::Conflict(format!("The marketplace has a newer version of {name} than the one you approved; check what it asks for again."))),
             code => {
                 tracing::warn!("plugin_update_failed plugin={} code={:?} output={}", name, code, ran.output);
-                Err(UpdateError::Failed(match code {
+                Err(ChangeError::Failed(match code {
                     None => "The update took too long and was stopped; the installed version is kept.".to_string(),
                     Some(_) => format!("Couldn't update {name}; the installed version is kept. The app log says why."),
                 }))
@@ -231,7 +241,82 @@ pub async fn update_now(name: String, rev: String) -> Result<(), UpdateError> {
         }
     })
     .await
-    .unwrap_or_else(|e| Err(UpdateError::Failed(format!("The update stopped: {e}"))))
+    .unwrap_or_else(|e| Err(ChangeError::Failed(format!("The update stopped: {e}"))))
+}
+
+/// Installs marketplace entry `id` at commit `rev`, the one whose summary
+/// the user saw. Its own task, like [`update_now`].
+pub async fn install_now(id: String, rev: String) -> Result<(), ChangeError> {
+    tokio::spawn(async move {
+        let _run = RUNS.lock().await;
+        let (entries, _) = crate::marketplace::plugins::load(false).await;
+        let Some(entry) = entries.into_iter().find(|e| e.id == id) else {
+            return Err(ChangeError::NotFound(format!("No plugin named {id} in the marketplace.")));
+        };
+        let name = entry.name;
+        if crate::plugins::found().iter().any(|f| f.name == id) {
+            return Err(ChangeError::Conflict(format!("{name} is already installed.")));
+        }
+        let moved = || ChangeError::Conflict(format!("The marketplace has a newer version of {name}. Check what it adds again."));
+        if !entry.rev.eq_ignore_ascii_case(&rev) {
+            return Err(moved());
+        }
+        let ran = run_cli(&["plugin", "add", "--rev", &rev, "--yes", "--", &id]).await;
+        changed().await;
+        let ran = ran.map_err(|e| {
+            tracing::warn!("plugin_install_failed plugin={} error={}", id, e);
+            ChangeError::Failed("Couldn't run the install.".to_string())
+        })?;
+        match ran.code {
+            Some(0) => Ok(()),
+            Some(3) => Err(moved()),
+            code => {
+                tracing::warn!("plugin_install_failed plugin={} code={:?} output={}", id, code, ran.output);
+                Err(ChangeError::Failed(match code {
+                    None => format!("Installing {name} took too long and was stopped; nothing was installed."),
+                    Some(_) => format!("Couldn't install {name}. The app log says why."),
+                }))
+            }
+        }
+    })
+    .await
+    .unwrap_or_else(|e| Err(ChangeError::Failed(format!("The install stopped: {e}"))))
+}
+
+/// Removes installed plugin `name` as `agentd plugin remove` does: its
+/// folder (only the link, for a link) goes, its data folder stays. Its own
+/// task, like [`update_now`].
+pub async fn remove_now(name: String) -> Result<(), ChangeError> {
+    tokio::spawn(async move {
+        let _run = RUNS.lock().await;
+        if !crate::plugins::found().iter().any(|f| f.name == name) {
+            return Err(ChangeError::NotFound(format!("No plugin named {name} is installed.")));
+        }
+        let ran = run_cli(&["plugin", "remove", "--yes", "--", &name]).await;
+        changed().await;
+        let ran = ran.map_err(|e| {
+            tracing::warn!("plugin_remove_failed plugin={} error={}", name, e);
+            ChangeError::Failed("Couldn't run the removal.".to_string())
+        })?;
+        match ran.code {
+            Some(0) => Ok(()),
+            code => {
+                tracing::warn!("plugin_remove_failed plugin={} code={:?} output={}", name, code, ran.output);
+                Err(ChangeError::Failed(match code {
+                    None => format!("Removing {name} took too long and was stopped."),
+                    Some(_) => format!("Couldn't remove {name}. The app log says why."),
+                }))
+            }
+        }
+    })
+    .await
+    .unwrap_or_else(|e| Err(ChangeError::Failed(format!("The removal stopped: {e}"))))
+}
+
+/// After an install or a removal: reload, and tell every open app.
+async fn changed() {
+    crate::plugins::reload().await;
+    appv3_agent::broadcaster::publish(crate::config_watch::EVENT, json!({"resources": ["plugins"]}));
 }
 
 fn task() -> &'static Mutex<Option<JoinHandle<()>>> {

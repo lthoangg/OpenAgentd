@@ -1393,6 +1393,11 @@ struct Server {
 #[cfg(unix)]
 impl Server {
     fn start(sb: &Sandbox, key: Option<&str>) -> Server {
+        Server::start_with(sb, key, |_| {})
+    }
+
+    /// A server whose command `configure` changes first (its environment).
+    fn start_with(sb: &Sandbox, key: Option<&str>, configure: impl FnOnce(&mut Command)) -> Server {
         let log = sb.path("server.stderr");
         let mut cmd = sb.command(&["server", "serve", "--host", "127.0.0.1", "--port", "0", "--handshake"]);
         cmd.env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
@@ -1402,6 +1407,7 @@ impl Server {
         if let Some(key) = key {
             cmd.env("OPENAGENTD_ACCESS_KEY", key);
         }
+        configure(&mut cmd);
         let mut server = Server { child: cmd.spawn().expect("spawn agentd server"), port: 0, log, _stdout: None };
         // A server stuck before its handshake must fail the test, not hang it.
         let stdout = server.child.stdout.take().unwrap();
@@ -1422,6 +1428,25 @@ impl Server {
 
     fn stderr(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap_or_default()
+    }
+
+    /// One request with the access key; its status and JSON answer.
+    fn call(&self, key: &str, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+        let body = body.map(|b| b.to_string()).unwrap_or_default();
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(120))).unwrap();
+        write!(
+            s,
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            self.port,
+            body.len()
+        )
+        .unwrap();
+        let mut reply = String::new();
+        s.read_to_string(&mut reply).unwrap();
+        let status = reply.split(' ').nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
+        let json = reply.split_once("\r\n\r\n").and_then(|(_, b)| serde_json::from_str(b).ok()).unwrap_or(Value::Null);
+        (status, json)
     }
 }
 
@@ -1503,4 +1528,62 @@ fn a_real_server_follows_add_list_and_remove() {
     sb.point_at(server.port, Some("real-key-0123456789"));
     let out = say(&["plugin", "remove", "review-kit", "--yes"]);
     assert!(out.contains("Server: reloaded; review-kit is gone"), "{out}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_server_installs_and_removes_a_marketplace_plugin_when_asked() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping a_server_installs_and_removes_a_marketplace_plugin_when_asked");
+        return;
+    }
+    const KEY: &str = "real-key-0123456789";
+    let sb = Sandbox::new();
+    let Listed { stub, rev, .. } = listed(&sb, "review-kit");
+    let server = Server::start_with(&sb, Some(KEY), |cmd| {
+        cmd.env("OPENAGENTD_MARKETPLACE_URL", format!("http://127.0.0.1:{}/v1", stub.port)).env_remove("OPENAGENTD_MARKETPLACE");
+    });
+    let bundle = |name: &str| {
+        let (_, list) = server.call(KEY, "GET", "/api/plugins", None);
+        list["bundles"].as_array().unwrap().iter().find(|b| b["name"] == name).cloned()
+    };
+    let install = |rev: &str| server.call(KEY, "POST", "/api/plugins/marketplace/review-kit/install", Some(json!({ "rev": rev })));
+
+    // Only the commit the user saw installs.
+    let later = git(&sb.path("repo"), &["rev-parse", "HEAD"]);
+    let (st, v) = install(&later);
+    assert_eq!(st, 409, "{v}");
+    assert!(v["detail"].as_str().unwrap().contains("newer version of Review kit"), "{v}");
+    assert!(!sb.plugins().join("review-kit").exists());
+
+    let (st, v) = install(&rev);
+    assert_eq!(st, 200, "{v}\n{}", server.stderr());
+    assert!(sb.plugins().join("review-kit/plugin.json").is_file());
+    assert_eq!(install_record(&sb)["marketplace"], json!(true), "it updates itself");
+    let b = bundle("review-kit").expect("the server loaded it");
+    assert_eq!(b["link"], json!(false), "{b}");
+    let (st, v) = install(&rev);
+    assert_eq!((st, v["detail"].as_str()), (409, Some("Review kit is already installed.")));
+
+    // Removed as `agentd plugin remove` does it: the folder and its record go.
+    let (st, v) = server.call(KEY, "DELETE", "/api/plugins/bundles/review-kit", None);
+    assert_eq!(st, 200, "{v}\n{}", server.stderr());
+    assert!(!sb.plugins().join("review-kit").exists());
+    assert_eq!(install_record(&sb), Value::Null);
+    assert!(bundle("review-kit").is_none());
+    let (_, list) = server.call(KEY, "GET", "/api/plugins/marketplace", None);
+    assert_eq!(list["plugins"][0]["installed"], json!(false), "{list}");
+    let (st, _) = server.call(KEY, "DELETE", "/api/plugins/bundles/review-kit", None);
+    assert_eq!(st, 404);
+
+    // A linked plugin loses only its link.
+    let own = sb.path("own/review-kit");
+    copy_dir(&fixture("review-kit"), &own);
+    std::os::unix::fs::symlink(&own, sb.plugins().join("review-kit")).unwrap();
+    server.call(KEY, "POST", "/api/plugins/reload", None);
+    assert_eq!(bundle("review-kit").expect("the linked plugin")["link"], json!(true));
+    let (st, v) = server.call(KEY, "DELETE", "/api/plugins/bundles/review-kit", None);
+    assert_eq!(st, 200, "{v}");
+    assert!(own.join("plugin.json").is_file(), "the folder it pointed to stays");
+    assert!(std::fs::symlink_metadata(sb.plugins().join("review-kit")).is_err());
 }

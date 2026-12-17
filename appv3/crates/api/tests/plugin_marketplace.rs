@@ -79,6 +79,25 @@ async fn the_marketplace_lists_plugins_and_marks_the_installed_ones() {
     assert_eq!(notes["installs"], 7);
     assert!(notes["install_command"].as_str().unwrap().starts_with("agentd plugin add https://github.com/openagentd/plugins.git --path release-notes --rev 8ed688b"), "{notes}");
 
+    // ── install and remove refuse before anything runs ───────────────────
+    let install = |id: &str, rev: &str| {
+        let (app, path, body) = (app.clone(), format!("/api/plugins/marketplace/{id}/install"), json!({ "rev": rev }));
+        async move { call(&app, "POST", &path, Some(body)).await }
+    };
+    let pin = "8ed688b10c0ed65d3d6126ceeafd77a5fb65b1a7";
+    assert_eq!(install("..%2Fx", pin).await.0, StatusCode::BAD_REQUEST, "only a plugin name");
+    assert_eq!(install("release-notes", "--yes").await.0, StatusCode::BAD_REQUEST, "only a commit id");
+    assert_eq!(install("nope-kit", pin).await.0, StatusCode::NOT_FOUND);
+    let (st, v) = install("review-kit", pin).await;
+    assert_eq!((st, v["detail"].as_str()), (StatusCode::CONFLICT, Some("review-kit is already installed.")));
+    let (st, v) = install("release-notes", &"c".repeat(40)).await;
+    assert_eq!(st, StatusCode::CONFLICT, "another commit than the list's: {v}");
+    assert!(v["detail"].as_str().unwrap().contains("Check what it adds again"), "{v}");
+    assert!(!root.path().join("config/plugins/release-notes").exists());
+    assert_eq!(call(&app, "DELETE", "/api/plugins/bundles/nope-kit", None).await.0, StatusCode::NOT_FOUND);
+    let (_, list) = call(&app, "GET", "/api/plugins", None).await;
+    assert_eq!(list["bundles"][0]["link"], json!(false), "{list}");
+
     // ── the cloud is gone: the last good list stays ──────────────────────
     cloud.list.lock().unwrap().clear();
     let (_, v) = call(&app, "GET", "/api/plugins/marketplace?refresh=1", None).await;

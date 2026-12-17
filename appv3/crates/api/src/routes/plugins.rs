@@ -46,8 +46,9 @@ pub fn router() -> Router<AppState> {
         .route("/contributions", get(contributions))
         .route("/themes", get(themes))
         .route("/marketplace", get(marketplace))
+        .route("/marketplace/{id}/install", post(install_marketplace_plugin))
         .route("/updates", get(updates).put(put_updates))
-        .route("/bundles/{name}", put(set_bundle_enabled))
+        .route("/bundles/{name}", put(set_bundle_enabled).delete(remove_bundle))
         .route("/bundles/{name}/update", post(update_bundle))
         .route("/bundles/{name}/commands/{id}", post(run_command))
         .route("/bundles/{name}/panels/{id}/frame", post(panel_frame))
@@ -119,15 +120,48 @@ async fn update_bundle(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Re
     let mut b = Body::new(&v)?;
     let rev = b.str_min1("rev");
     b.finish(&["rev"])?;
+    check_rev(&rev)?;
+    changed(crate::plugin_updates::update_now(name, rev).await)
+}
+
+fn check_rev(rev: &str) -> ApiResult<()> {
     if !matches!(rev.len(), 40 | 64) || !rev.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(ApiError::bad_request("'rev' must be a full commit id."));
     }
-    use crate::plugin_updates::UpdateError;
-    match crate::plugin_updates::update_now(name, rev).await {
+    Ok(())
+}
+
+/// The answer to an update, install or removal.
+fn changed(result: Result<(), crate::plugin_updates::ChangeError>) -> ApiResult<Response> {
+    use crate::plugin_updates::ChangeError;
+    match result {
         Ok(()) => Ok(json(j!({"ok": true}))),
-        Err(UpdateError::Conflict(why)) => Err(ApiError::conflict(why)),
-        Err(UpdateError::Failed(why)) => Err(ApiError::new(422, why)),
+        Err(ChangeError::NotFound(why)) => Err(ApiError::not_found(why)),
+        Err(ChangeError::Conflict(why)) => Err(ApiError::conflict(why)),
+        Err(ChangeError::Failed(why)) => Err(ApiError::new(422, why)),
     }
+}
+
+/// `{"rev"}`: the commit of marketplace entry `id` whose summary the user
+/// saw. Answers `{"ok": true}`; 404 when the list has no such entry, 409
+/// when it is installed or the entry has moved on, 422 when the install
+/// failed.
+async fn install_marketplace_plugin(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
+    if !crate::marketplace::valid_id(&id) {
+        return Err(ApiError::bad_request(format!("'{id}' is not a plugin name.")));
+    }
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let rev = b.str_min1("rev");
+    b.finish(&["rev"])?;
+    check_rev(&rev)?;
+    changed(crate::plugin_updates::install_now(id, rev).await)
+}
+
+/// Removes installed plugin `name` (its folder, or only the link; its data
+/// folder stays). 404 when no plugin of that name was found.
+async fn remove_bundle(AxPath(name): AxPath<String>) -> ApiResult<Response> {
+    changed(crate::plugin_updates::remove_now(name).await)
 }
 
 /// `{"enabled": bool}`: records the choice in `plugins.json`, reloads, and

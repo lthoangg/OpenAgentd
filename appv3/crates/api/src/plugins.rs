@@ -372,9 +372,11 @@ fn state(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> (&'static str, Ve
 /// One entry of `bundles` in `GET /api/plugins`.
 pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
     let (state, errors) = state(f, modules);
+    // A link in a plugin folder: removing the plugin removes only the link.
+    let link = std::fs::symlink_metadata(&f.path).is_ok_and(|m| m.file_type().is_symlink());
     let Ok(b) = &f.bundle else {
         return json!({
-            "name": f.name, "version": null, "description": null, "path": f.path.display().to_string(),
+            "name": f.name, "version": null, "description": null, "path": f.path.display().to_string(), "link": link,
             "enabled": f.enabled, "state": state, "errors": errors, "warnings": [], "skills": [], "agents": [], "mcp_servers": [], "tools": [],
             "permissions": null, "has_code": false,
         });
@@ -413,7 +415,7 @@ pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
         warnings.push(format!("Agents cannot use this plugin's tools: an MCP server in mcp.json is also named '{}'. Rename that server to use them.", b.name));
     }
     json!({
-        "name": b.name, "version": b.version, "description": b.description, "path": b.root.display().to_string(),
+        "name": b.name, "version": b.version, "description": b.description, "path": b.root.display().to_string(), "link": link,
         "enabled": f.enabled, "state": state, "errors": errors, "warnings": warnings, "skills": skills, "agents": b.agents.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), "mcp_servers": servers, "tools": tools,
         "permissions": permissions, "has_code": b.code.is_some(), "api": b.api,
         "contributes": {"commands": b.contributes.commands.len(), "panels": b.contributes.panels.len(), "settings": b.contributes.settings.is_some() || b.contributes.settings_page.is_some()},

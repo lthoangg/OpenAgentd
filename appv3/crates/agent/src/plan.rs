@@ -1,5 +1,5 @@
 //! The session plan: a Markdown document the lead writes with the `plan`
-//! tool and the user reviews (and may edit) in the Plan panel.
+//! tool and the user reviews in the Plan panel.
 //!
 //! In a project workspace the plan is `<workspace>/.agents/plans/<slug>-<id8>.md`,
 //! ignored by git through the folder's own `.gitignore`; chat sessions keep it
@@ -8,8 +8,8 @@
 //! lives in `plan.state.json` beside the session's other artifacts, so the
 //! workspace only ever holds Markdown.
 //!
-//! Edits are detected by content hash whoever makes them (the Plan panel, an
-//! outside editor, git) and reported to the agent once, in a note at its
+//! Edits are detected by content hash whoever makes them (an outside
+//! editor, git) and reported to the agent once, in a note at its
 //! next turn ([`announce_user_edits`]). Compaction restates the plan through
 //! [`carry_note`], because the messages that wrote it do not survive it.
 //!
@@ -155,8 +155,6 @@ pub enum PlanError {
     ApprovedPlan { revision: u64, path: String },
     #[error("The plan folder resolves outside the workspace.")]
     Escapes,
-    #[error("The plan changed since you opened it.")]
-    Conflict,
     #[error("{0}")]
     Io(String),
 }
@@ -534,31 +532,6 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
     Ok(SaveOutcome { doc, changed: changed || moved, included_user_edits: unseen, closed })
 }
 
-/// Save the user's edit from the Plan panel. `base_revision` is the revision
-/// they opened; anything newer is a conflict. The agent is told on its next
-/// turn. A plan in review stays in review: the user may approve their own
-/// edit.
-pub fn save_user(dir: &Path, body: &str, base_revision: u64) -> Result<PlanDoc, PlanError> {
-    let body = checked_body(body)?;
-    let _g = lock();
-    let Some((doc, mut st)) = sync_locked(dir) else { return Err(PlanError::NoPlan) };
-    if doc.revision != base_revision {
-        return Err(PlanError::Conflict);
-    }
-    if body == doc.content {
-        return Ok(doc);
-    }
-    if let Some(root) = &st.root {
-        check_inside(&doc.path, root)?;
-    }
-    write_atomic(&doc.path, &format!("{body}\n"))?;
-    st.revision += 1;
-    st.sha256 = sha(&body);
-    revisions::record(&mut st.revisions, &revisions::folder(dir, &doc.path), st.revision, &body, Author::User);
-    write_state(dir, &st)?;
-    Ok(sync_locked(dir).map(|(d, _)| d).unwrap_or(doc))
-}
-
 fn update_state(dir: &Path, f: impl FnOnce(&mut PlanState)) {
     let _g = lock();
     let Some((mut st, _)) = current(dir) else { return };
@@ -615,29 +588,6 @@ pub fn mark_changes_requested(dir: &Path, revision: u64) {
 /// one, or Stop). A plan already sent back with comments stays so.
 pub fn withdraw(dir: &Path) {
     review_event(dir, ReviewEvent::Withdraw);
-}
-
-/// Stop using the plan in this session. A workspace plan file is the user's
-/// and stays; the state and any data-dir plan are removed. Returns whether
-/// there was a plan.
-pub fn detach(dir: &Path) -> std::io::Result<bool> {
-    let _g = lock();
-    if let Some((_, path)) = current(dir) {
-        revisions::forget(&revisions::folder(dir, &path));
-    }
-    let mut had = false;
-    for p in [state_path(dir), data_plan_path(dir)] {
-        match std::fs::remove_file(p) {
-            Ok(()) => had = true,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e),
-        }
-    }
-    if had && in_review_set().contains(&session_of(dir).unwrap_or_default()) {
-        track_review(dir, false);
-        announce_review(dir, 0, &ReviewState::Drafting);
-    }
-    Ok(had)
 }
 
 /// The revisions kept for the session's plan, oldest first, with the

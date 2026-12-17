@@ -5,7 +5,7 @@ use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::plan::decision::ApproveError;
-use appv3_agent::plan::{self, PlanDoc, PlanError};
+use appv3_agent::plan::{self, PlanDoc};
 use appv3_agent::{broadcaster, events, manager, store, Envelope};
 use appv3_db::{self as db, DbPool};
 use axum::extract::{Path as AxPath, State};
@@ -22,7 +22,7 @@ pub fn router() -> Router<AppState> {
         .route("/{session_id}/question", get(get_question))
         .route("/{session_id}/question/{question_id}/answer", post(answer))
         .route("/{session_id}/seen", post(seen))
-        .route("/sessions/{session_id}/plan", get(get_plan).put(put_plan).delete(delete_plan))
+        .route("/sessions/{session_id}/plan", get(get_plan))
         .route("/sessions/{session_id}/plan/approve", post(approve_plan))
         .route("/sessions/{session_id}/plan/revisions", get(plan_revisions))
         .route("/sessions/{session_id}/plan/revisions/{revision}", get(plan_revision))
@@ -247,52 +247,9 @@ fn plan_json(doc: &PlanDoc) -> Value {
 /// The session plan (`appv3_agent::plan`), with outside edits folded into
 /// its revision.
 async fn get_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
-    if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
-    }
+    let sid = path_uuid("session_id", &sid)?;
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     Ok(json(json!({"plan": plan::sync(&dir).as_ref().map(plan_json)})))
-}
-
-/// Save the user's edit from the Plan panel; `base_revision` is the
-/// revision they opened. The agent is told on its next turn.
-async fn put_plan(AxPath(sid): AxPath<String>, body: Bytes) -> ApiResult<Response> {
-    if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
-    }
-    let b = body_value(&body)?;
-    let content = match b.get("content") {
-        Some(Value::String(s)) => s.clone(),
-        None => return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "content"]), "Field required", b.clone())])),
-        Some(o) => return Err(ApiError::validation(vec![verr("string_type", &loc(&["body", "content"]), "Input should be a valid string", o.clone())])),
-    };
-    let base_revision = match b.get("base_revision") {
-        Some(v) if v.as_u64().is_some() => v.as_u64().unwrap_or_default(),
-        None => return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "base_revision"]), "Field required", b.clone())])),
-        Some(o) => return Err(ApiError::validation(vec![verr("int_type", &loc(&["body", "base_revision"]), "Input should be a valid integer", o.clone())])),
-    };
-    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
-    match plan::save_user(&dir, &content, base_revision) {
-        Ok(doc) => {
-            tracing::info!("plan_saved_by_user session_id={} revision={}", sid, doc.revision);
-            Ok(json(json!({"plan": plan_json(&doc)})))
-        }
-        Err(PlanError::NoPlan) => Err(ApiError::not_found("No plan to edit.")),
-        Err(e @ PlanError::Conflict) => Err(ApiError::conflict(e.to_string())),
-        Err(e @ (PlanError::Empty | PlanError::TooLong)) => Err(ApiError::unprocessable(e.to_string())),
-        Err(e @ PlanError::Escapes) => Err(ApiError::new(403, e.to_string())),
-        Err(e) => Err(ApiError::new(500, e.to_string())),
-    }
-}
-
-/// Stop using the plan in this session. A workspace plan file stays; it is
-/// the user's.
-async fn delete_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
-    if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
-    }
-    let deleted = plan::detach(&appv3_tools::paths::session_artifacts_dir(Some(&sid)))?;
-    Ok(json(json!({"deleted": deleted})))
 }
 
 /// The kept revisions of the session plan, oldest first, and the current

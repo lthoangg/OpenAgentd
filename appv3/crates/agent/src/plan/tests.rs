@@ -129,29 +129,6 @@ fn a_write_over_unseen_edits_is_refused_once_and_an_edit_includes_them() {
 }
 
 #[test]
-fn user_saves_check_the_revision_they_opened() {
-    let d = tempfile::tempdir().unwrap();
-    assert_eq!(save_user(d.path(), "x", 0), Err(PlanError::NoPlan));
-    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("## Plan")).unwrap();
-    assert_eq!(save_user(d.path(), "## Mine", 7), Err(PlanError::Conflict));
-    assert_eq!(save_user(d.path(), "  ", 1), Err(PlanError::Empty));
-    let doc = save_user(d.path(), "## Mine", 1).unwrap();
-    assert_eq!((doc.content.as_str(), doc.revision, doc.agent_revision), ("## Mine", 2, 1));
-}
-
-#[test]
-fn detach_keeps_a_workspace_file() {
-    let d = tempfile::tempdir().unwrap();
-    let (dir, root) = (d.path().join("sid"), d.path().join("ws"));
-    std::fs::create_dir_all(&root).unwrap();
-    let out = save_agent(&dir, workspace(&root), PlanChange::Write("# P")).unwrap();
-    assert!(detach(&dir).unwrap());
-    assert!(sync(&dir).is_none());
-    assert!(out.doc.path.exists());
-    assert!(!detach(&dir).unwrap());
-}
-
-#[test]
 fn new_keeps_the_old_workspace_file_and_starts_at_revision_one() {
     let d = tempfile::tempdir().unwrap();
     let (dir, root) = (d.path().join("sid"), d.path().join("ws"));
@@ -264,14 +241,12 @@ fn a_review_moves_the_plan_through_submitted_approved_and_sent_back() {
     assert_eq!(sync(d.path()).unwrap().review, ReviewState::ChangesRequested { revision: 2 });
 }
 
-/// The agent changing a submitted plan takes it out of review; the user's
-/// own edit leaves it there, to approve.
+/// The agent changing a submitted plan takes it out of review.
 #[test]
-fn only_the_agents_change_takes_a_plan_out_of_review() {
+fn the_agents_change_takes_a_plan_out_of_review() {
     let d = tempfile::tempdir().unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
     submit(d.path(), 1);
-    save_user(d.path(), "# A\n1. mine", 1).unwrap();
     assert_eq!(sync(d.path()).unwrap().review, ReviewState::InReview { revision: 1 });
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("A", "B")])).unwrap();
     assert_eq!(sync(d.path()).unwrap().review, ReviewState::Drafting);
@@ -300,7 +275,8 @@ fn a_state_file_with_the_old_approval_keys_still_loads() {
 fn every_revision_is_kept_with_its_author() {
     let d = tempfile::tempdir().unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A\n1. a")).unwrap();
-    save_user(d.path(), "# A\n1. a\n2. mine", 1).unwrap();
+    std::fs::write(data_plan_path(d.path()), "# A\n1. a\n2. mine").unwrap();
+    sync(d.path());
     std::fs::write(data_plan_path(d.path()), "# A\n1. a\n2. mine\n3. editor").unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("1. a", "1. b")])).unwrap();
     submit(d.path(), 4);
@@ -308,7 +284,7 @@ fn every_revision_is_kept_with_its_author() {
     let (current, kept) = revision_list(d.path()).unwrap();
     assert_eq!(current, 4);
     let who: Vec<_> = kept.iter().map(|m| (m.revision, m.author, m.submitted)).collect();
-    assert_eq!(who, vec![(1, Author::Agent, false), (2, Author::User, false), (3, Author::Outside, false), (4, Author::Agent, true)]);
+    assert_eq!(who, vec![(1, Author::Agent, false), (2, Author::Outside, false), (3, Author::Outside, false), (4, Author::Agent, true)]);
     assert_eq!(revision_text(d.path(), 1).as_deref(), Some("# A\n1. a"));
     assert_eq!(revision_text(d.path(), 3).as_deref(), Some("# A\n1. a\n2. mine\n3. editor"));
     assert_eq!(revision_text(d.path(), 4).as_deref(), Some("# A\n1. b\n2. mine\n3. editor"));

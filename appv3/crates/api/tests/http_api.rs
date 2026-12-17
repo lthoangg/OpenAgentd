@@ -347,13 +347,18 @@ async fn http_api_end_to_end() {
     assert!(v["plan"]["updated_at"].is_string(), "{v}");
     // A data-dir plan from before v3.1.0 reads as revision 1, outside the workspace.
     assert_eq!((v["plan"]["revision"].clone(), v["plan"]["workspace_path"].clone()), (json!(1), Value::Null), "{v}");
-    let (st, v) = c.json("DELETE", &plan_uri, None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"deleted": true})));
-    assert!(!plan_dir.join("plan.md").exists());
-    let (st, v) = c.json("DELETE", &plan_uri, None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"deleted": false})));
+    // The plan is read here, never edited or cleared.
+    for method in ["PUT", "DELETE"] {
+        let (st, _) = c.json(method, &plan_uri, Some(json!({"content": "x", "base_revision": 1}))).await;
+        assert_eq!(st, StatusCode::METHOD_NOT_ALLOWED, "{method}");
+    }
+    for f in ["plan.md", "plan.state.json"] {
+        let _ = std::fs::remove_file(plan_dir.join(f));
+    }
+    assert_eq!(c.json("GET", &plan_uri, None).await, (StatusCode::OK, json!({"plan": null})));
+    // A malformed session id is refused like on every other session route.
     let (st, _) = c.json("GET", "/api/agent/sessions/not-a-uuid/plan", None).await;
-    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
 
     let req = Request::get(format!("/api/agent/{sid}/stream")).body(Body::empty()).unwrap();
     let (st, h, raw) = tokio::time::timeout(std::time::Duration::from_secs(20), c.send(req)).await.expect("stream ends");
@@ -1218,7 +1223,9 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     assert_eq!(st, StatusCode::NO_CONTENT);
     // An edit since approval needs a new review.
     let revision = plan::sync(&dir).unwrap().revision;
-    plan::save_user(&dir, "# Tests\n\n## Approach\n1. Fix them\n2. Again\n\n**Done when:** the tests pass", revision).unwrap();
+    let path = plan::sync(&dir).unwrap().path;
+    std::fs::write(path, "# Tests\n\n## Approach\n1. Fix them\n2. Again\n\n**Done when:** the tests pass").unwrap();
+    assert!(plan::sync(&dir).unwrap().revision > revision);
     let (st, v) = c.json("POST", &goal_uri, None).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert!(v["detail"].as_str().unwrap_or_default().contains("Approve the plan"), "{v}");
@@ -2255,15 +2262,11 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     let row = v["data"].as_array().unwrap().iter().find(|s| s["id"] == psid.as_str()).cloned().expect("listed");
     assert_eq!((row["plan_review"].clone(), row["needs_input"].clone(), row["activity"].clone()), (json!(true), json!(true), json!("needs_input")), "{row}");
 
-    // The user edits the plan in the panel; it stays in review.
-    let (st, v) = c.json("PUT", &plan_uri, Some(json!({"content": "# Ship it", "base_revision": 0}))).await;
-    assert_eq!((st, v), (StatusCode::CONFLICT, json!({"detail": "The plan changed since you opened it."})));
-    let (st, _) = c.json("PUT", &plan_uri, Some(json!({"content": "  ", "base_revision": 1}))).await;
-    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
-    let (st, v) = c.json("PUT", &plan_uri, Some(json!({"content": "# Ship it\n1. Build\n2. Test", "base_revision": 1}))).await;
+    // The user edits the plan file in an editor; it stays in review.
+    std::fs::write(&saved.doc.path, "# Ship it\n1. Build\n2. Test\n").unwrap();
+    let (st, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!((v["plan"]["revision"].clone(), v["plan"]["review"]["state"].clone()), (json!(2), json!("in_review")), "{v}");
-    assert_eq!(std::fs::read_to_string(&saved.doc.path).unwrap(), "# Ship it\n1. Build\n2. Test\n");
 
     // ── approval: a user message that starts the turn ────────────────────
     let approve_uri = format!("/api/agent/sessions/{psid}/plan/approve");
@@ -2298,7 +2301,7 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["current"], json!(2), "{v}");
     let kept: Vec<Value> = v["revisions"].as_array().unwrap().iter().map(|r| json!([r["revision"], r["author"], r["submitted"], r["approved"]])).collect();
-    assert_eq!(kept, vec![json!([1, "agent", true, false]), json!([2, "user", true, true])], "{v}");
+    assert_eq!(kept, vec![json!([1, "agent", true, false]), json!([2, "outside", true, true])], "{v}");
     let (st, v) = c.json("GET", &format!("{plan_uri}/revisions/1"), None).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"revision": 1, "content": "# Ship it\n1. Build"})));
     let (st, _) = c.json("GET", &format!("{plan_uri}/revisions/9"), None).await;
@@ -2306,16 +2309,6 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     let (st, _) = c.json("GET", &format!("{plan_uri}/revisions/x"), None).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
 
-    // ── clearing detaches; the workspace file stays ──────────────────────
-    let (st, v) = c.json("DELETE", &plan_uri, None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"deleted": true})));
-    assert!(saved.doc.path.exists(), "the workspace plan is the user's file");
-    let (_, v) = c.json("GET", &plan_uri, None).await;
-    assert_eq!(v, json!({"plan": null}));
-    let (st, _) = c.json("GET", &format!("{plan_uri}/revisions"), None).await;
-    assert_eq!(st, StatusCode::NOT_FOUND, "a detached plan keeps no revisions");
-    let (st, _) = c.json("PUT", &plan_uri, Some(json!({"content": "# New", "base_revision": 2}))).await;
-    assert_eq!(st, StatusCode::NOT_FOUND);
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{psid}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 }

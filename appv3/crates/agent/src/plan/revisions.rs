@@ -26,6 +26,8 @@ const REVISIONS_DIR: &str = "plan.revisions";
 #[serde(rename_all = "snake_case")]
 pub enum Author {
     Agent,
+    /// An edit saved from the Plan panel, which no longer edits; kept so
+    /// revisions from those versions still read.
     User,
     /// An edit made outside the app (an editor, git), found by hash.
     Outside,

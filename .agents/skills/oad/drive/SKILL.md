@@ -64,6 +64,9 @@ sandbox is this script's, that each of the three ports is held by the process
 `up` started, that the backend is ready with every module running, that the
 running backend is not older than the binary on disk, and that the web UI
 serves. `run` calls it before driving. A `FAIL` line means: run `up` again.
+A `WARN` line names a process outside the run holding a connection to the
+drive's ports (a Preview tab, a browser left open): the backend counts it as
+a page loader, so the preview journey waits on it. Close it or pick other ports.
 
 ## Drive
 

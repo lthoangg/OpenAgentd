@@ -173,7 +173,28 @@ cmd_doctor() {
   check "every backend module started" modules_ok
   check "backend runs the current build" build_is_current
   check "web UI serves the app" curl -sf "$WEB/"
+  outside_clients
   [[ $bad -eq 0 ]] || fail "not worth driving: run 'drive.sh up' again"
+}
+
+# A page held open on the drive's ports by another process (a Preview tab of
+# the installed app, a browser left open) keeps an event feed open, so the
+# backend counts a page loader and the preview journey waits on it. Before a
+# run, only our own processes should hold a connection to them.
+outside_clients() {
+  local ours=() pid port cmd
+  for name in web api model; do
+    pid=$(alive "$name") || continue
+    ours+=("$pid" $(pgrep -P "$pid" || true))
+  done
+  for port in "$WEB_PORT" "$API_PORT"; do
+    { lsof -nP -iTCP:"$port" -sTCP:ESTABLISHED -Fpc 2>/dev/null || true; } \
+      | awk '/^p/ { p = substr($0, 2) } /^c/ { print p "\t" substr($0, 2) }' \
+      | while IFS=$'\t' read -r pid cmd; do
+      [[ " ${ours[*]} " == *" $pid "* ]] && continue
+      log "WARN  pid $pid ($cmd) holds a connection to :$port; a page outside this run may count as a page loader (close it, or use other ports)"
+    done
+  done
 }
 
 modules_ok() {

@@ -32,7 +32,11 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     const says = phone ? "Couldn't load workspaces." : "Couldn't load folders."
     // The app retries a failed read a few times (about 7 s) before it says so.
     await expect(where.getByText(says)).toBeVisible({ timeout: 20_000 })
-    await expect(where.getByRole("button", { name: "Retry", exact: true })).toBeVisible()
+    // A read after the failure (a remount, an invalidation) keeps the error
+    // and shows Retry busy; wait it out, so the next step presses Retry
+    // itself rather than racing that read.
+    await expect(where.getByRole("button", { name: "Retry", exact: true })).toBeEnabled({ timeout: 20_000 })
+    await expect(where.getByText(says)).toBeVisible()
   })
 
   await step("Retry loads them", async () => {
@@ -280,14 +284,17 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   // the dev server with the app's React) beside an opener, in place of the
   // camera call, and checks it the way a keyboard user meets it.
   await step("the QR scanner takes focus on Cancel", async () => {
-    await home()
-    await page.evaluate(async () => {
-      const source = await (await fetch("/src/components/phone/QrScanOverlay.tsx")).text()
-      const reactUrl = source.match(/"(\/node_modules\/\.vite\/deps\/react\.js\?v=[^"]+)"/)[1]
-      const version = reactUrl.split("?v=")[1]
-      const reactModule = await import(reactUrl)
+    const mount = () => page.evaluate(async () => {
+      // The React the page itself loaded (a guessed ?v= breaks once Vite
+      // re-optimizes its deps), so the overlay's hooks share its instance.
+      const loaded = (name) => {
+        const url = performance.getEntriesByType("resource").map((e) => e.name).find((u) => u.includes(`/node_modules/.vite/deps/${name}?v=`))
+        if (!url) throw new Error(`the page loaded no ${name}`)
+        return new URL(url).pathname + new URL(url).search
+      }
+      const reactModule = await import(loaded("react.js"))
       const React = reactModule.default ?? reactModule
-      const client = await import(`/node_modules/.vite/deps/react-dom_client.js?v=${version}`)
+      const client = await import(loaded("react-dom_client.js"))
       const createRoot = client.createRoot ?? client.default.createRoot
       const { QrScanOverlay } = await import("/src/components/phone/QrScanOverlay.tsx")
       const h = React.createElement
@@ -300,6 +307,15 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
       const host = document.createElement("div")
       document.body.append(host)
       createRoot(host).render(h(Harness))
+    })
+    await home()
+    // A dev server that found new deps during the run re-optimizes them, and
+    // every URL the page holds turns stale (504): load the page again once.
+    await mount().catch(async (error) => {
+      if (!/dynamically imported module/.test(String(error))) throw error
+      await page.reload()
+      await home()
+      await mount()
     })
     await page.getByRole("button", { name: "Open the scanner" }).click()
     const scanner = page.getByRole("dialog", { name: "Scan QR code" })

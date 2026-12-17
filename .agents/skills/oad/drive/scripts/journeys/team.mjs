@@ -204,6 +204,27 @@ export default async function team({ page, expect, step, api, history, run, newS
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
   })
 
+  await step("a long team shows its newest five agents and Show more for the rest", async () => {
+    // Two more agents: six in all, newest first, agent#1 the oldest.
+    for (const n of [5, 6]) {
+      await send(`More ${n} ${run} drive:team ${JSON.stringify({ message: `Extra ${n} ${run}`, fork: false })}`)
+      await until(`agent#${n}`, async () => (await api("GET", `/agent/sessions/${lead}/team`)).team.some((m) => m.handle === `agent#${n}`))
+      await idle(lead)
+    }
+    await until("agent#1 to rest", async () => !(await history(agentId)).running)
+    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    const fold = page.getByRole("complementary").first().locator(`[data-lead-agents="${lead}"]`)
+    const rows = fold.locator(":scope > [data-flip-id]")
+    const oldest = fold.locator(`[data-flip-id="${agentId}"]`)
+    await expect(rows).toHaveCount(5)
+    await expect(oldest).toHaveCount(0)
+    await fold.getByRole("button", { name: "Show 1 more" }).click()
+    await expect(rows).toHaveCount(6)
+    await expect(oldest).toHaveCount(1)
+    await fold.getByRole("button", { name: "Show fewer" }).click()
+    await expect(rows).toHaveCount(5)
+  })
+
   // Old local data is not migrated (plan decision 8), so a session saved by
   // the subagent engine must still open. Precondition: a finished session
   // whose history is presented as that engine wrote it: a `team` call with

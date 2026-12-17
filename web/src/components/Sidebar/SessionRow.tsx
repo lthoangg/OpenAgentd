@@ -390,10 +390,11 @@ export function useStableSessionHandlers(latest: SessionHandlers): SessionHandle
  * page is one deliberate click (or Enter) away. `count` is how many rows the
  * click adds, when the server says. While the page loads, placeholder rows
  * stand where its sessions will land (Rulebook 10), above the row, which
- * keeps its words (and focus) and waits.
+ * keeps its words (and focus) and waits. `label` replaces the words, for the
+ * same row folding a list back ("Show fewer").
  */
-export function ShowMoreRow({ loading, count = null, onLoadMore }: { loading: boolean; count?: number | null; onLoadMore: () => void }) {
-  const label = count ? `Show ${count} more` : 'Show more'
+export function ShowMoreRow({ loading, count = null, label, onLoadMore }: { loading: boolean; count?: number | null; label?: string; onLoadMore: () => void }) {
+  const text = label ?? (count ? `Show ${count} more` : 'Show more')
   return (
     <>
     {loading && <SessionRowsSkeleton rows={Math.min(count ?? 3, 3)} />}
@@ -406,7 +407,7 @@ export function ShowMoreRow({ loading, count = null, onLoadMore }: { loading: bo
     >
       {/* The status-mark slot, so the label lines up with the titles. */}
       <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden="true" />
-      {label}
+      {text}
     </button>
     </>
   )

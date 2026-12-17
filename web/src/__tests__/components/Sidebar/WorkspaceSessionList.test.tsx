@@ -139,7 +139,8 @@ describe('WorkspaceSessionList — agent sessions', () => {
     fireEvent.click(chip)
     expect(screen.getByRole('button', { name: 'Fold 2 agents of Implement feature X' }).getAttribute('aria-expanded')).toBe('true')
     const titles = screen.getAllByText(/task$/).map((node) => node.textContent)
-    expect(titles).toEqual(['explorer#1 task', 'agent#2 task'])
+    // Newest first; the server sends them oldest first.
+    expect(titles).toEqual(['agent#2 task', 'explorer#1 task'])
     const agentRow = screen.getByText('explorer#1 task').closest('[data-session-row]') as HTMLElement
     expect(agentRow.querySelector('[data-agent-handle]')?.textContent).toBe('explorer#1')
     expect(agentRow.closest('[data-lead-agents="lead-1"]')).not.toBeNull()
@@ -247,6 +248,23 @@ describe('WorkspaceSessionList — agent sessions', () => {
 
     fireEvent.click(screen.getByLabelText('More actions for explorer#1 task'))
     expect(handleActions.mock.calls[0][0]).toMatchObject({ id: 'sub-del-1', parent_session_id: 'lead-del' })
+  })
+
+  it('shows the newest five agents, the open and working ones, and Show more for the rest', () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-big', 'Big team', { agents: { count: 9 } })])
+    // Oldest first, as the server sends them; a1 is open, a2 works.
+    seedAgents(client, 'lead-big', Array.from({ length: 9 }, (_, i) =>
+      childRow(`big-${i + 1}`, 'lead-big', `a${i + 1}`, i === 1 ? { running: true } : {})))
+    useSidebarViewStore.setState({ unfoldedLeads: ['lead-big'] })
+    renderList({ currentSessionId: 'big-1' }, client)
+
+    const titles = () => screen.getAllByText(/^a\d task$/).map((node) => node.textContent)
+    expect(titles()).toEqual(['a9 task', 'a8 task', 'a7 task', 'a6 task', 'a5 task', 'a2 task', 'a1 task'])
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+    expect(titles().length).toBe(9)
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
+    expect(titles().length).toBe(7)
   })
 })
 

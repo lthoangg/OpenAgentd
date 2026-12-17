@@ -1,4 +1,4 @@
-import { useEffect, type ComponentProps } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getSession } from '@/api/client/agent'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -6,11 +6,14 @@ import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { Collapsible } from '@/components/ui/collapsible'
 import { useLeadAgentsQuery } from '@/queries/lead-agents'
 import { workspaceLabel } from '@/utils/workspace'
-import { SessionRow, SessionRowsSkeleton } from './SessionRow'
+import { SessionRow, SessionRowsSkeleton, ShowMoreRow } from './SessionRow'
 import { TREE_INDENT_PX } from './tree-indent'
 
 /** How far up an open agent's leads are followed (agents of agents). */
 const MAX_DEPTH = 4
+
+/** How many of a lead's agents its fold shows before Show more. */
+export const LEAD_AGENTS_SHOWN = 5
 
 /**
  * Opening an agent unfolds the leads above it, so its row is in view. It is
@@ -73,14 +76,22 @@ export function LeadSessionRow(props: LeadRowProps) {
 }
 
 /**
- * A lead's agents, folded under its row: one tree indent
- * on a guide line, oldest first, each row a lead in turn. The agents are
- * read once the fold opens.
+ * A lead's agents, folded under its row: one tree indent on a guide line,
+ * newest first, each row a lead in turn. The agents are read once the fold
+ * opens. A long team shows its newest few, plus the open agent and any that
+ * work, and a Show more row for the rest, so the sidebar keeps one scroller.
  */
 function LeadAgentFold({ open, ...props }: LeadRowProps & { open: boolean }) {
   const { session, currentSessionId, editingSessionId, ...row } = props
   const count = session.agents?.count ?? 0
   const agents = useLeadAgentsQuery(session.id, open)
+  const [showAll, setShowAll] = useState(false)
+  // The server sends them oldest first.
+  const all = (agents.data?.pages.flatMap((page) => page.data) ?? []).reverse()
+  const shown = showAll
+    ? all
+    : all.filter((agent, index) => index < LEAD_AGENTS_SHOWN || agent.id === currentSessionId || agent.running)
+  const hidden = all.length - shown.length
   return (
     <Collapsible open={open} motion="input">
       <div
@@ -89,7 +100,7 @@ function LeadAgentFold({ open, ...props }: LeadRowProps & { open: boolean }) {
         style={{ marginLeft: TREE_INDENT_PX }}
       >
         {agents.isLoading && <SessionRowsSkeleton rows={Math.min(count, 3)} />}
-        {agents.data?.pages.flatMap((page) => page.data).map((agent) => (
+        {shown.map((agent) => (
           <LeadSessionRow
             key={agent.id}
             {...row}
@@ -103,6 +114,8 @@ function LeadAgentFold({ open, ...props }: LeadRowProps & { open: boolean }) {
             editingSessionId={editingSessionId}
           />
         ))}
+        {hidden > 0 && <ShowMoreRow loading={false} count={hidden} onLoadMore={() => setShowAll(true)} />}
+        {showAll && all.length > LEAD_AGENTS_SHOWN && <ShowMoreRow loading={false} label="Show fewer" onLoadMore={() => setShowAll(false)} />}
       </div>
     </Collapsible>
   )

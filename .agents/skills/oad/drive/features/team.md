@@ -35,6 +35,9 @@ lead's next turn.
   its task first and its handle after it. It opens with a **Forked from
   <lead> · N messages** divider over its own task, a composer and a **Started
   by <lead>** strip, and the strip opens the lead again.
+- A lead with more than five agents shows its newest five (plus the open
+  agent and any at work) and a **Show N more** row; the rest unfold under
+  it, and **Show fewer** folds them back.
 - `team(agent="<profile>")` starts that profile fresh (no fork divider), on
   its own instructions, tools and model. With `fork: true` too it still
   starts fresh, and the lead's tool result says the fork was ignored. The

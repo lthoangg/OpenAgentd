@@ -265,7 +265,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// order written, so a model puts several edits and their test in one step.
 /// Raised by 136 for the commit block, so commits credit OpenAgentd as a
 /// co-author unless `settings.yaml` turns it off.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_522;
+/// Raised by 235 for `app_guide`'s Plugins line, so a model can send a user
+/// to install or remove a plugin in Settings, or offer a plugin's link.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_757;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

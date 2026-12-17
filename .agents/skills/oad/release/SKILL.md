@@ -204,6 +204,17 @@ git log ${PREV_TAG}..HEAD --no-merges --format=fuller
 - `## What's changed`: one bullet per user-visible outcome, grouping commits that ship
   one outcome. Lead with the behavior change; paraphrase, no internals or file paths.
 - `## Breaking Changes` only when users must migrate, with just the steps.
+- `## Thanks`: credit by GitHub handle each outside contributor whose PR shipped
+  (`@login` and what it changed, `(#PR)`) and each person whose issue led to a
+  shipped change (`@login` for the idea or report, `(#issue)`). Leave out the
+  maintainer and bots, and name people by handle only, never by email. Find them with:
+
+  ```bash
+  SINCE=$(git log -1 --format=%cI ${PREV_TAG})
+  gh pr list --repo lthoangg/openagentd --state merged --search "merged:>=${SINCE}" --limit 100 --json number,author,title
+  git log ${PREV_TAG}..HEAD --format=%B | grep -oE '(Fixes|Closes|Refs) #[0-9]+' | sort -u
+  gh issue view <n> --repo lthoangg/openagentd --json author,title   # these, the merged PRs' linked issues and step 2's
+  ```
 - No install, upgrade, or test sections (installation lives in the README), no marketing language.
 - End with `**Full changelog:** https://github.com/lthoangg/openagentd/compare/<prev>...v<version>`.
 - Write the file under `/tmp`, never in the repository.

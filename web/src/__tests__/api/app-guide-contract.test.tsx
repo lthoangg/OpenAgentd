@@ -16,6 +16,7 @@ import { FileRefContext, type FileRefOpener } from "@/components/FileRefLink"
 import { restoreDockStrip } from "@/components/WorkspacePanel/dock-strip"
 import { RESULT_TAB } from "@/components/WorkspacePanel/dock-tabs"
 import { sectionDef } from "@/components/settings/sections"
+import { parseDeepLinkUrl } from "@/hooks/useDeepLinkRouter"
 import { isShellLanguage, registerTerminalRunner } from "@/lib/terminal-run"
 import { MarkdownBlock } from "@/utils/markdown"
 
@@ -57,7 +58,18 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "About the user"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "About the user"])
+  })
+
+  it("names the Plugins page, its buttons and the install link as the app has them", () => {
+    const source = (path: string) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8")
+    const plugins = rule("Plugins")
+    expect(plugins).toContain(`Settings → ${sectionDef("plugins")?.label} → Marketplace`)
+    for (const label of ["Install plugin", "Remove plugin"]) expect(plugins).toContain(label)
+    expect(source("components/settings/PluginMarketplace.tsx")).toContain("'Install plugin'")
+    expect(source("components/settings/pages/settings.plugins.tsx")).toContain(">Remove plugin<")
+    expect(plugins).toContain("`openagentd://plugin/<id>`")
+    expect(parseDeepLinkUrl("openagentd://plugin/release-notes")).toEqual({ kind: "install_plugin", id: "release-notes" })
   })
 
   it("names the Dashboard as the app offers it: a /dashboard route, the sidebar row and Open Dashboard in ⌘K", () => {

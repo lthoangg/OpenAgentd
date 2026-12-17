@@ -12,30 +12,14 @@
 //! close with it, or when it changes server.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
-use std::time::Duration;
 
-use openagentd_shell_core::{RelayInfo, RelayRegistry, Via};
+use openagentd_shell_core::{relay_client, relay_upstream, RelayInfo, RelayRegistry};
 use tauri::{AppHandle, Manager};
 
 use crate::AppState;
 
 #[derive(Default)]
 pub struct PreviewRelays(RelayRegistry);
-
-static RELAY_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-
-/// HTTP/1.1 only (a WebSocket upgrade cannot happen on HTTP/2) and no total
-/// timeout: tunnels stay open for as long as the page uses them.
-fn relay_client() -> &'static reqwest::Client {
-    RELAY_CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .http1_only()
-            .connect_timeout(Duration::from_secs(10))
-            .build()
-            .unwrap_or_default()
-    })
-}
 
 /// The external server of `window`; bundled windows need no relay.
 fn window_server(external: &HashMap<String, String>, window: &str) -> Result<String, String> {
@@ -49,19 +33,6 @@ fn window_server(external: &HashMap<String, String>, window: &str) -> Result<Str
 pub fn close_window(app: &AppHandle, window: &str) {
     if let Some(relays) = app.try_state::<PreviewRelays>() {
         relays.0.close_scope(window);
-    }
-}
-
-/// What a window's relay tunnels to, and the key for it: an account
-/// bridge's key (in memory, this launch only), else the server's saved
-/// access key. `Ok(None)` when the server has no saved key.
-fn relay_upstream(
-    bridge_key: Option<String>,
-    saved_key: impl FnOnce() -> Result<Option<String>, String>,
-) -> Result<Option<(Via, String)>, String> {
-    match bridge_key {
-        Some(key) => Ok(Some((Via::Account, key))),
-        None => Ok(saved_key()?.map(|key| (Via::Server, key))),
     }
 }
 
@@ -103,23 +74,8 @@ pub fn preview_relay_close(
 
 #[cfg(test)]
 mod tests {
-    use super::{relay_upstream, window_server};
-    use openagentd_shell_core::Via;
+    use super::window_server;
     use std::collections::HashMap;
-
-    #[test]
-    fn an_account_bridge_uses_its_own_key_and_a_server_its_saved_one() {
-        assert_eq!(
-            relay_upstream(Some("bridge".into()), || panic!("a bridge has no saved key")).unwrap(),
-            Some((Via::Account, "bridge".to_string()))
-        );
-        assert_eq!(
-            relay_upstream(None, || Ok(Some("saved".to_string()))).unwrap(),
-            Some((Via::Server, "saved".to_string()))
-        );
-        assert_eq!(relay_upstream(None, || Ok(None)).unwrap(), None);
-        assert!(relay_upstream(None, || Err("locked".into())).is_err());
-    }
 
     #[test]
     fn relays_only_serve_external_windows() {

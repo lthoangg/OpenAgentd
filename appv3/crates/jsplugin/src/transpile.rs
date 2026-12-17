@@ -6,7 +6,8 @@ pub fn is_typescript(path: &Path) -> bool {
     matches!(path.extension().and_then(|e| e.to_str()), Some("ts" | "mts" | "cts"))
 }
 
-fn line_col(src: &str, offset: u32) -> (usize, usize) {
+/// 1-based line and column (in characters) of byte `offset` in `src`.
+pub(crate) fn line_col(src: &str, offset: u32) -> (usize, usize) {
     let upto = &src[..(offset as usize).min(src.len())];
     let line = upto.matches('\n').count() + 1;
     let col = upto.rsplit('\n').next().map(|l| l.chars().count()).unwrap_or(0) + 1;

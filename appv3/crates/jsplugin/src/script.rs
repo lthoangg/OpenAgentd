@@ -21,7 +21,7 @@
 //! file may import modules from its own folder and below, and nothing else.
 
 use crate::runtime::{normalize, rethrow, PluginLoader};
-use crate::transpile;
+use crate::transpile::{self, line_col};
 use appv3_plugin_host::ImportJail;
 use futures::stream::{FuturesUnordered, StreamExt};
 use rquickjs::loader::{ImportAttributes, Resolver};
@@ -318,13 +318,6 @@ fn prepare(src: &ScriptSource) -> Result<Prepared, String> {
     };
     let lines_of = if is_js { code.to_string() } else { js.clone() };
     Ok(Prepared { name, js, jail: ImportJail::new(&shown, roots), lines_of })
-}
-
-fn line_col(src: &str, offset: u32) -> (usize, usize) {
-    let upto = &src[..(offset as usize).min(src.len())];
-    let line = upto.matches('\n').count() + 1;
-    let col = upto.rsplit('\n').next().map(|l| l.chars().count()).unwrap_or(0) + 1;
-    (line, col)
 }
 
 /// The JavaScript every script starts with: `console`, `tools`, `sleep`,

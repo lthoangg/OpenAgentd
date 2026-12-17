@@ -42,7 +42,8 @@ def tracked(root: Path, *patterns: str) -> list[str]:
     result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", *patterns], check=False, capture_output=True)
     if result.returncode:
         raise RuntimeError("could not list tracked files with git")
-    return sorted(filter(None, result.stdout.decode().split("\0")))
+    # A tracked file deleted in the working tree (a move not committed yet) is skipped, not read.
+    return sorted(name for name in result.stdout.decode().split("\0") if name and (root / name).exists())
 
 
 # ── crates ──────────────────────────────────────────────────────────────

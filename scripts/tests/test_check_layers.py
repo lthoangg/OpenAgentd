@@ -55,6 +55,12 @@ def test_the_recorded_layering_passes(tmp_path):
     assert mod.check_repository(_repo(tmp_path, {})) == []
 
 
+def test_a_tracked_file_deleted_in_the_working_tree_is_skipped(tmp_path):
+    root = _repo(tmp_path, {"web/src/api/client.ts": "export const x = 1\n"})
+    (root / "web/src/api/client.ts").unlink()
+    assert mod.check_repository(root) == []
+
+
 def test_a_crate_depending_on_a_higher_crate_is_named(tmp_path):
     root = _repo(tmp_path, {"appv3/crates/core/Cargo.toml": '[package]\nname = "appv3-core"\n[dependencies]\nappv3-tools.workspace = true\n'})
     [error] = mod.check_repository(root)

@@ -374,11 +374,15 @@ pub struct CompletionsHandler {
     pub headers: Vec<(String, String)>,
     pub dialect: CompletionsDialect,
     pub flavor: Flavor,
+    /// Whether `tool_choice: none` reaches the endpoint. Off where the model
+    /// drops the tool definitions for it (Amazon's on Bedrock Runtime), which
+    /// makes the request miss the cached turn it extends.
+    pub sends_tool_choice_none: bool,
 }
 
 impl CompletionsHandler {
     pub fn new(model: &str, base_url: &str, headers: Vec<(String, String)>, dialect: CompletionsDialect) -> Self {
-        Self { model: model.into(), base_url: base_url.into(), headers, dialect, flavor: Flavor::Plain }
+        Self { model: model.into(), base_url: base_url.into(), headers, dialect, flavor: Flavor::Plain, sends_tool_choice_none: true }
     }
 
     fn copilot(&self) -> bool {
@@ -416,7 +420,7 @@ impl CompletionsHandler {
                 body.insert("prompt_cache_key".into(), k.clone());
             }
         }
-        if let Some(tc) = merged.get("tool_choice").filter(|v| !v.is_null()) {
+        if let Some(tc) = merged.get("tool_choice").filter(|v| !v.is_null() && (self.sends_tool_choice_none || v.as_str() != Some("none"))) {
             if body.contains_key("tools") {
                 body.insert("tool_choice".into(), tc.clone());
             }

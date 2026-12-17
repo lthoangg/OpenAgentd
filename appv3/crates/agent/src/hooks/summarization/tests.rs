@@ -950,3 +950,19 @@ async fn a_summary_refused_over_media_is_asked_again_without_it() {
     assert!(!hook_with(provider.clone(), 0).summarise(&ctx(), &mut state, "sys").await);
     assert_eq!(provider.calls.lock().unwrap().len(), 1, "no media: the refusal stands");
 }
+
+/// A provider may let a summary request call a tool (Gemini keeps the
+/// declarations for the cache and does not enforce `tool_choice: none`); the
+/// summary is then asked again with no tools at all.
+#[tokio::test]
+async fn a_summary_that_calls_a_tool_is_asked_again_without_tools() {
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "read", "{}"), MockProvider::text("Summary.")]));
+    let mut state = AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")], String::new());
+    state.tool_defs = vec![json!({"type": "function", "function": {"name": "read", "parameters": {"type": "object"}}})];
+    assert!(hook_with(provider.clone(), 0).summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
+    summary_index(&state);
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert!(calls[0].1.is_some(), "the first request keeps the tools for the cache");
+    assert!(calls[1].1.is_none(), "the retry has no tools to call");
+}

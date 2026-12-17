@@ -38,7 +38,12 @@ pub(super) fn provider(token: &str, model: &str, base: &str, anthropic: bool, mu
         return Ok(Arc::new(RuntimeAnthropic::new(token, model, base, kw)?));
     }
     kw.insert("responses_api".into(), json!(false));
-    Ok(Arc::new(OpenAiProvider::new(token, model, &format!("{base}/openai/v1"), kw, CompletionsDialect::OpenAi, false)?))
+    let mut p = OpenAiProvider::new(token, model, &format!("{base}/openai/v1"), kw, CompletionsDialect::OpenAi, false)?;
+    // Amazon's models drop the tool definitions for `tool_choice: none` (a
+    // summary request), and with them every cached token of the turn; other
+    // runtime models keep them and are left to enforce it.
+    p.completions.sends_tool_choice_none = !model.contains("amazon.");
+    Ok(Arc::new(p))
 }
 
 /// Claude on `InvokeModel`. The Messages provider builds the body and reads
@@ -478,5 +483,24 @@ mod tests {
         assert_eq!(sent["anthropic_version"], "bedrock-2023-05-31");
         assert!(sent.get("model").is_none() && sent.get("stream").is_none(), "{sent}");
         assert_eq!(sent["max_tokens"], 64);
+    }
+
+    /// Amazon's models drop the tool definitions for `tool_choice: none`, so a
+    /// summary request would miss the cached turn; it is left out for them
+    /// and sent to every other runtime model.
+    #[tokio::test]
+    async fn tool_choice_none_is_left_out_only_for_amazon_models() {
+        for (model, sent_none) in [("global.amazon.ergo-1.0", false), ("global.moonshotai.kimi-k3.1", true)] {
+            let (base, seen) = runtime_stub("text/event-stream", b"data: [DONE]\n\n".to_vec()).await;
+            let p = provider("tok", model, &base, false, Kwargs::new()).unwrap();
+            let tools = [json!({"type": "function", "function": {"name": "read", "parameters": {"type": "object"}}})];
+            let kw: Kwargs = [("tool_choice".to_string(), json!("none"))].into_iter().collect();
+            let mut s = p.stream(&[ChatMessage::user("hi")], Some(&tools), &kw).await.unwrap();
+            while s.next().await.is_some() {}
+            let req = seen.lock().unwrap()[0].clone();
+            let sent: Value = serde_json::from_str(&req[req.find("\r\n\r\n").unwrap() + 4..]).unwrap();
+            assert_eq!(sent["tools"][0]["function"]["name"], "read", "{model}");
+            assert_eq!(sent.get("tool_choice") == Some(&json!("none")), sent_none, "{model}: {sent}");
+        }
     }
 }

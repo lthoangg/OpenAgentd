@@ -336,7 +336,8 @@ impl GoogleGenAiProvider {
         // with mode NONE Gemini leaves the function declarations out of the
         // prompt, so the request shares no prefix with the turn it extends
         // and nothing of it is read from the cache. The summary prompt asks
-        // for text; a summary that calls a tool instead fails like an empty one.
+        // for text; a summary that calls a tool instead is asked again
+        // without tools (`hooks/summarization/llm.rs`).
         if let Some(tier) = kw.get("service_tier").filter(|v| !v.is_null()) {
             body.insert("serviceTier".into(), tier.clone());
         }

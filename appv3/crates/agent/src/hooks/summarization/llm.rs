@@ -116,10 +116,19 @@ impl SummarizationHook {
         if let Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400), .. })) = &result {
             if drop_media(&mut messages) {
                 tracing::warn!("summarization_media_refused model={label}: retrying once without images, audio or video");
-                result = self.stream_summary(ctx, &messages, tools, kw, &label).await;
+                result = self.stream_summary(ctx, &messages, tools, kw.clone(), &label).await;
             }
         }
-        result.map_err(|e| match e {
+        // The tools stay in the request so it matches the cached turn, but a
+        // provider may not enforce `tool_choice: none` (Gemini: its NONE mode
+        // drops the declarations and the cache with them). A summary that
+        // called a tool instead of writing text is asked once more with no
+        // tools to call. The call itself is never run.
+        if tools.is_some() && matches!(&result, Ok(s) if s.called_tool && s.text.trim().is_empty()) {
+            tracing::warn!("summarization_tool_call model={label}: retrying once without tools");
+            result = self.stream_summary(ctx, &messages, None, kw, &label).await;
+        }
+        result.map(|s| (s.text, s.usage)).map_err(|e| match e {
             crate::streaming::ModelError::Agent(a) => {
                 LlmFailure { name: crate::errors::error_type(&a).into(), message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
             }
@@ -134,19 +143,21 @@ impl SummarizationHook {
         tools: Option<&[Value]>,
         kw: Kwargs,
         label: &str,
-    ) -> Result<(String, Option<appv3_providers::Usage>), crate::streaming::ModelError> {
+    ) -> Result<SummaryReply, crate::streaming::ModelError> {
         let mut rs = RetryStream::new(self.provider.clone(), label, messages, tools, kw, None, None);
-        let mut text = String::new();
-        let mut last_usage = None;
+        let mut reply = SummaryReply::default();
         loop {
             match rs.next().await? {
-                Some(RetryItem::Restart) => text.clear(),
+                Some(RetryItem::Restart) => reply = SummaryReply::default(),
                 Some(RetryItem::Chunk(c)) => {
                     if c.usage.is_some() {
-                        last_usage = c.usage.clone();
+                        reply.usage = c.usage.clone();
+                    }
+                    if c.choices.first().is_some_and(|ch| ch.delta.tool_calls.as_ref().is_some_and(|t| !t.is_empty())) {
+                        reply.called_tool = true;
                     }
                     if let Some(content) = c.choices.first().and_then(|ch| ch.delta.content.clone()).filter(|s| !s.is_empty()) {
-                        text.push_str(&content);
+                        reply.text.push_str(&content);
                         if let Some(sid) = &ctx.session_id {
                             store().push_event(sid, &events::summarization_content(&ctx.agent_name, &content), false);
                         }
@@ -155,8 +166,16 @@ impl SummarizationHook {
                 None => break,
             }
         }
-        Ok((text, last_usage))
+        Ok(reply)
     }
+}
+
+/// One summary attempt: its text, last usage, and whether it called a tool.
+#[derive(Default)]
+struct SummaryReply {
+    text: String,
+    usage: Option<appv3_providers::Usage>,
+    called_tool: bool,
 }
 
 /// Replaces every image, audio and video block with a one-line note; false

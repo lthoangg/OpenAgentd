@@ -423,7 +423,7 @@ function Dropdown({
           data-slot="dropdown-panel"
           className={cn(
             // The menu layer (ui/menu/context-menu MENU_LAYER_CLASS): above notices.
-            'fixed z-70 flex flex-col gap-0.5 overflow-y-auto min-w-(--dropdown-anchor-width) overscroll-contain outline-none',
+            'fixed z-70 flex flex-col gap-0.5 overflow-y-auto overflow-x-hidden min-w-(--dropdown-anchor-width) overscroll-contain outline-none',
             MENU_PANEL_CLASS,
             // Grow out of the corner at the trigger (usePresenceMotion: in at
             // ``base`` on ``ease-out``, out at ``fast``, interruptible).

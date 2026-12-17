@@ -4,6 +4,7 @@ import {
   getPluginMarketplace,
   listPlugins,
   reloadPlugins,
+  removePluginBundle,
   setPluginBundleEnabled,
   type PluginBundle,
   type PluginsResponse,
@@ -101,6 +102,21 @@ export function useReloadPluginsMutation() {
     onMutate: () => client.cancelQueries({ queryKey: queryKeys.plugins() }),
     onSuccess: (data) => {
       client.setQueryData(queryKeys.plugins(), data)
+      invalidateBundleContent(client)
+    },
+  })
+}
+
+/**
+ * Remove an installed plugin. The plugins, the marketplace's marks and the
+ * update records (all under `plugins`) refresh after, whatever the answer.
+ */
+export function useRemovePluginMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: removePluginBundle,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.plugins() })
       invalidateBundleContent(client)
     },
   })

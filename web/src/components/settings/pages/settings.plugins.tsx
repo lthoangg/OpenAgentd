@@ -4,7 +4,10 @@
  * The plugin folders, then the marketplace (`PluginMarketplace`). Plugin folders
  * (with a manifest) are managed here: each has a
  * switch and details that say what it adds, what will run on this machine and
- * what its code may do, and Reload rescans the plugin folders.
+ * what its code may do, and Reload rescans the plugin folders. On a server
+ * with `api.plugin_install`, the details end in a Danger row (DESIGN.md →
+ * Rulebook 8): Remove plugin, after a confirm, deletes its folder (only the
+ * link, for a link) and keeps its data folder.
  */
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
 import { Puzzle } from 'lucide-react'
@@ -19,11 +22,14 @@ import { CAPABILITY, useServerCapability } from '@/queries'
 import {
   usePluginsQuery,
   useReloadPluginsMutation,
+  useRemovePluginMutation,
   useSetPluginBundleEnabledMutation,
 } from '@/queries/usePluginsQuery'
+import { usePluginInstallSupported } from '@/queries/usePluginUpdatesQuery'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore, type Toast } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
@@ -186,7 +192,14 @@ function Permissions({ bundle }: { bundle: PluginBundle }) {
   )
 }
 
-function BundleDetails({ bundle }: { bundle: PluginBundle }) {
+/** What removing `bundle` does, in a user's words. */
+export function removeHint(bundle: PluginBundle): string {
+  return bundle.link
+    ? 'Removes the link. The folder it points to stays.'
+    : 'Deletes its folder. Its data folder is kept, so installing it again brings its settings back.'
+}
+
+function BundleDetails({ bundle, onRemove }: { bundle: PluginBundle; onRemove?: (bundle: PluginBundle) => void }) {
   return (
     <div className="border-t border-(--color-border-subtle) py-4 pr-4 pl-4 sm:pl-10">
       <dl className="space-y-4">
@@ -243,6 +256,14 @@ function BundleDetails({ bundle }: { bundle: PluginBundle }) {
             </ul>
           </Detail>
         )}
+        {onRemove && (
+          <Detail label="Remove">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span className={TEXT.hint}>{removeHint(bundle)}</span>
+              <Button variant="danger" size="sm" aria-label={`Remove ${bundle.name}`} onClick={() => onRemove(bundle)}>Remove plugin</Button>
+            </div>
+          </Detail>
+        )}
       </dl>
     </div>
   )
@@ -259,6 +280,7 @@ function BundleRow({
   busy,
   locked,
   onToggle,
+  onRemove,
 }: {
   bundle: PluginBundle
   /** Its own switch change is in flight. */
@@ -266,6 +288,8 @@ function BundleRow({
   /** No switch can be changed now (a reload is running). */
   locked: boolean
   onToggle: (bundle: PluginBundle, enabled: boolean) => void
+  /** Absent on a server that does not remove plugins. */
+  onRemove?: (bundle: PluginBundle) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const detailsId = useId()
@@ -318,7 +342,7 @@ function BundleRow({
       )}
 
       <Collapsible open={expanded} id={detailsId}>
-        <BundleDetails bundle={bundle} />
+        <BundleDetails bundle={bundle} onRemove={onRemove} />
       </Collapsible>
     </li>
   )
@@ -333,6 +357,9 @@ export function PluginsSettingsPage() {
   const { data, isLoading, isError, isFetching, error, refetch } = usePluginsQuery(true, { pollWhilePending: true })
   const reload = useReloadPluginsMutation()
   const setEnabled = useSetPluginBundleEnabledMutation()
+  const remove = useRemovePluginMutation()
+  const removes = usePluginInstallSupported()
+  const [removing, setRemoving] = useState<PluginBundle | null>(null)
   const push = useToastStore((s) => s.push)
   // Bundles whose switch change is in flight, so only those switches wait.
   const [toggling, setToggling] = useState<ReadonlySet<string>>(() => new Set())
@@ -361,6 +388,18 @@ export function PluginsSettingsPage() {
         next.delete(bundle.name)
         return next
       })
+    }
+  }
+
+  const handleRemove = async () => {
+    if (!removing) return
+    const { name } = removing
+    try {
+      await remove.mutateAsync(name)
+      push({ tone: 'success', title: `Removed ${name}` })
+    } catch (err) {
+      push(failureToast(`Couldn't remove ${name}`, err))
+      throw err
     }
   }
 
@@ -412,6 +451,7 @@ export function PluginsSettingsPage() {
                     busy={toggling.has(b.name)}
                     locked={reload.isPending}
                     onToggle={(bundle, enabled) => void handleToggle(bundle, enabled)}
+                    onRemove={removes ? setRemoving : undefined}
                   />
                 ))}
               </ul>
@@ -422,6 +462,20 @@ export function PluginsSettingsPage() {
       )}
 
       <PluginMarketplace />
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => { if (!open) setRemoving(null) }}
+        title={removing ? `Remove ${removing.name}?` : ''}
+        description={removing ? removeHint(removing) : undefined}
+        confirmLabel="Remove plugin"
+        onConfirm={handleRemove}
+      >
+        {removing && (
+          <p className={cn('text-center sm:text-left', TEXT.hint)}>
+            {removing.link && 'Points to '}<span className={MONO}><PathText path={removing.path} /></span>
+          </p>
+        )}
+      </ConfirmDialog>
     </SettingsPage>
   )
 }

@@ -77,9 +77,10 @@ const NOTES: PluginBundle = {
 
 const WITH_BUNDLES: PluginsResponse = { ...DATA, bundles: [CHANGELOG, BROKEN, NOTES] }
 
-function renderPage(data?: PluginsResponse) {
+function renderPage(data?: PluginsResponse, capabilities: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } })
   if (data) client.setQueryData(queryKeys.plugins(), data)
+  client.setQueryData(queryKeys.health(), { status: 'ok', version: '4.1.0', capabilities })
   return render(
     <QueryClientProvider client={client}>
       <PluginsSettingsPage />
@@ -503,6 +504,61 @@ describe('PluginsSettingsPage — Reload', () => {
     })
     expect(screen.getByRole('listitem', { name: 'changelog-tools' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled()
+  })
+})
+
+describe('PluginsSettingsPage — Remove', () => {
+  const open = (name: string) => fireEvent.click(within(bundleRow(name)).getAllByRole('button')[0])
+
+  it('ends the details with a Remove row, only on a server that removes plugins', () => {
+    const { unmount } = renderPage(WITH_BUNDLES)
+    open('changelog-tools')
+    expect(screen.queryByRole('button', { name: 'Remove changelog-tools' })).toBeNull()
+    unmount()
+    renderPage(WITH_BUNDLES, ['api.plugin_install'])
+    expect(screen.queryByRole('button', { name: 'Remove changelog-tools' })).toBeNull()
+    open('changelog-tools')
+    expect(screen.getByRole('button', { name: 'Remove changelog-tools' })).toHaveTextContent('Remove plugin')
+    expect(bundleRow('changelog-tools')).toHaveTextContent('Deletes its folder. Its data folder is kept, so installing it again brings its settings back.')
+  })
+
+  it('asks first with Cancel focused, then deletes it and says so', async () => {
+    let held: PluginBundle[] = [CHANGELOG, NOTES]
+    const calls = serve((call) => {
+      if (call.method === 'DELETE') {
+        held = [NOTES]
+        return json({ ok: true })
+      }
+      return json({ ...DATA, bundles: held })
+    })
+    renderPage({ ...DATA, bundles: held }, ['api.plugin_install'])
+    open('changelog-tools')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove changelog-tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove changelog-tools?' })
+    expect(dialog).toHaveTextContent('/Users/me/.config/openagentd/plugins/changelog-tools')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove plugin' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['/api/plugins/bundles/changelog-tools']))
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'changelog-tools' })).toBeNull())
+    expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['Removed changelog-tools'])
+  })
+
+  it('says only the link goes for a linked plugin, and keeps a plugin it could not remove', async () => {
+    const LINKED: PluginBundle = { ...NOTES, link: true }
+    serve((call) => (call.method === 'DELETE' ? json({ detail: "Couldn't remove notes-sync. The app log says why." }, 422) : json({ ...DATA, bundles: [LINKED] })))
+    renderPage({ ...DATA, bundles: [LINKED] }, ['api.plugin_install'])
+    open('notes-sync')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove notes-sync' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove notes-sync?' })
+    expect(dialog).toHaveTextContent('Removes the link. The folder it points to stays.')
+    expect(dialog).toHaveTextContent('Points to /p/notes-sync')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove plugin' }))
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
+    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'error', title: "Couldn't remove notes-sync", description: "Couldn't remove notes-sync. The app log says why." })
+    expect(screen.getByRole('dialog', { name: 'Remove notes-sync?' })).toBeInTheDocument()
+    expect(bundleRow('notes-sync')).toBeInTheDocument()
   })
 })
 

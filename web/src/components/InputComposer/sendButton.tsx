@@ -112,8 +112,8 @@ export function SendButton({
       aria-disabled={stopping || undefined}
       aria-busy={stopping || undefined}
       aria-label={stopping ? 'Stopping…' : stopPhase === 'failed' ? "Couldn't stop. Try again" : 'Stop generation'}
-      // Esc twice stops too (useStopKey); the title layer shows the hint.
-      title={stopPhase === 'failed' ? "Couldn't stop. Try again" : stopping ? undefined : `Stop (${formatChord({ key: 'Escape' }, os)} twice)`}
+      // Esc twice stops too (useStopKey); the title layer shows the hint. A phone has no Esc.
+      title={stopPhase === 'failed' ? "Couldn't stop. Try again" : stopping || isMobile ? undefined : `Stop (${formatChord({ key: 'Escape' }, os)} twice)`}
       className={cn(sendSlotClass, sendSize, sendPillClass, stopping && 'cursor-progress opacity-70', stopPhase === 'failed' && 'ring-2 ring-(--color-error)')}
     >
       {stopping
@@ -180,7 +180,8 @@ export function SendButton({
       disabled={!canSend}
       aria-label="Send message"
       aria-description={sendBlockedReason ?? undefined}
-      aria-keyshortcuts="Enter"
+      // On a phone Enter adds a new line (InputComposer's keydown), so only desktop names it.
+      aria-keyshortcuts={isMobile ? undefined : 'Enter'}
       className={cn(
         sendSlotClass,
         sendSize,

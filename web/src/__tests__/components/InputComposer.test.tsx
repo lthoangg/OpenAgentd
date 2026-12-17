@@ -145,6 +145,15 @@ describe("InputComposer — submit", () => {
     expect(count).toBe(0)
   })
 
+  it("names Enter as Send's key on desktop only, since Enter adds a line on mobile", () => {
+    renderComposer()
+    expect(screen.getByRole("button", { name: "Send message" }).getAttribute("aria-keyshortcuts")).toBe("Enter")
+    cleanup()
+    isMobile = true
+    renderComposer()
+    expect(screen.getByRole("button", { name: "Send message" }).hasAttribute("aria-keyshortcuts")).toBe(false)
+  })
+
   it("does not submit when empty or whitespace-only", async () => {
     let count = 0
     const { user, textarea } = renderComposer({ onSubmit: () => { count++ } })

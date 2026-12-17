@@ -185,6 +185,15 @@ async fn http_api_end_to_end() {
     assert!(row["warning"].as_str().is_some_and(|w| w.contains("quote")), "{row}");
     let (_, detail) = c.json("GET", "/api/skills/my-skill", None).await;
     assert!(detail["warning"].as_str().is_some(), "{detail}");
+    assert_eq!((&detail["model_invocable"], &detail["user_invocable"]), (&json!(true), &json!(true)), "{detail}");
+    // Both flags under `metadata` turn the skill off; it stays listed.
+    let off = "---\nname: my-skill\ndescription: d\nmetadata:\n  disable-model-invocation: \"true\"\n  user-invocable: \"false\"\n---\nbody\n";
+    std::fs::write(v["path"].as_str().unwrap(), off).unwrap();
+    let (_, list) = c.json("GET", "/api/skills", None).await;
+    let row = list["skills"].as_array().unwrap().iter().find(|s| s["name"] == "my-skill").cloned().unwrap();
+    assert_eq!((&row["model_invocable"], &row["user_invocable"]), (&json!(false), &json!(false)), "{row}");
+    let (_, detail) = c.json("GET", "/api/skills/my-skill", None).await;
+    assert_eq!((&detail["model_invocable"], &detail["user_invocable"]), (&json!(false), &json!(false)), "{detail}");
     // …but saving one still requires standard YAML.
     let (st, v) = c.json("PUT", "/api/skills/my-skill", Some(json!({"name": "my-skill", "content": unquoted}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");

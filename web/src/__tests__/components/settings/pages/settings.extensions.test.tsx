@@ -85,6 +85,22 @@ describe('ExtensionsSettingsPage', () => {
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('reviewFrom ~/.agents')])
   })
 
+  it('says what each skill has turned off in its file, and mutes a disabled one', () => {
+    const skill = (name: string, model_invocable: boolean, user_invocable: boolean) => ({
+      name, description: 'd', source: 'global-agents', built_in: false, editable: true, valid: true, error: null, model_invocable, user_invocable,
+    })
+    renderPage('skills', (client) => client.setQueryData(queryKeys.skillFiles.list(), {
+      skills: [skill('off', false, false), skill('mine', false, true), skill('theirs', true, false), skill('on', true, true)],
+    }))
+    const hint = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) }).textContent
+    expect(hint('off')).toBe('offDisabled · From ~/.agents')
+    expect(hint('mine')).toBe('mineOnly you run this · From ~/.agents')
+    expect(hint('theirs')).toBe('theirsOnly agents load it · From ~/.agents')
+    expect(hint('on')).toBe('onFrom ~/.agents')
+    expect(screen.getByText('off')).toHaveClass('text-(--color-text-muted)')
+    expect(screen.getByText('on')).not.toHaveClass('text-(--color-text-muted)')
+  })
+
   it('says when a page has none yet', () => {
     renderPage('skills', (client) => client.setQueryData(queryKeys.skillFiles.list(), { skills: [] }))
     expect(screen.getByText('No skills yet')).toBeInTheDocument()

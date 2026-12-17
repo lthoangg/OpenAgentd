@@ -426,10 +426,10 @@ async fn list_skills() -> Response {
             let path = info.dir.join("SKILL.md");
             let (source, can_edit) = classify(&path, &roots);
             match std::fs::read_to_string(&path) {
-                Err(e) => rows.push((info.name.clone(), json!({"name": info.name, "description": "", "valid": false, "error": e.to_string(), "built_in": source == "builtin", "editable": false, "source": source}))),
+                Err(e) => rows.push((info.name.clone(), json!({"name": info.name, "description": "", "valid": false, "error": e.to_string(), "built_in": source == "builtin", "editable": false, "source": source, "model_invocable": info.model_invocable, "user_invocable": info.user_invocable}))),
                 Ok(text) => {
                     let (desc, err, warning) = read_skill(frontmatter_name(&info), &text);
-                    rows.push((info.name.clone(), json!({"name": info.name, "description": desc, "valid": err.is_none(), "error": err, "warning": warning, "built_in": source == "builtin", "editable": can_edit, "source": source})));
+                    rows.push((info.name.clone(), json!({"name": info.name, "description": desc, "valid": err.is_none(), "error": err, "warning": warning, "built_in": source == "builtin", "editable": can_edit, "source": source, "model_invocable": info.model_invocable, "user_invocable": info.user_invocable})));
                 }
             }
         }
@@ -455,7 +455,10 @@ async fn get_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
     let path = info.dir.join("SKILL.md");
     let content = std::fs::read_to_string(&path).map_err(|e| ApiError::not_found(e.to_string()))?;
     let (desc, err, warning) = read_skill(frontmatter_name(&info), &content);
-    Ok(json(skill_detail(&name, &path, &content, &desc, err, warning)))
+    let mut detail = skill_detail(&name, &path, &content, &desc, err, warning);
+    detail["model_invocable"] = json!(info.model_invocable);
+    detail["user_invocable"] = json!(info.user_invocable);
+    Ok(json(detail))
 }
 
 pub fn write_body(raw: &[u8]) -> ApiResult<(String, String)> {

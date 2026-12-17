@@ -28,6 +28,7 @@ import { errorMessage } from '@/utils/errors'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 import { plural } from '@/lib/plural'
+import type { SkillSummary } from '@/api/types'
 import { TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
 
@@ -41,6 +42,8 @@ interface ExtensionRow {
   detail: string
   /** What failed, for Fix; set only on one that failed. */
   failure?: string
+  /** Turned off in its file: the name shows muted. */
+  off?: boolean
   open: () => void
   /** On or off, where the user owns it (a connector in mcp.json). */
   toggle?: { on: boolean; pending: boolean; set: (on: boolean) => void }
@@ -82,6 +85,18 @@ function failedDetail(error: string | null | undefined, what?: string): { detail
   const said = what ?? (/oauth|token|sign.?in|unauthori[sz]ed|401|403/i.test(raw) ? 'sign-in failed' : "couldn't start")
   const sentence = said.charAt(0).toUpperCase() + said.slice(1)
   return { detail: `${sentence}. Fix asks the agent to sort it out.`, failure: raw }
+}
+
+/** Where a skill comes from, after what its SKILL.md turns off. */
+function skillDetail(skill: SkillSummary): string {
+  const from = skillSourceLabel(skill.source, skill.built_in)
+  // An older server sends neither flag: treat that as on.
+  const agents = skill.model_invocable !== false
+  const you = skill.user_invocable !== false
+  if (!agents && !you) return `Disabled · ${from}`
+  if (!agents) return `Only you run this · ${from}`
+  if (!you) return `Only agents load it · ${from}`
+  return from
 }
 
 function connectorDetail(srv: ServerStatus): { detail: string; failure?: string } {
@@ -145,7 +160,7 @@ export function ExtensionsSettingsPage({
       kind: 'skills' as const,
       title: skill.name,
       ...(skill.valid
-        ? { detail: skillSourceLabel(skill.source, skill.built_in) }
+        ? { detail: skillDetail(skill), off: skill.model_invocable === false && skill.user_invocable === false }
         : failedDetail(skill.error ?? 'check its file', "its file can't be read")),
       open: () => onOpen('skills-edit', skill.name),
     }))
@@ -160,7 +175,7 @@ export function ExtensionsSettingsPage({
             <PanelLinkRow
               className="min-w-0 flex-1 pr-0"
               label={row.title}
-              labelClassName={row.kind === 'skills' ? 'font-mono' : undefined}
+              labelClassName={cn(row.kind === 'skills' && 'font-mono', row.off && 'text-(--color-text-muted)')}
               hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
               onClick={row.open}
             />

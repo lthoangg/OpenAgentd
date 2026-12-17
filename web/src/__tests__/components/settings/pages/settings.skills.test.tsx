@@ -40,3 +40,12 @@ describe('a skill with a lint warning', () => {
     expect(screen.getByText(WARNING)).toBeTruthy()
   })
 })
+
+describe('the skill editor', () => {
+  it('says how to turn a skill off without deleting it', () => {
+    render(<SkillEditorPage name="deploy" onBack={() => {}} />)
+    expect(screen.getByText(/To turn it off without deleting it, add/).textContent).toContain(
+      'disable-model-invocation: "true" and user-invocable: "false" under metadata:',
+    )
+  })
+})

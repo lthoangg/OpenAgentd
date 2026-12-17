@@ -113,6 +113,8 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
                 The lines between the <InlineCode>---</InlineCode> marks at the top need <InlineCode>name</InlineCode> and{' '}
                 <InlineCode>description</InlineCode>. Name a sub-skill{' '}
                 <InlineCode>parent/sub</InlineCode>. The text below is what the agent reads.
+                To turn it off without deleting it, add <InlineCode>disable-model-invocation: "true"</InlineCode> and{' '}
+                <InlineCode>user-invocable: "false"</InlineCode> under <InlineCode>metadata:</InlineCode>.
               </p>
               <Textarea
                 value={draft}

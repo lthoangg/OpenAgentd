@@ -11,6 +11,10 @@ export interface SkillSummary {
   built_in: boolean
   editable: boolean
   source: string
+  /** False when its SKILL.md sets `disable-model-invocation`. */
+  model_invocable: boolean
+  /** False when its SKILL.md sets `user-invocable: false`. */
+  user_invocable: boolean
 }
 
 export interface SkillDetail {
@@ -24,6 +28,9 @@ export interface SkillDetail {
   built_in: boolean
   editable: boolean
   source: string
+  /** Sent by GET only, not after a save. */
+  model_invocable?: boolean
+  user_invocable?: boolean
 }
 
 export interface SkillDeleteResponse {

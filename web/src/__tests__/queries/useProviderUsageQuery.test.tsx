@@ -280,17 +280,29 @@ describe('manual refresh', () => {
   })
 
   it('does not leave force switched on after a blocked press', async () => {
-    let n = 0
-    const fetchMock = mock(async (..._args: unknown[]) => (++n === 1 ? limited(0.2) : ok()))
-    globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
-    await waitFor(() => expect(result.current.isError).toBe(true))
-    await act(async () => {
-      await result.current.refresh()
-    })
-    // The probe at the end of the wait is a normal request.
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 3000 })
-    expect(String(fetchMock.mock.calls[1][0])).not.toContain('force_refresh')
+    // The clock stands still until the press is done, so the press is blocked
+    // however slow the machine is; then it moves past the wait.
+    const realNow = Date.now
+    const start = realNow()
+    let later = 0
+    Date.now = () => start + later
+    try {
+      let n = 0
+      const fetchMock = mock(async (..._args: unknown[]) => (++n === 1 ? limited(0.2) : ok()))
+      globalThis.fetch = fetchMock as unknown as typeof fetch
+      const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      await act(async () => {
+        await result.current.refresh()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      later = 1000
+      // The probe at the end of the wait is a normal request.
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 3000 })
+      expect(String(fetchMock.mock.calls[1][0])).not.toContain('force_refresh')
+    } finally {
+      Date.now = realNow
+    }
   })
 })
 

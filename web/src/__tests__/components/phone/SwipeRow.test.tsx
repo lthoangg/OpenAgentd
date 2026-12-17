@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { EyeOff, Pin } from 'lucide-react'
+import { useFakeTimers } from '../../fake-timers'
 
 // Reduced motion makes a release snap, so most tests read the resting place
 // at once; one test turns it off to watch the spring arrive.
@@ -82,6 +83,42 @@ const hiddenAction = (label: string) =>
 function parts(name = 'Session') {
   const root = rowButton(name).closest<HTMLElement>('[data-swipe-row]')!
   return { root, content: contentOf(root) }
+}
+
+/**
+ * Animation frames the test steps itself, so a spring arrives in as many
+ * frames as it needs whatever the machine's load: the real ones run on the
+ * wall clock and lag under a parallel run.
+ */
+function useManualFrames() {
+  const realRaf = globalThis.requestAnimationFrame
+  const realCancel = globalThis.cancelAnimationFrame
+  let queued = new Map<number, (now: number) => void>()
+  let sequence = 0
+  let now = 0
+  globalThis.requestAnimationFrame = ((callback: (now: number) => void) => {
+    queued.set(++sequence, callback)
+    return sequence
+  }) as typeof requestAnimationFrame
+  globalThis.cancelAnimationFrame = ((id: number) => {
+    queued.delete(id)
+  }) as typeof cancelAnimationFrame
+  return {
+    /** Run 60fps frames until none is queued (a spring at rest), at most ``limit`` of them. */
+    settle(limit = 600) {
+      for (let i = 0; i < limit && queued.size > 0; i++) {
+        now += 1000 / 60
+        const callbacks = [...queued.values()]
+        queued = new Map()
+        for (const callback of callbacks) callback(now)
+      }
+      expect(queued.size).toBe(0)
+    },
+    restore() {
+      globalThis.requestAnimationFrame = realRaf
+      globalThis.cancelAnimationFrame = realCancel
+    },
+  }
 }
 
 beforeEach(() => {
@@ -403,16 +440,22 @@ describe('SwipeRow', () => {
     expect(parts().root.className).toContain('rounded-md')
   })
 
-  it('springs to rest when motion is allowed, instead of snapping', async () => {
+  it('springs to rest when motion is allowed, instead of snapping', () => {
     reduced = false
-    render(row())
-    const { content } = parts()
-    pointer('pointerDown', rowButton(), 300, 20, 0)
-    pointer('pointerMove', rowButton(), 200, 22, 100)
-    pointer('pointerUp', rowButton(), 200, 22, 200)
-    // Released at -92px: the spring has not run a frame yet.
-    expect(content.style.translate).toBe('-92px 0')
-    await waitFor(() => expect(content.style.translate).toBe(`-${WIDTH}px 0`))
+    const frames = useManualFrames()
+    try {
+      render(row())
+      const { content } = parts()
+      pointer('pointerDown', rowButton(), 300, 20, 0)
+      pointer('pointerMove', rowButton(), 200, 22, 100)
+      pointer('pointerUp', rowButton(), 200, 22, 200)
+      // Released at -92px: the spring has not run a frame yet.
+      expect(content.style.translate).toBe('-92px 0')
+      act(() => frames.settle())
+      expect(content.style.translate).toBe(`-${WIDTH}px 0`)
+    } finally {
+      frames.restore()
+    }
   })
 
   // Mail's full swipe: past the actions the row keeps following the finger,
@@ -472,14 +515,26 @@ describe('SwipeRow', () => {
       expect(parts().content.style.translate).toBe('')
     })
 
-    it('springs back shut if the action leaves the row in place (a deletion that asks first)', async () => {
+    it('springs back shut if the action leaves the row in place (a deletion that asks first)', () => {
       reduced = false
-      render(row({ fullSwipe: true }))
-      const { content } = parts()
-      pointer('pointerDown', rowButton(), 300, 20, 0)
-      pointer('pointerMove', rowButton(), 60, 22, 100)
-      pointer('pointerUp', rowButton(), 60, 22, 200)
-      await waitFor(() => expect(content.style.translate).toBe(''), { timeout: 2000 })
+      const frames = useManualFrames()
+      const timers = useFakeTimers()
+      try {
+        render(row({ fullSwipe: true }))
+        const { content } = parts()
+        pointer('pointerDown', rowButton(), 300, 20, 0)
+        pointer('pointerMove', rowButton(), 60, 22, 100)
+        pointer('pointerUp', rowButton(), 60, 22, 200)
+        // It slides off the row, then waits to see whether the row goes away.
+        act(() => frames.settle())
+        expect(content.style.translate).not.toBe('')
+        act(() => timers.tick(600))
+        act(() => frames.settle())
+        expect(content.style.translate).toBe('')
+      } finally {
+        timers.restore()
+        frames.restore()
+      }
     })
   })
 })

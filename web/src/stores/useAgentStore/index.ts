@@ -4,6 +4,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { createHistorySlice } from './history-slice'
 import { createSessionSlice } from './session-slice'
 import { createStreamSlice, clearReconnectTimer } from './stream-slice'
+import { createRevertSlice } from './revert-slice'
 import { createPendingSlice } from './pending-slice'
 import { createUISlice } from './ui-slice'
 import { FAILURE_SOURCES, isProviderFailure } from './failure-state'
@@ -56,6 +57,7 @@ export const useAgentStore = create<AgentStore>()(
     ...createSessionSlice(...a),
     ...createHistorySlice(...a),
     ...createStreamSlice(...a),
+    ...createRevertSlice(...a),
     ...createPendingSlice(...a),
     ...createUISlice(...a),
   }))

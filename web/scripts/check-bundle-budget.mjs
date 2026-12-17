@@ -174,11 +174,13 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Refusing copy, paste, undo and quit keys and matching a rebound letter by
 // its keycap added 0.1 kB raw / 0.14 kB gzip (2.0141 MB / 680.5 kB). It is in
 // the parser that applies those kept shortcuts at startup, so the limits rose.
-// Shortcut hints on buttons added 1.5 kB raw / 0.55 kB gzip (2.0159 MB /
-// 681.2 kB): `withShortcut`, `aria-keyshortcuts` parsing, `useShortcutHint`
+// Long Dropdown menus scrolling inside the visible screen added 0.3 kB raw
+// (2.0144 MB): every Dropdown is drawn by startup code, so eagerBytes rose.
+// Shortcut hints on buttons added 1.8 kB raw / 0.75 kB gzip (2.0163 MB /
+// 681.4 kB): `withShortcut`, `aria-keyshortcuts` parsing, `useShortcutHint`
 // and the `IconButton` / `CloseButton` props run on the first screen's
 // buttons, so the limits rose by that much.
-export const LIMITS = { eagerBytes: 2_016_000, eagerGzipBytes: 681_500, largestChunkBytes: 1_014_500 }
+export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_500, largestChunkBytes: 1_014_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

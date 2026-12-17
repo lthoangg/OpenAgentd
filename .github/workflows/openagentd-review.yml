@@ -1,0 +1,44 @@
+name: openagentd-review
+
+# Reviews each pull request with OpenAgentd and posts the review as
+# openagentd[bot], one comment-only review per pushed commit. The model and
+# its credentials come from secrets; the review reads the diff from the API
+# and runs no code from the pull request.
+#
+# pull_request_target runs this file from main, with secrets, for pull
+# requests from forks too. That is safe only while this job never checks out
+# or runs the pull request's code: never add a checkout step here. A fork's
+# pull request is reviewed when its author is a member, collaborator or
+# earlier contributor, or when a maintainer adds the openagentd-review label.
+# Runs that Dependabot triggers are skipped. Keep this file's name: the
+# review's cloud role trusts only this workflow.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, ready_for_review, labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+  id-token: write
+
+# Adding a label other than openagentd-review gets its own group, so it does
+# not cancel a review in progress.
+concurrency:
+  group: openagentd-review-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name != 'openagentd-review' && github.run_id || 'review' }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: openagentd/review-action@3effb9127dd5128c63d205e842c6e1432ae320b2 # v1.5.0
+        with:
+          model: ${{ secrets.REVIEW_MODEL }}
+          credentials: ${{ secrets.REVIEW_CREDENTIALS }}
+          # Re-adding the label reviews an unchanged diff again and edits
+          # the bot's last review.
+          force: ${{ github.event.action == 'labeled' && github.event.label.name == 'openagentd-review' }}
+          show-model: false

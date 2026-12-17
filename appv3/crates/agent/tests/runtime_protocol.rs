@@ -82,7 +82,10 @@ async fn first_request(name: &str, prompt: &str, delegated: bool) -> Vec<ChatMes
     } else {
         None
     };
-    let agent = Agent::new(provider, name, "", vec![], Some("mock:mock".into()));
+    // The agent holds its own tools, as a loaded one does: the memory rules
+    // follow the `memory` tool.
+    let tools = appv3_agent::tool_registry::agent_tools().map(|(_, t)| t).collect();
+    let agent = Agent::new(provider, name, "", tools, Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, parent.clone());
     let sid = uuid::Uuid::now_v7().to_string();
     start_as(&pool, &sid, &ws, parent, prompt).await;

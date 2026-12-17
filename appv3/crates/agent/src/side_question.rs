@@ -94,22 +94,29 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
         tracing::warn!("session_profile_load_failed session_id={} error={}", sid, e);
         crate::profiles::ProfileCopy::virtual_default()
     });
-    let agent = &crate::session_profile::apply(agent, &profile);
+    let held = crate::tool_registry::Held::of(&profile);
+    let agent = &crate::session_profile::apply(agent, &profile, &held);
     let ws = (!workspace.is_empty()).then(|| workspace.to_string());
     let agent_mode = settings().workspace_mode(ws.as_deref().map(Path::new));
     let ctx = RunContext { session_id: Some(sid.to_string()), run_id: "side_question".into(), agent_name: agent.name.clone(), workspace: ws.clone() };
-    let mut state = AgentState::new(vec![], agent.system_prompt.clone());
-    SystemPromptHook.before_agent(&ctx, &mut state).await;
-    let mut prompt = state.system_prompt.clone();
-    prompt = WorkspaceInstructionsHook::new(Some(workspace)).wrap_system_prompt(&ctx, &state, prompt).await;
 
     let mut tools = agent.tools.clone();
     let mut injected = session.injected_tools(sid, &agent.name, workspace, agent_mode);
-    crate::session_profile::retain_injected(&profile, &mut injected);
+    crate::session_profile::retain_injected(&held, &mut injected);
     for t in injected {
         tools.add(t);
     }
     crate::tool_registry::order_block(&mut tools);
+    // As the run sets it: the system prompt follows the tools (`SystemPromptHook`).
+    let mut state = AgentState::new(vec![], agent.system_prompt.clone());
+    state.tool_names = {
+        let mut n = tools.names();
+        n.sort();
+        n
+    };
+    SystemPromptHook.before_agent(&ctx, &mut state).await;
+    let mut prompt = state.system_prompt.clone();
+    prompt = WorkspaceInstructionsHook::new(Some(workspace)).wrap_system_prompt(&ctx, &state, prompt).await;
     let ws_path = session_workspace_dir(sid, Some(workspace));
     let tctx = ToolContext {
         session_id: Some(sid.to_string()),

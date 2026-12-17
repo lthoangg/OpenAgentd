@@ -509,7 +509,10 @@ impl Agent {
         // turn nobody is watching, `ask_human` refuses and a submitting
         // `plan` only saves, so they run with the others.
         let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
-        let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) = tc_list.iter().cloned().partition(|tc| !unattended && waits_on_a_person(tc));
+        // A call to a tool this run lacks (removed or made up) is answered
+        // like any other unknown tool, never paused on.
+        let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) =
+            tc_list.iter().cloned().partition(|tc| !unattended && run_tools.contains(&tc.function.name) && waits_on_a_person(tc));
         let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_HUMAN);
         let meta = state.metadata.clone();
         let mut base_ctx = base_ctx.clone();

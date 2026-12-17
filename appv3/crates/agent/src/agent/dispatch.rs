@@ -295,6 +295,13 @@ impl Agent {
                     }
                     None => name,
                 };
+                // A tool the run does not hold (removed or made up) is
+                // answered as unknown by `run_tool`, never refused by name.
+                if env.tools.contains(&name) {
+                    if let Some(why) = crate::tools::script::refused_in_script(&name, &args) {
+                        return Err(format!("{name} cannot be called from a script: {why}"));
+                    }
+                }
                 let tc = ToolCall::new(id, name, raw);
                 let r = env.agent.run_tool(&env.ctx, &env.meta, &env.hooks, &env.tools, &env.base, &tc, &env.sem, None).await;
                 if r.is_ok() {

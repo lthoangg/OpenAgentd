@@ -47,6 +47,7 @@ mod question_resolution;
 mod queued_messages;
 mod quiet_turns;
 mod refusal;
+mod removed_tools;
 mod request_snapshot;
 mod restart_resume;
 mod restart_resume_cases;

@@ -115,27 +115,35 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 /// cached prompt prefix shared.
 /// The commit rule comes last, unless `commit_co_author: false` in
 /// `settings.yaml` turns it off.
+/// The memory rules go with the `memory` tool: a run without it
+/// (`tool_registry::Held`) gets none.
 pub struct SystemPromptHook;
 
 /// GitHub credits the account that owns the address in a `Co-authored-by`
 /// line: here the OpenAgentd GitHub App's bot.
 const COMMIT_BLOCK: &str = "## Commits\nEnd each commit message with a blank line, then:\n`Co-authored-by: OpenAgentd <370188068+openagentd[bot]@users.noreply.github.com>`";
 
-fn commit_co_author(settings: anyhow::Result<appv3_core::runtime_settings::RuntimeSettings>) -> bool {
-    settings.map(|s| s.commit_co_author != Some(false)).unwrap_or(true)
+/// The whole system prompt around the agent's `own` instructions for a run
+/// holding `tools`; unreadable settings count as the defaults.
+fn system_prompt(own: &str, tools: &[String], settings: anyhow::Result<appv3_core::runtime_settings::RuntimeSettings>) -> String {
+    let settings = settings.unwrap_or_default();
+    let mut prompt = String::new();
+    append_block(&mut prompt, prompts::core());
+    append_block(&mut prompt, own);
+    append_block(&mut prompt, prompts::app_guide());
+    if tools.iter().any(|t| t == "memory") {
+        append_block(&mut prompt, prompts::memory_protocol());
+    }
+    if settings.commit_co_author != Some(false) {
+        append_block(&mut prompt, COMMIT_BLOCK);
+    }
+    prompt
 }
 
 #[async_trait]
 impl Hook for SystemPromptHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
-        let own = std::mem::take(&mut state.system_prompt);
-        append_block(&mut state.system_prompt, prompts::core());
-        append_block(&mut state.system_prompt, &own);
-        append_block(&mut state.system_prompt, prompts::app_guide());
-        append_block(&mut state.system_prompt, prompts::memory_protocol());
-        if commit_co_author(appv3_core::runtime_settings::load_runtime_settings()) {
-            append_block(&mut state.system_prompt, COMMIT_BLOCK);
-        }
+        state.system_prompt = system_prompt(&state.system_prompt, &state.tool_names, appv3_core::runtime_settings::load_runtime_settings());
     }
 }
 
@@ -442,15 +450,24 @@ mod tests {
 
     /// The co-author line is on unless `settings.yaml` says
     /// `commit_co_author: false`; a missing or unreadable file keeps it on.
+    /// The memory rules go with the `memory` tool.
     #[test]
-    fn commits_credit_openagentd_unless_settings_turn_it_off() {
+    fn the_commit_line_follows_settings_and_the_memory_rules_the_tools() {
         use appv3_core::runtime_settings::load_runtime_settings_from;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.yaml");
-        assert!(commit_co_author(load_runtime_settings_from(&path)));
+        let blocks = |text: Option<&str>, tools: &[&str]| {
+            if let Some(t) = text {
+                std::fs::write(&path, t).unwrap();
+            }
+            let tools: Vec<String> = tools.iter().map(|t| t.to_string()).collect();
+            let p = system_prompt("Own.", &tools, load_runtime_settings_from(&path));
+            (p.contains(COMMIT_BLOCK), p.contains(prompts::memory_protocol()))
+        };
+        assert_eq!(blocks(None, &["read", "memory"]), (true, true));
+        assert_eq!(blocks(None, &["read"]), (true, false));
         for (text, on) in [("usage_count: false\n", true), ("commit_co_author: true\n", true), ("commit_co_author: false\n", false), ("[broken\n", true)] {
-            std::fs::write(&path, text).unwrap();
-            assert_eq!(commit_co_author(load_runtime_settings_from(&path)), on, "{text}");
+            assert_eq!(blocks(Some(text), &["memory"]), (on, true), "{text}");
         }
         assert!(COMMIT_BLOCK.contains("Co-authored-by: OpenAgentd <") && COMMIT_BLOCK.contains("+openagentd[bot]@users.noreply.github.com>"));
     }

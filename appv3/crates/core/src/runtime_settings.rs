@@ -210,6 +210,23 @@ pub struct AgentSettings {
     pub thinking_level: Option<String>,
 }
 
+/// `tools` — tools taken away from every agent (v3 only, no UI;
+/// `appv3_agent::tool_registry::Held` applies it). Written only when set,
+/// so existing files stay unchanged.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ToolSettings {
+    /// Tool names (`team`, `memory`, …); names no tool has are ignored.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub remove: Vec<String>,
+}
+
+impl ToolSettings {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct RuntimeSettings {
@@ -231,6 +248,8 @@ pub struct RuntimeSettings {
     /// Permissions). Written only when it differs from the default.
     #[serde(skip_serializing_if = "permissions::PermissionSettings::is_default")]
     pub permissions: permissions::PermissionSettings,
+    #[serde(skip_serializing_if = "ToolSettings::is_default")]
+    pub tools: ToolSettings,
     #[serde(skip_serializing_if = "TelemetrySettings::is_default")]
     pub telemetry: TelemetrySettings,
     /// `false` turns off the daily anonymous usage count (Settings →
@@ -666,6 +685,18 @@ mod tests {
         let cfg = load_runtime_settings_from(&p).unwrap();
         assert!(!cfg.title_generation.enabled);
         assert!(!to_pyyaml(&cfg).unwrap().contains("wait_timeout_seconds"));
+    }
+
+    #[test]
+    fn removed_tools_are_written_only_when_set() {
+        let mut cfg = RuntimeSettings::default();
+        assert!(!to_pyyaml(&cfg).unwrap().contains("tools"));
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        std::fs::write(&p, "tools: { remove: [team, preview] }\n").unwrap();
+        cfg = load_runtime_settings_from(&p).unwrap();
+        assert_eq!(cfg.tools.remove, ["team", "preview"]);
+        assert!(to_pyyaml(&cfg).unwrap().ends_with("tools:\n  remove:\n  - team\n  - preview\n"));
     }
 
     #[test]

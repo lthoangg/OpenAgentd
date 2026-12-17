@@ -285,12 +285,6 @@ impl ProfileCopy {
     pub fn virtual_default() -> Self {
         ProfileCopy { name: DEFAULT_NAME.into(), ..Default::default() }
     }
-
-    /// Whether the session holds tool `name`: every tool, but `team` only
-    /// when the profile is user-invocable.
-    pub fn allows_tool(&self, name: &str) -> bool {
-        self.user_invocable || name != "team"
-    }
 }
 
 impl Default for ProfileCopy {

@@ -23,10 +23,29 @@ use crate::notification;
 use crate::question::QuestionState;
 use crate::restart_resume::{self, InflightEvent};
 use crate::stream_store::store;
+use crate::tool_registry::Held;
 use appv3_core::settings::settings;
 use appv3_db as db;
 use appv3_tools::WorkspacePaths;
 use futures::FutureExt;
+
+/// The hidden notes every turn makes sure of, after its `<workspace>` note.
+/// A note that goes with a tool is left out of a session that does not
+/// hold that tool (`tool_registry::Held`).
+async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> anyhow::Result<()> {
+    crate::global_note::ensure(pool, sid).await?;
+    if held.has("memory") {
+        crate::memory_note::ensure(pool, sid, ws).await?;
+    }
+    if held.has("skill") {
+        crate::skills_note::ensure(pool, sid, ws).await?;
+    }
+    if held.has("team") {
+        crate::agents_note::ensure(pool, sid, ws).await?;
+    }
+    crate::date_note::ensure(pool, sid).await?;
+    Ok(())
+}
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -54,11 +73,8 @@ impl AgentSession {
         // Before the message, so a new session's first `<workspace>` note
         // precedes what the user said.
         crate::workspace_note::transition(&self.pool, sid, crate::workspace_note::AnnounceEvent::sync(ws)).await?;
-        crate::global_note::ensure(&self.pool, sid).await?;
-        crate::memory_note::ensure(&self.pool, sid, ws).await?;
-        crate::skills_note::ensure(&self.pool, sid, ws).await?;
-        crate::agents_note::ensure(&self.pool, sid, ws).await?;
-        crate::date_note::ensure(&self.pool, sid).await?;
+        let profile = crate::session_profile::ensure(&self.pool, sid, ws).await?;
+        ensure_notes(&self.pool, sid, ws, &Held::of(&profile)).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
     }
 
@@ -364,7 +380,8 @@ impl AgentSession {
         let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
         // The agent as this session's profile copy holds it.
         let profile = crate::session_profile::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
-        let agent = Arc::new(crate::session_profile::apply(&self.agent(), &profile));
+        let held = Held::of(&profile);
+        let agent = Arc::new(crate::session_profile::apply(&self.agent(), &profile, &held));
         let name = agent.name.clone();
         let agent_mode = settings().workspace_mode(if workspace.is_empty() { None } else { Some(Path::new(&workspace)) });
 
@@ -375,11 +392,7 @@ impl AgentSession {
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
-        crate::global_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
-        crate::memory_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
-        crate::skills_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
-        crate::agents_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
-        crate::date_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
+        ensure_notes(&self.pool, &sid, &workspace, &held).await.map_err(dberr)?;
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {
@@ -491,7 +504,7 @@ impl AgentSession {
         }
 
         let mut injected = self.injected_tools(&sid, &name, &workspace, agent_mode);
-        crate::session_profile::retain_injected(&profile, &mut injected);
+        crate::session_profile::retain_injected(&held, &mut injected);
 
         let mut meta = Map::new();
         meta.insert("session_id".into(), json!(sid));

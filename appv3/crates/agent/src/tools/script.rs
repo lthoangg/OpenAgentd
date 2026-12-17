@@ -416,15 +416,10 @@ impl Tool for ScriptTool {
             let (runner, trace, sink, collected) = (runner.clone(), trace.clone(), sink.clone(), collected.clone());
             Box::pin(async move {
                 let t = Instant::now();
-                let result = match refused_in_script(&name, &call_args) {
-                    Some(why) => Err(format!("{name} cannot be called from a script: {why}")),
-                    None => {
-                        if name == "shell" {
-                            clamp_shell_timeout(&mut call_args, deadline.saturating_duration_since(Instant::now()));
-                        }
-                        runner(name, call_args).await
-                    }
-                };
+                if name == "shell" {
+                    clamp_shell_timeout(&mut call_args, deadline.saturating_duration_since(Instant::now()));
+                }
+                let result = runner(name, call_args).await;
                 let ms = t.elapsed().as_millis();
                 let (end, js_result) = match result {
                     Ok(out) => {

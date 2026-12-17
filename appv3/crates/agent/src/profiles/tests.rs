@@ -124,7 +124,7 @@ fn fields_that_limit_tools_are_noted_and_the_agent_keeps_everything() {
     let every = "ignored; every agent has every tool, skill, plugin and connector";
     assert_eq!(p.warnings, [format!("tools: {every}"), format!("disallowedTools: {every}"), format!("mcpServers: {every}")], "in the file's order");
     let copy = ProfileCopy::from(&p);
-    assert!(["read", "patch", "shell", "skill", "mcp", "team"].iter().all(|t| copy.allows_tool(t)), "a tools list takes nothing away");
+    assert!(["read", "patch", "shell", "skill", "mcp", "team"].iter().all(|t| holds(&copy, t)), "a tools list takes nothing away");
 }
 
 #[test]
@@ -144,8 +144,8 @@ fn user_invocable_false_takes_only_team_away() {
     let p = one("---\nname: media\ndescription: d\nmodel: p:big\nuser-invocable: false\n---\n").unwrap();
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
     let copy = ProfileCopy::from(&p);
-    assert!(!copy.allows_tool("team"));
-    assert!(["read", "shell", "skill", "mcp"].iter().all(|t| copy.allows_tool(t)));
+    assert!(!holds(&copy, "team"));
+    assert!(["read", "shell", "skill", "mcp"].iter().all(|t| holds(&copy, t)));
 }
 
 #[test]
@@ -169,8 +169,8 @@ fn a_skipped_file_is_listed_with_its_reason() {
 fn a_copy_stored_before_these_rules_keeps_every_tool() {
     let old = r#"{"name":"reviewer","body":"Review.","tools":["read","shell"],"disallowed_tools":["patch"],"connectors":[]}"#;
     let copy: ProfileCopy = serde_json::from_str(old).unwrap();
-    assert!(["read", "patch", "mcp", "team"].iter().all(|t| copy.allows_tool(t)), "{copy:?}");
-    assert!(ProfileCopy::virtual_default().allows_tool("team"));
+    assert!(["read", "patch", "mcp", "team"].iter().all(|t| holds(&copy, t)), "{copy:?}");
+    assert!(holds(&ProfileCopy::virtual_default(), "team"));
 }
 
 fn settings(model: &str, level: Option<&str>) -> AgentSettings {
@@ -254,4 +254,9 @@ fn the_upgrade_reads_the_pre_v4_agent_file_and_skips_placeholders() {
     let p = load_from(None, &agents, &[]).find(DEFAULT_NAME).cloned().expect("written from the template");
     assert_eq!((p.model.as_str(), p.thinking_level.as_deref()), ("p:old", Some("low")));
     assert_eq!(p.instructions, shipped_default_body());
+}
+
+/// Whether a session running `copy` holds `tool` with nothing removed.
+fn holds(copy: &ProfileCopy, tool: &str) -> bool {
+    crate::tool_registry::Held::with(copy, vec![]).has(tool)
 }

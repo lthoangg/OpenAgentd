@@ -17,8 +17,9 @@ a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
   the map, marked Needs you, with one action at rest: Review plan, Answer
   or Approve.
 - Review plan opens that session's Plan in the canvas beside the
-  Dashboard (over it under ~1100px); a click on a card that needs nothing
-  opens its Changes there. The card stays marked; Escape or ✕ closes the
+  Dashboard (over it under ~1100px); Changes, from a card's menu or peek,
+  opens there too. A click on a card that needs nothing opens its session.
+  The card stays marked; Escape or ✕ closes the
   canvas; Reply in chat opens the session. Answer and Approve open the
   session.
 - Right-click on a card: Open (leaves the Dashboard), Stop, Changes.

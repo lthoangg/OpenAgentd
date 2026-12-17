@@ -161,8 +161,11 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(dashboardHeading).toBeVisible()
   })
 
-  await step("a click on a card that needs nothing opens its Changes beside the Dashboard", async () => {
-    await card(waiting).click()
+  await step("right-click on a card offers Open, Stop and Changes; Changes opens beside the Dashboard", async () => {
+    await card(waiting).click({ button: "right" })
+    await expect(page.getByRole("menuitem", { name: "Open" })).toBeVisible()
+    await expect(page.getByRole("menuitem", { name: "Stop" })).toBeVisible()
+    await page.getByRole("menuitem", { name: "Changes" }).click()
     await expect(page.getByRole("region", { name: "Changes" })).toBeVisible()
     await expect(page).toHaveURL(/\/dashboard$/)
     if (width !== "tablet") await expect(card(working)).toBeVisible()
@@ -175,13 +178,11 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(page.getByRole("region", { name: "Changes" })).toHaveCount(0)
   })
 
-  await step("right-click on a card offers Open, Stop and Changes; Open leaves for the session", async () => {
-    await card(waiting).click({ button: "right" })
-    await expect(page.getByRole("menuitem", { name: "Stop" })).toBeVisible()
-    await expect(page.getByRole("menuitem", { name: "Changes" })).toBeVisible()
-    await page.getByRole("menuitem", { name: "Open" }).click()
+  await step("a click on a card that needs nothing opens its session", async () => {
+    await card(waiting).click()
     await expect(page).toHaveURL(/\/[0-9a-f]{8}-[0-9a-f-]{27}/)
     await expect(dashboardHeading).toHaveCount(0)
+    await expect(page.getByRole("region", { name: "Changes" })).toHaveCount(0)
   })
 
   await step("⌘E goes to the Dashboard and back to that session; the title bar has no Dashboard switch", async () => {

@@ -1,4 +1,6 @@
-//! A run with no server: the agent runs in this process, as before.
+//! A run with no server: the agent runs in this process, with the plugin
+//! bundles a server would load (their hooks, tools, skills, agents and MCP
+//! servers), so a prompt runs the same either way.
 
 use super::remote::Message;
 use super::Started;
@@ -27,6 +29,7 @@ impl Local {
         // limit. A cache younger than its TTL is used as is.
         appv3_providers::registry::refresh_model_registry(false).await;
         manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
+        appv3_api::plugins::reload().await;
         // A background command's end report starts the session's next turn,
         // as on a server; the run follows that turn too (see `super::next_turn`).
         background_commands::install();
@@ -92,6 +95,12 @@ impl Local {
     pub async fn delete(&self, session_id: &str) -> Result<()> {
         appv3_api::routes::agent::chat::delete_session(&self.pool, session_id).await?;
         Ok(())
+    }
+
+    /// Stops the plugin bundles [`Local::start`] loaded: their `dispose`
+    /// runs and their MCP servers end with the run.
+    pub async fn close(&self) {
+        appv3_api::plugins::stop_all().await;
     }
 }
 

@@ -52,6 +52,12 @@ pub fn read_request(stream: &TcpStream) -> (String, Vec<u8>) {
 /// chat request `n` (from 0), and `GET /models` lists `mock-1`. Returns its
 /// base URL and the body of every chat request.
 pub fn provider(chat: impl Fn(usize) -> String + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
+    provider_reading(move |n, _| chat(n))
+}
+
+/// [`provider`] whose answer also reads the request's body: for runs where
+/// more than one session asks the model, in no fixed order.
+pub fn provider_reading(chat: impl Fn(usize, &str) -> String + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}/v1", listener.local_addr().unwrap().port());
     let bodies = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -61,12 +67,13 @@ pub fn provider(chat: impl Fn(usize) -> String + Send + 'static) -> (String, Arc
             let Ok(mut stream) = stream else { continue };
             let (request_line, body) = read_request(&stream);
             let response = if request_line.contains("/chat/completions") {
+                let body = String::from_utf8_lossy(&body).into_owned();
                 let n = {
                     let mut all = seen.lock().unwrap();
-                    all.push(String::from_utf8_lossy(&body).into_owned());
+                    all.push(body.clone());
                     all.len() - 1
                 };
-                chat(n)
+                chat(n, &body)
             } else if request_line.contains("/models") {
                 http("200 OK", "Content-Type: application/json\r\n", r#"{"object":"list","data":[{"id":"mock-1","object":"model"}]}"#)
             } else {

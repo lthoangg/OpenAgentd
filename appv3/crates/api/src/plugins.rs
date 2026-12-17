@@ -296,6 +296,16 @@ pub async fn reload() {
     }
 }
 
+/// Stops every loaded plugin bundle (its `dispose` runs, its MCP servers
+/// end): for a process that loaded them without a server (`agentd run`).
+pub async fn stop_all() {
+    let _g = reload_lock().lock().await;
+    let names: Vec<String> = registry().lock().unwrap().loaded.keys().cloned().collect();
+    for name in names {
+        appv3_kernel::global().stop(&module_id(&name)).await;
+    }
+}
+
 async fn reload_to_completion() {
     let _g = reload_lock().lock().await;
     install_credentials_gate();

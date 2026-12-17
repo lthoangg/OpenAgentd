@@ -276,6 +276,74 @@ fn a_run_waiting_for_a_background_command_still_stops_at_its_timeout() {
     assert_eq!(bodies.lock().unwrap().len(), 2, "no turn after the timeout");
 }
 
+/// The lead hands the work to another agent with `team` and ends its turn
+/// saying it will pass the findings on: the run waits for the agent's reply
+/// and for the lead's turn that answers it, and prints that turn too.
+#[test]
+fn a_run_waits_for_the_agent_it_started_and_answers_its_reply() {
+    let root = tempfile::tempdir().unwrap();
+    let (base, bodies) = provider_reading(|_, body| {
+        if !body.contains("LEAD-PROMPT") {
+            says("CHILD-FINDINGS: stats.py divides by zero.")
+        } else if body.contains("CHILD-FINDINGS") {
+            says("The reviewer found a division by zero.")
+        } else if body.contains("\"role\":\"tool\"") {
+            says("I'll pass on its findings when they arrive.")
+        } else {
+            calls("team", json!({"message": "Review stats.py and report what you find.", "fork": false}))
+        }
+    });
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--timeout", "45s", "--output", "result", "LEAD-PROMPT: have an agent review stats.py"]);
+    assert_eq!(ran.code, 0, "{}", ran.stderr);
+    let result: Value = serde_json::from_str(ran.stdout.trim()).unwrap_or_else(|e| panic!("{e}: {}", ran.stdout));
+    assert_eq!(result["status"], "ok", "{result}");
+    assert_eq!(result["reply"], "I'll pass on its findings when they arrive.\n\nThe reviewer found a division by zero.", "{result}");
+    let bodies = bodies.lock().unwrap();
+    assert_eq!(bodies.iter().filter(|b| !b.contains("LEAD-PROMPT")).count(), 1, "the agent answered once");
+}
+
+/// A run without a server loads the plugin bundles a server would: a
+/// bundle's `turn.context` note reaches the model and its `tool.before`
+/// refusal is the tool's result.
+#[test]
+fn a_run_without_a_server_runs_plugin_hooks() {
+    let root = tempfile::tempdir().unwrap();
+    let plugin = root.path().join("config/plugins/guard");
+    std::fs::create_dir_all(plugin.join("dev.openagentd")).unwrap();
+    std::fs::write(
+        plugin.join("plugin.json"),
+        r#"{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "guard", "extensions": {"dev.openagentd": {"api": 2}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("dev.openagentd/plugin.luau"),
+        r#"return {
+    hooks = {
+        ["tool.before"] = function(input, state)
+            if input.tool == "shell" then
+                return { action = "deny", reason = "GUARD-DENIED" }
+            end
+            return { action = "allow" }
+        end,
+        ["turn.context"] = function(ctx)
+            return "GUARD-CONTEXT"
+        end,
+    },
+}
+"#,
+    )
+    .unwrap();
+    let (base, bodies) = provider(|n| match n {
+        0 => calls("shell", json!({"command": "echo SHELL-RAN"})),
+        _ => says("Refused."),
+    });
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "reset it"]);
+    assert_eq!(ran.code, 0, "{}", ran.stderr);
+    let bodies = bodies.lock().unwrap();
+    assert!(bodies[0].contains("GUARD-CONTEXT"), "the turn note reached the model\n{}", bodies[0]);
+    assert!(bodies[1].contains("GUARD-DENIED") && !bodies[1].contains("SHELL-RAN\\n"), "the hook refused the call\n{}", bodies[1]);
+}
+
 /// Through the server, the run follows the turn the report starts as well.
 #[cfg(unix)]
 #[test]

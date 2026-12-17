@@ -326,7 +326,11 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
             interrupted = true;
         }
     }
-    finish(args, output, &f, &backend, &session_id, interrupted).await
+    let res = finish(args, output, &f, &backend, &session_id, interrupted).await;
+    if let Backend::Local(l) = &backend {
+        l.close().await;
+    }
+    res
 }
 
 fn timed_out(args: &RunArgs) -> End {

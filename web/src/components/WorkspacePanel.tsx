@@ -195,7 +195,7 @@ export function WorkspacePanel({
    * home-sized repo nor offers whole-home discard/revert actions.
    */
   chatWorkspace?: boolean
-  /** Closes the dock: ⌘W on the empty launcher. */
+  /** Closes the dock: ⌘W on the empty launcher or the last desktop shell exits. */
   onRequestClose?: () => void
   /**
    * The chat header's lead: while the canvas covers the chat, its strip is
@@ -260,6 +260,7 @@ export function WorkspacePanel({
     workspace,
     sessionId,
     open,
+    phone: !!phone,
     noGit,
     hasPlan: plan !== null && plan !== undefined,
     hasResult: hasGoal,

@@ -18,7 +18,7 @@ import { appShortcut, useAppShortcut, useShortcuts } from '@/lib/keyboard/hooks'
 import { DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, dockTabStepKeys } from '@/lib/app-shortcuts'
 import { getPlatform } from '@/hooks/use-platform'
 import { takeTerminalShowRequest, useTerminalStore } from '@/stores/useTerminalStore'
-import { isShellLive } from '@/stores/terminal-state'
+import { closedReasonOf, isShellLive } from '@/stores/terminal-state'
 import { pluginPanelHandledKey, usePluginPanelStore } from '@/stores/usePluginPanelStore'
 import { commandTabHandledKey, useCommandTabStore } from '@/stores/useCommandTabStore'
 
@@ -71,6 +71,8 @@ interface DockTabsOptions {
   sessionId?: string | null
   /** False while the dock is closed (kept mounted, hidden): its keys are off. */
   open?: boolean
+  /** The phone's canvas keeps ended shells available for reconnect. */
+  phone?: boolean
   /** Chat, or a folder without Git: there is no Changes or History tab to open or show. */
   noGit: boolean
   /** The session has a plan: only then is a Plan tab in the strip. */
@@ -97,7 +99,7 @@ interface DockTabsOptions {
   onTabClosed?: (tab: DockTab) => void
   /** Move keyboard focus to a tab's button (after ⌘1–9 / ⌃Tab from the dock). */
   focusTab?: (id: string) => void
-  /** Mod+W with no tab open: close the dock. */
+  /** Close the dock on Mod+W with no tab open, or when its last shell exits. */
   onCloseDock?: () => void
 }
 
@@ -147,6 +149,7 @@ export function useDockTabs({
   workspace,
   sessionId = null,
   open = true,
+  phone = false,
   noGit,
   hasPlan = true,
   hasResult = true,
@@ -199,12 +202,22 @@ export function useDockTabs({
   }, [open, workspace])
   // Shells belong to the workspace: adopt them into whatever tabs are shown.
   useEffect(() => {
+    // Only an explicit shell exit closes its tab; a disconnected shell stays
+    // in the strip so the user can reconnect.
+    const exited = phone ? [] : terminalMetas.filter((meta) => closedReasonOf(meta) === 'exit')
+    const exitedIds = new Set(exited.map((meta) => meta.id))
+    const remaining = exitedIds.size ? terminalMetas.filter((meta) => !exitedIds.has(meta.id)) : terminalMetas
     // The shell that was in front before a reload comes back in front, but
     // only into a strip the restore is what fills (see ``syncTerminalTabs``).
     const frontBackendId = useTerminalStore.getState().restoredActiveBackendId(workspace)
-    const frontId = frontBackendId ? terminalMetas.find((m) => m.backendId === frontBackendId)?.id : undefined
-    setState((current) => syncTerminalTabs(current, terminalMetas, frontId))
-  }, [terminalMetas, stateKey, workspace])
+    const frontId = frontBackendId ? remaining.find((m) => m.backendId === frontBackendId)?.id : undefined
+    setState((current) => syncTerminalTabs(current, remaining, frontId))
+    for (const meta of exited) useTerminalStore.getState().close(meta.id)
+    if (open && exitedIds.size && state.tabs.some((tab) => tab.type === 'terminal' && exitedIds.has(tab.termId))
+      && syncTerminalTabs(state, remaining, frontId).tabs.length === 0) {
+      onCloseDock?.()
+    }
+  }, [terminalMetas, stateKey, workspace, state, open, phone, onCloseDock])
   // Remember the strip's terminal order, so the next reload restores it.
   const terminalTabOrder = useMemo(
     () => stripTabs(state).flatMap((tab) => (tab.type === 'terminal' ? [tab.termId] : [])),

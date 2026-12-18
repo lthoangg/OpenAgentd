@@ -93,27 +93,28 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   })
 
   if (!phone) {
-    await step("typing in chat while the shell exits and reconnects: the chat keeps the keys", async () => {
+    await step("the last shell exits: the canvas closes and the chat keeps the keys", async () => {
       const input = page.getByRole("textbox", { name: "Message input" })
       await panel.getByRole("textbox", { name: "Terminal input" }).focus()
       await page.keyboard.type("sleep 1; exit")
       await page.keyboard.press("Enter")
       await input.click()
       await page.keyboard.type(`while-exit-${run} `)
-      const reconnect = panel.getByRole("button", { name: "Reconnect" })
-      await expect(reconnect).toBeVisible()
+      await expect(panel).toBeHidden()
       await expect(input).toBeFocused()
-      // Reconnect, then straight back to the chat while the shell comes up.
-      await reconnect.click()
-      await input.click()
-      await page.keyboard.type(`while-reconnect-${run}`)
-      await expect(reconnect).toHaveCount(0)
-      await expect(panel.locator(".xterm-rows")).toContainText("%")
-      await page.waitForTimeout(500)
-      await expect(input).toBeFocused()
-      await expect(input).toHaveValue(`while-exit-${run} while-reconnect-${run}`)
+      await expect(input).toHaveValue(`while-exit-${run} `)
       await input.fill("")
     })
+
+    await step("Ctrl+D closes the terminal but leaves Changes open", async () => {
+      await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
+      panel = await openInReviewPanel("Terminal", (p) => p.getByRole("textbox", { name: "Terminal input" }))
+      await panel.getByRole("textbox", { name: "Terminal input" }).focus()
+      await page.keyboard.press("Control+d")
+      await expect(panel.getByRole("textbox", { name: "Terminal input" })).toHaveCount(0)
+      await expect(panel.getByRole("region", { name: "Changes" })).toBeVisible()
+    })
+    panel = await openInReviewPanel("Terminal", (p) => p.getByRole("textbox", { name: "Terminal input" }))
   }
 
   if (!phone) return reloadDuringFullScreenProgram()

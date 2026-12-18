@@ -126,13 +126,14 @@ describe('WorkspacePanel terminal tabs', () => {
     expect(useTerminalStore.getState().sessionsForContext(WORKSPACE)).toHaveLength(0)
   })
 
-  it('closes an exited terminal on Ctrl+W without asking', async () => {
+  it('closes a lost terminal on Ctrl+W without asking', async () => {
     await renderPanel(1)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Terminal 1' })).toBeTruthy())
     const [session] = useTerminalStore.getState().sessionsForContext(WORKSPACE)
     act(() => {
-      useTerminalStore.setState((state) => ({ sessions: { ...state.sessions, [session.id]: { ...state.sessions[session.id], shellState: { kind: 'exited', reason: 'exit' } } } }))
+      useTerminalStore.setState((state) => ({ sessions: { ...state.sessions, [session.id]: { ...state.sessions[session.id], shellState: { kind: 'exited', reason: 'lost' } } } }))
     })
+    expect(screen.getByRole('button', { name: 'Close Terminal 1' })).toBeTruthy()
 
     await pressCtrlW()
     expect(screen.queryByRole('dialog', { name: 'Close terminal?' })).toBeNull()

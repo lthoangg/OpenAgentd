@@ -9,9 +9,10 @@ A shell in the session's workspace, inside the canvas.
 - A page reload while a full-screen program runs, after it printed more than
   the server keeps, comes back to that program, and leaving it shows the
   shell history from before it (the server's libghostty-vt mirror).
-- On desktop: focus. A new terminal opened from the palette while the chat
-  has focus takes the keys at once (no click into it). Typing in the chat
-  while the shell exits and reconnects keeps the keys in the chat.
+- On desktop: a terminal opened from the palette while the chat has focus
+  takes the keys at once (no click into it). Exiting the shell closes its tab
+  and hides the canvas if that was its last tab, without interrupting typing
+  in the chat. Ctrl+D beside Changes leaves Changes open.
 - On a phone: one key bar under the terminal, the same 10 keys with the
   keyboard up or down (Esc, Tab, Ctrl, ^C, the four arrows, Enter,
   then the keyboard key at the right end).

@@ -6,13 +6,15 @@ import { describe, expect, it, mock } from 'bun:test'
 let permission = 'prompt'
 let granted = 'granted'
 let content: string | null = 'openagentd://connect?url=http%3A%2F%2F10.0.0.2%3A4082&key=k'
+/** What the scanner rejects with: the plugin's Cancel says "cancelled". */
+let rejection: unknown = 'cancelled'
 const requested: string[] = []
 mock.module('@tauri-apps/plugin-barcode-scanner', () => ({
   Format: { QRCode: 'QR_CODE' },
   checkPermissions: async () => permission,
   requestPermissions: async () => { requested.push('camera'); return granted },
   cancel: async () => {},
-  scan: async () => (content === null ? Promise.reject(new Error('cancelled')) : { content }),
+  scan: async () => (content === null ? Promise.reject(rejection) : { content }),
 }))
 
 const haptics: string[] = []
@@ -50,5 +52,16 @@ describe('scanQrCode', () => {
     permission = 'granted'
     content = null
     expect(await scanQrCode()).toEqual({ kind: 'cancelled' })
+    rejection = new Error('cancelled')
+    expect(await scanQrCode()).toEqual({ kind: 'cancelled' })
+    rejection = 'cancelled'
+  })
+
+  it('says the scanner failed, with its words, instead of passing it off as a cancel', async () => {
+    permission = 'granted'
+    content = null
+    rejection = 'No camera available on this device (e.g., iOS Simulator)'
+    expect(await scanQrCode()).toEqual({ kind: 'failed', error: 'No camera available on this device (e.g., iOS Simulator)' })
+    rejection = 'cancelled'
   })
 })

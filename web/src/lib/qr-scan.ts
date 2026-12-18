@@ -15,6 +15,11 @@ export type ScanOutcome =
   | { kind: 'scanned'; text: string }
   | { kind: 'denied' }
   | { kind: 'cancelled' }
+  /** The scanner could not run (no camera, a missing permission text): its own words. */
+  | { kind: 'failed'; error: string }
+
+/** The scanner's Cancel rejects the scan with this (iOS and Android alike). */
+const CANCELLED = 'cancelled'
 
 /**
  * Ask for the camera (once), scan one QR code, and return its text.
@@ -37,8 +42,9 @@ export async function scanQrCode(): Promise<ScanOutcome> {
     // The viewfinder closes by itself: the tap says the code was read.
     softHapticFeedback()
     return { kind: 'scanned', text: result.content }
-  } catch {
-    return { kind: 'cancelled' }
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e)
+    return error === CANCELLED ? { kind: 'cancelled' } : { kind: 'failed', error }
   } finally {
     root.removeAttribute('data-qr-scanning')
   }

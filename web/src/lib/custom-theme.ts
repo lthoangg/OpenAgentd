@@ -28,16 +28,20 @@ export interface CustomThemeChoice {
   dark: CustomThemeSet | null
   /** The theme's gradient wash is on (off until the user turns it on). */
   wash: boolean
+  /** Gently drift the gradient wash and frames over time (opt-in; off under reduced motion). */
+  breathe?: boolean
 }
 
-const NONE: CustomThemeChoice = { light: null, dark: null, wash: false }
+const NONE: CustomThemeChoice = { light: null, dark: null, wash: false, breathe: false }
 const TOKEN = /^--[a-z0-9-]{1,60}$/
 const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
 
 export function readCustomTheme(): CustomThemeChoice {
   try {
     const raw = JSON.parse(localStorage.getItem(CUSTOM_THEME_KEY) ?? 'null') as CustomThemeChoice | null
-    return raw && typeof raw === 'object' ? { light: raw.light ?? null, dark: raw.dark ?? null, wash: raw.wash === true } : NONE
+    return raw && typeof raw === 'object'
+      ? { light: raw.light ?? null, dark: raw.dark ?? null, wash: raw.wash === true, breathe: raw.breathe === true }
+      : NONE
   } catch {
     return NONE
   }
@@ -49,6 +53,13 @@ let applied: string[] = typeof document === 'undefined' ? [] : (document.documen
 /** The wash as a CSS gradient, from numbers only. */
 export function washCss(wash: NonNullable<CustomThemeSet['wash']>): string {
   const alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength))
+  const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
+  return `linear-gradient(135deg, ${stops.join(', ')})`
+}
+
+/** Crisp 4-stop gradient border frame derived from the theme's wash stops. */
+export function washBorderCss(wash: NonNullable<CustomThemeSet['wash']>): string {
+  const alpha = Math.max(0.28, Math.min(0.72, 0.52 * Math.max(0.6, wash.strength)))
   const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
   return `linear-gradient(135deg, ${stops.join(', ')})`
 }
@@ -68,10 +79,14 @@ export function applyCustomTheme(resolved: 'light' | 'dark', choice: CustomTheme
   }
   if (choice.wash && set?.wash) {
     root.style.setProperty('--theme-wash', washCss(set.wash))
-    applied.push('--theme-wash')
+    root.style.setProperty('--theme-wash-border', washBorderCss(set.wash))
+    applied.push('--theme-wash', '--theme-wash-border')
     root.dataset.themeWash = ''
+    if (choice.breathe) root.dataset.themeBreathe = ''
+    else delete root.dataset.themeBreathe
   } else {
     delete root.dataset.themeWash
+    delete root.dataset.themeBreathe
   }
 }
 

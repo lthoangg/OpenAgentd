@@ -1,10 +1,11 @@
 /**
  * Theme gradient wash (`html[data-theme-wash]` in index.css).
  *
- * The wash anchors to the viewport (`background-attachment: fixed`) so adjacent
- * surfaces (sidebar, chat, right review dock, sticky headers, and Settings)
- * share one continuous gradient without seams or solid bars cutting across the
- * window.
+ * The wash anchors to the viewport (`background-attachment: fixed`) so the outer
+ * stage, panel gaps, sidebar, chat, composer footer, right review dock, sticky
+ * headers, and Settings share one continuous gradient, with matching 1px
+ * gradient frames and opt-in Breathing Aurora animation (off under reduced
+ * motion).
  */
 import { describe, expect, it } from 'bun:test'
 import { readSrc, stripComments } from '@/__tests__/helpers/rest/css'
@@ -13,7 +14,7 @@ const css = stripComments(readSrc('index.css'))
 
 function washRule(): { selectors: string[]; body: string } {
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-    if (m[2].includes('var(--theme-wash)')) {
+    if (m[2].includes('var(--theme-wash)') && !m[2].includes('var(--theme-wash-border)')) {
       const header = m[1].split(';').at(-1) ?? m[1]
       return {
         selectors: header.split(',').map((s) => s.trim().replace(/\s+/g, ' ')),
@@ -31,15 +32,17 @@ describe('theme gradient wash (index.css)', () => {
     expect(body).toMatch(/background-attachment:\s*fixed/)
   })
 
-  it('covers the shell, sidebar, chat, right dock, sticky headers, and Settings', () => {
+  it('covers the shell, outer stage gaps, sidebar, chat, composer bar, right dock, sticky headers, and Settings', () => {
     const { selectors } = washRule()
     const required = [
       'html[data-theme-wash] [data-chat-shell]',
+      'html[data-theme-wash] [data-stage]',
       'html[data-theme-wash] [data-stage-panel]',
       'html[data-theme-wash] [data-sidebar-panel]',
       'html[data-theme-wash] [data-review-dock]',
       'html[data-theme-wash] [data-dock-strip]',
       'html[data-theme-wash] [data-list-header]',
+      'html[data-theme-wash] [data-focus-region="composer"]',
       'html[data-theme-wash] [data-chat-shell] header.mobile-safe-header',
       'html[data-theme-wash] [data-phone-dashboard]',
       'html[data-theme-wash] [data-settings-nav]',
@@ -49,6 +52,13 @@ describe('theme gradient wash (index.css)', () => {
     for (const sel of required) {
       expect(selectors).toContain(sel)
     }
+  })
+
+  it('paints gradient frames using border-box clipping and guards breathing behind prefers-reduced-motion', () => {
+    expect(css).toContain('var(--theme-wash-border)')
+    expect(css).toContain('html[data-theme-wash] .oa-composer-pill')
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*html\[data-theme-wash\]\[data-theme-breathe\]/)
+    expect(css).toContain('@keyframes oa-theme-breathe')
   })
 
   it('does not cover the chat wash with an opaque composer wrapper and keeps Settings wash markers wired', () => {

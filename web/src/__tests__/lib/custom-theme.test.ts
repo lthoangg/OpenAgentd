@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
+import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washBorderCss, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
 import { applyTheme } from '@/lib/theme'
 
 /** The class change reaches the theme through a MutationObserver. */
@@ -55,15 +55,20 @@ describe('custom theme', () => {
     expect(root.style.getPropertyValue('--color-accent')).toBe('#123456')
   })
 
-  it('shows the wash only when turned on, as a still gradient', async () => {
+  it('shows the wash only when turned on, with gradient frames and opt-in breathing', async () => {
     setCustomTheme(harbor)
     applyTheme('dark')
     await settle()
     expect(root.dataset.themeWash).toBeUndefined()
+    expect(root.dataset.themeBreathe).toBeUndefined()
     setCustomTheme({ ...harbor, wash: true })
     expect(root.dataset.themeWash).toBe('')
+    expect(root.dataset.themeBreathe).toBeUndefined()
     expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))
+    expect(root.style.getPropertyValue('--theme-wash-border')).toBe(washBorderCss(harbor.dark!.wash!))
     expect(washCss(harbor.dark!.wash!)).toBe('linear-gradient(135deg, rgba(66, 133, 244, 0.180), rgba(52, 168, 83, 0.180))')
+    setCustomTheme({ ...harbor, wash: true, breathe: true })
+    expect(root.dataset.themeBreathe).toBe('')
   })
 
   it('forgets the choice when both modes go back to Paper', () => {

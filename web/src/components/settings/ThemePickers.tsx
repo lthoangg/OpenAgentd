@@ -47,8 +47,13 @@ export function ThemePickers() {
       {picker('light', 'Light theme')}
       {picker('dark', 'Dark theme')}
       {hasWash && (
-        <PanelRow label="Gradient wash" description="A soft, still gradient from the theme behind the app.">
+        <PanelRow label="Gradient wash" description="A soft seamless gradient and gradient frames from the theme across the app.">
           <Switch aria-label="Gradient wash" checked={choice.wash} onCheckedChange={(on) => update({ ...choice, wash: on })} />
+        </PanelRow>
+      )}
+      {hasWash && choice.wash && (
+        <PanelRow label="Breathing aurora" description="Gently drift the gradient wash and frames over time (off under reduced motion).">
+          <Switch aria-label="Breathing aurora" checked={Boolean(choice.breathe)} onCheckedChange={(on) => update({ ...choice, breathe: on })} />
         </PanelRow>
       )}
     </>

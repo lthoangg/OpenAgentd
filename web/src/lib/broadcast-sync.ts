@@ -3,7 +3,7 @@ import { applyTheme, resolveTheme, themeStorageKey } from './theme'
 import { applyCacheInvalidations } from '@/stores/cache-invalidation-bridge'
 import { getBroadcastChannel, type BroadcastMessage } from './broadcast-channel'
 
-export { broadcastMessage, getBroadcastChannel, type BroadcastMessage } from './broadcast-channel'
+export { broadcastMessage } from './broadcast-channel'
 
 export function initBroadcastSync(queryClient: QueryClient): () => void {
   const ch = getBroadcastChannel()

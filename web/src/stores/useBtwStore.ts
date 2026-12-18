@@ -10,7 +10,7 @@ import { create } from 'zustand'
 import { askSideQuestion, clearSideQuestions, stopSideQuestion } from '@/api/client'
 import { NO_ANSWER, btwAnswerMachine, type BtwAnswer, type BtwAnswerEvent } from '@/stores/btw-state'
 
-export type { BtwAnswer, BtwLive } from '@/stores/btw-state'
+export type { BtwLive } from '@/stores/btw-state'
 
 export interface BtwSessionState {
   open: boolean

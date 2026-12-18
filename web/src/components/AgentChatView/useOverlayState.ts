@@ -102,8 +102,6 @@ import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { sessionTouchedPaths } from './helpers'
 import { overlaysToClose, type MobileOverlay } from './mobileOverlays'
 
-export type { AttachmentTabRequest, DiffTabRequest, DockView, DockViewRequest, PreviewTabRequest }
-
 /**
  * How long a deep-link request for the scheduler waits for a workspace before
  * settling for the overlay. ``/scheduler`` is a route of its own, so the chat

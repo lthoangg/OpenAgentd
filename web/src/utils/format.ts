@@ -1,7 +1,3 @@
-export function shortId(id: string): string {
-  return id.slice(0, 8)
-}
-
 /** A message's time, "07:03": 24-hour and zero-padded whatever the system locale (DESIGN.md → Dates). */
 export function formatTime(date: Date): string {
   return format(date, 'HH:mm')

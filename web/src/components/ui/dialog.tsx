@@ -87,17 +87,6 @@ function Dialog({ open: controlledOpen, onOpenChange, defaultOpen = false, child
   )
 }
 
-// ─── Trigger ────────────────────────────────────────────────────────────────
-
-function DialogTrigger({ children, ...props }: ComponentPropsWithRef<'button'>) {
-  const { setOpen } = useDialog()
-  return (
-    <button type="button" onClick={() => setOpen(true)} {...props}>
-      {children}
-    </button>
-  )
-}
-
 // ─── Portal + Overlay + Content ──────────────────────────────────────────────
 
 function DialogPortal({ children }: { children: ReactNode }) {
@@ -378,24 +367,11 @@ function DialogDescription({ className, ...props }: ComponentPropsWithRef<'p'>) 
   )
 }
 
-function DialogClose({ children, ...props }: ComponentPropsWithRef<'button'>) {
-  const { setOpen } = useDialog()
-  return (
-    <button type="button" onClick={() => setOpen(false)} {...props}>
-      {children}
-    </button>
-  )
-}
-
 export {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogOverlay,
-  DialogPortal,
   DialogTitle,
-  DialogTrigger,
 }

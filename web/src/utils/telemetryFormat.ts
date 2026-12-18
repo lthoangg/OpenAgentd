@@ -91,8 +91,7 @@ export function timeAgo(pastMs: number, nowMs: number): string {
 
 /**
  * Truncate long hex-ish ids for table cells: full id shows on hover.
- * Differs from `@/utils/format.shortId` by stripping the `0x` prefix and
- * adding a mid-ellipsis for very long values.
+ * Strips a `0x` prefix and adds a mid-ellipsis for very long values.
  */
 export function formatShortId(id: string): string {
   const clean = id.startsWith('0x') ? id.slice(2) : id

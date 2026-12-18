@@ -2,7 +2,7 @@ import type { InfiniteData } from '@tanstack/react-query'
 import { SESSION_ACTIVITIES } from '@/api/types'
 import type { SessionActivity, SessionPageResponse, SessionResponse } from '@/api/types'
 
-export { SESSION_ACTIVITIES, type SessionActivity }
+export type { SessionActivity }
 
 /**
  * What ``session`` is doing: the server's ``activity`` (one state machine,

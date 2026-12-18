@@ -1,8 +1,6 @@
 import { create } from 'zustand'
 import { LSP_NONE, lspPromptMachine, type LspInstallRequest, type LspPrompt, type LspPromptEvent } from '@/stores/lsp-prompt-state'
 
-export type { LspInstallRequest } from '@/stores/lsp-prompt-state'
-
 interface LspInstallStore {
   /** Changed only through ``lspPromptMachine`` (``lsp-prompt-state.ts``). */
   lspPrompt: LspPrompt

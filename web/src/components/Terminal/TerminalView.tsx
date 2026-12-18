@@ -56,8 +56,6 @@ import { useTerminalAutoFocus } from './use-terminal-autofocus'
 import { useTerminalTouch } from './use-terminal-touch'
 import { useTerminalTouchSelection } from './use-terminal-touch-selection'
 
-export type { TerminalSessionStatus as TerminalStatus } from '@/stores/useTerminalStore'
-
 // Opened on demand (⌘F), so it stays out of the startup bundle.
 const TerminalFindBar = lazySurface(() => import('./TerminalFindBar'), 'TerminalFindBar')
 

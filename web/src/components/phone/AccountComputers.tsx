@@ -74,7 +74,6 @@ export {
   LINK_ROUTE_REFRESH_MS,
   BUILTIN_STOPPED_COMPUTERS,
   CANNOT_OPEN_COMPUTERS,
-  computerLine,
   useAccountComputers,
   type AccountComputer,
 } from '@/lib/account-computers'

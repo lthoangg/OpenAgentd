@@ -128,12 +128,6 @@ function useTooltip() {
   return ctx
 }
 
-// ─── Provider (no-op shim for API compat) ───────────────────────────────────
-
-function TooltipProvider({ children }: { children: ReactNode; delay?: number }) {
-  return <>{children}</>
-}
-
 // ─── Root ───────────────────────────────────────────────────────────────────
 
 function Tooltip({ children, className }: { children: ReactNode; className?: string }) {
@@ -410,4 +404,4 @@ function TooltipContent({ className, side = 'top', sideOffset = 8, children, ...
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+export { Tooltip, TooltipTrigger, TooltipContent }

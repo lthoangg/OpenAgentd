@@ -75,7 +75,7 @@ export const TERMINAL_RUN_WAIT_MS = 10_000
 /** Most keys held for a connecting shell; a paste beyond it is not held. */
 const PENDING_INPUT_MAX = 4096
 
-export type { TerminalClosedReason, TerminalSessionStatus, TerminalShell } from '@/stores/terminal-state'
+export type { TerminalClosedReason } from '@/stores/terminal-state'
 
 /** The tab-overlay text for a session that is not running. */
 export function terminalClosedMessage(reason: TerminalClosedReason | undefined): string {

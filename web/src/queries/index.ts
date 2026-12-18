@@ -1,9 +1,7 @@
 export { useHealthQuery, useServerCapability, CAPABILITY } from './useHealthQuery'
-export { useAgentsQuery } from './useAgentsQuery'
 export {
   useSessionsQuery,
 } from './useSessionsQuery'
-export { useChatWorkspace } from './useChatWorkspace'
 export {
   useAgentSettingsQuery,
   useRegistryQuery,

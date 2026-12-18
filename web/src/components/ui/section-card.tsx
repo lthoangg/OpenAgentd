@@ -65,19 +65,4 @@ function SectionCardRows({ className, ...props }: ComponentPropsWithRef<'div'>) 
   )
 }
 
-// ─── Individual row ───────────────────────────────────────────────────────────
-
-function SectionCardRow({ className, ...props }: ComponentPropsWithRef<'div'>) {
-  return (
-    <div
-      className={cn(
-        'flex items-center gap-2.5 px-3 py-2',
-        'text-xs transition-colors hover:bg-(--bg-page)',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
-export { SectionCard, SectionCardHeader, SectionCardRows, SectionCardRow }
+export { SectionCard, SectionCardHeader, SectionCardRows }

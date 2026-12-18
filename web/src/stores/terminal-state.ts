@@ -18,8 +18,6 @@ export type TerminalShell =
   | { kind: 'exited'; reason: TerminalClosedReason }
   | { kind: 'error'; message: string }
 
-export type TerminalSessionStatus = TerminalShell['kind']
-
 export type TerminalShellEvent =
   /** A connect or reattach is under way. */
   | { type: 'connect' }

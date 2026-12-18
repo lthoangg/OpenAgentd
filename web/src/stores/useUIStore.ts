@@ -24,8 +24,6 @@ import {
 } from './overlay-state'
 import { NO_OVERLAY_REQUEST, overlayRequestMachine, type AskedOverlay, type OverlayRequest } from './overlay-request-state'
 
-export type { PlusMenuSection, RunPickerFocus }
-
 /**
  * Weak back-reference to closeSettings, set by useSettingsStore at module
  * init to avoid a circular import. UIStore is the lower-level store; it

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, shortId, formatTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords } from "@/utils/format";
+import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords } from "@/utils/format";
 import { formatCommitTime } from "@/components/WorkspacePanel/diff-helpers";
 
 
@@ -112,32 +112,6 @@ describe("formatFullDateTime", () => {
     expect(formatFullDateTime(new Date(2024, 0, 15, 9, 5, 3), now)).toBe("Jan 15, 09:05:03");
     expect(formatFullDateTime(new Date(2023, 2, 5, 8, 3, 0), now)).toBe("Mar 5, 2023, 08:03:00");
     expect(formatFullDateTime(new Date(2024, 0, 20, 7, 1, 9), now)).toBe("Today 07:01:09");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// shortId
-// ---------------------------------------------------------------------------
-
-describe("shortId", () => {
-  it("returns the first 8 characters of a UUID", () => {
-    expect(shortId("550e8400-e29b-41d4-a716-446655440000")).toBe("550e8400");
-  });
-
-  it("returns the first 8 characters of any string", () => {
-    expect(shortId("abcdefghijklmnop")).toBe("abcdefgh");
-  });
-
-  it("returns the full string when shorter than 8 characters", () => {
-    expect(shortId("abc")).toBe("abc");
-  });
-
-  it("returns empty string for empty input", () => {
-    expect(shortId("")).toBe("");
-  });
-
-  it("returns exactly 8 characters when input is exactly 8", () => {
-    expect(shortId("12345678")).toBe("12345678");
   });
 });
 

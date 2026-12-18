@@ -36,8 +36,6 @@ export interface PresenceMotionOptions {
 
 const DEFAULT_FROM: PresencePose = { opacity: 0, scale: 0.95 }
 
-export { prefersReducedMotion }
-
 /** A pose as a keyframe: opacity plus one transform. */
 export function poseFrame(pose: PresencePose, reduced = false): Keyframe {
   const frame: Keyframe = { opacity: pose.opacity ?? 1 }
@@ -50,7 +48,7 @@ export function poseFrame(pose: PresencePose, reduced = false): Keyframe {
 }
 
 /** Where the element is drawn now (mid-animation included), as a keyframe. */
-export function drawnFrame(el: HTMLElement): Keyframe {
+function drawnFrame(el: HTMLElement): Keyframe {
   const style = getComputedStyle(el)
   return { opacity: style.opacity, transform: style.transform }
 }

@@ -73,4 +73,3 @@ function Input({ className, ref, fullWidth = true, compact = false, ...props }: 
 }
 
 export { Input }
-export type { InputProps }

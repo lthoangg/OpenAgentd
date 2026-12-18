@@ -475,6 +475,7 @@ pub async fn interrupt_agent_keeping_goal(session: &AgentSession, session_id: Op
 
 async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, keep_goal: bool) -> Vec<String> {
     let effective = session_id.map(String::from).or_else(|| Some(session.session_id())).filter(|s| !s.is_empty());
+    let run_id = effective.as_deref().and_then(|sid| session.pending_turn_run_id(sid));
     session.dismiss_pending_question("dismissed", effective.as_deref()).await;
     let mut names = vec![];
     // A session whose turn ended can still wait for a background command;
@@ -521,6 +522,11 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
         }
         let payload = crate::session_activity::with_activity(&session.pool, sid, payload).await;
         broadcaster::publish("session_turn_completed", payload);
+        if let Some(run_id) = run_id {
+            if let Some(pending) = session.take_turn_completion(sid, &run_id) {
+                session.emit_turn_completed(pending, crate::plugins::TurnCompletedStatus::Stopped).await;
+            }
+        }
     }
     tracing::info!("agent_interrupt session_id={:?} cancelled={:?}", session_id, names);
     names

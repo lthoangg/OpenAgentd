@@ -29,7 +29,9 @@ impl AgentSession {
                         // beside the question reads it closed when it ends).
                         if db::codec::db_id(&sid) == db::codec::db_id(&self.session_id()) {
                             self.turn_suspension.lock().unwrap().clear_question();
-                            self.try_transition(Transition::DismissQuestion);
+                            if self.try_transition(Transition::DismissQuestion) {
+                                self.finish_paused_turn(crate::plugins::TurnCompletedStatus::Stopped).await;
+                            }
                         }
                     }
                     Ok(None) => {}
@@ -101,6 +103,7 @@ impl AgentSession {
         // reads the closed question when it ends.
         if self.try_transition(Transition::DismissQuestion) {
             self.emit_status(None);
+            self.finish_paused_turn(crate::plugins::TurnCompletedStatus::Stopped).await;
         }
         Ok(())
     }
@@ -139,6 +142,19 @@ impl AgentSession {
         self.turn_suspension.lock().unwrap().clear_question();
         if self.try_transition(Transition::DismissQuestion) {
             self.emit_status(None);
+            self.finish_paused_turn(crate::plugins::TurnCompletedStatus::Stopped).await;
+        }
+    }
+
+    /// A question the turn paused on was dismissed or superseded: the turn
+    /// is over and no close will run, so its plugin completion is claimed
+    /// here. The turn may still own the session while it releases that
+    /// pause; the claim is one-shot, so its cleanup cannot report it again.
+    pub(super) async fn finish_paused_turn(&self, status: crate::plugins::TurnCompletedStatus) {
+        let sid = self.session_id();
+        let Some(run_id) = self.pending_turn_run_id(&sid) else { return };
+        if let Some(pending) = self.take_turn_completion(&sid, &run_id) {
+            self.emit_turn_completed(pending, status).await;
         }
     }
 

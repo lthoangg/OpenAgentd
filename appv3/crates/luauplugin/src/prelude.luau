@@ -453,6 +453,7 @@ local KNOWN_HOOK_KEYS = {
 	["applies_to"] = true,
 	["turn.context"] = true,
 	["turn.stopping"] = true,
+	["turn.completed"] = true,
 }
 
 local rawBridge = {}

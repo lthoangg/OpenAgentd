@@ -84,6 +84,7 @@ mod team_limits;
 mod team_reply_cycle;
 mod thinking_duration;
 mod turn_claims;
+mod turn_completed;
 mod turn_panic;
 mod turn_snapshot;
 mod turn_thinking_level;

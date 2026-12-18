@@ -129,6 +129,9 @@ pub struct TurnOptions {
     pub origin: TurnOrigin,
     pub runtime_model: Option<String>,
     pub runtime_thinking_level: Option<String>,
+    /// The id every plugin hook of this turn shares, including
+    /// `turn.completed`.
+    pub run_id: String,
     /// The `queued_turn_start` event for a turn that started on queued rows
     /// (set by `activate_queued_with`, only for the origins that come from
     /// the queue).
@@ -137,7 +140,7 @@ pub struct TurnOptions {
 
 impl TurnOptions {
     pub(super) fn of(origin: TurnOrigin) -> Self {
-        Self { origin, runtime_model: None, runtime_thinking_level: None, queued_activation_event: None }
+        Self { origin, runtime_model: None, runtime_thinking_level: None, run_id: uuid::Uuid::now_v7().to_string(), queued_activation_event: None }
     }
 
     pub(super) fn work(&self) -> TurnWork {

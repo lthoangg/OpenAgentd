@@ -189,6 +189,8 @@ impl Agent {
 
 pub struct RunOptions<'a> {
     pub session_id: Option<String>,
+    /// The id the turn's plugin hooks and spans share; `None` starts one.
+    pub run_id: Option<String>,
     pub mode: RunMode,
     pub metadata: Map<String, Value>,
     pub hooks: Vec<HookRef>,
@@ -632,7 +634,12 @@ impl Agent {
         }
         crate::tool_registry::order_block(&mut run_tools);
         let messages: Vec<ChatMessage> = history.into_iter().filter(|m| !matches!(m, ChatMessage::System { .. })).collect();
-        let ctx = RunContext { session_id: opts.session_id.clone(), run_id: uuid::Uuid::now_v7().to_string(), agent_name: self.name.clone(), workspace: opts.workspace.clone() };
+        let ctx = RunContext {
+            session_id: opts.session_id.clone(),
+            run_id: opts.run_id.clone().unwrap_or_else(|| uuid::Uuid::now_v7().to_string()),
+            agent_name: self.name.clone(),
+            workspace: opts.workspace.clone(),
+        };
         let mut state = AgentState::new(messages, self.system_prompt.clone());
         state.mode = opts.mode;
         let base_ctx = ToolContext {

@@ -64,10 +64,17 @@ current API and the one before it. `"engines": { "openagentd": ">=4.1.0" }`
 works with; another version refuses it with a message. Set it when the
 plugin uses `keybindings` or `themes`, which older apps ignore.
 API 2 adds Luau (`dev.openagentd/plugin.luau`, `local oad = require("@openagentd")`),
-lifecycle hooks (`turn.context`, `turn.stopping`, `dispose`, typed `tool.before`
-decisions `{ action: "allow" | "deny" | "ask" | "modify" }`), and UI v2 (`statusItems`,
-`panels[].placement: "dock" | "page"`, custom HTML `settings: { entry }`,
-`ui.emit` / `ui.setStatus`, and `{ text, ui: { entry, data } }` chat cards).
+lifecycle hooks (`turn.context`, `turn.stopping`, `turn.completed`, `dispose`,
+typed `tool.before` decisions `{ action: "allow" | "deny" | "ask" | "modify" }`),
+and UI v2 (`statusItems`, `panels[].placement: "dock" | "page"`, custom HTML
+`settings: { entry }`, `ui.emit` / `ui.setStatus`, and
+`{ text, ui: { entry, data } }` chat cards).
+
+`turn.completed` runs after a turn closes with `sessionId`, `runId` (the one
+its tool hooks saw), `workspace`, `agentName`, `status` (`completed`, `error`
+or `stopped`) and `responseText` (empty for a failed or stopped turn). It is
+an observer: its return is ignored and a failure is logged without changing
+the turn.
 
 The code in `dev.openagentd/` is sandboxed: without permissions it reads its
 own folder, reads and writes its data folder, and nothing else. Grant only what
@@ -79,6 +86,13 @@ the session calling it), `credentials` (provider ids such as `openai`,
 `{ apiKey }` or ChatGPT sign-in `{ accessToken, accountId }`). A call outside
 them throws an error naming the permission to add. MCP servers are **not**
 sandboxed: they run with the user's permissions, like any program.
+
+The official marketplace lists only plugins whose code lives in the
+`openagentd/plugins` repository under `plugins/<id>/`. Add the code there
+first, then list the merged commit with `source`
+`https://github.com/openagentd/plugins.git` and `path: "plugins/<id>"`; a
+third-party source is refused. For the user's own marketplace, `agentd plugin
+add <git-url>` remains available.
 
 For binary data, `fetch(url, { binary: true })` makes `await res.base64()`
 exact, `multipart: [{ name, value } | { name, filename, contentType, base64 }]`
@@ -231,6 +245,13 @@ reloads the folders, and shows each plugin's contents and errors.
   to answer (a scheduled task, a goal, a sub-agent) the call is refused. A
   permission rule that denies still wins over an ask.
 - `tool.after(input, { output })` — replace `output` to change what the model sees.
+- `turn.completed(ctx)` — runs once after the turn closes, whatever its outcome.
+  `ctx` has `sessionId`, `runId`, `workspace`, `agentName`, `status`
+  (`"completed"`, `"error"` or `"stopped"`) and `responseText` (the turn's final
+  answer; empty when it produced none). `runId` is the same one `tool.before`,
+  `tool.after` and `turn.stopping` received. It is an observer: its return is
+  ignored and a failure is logged without changing the turn. Compaction runs
+  do not call it.
 - `applies_to(agentName, role)` — limit to some agents (`role` is always `"agent"`).
 - Plugins wrap in the order they load; the first is the outermost.
 

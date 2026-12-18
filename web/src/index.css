@@ -18,8 +18,10 @@ html[data-theme-wash] [data-dock-strip],
 html[data-theme-wash] [data-list-header],
 html[data-theme-wash] [data-focus-region="composer"],
 html[data-theme-wash] [data-chat-shell] header.mobile-safe-header,
+html[data-theme-wash] [data-phone-stack-page],
 html[data-theme-wash] [data-phone-dashboard],
 html[data-theme-wash] [data-settings-nav],
+html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"],
 html[data-theme-wash] [data-settings-modal] main,
 html[data-theme-wash] [data-settings-page] {
   background-image: var(--theme-wash);
@@ -90,8 +92,10 @@ html[data-theme-wash] [data-settings-page] .rounded-surface {
   html[data-theme-wash][data-theme-breathe] [data-sidebar-panel] [aria-current="page"],
   html[data-theme-wash][data-theme-breathe] [data-review-dock] [aria-current="true"],
   html[data-theme-wash][data-theme-breathe] [data-chat-shell] header.mobile-safe-header,
+  html[data-theme-wash][data-theme-breathe] [data-phone-stack-page],
   html[data-theme-wash][data-theme-breathe] [data-phone-dashboard],
   html[data-theme-wash][data-theme-breathe] [data-settings-nav],
+  html[data-theme-wash][data-theme-breathe] [data-settings-modal] [data-slot="overlay-header"],
   html[data-theme-wash][data-theme-breathe] [data-settings-modal] main,
   html[data-theme-wash][data-theme-breathe] [data-settings-page],
   html[data-theme-wash][data-theme-breathe] [data-settings-page] .rounded-surface {

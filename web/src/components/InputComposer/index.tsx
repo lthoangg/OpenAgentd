@@ -710,7 +710,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   )
 
   return (
-    <div className={floating ? '' : 'px-4 py-3'}>
+    <div className={floating ? '' : 'bg-(--bg-page) px-4 py-3'}>
       <div className={floating ? 'relative' : 'relative mx-auto max-w-3xl'}>
         {!filesBelow && filePreviews}
         {!filesBelow && pasteChips}

@@ -2,10 +2,10 @@
  * Theme gradient wash (`html[data-theme-wash]` in index.css).
  *
  * The wash anchors to the viewport (`background-attachment: fixed`) so the outer
- * stage, panel gaps, sidebar, chat, composer footer, right review dock, sticky
- * headers, and Settings share one continuous gradient, with matching 1px
- * gradient frames and opt-in Breathing Aurora animation (off under reduced
- * motion).
+ * stage, panel gaps, sidebar, chat, composer footer, right review dock, phone
+ * pages, sticky headers, and Settings share one continuous gradient, with
+ * matching 1px gradient frames and opt-in Breathing Aurora animation (off under
+ * reduced motion).
  */
 import { describe, expect, it } from 'bun:test'
 import { readSrc, stripComments } from '@/__tests__/helpers/rest/css'
@@ -32,7 +32,7 @@ describe('theme gradient wash (index.css)', () => {
     expect(body).toMatch(/background-attachment:\s*fixed/)
   })
 
-  it('covers the shell, outer stage gaps, sidebar, chat, composer bar, right dock, sticky headers, and Settings', () => {
+  it('covers the shell, outer stage gaps, sidebar, chat, composer bar, right dock, phone pages, headers, and Settings', () => {
     const { selectors } = washRule()
     const required = [
       'html[data-theme-wash] [data-chat-shell]',
@@ -44,8 +44,10 @@ describe('theme gradient wash (index.css)', () => {
       'html[data-theme-wash] [data-list-header]',
       'html[data-theme-wash] [data-focus-region="composer"]',
       'html[data-theme-wash] [data-chat-shell] header.mobile-safe-header',
+      'html[data-theme-wash] [data-phone-stack-page]',
       'html[data-theme-wash] [data-phone-dashboard]',
       'html[data-theme-wash] [data-settings-nav]',
+      'html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"]',
       'html[data-theme-wash] [data-settings-modal] main',
       'html[data-theme-wash] [data-settings-page]',
     ]
@@ -61,8 +63,10 @@ describe('theme gradient wash (index.css)', () => {
     expect(css).toContain('@keyframes oa-theme-breathe')
   })
 
-  it('does not cover the chat wash with an opaque composer wrapper and keeps Settings wash markers wired', () => {
-    expect(readSrc('components/InputComposer/index.tsx')).not.toContain("'bg-(--bg-page) px-4 py-3'")
+  it('keeps the docked composer, phone stack, overlay header, and Settings wash markers wired', () => {
+    expect(readSrc('components/composer/Composer.tsx')).toContain('data-focus-region="composer"')
+    expect(readSrc('components/phone/PhoneStack.tsx')).toContain('data-phone-stack-page=')
+    expect(readSrc('components/ui/app-overlay.tsx')).toContain('data-slot="overlay-header"')
     expect(readSrc('components/SettingsModal.tsx')).toContain('data-settings-nav=')
     expect(readSrc('components/settings/SettingsPage.tsx')).toContain('data-settings-page=')
     expect(readSrc('components/settings/SettingsMobileIndex.tsx')).toContain('data-settings-page=')

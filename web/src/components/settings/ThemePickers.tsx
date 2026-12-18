@@ -52,7 +52,7 @@ export function ThemePickers() {
         </PanelRow>
       )}
       {hasWash && choice.wash && (
-        <PanelRow label="Wash intensity" description="Adjust gradient wash and frame strength live (25%–200%).">
+        <PanelRow label="Wash intensity" description="Adjust gradient wash and frame strength live (25% to 200%).">
           <div className="flex items-center gap-2.5">
             <input
               type="range"
@@ -76,7 +76,7 @@ export function ThemePickers() {
         </PanelRow>
       )}
       {hasWash && choice.wash && choice.breathe && (
-        <PanelRow label="Breathing speed" description="Control how fast the aurora drifts (25%–300%).">
+        <PanelRow label="Breathing speed" description="Control how fast the aurora drifts (25% to 300%).">
           <div className="flex items-center gap-2.5">
             <input
               type="range"

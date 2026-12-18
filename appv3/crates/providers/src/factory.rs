@@ -372,37 +372,6 @@ fn build_opencode(pid: &str, model: &str, key: &str, base_url: &str, kw: Kwargs)
     }
 }
 
-/// Stub used when an agent has no usable model.
-pub struct UnconfiguredProvider {
-    pub message: String,
-    kw: Kwargs,
-}
-
-impl UnconfiguredProvider {
-    pub fn new(message: String) -> Self {
-        Self { message, kw: Kwargs::new() }
-    }
-}
-
-#[async_trait::async_trait]
-impl LlmProvider for UnconfiguredProvider {
-    fn model(&self) -> &str {
-        "__unconfigured__"
-    }
-    fn provider_name(&self) -> Option<&str> {
-        None
-    }
-    fn base_kwargs(&self) -> &Kwargs {
-        &self.kw
-    }
-    async fn chat(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> ProviderResult<AssistantMessage> {
-        Err(ProviderError::Unconfigured(self.message.clone()))
-    }
-    async fn stream(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> ProviderResult<ChunkStream> {
-        Err(ProviderError::Unconfigured(self.message.clone()))
-    }
-}
-
 /// Builds the real provider; called again until it succeeds.
 pub type ProviderBuilder = Arc<dyn Fn() -> ProviderResult<Arc<dyn LlmProvider>> + Send + Sync>;
 

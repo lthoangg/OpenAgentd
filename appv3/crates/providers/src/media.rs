@@ -98,11 +98,6 @@ pub fn input_flags(model: Option<&str>) -> (bool, bool) {
     (flag("audio"), flag("video"))
 }
 
-/// [`refusal`] with the flags from the model registry.
-pub fn refusal_for(model: Option<&str>, rel: &str, media_type: &str, size: u64) -> Option<String> {
-    refusal(model, input_flags(model), rel, media_type, size)
-}
-
 /// What an encoder that cannot send the file puts in its place: the model
 /// changed since `read`, or the provider takes no media.
 pub fn unavailable_note(path: &str, media_type: &str) -> String {

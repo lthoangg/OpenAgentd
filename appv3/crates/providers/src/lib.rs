@@ -29,5 +29,5 @@ pub mod types;
 pub mod usage;
 pub mod web_search;
 
-pub use factory::{build_provider, UnconfiguredProvider};
+pub use factory::build_provider;
 pub use types::*;

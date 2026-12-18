@@ -99,11 +99,6 @@ impl CredentialStore {
         let _ = std::fs::create_dir_all(&root);
         root
     }
-
-    /// `token_path(filename)`.
-    pub fn token_path(&self, filename: &str) -> PathBuf {
-        self.token_dir().join(filename.replace('/', "_"))
-    }
 }
 
 impl std::fmt::Debug for CredentialStore {

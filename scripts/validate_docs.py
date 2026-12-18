@@ -145,16 +145,24 @@ def _repository_path(span: str, top_level: frozenset[str]) -> str | None:
 
 
 def _git_ignored(root: Path, paths: list[str]) -> set[str]:
-    """The paths git ignores: build output and local state, absent from a fresh clone."""
+    """The paths git ignores: build output and local state, absent from a fresh clone.
+
+    Each path is also asked as a folder: a pattern such as `target/` matches only a
+    folder, and git cannot tell that an absent `appv3/target` would be one.
+    """
     if not paths:
         return set()
+    queries = [path for named in paths for path in (named, named.rstrip("/") + "/")]
     result = subprocess.run(
         ["git", "-C", str(root), "check-ignore", "--no-index", "-z", "--stdin"],
-        input="\0".join(paths).encode(),
+        input="\0".join(queries).encode(),
         check=False,
         capture_output=True,
     )
-    return set(filter(None, result.stdout.decode().split("\0"))) if result.returncode == 0 else set()
+    if result.returncode != 0:
+        return set()
+    matched = set(filter(None, result.stdout.decode().split("\0")))
+    return {named for named in paths if named in matched or named.rstrip("/") + "/" in matched}
 
 
 def _rule_name(text: str) -> str:

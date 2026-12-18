@@ -122,7 +122,10 @@ def test_an_ignored_path_may_be_absent_as_in_a_fresh_clone(tmp_path):
     (tmp_path / "web").mkdir()
     (tmp_path / ".gitignore").write_text("web/dist/\n")
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    (tmp_path / "docs" / "AGENTS.md").write_text("Never edit `web/dist/`. Edit `web/src/`.\n")
+    # A directory-only pattern (`web/dist/`) covers the path named without its slash too.
+    (tmp_path / "docs" / "AGENTS.md").write_text(
+        "Never edit `web/dist/` or clean `web/dist`. Edit `web/src/`.\n"
+    )
 
     assert module.validate_repository(tmp_path, tracked) == [
         "docs/AGENTS.md: path does not exist: web/src/"

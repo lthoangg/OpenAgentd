@@ -5,19 +5,9 @@
  * from loading. Named groups (``(?<name>``) are fine; lookahead is fine.
  */
 import { describe, expect, it } from 'bun:test'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const SRC = fileURLToPath(new URL('../../', import.meta.url))
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path)
-    return /\.(ts|tsx)$/.test(name) ? [path] : []
-  })
-}
+import { readFileSync } from 'node:fs'
+import { relative } from 'node:path'
+import { SRC, sourceFiles } from '../helpers/source-scan'
 
 describe('app source', () => {
   it('uses no regex lookbehind', () => {

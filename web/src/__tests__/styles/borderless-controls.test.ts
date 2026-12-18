@@ -21,19 +21,9 @@
  * and the rule.
  */
 import { describe, expect, it } from 'bun:test'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const SRC = fileURLToPath(new URL('../../', import.meta.url))
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path)
-    return /\.(ts|tsx)$/.test(name) ? [path] : []
-  })
-}
+import { readFileSync } from 'node:fs'
+import { relative } from 'node:path'
+import { SRC, sourceFiles } from '../helpers/source-scan'
 
 const RULE =
   'controls are borderless (DESIGN.md → Fewer borders): fill a primary with bg-(--color-accent), a secondary with bg-(--bg-key), keep a ghost text only, make a chip a soft fill (ui/button, ui/chip); a floating control over content keeps bg-(--bg-card) + shadow-(--shadow-depth). Borders stay on text inputs and the one frame around a container'

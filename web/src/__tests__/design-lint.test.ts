@@ -10,19 +10,9 @@
  * so fixing an offender means deleting its entry — the list only shrinks.
  */
 import { describe, expect, it } from 'bun:test'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const SRC = fileURLToPath(new URL('../', import.meta.url))
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path)
-    return /\.(ts|tsx)$/.test(name) ? [path] : []
-  })
-}
+import { SRC, sourceFiles } from './helpers/source-scan'
 
 interface Rule {
   name: string
@@ -658,15 +648,6 @@ function subFloorSizes(line: string): string[] {
     .map(([, value, unit]) => `${value}${unit}`)
 }
 
-/** Every source and stylesheet under src, tests excluded. */
-function styleAndSourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : styleAndSourceFiles(path)
-    return /\.(ts|tsx|css)$/.test(name) ? [path] : []
-  })
-}
-
 /** Custom properties a stylesheet declares (`--x:`) or code sets (`'--x':`, `['--x' as string]`, `setProperty('--x'`). */
 function definedVars(texts: string[]): Set<string> {
   const defined = new Set<string>()
@@ -690,7 +671,7 @@ function missingVars(text: string, defined: Set<string>): string[] {
 }
 
 function undefinedVars(): Record<string, string[]> {
-  const files = styleAndSourceFiles(SRC)
+  const files = sourceFiles(SRC, /\.(ts|tsx|css)$/)
   const texts = files.map((file) => readFileSync(file, 'utf8'))
   const defined = definedVars(texts)
   const out: Record<string, string[]> = {}

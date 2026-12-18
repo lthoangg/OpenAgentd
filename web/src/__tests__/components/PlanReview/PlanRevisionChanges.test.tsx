@@ -3,9 +3,8 @@
  * "+a −b since rev X" line on a transcript plan submission.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type { ReactElement } from 'react'
-import { cleanup, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery as render } from '@/__tests__/helpers/settings/query'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -17,11 +16,6 @@ import { usePlanChangesView } from '@/components/PlanReview/plan-revisions'
 import { APP_EVENTS } from '@/lib/app-events'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { runOf } from '@/stores/useAgentStore/run-state'
-
-function render(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return renderUi(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
-}
 
 const TEXTS: Record<number, string> = {
   1: '# Ship it\n1. Build',

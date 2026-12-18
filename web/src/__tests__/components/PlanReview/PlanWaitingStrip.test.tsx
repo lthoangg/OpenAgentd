@@ -6,8 +6,8 @@
  * is on screen, and while the agent works.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/settings/query'
 import type { ReactElement } from 'react'
 import type { SessionPlan } from '@/api/types'
 
@@ -42,10 +42,7 @@ const SUBMITTED: SessionPlan = {
 let approvals: unknown[] = []
 let keepGoingDefault = false
 
-function renderStrip(ui: ReactElement = <PlanWaitingStrip />) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
-}
+const renderStrip = (ui: ReactElement = <PlanWaitingStrip />) => renderWithQuery(ui)
 
 beforeEach(() => {
   plan = { ...SUBMITTED }

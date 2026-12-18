@@ -1,7 +1,6 @@
 /** Shared fixtures for the SchedulerPanel tests. */
 import { mock } from 'bun:test'
-import { render } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderWithQuery } from '../settings/query'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { SchedulerPanel } from '@/components/SchedulerPanel'
 
@@ -17,11 +16,7 @@ export function scheduledTask(overrides: Partial<ScheduledTaskResponse> = {}): S
   }
 }
 
-/** Renders `ui` under a QueryClient that never retries. */
-export function renderWithQuery(ui: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
-}
+export { renderWithQuery }
 
 export function renderSchedulerPanel() {
   return renderWithQuery(<SchedulerPanel open={true} onClose={() => {}} />)

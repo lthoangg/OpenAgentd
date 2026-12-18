@@ -1,22 +1,12 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactElement } from 'react'
+import { renderWithQuery } from '@/__tests__/helpers/settings/query'
 
 import type { ProviderUsageLimit } from '@/api/client'
 import { UsagePanel } from '@/components/settings/pages/settings.models/UsagePanel'
 
 afterEach(cleanup)
-
-function renderWithQuery(ui: ReactElement) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
-}
 
 function makeLimit(overrides: Partial<ProviderUsageLimit> = {}): ProviderUsageLimit {
   return {

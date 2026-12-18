@@ -4,8 +4,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/settings/query'
 import '@testing-library/jest-dom'
 import { SchedulerPanel } from '@/components/SchedulerPanel'
 import { SchedulerDockView } from '@/components/SchedulerPanel/SchedulerDockView'
@@ -18,8 +18,7 @@ function task(id: string, name: string): ScheduledTaskResponse {
 
 function renderPanel(ui: React.ReactElement = <SchedulerPanel open onClose={() => {}} />, tasks = [task('t1', 'Nightly build')]) {
   globalThis.fetch = mock(async () => new Response(JSON.stringify({ tasks }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+  return renderWithQuery(ui)
 }
 
 const originalMatchMedia = window.matchMedia

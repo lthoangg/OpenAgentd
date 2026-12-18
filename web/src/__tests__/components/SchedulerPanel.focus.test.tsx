@@ -3,8 +3,8 @@
  * both the dock view and the overlay land on that task's detail, once.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/settings/query'
 import '@testing-library/jest-dom'
 import { SchedulerPanel } from '@/components/SchedulerPanel'
 import { SchedulerDockView } from '@/components/SchedulerPanel/SchedulerDockView'
@@ -18,8 +18,7 @@ function task(id: string, name: string): ScheduledTaskResponse {
 function withTasks(ui: React.ReactElement) {
   const tasks = [task('t1', 'Nightly build'), task('t2', 'Weekly report')]
   globalThis.fetch = mock(async () => new Response(JSON.stringify({ tasks }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+  return renderWithQuery(ui)
 }
 
 afterEach(() => {

@@ -7,9 +7,8 @@
  * result, which it still reads.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type { ReactElement } from 'react'
-import { cleanup, fireEvent, render as renderUi, screen, waitFor, act } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor, act } from '@testing-library/react'
+import { renderWithQuery as render } from '@/__tests__/helpers/settings/query'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -22,12 +21,6 @@ import { APP_EVENTS } from '@/lib/app-events'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SessionPlan } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
-
-/** Kept so a card can render inside the app's providers. */
-function render(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return renderUi(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
-}
 
 const SUBMITTED = 'Submitted plan revision 3 for review. Your turn ends here; the user\'s decision arrives as their next message.'
 const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'

@@ -2,10 +2,9 @@ import { describe, expect, it } from 'bun:test'
 import type { CloudStatus } from '@/api/cloud'
 import {
   PAIRING_NONE,
-  codeOpen,
-  otherWaysOpen,
   pairingMachine,
   pairingStep,
+  setupDone,
   sheetOf,
   signOutAsked,
   type PairingEvent,
@@ -31,13 +30,9 @@ const STATES: PairingUi[] = [
 ]
 const EVENTS: PairingEvent[] = [
   status(GUEST),
-  { type: 'otherWays' },
-  { type: 'withLink' },
-  { type: 'withCode', open: true },
-  { type: 'browserWay' },
-  { type: 'recoveryNext' },
   { type: 'sheet', sheet: { kind: 'add' } },
   { type: 'signOut', open: true },
+  { type: 'doneSeen' },
 ]
 
 describe('cloud pairing ui', () => {
@@ -54,23 +49,15 @@ describe('cloud pairing ui', () => {
     expect(rejected).toBeGreaterThan(0)
   })
 
-  it('starts the signed-out page fresh after a sign-in', () => {
-    const ui = run([status(GUEST), { type: 'otherWays' }, { type: 'withLink' }, status(SIGNING_IN), status(GUEST)])
-    expect(ui).toEqual({ kind: 'guest', notice: null, otherWays: false, link: false, code: false })
+  it('shows Done once after a setup on this page reaches the account', () => {
+    const done = run([status(GUEST), status(SIGNING_IN), status(JOINING), status(CONNECTED)])
+    expect(setupDone(done)).toBe(true)
+    expect(setupDone(run([{ type: 'doneSeen' }], done))).toBe(false)
   })
 
-  it('opens the recovery code on the signed-out page after "Lost your phone?" on a waiting step', () => {
-    const ui = run([status(JOINING), { type: 'recoveryNext' }, status(GUEST)])
-    expect(otherWaysOpen(ui)).toBe(true)
-    expect(codeOpen(ui)).toBe(true)
-  })
-
-  it('reopens the recovery code once per wrong code, so the person can close it', () => {
-    const wrong: CloudStatus = { state: 'guest', notice: 'wrong_recovery_code' }
-    const opened = run([status(GUEST), status(wrong)])
-    expect(codeOpen(opened)).toBe(true)
-    const closed = run([{ type: 'withCode', open: false }, status(wrong)], opened)
-    expect(codeOpen(closed)).toBe(false)
+  it('shows no Done for a computer already signed in when the page opens', () => {
+    expect(setupDone(run([status(CONNECTED)]))).toBe(false)
+    expect(setupDone(run([status(GUEST), status(CONNECTED)]))).toBe(false)
   })
 
   it('closes a sheet when the signed-in page goes', () => {
@@ -86,7 +73,7 @@ describe('cloud pairing ui', () => {
   })
 
   it('returns the same state for a status that changes nothing, so the page does not re-render', () => {
-    const ui = run([status(GUEST), { type: 'otherWays' }])
-    expect(pairingStep(ui, status({ state: 'guest', notice: null }))).toBe(ui)
+    const ui = run([status(SIGNING_IN)])
+    expect(pairingStep(ui, status(JOINING))).toBe(ui)
   })
 })

@@ -13,10 +13,12 @@ const phone = { isTauri: true, os: 'ios', isMacOverlay: false, isFullscreen: fal
 mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: () => phone, usePlatform: () => phone }))
 
 let scanned = ''
+/** What the scanner fails with instead of reading a code; null: it reads `scanned`. */
+let scanFails: string | null = null
 mock.module('@tauri-apps/plugin-barcode-scanner', () => ({
   checkPermissions: async () => 'granted',
   requestPermissions: async () => 'granted',
-  scan: async () => ({ content: scanned }),
+  scan: async () => (scanFails === null ? { content: scanned } : Promise.reject(scanFails)),
   cancel: async () => {},
   Format: { QRCode: 'QR_CODE' },
 }))
@@ -107,10 +109,37 @@ const ran = (command: string) => calls.filter((call) => call.command === command
 const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent)
 const rowOf = (name: string) => screen.getByText(name).closest('[data-server-row]') as HTMLElement
 
+describe('the first screen of a new phone', () => {
+  it('offers Sign in and Scan QR code, with the local network one link away', async () => {
+    scanned = 'agentd://invite?a=test-account-0000000000&s=test-slot-000000000&k=test-only'
+    shell(GUEST, { cloud_join_invite: () => { status = { state: 'invited', fingerprint: 'AA11 BB22', kind: 'ios' }; return status } }, app({ servers: [] }))
+    render(<ServersScreen active />)
+
+    expect(await screen.findByText('Use your computers on this phone')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByText('Scan the code your computer shows under Add a device.')).toBeTruthy()
+    // No code of its own: the device already in the account shows the code.
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(ran('cloud_sign_in')).toHaveLength(0)
+
+    // Scanning the computer's code joins from right here.
+    fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
+    await waitFor(() => expect(ran('cloud_join_invite')).toHaveLength(1))
+    expect(await screen.findByRole('heading', { name: 'Approve on the device that showed the code' })).toBeTruthy()
+  })
+
+  it('steps aside to the Computers screen for the local network', async () => {
+    shell(GUEST, {}, app({ servers: [] }))
+    render(<ServersScreen active />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect on the local network instead' }))
+    expect(await screen.findByRole('button', { name: 'Add by address' })).toBeTruthy()
+  })
+})
+
 describe('Account section', () => {
-  it('offers a guest one Sign in row under the one list of computers; the QR code is in the sheet', async () => {
-    const signingIn: PhoneCloudStatus = { state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600, add_link: 'agentd://add?c=WXYZ1234&d=test-device&k=test-only' }
-    shell(GUEST, { cloud_sign_in: () => { status = signingIn; return signingIn } })
+  it('offers a guest one Sign in row under the one list of computers; the setup is in the sheet', async () => {
+    shell(GUEST, { cloud_sign_in: () => status })
     render(<ServersScreen active onOpenSessions={() => {}} />)
 
     const row = await screen.findByRole('button', { name: /Sign in\s*Use your computers from anywhere/ })
@@ -124,15 +153,14 @@ describe('Account section', () => {
     expect(headings()).toEqual(['Remote control'])
     const account = screen.getByRole('heading', { level: 2, name: 'Remote control' })
     expect(nas.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // Nothing is asked of the account until the sheet opens.
-    expect(ran('cloud_sign_in')).toHaveLength(0)
 
     fireEvent.click(row)
     const sheet = await screen.findByRole('dialog', { name: 'Remote control' })
-    expect(within(sheet).getByText(/tap/).textContent).toBe('Open OpenAgentd on your iPhone and tap Scan.')
-    expect(await within(sheet).findByLabelText(/QR code to add this/)).toBeTruthy()
-    expect(ran('cloud_sign_in')).toHaveLength(1)
-    expect(within(sheet).getByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Scan QR code' })).toBeTruthy()
+    expect(within(sheet).queryByRole('img')).toBeNull()
+    // Nothing is asked of the account until Sign in.
+    expect(ran('cloud_sign_in')).toHaveLength(0)
   })
 
   it('shows the notice that made the phone a guest again', async () => {
@@ -157,25 +185,12 @@ describe('Account section', () => {
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
   })
 
-  it('shows the sign-in code under Sign in with Google', async () => {
-    const signingIn: PhoneCloudStatus = { state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600, add_link: 'agentd://add?c=WXYZ1234&d=test-device&k=test-only' }
-    shell(GUEST, { cloud_sign_in: () => { status = signingIn; return signingIn } })
-    render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: /Sign in\s*Use your computers/ }))
-    const sheet = await screen.findByRole('dialog', { name: 'Remote control' })
-    fireEvent.click(await within(sheet).findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' }))
-    expect(await within(sheet).findByText('WXYZ-1234')).toBeTruthy()
-    expect(within(sheet).getByText(/the same Device ID/)).toBeTruthy()
-    expect(ran('cloud_sign_in')).toHaveLength(1)
-  })
-
   it('keeps a half-finished sign-in one tap away, on its step', async () => {
     const cases: Array<[PhoneCloudStatus, string]> = [
-      [{ state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'f', expires_in: 600 }, 'Enter WXYZ-1234 on the account page'],
+      [{ state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'f', expires_in: 600 }, 'Finish signing in in your browser'],
       [{ state: 'recovery', code: 'AAAAA-BBBBB', check: [1, 2] }, 'Save your recovery code'],
-      [{ state: 'joining', fingerprint: 'f', code: '418207' }, 'Check 418 207 on your other phone'],
-      [{ state: 'joining', fingerprint: 'f', code: null }, 'Waiting for your other phone to add this one'],
-      [{ state: 'invited', fingerprint: 'f', kind: 'ios' }, 'Waiting for your other phone to add this one'],
+      [{ state: 'joining', fingerprint: 'f', code: '418207' }, 'Approve on a device in your account'],
+      [{ state: 'invited', fingerprint: 'f', kind: 'ios' }, 'Approve on the device that showed the code'],
     ]
     for (const [state, line] of cases) {
       shell(state)
@@ -189,7 +204,7 @@ describe('Account section', () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: /Finish signing in/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Remote control' })
-    expect(await within(sheet).findByText('Save your recovery code.')).toBeTruthy()
+    expect(await within(sheet).findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy()
   })
 
   it('says what a signed-in account is: the only device, or how many', async () => {
@@ -245,7 +260,7 @@ describe('the account’s computers, in the one list', () => {
     shell(CONNECTED)
     render(<ServersScreen active onOpenSessions={() => {}} />)
     expect(await screen.findByText('No computers in your account yet')).toBeTruthy()
-    expect(screen.getByText('On your computer, open OpenAgentd, go to Settings → Account devices and sign in. Then scan its code from this phone.')).toBeTruthy()
+    expect(screen.getByText('On your computer, open OpenAgentd, go to Settings → Account devices and sign in. This phone then asks you to approve it.')).toBeTruthy()
   })
 
   it('shows online and offline from the account, and no dot when it cannot say', async () => {
@@ -411,12 +426,12 @@ describe('one QR scanner for all three kinds of code', () => {
     await waitFor(() => expect(ran('cloud_join_invite')).toHaveLength(1))
     expect(ran('cloud_join_invite')[0].args).toEqual({ link: INVITE })
     const sheet = await screen.findByRole('dialog', { name: 'Remote control' })
-    expect(within(sheet).getByText('Joining')).toBeTruthy()
+    expect(within(sheet).getByRole('heading', { name: 'Approve on the device that showed the code' })).toBeTruthy()
 
     // The other device adds this phone.
     status = CONNECTED
     await act(async () => { await queryClient.refetchQueries({ queryKey: ['phone-cloud', 'status'] }) })
-    await waitFor(() => expect(screen.queryByText('Joining')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Approve on the device that showed the code' })).toBeNull())
     expect(await screen.findByText('macOS · 3F9A 21C4')).toBeTruthy()
     // Closing the sheet costs happy-dom a few busy seconds on a loaded machine.
   }, 15_000)
@@ -432,6 +447,23 @@ describe('one QR scanner for all three kinds of code', () => {
     expect(screen.queryByText(/invite slot expired/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Details of the error from joining' }))
     expect(screen.getByText(/invite slot expired/)).toBeTruthy()
+  })
+
+  it('says a scan failed, with the scanner text behind Details, instead of saying nothing', async () => {
+    scanFails = 'No camera available on this device (e.g., iOS Simulator)'
+    try {
+      shell(GUEST)
+      render(<ServersScreen active onOpenSessions={() => {}} />)
+      await screen.findByText('Home NAS')
+      fireEvent.click(screen.getAllByRole('button', { name: 'Scan QR code' })[0])
+
+      expect(await screen.findByText("Couldn't scan. Try again.")).toBeTruthy()
+      expect(screen.queryByText(/No camera available/)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Details of the error from scanning' }))
+      expect(screen.getByText(/No camera available/)).toBeTruthy()
+    } finally {
+      scanFails = null
+    }
   })
 
   it('fills the add form from a connect code', async () => {
@@ -568,10 +600,10 @@ describe('one QR scanner for all three kinds of code', () => {
       await screen.findByRole('dialog', { name: 'Remote control' })
 
       // The sign-in starts, then the person cancels it: back to guest.
-      await signedIn({ state: 'signing_in', user_code: 'ABCD-EFGH', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600, add_link: 'agentd://add?c=ABCDEFGH&d=me&k=test-only' })
-      expect(await screen.findByLabelText(/QR code to add this/)).toBeTruthy()
+      await signedIn({ state: 'signing_in', user_code: 'ABCD-EFGH', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600 })
+      expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
       await signedIn(GUEST)
-      await waitFor(() => expect(screen.queryByLabelText(/QR code to add this/)).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Finish signing in in your browser' })).toBeNull())
       await signedIn(CONNECTED)
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(screen.queryByRole('dialog', { name: 'Add this device?' })).toBeNull()

@@ -27,7 +27,7 @@ async function inviteProof(id: string): Promise<string> {
   return proof
 }
 
-export function DesktopAddDeviceSheet({ onClose }: { onClose: () => void }) {
+export function DesktopAddDeviceSheet({ onClose, inline }: { onClose: () => void; inline?: { title: string } }) {
   const queryClient = useQueryClient()
   const actions = useMemo<InviteSheetActions>(() => ({
     start: async () => cloudInviteStart(await inviteProof('start')),
@@ -49,5 +49,5 @@ export function DesktopAddDeviceSheet({ onClose }: { onClose: () => void }) {
     },
     reject: (c) => cloudApproveReject(c.enrollment_id),
   }), [queryClient])
-  return <InviteSheet actions={actions} description="This computer checks every device before it joins." onClose={onClose} />
+  return <InviteSheet actions={actions} description="This computer checks every device before it joins." onClose={onClose} inline={inline} />
 }

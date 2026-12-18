@@ -150,4 +150,37 @@ describe('RecoveryStep', () => {
       timers.restore()
     }
   })
+
+  it('downloads the code as a text file that says what it is for, and says where to keep it', async () => {
+    const files: { name: string; text: string }[] = []
+    const blobs = new Map<string, Blob>()
+    const realCreate = URL.createObjectURL
+    const realRevoke = URL.revokeObjectURL
+    const realClick = HTMLAnchorElement.prototype.click
+    URL.createObjectURL = (blob: Blob) => {
+      const url = `blob:test/${blobs.size}`
+      blobs.set(url, blob)
+      return url
+    }
+    URL.revokeObjectURL = () => {}
+    const reads: Promise<void>[] = []
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      const blob = blobs.get(this.getAttribute('href') ?? '')
+      if (blob) reads.push(blob.text().then((text) => { files.push({ name: this.download, text }) }))
+    }
+    try {
+      step()
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+      expect(await screen.findByText('Downloaded. Keep the file somewhere safe, such as a password manager.')).toBeTruthy()
+      await Promise.all(reads)
+      expect(files).toHaveLength(1)
+      expect(files[0].name).toBe('openagentd-recovery-code.txt')
+      expect(files[0].text).toContain(CODE)
+      expect(files[0].text).toContain('only way back in')
+    } finally {
+      URL.createObjectURL = realCreate
+      URL.revokeObjectURL = realRevoke
+      HTMLAnchorElement.prototype.click = realClick
+    }
+  })
 })

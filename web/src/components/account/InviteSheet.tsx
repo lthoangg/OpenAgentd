@@ -48,13 +48,18 @@ export interface InviteSheetActions {
   reject: (candidate: InviteCandidate) => Promise<unknown>
 }
 
-export function InviteSheet({ actions, description, onClose, allowLink = true }: {
+export function InviteSheet({ actions, description, onClose, allowLink = true, inline }: {
   actions: InviteSheetActions
   /** Under the title: who checks the device. */
   description: string
   onClose: () => void
   /** A phone scans the computer instead; it never copies an invitation link. */
   allowLink?: boolean
+  /**
+   * In the page instead of a dialog (setup's Done step: "Add your phone"),
+   * under this heading; its Cancel reads Not now.
+   */
+  inline?: { title: string }
 }) {
   // The latest actions, without restarting effects when a parent re-renders.
   const act = useRef(actions)
@@ -258,10 +263,22 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
         Preparing an invitation…
       </p>
     )
-    footer = <Button variant="secondary" onClick={close}>Cancel</Button>
+    footer = <Button variant="secondary" onClick={close}>{inline ? 'Not now' : 'Cancel'}</Button>
   }
 
   const failure = inviteError(sheet)
+  if (inline) {
+    return (
+      <section data-invite-inline="" aria-label={inline.title} className="space-y-3">
+        <h2 className="text-sm font-semibold text-(--color-text)">{inline.title}</h2>
+        <div className="space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+          {body}
+          {failure && <Callout tone="error" role="alert">{failure}</Callout>}
+        </div>
+        <div className="flex flex-wrap gap-2">{footer}</div>
+      </section>
+    )
+  }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent size="sm">

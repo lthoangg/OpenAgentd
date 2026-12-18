@@ -7,10 +7,14 @@ the computers saved by address, and the local network.
 
 ## Sub-features
 
-- First device: sign in in the browser, no fold, then the recovery code.
-- Scan to add: the QR code beside the browser way, then the matching number.
-- Joining when a computer approves: "a device in your account that can add
-  devices", and the matching code.
+- Setup is three steps with a step bar (Sign in → Add this device → Done):
+  one card with Sign in, More options folded (Use as, recovery code, link).
+- First device: Sign in waits for the browser (no QR code), then the
+  recovery code (Download, Copy code, two groups typed back), then Done.
+- Scan to add from `agentd remote login`: a phone scanned this computer,
+  tap Add on the phone, then the matching number here.
+- Joining an account with devices: "Approve on a device in your account",
+  the matching code large, the recovery code the one fallback, then Done.
 - Signing out the only device that can add devices.
 - Account devices: signed out, Sign in and no list; signed in, one sentence
   above the list, the phone is a row of it (Details opens its Device ID), and

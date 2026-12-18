@@ -52,12 +52,11 @@ import { PullToRefresh } from '@/components/phone/PullToRefresh'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { useScanAnyCode } from '@/components/phone/useScanAnyCode'
 import { AddScannedSheet } from '@/components/phone/AddScannedSheet'
-import { CANT_ADD_DEVICES } from '@/components/settings/pages/remote-copy'
+import { CANT_ADD_DEVICES, welcomeTitle } from '@/components/settings/pages/remote-copy'
 import { useCantAddMessage } from '@/components/phone/useCantAddMessage'
 import { PhoneAccountContent } from '@/components/settings/pages/settings.remote.phone'
 import { Button } from '@/components/ui/button'
 import { useAppStatusWithNames } from '@/lib/account-computers'
-import { thisDeviceName } from '@/lib/device-words'
 import { Callout } from '@/components/ui/callout'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { cancelQrScan, canScanQr } from '@/lib/qr-scan'
@@ -72,17 +71,14 @@ import { NO_WELCOME, welcomeEvent, welcomeStep } from './welcome-state'
 /** What the Account sheet says while a scanned device waits for this phone to sign in. */
 export const ADD_AFTER_SIGN_IN = 'Sign in on this phone. Then it adds the device you scanned.'
 export const JOINED_WITHOUT_APPROVING = CANT_ADD_DEVICES
-/** The line under the Computers screen's large title. */
+/** The first screen's way to the Computers screen: a computer added by address or on the local network. */
+export const LOCAL_NETWORK_INSTEAD = 'Connect on the local network instead'
 /** On the Computers screen, once a new device got into the account from its first screen. */
 export const ALL_SET = "You're all set. Your computers are below."
 
 /** States where a new device is still on its way into an account (its first screen stays up). */
 const ON_THE_WAY = new Set(['guest', 'signing_in', 'scanned', 'confirming', 'joining', 'invited', 'recovery'])
 
-/** The first screen's title: "Use your computers on this iPad". */
-export function welcomeTitle(self = thisDeviceName()): string {
-  return `Use your computers on ${self === 'phone' ? 'this phone' : `this ${self}`}`
-}
 
 export function ServersScreen({ active, onOpenSessions }: {
   active: boolean
@@ -137,7 +133,8 @@ export function ServersScreen({ active, onOpenSessions }: {
     onJoining: () => move({ type: 'scan_invite', leftGuest: accountState !== 'guest' }),
   })
   // A new device (no account, no computer saved by address) opens on the
-  // QR code its other phone scans; "Other ways to connect" shows this screen.
+  // setup's Sign in and Scan QR code; "Connect on the local network
+  // instead" shows this screen.
   const appStatus = useAppStatusWithNames()
   const [otherWays, setOtherWays] = useState(false)
   const supported = !(accountStatus?.state === 'guest' && !accountStatus.supported)
@@ -167,9 +164,9 @@ export function ServersScreen({ active, onOpenSessions }: {
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-safe">
           <div className="mx-auto max-w-md space-y-6 py-4">
             <PhoneLargeTitle wrap className="px-0">{welcomeTitle()}</PhoneLargeTitle>
-            <PhoneAccountContent />
+            <PhoneAccountContent onScan={scan} large />
             <div className="flex justify-center">
-              <Button variant="link" size="sm" onClick={() => setOtherWays(true)}>Other ways to connect</Button>
+              <Button variant="link" size="sm" onClick={() => setOtherWays(true)}>{LOCAL_NETWORK_INSTEAD}</Button>
             </div>
           </div>
         </div>
@@ -194,7 +191,7 @@ export function ServersScreen({ active, onOpenSessions }: {
           {scanner.error && (
             <Callout tone="error" role="alert">
               {scanner.error}
-              <ErrorDetails of="joining" error={scanner.detail} />
+              <ErrorDetails of={scanner.detailOf} error={scanner.detail} />
             </Callout>
           )}
           {addError && !scanner.error && <Callout tone="error" role="alert">{addError === JOINED_WITHOUT_APPROVING ? cantAdd : addError}</Callout>}
@@ -232,7 +229,13 @@ export function ServersScreen({ active, onOpenSessions }: {
           </Button>
         ) : null}
       </div>}
-      <AccountSheet open={accountSheetOpen(flow)} onClose={closeAccount} note={pendingAdd ? ADD_AFTER_SIGN_IN : null} />
+      <AccountSheet
+        open={accountSheetOpen(flow)}
+        onClose={closeAccount}
+        note={pendingAdd ? ADD_AFTER_SIGN_IN : null}
+        // The camera opens over the Computers screen: the sheet makes way.
+        onScan={scan && (() => { closeAccount(); scan() })}
+      />
       {addComputer && <AddScannedSheet link={addComputer} onClose={() => setAddComputer(null)} />}
       {scanner.scanning && <QrScanOverlay onCancel={() => { void cancelQrScan() }} />}
     </div>

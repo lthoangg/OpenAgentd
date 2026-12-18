@@ -194,7 +194,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // The Dropdown scroll, shortcut hints, install links and the sidebar fold
 // were each measured alone; together they measure 2.0177 MB / 682.2 kB
 // raw / gzip, so the limits rose to that.
-export const LIMITS = { eagerBytes: 2_017_700, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_600 }
+// `tauriDownload` saying whether the file was saved (the recovery code's
+// Download reports it) added 20 bytes raw to the index chunk (2.0177 MB,
+// 1.0156 MB); the shared download helper is startup code, so the limits rose.
+export const LIMITS = { eagerBytes: 2_017_720, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_620 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

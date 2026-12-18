@@ -6,9 +6,8 @@
  * .showModal() / .close() calls that conflict with controlled React state;
  * a portal div gives the same stacking-context isolation without the mismatch.
  *
- * API (drop-in for the previous base-ui version):
+ * API:
  *   <Dialog open onOpenChange={fn}>
- *     <DialogTrigger>…</DialogTrigger>
  *     <DialogContent showCloseButton?>…</DialogContent>
  *   </Dialog>
  *

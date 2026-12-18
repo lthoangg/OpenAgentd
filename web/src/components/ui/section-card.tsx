@@ -5,7 +5,7 @@
  *   <SectionCard>
  *     <SectionCardHeader>Label</SectionCardHeader>
  *     <SectionCardRows>
- *       <SectionCardRow>…</SectionCardRow>
+ *       <div>…</div>   one child per row
  *     </SectionCardRows>
  *   </SectionCard>
  *

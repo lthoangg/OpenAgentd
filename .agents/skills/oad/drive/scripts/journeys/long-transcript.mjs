@@ -29,7 +29,16 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
     await page.mouse.move(x, box.y + box.height / 2)
     const until = Date.now() + seconds * 1000
     while (!(await reached())) {
-      if (Date.now() > until) throw new Error(`still not there after ${seconds} s`)
+      if (Date.now() > until) {
+        // Where the scroll stopped: at the top of the scroller (rows above were not added back) or short of it (the gestures stopped moving it).
+        const at = await transcript.evaluate((el) => {
+          let s = el
+          while (s && s.scrollHeight <= s.clientHeight) s = s.parentElement
+          const rows = [...document.querySelectorAll("[data-window-row]")]
+          return s && { scrollTop: Math.round(s.scrollTop), scrollHeight: s.scrollHeight, clientHeight: s.clientHeight, rows: rows.length, firstRow: rows[0]?.getAttribute("data-window-row") }
+        })
+        throw new Error(`still not there after ${seconds} s: ${JSON.stringify(at)}`)
+      }
       if (cdp) {
         await cdp.send("Input.synthesizeScrollGesture", { x, y: box.y + box.height * 0.15, yDistance: Math.round(box.height * 0.7), speed: 8000, gestureSourceType: "touch", preventFling: false })
         await page.waitForTimeout(250)

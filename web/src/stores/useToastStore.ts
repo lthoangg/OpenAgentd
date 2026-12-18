@@ -7,9 +7,9 @@
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 
-export type ToastTone = 'success' | 'error' | 'info'
+type ToastTone = 'success' | 'error' | 'info'
 
-export interface ToastAction {
+interface ToastAction {
   label: string
   onAction: () => void
 }

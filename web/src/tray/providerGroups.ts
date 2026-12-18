@@ -12,7 +12,7 @@ export function shortReset(reset: string | null): string | null {
 }
 
 /** An account near or at a limit; held (old) numbers never are. */
-export function needsAttention(view: ProviderView): boolean {
+function needsAttention(view: ProviderView): boolean {
   return !view.held && (view.reached || view.tone === 'crit')
 }
 

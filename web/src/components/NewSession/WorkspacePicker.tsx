@@ -22,7 +22,7 @@ interface PickerOption {
   kind: 'chat' | 'repo' | 'worktree' | 'folder'
 }
 
-export function pickerOptions(chat: CodingWorkspaceTreeChat | null, repositories: readonly CodingWorkspaceTreeRepository[]): PickerOption[] {
+function pickerOptions(chat: CodingWorkspaceTreeChat | null, repositories: readonly CodingWorkspaceTreeRepository[]): PickerOption[] {
   const options: PickerOption[] = []
   if (chat) options.push({ path: chat.path, label: chat.name, kind: 'chat' })
   for (const repo of repositories) {
@@ -41,7 +41,7 @@ export function pickerOptions(chat: CodingWorkspaceTreeChat | null, repositories
  * (a worktree is a checkout of one), "Folder" for a folder without Git, and
  * nothing for Chat or a path the tree does not list (yet).
  */
-export function workspaceKindWord(
+function workspaceKindWord(
   path: string,
   chat: CodingWorkspaceTreeChat | null,
   repositories: readonly CodingWorkspaceTreeRepository[],

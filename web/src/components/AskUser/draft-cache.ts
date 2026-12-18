@@ -32,7 +32,7 @@ const MAX_DRAFTS = 20
 
 const drafts = createPersistedDraftMap<QuestionDraft>({ storageKey: 'oa.drafts.question.v1', max: MAX_DRAFTS })
 
-export function emptyQuestionDraft(): QuestionDraft {
+function emptyQuestionDraft(): QuestionDraft {
   return { selected: {}, customText: {}, customActive: {}, step: 0 }
 }
 

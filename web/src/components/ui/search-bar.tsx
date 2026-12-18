@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export interface SearchBarProps
+interface SearchBarProps
   extends Omit<ComponentPropsWithRef<'input'>, 'type'> {
   /** Optional item count displayed as a trailing badge. Hidden while loading. */
   count?: number

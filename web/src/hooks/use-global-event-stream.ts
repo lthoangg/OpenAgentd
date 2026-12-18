@@ -56,7 +56,7 @@ export function resetGlobalNotificationDedupe(): void {
 }
 
 /** A new connection: whatever the old one was replaying is over. */
-export function resetGlobalReplay(): void {
+function resetGlobalReplay(): void {
   replayLeft = 0
   replayQuestions = []
 }
@@ -594,7 +594,7 @@ function waitsOnlyOnUser(state: ReturnType<typeof useAgentStore.getState>): bool
 }
 
 /** App-lifetime feed for session changes occurring outside this window. */
-export function useGlobalEventStream(): void {
+function useGlobalEventStream(): void {
   const queryClient = useQueryClient()
 
   useEffect(() => {

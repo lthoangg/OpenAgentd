@@ -13,7 +13,7 @@
  * and its classes (``out-*`` in ``index.css``) are its own.
  */
 
-export type OutputTokenKind = 'error' | 'warn' | 'ok' | 'number' | 'add' | 'del' | 'meta'
+type OutputTokenKind = 'error' | 'warn' | 'ok' | 'number' | 'add' | 'del' | 'meta'
 
 export interface OutputToken {
   kind?: OutputTokenKind

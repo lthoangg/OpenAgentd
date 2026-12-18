@@ -27,7 +27,7 @@ export function blockFrom(css: string, at: number): string {
 }
 
 /** The declarations of every rule written at a line start for exactly `selector`. */
-export function ruleDeclarations(css: string, selector: string): string {
+function ruleDeclarations(css: string, selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return [...css.matchAll(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('\n')
 }

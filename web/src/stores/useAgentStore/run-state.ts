@@ -27,7 +27,7 @@ import { defineMachine } from '@/utils/machine'
 import type { AgentStore, AgentStream, SessionStatus } from './types'
 
 /** Where a Stop stands inside a running turn. */
-export type StopPhase =
+type StopPhase =
   | { kind: 'none' }
   /** The interrupt was sent; the reload that adopts the server's word has not landed. */
   | { kind: 'interrupting' }
@@ -211,7 +211,7 @@ export function isLiveStatus(status: SessionStatus): boolean {
 }
 
 /** True when any agent in the map is still mid-turn. */
-export function anyAgentLive(streams: Record<string, AgentStream>): boolean {
+function anyAgentLive(streams: Record<string, AgentStream>): boolean {
   return Object.values(streams).some((s) => isLiveStatus(s.status))
 }
 

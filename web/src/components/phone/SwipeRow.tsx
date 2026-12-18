@@ -55,7 +55,7 @@ import { SpringValue } from '@/lib/drawer-motion'
 import { mediumHapticFeedback, selectionHapticFeedback, softHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 
-export type SwipeActionTone = 'neutral' | 'accent' | 'destructive'
+type SwipeActionTone = 'neutral' | 'accent' | 'destructive'
 
 export interface SwipeAction {
   id: string

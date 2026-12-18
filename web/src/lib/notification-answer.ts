@@ -70,7 +70,7 @@ export async function sendNotificationAnswer(sessionId: string): Promise<AnswerO
 }
 
 /** Sends the held answer and tells the person when it could not go. */
-export async function sendNotificationAnswerWithNotice(sessionId: string): Promise<void> {
+async function sendNotificationAnswerWithNotice(sessionId: string): Promise<void> {
   const outcome = await sendNotificationAnswer(sessionId)
   if (outcome === 'none' || outcome === 'sent') return
   const { useToastStore } = await import('@/stores/useToastStore')

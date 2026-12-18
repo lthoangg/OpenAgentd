@@ -78,7 +78,7 @@ function byline(p: MarketplacePlugin): string {
   return [from, p.installs ? installsLabel(p.installs) : null].filter(Boolean).join(' · ')
 }
 
-export function installPrompt(p: MarketplacePlugin): string {
+function installPrompt(p: MarketplacePlugin): string {
   return `Install the "${p.name}" plugin from the marketplace: ${p.install_command}`
 }
 

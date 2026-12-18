@@ -16,8 +16,8 @@
  */
 import type { KeyChord } from '@/lib/keyboard/chord'
 
-export const FOCUS_REGIONS = ['sidebar', 'transcript', 'composer', 'dock', 'status'] as const
-export type FocusRegion = (typeof FOCUS_REGIONS)[number]
+const FOCUS_REGIONS = ['sidebar', 'transcript', 'composer', 'dock', 'status'] as const
+type FocusRegion = (typeof FOCUS_REGIONS)[number]
 
 export const REGION_ATTR = 'data-focus-region'
 

@@ -36,7 +36,7 @@ export const modelSchema = z
  * Skill filename/path. Supports flat names (``research``) and one nested level
  * (``git/commit``) to mirror ``app/services/agent_fs.py::_validate_skill_name``.
  */
-export const skillNameSchema = z
+const skillNameSchema = z
   .string()
   .min(1, 'Required')
   .refine((value) => value.split('/').length <= 2, {
@@ -47,12 +47,12 @@ export const skillNameSchema = z
   })
 
 /** Skill one-line description that the agent sees when browsing skills. */
-export const skillDescriptionSchema = z
+const skillDescriptionSchema = z
   .string()
   .min(1, 'Required: shown to agents when they browse skills')
   .max(500, 'Max 500 characters')
 
-export const skillFrontmatterSchema = z.object({
+const skillFrontmatterSchema = z.object({
   name: skillNameSchema,
   description: skillDescriptionSchema,
 })
@@ -79,7 +79,7 @@ export function validateSkillForm(
  * Generic over any zod schema — used by the ``Field`` wrapper to show
  * inline messages underneath the control.
  */
-export function firstError<T>(schema: z.ZodType<T>, raw: unknown): string | null {
+function firstError<T>(schema: z.ZodType<T>, raw: unknown): string | null {
   const r = schema.safeParse(raw)
   return r.success ? null : (r.error.issues[0]?.message ?? 'Invalid')
 }

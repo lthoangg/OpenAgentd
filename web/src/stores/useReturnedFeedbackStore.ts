@@ -8,7 +8,7 @@
 import { create } from 'zustand'
 import type { DesignFeedback } from '@/lib/design-feedback'
 
-export interface ReturnedFeedback {
+interface ReturnedFeedback {
   workspace: string
   feedback: DesignFeedback
 }

@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand'
 
-export type ProblemSeverity = 'error' | 'warn' | 'info'
+type ProblemSeverity = 'error' | 'warn' | 'info'
 
 export interface ProblemAction {
   label: string

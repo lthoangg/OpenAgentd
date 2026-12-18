@@ -48,7 +48,7 @@ import { MatchMarks } from '@/components/ui/match-marks'
 import { loadPaletteRecents, rememberPaletteRun } from '@/lib/palette-recents'
 
 /** Nested list a command opens in place of running. */
-export interface CommandPage {
+interface CommandPage {
   placeholder: string
   commands: Command[]
   /** Its rows are still loading: the list ends in a "Loading…" row instead of looking complete. */
@@ -121,7 +121,7 @@ const startsAWord = (words: string[], word: string) => words.some((token) => tok
  * (described as "…files, and terminals") above Open Terminal, simply
  * because it came first in the list.
  */
-export function commandScore(cmd: SearchableCommand, words: string[]): number | null {
+function commandScore(cmd: SearchableCommand, words: string[]): number | null {
   const label = cmd.label.toLowerCase()
   const labelWords = tokens(cmd.label)
   const keywords = tokens(cmd.keywords)
@@ -155,7 +155,7 @@ function rankCommands(commands: Command[], query: string): Command[] {
  * equal matches, newest first. Only the title counts: the workspace name and
  * age are shown for orientation, not searched.
  */
-export function rankSessions(sessions: PaletteSession[], query: string): PaletteSession[] {
+function rankSessions(sessions: PaletteSession[], query: string): PaletteSession[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   return sessions
     .map((session, index) => ({ session, index, score: commandScore({ label: session.title }, words) }))

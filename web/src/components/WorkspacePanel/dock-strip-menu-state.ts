@@ -23,7 +23,7 @@ export type DockStripMenu =
   | { kind: 'add'; at: Point }
   | { kind: 'list'; at: Point }
 
-export type DockStripMenuKind = Exclude<DockStripMenu['kind'], 'closed'>
+type DockStripMenuKind = Exclude<DockStripMenu['kind'], 'closed'>
 
 export type DockStripMenuEvent =
   | { type: 'openTab'; id: string; at: Point }

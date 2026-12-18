@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { LONG_PRESS_MOVE_TOLERANCE, LONG_PRESS_MS, swallowReleaseClick } from '@/hooks/use-long-press'
 
-export interface PressSlideRelease {
+interface PressSlideRelease {
   /** The finger went past the move tolerance at some point. */
   moved: boolean
   /** A hold fired during this press. */
@@ -51,7 +51,7 @@ export interface PressSlideHandlers {
 }
 
 /** The ``data-slide-id`` target under a point inside ``container``. */
-export function slideTargetAt(container: HTMLElement, x: number, y: number): string | null {
+function slideTargetAt(container: HTMLElement, x: number, y: number): string | null {
   for (const element of container.querySelectorAll<HTMLElement>('[data-slide-id]')) {
     const rect = element.getBoundingClientRect()
     if (rect.width === 0 && rect.height === 0) continue

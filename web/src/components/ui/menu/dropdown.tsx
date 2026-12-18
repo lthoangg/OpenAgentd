@@ -76,7 +76,7 @@ function useDropdownCtx() {
 
 // ─── Item ────────────────────────────────────────────────────────────────────
 
-export interface DropdownItemProps extends ComponentPropsWithRef<'button'> {
+interface DropdownItemProps extends ComponentPropsWithRef<'button'> {
   active?: boolean
   value?: string
   onSelect?: () => void
@@ -133,7 +133,7 @@ function DropdownItem({
 
 // ─── Root ────────────────────────────────────────────────────────────────────
 
-export interface DropdownProps {
+interface DropdownProps {
   trigger: ReactNode
   children: ReactNode
   value?: string

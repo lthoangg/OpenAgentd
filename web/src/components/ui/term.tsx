@@ -26,7 +26,7 @@ export const TERMS = {
   contextWindow: 'The most tokens the model can read in one request.',
 } as const
 
-export type TermKey = keyof typeof TERMS
+type TermKey = keyof typeof TERMS
 
 interface TermProps {
   children: ReactNode

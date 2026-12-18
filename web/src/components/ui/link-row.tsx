@@ -20,7 +20,7 @@ import { TEXT } from '@/components/ui/panel-tokens'
 import { cn } from '@/lib/utils'
 
 /** The pressable surface every card row shares. */
-export const CARD_ROW_SURFACE =
+const CARD_ROW_SURFACE =
   'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)'
 
 export interface PanelLinkRowProps extends Omit<ComponentPropsWithRef<'button'>, 'children'> {

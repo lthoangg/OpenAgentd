@@ -46,7 +46,7 @@ export const CLOSE_SPAWN_FAILED = 4429
 
 const SEQ_HEADER_BYTES = 8
 
-export interface TerminalAttachedInfo {
+interface TerminalAttachedInfo {
   sessionId: string
   /** Offset of the first byte that follows. */
   seq: number
@@ -54,7 +54,7 @@ export interface TerminalAttachedInfo {
   restore?: TerminalRestore
 }
 
-export interface TerminalRestore {
+interface TerminalRestore {
   bytes: Uint8Array
   /** The size the bytes were drawn at. */
   size: { rows: number; cols: number }
@@ -106,9 +106,9 @@ export interface TerminalConnectOptions {
 }
 
 /** Why a connect failed, when it matters to the caller. */
-export type TerminalConnectErrorKind = 'gone' | 'elsewhere' | 'spawn-failed' | 'failed'
+type TerminalConnectErrorKind = 'gone' | 'elsewhere' | 'spawn-failed' | 'failed'
 
-export class TerminalConnectError extends Error {
+class TerminalConnectError extends Error {
   readonly kind: TerminalConnectErrorKind
   constructor(message: string, kind: TerminalConnectErrorKind = 'failed') {
     super(message)

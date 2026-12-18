@@ -116,7 +116,7 @@ export const MathBlock = memo(function MathBlock({ math }: { math: string }) {
   )
 })
 
-export function parseMathBlock(context: BlockParseContext): BlockNode | undefined {
+function parseMathBlock(context: BlockParseContext): BlockNode | undefined {
   const first = context.lines[context.index] ?? ''
   const trimmed = first.trim()
   if (trimmed.startsWith('$$') || trimmed.startsWith('\\[')) {
@@ -178,7 +178,7 @@ export function parseMathBlock(context: BlockParseContext): BlockNode | undefine
   return undefined
 }
 
-export function transformMathInline(nodes: InlineNode[]): InlineNode[] {
+function transformMathInline(nodes: InlineNode[]): InlineNode[] {
   const result: InlineNode[] = []
   for (const node of nodes) {
     if (node.type !== 'text') {

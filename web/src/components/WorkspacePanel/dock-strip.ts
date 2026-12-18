@@ -31,7 +31,7 @@ export interface DockStrip {
 }
 
 /** One close (a tab, or a menu's Close Others / to the Right / All): undone as one. */
-export interface ClosedBatch {
+interface ClosedBatch {
   /** Each tab with its place in ``tabs``, in strip order. */
   tabs: { tab: DockTab; index: number }[]
   /** The one that was on show, if it was among them. */

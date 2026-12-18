@@ -8,13 +8,13 @@ export interface TrayUsageWindow {
   resets_at?: number | null
 }
 
-export interface TrayUsageCredits {
+interface TrayUsageCredits {
   has_credits: boolean
   unlimited: boolean
   balance?: string | null
 }
 
-export interface TrayUsageSpend {
+interface TrayUsageSpend {
   reached: boolean
   limit?: number | null
   used?: number | null
@@ -35,7 +35,7 @@ export interface TrayUsageLimit {
   period_end_at?: number | null
 }
 
-export interface TrayUsageResponse {
+interface TrayUsageResponse {
   provider: string
   limits: TrayUsageLimit[]
   /** When the backend last read these numbers (unix seconds); may be absent. */
@@ -57,7 +57,7 @@ export interface TrayUsageItem {
   account?: string | null
 }
 
-export interface TrayUsageSummary {
+interface TrayUsageSummary {
   items: TrayUsageItem[]
   checked_at: number
 }
@@ -137,7 +137,7 @@ export function formatCheckedAt(checkedAt: number): string | null {
 }
 
 /** "<1m" / "5m" / "2h 10m" / "3d" for a span in seconds (positive). */
-export function formatSpan(seconds: number): string {
+function formatSpan(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   if (minutes < 1) return '<1m'
   if (minutes < 60) return `${minutes}m`

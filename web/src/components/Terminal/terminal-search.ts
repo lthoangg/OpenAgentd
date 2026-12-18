@@ -15,14 +15,14 @@ export interface TerminalSearchDecorations {
   activeMatchColorOverviewRuler: string
 }
 
-export interface TerminalSearchOptions {
+interface TerminalSearchOptions {
   caseSensitive?: boolean
   /** Grow the current match as the query is typed instead of jumping. */
   incremental?: boolean
   decorations?: TerminalSearchDecorations
 }
 
-export interface TerminalSearchResults {
+interface TerminalSearchResults {
   /** ``-1`` once there are too many matches for xterm to number them. */
   resultIndex: number
   resultCount: number

@@ -22,7 +22,7 @@ function record(event: globalThis.MouseEvent): void {
 if (typeof window !== 'undefined') window.addEventListener('mousemove', record, { capture: true, passive: true })
 
 /** Whether the current mouse move changed the pointer's position. */
-export function pointerMoved(event: MouseEvent | globalThis.MouseEvent): boolean {
+function pointerMoved(event: MouseEvent | globalThis.MouseEvent): boolean {
   // The capture listener has already run for this event; if it did not (a
   // handler outside the window), compare positions directly.
   if (last && (last.x !== event.clientX || last.y !== event.clientY)) record(event as globalThis.MouseEvent)

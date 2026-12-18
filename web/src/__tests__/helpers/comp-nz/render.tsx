@@ -3,7 +3,7 @@ import { act, render, type RenderResult } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 /** A QueryClient whose queries never retry, so a failed request fails at once. */
-export function testQueryClient() {
+function testQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
 }
 

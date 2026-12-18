@@ -22,7 +22,7 @@ export const DEEP_LINK_PROMPT_MAX = 8000
  * The server a session link names: `device` (an account computer) and
  * `server` (an address). Without one the link opens on the server in use.
  */
-export interface DeepLinkServer {
+interface DeepLinkServer {
   deviceId?: string
   baseUrl?: string
 }
@@ -159,7 +159,7 @@ export function parseDeepLinkUrl(urlStr: string): DeepLinkParsed {
   }
 }
 
-export async function processOAuthCallback(provider: string, code: string): Promise<boolean> {
+async function processOAuthCallback(provider: string, code: string): Promise<boolean> {
   try {
     const res = await fetch(withTokenParam(`${apiBaseUrl()}/auth/${encodeURIComponent(provider)}/callback`), {
       method: 'POST',

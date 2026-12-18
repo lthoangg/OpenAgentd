@@ -150,7 +150,7 @@ export function updateStatus(s: DesktopUpdate): UpdateStatus {
 }
 
 /** The version this window is downloading by itself, if any. */
-export function fetchingVersion(s: DesktopUpdate): string | null {
+function fetchingVersion(s: DesktopUpdate): string | null {
   if (s.kind === 'downloading' && s.own) return versionOf(s.status)
   if (s.kind === 'ready') return s.fetching
   return null

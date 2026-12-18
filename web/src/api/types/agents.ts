@@ -1,19 +1,19 @@
 // The agent, delegated sessions, status and the registry catalogue.
 
 // API Response Types
-export interface AgentToolInfo {
+interface AgentToolInfo {
   name: string
   description: string
 }
 
-export interface AgentInputCapabilities {
+interface AgentInputCapabilities {
   vision: boolean
   document_text: boolean
   audio: boolean
   video: boolean
 }
 
-export interface AgentOutputCapabilities {
+interface AgentOutputCapabilities {
   text: boolean
   image: boolean
   audio: boolean
@@ -24,7 +24,7 @@ export interface AgentCapabilities {
   output: AgentOutputCapabilities
 }
 
-export interface AgentInfo {
+interface AgentInfo {
   name: string
   description: string
   model: string | null
@@ -44,7 +44,7 @@ export interface AgentRegistryResponse {
   workspace?: string | null
 }
 
-export interface AgentStatusAgent {
+interface AgentStatusAgent {
   name: string
   model: string
   state: string
@@ -57,7 +57,7 @@ export interface AgentStatusAgent {
  * `stalled` will report back; `notified` failed and its sender was told;
  * `answered` reported; `stopped` was stopped; `handed_off` owes no report.
  */
-export type TeamStatus = 'working' | 'stalled' | 'notified' | 'answered' | 'stopped' | 'handed_off'
+type TeamStatus = 'working' | 'stalled' | 'notified' | 'answered' | 'stopped' | 'handed_off'
 
 /** One session this session handed work to (`GET /agent/sessions/{id}/team`). */
 export interface TeamMember {
@@ -191,7 +191,7 @@ export interface ToolCatalogEntry {
   details?: string
 }
 
-export interface SkillCatalogEntry {
+interface SkillCatalogEntry {
   name: string
   description: string
 }

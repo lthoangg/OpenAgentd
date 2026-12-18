@@ -555,7 +555,7 @@ export function enableSharedStreams(): void {
  * This window's hub for the current backend, or null where streams are not
  * shared: not enabled, or no Web Locks / BroadcastChannel.
  */
-export function runtimeHub(): StreamHub | null {
+function runtimeHub(): StreamHub | null {
   if (!enabled) return null
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
   if (!locks || typeof BroadcastChannel === 'undefined') return null

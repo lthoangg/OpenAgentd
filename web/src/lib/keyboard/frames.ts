@@ -23,7 +23,7 @@ import type { KeyChord } from './chord'
 
 export const FRAME_KEYS_NS = 'openagentd-keys'
 
-export interface ForwardedChord {
+interface ForwardedChord {
   key: string
   code?: string
   mod: boolean
@@ -84,7 +84,7 @@ export function frameKeyForwarderScript(keymap: FrameKeymap): string {
     + '})})();'
 }
 
-export function parseForwardedKey(data: unknown): KeyboardEventInit | null {
+function parseForwardedKey(data: unknown): KeyboardEventInit | null {
   if (!data || typeof data !== 'object') return null
   const d = data as Record<string, unknown>
   if (d.ns !== FRAME_KEYS_NS || d.v !== 1 || d.type !== 'key') return null
@@ -100,7 +100,7 @@ export function parseForwardedKey(data: unknown): KeyboardEventInit | null {
 }
 
 /** Replay a forwarded key on the iframe, as if pressed there in the app. */
-export function redispatchFrameKey(frame: HTMLIFrameElement, init: KeyboardEventInit): boolean {
+function redispatchFrameKey(frame: HTMLIFrameElement, init: KeyboardEventInit): boolean {
   const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
   frame.dispatchEvent(event)
   return event.defaultPrevented

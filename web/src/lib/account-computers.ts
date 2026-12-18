@@ -48,7 +48,7 @@ export function useAppStatusWithNames(): AppBackendStatus | null {
 }
 
 /** The route of the link to `deviceId` while `active`, read now and then. */
-export function useLinkRoute(deviceId: string | null, active: boolean): LinkRoute {
+function useLinkRoute(deviceId: string | null, active: boolean): LinkRoute {
   const [route, setRoute] = useState<LinkRoute>('none')
   useEffect(() => {
     if (!deviceId || !active) return

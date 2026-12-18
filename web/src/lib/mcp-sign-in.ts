@@ -26,7 +26,7 @@ export const SIGN_IN_POLL_MS = 1_500
 export const SIGN_IN_TIMEOUT_MS = 11 * 60_000
 
 /** The link scheme of this build of the apps. */
-export function appLinkScheme(): 'openagentd' | 'openagentd-dev' {
+function appLinkScheme(): 'openagentd' | 'openagentd-dev' {
   const { os } = getPlatform()
   const phone = os === 'ios' || os === 'android'
   return import.meta.env.DEV && !phone ? 'openagentd-dev' : 'openagentd'
@@ -40,7 +40,7 @@ export function signInReturnTo(location: Pick<Location, 'origin' | 'pathname'> =
   return `${location.origin}${base}oauth-done.html`
 }
 
-export class SignInCancelled extends Error {
+class SignInCancelled extends Error {
   constructor() {
     super('Sign-in cancelled.')
     this.name = 'SignInCancelled'

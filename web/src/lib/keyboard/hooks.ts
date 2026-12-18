@@ -15,7 +15,7 @@ import { installKeyboard, registerShortcut, type ShortcutHandler, type ShortcutO
 import { pushLayer, removeLayer, type LayerKind } from './layers'
 
 /** Re-render when the user's keymap changes, so app chords computed during render follow it. */
-export function useKeymapVersion(): number {
+function useKeymapVersion(): number {
   return useSyncExternalStore(subscribeKeymap, getKeymapVersion, getKeymapVersion)
 }
 

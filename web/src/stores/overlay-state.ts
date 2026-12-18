@@ -31,7 +31,7 @@ export type Overlay =
 export type OverlayKind = Exclude<Overlay['kind'], 'none'>
 
 /** A surface to open, as asked for: the palette's key is the machine's to set. */
-export type OverlayTarget = Exclude<Overlay, { kind: 'none' | 'palette' }> | { kind: 'palette'; page: string[] }
+type OverlayTarget = Exclude<Overlay, { kind: 'none' | 'palette' }> | { kind: 'palette'; page: string[] }
 
 export type OverlayEvent =
   | { type: 'open'; to: OverlayTarget }

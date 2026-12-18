@@ -18,7 +18,7 @@ import { DURATIONS_S } from '@/lib/motion'
 export const SWITCH_HOLD_MS = DURATIONS_S.fast * 1000
 const RECENT_LIMIT = 8
 
-export interface TranscriptSnapshot {
+interface TranscriptSnapshot {
   sessionId: string
   blocks: ContentBlock[]
   currentBlocks: ContentBlock[]

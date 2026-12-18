@@ -91,7 +91,7 @@ export interface CommandRenderResponse {
   content: string
 }
 
-export interface SnippetSummary {
+interface SnippetSummary {
   name: string
   description: string
   source: string
@@ -113,7 +113,7 @@ export interface SnippetRenderResponse {
  * that as a signal to skip the workspace cache invalidation
  * entirely, saving a full ``git diff`` fetch on a 30k-file workspace.
  */
-export interface ChangedPaths {
+interface ChangedPaths {
   added: string[]
   modified: string[]
   removed: string[]

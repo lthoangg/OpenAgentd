@@ -64,9 +64,9 @@ export interface SideQuestionListResponse {
 }
 
 /** `btw_start` (also sent again when a retry restarts the answer). */
-export interface SideQuestionStartEvent { type: 'btw_start'; id: string; question: string }
-export interface SideQuestionDeltaEvent { type: 'btw_delta'; id: string; text: string }
-export interface SideQuestionDoneEvent {
+interface SideQuestionStartEvent { type: 'btw_start'; id: string; question: string }
+interface SideQuestionDeltaEvent { type: 'btw_delta'; id: string; text: string }
+interface SideQuestionDoneEvent {
   type: 'btw_done'
   id: string
   answer: string
@@ -74,7 +74,7 @@ export interface SideQuestionDoneEvent {
   usage: Record<string, unknown> | null
 }
 /** Error or stop; `answer` holds what was written before it ended. */
-export interface SideQuestionErrorEvent {
+interface SideQuestionErrorEvent {
   type: 'btw_error'
   id: string
   status: 'error' | 'stopped'

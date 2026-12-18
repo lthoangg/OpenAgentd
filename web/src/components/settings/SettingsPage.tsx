@@ -133,7 +133,7 @@ export function SettingsPage({
  * On phones the overlay header already names the section, so the title is
  * kept for screen readers only there.
  */
-export function SettingsPageHeader({
+function SettingsPageHeader({
   title,
   description,
   actions,

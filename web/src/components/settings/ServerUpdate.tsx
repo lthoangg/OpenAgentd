@@ -176,7 +176,7 @@ export function ServerUpdateNote({ ownApp = false }: { ownApp?: boolean }) {
 }
 
 /** This window is the desktop app on its own built-in server: the app's update updates both. */
-export function useOwnAppServer(): boolean {
+function useOwnAppServer(): boolean {
   const backend = useBackendStatusQuery().data
   return isDesktopShell() && backend != null && !backend.external && backend.mode !== 'external'
 }

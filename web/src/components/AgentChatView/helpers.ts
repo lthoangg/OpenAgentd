@@ -49,7 +49,7 @@ const TYPED_SLASH_COMMANDS: Record<string, string> = {
   redo_all: 'redo-all',
 }
 
-export const BUILT_IN_SLASH_COMMAND_IDS = new Set<string>(
+const BUILT_IN_SLASH_COMMAND_IDS = new Set<string>(
   BASE_SLASH_COMMANDS.map((cmd) => cmd.id).concat(Object.keys(TYPED_SLASH_COMMANDS)),
 )
 

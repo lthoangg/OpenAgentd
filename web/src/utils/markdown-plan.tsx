@@ -14,7 +14,7 @@ import type { BlockNode, BlockParseContext, MarkdownExtension } from '@tanstack/
  * Find all intervals [start, end] in markdown text that are inside code,
  * either fenced code blocks (``` or ~~~) or inline code spans (`...`).
  */
-export function getMarkdownCodeIntervals(content: string): Array<[number, number]> {
+function getMarkdownCodeIntervals(content: string): Array<[number, number]> {
   const intervals: Array<[number, number]> = []
   const len = content.length
   let i = 0
@@ -113,7 +113,7 @@ export function getMarkdownCodeIntervals(content: string): Array<[number, number
   return intervals
 }
 
-export function isRangeInsideCode(intervals: Array<[number, number]>, start: number, end: number): boolean {
+function isRangeInsideCode(intervals: Array<[number, number]>, start: number, end: number): boolean {
   return intervals.some(([cStart, cEnd]) => cStart <= start && end <= cEnd)
 }
 
@@ -156,7 +156,7 @@ export function normalizeProposedPlanTags(content: string): string {
  * Parse `<proposed_plan>...</proposed_plan>` blocks into a `'proposed-plan'`
  * component node with recursively parsed inner markdown children.
  */
-export function parseProposedPlanBlock(context: BlockParseContext): BlockNode | undefined {
+function parseProposedPlanBlock(context: BlockParseContext): BlockNode | undefined {
   const line = context.lines[context.index] ?? ''
   const trimmed = line.trim()
   if (trimmed.startsWith('`') || trimmed.endsWith('`')) return undefined

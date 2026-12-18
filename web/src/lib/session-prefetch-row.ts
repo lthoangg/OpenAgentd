@@ -18,7 +18,7 @@ function cancelDwell() {
   dwell = null
 }
 
-export function prefetchSession(sessionId: string, workspace?: string | null): void {
+function prefetchSession(sessionId: string, workspace?: string | null): void {
   prefetchSessionHistory(sessionId)
   if (workspace) void queryClient.prefetchQuery(agentRegistryQueryOptions(workspace)).catch(() => {})
 }

@@ -151,7 +151,7 @@ export function lastPreviewUrl(workspace: string): string | null {
   return storage()?.getItem(`${LAST_URL_KEY}${workspace}`) ?? null
 }
 
-export function rememberPreviewUrl(workspace: string, url: string): void {
+function rememberPreviewUrl(workspace: string, url: string): void {
   storage()?.setItem(`${LAST_URL_KEY}${workspace}`, url)
   addRecentPreviewUrl(workspace, url)
 }

@@ -26,7 +26,7 @@ import { UsageScope } from './ProfileUsage'
 import { supportsCredentialUsage, supportsUsage } from './providerUtils'
 
 /** `1h 42m`, `12m`, `40s` until `untilS` (unix seconds). */
-export function formatCountdown(untilS: number, nowMs: number): string {
+function formatCountdown(untilS: number, nowMs: number): string {
   const left = Math.max(0, Math.round(untilS - nowMs / 1000))
   const h = Math.floor(left / 3600)
   const m = Math.floor((left % 3600) / 60)

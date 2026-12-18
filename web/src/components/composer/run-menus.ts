@@ -14,7 +14,7 @@ export function runLevels(settings: RunSettings): string[] {
 }
 
 /** Whether the provider that runs has accounts to choose from. */
-export function runShowsAccounts(settings: RunSettings): boolean {
+function runShowsAccounts(settings: RunSettings): boolean {
   return settings.accounts !== null && settings.providerInfo !== undefined
 }
 

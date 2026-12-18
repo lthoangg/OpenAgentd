@@ -25,7 +25,7 @@ import { usePhoneAddScanned, usePhoneScannedAdd } from '@/queries/phone-cloud'
 import { chosenRoles, SCANNED_WAITING, scannedAddStep } from './scanned-add-state'
 
 /** The words of the sheet for a device of `kind` (null until it claims). */
-export function scannedCopy(kind: string | null | undefined) {
+function scannedCopy(kind: string | null | undefined) {
   const noun = kindNoun(kind)
   const phone = isPhoneKind(kind)
   return {

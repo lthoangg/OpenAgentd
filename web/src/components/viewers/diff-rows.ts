@@ -9,7 +9,7 @@ type ParsedLine =
   | { kind: 'hunk'; skipped: number }
   | ChangeLine
 
-export interface ChangeLine {
+interface ChangeLine {
   kind: 'add' | 'del' | 'ctx'
   /** The number shown in a unified gutter: old for a removal, new otherwise. */
   lineNo: number

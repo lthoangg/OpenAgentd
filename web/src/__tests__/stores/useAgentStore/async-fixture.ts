@@ -39,7 +39,7 @@ export const mockPostAgentChat = mock(() =>
   Promise.resolve({ status: "ok", session_id: "team-sid" })
 ) as any
 export const mockCancelQueuedAgentMessage = mock(() => Promise.resolve(true)) as any
-export const mockPostAgentCommand = mock(() =>
+const mockPostAgentCommand = mock(() =>
   Promise.resolve({ status: "accepted", session_id: "team-sid", command: "continue" })
 ) as any
 export const mockTeamStream = mock(
@@ -70,7 +70,7 @@ export const mockSendDesktopNotification = mock(() => Promise.resolve()) as any
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-export const INITIAL_STATE = {
+const INITIAL_STATE = {
   agentStreams: {},
   leadName: null,
   agentNames: [],

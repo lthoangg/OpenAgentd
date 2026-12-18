@@ -76,7 +76,7 @@ export function goalTurnNumber(goal: SessionGoal, running: boolean): number {
 }
 
 /** The status a goal shows in its tab's header and on the notch. */
-export function goalStatusTone(goal: SessionGoal): GoalTone {
+function goalStatusTone(goal: SessionGoal): GoalTone {
   if (goal.status === 'achieved') return 'achieved'
   if (goal.status === 'paused') return goal.pause_reason === 'blocked' ? 'blocked' : 'paused'
   return 'active'
@@ -159,7 +159,7 @@ export function formatGoalDuration(seconds: number): string {
  * verdict, or the user resumed the goal. ``null`` on rows from before the
  * backend recorded it.
  */
-export type GoalTurnWhy = 'unclaimed' | 'rejected' | 'check_failed' | 'resumed'
+type GoalTurnWhy = 'unclaimed' | 'rejected' | 'check_failed' | 'resumed'
 
 export interface GoalTurnInfo {
   turn: number

@@ -39,7 +39,7 @@ function plain(text: string): string {
 }
 
 /** The section of every line of `text`. */
-export function sectionOfLines(text: string): string[] {
+function sectionOfLines(text: string): string[] {
   let heading = 'Plan'
   let paragraph: string | null = null
   let inFence = false

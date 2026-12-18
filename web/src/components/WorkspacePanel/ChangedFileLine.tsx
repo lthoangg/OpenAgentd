@@ -24,7 +24,7 @@ export const CHANGED_FILE_BUTTON_CLASS =
 export const DIFF_PEEK_CLASS = 'max-h-[60vh] min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y'
 
 /** `a/b/c.ts` → `c.ts` in `a/b`; an untracked folder (`a/new/`) keeps its slash. */
-export function splitRepoPath(path: string): { name: string; folder: string } {
+function splitRepoPath(path: string): { name: string; folder: string } {
   const slash = path.endsWith('/') ? '/' : ''
   const trimmed = slash ? path.slice(0, -1) : path
   const at = trimmed.lastIndexOf('/')

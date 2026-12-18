@@ -14,7 +14,7 @@ function keyOf(sessionId: string, toolCallId: string): string {
   return `${sessionId}\u0000${toolCallId}`
 }
 
-export interface RemoteTextState {
+interface RemoteTextState {
   /** The text, once here. */
   text: string | undefined
   loading: boolean

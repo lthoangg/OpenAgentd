@@ -112,7 +112,7 @@ export async function sendHeldNow(message: PendingMessage): Promise<'sent' | 'al
  * held ones (``heldOnly`` keeps the steers). Returns the ones that were still
  * queued, oldest first; one the agent read first stays where it is.
  */
-export async function callOffSteers(sessionId: string, options: { heldOnly?: boolean } = {}): Promise<Returned[]> {
+async function callOffSteers(sessionId: string, options: { heldOnly?: boolean } = {}): Promise<Returned[]> {
   const { _pendingMessages: pending, removePendingMessage } = useAgentStore.getState()
   const steers = pending
     .filter((message) => message.sessionId === sessionId && canCallOff(message))

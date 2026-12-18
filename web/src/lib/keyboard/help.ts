@@ -14,7 +14,7 @@ import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { formatChord, type KeyChord } from './chord'
 import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from './history-keys'
 
-export interface ShortcutHelpEntry {
+interface ShortcutHelpEntry {
   label: string
   keys: string[]
   /** The APP_SHORTCUTS entries this row names. */

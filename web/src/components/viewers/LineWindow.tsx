@@ -53,7 +53,7 @@ export function scrollParent(el: HTMLElement | null): HTMLElement | null {
  * ``overflow: hidden`` shells, which shifts the whole workbench out of view
  * with no way to scroll it back.
  */
-export function centerInScrollContainer(el: HTMLElement, last: HTMLElement = el) {
+function centerInScrollContainer(el: HTMLElement, last: HTMLElement = el) {
   const container = scrollParent(el)
   if (!container) return
   const top = el.getBoundingClientRect().top

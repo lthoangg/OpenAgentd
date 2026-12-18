@@ -35,7 +35,7 @@ export interface MeterRow {
   reached: boolean
 }
 
-export interface ValueRow {
+interface ValueRow {
   key: string
   kind: 'value'
   label: string

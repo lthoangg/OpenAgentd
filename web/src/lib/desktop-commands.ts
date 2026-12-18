@@ -66,7 +66,7 @@ let landing: ReturnType<typeof setTimeout> | null = null
  * The chat draws the question again as it loads, which drops focus to the
  * page: it is put back until it has stayed, unless the person moved it.
  */
-export function landOnQuestion(): void {
+function landOnQuestion(): void {
   if (landing) clearTimeout(landing)
   let left = LAND_TRIES
   let settled = 0

@@ -21,8 +21,8 @@ import { defineMachine } from '@/utils/machine'
  * (``cancelsOnClose``), and cancels again an invitation that arrives after
  * the sheet closed.
  */
-export type InviteStep = 'qr' | 'link-warning' | 'link' | 'code'
-export type InviteEnd = 'compromised' | 'ended'
+type InviteStep = 'qr' | 'link-warning' | 'link' | 'code'
+type InviteEnd = 'compromised' | 'ended'
 
 interface Showing {
   invite: InviteView

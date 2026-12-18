@@ -52,7 +52,7 @@ export interface WindowMeasures {
 /** A stride for a row never drawn: the measured average, or this before any. */
 const FALLBACK_STRIDE = 200
 
-export function averageStride(measures: WindowMeasures): number {
+function averageStride(measures: WindowMeasures): number {
   if (measures.strides.size === 0) return FALLBACK_STRIDE
   let sum = 0
   for (const stride of measures.strides.values()) sum += stride

@@ -100,10 +100,10 @@ export function accountInUse(
     ?? locked ?? shared ?? served ?? accounts[0]
 }
 
-export type QuotaTone = 'muted' | 'warning' | 'error'
+type QuotaTone = 'muted' | 'warning' | 'error'
 
 /** One limit of an account, as a picker row shows it: `5h 12%`, `$8.20 of $50 used`. */
-export interface QuotaSegment {
+interface QuotaSegment {
   text: string
   tone: QuotaTone
   /** The long form for the row's tooltip, with its reset time when known. */

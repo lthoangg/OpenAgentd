@@ -14,7 +14,7 @@ export interface SessionDraft {
 export const composerDrafts = createPersistedDraftMap<SessionDraft>({ storageKey: 'oa.drafts.composer.v1', max: 50 })
 
 /** The first line of a session's unsent text, or `null` when there is none. */
-export function composerDraftPreview(sessionId: string): string | null {
+function composerDraftPreview(sessionId: string): string | null {
   const value = composerDrafts.get(sessionId)?.value
   const line = value?.split('\n').find((l) => l.trim() && !l.startsWith('<pasted-text'))?.trim()
   if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line

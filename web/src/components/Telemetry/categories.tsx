@@ -31,7 +31,7 @@ const DESCRIPTIONS: Record<SpanCategory, string> = {
   other: 'Any other span.',
 }
 
-export function categoryLabel(cat: SpanCategory): string {
+function categoryLabel(cat: SpanCategory): string {
   return LABELS[cat]
 }
 
@@ -39,7 +39,7 @@ export function categoryDescription(cat: SpanCategory): string {
   return DESCRIPTIONS[cat]
 }
 
-export function categoryDotClass(cat: SpanCategory): string {
+function categoryDotClass(cat: SpanCategory): string {
   switch (cat) {
     case 'agent_run':
       return 'bg-(--color-violet)'

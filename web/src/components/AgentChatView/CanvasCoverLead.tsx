@@ -18,7 +18,7 @@ import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { ChatHeaderLead } from './AgentChatHeader'
 
 /** What the covered chat is doing, in the shared words: it waits on you, or it runs. */
-export function useCoveredChatState(): 'needsYou' | 'running' | null {
+function useCoveredChatState(): 'needsYou' | 'running' | null {
   const waiting = useAgentStore((s) => openQuestion(s) !== null)
   const running = useAgentStore((s) => isRunLive(s.sessionRun))
   return waiting ? 'needsYou' : running ? 'running' : null

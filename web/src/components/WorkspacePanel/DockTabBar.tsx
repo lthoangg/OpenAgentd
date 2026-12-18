@@ -86,7 +86,7 @@ function clippedEnds(start: boolean, end: boolean): Clipped {
 }
 
 /** Measures the scroller: a tab counts as hidden when any of it is cut off. */
-export function measureStrip(scroller: HTMLElement): StripView {
+function measureStrip(scroller: HTMLElement): StripView {
   const overflowing = scroller.scrollWidth > scroller.clientWidth + 1
   if (!overflowing) return ALL_SHOWN
   const box = scroller.getBoundingClientRect()
@@ -198,7 +198,7 @@ function tabPath(tab: DockTab, workspace: string): string | null {
  * its strip is the drag's and ⌥⇧←/→'s. ``dismiss`` closes the menu before
  * the action runs.
  */
-export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOthers, onCloseToRight, onCloseAll, preview = false, onKeep, onRevealInGit }: {
+function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOthers, onCloseToRight, onCloseAll, preview = false, onKeep, onRevealInGit }: {
   tab: DockTab
   tabs: DockTab[]
   workspace: string

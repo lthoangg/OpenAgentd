@@ -38,7 +38,7 @@ export function registerTerminalRunner(runner: TerminalRunner): () => void {
 }
 
 /** The command as it is sent: without the fence's trailing newline. */
-export function normalizeTerminalCommand(command: string): string {
+function normalizeTerminalCommand(command: string): string {
   return command.replace(/\s+$/, '')
 }
 

@@ -20,7 +20,7 @@ import { shiftTranscriptView } from './useAutoFollowScroll'
 export const PINNED_HEADER = 'sticky top-(--fold-top,0px) z-11'
 
 /** The nearest ancestor that scrolls vertically, i.e. the transcript. */
-export function scrollContainer(el: HTMLElement): HTMLElement | null {
+function scrollContainer(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node)
     if (overflowY === 'auto' || overflowY === 'scroll') return node

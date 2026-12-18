@@ -45,7 +45,7 @@ import { getDrawerMotion } from '@/lib/drawer-motion'
 export type DrawerId = string | null
 
 /** Which screen edge a drawer is anchored to. */
-export type Edge = 'left' | 'right'
+type Edge = 'left' | 'right'
 
 interface DrawerSpec {
   id: string

@@ -128,7 +128,7 @@ function titleOf(session: SessionResponse): string {
   return prefix && title.startsWith(prefix) ? title.slice(prefix.length) : title
 }
 
-export function nodeKey(repository: string, branch: string | null, checkout: string): string {
+function nodeKey(repository: string, branch: string | null, checkout: string): string {
   return branch ? `${repository}\u0000${branch}` : `${repository}\u0000@${checkout}`
 }
 

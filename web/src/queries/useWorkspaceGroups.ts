@@ -28,7 +28,7 @@ export interface WorkspaceGroupsView {
 
 const EMPTY: WorkspaceGroupsView = { groups: [], groupIdsByRepo: new Map(), repositories: [] }
 
-export function selectWorkspaceGroups(tree: CodingWorkspaceTreeResponse): WorkspaceGroupsView {
+function selectWorkspaceGroups(tree: CodingWorkspaceTreeResponse): WorkspaceGroupsView {
   return {
     groups: tree.groups ?? [],
     groupIdsByRepo: new Map(tree.repositories.map((repo) => [repo.path, repo.group_ids ?? []])),

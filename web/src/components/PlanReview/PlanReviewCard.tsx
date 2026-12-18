@@ -100,7 +100,7 @@ export function planReviewFromResult(result: string): PlanReviewState {
  * loading (``undefined``) says nothing yet, so it reads as submitted; only a
  * session with no plan (``null``) reads as closed.
  */
-export function submittedState(revision: number, plan: SessionPlan | null | undefined, agentWorking: boolean): PlanReviewState {
+function submittedState(revision: number, plan: SessionPlan | null | undefined, agentWorking: boolean): PlanReviewState {
   if (plan === undefined) return { kind: 'submitted' }
   if (!plan) return { kind: 'closed', reason: null }
   if (plan.approved_revision === revision) return { kind: 'approved' }
@@ -110,7 +110,7 @@ export function submittedState(revision: number, plan: SessionPlan | null | unde
   return { kind: 'submitted' }
 }
 
-export function planReviewState({
+function planReviewState({
   result,
   done,
   plan,

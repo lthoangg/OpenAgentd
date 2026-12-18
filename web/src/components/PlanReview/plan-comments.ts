@@ -207,7 +207,7 @@ export function passageAnchor(body: HTMLElement, quote: string): PlanSelection |
 }
 
 /** The comment being written, kept with the review so leaving mid-comment loses nothing. */
-export interface PlanCommentDraft {
+interface PlanCommentDraft {
   quote: string
   text: string
 }
@@ -245,7 +245,7 @@ function subscribeReviewDrafts(listener: () => void): () => void {
 }
 
 /** What a review with nothing written holds (one object, so snapshots stay equal). */
-export const EMPTY_PLAN_REVIEW_DRAFT: PlanReviewDraft = { comments: [], overall: '' }
+const EMPTY_PLAN_REVIEW_DRAFT: PlanReviewDraft = { comments: [], overall: '' }
 
 /** The stored draft, or the shared empty one; safe as a ``useSyncExternalStore`` snapshot. */
 export function snapshotPlanReviewDraft(questionId: string | null): PlanReviewDraft {

@@ -54,7 +54,7 @@ function walkTurn(stream: TurnStream, visit: (block: ContentBlock) => void): Con
 }
 
 /** The tool calls of the stream's trailing turn. */
-export function turnToolCount(stream: TurnStream): number {
+function turnToolCount(stream: TurnStream): number {
   let count = 0
   walkTurn(stream, (block) => {
     if (block.type === 'tool') count += 1
@@ -68,7 +68,7 @@ export function turnToolCount(stream: TurnStream): number {
  * the reconnect, so that is only the fallback. A prompt older than the
  * loaded page is the session's pinned prompt.
  */
-export function turnStartedAt(stream: TurnStream, pinnedPrompt: ContentBlock | null, since: number | null = null): number | null {
+function turnStartedAt(stream: TurnStream, pinnedPrompt: ContentBlock | null, since: number | null = null): number | null {
   const prompt = walkTurn(stream, () => {}) ?? pinnedPrompt
   const promptAt = prompt?.timestamp?.getTime()
   return promptAt !== undefined && Number.isFinite(promptAt) ? promptAt : since

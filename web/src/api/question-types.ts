@@ -4,7 +4,7 @@
 
 // ── ask_human ────────────────────────────────────────────────────────
 
-export interface QuestionOption {
+interface QuestionOption {
   label: string
   description?: string | null
   /** The agent's preferred choice. Renders a "Recommended" badge. */

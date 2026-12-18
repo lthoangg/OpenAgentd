@@ -6,12 +6,12 @@
 import { collectChangedFiles, collectDiffSections } from '@/components/WorkspacePanel/diff-helpers'
 import type { WorkspaceChangesResponse, WorkspaceGitDiffResponse } from '@/api/types'
 
-export function changesFromDiff(whole: WorkspaceGitDiffResponse): WorkspaceChangesResponse {
+function changesFromDiff(whole: WorkspaceGitDiffResponse): WorkspaceChangesResponse {
   const files = collectChangedFiles(whole)
   return { workspace: whole.workspace, is_git_repo: whole.is_git_repo, files, total: files.length, truncated: false }
 }
 
-export function scopedDiff(whole: WorkspaceGitDiffResponse, paths: string[]): WorkspaceGitDiffResponse {
+function scopedDiff(whole: WorkspaceGitDiffResponse, paths: string[]): WorkspaceGitDiffResponse {
   const sections = collectDiffSections(whole)
   return {
     ...whole,

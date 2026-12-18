@@ -161,11 +161,11 @@ export const PREV_DOCK_TAB_CHORD: KeyChord = { key: 'Tab', ctrl: true, shift: tr
  * is bound (``dockTabStepKeys``); the brackets match the physical key, which
  * prints "{" and "}" with Shift.
  */
-export const NEXT_DOCK_TAB_KEYS = {
+const NEXT_DOCK_TAB_KEYS = {
   mac: { key: ']', code: 'BracketRight', mod: true, shift: true },
   other: { key: 'PageDown', ctrl: true, shift: false },
 } as const satisfies Record<string, KeyChord>
-export const PREV_DOCK_TAB_KEYS = {
+const PREV_DOCK_TAB_KEYS = {
   mac: { key: '[', code: 'BracketLeft', mod: true, shift: true },
   other: { key: 'PageUp', ctrl: true, shift: false },
 } as const satisfies Record<string, KeyChord>
@@ -184,7 +184,7 @@ export function dockTabStepKeys(os: OS): { next: KeyChord; prev: KeyChord } {
  * Ctrl+Alt+arrow is not used: some Linux desktops take it to switch
  * workspaces.
  */
-export const PROMPT_STEP_KEYS = {
+const PROMPT_STEP_KEYS = {
   mac: { previous: { key: 'ArrowUp', mod: true, alt: true, shift: false }, next: { key: 'ArrowDown', mod: true, alt: true, shift: false } },
   other: { previous: { key: 'ArrowUp', alt: true, shift: false }, next: { key: 'ArrowDown', alt: true, shift: false } },
 } as const satisfies Record<string, { previous: KeyChord; next: KeyChord }>

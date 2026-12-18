@@ -11,7 +11,7 @@ import type { ScriptRunSummary } from '@/api/types'
  *   `saved as …` / `not saved: …` line.
  */
 
-export type ScriptCallStatus = 'running' | 'ok' | 'error' | 'cancelled'
+type ScriptCallStatus = 'running' | 'ok' | 'error' | 'cancelled'
 
 /** What a saved-script run names: `count-todos {"pattern":"FIXME"}` or the path. */
 export function scriptSource(parsed: Record<string, unknown>): { label: string; file: string | null } | null {

@@ -29,7 +29,7 @@ export const LSP_NONE: LspPrompt = { kind: 'none' }
 export const lspAsking = (request: LspInstallRequest): LspPrompt => ({ kind: 'asking', request, failed: false })
 
 /** The same folder, server and versions: the server asks again while a line is up. */
-export const sameLspRequest = (a: LspInstallRequest, b: LspInstallRequest): boolean =>
+const sameLspRequest = (a: LspInstallRequest, b: LspInstallRequest): boolean =>
   a.workspace === b.workspace && a.languageServerVersion === b.languageServerVersion && a.typeScriptVersion === b.typeScriptVersion
 const ours = (s: LspPrompt, request: LspInstallRequest | undefined) =>
   s.kind !== 'none' && (request === undefined || sameLspRequest(s.request, request))

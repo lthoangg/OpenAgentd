@@ -35,7 +35,7 @@ const KIND_ICON: Record<ComputerKind, LucideIcon> = {
 }
 
 /** A server's health in the app's one status vocabulary (lib/status). */
-export function healthReachability(health: Health | undefined): Reachability {
+function healthReachability(health: Health | undefined): Reachability {
   if (health === 'online') return 'connected'
   if (health === 'offline') return 'unreachable'
   return 'connecting'

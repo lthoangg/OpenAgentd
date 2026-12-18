@@ -17,7 +17,7 @@ import { defineMachine } from '@/utils/machine'
  * open for another try or a Close that rejects. An approval is never left
  * open on the server by a sheet that went away.
  */
-export type ApprovalRest = { kind: 'starting' } | { kind: 'awaiting_code'; view: ApprovalView }
+type ApprovalRest = { kind: 'starting' } | { kind: 'awaiting_code'; view: ApprovalView }
 export type ApprovalSheetState =
   | { kind: 'idle' }
   | ApprovalRest

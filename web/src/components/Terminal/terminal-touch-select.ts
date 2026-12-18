@@ -116,7 +116,7 @@ export function wordAt(line: TextLine, col: number, cols: number, separators = W
 }
 
 /** ``a`` comes before ``b`` in reading order. */
-export function cellBefore(a: Cell, b: Cell): boolean {
+function cellBefore(a: Cell, b: Cell): boolean {
   return a.row < b.row || (a.row === b.row && a.col < b.col)
 }
 

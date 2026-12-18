@@ -120,7 +120,7 @@ function currentOs() {
   return typeof getPlatform === 'function' ? getPlatform().os : 'unknown'
 }
 
-export function dispatchKey(event: KeyboardEvent): void {
+function dispatchKey(event: KeyboardEvent): void {
   if (event.defaultPrevented || isImeComposing(event)) return
   const os = currentOs()
   const stack = layerStack()

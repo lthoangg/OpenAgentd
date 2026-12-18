@@ -31,7 +31,7 @@ export interface CodingWorkspaceTreeWorktree {
 }
 
 /** A worktree or subfolder gone from the list that still holds sessions. */
-export interface CodingWorkspaceTreeFormerCheckout {
+interface CodingWorkspaceTreeFormerCheckout {
   path: string
   name: string
 }
@@ -106,7 +106,7 @@ export interface WorkspaceGitDiffResponse {
 }
 
 /** One row of ``GET /agent/workspace/git-diff/files``. */
-export interface WorkspaceChangedFile {
+interface WorkspaceChangedFile {
   path: string
   status: 'A' | 'M' | 'D'
   /** ``null`` for an untracked file past the server's read budget. */

@@ -13,7 +13,7 @@ export interface ServerNameOf extends ServerName {
 }
 
 /** `getServerName`, tagged with the server that answered. */
-export async function readServerName(signal?: AbortSignal): Promise<ServerNameOf> {
+async function readServerName(signal?: AbortSignal): Promise<ServerNameOf> {
   const origin = apiBaseUrl()
   return { ...(await getServerName(signal)), origin }
 }

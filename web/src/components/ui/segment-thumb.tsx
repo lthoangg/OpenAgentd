@@ -74,7 +74,7 @@ export function thumbClip(box: ThumbBox, layer: ThumbLayer, grow = 0): string {
 }
 
 /** Part of the way from ``from`` to ``to``: the leading edge 80%, the trailing one 25% (on each axis it moves along). */
-export function elasticMidBox(from: ThumbBox, to: ThumbBox): ThumbBox {
+function elasticMidBox(from: ThumbBox, to: ThumbBox): ThumbBox {
   const LEAD = 0.8
   const TRAIL = 0.25
   const span = (start0: number, end0: number, start1: number, end1: number): [number, number] => {

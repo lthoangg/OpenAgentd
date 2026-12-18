@@ -55,7 +55,7 @@ export interface ActionSheetItem {
 }
 
 /** One 44px row: icon, label; the menu item's fill on press, never on hover. */
-export const ACTION_SHEET_ROW_CLASS =
+const ACTION_SHEET_ROW_CLASS =
   'oa-menu-item flex min-h-(--phone-control) w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left text-sm disabled:cursor-default disabled:opacity-50'
 
 export interface ActionSheetProps {

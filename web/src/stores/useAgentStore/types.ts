@@ -93,7 +93,7 @@ export interface ResolvedQuestion {
   reason: QuestionClosedReason | null
 }
 
-export interface SetupRequiredNotice {
+interface SetupRequiredNotice {
   agent: string
   message: string
   action: { type?: string; tab?: string }
@@ -279,7 +279,7 @@ export interface SendMessageOptions {
   holdUntilTurnEnd?: boolean
 }
 
-export interface AgentStoreActions {
+interface AgentStoreActions {
   /** Resolves ``true`` when the backend accepted the message, ``false`` otherwise. */
   sendMessage: (content: string, files: File[] | undefined, options: SendMessageOptions) => Promise<boolean>
   setSessionModelSettings: (model: string | null, thinkingLevel: string | null) => void

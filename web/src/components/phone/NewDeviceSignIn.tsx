@@ -42,7 +42,7 @@ export function isNewDeviceStep(status: PhoneCloudStatus | undefined): boolean {
 const NO_AUTO_CODE = new Set<PhoneNotice>(['unreachable', 'rate_limited', 'failed', 'account_unavailable', 'too_many_pending', 'device_limit'])
 
 /** The last time a sign-in ended: shown above the new code, not in place of it. */
-export function notAddedCopy(notice: PhoneNotice, retryAfter?: number | null): NoticeCopy | null {
+function notAddedCopy(notice: PhoneNotice, retryAfter?: number | null): NoticeCopy | null {
   switch (notice) {
     // The shared sentences (`remote-copy`): the new code is already showing.
     case 'wrong_number': return { body: WRONG_NUMBER, tone: 'warning' }

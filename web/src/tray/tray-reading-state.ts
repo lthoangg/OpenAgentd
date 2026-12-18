@@ -16,7 +16,7 @@ import { defineMachine } from '@/utils/machine'
  * inside the reading). ``n`` is the newest request; an answer to an older
  * one is dropped.
  */
-export interface TrayOutcome {
+interface TrayOutcome {
   result: TrayUsageResult | null
   error: string | null
 }

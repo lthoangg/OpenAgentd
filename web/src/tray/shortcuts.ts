@@ -6,7 +6,7 @@
 import { getPlatform } from '@/hooks/use-platform'
 
 /** "⌘" on macOS, "Ctrl+" elsewhere. */
-export function modifierLabel(os: string = getPlatform().os): string {
+function modifierLabel(os: string = getPlatform().os): string {
   return os === 'macos' ? '⌘' : 'Ctrl+'
 }
 

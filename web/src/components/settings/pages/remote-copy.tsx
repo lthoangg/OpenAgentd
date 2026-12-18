@@ -113,7 +113,7 @@ export const NOTICES: Record<CloudNotice, NoticeCopy> = {
 }
 
 /** `45` → `45 seconds`, `60` → `1 minute`, `600` → `10 minutes`. */
-export function waitText(seconds: number): string {
+function waitText(seconds: number): string {
   if (seconds <= 1) return 'a moment'
   if (seconds < 60) return `${Math.round(seconds)} seconds`
   if (seconds < 120) return '1 minute'

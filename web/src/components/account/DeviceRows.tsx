@@ -49,7 +49,7 @@ export interface ListedDevice {
 }
 
 /** The devices that approve new ones (departed devices are never listed). */
-export function approvers<T extends Pick<ListedDevice, 'signer'>>(devices: T[]): T[] {
+function approvers<T extends Pick<ListedDevice, 'signer'>>(devices: T[]): T[] {
   return devices.filter((device) => device.signer)
 }
 
@@ -119,7 +119,7 @@ function useUploadRememberedNames(devices: ListedDevice[] | undefined, names: Co
 }
 
 /** The account's devices on their way: two rows of a row's size (a name, its line), not a "Loading…" row. */
-export function DeviceRowsSkeleton() {
+function DeviceRowsSkeleton() {
   return (
     <div role="status" aria-label="Loading devices" className="oa-fade-in-late divide-y divide-(--color-border-subtle)">
       {[['w-1/3', 'w-1/2'], ['w-2/5', 'w-1/3']].map(([name, line]) => (

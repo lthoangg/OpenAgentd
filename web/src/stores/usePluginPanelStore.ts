@@ -18,7 +18,7 @@ export interface PluginPanelTabRequest {
   key: number
 }
 
-export interface PluginUiEventMessage {
+interface PluginUiEventMessage {
   plugin: string
   panel: string
   event: string

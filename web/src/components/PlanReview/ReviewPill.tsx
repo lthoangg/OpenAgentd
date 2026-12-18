@@ -11,7 +11,7 @@ import { useComposerKeyboardSwipe } from '@/hooks/use-composer-keyboard-swipe'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 
-export const REVIEW_PILL_CLASS =
+const REVIEW_PILL_CLASS =
   'relative block w-full rounded-surface border border-(--color-border) bg-(--color-surface) p-2 transition-[border-color] duration-(--motion-base) focus-within:border-(--color-border-strong)'
 
 /** Deck buttons on a phone: the run deck's 36px step and 13px labels, a 44px touch area. */

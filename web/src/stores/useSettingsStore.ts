@@ -18,7 +18,7 @@ import { useUIStore, _registerCloseSettings } from './useUIStore'
  * Every page Settings can show, each a row of the sidebar (`sections.ts`).
  * `-new` / `-edit` are the drill-down editors of a list.
  */
-export const SETTINGS_SECTION_IDS = [
+const SETTINGS_SECTION_IDS = [
   // General: Appearance, Chat, and the desktop app's own page.
   'appearance',
   'keyboard',
@@ -50,7 +50,7 @@ export const SETTINGS_SECTION_IDS = [
 export type SettingsSection = (typeof SETTINGS_SECTION_IDS)[number]
 
 /** Whether `value` names a section (a saved or linked id may be stale). */
-export function isSettingsSection(value: unknown): value is SettingsSection {
+function isSettingsSection(value: unknown): value is SettingsSection {
   return (SETTINGS_SECTION_IDS as readonly unknown[]).includes(value)
 }
 

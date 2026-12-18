@@ -47,7 +47,7 @@ function refTitle(ref: FileRef): string {
  * inline-block, so a long path wrapping inside one became a centred box on
  * lines of its own instead of flowing with the text around it.
  */
-export function FileRefButton({ fileRef, opener, className, children }: {
+function FileRefButton({ fileRef, opener, className, children }: {
   fileRef: FileRef
   opener: FileRefOpener
   className?: string

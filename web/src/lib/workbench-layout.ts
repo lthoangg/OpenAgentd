@@ -30,7 +30,7 @@ export const SIDEBAR_DEFAULT_WIDTH = 268
 export const SIDEBAR_MIN_WIDTH = 220
 export const SIDEBAR_MAX_WIDTH = 360
 /** Viewports at least this wide open with the sidebar expanded on first run. */
-export const SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT = STAGE_ALL_PANELS_FROM
+const SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT = STAGE_ALL_PANELS_FROM
 /**
  * A touch tablet opens with it from here instead: an iPad in landscape is
  * 1180-1194px wide, and iPadOS apps keep their sidebar showing there.
@@ -53,7 +53,7 @@ export const DOCK_MAX_WINDOW_SHARE = 0.6
 export const RESIZE_KEY_STEP = 16
 export const RESIZE_KEY_STEP_LARGE = 64
 
-export type DockMode = 'side' | 'overlay'
+type DockMode = 'side' | 'overlay'
 
 export interface DockLayout {
   mode: DockMode

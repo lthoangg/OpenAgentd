@@ -25,7 +25,7 @@ declare global {
 const APP_ID_PARAM = 'oa-app-id'
 const WINDOW_ID_PARAM = 'oa-window-id'
 
-export function desktopAppId(): string | undefined {
+function desktopAppId(): string | undefined {
   if (typeof window === 'undefined') return undefined
   if (typeof window.__OAD_APP_ID__ === 'string' && window.__OAD_APP_ID__) {
     return window.__OAD_APP_ID__

@@ -23,7 +23,7 @@ import { WorkspaceGroupToggles, useWorkspaceGroupSheetItems } from './WorkspaceG
 import { copyText } from '@/lib/copy-text'
 
 /** The relocate entry's label: a gone folder is found again, a present one swapped. */
-export function relocateLabel(repository: CodingWorkspaceTreeRepository): string {
+function relocateLabel(repository: CodingWorkspaceTreeRepository): string {
   return repository.missing ? 'Locate folder…' : 'Change folder…'
 }
 

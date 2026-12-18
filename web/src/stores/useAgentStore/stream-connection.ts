@@ -14,7 +14,7 @@
  */
 
 /** Why an input from a link is not applied. */
-export type StaleLinkReason =
+type StaleLinkReason =
   /** A newer link for the same session aborted this one. */
   | 'superseded'
   /** The store moved to another session (or reloaded this one as new). */
@@ -22,7 +22,7 @@ export type StaleLinkReason =
   /** The page is going away; errors are expected and not shown. */
   | 'unloading'
 
-export type Ignored = { kind: 'ignore'; reason: StaleLinkReason }
+type Ignored = { kind: 'ignore'; reason: StaleLinkReason }
 
 /** Where a link's frames go: queued behind a history read, or applied. */
 export type AttachPhase =

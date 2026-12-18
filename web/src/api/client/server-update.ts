@@ -8,10 +8,10 @@
 import { apiBaseUrl } from '../base-url'
 import { parseDetailOrThrow } from './_shared'
 
-export type ServerUpdateBlocker = 'desktop_sidecar' | 'foreground' | 'unsupported_platform'
+type ServerUpdateBlocker = 'desktop_sidecar' | 'foreground' | 'unsupported_platform'
 
 /** The last update a server started, as the helper recorded it. */
-export interface ServerUpdateRun {
+interface ServerUpdateRun {
   state: 'running' | 'finished'
   ok?: boolean
   from?: string

@@ -55,7 +55,7 @@ export interface ScriptRunSummary {
   stopped?: boolean
 }
 
-export interface ToolCall {
+interface ToolCall {
   id: string
   type: string
   function: {
@@ -316,7 +316,7 @@ export interface SessionPlan {
  * ``in_review``: submitted, waiting for the user's decision. ``revision`` is
  * the revision the state concerns (``null`` while drafting).
  */
-export interface SessionPlanReview {
+interface SessionPlanReview {
   state: 'drafting' | 'in_review' | 'approved' | 'changes_requested'
   revision: number | null
 }
@@ -341,7 +341,7 @@ export interface SessionPlanRevisionsResponse {
   revisions: SessionPlanRevision[]
 }
 
-export type SessionGoalStatus = 'active' | 'paused' | 'achieved' | 'cleared'
+type SessionGoalStatus = 'active' | 'paused' | 'achieved' | 'cleared'
 
 /** Why a goal is paused (`session_goals.pause_reason`). */
 export type GoalPauseReason =

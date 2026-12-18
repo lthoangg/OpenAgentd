@@ -568,7 +568,7 @@ export function tableToMarkdown(table: HTMLTableElement): string {
   return lines.join('\n')
 }
 
-export const MarkdownTable = memo(function MarkdownTable(
+const MarkdownTable = memo(function MarkdownTable(
   props: React.HTMLAttributes<HTMLTableElement>,
 ) {
   const tableRef = useRef<HTMLTableElement>(null)

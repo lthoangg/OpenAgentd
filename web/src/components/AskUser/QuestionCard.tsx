@@ -401,7 +401,7 @@ export function QuestionCard({
  * assistive tech). Multi-choice rows show the checkbox instead of a keycap;
  * the digit keys still pick them.
  */
-export function OptionRow({
+function OptionRow({
   multiple,
   checked,
   onToggle,

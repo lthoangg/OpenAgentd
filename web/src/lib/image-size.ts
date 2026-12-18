@@ -14,11 +14,11 @@ export interface ImageSize {
 const MAX_ENTRIES = 500
 const sizes = new Map<string, ImageSize>()
 
-export function knownImageSize(src: string): ImageSize | undefined {
+function knownImageSize(src: string): ImageSize | undefined {
   return sizes.get(src)
 }
 
-export function rememberImageSize(src: string, width: number, height: number): void {
+function rememberImageSize(src: string, width: number, height: number): void {
   if (!(width > 0 && height > 0)) return
   sizes.delete(src)
   sizes.set(src, { width, height })

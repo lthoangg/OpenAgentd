@@ -10,7 +10,7 @@ import type { FrameKeymap } from '@/lib/keyboard/frames'
 export const PREVIEW_NS = 'openagentd-preview'
 export const PREVIEW_VERSION = 1
 
-export interface ElementRect {
+interface ElementRect {
   x: number
   y: number
   width: number
@@ -99,7 +99,7 @@ function parseSource(value: unknown): ElementSource | null {
   return { file: strOrNull(value.file), line, component: strOrNull(value.component) }
 }
 
-export function parseElement(value: unknown): ElementDescriptor | null {
+function parseElement(value: unknown): ElementDescriptor | null {
   if (!isRecord(value) || typeof value.selector !== 'string' || typeof value.tag !== 'string') return null
   const rect = isRecord(value.rect) ? value.rect : {}
   const styles: Record<string, string> = {}
@@ -141,7 +141,7 @@ export function parsePageMessage(event: Pick<MessageEvent, 'origin' | 'source' |
  * Parse what a page's script sent, however it arrived: posted by a framed
  * page, or collected from a site's page by the desktop shell.
  */
-export function parsePageData(data: unknown): PageMessage | null {
+function parsePageData(data: unknown): PageMessage | null {
   if (!isRecord(data) || data.ns !== PREVIEW_NS || data.v !== PREVIEW_VERSION) return null
   switch (data.type) {
     case 'ready': {

@@ -29,11 +29,11 @@ const MONO_CHAR = 7.2
 const META_CHAR = 6.6
 const ROW_GAP = 6
 
-export interface PlacedSession { session: DashboardSession; x: number; y: number; width: number }
-export interface PlacedPill { key: string; x: number; y: number; width: number }
-export interface PlacedCluster { path: string; name: string; branches: number; x: number; y: number; width: number; height: number }
+interface PlacedSession { session: DashboardSession; x: number; y: number; width: number }
+interface PlacedPill { key: string; x: number; y: number; width: number }
+interface PlacedCluster { path: string; name: string; branches: number; x: number; y: number; width: number; height: number }
 export interface Edge { from: string; to: string; state: DashboardSession['state']; d: string }
-export interface TreeLine { key: string; d: string }
+interface TreeLine { key: string; d: string }
 
 export interface DiagramLayout {
   width: number
@@ -72,7 +72,7 @@ export function pillTags(node: DashboardNode): Array<{ text: string; warn: boole
 }
 
 /** About how wide a branch pill's content is: borders, padding and its ⋯ (with its gap) included. */
-export function pillContentWidth(node: DashboardNode): number {
+function pillContentWidth(node: DashboardNode): number {
   const icon = !node.chat && node.branch ? 12 + ROW_GAP : 0
   const label = Math.max(54, nodeLabel(node).length * MONO_CHAR)
   const tags = pillTags(node).reduce((sum, tag) => sum + tag.text.length * META_CHAR + 12 + ROW_GAP, 0)
@@ -86,7 +86,7 @@ export function clusterHeightOf(branches: number): number {
 }
 
 /** A repository cluster's width: its longest branch row (or its title), within 240–420px. */
-export function clusterWidthOf(repo: DashboardRepository): number {
+function clusterWidthOf(repo: DashboardRepository): number {
   const title = repo.name.length * 7 + 16 + (repo.nodes.length > 1 ? 80 : 0)
   const rows = Math.max(0, ...repo.nodes.map((n) => pillContentWidth(n) + PILL_INSET * 2))
   return Math.round(Math.min(CLUSTER_MAX_W, Math.max(CLUSTER_MIN_W, title, rows)))

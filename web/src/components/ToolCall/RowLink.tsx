@@ -19,7 +19,7 @@ import { openTeamSession } from './TeamRow'
 import { teamStatusView } from './teamStatus'
 import { useTeamRoster } from './useTeamRoster'
 
-export function RowLinkChip({ onOpen, title, className, children }: {
+function RowLinkChip({ onOpen, title, className, children }: {
   /** Absent: the chip only informs (a subagent whose session is not known yet). */
   onOpen?: () => void
   title?: string
@@ -44,7 +44,7 @@ export function RowLinkChip({ onOpen, title, className, children }: {
   )
 }
 
-export function RowLinkButton({ label, onOpen }: { label: string; onOpen: () => void }) {
+function RowLinkButton({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
     <button type="button" data-row-link-button="" aria-label={label} onClick={onOpen} className="sr-only">
       {label}

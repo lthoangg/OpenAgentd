@@ -85,11 +85,11 @@ export function isFileLinkActivation(event: MouseEvent, os: OS): boolean {
   return isPrimaryModifierOS(os) ? event.metaKey : event.ctrlKey
 }
 
-export interface LinkCell {
+interface LinkCell {
   getChars: () => string
   getWidth: () => number
 }
-export interface LinkBufferLine {
+interface LinkBufferLine {
   isWrapped: boolean
   getCell: (x: number) => LinkCell | undefined
 }

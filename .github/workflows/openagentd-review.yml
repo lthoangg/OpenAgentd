@@ -2,8 +2,9 @@ name: openagentd-review
 
 # Reviews each pull request with OpenAgentd and posts the review as
 # openagentd[bot], one comment-only review per pushed commit. The model and
-# its credentials come from secrets; the review reads the diff from the API
-# and runs no code from the pull request.
+# its credentials come from secrets. The review reads the diff from the API
+# and the base branch's files, which the action fetches itself; it can only
+# read them, and it runs no code from the pull request.
 #
 # pull_request_target runs this file from main, with secrets, for pull
 # requests from forks too. That is safe only while this job never checks out
@@ -34,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: openagentd/review-action@3effb9127dd5128c63d205e842c6e1432ae320b2 # v1.5.0
+      - uses: openagentd/review-action@177151ff44370ebb269595f0170dcef13d70ad31 # v1.6.0
         with:
           model: ${{ secrets.REVIEW_MODEL }}
           credentials: ${{ secrets.REVIEW_CREDENTIALS }}

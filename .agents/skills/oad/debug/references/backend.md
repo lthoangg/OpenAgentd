@@ -49,7 +49,7 @@ appv3/crates/agent/data/sse_events.json   SSE event contract shared with web
 ## Verification
 
 ```bash
-cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api http_api::   # focused
+make test-backend CRATE=appv3-api FILTER=http_api::                              # focused
 make verify-backend                                                              # fmt, clippy -D warnings, all tests
 ```
 

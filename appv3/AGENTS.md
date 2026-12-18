@@ -10,13 +10,15 @@ govern: `core/src/machine.rs`, `kernel/src/lib.rs`, `api/src/modules.rs`,
 ```bash
 make verify-backend            # from the root: fmt --check, clippy -D warnings, all tests
 cargo fmt --all           # from appv3/, while iterating
-cargo nextest run -p appv3-api   # one crate, from appv3/
+make test-backend CRATE=appv3-api [FILTER=name]   # one crate, from the root
 ```
 
 Tests run under `cargo nextest` (once: `cargo install cargo-nextest --locked`),
 each in its own process; some set process-wide state, so a whole crate's
 integration binary can fail under plain `cargo test`.
 `-p appv3-terminal` alone skips `vt-mirror` unless given `--features vt-mirror`.
+Builds and test runs go through `scripts/machine_lock.py` (the `make` targets
+do), so one session's build never deletes or relinks what another's is using.
 
 ## Never
 
@@ -31,6 +33,9 @@ integration binary can fail under plain `cargo test`.
 - Spawn a process except as `Command::new(..).args(..)` with
   `proctree::hide_window`, or kill a process tree except through `proctree`.
 - Use a panic as error handling: return errors.
+- Run cargo builds or tests on `appv3/` outside the machine lock, or clean
+  `appv3/target` with `cargo clean` or `cargo-sweep`: use `make test-backend`
+  and `make clean-stale`, which wait for running verify steps.
 - Point a test at real user data: tests that spawn `server serve` use
   throw-away `HOME`/XDG roots. A test must not need another test to have run.
 - Add a crate without its layer in `scripts/layers.toml`,

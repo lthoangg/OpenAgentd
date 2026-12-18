@@ -1,7 +1,7 @@
 # Makefile for openagentd
 
 .PHONY: all run dev build-backend kill-dev-ports help \
-	verify verify-quick verify-changed verify-backend verify-scripts verify-signing verify-web verify-docs \
+	verify verify-quick verify-changed verify-backend test-backend verify-scripts verify-signing verify-web verify-docs \
 	verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile \
 	guardrails static-scans fmt-backend fmt-shell-core fmt-cloud web-static \
 	health health-json build-web icons clean clean-stale
@@ -49,6 +49,10 @@ verify-backend: fmt-backend ## Check and test the backend's Rust crates (appv3/)
 	$(LOCK) cargo clippy --manifest-path appv3/Cargo.toml $(BACKEND_PACKAGES) --all-targets --locked -- -D warnings
 	@cargo nextest --version >/dev/null 2>&1 || { echo "error: cargo-nextest not found; install it with 'cargo install cargo-nextest --locked' or 'brew install cargo-nextest'"; exit 1; }
 	$(LOCK) cargo nextest run --manifest-path appv3/Cargo.toml $(BACKEND_PACKAGES) --locked --test-threads $(JOBS)
+
+test-backend: ## One backend crate's tests under the machine lock: CRATE=appv3-agent [FILTER=team::]
+	@test -n "$(CRATE)" || { echo "error: set CRATE, e.g. make test-backend CRATE=appv3-agent FILTER=team::"; exit 1; }
+	$(LOCK) cargo nextest run --manifest-path appv3/Cargo.toml -p $(CRATE) --locked --test-threads $(JOBS) $(FILTER)
 
 kill-dev-ports: ## Stop processes listening on this checkout's dev ports (PORT, WEB_PORT)
 	@command -v lsof >/dev/null 2>&1 || { echo "error: 'lsof' not found"; exit 1; }

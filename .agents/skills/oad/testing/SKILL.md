@@ -20,7 +20,7 @@ implementation, fix the root cause, then run the surface's full suite.
 
 | Surface | Focused | Full gate |
 |---|---|---|
-| Backend `appv3/` | `cargo nextest run --manifest-path appv3/Cargo.toml -p <crate> [name_filter]` | `make verify-backend` (fmt check, clippy `-D warnings`, all tests under `cargo nextest`) |
+| Backend `appv3/` | `make test-backend CRATE=<crate> [FILTER=<name_filter>]` | `make verify-backend` (fmt check, clippy `-D warnings`, all tests under `cargo nextest`) |
 | Web `web/` | `cd web && bun test --parallel src/__tests__/<path>.test.tsx` | `make verify-web` (oxlint, `tsc -b` incl. tests, full suite) |
 | Shared native crate | `cd native/shell-core && cargo test <filter>` | `make verify-shell-core` |
 | Desktop shell | see `references/native.md` | `make verify-desktop` |
@@ -31,7 +31,7 @@ Crates are named `appv3-<dir>` (`appv3-api`, `appv3-agent`, `appv3-tools`, …);
 integration files run with `--test <file_stem>`, except in `appv3-agent`,
 `appv3-api`, `appv3-cli` and `appv3-mcp`, whose files build as one binary per crate
 (`tests/main.rs` lists them; add a new file there): run
-`cargo nextest run -p <crate> <file_stem>::`. Use nextest for these four: plain
+`make test-backend CRATE=<crate> FILTER=<file_stem>::`. Use nextest for these four: plain
 `cargo test` runs their tests as threads of one process, and tests that set
 process-wide state (home folder, settings) then collide. `make verify` runs the portable
 set (backend, scripts, web, docs, version); `make verify-native` runs the four native targets.

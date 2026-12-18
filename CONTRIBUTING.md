@@ -110,7 +110,7 @@ make run                                 # start server on :8000
 make dev                                 # server + web UI (Vite :5173)
 make dev PORT=8001 WEB_PORT=5174         # another checkout at the same time (own .openagentd/dev/)
 make verify-backend                           # fmt check, clippy -D warnings, tests (needs cargo-nextest)
-cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api   # one crate
+make test-backend CRATE=appv3-api                              # one crate
 ```
 
 ### Frontend (web)
@@ -168,7 +168,7 @@ Add focused regression coverage for changed behavior where practical.
 
 ```bash
 make verify-backend                                              # full check
-cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api   # one crate
+make test-backend CRATE=appv3-api                              # one crate
 ```
 
 ### Frontend

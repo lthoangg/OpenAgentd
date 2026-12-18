@@ -6,11 +6,22 @@
 /* Motion and palette tokens, shared with the tray popup. */
 @import "./styles/tokens.css";
 
-/* A theme's gradient wash (lib/custom-theme.ts), on only when the user turns it on: static, so nothing moves. */
+/* A theme's gradient wash (lib/custom-theme.ts), on only when the user turns it on:
+ * static and viewport-anchored so Sidebar, Chat, Dock, headers, and Settings share one
+ * seamless wash across the window without panel seams or opaque strips cutting through it. */
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage-panel],
-html[data-theme-wash] [data-sidebar-panel] {
+html[data-theme-wash] [data-sidebar-panel],
+html[data-theme-wash] [data-review-dock],
+html[data-theme-wash] [data-dock-strip],
+html[data-theme-wash] [data-list-header],
+html[data-theme-wash] [data-chat-shell] header.mobile-safe-header,
+html[data-theme-wash] [data-phone-dashboard],
+html[data-theme-wash] [data-settings-nav],
+html[data-theme-wash] [data-settings-modal] main,
+html[data-theme-wash] [data-settings-page] {
   background-image: var(--theme-wash);
+  background-attachment: fixed;
 }
 
 /* ─────────────────────────────────────────────────────────────

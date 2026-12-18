@@ -45,6 +45,19 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await page.getByRole("option", { name: "Moss · You" }).click()
   })
 
+  if (!phone) await step("Tab closes the search without taking focus out of Settings", async () => {
+    const picker = page.getByRole("button", { name: "Dark theme" })
+    const search = page.getByRole("combobox", { name: "Search dark themes" })
+    await picker.focus()
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await page.keyboard.press("Enter")
+      await expect(search).toBeFocused()
+      await page.keyboard.press(key)
+      await expect(picker).toHaveAttribute("aria-expanded", "false")
+      await expect(picker).toBeFocused()
+    }
+  })
+
   await step("in dark mode the dark theme's colours show; in light mode the light theme's", async () => {
     await mode("Dark").click()
     await expect.poll(bgPage).toBe("#0d1522")

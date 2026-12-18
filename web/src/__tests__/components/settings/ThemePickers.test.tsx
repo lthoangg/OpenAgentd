@@ -5,8 +5,9 @@
 import '@testing-library/jest-dom'
 
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AppOverlay } from '@/components/ui/app-overlay'
 import * as realThemesQuery from '@/queries/useThemesQuery'
 
 const tokens = { '--color-bg': '#101010' }
@@ -53,6 +54,69 @@ describe('ThemePickers', () => {
     expect(screen.queryByRole('option', { name: /Amber/ })).toBeNull()
     await user.type(screen.getByRole('combobox', { name: 'Search light themes' }), 'zzz')
     expect(screen.getByText('No theme matches')).toBeInTheDocument()
+  })
+
+  it('focuses search on keyboard activation and returns focus on Escape', async () => {
+    const user = userEvent.setup()
+    render(<ThemePickers />)
+    const trigger = screen.getByRole('button', { name: 'Dark theme' })
+    trigger.focus()
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus())
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('closes on Tab and Shift+Tab without sending focus behind Settings', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <button>Behind Settings</button>
+        <AppOverlay open label="Settings" onClose={() => {}}>
+          <ThemePickers />
+        </AppOverlay>
+      </>,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Settings' })
+    const trigger = screen.getByRole('button', { name: 'Dark theme' })
+    for (const shift of [false, true]) {
+      trigger.focus()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus())
+      await user.tab({ shift })
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    }
+  })
+
+  it('keeps the active option in view as the keyboard moves it', async () => {
+    const user = userEvent.setup()
+    render(<ThemePickers />)
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }))
+    const search = screen.getByRole('combobox')
+    const nord = screen.getByRole('option', { name: /Nord/ })
+    const scroll = mock()
+    nord.scrollIntoView = scroll
+    search.focus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(search).toHaveAttribute('aria-activedescendant', nord.id)
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+
+  it('does not pick a theme while Enter is committing IME text', async () => {
+    const user = userEvent.setup()
+    render(<ThemePickers />)
+    const trigger = screen.getByRole('button', { name: 'Dark theme' })
+    await user.click(trigger)
+    const search = screen.getByRole('combobox')
+    await user.type(search, 'Nord')
+
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    expect(readCustomTheme().dark).toBeNull()
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('picks a theme with a click, and Paper again for the app colours', async () => {

@@ -36,6 +36,7 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { shellResumed } from '@/lib/shell-resume'
 import { isDirectUserBlock } from '@/stores/useAgentStore/helpers'
 import { topBlockingLayer } from '@/lib/keyboard/layers'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { composerDrafts } from '@/lib/composer-drafts'
 import { returnToComposer } from './heldMessages'
 import { nextPaint } from '@/lib/next-paint'
@@ -384,6 +385,8 @@ export function useSessionBootstrap({
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key.length !== 1 || e.key.trim().length === 0) return
       if (isEditableTarget(e.target)) return
+      // A key Vim mode owns scrolls or reloads instead of starting a draft.
+      if (!e.shiftKey && e.key.length === 1 && 'jkr'.includes(e.key) && useDisplayPrefsStore.getState().vimMode) return
       // A dialog, overlay or lightbox is open: the letter is not for the chat.
       if (topBlockingLayer()) return
       e.preventDefault()

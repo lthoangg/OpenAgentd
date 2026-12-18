@@ -16,6 +16,7 @@ import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type Mouse
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { SectionCard, SectionCardHeader } from '@/components/ui/section-card'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Kbd } from '@/components/ui/kbd'
 import { SearchBar } from '@/components/ui/search-bar'
 import { TEXT } from '@/components/ui/panel-tokens'
@@ -26,6 +27,8 @@ import { appCommandId, isReservedKey, parseShortcutKey, shortcutKey } from '@/li
 import { shortcutHelp } from '@/lib/keyboard/help'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
 import { focusQuietly } from '@/lib/focus/quiet'
+import { hasFinePointer } from '@/lib/pointer'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useKeybindingsQuery, useSaveKeybindings } from '@/queries/useKeybindingsQuery'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
 import { useToastStore } from '@/stores/useToastStore'
@@ -47,6 +50,30 @@ interface Row {
 interface Group {
   title: string
   rows: Row[]
+}
+
+/**
+ * Vim mode: this device only and only with a fine pointer, so a phone never
+ * shows it. Its keys are not app shortcuts; they are listed in the shortcuts
+ * sheet while the mode is on.
+ */
+function VimModeSetting() {
+  const vimMode = useDisplayPrefsStore((s) => s.vimMode)
+  const setVimMode = useDisplayPrefsStore((s) => s.setVimMode)
+  return (
+    <SectionCard>
+      <SectionCardHeader>Reading</SectionCardHeader>
+      <ul className="divide-y divide-(--color-border-subtle)">
+        <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
+          <div className="min-w-0 flex-1">
+            <p className={TEXT.label}>Vim mode</p>
+            <p className={TEXT.hint}>j and k scroll the area in front three lines; r reloads the preview page. Stored on this device.</p>
+          </div>
+          <Switch aria-label="Vim mode" checked={vimMode} onCheckedChange={setVimMode} />
+        </li>
+      </ul>
+    </SectionCard>
+  )
 }
 
 function label(key: string | null, os: ReturnType<typeof getPlatform>['os']): string {
@@ -150,7 +177,7 @@ export function KeyboardSettingsPage() {
   if (!supported) {
     return (
       <SettingsPage title="Keyboard shortcuts" description="This server is older than custom shortcuts. Update OpenAgentd on it to change them.">
-        {null}
+        {hasFinePointer() ? <VimModeSetting /> : null}
       </SettingsPage>
     )
   }
@@ -163,6 +190,7 @@ export function KeyboardSettingsPage() {
       error={data ? null : error}
     >
       <div className="flex flex-col gap-4">
+        {hasFinePointer() && <VimModeSetting />}
         <SearchBar label="Search shortcuts" placeholder="Search shortcuts" value={query} onSearch={setQuery} onChange={(e) => setQuery(e.target.value)} />
         <p role="status" className={status ? TEXT.hint : 'sr-only'}>{status}</p>
         {shown.map((group) => (

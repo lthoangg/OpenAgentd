@@ -29,6 +29,10 @@
  * under the composer (``NewSession/KeyHintsLine``); it stops at
  * ``KEY_HINT_VIEWS``, and ``endKeyHints`` ends it early.
  *
+ * ``vimMode``: bare j/k/r read instead of typing (``lib/keyboard/vim-mode``).
+ * It is on a device with a fine pointer only; a phone never shows the switch,
+ * so a touch install keeps it off.
+ *
  * Only known keys are read: a terminal text size older builds stored is
  * dropped, and the terminal follows Text size.
  */
@@ -94,6 +98,8 @@ interface DisplayPrefsState {
   setPreviewOpen: (where: PreviewOpen) => void
   diffLayout: DiffLayout
   setDiffLayout: (layout: DiffLayout) => void
+  vimMode: boolean
+  setVimMode: (enabled: boolean) => void
   keyHintViews: number
   /** A new-session screen showed the line of keys. */
   countKeyHintView: () => void
@@ -139,6 +145,8 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
       setPreviewOpen: (where) => set({ previewOpen: where }),
       diffLayout: DEFAULT_DIFF_LAYOUT,
       setDiffLayout: (layout) => set({ diffLayout: layout }),
+      vimMode: false,
+      setVimMode: (enabled) => set({ vimMode: enabled }),
       keyHintViews: 0,
       countKeyHintView: () => set({ keyHintViews: Math.min(get().keyHintViews + 1, KEY_HINT_VIEWS) }),
       endKeyHints: () => set({ keyHintViews: KEY_HINT_VIEWS }),
@@ -146,12 +154,12 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
     {
       name: DISPLAY_PREFS_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews }),
+      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews, vimMode }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews, vimMode }),
       // Stored without a schema: an unknown value from another build reads
       // as the default rather than as a transcript that renders nothing.
       // Only known keys are kept, which drops v3.18.0's `newSessionComposer`.
       merge: (persisted, current) => {
-        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; keyHintViews?: unknown } | undefined
+        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; keyHintViews?: unknown; vimMode?: unknown } | undefined
         const style = stored?.transcriptStyle
         const size = stored?.textSize
         // Nothing stored: a new install, or one that never changed a display
@@ -169,6 +177,9 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
           previewOpen: isPreviewOpen(stored?.previewOpen) ? stored.previewOpen : DEFAULT_PREVIEW_OPEN,
           diffLayout: isDiffLayout(stored?.diffLayout) ? stored.diffLayout : DEFAULT_DIFF_LAYOUT,
           keyHintViews: typeof stored?.keyHintViews === 'number' && stored.keyHintViews >= 0 ? Math.min(Math.floor(stored.keyHintViews), KEY_HINT_VIEWS) : 0,
+          // Off unless this device stored it on: an install that never had the
+          // mode keeps typing exactly as before.
+          vimMode: stored?.vimMode === true,
         }
       },
     },

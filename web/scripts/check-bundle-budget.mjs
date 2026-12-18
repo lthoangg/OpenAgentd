@@ -206,7 +206,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // startup, so they stay eager. With the theme wash it measures 2017772 bytes
 // (index chunk 1015672, 682207 gzip on CI) on Bun 1.4.0; the limits leave a
 // few bytes of slack for Bun 1.4.4, which measures 2 bytes more.
-export const LIMITS = { eagerBytes: 2_017_777, eagerGzipBytes: 682_215, largestChunkBytes: 1_015_674 }
+// Vim mode (bare j/k reading and r preview reload) keeps its bindings, the
+// scroll target and the preview messages in a chunk loaded the first time a
+// device turns it on. What stays on the startup path is the per-device flag,
+// the type-to-focus skip and the loader that fetches that chunk: 0.1 kB gzip
+// over, so the gzip limit rose by 0.2 kB.
+export const LIMITS = { eagerBytes: 2_017_700, eagerGzipBytes: 682_400, largestChunkBytes: 1_015_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

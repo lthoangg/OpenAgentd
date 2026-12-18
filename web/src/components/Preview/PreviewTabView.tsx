@@ -1,4 +1,4 @@
-// size-ceiling: 984 — split the toolbar from the frame and its messages
+// size-ceiling: 1000 — split the toolbar from the frame and its messages
 /**
  * PreviewTabView — the review dock's built-in web preview.
  *
@@ -49,6 +49,9 @@ import type { DesignFeedback } from '@/lib/design-feedback'
 import { useShortcut } from '@/lib/keyboard/hooks'
 import { formatChord } from '@/lib/keyboard/chord'
 import { frameKeymap, useFrameKeys } from '@/lib/keyboard/frames'
+import { VIM_MODE_CHORDS } from '@/lib/keyboard/vim-keys'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { useVimPreviewTarget } from './use-vim-preview-target'
 import { NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD } from '@/lib/app-shortcuts'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
@@ -135,6 +138,11 @@ const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 /** Chords the page forwards besides the app's own: Comment and ⌃Tab between tabs. */
 const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD]
 
+/** The page's forwarder list: the app's chords, plus Vim mode's while it is on. */
+function pageKeymap(os: Parameters<typeof frameKeymap>[0], vimMode: boolean) {
+  return frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...VIM_MODE_CHORDS] : PAGE_EXTRA_CHORDS)
+}
+
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
 const PHONE_TOOL_CLASS = 'size-11! rounded-full! [&_svg]:size-5!'
 
@@ -201,6 +209,11 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const docRef = useRef<string | null>(null)
   const osRef = useRef(os)
   osRef.current = os
+  const vimMode = useDisplayPrefsStore((s) => s.vimMode)
+  const vimModeRef = useRef(vimMode)
+  vimModeRef.current = vimMode
+  // The tab's Refresh, for Vim mode's r when the page is not answering.
+  const reloadRef = useRef<() => void>(() => {})
   const stageRef = useRef<HTMLDivElement>(null)
   const frameBoxRef = useRef<HTMLDivElement>(null)
   const nextCommentRef = useRef(1)
@@ -344,7 +357,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           const win = frameRef.current?.contentWindow
           win?.postMessage(commandMessage({ type: 'set-mode', mode: modeRef.current }), origin)
           win?.postMessage(commandMessage({ type: 'pins', pins: commentsRef.current.map((c) => ({ n: c.n, selector: c.element.selector })) }), origin)
-          win?.postMessage(commandMessage({ type: 'keymap', keymap: frameKeymap(osRef.current, PAGE_EXTRA_CHORDS) }), origin)
+          win?.postMessage(commandMessage({ type: 'keymap', keymap: pageKeymap(osRef.current, vimModeRef.current) }), origin)
           break
         }
         case 'location':
@@ -506,6 +519,17 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   useShortcut({ key: 'Escape' }, () => { setMode('browse') }, { enabled: active && mode === 'inspect' && !draft, within: () => rootRef.current })
   // Keys the page forwards (per the keymap sent on `ready`) replay here.
   useFrameKeys(frameRef, { origin: info?.origin ?? null, enabled: Boolean(info) })
+  // Vim mode's j/k/r reach the page under the same editable guard.
+  useVimPreviewTarget({
+    active: active && available,
+    frame: frameRef,
+    scrollByLines: (lines) => { if (pageAnswers(framePage.current)) post({ type: 'scroll', lines }) },
+    reload: () => { if (pageAnswers(framePage.current)) post({ type: 'reload' }); else void reloadRef.current() },
+  })
+
+  useEffect(() => {
+    if (pageAnswers(framePage.current)) post({ type: 'keymap', keymap: pageKeymap(osRef.current, vimMode) })
+  }, [vimMode, post])
 
   useEffect(() => {
     post({ type: 'set-mode', mode })
@@ -635,6 +659,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       setError(err instanceof Error ? err.message : String(err))
     }
   }
+  reloadRef.current = reload
 
   const addComment = (text: string) => {
     if (!draft || !text) return

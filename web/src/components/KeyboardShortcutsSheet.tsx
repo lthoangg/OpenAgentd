@@ -19,6 +19,7 @@ import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { shortcutHelp, type ShortcutHelpGroup } from '@/lib/keyboard/help'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
 
 /** The groups with what matches ``query``: an area's name keeps the whole area. */
@@ -45,7 +46,8 @@ export function KeyboardShortcutsSheet() {
   const isPhone = useIsPhone()
   const [query, setQuery] = useState('')
   const fieldRef = useRef<HTMLInputElement>(null)
-  const groups = filterGroups(shortcutHelp(os, { desktopApp: isTauri }), isPhone ? '' : query)
+  const vimMode = useDisplayPrefsStore((s) => s.vimMode)
+  const groups = filterGroups(shortcutHelp(os, { desktopApp: isTauri, vimMode }), isPhone ? '' : query)
   // The overlay switchers, spelled for this platform (Ctrl+K off a Mac).
   const shortcut = useShortcutLabel()
   const switchers = (['commandPalette', 'quickOpen', 'settings'] as const).map(shortcut)

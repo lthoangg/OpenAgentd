@@ -71,6 +71,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@tanstack/markdown@1.2.2": "patches/markdown-task-labels.patch",
+  },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
 

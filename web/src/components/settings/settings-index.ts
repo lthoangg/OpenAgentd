@@ -75,8 +75,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'workspaces', label: 'Groups', keywords: ['workspace group', 'notes for agents', 'repos', 'color', 'cross workspace', 'send message', 'agents talk'] },
   { section: 'permissions', label: 'Preset', keywords: ['developer', 'ask first', 'restricted', 'shell off', 'ask before commands'] },
   { section: 'permissions', label: 'Add rule', keywords: ['allow', 'ask', 'deny', 'approval', 'command rule', 'mcp rule'] },
-  { section: 'web_search', label: 'Search order', keywords: ['exa', 'firecrawl', 'web search', 'search source', 'fallback', 'reorder', 'drag', 'duckduckgo', 'model search', 'chatgpt search', 'codex search', 'claude search', 'gemini search', 'openrouter search'] },
-  { section: 'web_search', label: 'Search API keys', keywords: ['exa key', 'firecrawl key', 'api key', 'quota', 'rate limit'] },
+  { section: 'web_search', label: 'Search order', keywords: ['exa', 'firecrawl', 'treg', 'web search', 'search source', 'fallback', 'reorder', 'drag', 'duckduckgo', 'model search', 'chatgpt search', 'codex search', 'claude search', 'gemini search', 'openrouter search'] },
+  { section: 'web_search', label: 'Search API keys', keywords: ['exa key', 'firecrawl key', 'treg key', 'api key', 'quota', 'rate limit'] },
   { section: 'web_search', label: 'Search with your models', keywords: ['built-in search', 'openai search', 'anthropic search', 'xai search', 'vertex search'] },
   // Models
   { section: 'models', label: 'API keys', keywords: ['key', 'anthropic', 'openai', 'gemini', 'openrouter', 'save key', 'test key', 'credentials', 'provider'], anchor: 'Model providers' },

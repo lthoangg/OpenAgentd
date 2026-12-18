@@ -72,7 +72,7 @@ export function useTest() {
 function describe(s: WebSearchSource): string {
   if (s.kind === 'free') return "DuckDuckGo, then Exa's free tier · shared limits, can be slowed or blocked"
   if (s.kind === 'key') {
-    const what = s.id === 'exa' ? 'search built for AI agents' : 'web search with page descriptions'
+    const what = s.id === 'exa' ? 'search built for AI agents' : s.id === 'treg' ? 'one key routed across search providers' : 'web search with page descriptions'
     return `Key ${s.key?.hint ?? ''} · ${what}`
   }
   const billing = s.id === 'codex' ? "uses your ChatGPT plan's limits" : `billed by ${s.provider_label ?? 'the provider'}`

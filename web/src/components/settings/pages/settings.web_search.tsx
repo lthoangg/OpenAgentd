@@ -1,7 +1,7 @@
 /**
  * Settings → Web search: the sources the agent's `web_search` tool tries,
- * top to bottom — the free search, Exa or Firecrawl with the user's key, and
- * the built-in search of models the user connected (ChatGPT, Claude, …).
+ * top to bottom — the free search, Exa, Firecrawl or treg with the user's
+ * key, and the built-in search of models the user connected (ChatGPT, Claude, …).
  * When one fails the next answers and the agent is told. Drag rows to
  * reorder; each change saves at once. Keys go in and never come back out
  * (only their last four characters); saving one adds its service.
@@ -25,6 +25,7 @@ import { SourceList, TestOutcome, useTest } from './web-search/SourceList'
 const SERVICES: Record<WebSearchService, { label: string; env: string; site: string; url: string; placeholder: string }> = {
   exa: { label: 'Exa', env: 'EXA_API_KEY', site: 'dashboard.exa.ai', url: 'https://dashboard.exa.ai/api-keys', placeholder: 'Paste your Exa API key' },
   firecrawl: { label: 'Firecrawl', env: 'FIRECRAWL_API_KEY', site: 'firecrawl.dev', url: 'https://www.firecrawl.dev/app/api-keys', placeholder: 'fc-…' },
+  treg: { label: 'treg', env: 'TREG_API_KEY', site: 'treg.to', url: 'https://treg.to/app', placeholder: 'Paste your treg API key' },
 }
 
 function KeyRow({ service, settings }: { service: WebSearchService; settings: WebSearchSettings }) {
@@ -166,7 +167,7 @@ export function WebSearchSettingsPage() {
             {onlyFree && (
               <PanelRow
                 label="Only the free search is set up"
-                description="Add an Exa or Firecrawl key below, or connect a model with built-in search, for a more reliable source and a fallback."
+                description="Add an Exa, Firecrawl or treg key below, or connect a model with built-in search, for a more reliable source and a fallback."
               />
             )}
           </PanelSection>
@@ -174,6 +175,7 @@ export function WebSearchSettingsPage() {
           <PanelSection title="Search API keys" flush>
             <KeyRow service="exa" settings={data} />
             <KeyRow service="firecrawl" settings={data} />
+            <KeyRow service="treg" settings={data} />
           </PanelSection>
 
           {(unconnected.length > 0 || data.no_search_providers.length > 0) && (

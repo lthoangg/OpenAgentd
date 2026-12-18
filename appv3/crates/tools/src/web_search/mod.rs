@@ -3,7 +3,7 @@
 //! tried top to bottom:
 //!
 //! - `free`: DuckDuckGo, then Exa's free endpoint ([`crate::web::free_search`]).
-//! - `exa` / `firecrawl`: the user's own key ([`keyed`]).
+//! - `exa` / `firecrawl` / `treg`: the user's own key ([`keyed`]).
 //! - a model provider id (`codex`, `anthropic`, a plugin, …): that
 //!   provider's built-in search through the user's own login ([`model`]).
 //!
@@ -117,13 +117,14 @@ pub fn source_label(id: &str) -> String {
         "free" => "Free search".into(),
         "exa" => "Exa".into(),
         "firecrawl" => "Firecrawl".into(),
+        "treg" => "treg".into(),
         other => model::label(other),
     }
 }
 
 /// Whether `id` names a source this build knows.
 pub fn is_known_source(id: &str) -> bool {
-    matches!(id, "free" | "exa" | "firecrawl") || model::can_search(id)
+    matches!(id, "free" | "exa" | "firecrawl" | "treg") || model::can_search(id)
 }
 
 /// Run one source, without fallback. `key` replaces the stored key and
@@ -140,6 +141,7 @@ pub async fn run_source(id: &str, model_id: Option<&str>, key: Option<&str>, q: 
         }
         "exa" => keyed::exa(&keyed::Service::EXA.base(), &keyed::Service::EXA.key(key)?, q).await.map(Value::Array),
         "firecrawl" => keyed::firecrawl(&keyed::Service::FIRECRAWL.base(), &keyed::Service::FIRECRAWL.key(key)?, q).await.map(Value::Array),
+        "treg" => keyed::treg(&keyed::Service::TREG.base(), &keyed::Service::TREG.key(key)?, q).await.map(Value::Array),
         other if model::can_search(other) => model::search(other, model_id, q).await,
         other => Err(SourceError::other(format!("'{other}' is not a web search source here"))),
     }

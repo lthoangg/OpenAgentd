@@ -283,7 +283,7 @@ pub struct RuntimeSettings {
 /// `web_search` in `settings.yaml` (Settings → Web search): the sources the
 /// `web` tool's search tries, top to bottom, moving on when one fails.
 ///
-/// Source ids are `free`, `exa`, `firecrawl`, or a model provider id
+/// Source ids are `free`, `exa`, `firecrawl`, `treg`, or a model provider id
 /// (`codex`, `anthropic`, a plugin's id, …) whose built-in search runs on
 /// the model in `models`. Ids stay strings so a hand-edited or newer value
 /// never fails the whole file; the tool skips ids it does not know.

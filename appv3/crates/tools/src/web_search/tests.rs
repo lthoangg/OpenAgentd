@@ -1,4 +1,4 @@
-use super::keyed::{exa, firecrawl, parse_exa, parse_firecrawl};
+use super::keyed::{exa, firecrawl, parse_exa, parse_firecrawl, parse_treg, treg};
 use super::*;
 use async_trait::async_trait;
 use serde_json::json;
@@ -130,6 +130,60 @@ async fn a_rejected_key_is_a_reason_without_the_key() {
     let (base, _) = stub(402, json!({})).await;
     let e = firecrawl(&base, "fc", &Query::new("q", 5)).await.unwrap_err();
     assert_eq!(e.0, "Firecrawl account is out of credits (HTTP 402)");
+    let (base, _) = stub(401, json!({"detail": "invalid token"})).await;
+    let e = treg(&base, "treg-secret-4", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!((e.0.as_str(), e.1), ("treg rejected the API key (HTTP 401)", FailKind::Auth));
+}
+
+/// treg's routed answer keeps the serving provider's own row fields (read
+/// from its public per-provider examples: Exa's `url`, Serper's `link` and
+/// `snippet`, Linkup's `name` and `content`), and a row without a URL is
+/// dropped like every other source's.
+#[test]
+fn treg_rows_keep_the_serving_providers_fields() {
+    let v = json!({"output": {"results": [
+        {"title": "Exa one", "url": "https://one.example"},
+        {"title": "Serper two", "link": "https://two.example", "snippet": "from serper"},
+        {"name": "Linkup three", "url": "https://three.example", "content": "from linkup"},
+        {"title": "No url", "snippet": "dropped"},
+    ], "count": 3}});
+    assert_eq!(
+        parse_treg(&v),
+        vec![
+            json!({"title": "Exa one", "href": "https://one.example", "body": ""}),
+            json!({"title": "Serper two", "href": "https://two.example", "body": "from serper"}),
+            json!({"title": "Linkup three", "href": "https://three.example", "body": "from linkup"}),
+        ]
+    );
+}
+
+/// A provider that answers with passages puts them in a list.
+#[test]
+fn treg_passage_lists_become_the_body() {
+    let v = json!({"output": {"results": [
+        {"title": "Parallel", "url": "https://p.example", "excerpts": ["first", "second"]},
+        {"title": "Exa", "url": "https://e.example", "highlights": ["one"]},
+    ]}});
+    assert_eq!(parse_treg(&v)[0]["body"], "first\nsecond");
+    assert_eq!(parse_treg(&v)[1]["body"], "one");
+}
+
+/// A miss is an empty answer, not an error.
+#[test]
+fn treg_an_empty_routed_answer_has_no_rows() {
+    assert!(parse_treg(&json!({"output": {"results": [], "count": 0}})).is_empty());
+}
+
+#[tokio::test]
+async fn treg_asks_its_routed_search_with_the_token_in_a_header() {
+    let (base, seen) = stub(200, json!({"output": {"results": [{"title": "One", "url": "https://one.example", "snippet": "first"}], "count": 1}})).await;
+    let r = treg(&base, "treg-secret-1", &Query::new("rust async", 5)).await.unwrap();
+    assert_eq!(r, vec![json!({"title": "One", "href": "https://one.example", "body": "first"})]);
+    let req = seen.lock().unwrap()[0].clone();
+    assert!(req.starts_with("POST /call/treg.web.search "), "{req}");
+    assert!(req.to_ascii_lowercase().contains("x-treg-token: treg-secret-1"), "{req}");
+    assert!(req.contains(r#""q":"rust async""#), "{req}");
+    assert!(req.contains(r#""limit":5"#), "{req}");
 }
 
 // ── router ──────────────────────────────────────────────────────────────
@@ -256,9 +310,10 @@ async fn only_free_behaves_as_before_the_ordered_list() {
 fn sources_have_the_names_the_user_knows() {
     assert_eq!(source_label("free"), "Free search");
     assert_eq!(source_label("exa"), "Exa");
+    assert_eq!(source_label("treg"), "treg");
     assert_eq!(source_label("codex"), "ChatGPT search");
     assert_eq!(source_label("anthropic"), "Claude search");
-    assert!(is_known_source("codex") && is_known_source("openrouter"));
+    assert!(is_known_source("codex") && is_known_source("openrouter") && is_known_source("treg"));
     assert!(!is_known_source("deepseek") && !is_known_source("copilot") && !is_known_source("bing"));
 }
 

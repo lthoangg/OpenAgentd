@@ -197,7 +197,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // `tauriDownload` saying whether the file was saved (the recovery code's
 // Download reports it) added 20 bytes raw to the index chunk (2.0177 MB,
 // 1.0156 MB); the shared download helper is startup code, so the limits rose.
-export const LIMITS = { eagerBytes: 2_017_720, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_620 }
+// The treg search source (its settings row, key field, cost note and the
+// settings index entries that name it) added 13 bytes to startup and to the
+// index chunk; the row is drawn in Settings and the settings index is read at
+// startup, so they stay eager. The limits leave a few bytes of slack for the
+// Bun versions that measure 2017733 (1.4.5) and 2017735 (1.4.4).
+export const LIMITS = { eagerBytes: 2_017_738, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_635 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

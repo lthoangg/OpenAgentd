@@ -1,22 +1,22 @@
 name: openagentd-review
 
-# Reviews each pull request with OpenAgentd and posts the review as
-# openagentd[bot], one comment-only review per pushed commit. The model and
-# its credentials come from secrets. The review reads the diff from the API
+# Reviews a pull request with OpenAgentd when a maintainer adds the
+# openagentd-review label, and posts the review as openagentd[bot]. The model
+# and its credentials come from secrets. The review reads the diff from the API
 # and the base branch's files, which the action fetches itself; it can only
 # read them, and it runs no code from the pull request.
 #
 # pull_request_target runs this file from main, with secrets, for pull
 # requests from forks too. That is safe only while this job never checks out
-# or runs the pull request's code: never add a checkout step here. A fork's
-# pull request is reviewed when its author is a member, collaborator or
-# earlier contributor, or when a maintainer adds the openagentd-review label.
-# Runs that Dependabot triggers are skipped. Keep this file's name: the
+# or runs the pull request's code: never add a checkout step here. Only people
+# with triage or write access can add labels. Keep this file's name: the
 # review's cloud role trusts only this workflow.
 
 on:
   pull_request_target:
-    types: [opened, synchronize, ready_for_review, labeled]
+    # Reviews run only when a maintainer adds the openagentd-review label;
+    # remove it and add it again to review new pushes.
+    types: [labeled]
 
 permissions:
   contents: read
@@ -31,15 +31,16 @@ concurrency:
 
 jobs:
   review:
-    if: ${{ !github.event.pull_request.draft && github.actor != 'dependabot[bot]' }}
+    if: ${{ github.event.label.name == 'openagentd-review' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: openagentd/review-action@177151ff44370ebb269595f0170dcef13d70ad31 # v1.6.0
+      - uses: openagentd/review-action@4640a58c8388e15f8267226c97d1ddb81e0ce325 # v1.7.1
         with:
           model: ${{ secrets.REVIEW_MODEL }}
           credentials: ${{ secrets.REVIEW_CREDENTIALS }}
-          # Re-adding the label reviews an unchanged diff again and edits
-          # the bot's last review.
-          force: ${{ github.event.action == 'labeled' && github.event.label.name == 'openagentd-review' }}
+          # Asked for, so reviewed at once, even an unchanged diff (which
+          # edits the bot's last review).
+          force: true
+          settle-seconds: 0
           show-model: false

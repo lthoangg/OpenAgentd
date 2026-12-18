@@ -128,9 +128,9 @@ export function shortcutHelp(os: OS, { desktopApp = false, vimMode = false }: Sh
     // The mode's keys are bare letters, so they are spelled as they are typed.
     ...(vimMode
       ? [{
-          title: 'Vim mode',
+          title: 'Vim keybindings',
           entries: [
-            { label: 'Scroll down and up three lines', keys: ['j', 'k'] },
+            { label: 'Scroll the area in front three lines', keys: ['j', 'k'] },
             { label: 'Reload the preview page', keys: ['r'] },
           ],
         }]

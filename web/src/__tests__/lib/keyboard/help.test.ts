@@ -151,14 +151,14 @@ describe('shortcutHelp', () => {
 describe('shortcutHelp — Vim mode', () => {
   it('lists the mode as its own group only while it is on, with the keys as typed', () => {
     const off = shortcutHelp('macos').map((group) => group.title)
-    expect(off).not.toContain('Vim mode')
+    expect(off).not.toContain('Vim keybindings')
     const on = shortcutHelp('macos', { vimMode: true })
-    expect(on.map((group) => group.title)).toContain('Vim mode')
+    expect(on.map((group) => group.title)).toContain('Vim keybindings')
     // It sits after Moving around, before Terminal.
-    expect(on.map((group) => group.title).indexOf('Vim mode')).toBe(on.map((group) => group.title).indexOf('Moving around') + 1)
-    const entries = on.find((group) => group.title === 'Vim mode')?.entries ?? []
+    expect(on.map((group) => group.title).indexOf('Vim keybindings')).toBe(on.map((group) => group.title).indexOf('Moving around') + 1)
+    const entries = on.find((group) => group.title === 'Vim keybindings')?.entries ?? []
     expect(entries).toEqual([
-      { label: 'Scroll down and up three lines', keys: ['j', 'k'] },
+      { label: 'Scroll the area in front three lines', keys: ['j', 'k'] },
       { label: 'Reload the preview page', keys: ['r'] },
     ])
   })

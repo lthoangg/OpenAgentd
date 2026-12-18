@@ -10,7 +10,7 @@ const SHOTS = process.env.STAGE_SHOTS
 
 export default async function vimMode({ page, expect, step, open, phone, sandbox, run }) {
   const settings = page.getByRole("dialog", { name: "Settings" })
-  const vimSwitch = page.getByRole("switch", { name: "Vim mode" })
+  const vimSwitch = page.getByRole("switch", { name: "Vim keybindings" })
   const transcript = page.getByLabel("Transcript", { exact: true })
   const shot = async (name) => {
     if (!SHOTS) return
@@ -71,10 +71,10 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
   await step("the shortcuts sheet lists the mode's keys while it is on", async () => {
     await page.keyboard.press("ControlOrMeta+/")
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" })
-    await expect(sheet.getByRole("heading", { name: "Vim mode", exact: true })).toBeVisible()
-    await expect(sheet.getByText("Scroll down and up three lines")).toBeVisible()
+    await expect(sheet.getByRole("heading", { name: "Vim keybindings", exact: true })).toBeVisible()
+    await expect(sheet.getByText("Scroll the area in front three lines")).toBeVisible()
     await expect(sheet.getByText("Reload the preview page")).toBeVisible()
-    await sheet.getByRole("heading", { name: "Vim mode", exact: true }).scrollIntoViewIfNeeded()
+    await sheet.getByRole("heading", { name: "Vim keybindings", exact: true }).scrollIntoViewIfNeeded()
     await shot("sheet")
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)

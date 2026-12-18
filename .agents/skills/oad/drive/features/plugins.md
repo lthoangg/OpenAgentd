@@ -22,8 +22,10 @@ canvas and a settings page. The journey uses the example plugin,
   not running · 1 failed to load." whose Open Plugins opens Settings →
   Plugins, where the folder shows Failed with its error. Once per tab session.
 - Marketplace (Settings → Plugins, under the folders): each plugin with "by
-  <author> · 1.2k installs", Add or a muted "Installed". Add closes Settings
-  and opens a new session whose composer holds `Install the "<name>" plugin
+  <author> · 1.2k installs", Add or a muted "Installed". Add opens the
+  install dialog (`plugin-install.md`); its "Set up with an agent instead",
+  and Add on a server without `api.plugin_install`, close Settings and open
+  a new session whose composer holds `Install the "<name>" plugin
   from the marketplace: agentd plugin add <source> --path <p> --rev <commit>
   --sha256 <hash>`, not sent. A wrong fingerprint is refused with "do not
   match --sha256; nothing was installed".

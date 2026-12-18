@@ -183,9 +183,10 @@ Use the `agentd plugin` command from `shell`:
    permissions or tools, ask before installing, even when they asked for the
    install: MCP servers run unsandboxed. A plugin with only skills can go
    ahead when they asked for it. Then run it again with `--yes`.
-   A command from the marketplace (Settings → Plugins → Add puts it in the
-   chat) is pinned: `--rev <commit>` installs exactly that commit, and
-   `--sha256 <hex>` refuses files with another fingerprint. Keep both exactly
+   A command from the marketplace (its install dialog's "Set up with an agent
+   instead" puts it in the chat) is pinned: `--rev <commit>` installs exactly
+   that commit, and `--sha256 <hex>` refuses files with another fingerprint.
+   Keep both exactly
    as given, on the `--yes` run too. When it refuses with "do not match", the
    files are not what the marketplace listed: tell the user, and never retry
    without the pins or with the value it got.

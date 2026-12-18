@@ -42,7 +42,10 @@ interface ExtensionRow {
   detail: string
   /** What failed, for Fix; set only on one that failed. */
   failure?: string
-  /** Off, either for this app or in the skill's own file. */
+  /**
+   * Off by this app's switch. A skill whose own file hides it from the model is
+   * not off here: the user can still run it by name.
+   */
   disabled?: boolean
   open: () => void
   /** On or off, where the user owns it (a connector in mcp.json). */

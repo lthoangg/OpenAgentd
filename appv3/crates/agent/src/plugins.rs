@@ -41,6 +41,36 @@ pub struct TurnStoppingCtx<'a> {
     pub continuation: usize,
 }
 
+/// Context passed to a plugin's `turn.completed(ctx)` hook once a turn has
+/// closed, whether it answered, failed or was stopped.
+pub struct TurnCompletedCtx<'a> {
+    pub session_id: Option<&'a str>,
+    pub run_id: &'a str,
+    pub workspace: Option<&'a str>,
+    pub agent_name: &'a str,
+    /// How the turn closed, as on `session_turn_completed`.
+    pub status: TurnCompletedStatus,
+    pub response_text: &'a str,
+}
+
+/// How a closed turn ended, as `turn.completed` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TurnCompletedStatus {
+    Completed,
+    Error,
+    Stopped,
+}
+
+impl TurnCompletedStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Completed => "completed",
+            Self::Error => "error",
+            Self::Stopped => "stopped",
+        }
+    }
+}
+
 /// Maximum consecutive times plugins may steer a turn to continue via `turn.stopping`.
 pub const MAX_STOPPING_CONTINUATIONS: usize = 3;
 
@@ -79,6 +109,9 @@ pub trait ToolPlugin: Send + Sync {
     fn has_turn_stopping(&self) -> bool {
         false
     }
+    fn has_turn_completed(&self) -> bool {
+        false
+    }
     /// `applies_to(agent_name, role)`.
     fn applies_to(&self, _agent_name: &str) -> bool {
         true
@@ -99,6 +132,11 @@ pub trait ToolPlugin: Send + Sync {
     async fn turn_stopping(&self, _ctx: &TurnStoppingCtx<'_>) -> Result<Option<String>, String> {
         Ok(None)
     }
+    /// `turn.completed(ctx)`: an observer of a closed turn. Errors are
+    /// logged; they cannot change the turn's outcome.
+    async fn turn_completed(&self, _ctx: &TurnCompletedCtx<'_>) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 pub type ToolPluginRef = Arc<dyn ToolPlugin>;
@@ -117,6 +155,7 @@ pub struct JsToolPlugin {
     after: bool,
     turn_context: bool,
     turn_stopping: bool,
+    turn_completed: bool,
     applies_to: bool,
     applies_cache: Mutex<HashMap<String, bool>>,
 }
@@ -125,6 +164,7 @@ const EVENT_BEFORE: &str = "tool.before";
 const EVENT_AFTER: &str = "tool.after";
 const EVENT_TURN_CONTEXT: &str = "turn.context";
 const EVENT_TURN_STOPPING: &str = "turn.stopping";
+const EVENT_TURN_COMPLETED: &str = "turn.completed";
 /// Longest a `tool.before` / `tool.after` hook may take. The plugin watchdog
 /// stops busy JavaScript; this bounds a hook awaiting something that never
 /// settles (an unbounded `fetch`), which would otherwise stall the tool call.
@@ -148,7 +188,7 @@ impl JsToolPlugin {
         }
         let Some(names) = default.and_then(|d| d.get("hooks")).and_then(Value::as_array) else { return Ok(None) };
         let has = |m: &str| names.iter().any(|n| n == m);
-        if !has(EVENT_BEFORE) && !has(EVENT_AFTER) && !has(EVENT_TURN_CONTEXT) && !has(EVENT_TURN_STOPPING) {
+        if !has(EVENT_BEFORE) && !has(EVENT_AFTER) && !has(EVENT_TURN_CONTEXT) && !has(EVENT_TURN_STOPPING) && !has(EVENT_TURN_COMPLETED) {
             return Ok(None);
         }
         Ok(Some(Self {
@@ -159,6 +199,7 @@ impl JsToolPlugin {
             after: has(EVENT_AFTER),
             turn_context: has(EVENT_TURN_CONTEXT),
             turn_stopping: has(EVENT_TURN_STOPPING),
+            turn_completed: has(EVENT_TURN_COMPLETED),
             applies_to: has("applies_to"),
             applies_cache: Mutex::default(),
         }))
@@ -194,6 +235,9 @@ impl ToolPlugin for JsToolPlugin {
     }
     fn has_turn_stopping(&self) -> bool {
         self.turn_stopping
+    }
+    fn has_turn_completed(&self) -> bool {
+        self.turn_completed
     }
     fn applies_to(&self, agent_name: &str) -> bool {
         if !self.applies_to {
@@ -285,6 +329,18 @@ impl ToolPlugin for JsToolPlugin {
         }
         Ok(None)
     }
+    async fn turn_completed(&self, ctx: &TurnCompletedCtx<'_>) -> Result<(), String> {
+        let arg = json!({
+            "sessionId": ctx.session_id,
+            "runId": ctx.run_id,
+            "workspace": ctx.workspace,
+            "agentName": ctx.agent_name,
+            "status": ctx.status.as_str(),
+            "responseText": ctx.response_text,
+        });
+        hook_call(EVENT_TURN_COMPLETED, self.js.call(&self.hooks, EVENT_TURN_COMPLETED, &[arg], Mode::Value)).await?;
+        Ok(())
+    }
 }
 
 /// Tool hooks a running plugin bundle adds: a kernel contribution of its module.
@@ -336,6 +392,19 @@ pub async fn check_turn_stopping(ctx: &TurnStoppingCtx<'_>) -> Option<String> {
         }
     }
     None
+}
+
+/// Tell every running plugin that observes `turn.completed` that a turn
+/// closed. Failures are logged and never change the turn's outcome.
+pub async fn notify_turn_completed(ctx: &TurnCompletedCtx<'_>) {
+    for p in bundle_tool_hooks() {
+        if !p.has_turn_completed() || !p.applies_to(ctx.agent_name) {
+            continue;
+        }
+        if let Err(e) = p.turn_completed(ctx).await {
+            tracing::warn!("plugin_turn_completed_failed plugin={} error={}", p.id(), e);
+        }
+    }
 }
 
 /// What runs an [`ExtraTool`].

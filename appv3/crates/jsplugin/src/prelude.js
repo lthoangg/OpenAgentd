@@ -477,7 +477,7 @@
 
   const TOOLS = new Map(); // name → definition, filled by describeBundle()
   let COMMANDS = {}; // the default export's `commands`, set by describeBundle()
-  const HOOK_NAMES = ["tool.before", "tool.after", "applies_to", "turn.context", "turn.stopping"];
+  const HOOK_NAMES = ["tool.before", "tool.after", "applies_to", "turn.context", "turn.stopping", "turn.completed"];
   const BUNDLE_KEYS = ["tools", "hooks", "provider", "commands", "dispose", "onUnload"];
 
   // The `default` entry of the describe output: a v2 module's default export.

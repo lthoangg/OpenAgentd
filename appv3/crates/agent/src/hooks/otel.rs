@@ -477,6 +477,7 @@ mod tests {
     fn run_opts(hook: &Arc<OtelHook>, metadata: serde_json::Map<String, Value>) -> RunOptions<'static> {
         RunOptions {
             session_id: Some("s-1".into()),
+            run_id: None,
             mode: Default::default(),
             metadata,
             hooks: vec![hook.clone() as HookRef],

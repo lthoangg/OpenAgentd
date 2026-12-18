@@ -117,6 +117,15 @@ declare module "openagentd" {
     continue: boolean;
     message?: string;
   }
+  export interface TurnCompletedInput {
+    sessionId: string | null;
+    runId: string;
+    workspace: string | null;
+    agentName: string;
+    /** `completed`, `error` or `stopped`, as on `session_turn_completed`. */
+    status: "completed" | "error" | "stopped";
+    responseText: string;
+  }
   /** Returned by `plugin()`. Throwing in `tool.before` aborts the call (the error becomes the tool result). */
   export interface ToolHooks {
     /** Mutate `output.args`, or return a typed `ToolBeforeDecision` (`allow`, `deny`, `ask`, `modify`). */
@@ -127,6 +136,8 @@ declare module "openagentd" {
     "turn.context"?: (ctx: TurnContextInput) => string | null | undefined | Promise<string | null | undefined>;
     /** Inspect the end of a turn and optionally steer another step (capped at 3 continuations, API 2). */
     "turn.stopping"?: (ctx: TurnStoppingInput) => TurnStoppingDecision | void | Promise<TurnStoppingDecision | void>;
+    /** Observe a turn after it closed; its return is ignored (API 2). */
+    "turn.completed"?: (ctx: TurnCompletedInput) => void | Promise<void>;
     /** Limit the hooks to some agents (`role` is currently always "agent"). */
     applies_to?: (agentName: string, role: string) => boolean;
   }

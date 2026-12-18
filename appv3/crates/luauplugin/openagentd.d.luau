@@ -83,7 +83,18 @@ export type ToolHooks = {
 	["tool.after"]: ((input: ToolInput, state: { output: string }) -> ())?,
 	["turn.context"]: ((ctx: JsonObject) -> string?)?,
 	["turn.stopping"]: ((ctx: JsonObject) -> { continue: boolean, message: string? }?)?,
+	["turn.completed"]: ((ctx: TurnCompletedContext) -> ())?,
 	applies_to: ((agentName: string, role: string) -> boolean)?,
+}
+
+export type TurnCompletedContext = {
+	sessionId: string?,
+	runId: string,
+	workspace: string?,
+	agentName: string,
+	-- "completed", "error" or "stopped", as on `session_turn_completed`.
+	status: string,
+	responseText: string,
 }
 
 export type OpenAgentd = {

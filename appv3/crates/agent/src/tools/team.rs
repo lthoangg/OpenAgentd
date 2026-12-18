@@ -317,8 +317,10 @@ fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool, notes: &[String]) ->
         text.push(' ');
         text.push_str(note);
     }
-    if call.reply {
+    if sent.reply {
         text.push_str(" Its answer arrives as a message and starts your next turn; do not poll.");
+    } else if call.reply {
+        text.push_str(" It waits for your report, so this message asks for none: end your turn with your answer or question, and its reply comes as a new message.");
     } else {
         text.push_str(" No report will come back (reply=false).");
     }

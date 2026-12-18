@@ -121,6 +121,30 @@ pub async fn waiting_senders(pool: &DbPool) -> Vec<String> {
     db::senders_with_waiting_delegations(pool).await.unwrap_or_default()
 }
 
+/// Whether `session` waits on a report from `on`, directly or through the
+/// sessions it waits on. A reply `on` asked of `session` then would close a
+/// circle in which every turn ends with its own work still out, so no
+/// report would ever go out.
+pub async fn waits_on(pool: &DbPool, session: &str, on: &str) -> bool {
+    let on = db::codec::api_uuid(on);
+    let mut seen = std::collections::HashSet::new();
+    let mut next = vec![db::codec::api_uuid(session)];
+    while let Some(at) = next.pop() {
+        // Bounded: a corrupt chain must not hang a send.
+        if seen.len() >= 256 || !seen.insert(at.clone()) {
+            continue;
+        }
+        for link in waiting_on(pool, &at).await {
+            let to = db::codec::api_uuid(&link.session_id);
+            if to == on {
+                return true;
+            }
+            next.push(to);
+        }
+    }
+    false
+}
+
 /// The links `sender` waits on, oldest first.
 pub async fn waiting_on(pool: &DbPool, sender: &str) -> Vec<Delegation> {
     db::delegations_from(pool, sender).await.unwrap_or_default().into_iter().filter(|d| state::DelegationState::of(d).waiting()).collect()

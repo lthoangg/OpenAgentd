@@ -231,6 +231,10 @@ pub struct Sent {
     pub other_checkout: bool,
     /// The sender's name for the session (`explorer#1`).
     pub handle: String,
+    /// Whether a report comes back. `false` despite a `reply` request when
+    /// the session already waits on the sender's own report
+    /// ([`delegation::waits_on`]): that report answers it instead.
+    pub reply: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -444,6 +448,10 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             (sid, false)
         }
     };
+    let reply = req.reply && !(existing && delegation::waits_on(pool, &sid, &req.source_session_id).await);
+    if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
+        sf.insert("reply".into(), json!(reply));
+    }
 
     let agent = match manager::get_or_start_agent_session(&ws, Some(&sid)).await {
         Ok(Some(a)) => a,
@@ -466,7 +474,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     }
     // The link is on before the message runs, so a turn that ends at once
     // still finds whom it answers.
-    let link = delegation::link(pool, &req.source_session_id, &sid, req.reply).await.map_err(err)?;
+    let link = delegation::link(pool, &req.source_session_id, &sid, reply).await.map_err(err)?;
     let hold = req.delivery == DeliveryMode::Queue;
     let delivered: Result<Delivery, String> = async {
         let _g = agent.user_message_lock.lock().await;
@@ -522,10 +530,10 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         ws,
         sid,
         delivery,
-        req.reply,
+        reply,
         hops
     );
-    Ok(Sent { target, session_id: sid, delivery, created_worktree, other_checkout, handle: link.handle })
+    Ok(Sent { target, session_id: sid, delivery, created_worktree, other_checkout, handle: link.handle, reply })
 }
 
 // ── list ─────────────────────────────────────────────────────────────────────

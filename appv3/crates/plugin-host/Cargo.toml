@@ -21,7 +21,6 @@ reqwest.workspace = true
 # (`host::native_roots`); the versions reqwest already uses.
 rustls = { version = "0.23", default-features = false }
 rustls-native-certs = "0.8"
-sha2.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 regex.workspace = true

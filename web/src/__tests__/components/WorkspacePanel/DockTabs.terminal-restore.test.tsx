@@ -2,10 +2,12 @@
  * Terminals across a reload, seen from the dock: restored shells keep their
  * saved order and the previously active one is shown (only when restore is
  * what fills the pane), and "Open terminal" right after a reload waits for
- * the restore instead of spawning an extra shell.
+ * the restore instead of spawning an extra shell. A shell's exit also tells
+ * the dock when to remove its tab rather than offer a reconnect.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import type { TerminalSocketCallbacks } from '@/api/terminal'
 
 import { useFakeTimers } from '../../fake-timers'
 
@@ -17,12 +19,13 @@ let sessionList: SessionInfo[] = []
 let listGate: Promise<void> | null = null
 let spawned = 0
 const connectOptions: Array<{ sessionId?: string; since?: number } | undefined> = []
+let callbacks: TerminalSocketCallbacks
 
 mock.module('@/api/terminal', () => ({
-  connectTerminal: fn(async (_t: unknown, _cb: unknown, _size: unknown, options?: { sessionId?: string; since?: number }) => {
+  connectTerminal: fn(async (_t: unknown, cb: TerminalSocketCallbacks, _size: unknown, options?: { sessionId?: string; since?: number }) => {
+    callbacks = cb
     connectOptions.push(options)
     return {
-      protocol: 2,
       sessionId: options?.sessionId ?? `new-${++spawned}`,
       sendInput: () => {},
       sendResize: () => {},
@@ -76,15 +79,79 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-function renderTabs(terminalOpenKey = 0) {
+function renderTabs(terminalOpenKey = 0, options?: Partial<Parameters<typeof useDockTabs>[0]>) {
   return renderHook(
-    ({ key }: { key: number }) => useDockTabs({ workspace: WS, noGit: false, terminalOpenKey: key, viewRequest: null }),
+    ({ key }: { key: number }) => useDockTabs({ workspace: WS, noGit: false, terminalOpenKey: key, viewRequest: null, ...options }),
     { initialProps: { key: terminalOpenKey } },
   )
 }
 
 const terminalTabs = (visible: ReadonlyArray<{ type: string; termId?: string }>) =>
   visible.filter((t) => t.type === 'terminal').map((t) => useTerminalStore.getState().sessions[t.termId!]?.backendId)
+
+describe('shell exit in the dock', () => {
+  it('removes the last terminal on exit and hides the canvas', async () => {
+    const onCloseDock = mock(() => {})
+    const { result } = renderTabs(1, { onCloseDock })
+    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    act(() => callbacks.onExit?.())
+    expect(result.current.visibleTabs).toEqual([])
+    expect(sessions()).toEqual([])
+    expect(onCloseDock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the canvas open on Changes when the shell exits beside it', async () => {
+    const onCloseDock = mock(() => {})
+    const { result } = renderTabs(1, { onCloseDock })
+    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    act(() => {
+      result.current.openGitTab()
+      result.current.activate(terminalTabId(sessions()[0].id))
+    })
+    expect(result.current.activeTab?.type).toBe('terminal')
+    act(() => callbacks.onExit?.())
+    expect(result.current.visibleTabs.map((t) => t.type)).toEqual(['review'])
+    expect(result.current.activeTab?.type).toBe('review')
+    expect(onCloseDock).not.toHaveBeenCalled()
+  })
+
+  it('hides the canvas when the last shell exits beside an unavailable Changes tab', async () => {
+    const onCloseDock = mock(() => {})
+    const { result, rerender } = renderHook(
+      ({ noGit }) => useDockTabs({ workspace: WS, noGit, terminalOpenKey: 1, viewRequest: null, onCloseDock }),
+      { initialProps: { noGit: false } },
+    )
+    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    act(() => result.current.openGitTab())
+    expect(result.current.visibleTabs.map((tab) => tab.type)).toContain('review')
+    rerender({ noGit: true })
+    expect(result.current.visibleTabs.map((tab) => tab.type)).toEqual(['terminal'])
+
+    act(() => callbacks.onExit?.())
+    expect(result.current.visibleTabs).toEqual([])
+    expect(onCloseDock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the tab when another window takes the shell', async () => {
+    const onCloseDock = mock(() => {})
+    const { result } = renderTabs(1, { onCloseDock })
+    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    act(() => callbacks.onClose?.(4409))
+    expect(sessions()[0].shellState).toEqual({ kind: 'exited', reason: 'elsewhere' })
+    expect(result.current.activeTab?.type).toBe('terminal')
+    expect(onCloseDock).not.toHaveBeenCalled()
+  })
+
+  it('leaves the ended shell in the phone canvas for reconnect', async () => {
+    const onCloseDock = mock(() => {})
+    const { result } = renderTabs(1, { onCloseDock, phone: true })
+    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    act(() => callbacks.onExit?.())
+    expect(sessions()[0].shellState).toEqual({ kind: 'exited', reason: 'exit' })
+    expect(result.current.activeTab?.type).toBe('terminal')
+    expect(onCloseDock).not.toHaveBeenCalled()
+  })
+})
 
 describe('restore in the dock', () => {
   it('shows restored shells in their saved order with the previously active one on show', async () => {

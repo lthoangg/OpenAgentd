@@ -293,8 +293,8 @@ describe('Coding workspace two-layer file preview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open logo.png preview in lightbox' }))
 
-    expect(document.body.querySelector("[role='dialog']")).toBeTruthy()
-    expect(screen.getByLabelText('Close lightbox')).toBeTruthy()
+    const dialog = await screen.findByRole('dialog', { name: 'Image lightbox' })
+    expect(within(dialog).getByRole('button', { name: 'Close lightbox' })).toBeTruthy()
   })
 
   it('renders videos inline in the file tab', async () => {

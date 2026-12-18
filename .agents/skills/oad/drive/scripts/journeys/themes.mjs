@@ -36,6 +36,9 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await page.getByRole("button", { name: "Dark theme" }).click()
     await expect(page.getByRole("option", { name: "Harbor night · harbor-themes" })).toBeVisible()
     await expect(page.getByRole("option", { name: "Moss · You" })).toBeVisible()
+    // Typing narrows the list to the themes that match.
+    await page.getByRole("combobox", { name: "Search dark themes" }).fill("harbor")
+    await expect(page.getByRole("option", { name: "Moss · You" })).toHaveCount(0)
     await page.getByRole("option", { name: "Harbor night · harbor-themes" }).click()
     await page.getByRole("button", { name: "Light theme" }).click()
     await expect(page.getByRole("option", { name: "Harbor night · harbor-themes" })).toHaveCount(0)
@@ -88,11 +91,11 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
   await step("Paper puts the app's own colours back", async () => {
     await openAppearance()
     await page.getByRole("button", { name: "Dark theme" }).click()
-    await page.getByRole("option", { name: "Paper (built in)" }).click()
+    await page.getByRole("option", { name: "Paper · built in" }).click()
     // The first list closes before the second opens.
     await expect(page.getByRole("option")).toHaveCount(0)
     await page.getByRole("button", { name: "Light theme" }).click()
-    await page.getByRole("option", { name: "Paper (built in)" }).click()
+    await page.getByRole("option", { name: "Paper · built in" }).click()
     await expect.poll(bgPage).not.toBe("#0d1522")
     await mode("System").click()
   })

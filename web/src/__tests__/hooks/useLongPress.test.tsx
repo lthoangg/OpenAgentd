@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
+import { fakeTimeouts } from '../helpers/fake-timers'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useLongPress } from '@/hooks/use-long-press'
 
@@ -19,40 +20,9 @@ function pressOpts(extra?: Record<string, unknown>) {
   return { pointerType: 'touch', clientX: 50, clientY: 50, ...extra }
 }
 
-function useFakeTimers() {
-  const realSetTimeout = globalThis.setTimeout
-  const realClearTimeout = globalThis.clearTimeout
-  let now = 0
-  let sequence = 0
-  const timers = new Map<number, { callback: () => void; due: number }>()
-
-  globalThis.setTimeout = ((callback: TimerHandler, delay?: number) => {
-    const id = ++sequence
-    timers.set(id, { callback: callback as () => void, due: now + (delay ?? 0) })
-    return id as unknown as ReturnType<typeof setTimeout>
-  }) as unknown as typeof setTimeout
-  globalThis.clearTimeout = ((id: number) => { timers.delete(id) }) as typeof clearTimeout
-
-  return {
-    tick(ms: number) {
-      now += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.due <= now) {
-          timers.delete(id)
-          timer.callback()
-        }
-      }
-    },
-    restore() {
-      globalThis.setTimeout = realSetTimeout
-      globalThis.clearTimeout = realClearTimeout
-    },
-  }
-}
-
 describe('useLongPress (shared core)', () => {
   it('reports pressing=true on pointer down and pressing=false on long-press fire', () => {
-    const fakeTimers = useFakeTimers()
+    const fakeTimers = fakeTimeouts({ clock: false })
     try {
       const pressStates: boolean[] = []
       const onLongPress = mock(() => {})
@@ -81,7 +51,7 @@ describe('useLongPress (shared core)', () => {
   })
 
   it('works with no onPressChange callback supplied (optional)', () => {
-    const fakeTimers = useFakeTimers()
+    const fakeTimers = fakeTimeouts({ clock: false })
     try {
       const onLongPress = mock(() => {})
       render(<Surface enabled onLongPress={onLongPress} />)
@@ -94,7 +64,7 @@ describe('useLongPress (shared core)', () => {
   })
 
   it('swallows the click a held release raises on the sheet it opened, but not a new tap there', () => {
-    const fakeTimers = useFakeTimers()
+    const fakeTimers = fakeTimeouts({ clock: false })
     try {
       const onRow = mock(() => {})
       render(

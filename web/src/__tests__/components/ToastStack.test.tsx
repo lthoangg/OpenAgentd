@@ -1,45 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeTimeouts } from '../helpers/fake-timers'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
-
-// Deterministic fake timers — see App.bootstrap.test.tsx for the same
-// pattern. Bun's test runner has no built-in jest-style fake timer API.
-function useFakeTimers() {
-  const realSetTimeout = globalThis.setTimeout
-  const realClearTimeout = globalThis.clearTimeout
-  const realDateNow = Date.now
-  let now = 0
-  let sequence = 0
-  const timers = new Map<number, { callback: () => void; due: number }>()
-
-  globalThis.setTimeout = ((callback: TimerHandler, delay?: number) => {
-    const id = ++sequence
-    timers.set(id, { callback: callback as () => void, due: now + (delay ?? 0) })
-    return id as unknown as ReturnType<typeof setTimeout>
-  }) as unknown as typeof setTimeout
-  globalThis.clearTimeout = ((id: number) => { timers.delete(id) }) as typeof clearTimeout
-  Date.now = () => now
-
-  return {
-    tick(ms: number) {
-      now += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.due <= now) {
-          timers.delete(id)
-          timer.callback()
-        }
-      }
-    },
-    restore() {
-      globalThis.setTimeout = realSetTimeout
-      globalThis.clearTimeout = realClearTimeout
-      Date.now = realDateNow
-    },
-  }
-}
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] })
@@ -52,7 +17,7 @@ afterEach(() => {
 
 describe('ToastStack auto-dismiss', () => {
   it('dismisses a toast after its duration elapses with no interaction', () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       useToastStore.setState({
         toasts: [{ id: 't-1', tone: 'info', title: 'Saved', durationMs: 4500 }],
@@ -68,7 +33,7 @@ describe('ToastStack auto-dismiss', () => {
   })
 
   it('pauses the countdown while the pointer is over the toast', () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       useToastStore.setState({
         toasts: [{ id: 't-1', tone: 'info', title: 'Saved', durationMs: 4500 }],
@@ -90,7 +55,7 @@ describe('ToastStack auto-dismiss', () => {
   })
 
   it('preserves only the remaining time after a pause, not a full reset', () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       useToastStore.setState({
         toasts: [{ id: 't-1', tone: 'info', title: 'Saved', durationMs: 4500 }],
@@ -112,7 +77,7 @@ describe('ToastStack auto-dismiss', () => {
   })
 
   it('pauses the countdown while the toast has keyboard focus', () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       useToastStore.setState({
         toasts: [{ id: 't-1', tone: 'info', title: 'Saved', durationMs: 4500 }],
@@ -135,7 +100,7 @@ describe('ToastStack auto-dismiss', () => {
 
 describe('ToastStack status-message semantics (WCAG 4.1.3)', () => {
   it('keeps an error toast up until the user closes it', () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       useToastStore.getState().push({ tone: 'error', title: "Couldn't save" })
       render(<ToastStack />)

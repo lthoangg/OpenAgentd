@@ -13,6 +13,7 @@
  * `getToolDisplay` / `getDiffStats`.
  */
 import { describe, it, expect, afterEach, beforeEach, spyOn } from "bun:test"
+import { fakeIntervals } from "../../helpers/fake-timers"
 import { act, render, cleanup } from "@testing-library/react"
 import { ToolCall } from "@/components/ToolCall"
 import * as diffUtilsModule from "@/components/ToolCall/diffUtils"
@@ -27,46 +28,10 @@ beforeEach(() => {
   })
 })
 
-// Deterministic fake timers — same pattern as ToolCall.perf.test.tsx.
-function useFakeTimers() {
-  const realSetInterval = globalThis.setInterval
-  const realClearInterval = globalThis.clearInterval
-  const realDateNow = Date.now
-  let now = 0
-  let sequence = 0
-  const timers = new Map<number, { callback: () => void; interval: number; due: number }>()
-
-  globalThis.setInterval = ((callback: TimerHandler, delay?: number) => {
-    const id = ++sequence
-    timers.set(id, { callback: callback as () => void, interval: delay ?? 0, due: now + (delay ?? 0) })
-    return id as unknown as ReturnType<typeof setInterval>
-  }) as unknown as typeof setInterval
-  globalThis.clearInterval = ((id: number) => { timers.delete(id) }) as typeof clearInterval
-  Date.now = () => now
-
-  return {
-    tick(ms: number) {
-      now += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.due <= now) {
-          timer.due += timer.interval
-          timer.callback()
-          if (!timers.has(id)) continue
-        }
-      }
-    },
-    restore() {
-      globalThis.setInterval = realSetInterval
-      globalThis.clearInterval = realClearInterval
-      Date.now = realDateNow
-    },
-  }
-}
-
 describe("DiffView — perf: memoized diff derivation", () => {
   it("does not recompute parsePatchText on elapsed-timer ticks while a patch tool runs", () => {
     const spy = spyOn(diffUtilsModule, "parsePatchText")
-    const timers = useFakeTimers()
+    const timers = fakeIntervals()
     try {
       const patchText = [
         "*** Begin Patch",

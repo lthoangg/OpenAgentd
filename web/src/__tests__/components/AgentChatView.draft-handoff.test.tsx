@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeTimeouts } from '../helpers/fake-timers'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { forwardRef } from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
@@ -43,38 +44,8 @@ mock.module('@/stores/useAgentStore', () => {
 
 const { useAgentStore } = await import('@/stores/useAgentStore')
 
-// Deterministic timers (Bun has no jest-style fake timer API); see ToastStack.test.tsx.
-function useFakeTimers() {
-  const realSetTimeout = globalThis.setTimeout
-  const realClearTimeout = globalThis.clearTimeout
-  let now = 0
-  let sequence = 0
-  const timers = new Map<number, { callback: () => void; due: number }>()
-  globalThis.setTimeout = ((callback: TimerHandler, delay?: number) => {
-    const id = ++sequence
-    timers.set(id, { callback: callback as () => void, due: now + (delay ?? 0) })
-    return id as unknown as ReturnType<typeof setTimeout>
-  }) as unknown as typeof setTimeout
-  globalThis.clearTimeout = ((id: number) => { timers.delete(id) }) as typeof clearTimeout
-  return {
-    tick(ms: number) {
-      now += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.due <= now) {
-          timers.delete(id)
-          timer.callback()
-        }
-      }
-    },
-    restore() {
-      globalThis.setTimeout = realSetTimeout
-      globalThis.clearTimeout = realClearTimeout
-    },
-  }
-}
-
 const snapshot: ComposerHandoff = { rect: { left: 280, top: 300, width: 640, height: 96 }, focused: true }
-let timers: ReturnType<typeof useFakeTimers> | null = null
+let timers: ReturnType<typeof fakeTimeouts> | null = null
 
 afterEach(() => {
   timers?.restore()
@@ -98,7 +69,7 @@ describe('AgentChatView draft → session hand-off', () => {
     // Submit: the inline composer reports where it sat, then the optimistic
     // send ends the draft.
     latestCapture?.(snapshot)
-    timers = useFakeTimers()
+    timers = fakeTimeouts({ clock: false })
     useAgentStore.setState({ sessionRun: runOf(true) })
     rerender(<AgentChatView workspace="/repo/handoff" />)
 

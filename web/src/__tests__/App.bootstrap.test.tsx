@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeTimeouts } from './helpers/fake-timers'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from '@/App'
 import { setupServer } from '@/__tests__/msw'
@@ -24,40 +25,6 @@ let clipboardError: Error | null = null
 const writeClipboardMock = mock(async () => {
   if (clipboardError) throw clipboardError
 })
-
-function useFakeTimers() {
-  const realSetTimeout = globalThis.setTimeout
-  const realClearTimeout = globalThis.clearTimeout
-  const realDateNow = Date.now
-  let now = 0
-  let sequence = 0
-  const timers = new Map<number, { callback: () => void; due: number }>()
-
-  globalThis.setTimeout = ((callback: TimerHandler, delay?: number) => {
-    const id = ++sequence
-    timers.set(id, { callback: callback as () => void, due: now + (delay ?? 0) })
-    return id as unknown as ReturnType<typeof setTimeout>
-  }) as unknown as typeof setTimeout
-  globalThis.clearTimeout = ((id: number) => { timers.delete(id) }) as typeof clearTimeout
-  Date.now = () => now
-
-  return {
-    tick(ms: number) {
-      now += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.due <= now) {
-          timers.delete(id)
-          timer.callback()
-        }
-      }
-    },
-    restore() {
-      globalThis.setTimeout = realSetTimeout
-      globalThis.clearTimeout = realClearTimeout
-      Date.now = realDateNow
-    },
-  }
-}
 
 const invokeMock = mock(async (...args: unknown[]) => {
   const command = String(args[0])
@@ -434,7 +401,7 @@ describe('App backend bootstrap', () => {
   })
 
   it('keeps waiting through a slow first-run sidecar startup before offering recovery', async () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false }
 
     render(<App />)
@@ -463,7 +430,7 @@ describe('App backend bootstrap', () => {
 
   it('keeps a phone on the app-shaped screen while its saved server connects, Servers only after a long wait', async () => {
     isPhone = true
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false, backend_starting: true }
       render(<App />)
@@ -484,7 +451,7 @@ describe('App backend bootstrap', () => {
 
   it('forgets a phone\'s Servers screen once the app ran: a later drop shows the loading screen again', async () => {
     isPhone = true
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     try {
       statusPayload = { base_url: TEST_BACKEND_URL, token: 'desktop-token', sidecar_running: false, external: false, backend_starting: true }
       render(<App />)
@@ -551,7 +518,7 @@ describe('App backend bootstrap', () => {
   })
 
   it('does not start a duplicate bundled sidecar while startup is in progress', async () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     statusPayload = {
       base_url: '',
       sidecar_running: false,
@@ -570,7 +537,7 @@ describe('App backend bootstrap', () => {
   })
 
   it('restarts a failed bundled sidecar from the recovery screen', async () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     statusPayload = {
       base_url: TEST_BACKEND_URL,
       sidecar_running: false,
@@ -593,7 +560,7 @@ describe('App backend bootstrap', () => {
   })
 
   it('retries bootstrap and opens server selection from recovery', async () => {
-    const timers = useFakeTimers()
+    const timers = fakeTimeouts()
     statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false }
     render(<App />)
     await act(async () => { await Promise.resolve() })

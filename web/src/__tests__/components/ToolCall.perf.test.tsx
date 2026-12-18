@@ -9,6 +9,7 @@
  * "3.2s" duration label.
  */
 import { describe, it, expect, afterEach, beforeEach, spyOn } from "bun:test"
+import { fakeIntervals } from "../helpers/fake-timers"
 import { act, render, cleanup, fireEvent } from "@testing-library/react"
 import { ToolCall } from "@/components/ToolCall"
 import * as displayModule from "@/components/ToolCall/display"
@@ -23,49 +24,9 @@ beforeEach(() => {
   })
 })
 
-// Deterministic fake timers — same pattern as ToastStack.test.tsx /
-// App.bootstrap.test.tsx (Bun's test runner has no jest-style fake timers).
-function useFakeTimers() {
-  const realSetInterval = globalThis.setInterval
-  const realClearInterval = globalThis.clearInterval
-  const realDateNow = Date.now
-  let now = 0
-  let sequence = 0
-  const timers = new Map<number, { callback: () => void; interval: number; due: number }>()
-
-  globalThis.setInterval = ((callback: TimerHandler, delay?: number) => {
-    const id = ++sequence
-    timers.set(id, { callback: callback as () => void, interval: delay ?? 0, due: now + (delay ?? 0) })
-    return id as unknown as ReturnType<typeof setInterval>
-  }) as unknown as typeof setInterval
-  globalThis.clearInterval = ((id: number) => { timers.delete(id) }) as typeof clearInterval
-  Date.now = () => now
-
-  return {
-    intervals() {
-      return [...timers.values()].map((timer) => timer.interval)
-    },
-    tick(ms: number) {
-      now += ms
-      for (const [id, timer] of [...timers]) {
-        if (timer.due <= now) {
-          timer.due += timer.interval
-          timer.callback()
-          if (!timers.has(id)) continue
-        }
-      }
-    },
-    restore() {
-      globalThis.setInterval = realSetInterval
-      globalThis.clearInterval = realClearInterval
-      Date.now = realDateNow
-    },
-  }
-}
-
 describe("ToolCall — perf: memoized display/diff derivation", () => {
   it("updates the elapsed label at most once per second", () => {
-    const timers = useFakeTimers()
+    const timers = fakeIntervals()
     try {
       render(<ToolCall name="shell" args='{"command":"bun test"}' done={false} startedAt={-1000} />)
 
@@ -78,7 +39,7 @@ describe("ToolCall — perf: memoized display/diff derivation", () => {
 
   it("does not recompute getToolDisplay on every elapsed-timer tick while running", () => {
     const spy = spyOn(displayModule, "getToolDisplay")
-    const timers = useFakeTimers()
+    const timers = fakeIntervals()
     try {
       const args = JSON.stringify({ path: "src/main.py" })
       render(<ToolCall name="read" args={args} done={false} startedAt={-1000} />)

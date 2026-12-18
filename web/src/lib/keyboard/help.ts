@@ -29,9 +29,11 @@ export interface ShortcutHelpGroup {
 export interface ShortcutHelpOptions {
   /** In the desktop app: browsers keep ⌃Tab and ⌘1–9 for their own tabs. */
   desktopApp?: boolean
+  /** Vim mode is on for this device: list its keys. */
+  vimMode?: boolean
 }
 
-export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions = {}): ShortcutHelpGroup[] {
+export function shortcutHelp(os: OS, { desktopApp = false, vimMode = false }: ShortcutHelpOptions = {}): ShortcutHelpGroup[] {
   // A shortcut the user unbound shows with no key.
   const app = (name: AppShortcutName, label: string): ShortcutHelpEntry => ({ label, keys: APP_SHORTCUTS[name].unbound ? [] : [formatChord(chordOf(APP_SHORTCUTS[name]), os)], shortcuts: [name] })
   const keys = (label: string, ...chords: KeyChord[]): ShortcutHelpEntry => ({ label, keys: chords.map((chord) => formatChord(chord, os)) })
@@ -123,6 +125,16 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         keys('Menu for the focused item', { key: 'F10', shift: true }),
       ],
     },
+    // The mode's keys are bare letters, so they are spelled as they are typed.
+    ...(vimMode
+      ? [{
+          title: 'Vim mode',
+          entries: [
+            { label: 'Scroll down and up three lines', keys: ['j', 'k'] },
+            { label: 'Reload the preview page', keys: ['r'] },
+          ],
+        }]
+      : []),
     {
       title: 'Terminal',
       entries: [

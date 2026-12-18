@@ -6,7 +6,7 @@
  * the page runs on its own loopback origin.
  *
  * Page -> dock:  ready, location, select, console, mode, shortcut (Alt+C, Cmd/Ctrl+W)
- * Dock -> page:  hello, set-mode, pins, show-pin, reload, navigate, history
+ * Dock -> page:  hello, set-mode, pins, show-pin, reload, scroll, navigate, history
  *
  * Every message carries { ns: 'openagentd-preview', v: 1 }. Messages are
  * accepted only from window.parent, and only when the parent is the top
@@ -1248,6 +1248,21 @@
     return 'Scrolled to ' + Math.round(w.scrollY || 0) + 'px.';
   }
 
+  // Vim mode's j/k: the dock asks for a few text lines, the page knows its
+  // own line height. The browser clamps at both ends.
+  function dockScroll(lines) {
+    var count = typeof lines === 'number' && isFinite(lines) ? lines : 0;
+    if (!count) return;
+    var root = doc.body || doc.documentElement;
+    var style = root && w.getComputedStyle ? w.getComputedStyle(root) : null;
+    var line = style ? parseFloat(style.lineHeight) : NaN;
+    if (!isFinite(line) || line <= 0) {
+      var size = style ? parseFloat(style.fontSize) : NaN;
+      line = isFinite(size) && size > 0 ? size * 1.5 : 16;
+    }
+    w.scrollBy(0, line * count);
+  }
+
   function actNavigate(to) {
     if (to === 'back' || to === 'forward' || to === 'reload') {
       setTimeout(function () {
@@ -1481,6 +1496,9 @@
         break;
       case 'reload':
         w.location.reload();
+        break;
+      case 'scroll':
+        dockScroll(data.lines);
         break;
       case 'navigate':
         if (typeof data.path === 'string' && data.path.charAt(0) === '/' && data.path.charAt(1) !== '/') w.location.assign(data.path);

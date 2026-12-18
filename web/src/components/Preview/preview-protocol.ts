@@ -78,6 +78,8 @@ export type DockCommand =
   /** Scroll comment ``n``'s element into view and outline it for a moment. */
   | { type: 'show-pin'; n: number }
   | { type: 'reload' }
+  /** Scroll the page by ``lines`` text lines (negative up), clamped at either end. */
+  | { type: 'scroll'; lines: number }
   | { type: 'navigate'; path: string }
   | { type: 'history'; dir: -1 | 1 }
   /** App shortcuts the page should forward (``lib/keyboard/frames``). */

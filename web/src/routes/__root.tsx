@@ -24,6 +24,7 @@ import { useContainerSelectAll } from '@/hooks/useContainerSelectAll'
 import { usePreventBackspaceNavigation } from '@/hooks/usePreventBackspaceNavigation'
 import { usePreventStrayFileDrop } from '@/hooks/usePreventStrayFileDrop'
 import { useHistoryBackForwardShortcuts } from '@/hooks/useHistoryBackForwardShortcuts'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useDeepLinkRouter } from '@/hooks/useDeepLinkRouter'
 import { GlobalEventStream } from '@/hooks/use-global-event-stream'
 import { useNeedsYouBadge } from '@/hooks/use-needs-you-badge'
@@ -117,6 +118,22 @@ export function Root() {
   usePreventStrayFileDrop()
   useHistoryBackForwardShortcuts()
   useDeepLinkRouter()
+
+  // Vim mode is off by default: its bindings load only once this device turns
+  // it on, so they never sit in the startup bundle.
+  const vimMode = useDisplayPrefsStore((s) => s.vimMode)
+  useEffect(() => {
+    if (!vimMode) return undefined
+    let dispose: (() => void) | undefined
+    let live = true
+    void import('@/lib/keyboard/vim-bindings').then((module) => {
+      if (live) dispose = module.installVimModeBindings()
+    })
+    return () => {
+      live = false
+      dispose?.()
+    }
+  }, [vimMode])
 
   // Global ⌘, / Ctrl+, — opens Settings from any page, and may replace an
   // open overlay. While Settings is on top its own binding closes it.

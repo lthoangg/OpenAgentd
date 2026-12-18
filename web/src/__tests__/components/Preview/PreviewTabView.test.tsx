@@ -10,6 +10,7 @@ import type { PreviewTarget } from '@/api/preview'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { buildDesignFeedback } from '@/components/Preview/preview-comments'
 import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -57,6 +58,7 @@ if (happyDOM) {
 
 beforeEach(() => {
   localStorage.clear()
+  useDisplayPrefsStore.setState({ vimMode: false })
   useToastStore.setState({ toasts: [] })
   isMobile = false
   previewBodies = []
@@ -379,6 +381,28 @@ describe('PreviewTabView', () => {
     expect(design.getAttribute('aria-pressed')).toBe('false')
     forward(ORIGIN)
     expect(design.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('adds Vim mode’s bare keys to the page keymap only while the mode is on', async () => {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const { frameWindow, commands } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+    await waitFor(() => expect(commands.some((c) => c.type === 'keymap')).toBe(true))
+    type Forwarded = { key: string; mod?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean }
+    const latest = () => {
+      const keymaps = commands.filter((c) => c.type === 'keymap')
+      const last = keymaps[keymaps.length - 1]
+      if (!last) throw new Error('no keymap sent yet')
+      return (last.keymap as { chords: Forwarded[] }).chords
+    }
+    const bare = (key: string) => (chord: Forwarded) => chord.key === key && !chord.mod && !chord.ctrl && !chord.shift && !chord.alt
+    expect(latest().some(bare('j'))).toBe(true)
+    expect(latest().some(bare('k'))).toBe(true)
+    expect(latest().some(bare('r'))).toBe(true)
+    // Turning the mode off sends the page a keymap without them (⌘J keeps mod).
+    act(() => useDisplayPrefsStore.setState({ vimMode: false }))
+    await waitFor(() => expect(latest().some(bare('j'))).toBe(false))
+    expect(latest().some(bare('r'))).toBe(false)
   })
 
   it('counts console errors from the page', async () => {

@@ -113,6 +113,15 @@ describe('preview inspector', () => {
     expect(scrolled).toBe(1)
   })
 
+  it('scrolls the page the dock asks it to, by its own text lines and both ways', () => {
+    const lines: number[] = []
+    frame.scrollBy = ((_x: number, y: number) => { lines.push(y) }) as typeof frame.scrollBy
+    frame.document.body.style.lineHeight = '20px'
+    sendFromParent({ type: 'scroll', lines: 3 })
+    sendFromParent({ type: 'scroll', lines: -3 })
+    expect(lines).toEqual([60, -60])
+  })
+
   it('builds short, stable selectors', () => {
     const doc = frame.document
     const buttons = doc.querySelectorAll('button')

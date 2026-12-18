@@ -12,11 +12,13 @@ import type { UserKeybinding } from '@/api/client'
 import { getPlatform } from '@/hooks/use-platform'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { queryKeys } from '@/queries/keys'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { renderWithQuery, testQueryClient } from '../../../helpers/settings/query'
 
 const { KeyboardSettingsPage } = await import('@/components/settings/pages/settings.keyboard')
 
 const REAL_FETCH = globalThis.fetch
+const REAL_MATCH_MEDIA = window.matchMedia
 let held: UserKeybinding[] = []
 let puts: UserKeybinding[][] = []
 let failGet = false
@@ -44,6 +46,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   globalThis.fetch = REAL_FETCH
+  window.matchMedia = REAL_MATCH_MEDIA
+  useDisplayPrefsStore.setState({ vimMode: false })
 })
 
 function renderPage() {
@@ -94,5 +98,22 @@ describe('KeyboardSettingsPage', () => {
     renderPage()
     expect(await screen.findByText("Couldn't load these settings.")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Change the shortcut for / })).toBeNull()
+  })
+
+  it('offers the Vim mode switch on this device, only with a fine pointer', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query === '(pointer: fine)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: 'Vim mode' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(toggle)
+    expect(useDisplayPrefsStore.getState().vimMode).toBe(true)
+    expect(JSON.parse(localStorage.getItem('oa.display.v1') ?? '{}').state.vimMode).toBe(true)
+  })
+
+  it('shows no Vim mode switch on a touch screen', async () => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    renderPage()
+    await screen.findAllByRole('button', { name: /^Change the shortcut for / })
+    expect(screen.queryByRole('switch', { name: 'Vim mode' })).toBeNull()
   })
 })

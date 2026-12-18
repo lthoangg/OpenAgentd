@@ -52,5 +52,7 @@ describe('parsePageMessage', () => {
 
   it('tags commands with the protocol namespace', () => {
     expect(commandMessage({ type: 'set-mode', mode: 'inspect' })).toEqual({ type: 'set-mode', mode: 'inspect', ns: PREVIEW_NS, v: PREVIEW_VERSION })
+    // Vim mode's j/k: the page scrolls its own document by text lines.
+    expect(commandMessage({ type: 'scroll', lines: -3 })).toEqual({ type: 'scroll', lines: -3, ns: PREVIEW_NS, v: PREVIEW_VERSION })
   })
 })

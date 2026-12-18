@@ -194,7 +194,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // The Dropdown scroll, shortcut hints, install links and the sidebar fold
 // were each measured alone; together they measure 2.0177 MB / 682.2 kB
 // raw / gzip, so the limits rose to that.
-export const LIMITS = { eagerBytes: 2_017_700, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_600 }
+// Vim mode (bare j/k reading and r preview reload) keeps its bindings, the
+// scroll target and the preview messages in a chunk loaded the first time a
+// device turns it on. What stays on the startup path is the per-device flag,
+// the type-to-focus skip and the loader that fetches that chunk: 0.1 kB gzip
+// over, so the gzip limit rose by 0.2 kB.
+export const LIMITS = { eagerBytes: 2_017_700, eagerGzipBytes: 682_400, largestChunkBytes: 1_015_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

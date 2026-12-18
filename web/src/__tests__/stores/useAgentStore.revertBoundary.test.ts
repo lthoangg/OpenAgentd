@@ -1,4 +1,5 @@
 import { mock, describe, it, expect, beforeEach } from "bun:test"
+import { agentStream } from "../helpers/agent-stream"
 import { historyPage } from "@/__tests__/helpers/stores/history"
 
 /** A session-history page whose lead holds `messages`, plus `lead` fields (such as `revert`). */
@@ -40,20 +41,6 @@ function block(
   return { id, type, content, timestamp: new Date(isoTime) }
 }
 
-function makeStream(overrides: Partial<AgentStream> = {}): AgentStream {
-  return {
-    blocks: [],
-    currentBlocks: [],
-    currentText: "",
-    currentThinking: "",
-    status: "idle",
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 },
-    model: null,
-    lastError: null,
-    ...overrides,
-  }
-}
-
 /** The tail each pure test's stream has hidden, kept between its calls as the store keeps it in the machine. */
 const tails = new WeakMap<AgentStream, ContentBlock[]>()
 function cut(s: AgentStream, boundaryTime: number | null, options: Parameters<typeof splitAtBoundary>[3] = {}) {
@@ -92,7 +79,7 @@ const answers = (command: string, fields: Record<string, unknown> = {}) => () =>
   Promise.resolve({ status: "accepted", session_id: "sess-1", command, ...fields })
 /** Session sess-1 led by "lead", whose stream is `lead`, with `state` on top. */
 function seedLead(state: Partial<ReturnType<typeof useAgentStore.getState>>, lead: Partial<AgentStream> = {}) {
-  useAgentStore.setState({ sessionId: "sess-1", leadName: "lead", agentStreams: { lead: makeStream(lead) }, ...state })
+  useAgentStore.setState({ sessionId: "sess-1", leadName: "lead", agentStreams: { lead: agentStream(lead) }, ...state })
 }
 
 const INITIAL_STATE = {
@@ -132,7 +119,7 @@ beforeEach(() => {
 
 describe("splitAtBoundary", () => {
   it("is a no-op on an empty stream with null boundary", () => {
-    const s = makeStream()
+    const s = agentStream()
     cut(s, null)
     expect(s.blocks).toEqual([])
     expect(hiddenOf(s)).toEqual([])
@@ -144,7 +131,7 @@ describe("splitAtBoundary", () => {
     const t2 = block("b2", "text", "answer one", "2024-01-01T00:00:01Z")
     const t3 = block("b3", "user", "second", "2024-01-01T00:00:02Z")
     const t4 = block("b4", "text", "answer two", "2024-01-01T00:00:03Z")
-    const s = makeStream({ blocks: [t1, t2, t3, t4] })
+    const s = agentStream({ blocks: [t1, t2, t3, t4] })
 
     cut(s, new Date("2024-01-01T00:00:02Z").getTime())
 
@@ -155,7 +142,7 @@ describe("splitAtBoundary", () => {
   it("treats blocks exactly at the boundary timestamp as reverted", () => {
     const boundaryIso = "2024-01-01T00:00:02Z"
     const same = block("b-at-boundary", "user", "boundary msg", boundaryIso)
-    const s = makeStream({ blocks: [same] })
+    const s = agentStream({ blocks: [same] })
     cut(s, new Date(boundaryIso).getTime())
     expect(s.blocks).toEqual([])
     expect(hiddenOf(s)).toHaveLength(1)
@@ -165,7 +152,7 @@ describe("splitAtBoundary", () => {
     const t1 = block("b1", "user", "first", "2024-01-01T00:00:00Z")
     const t2 = block("b2", "user", "second", "2024-01-01T00:00:02Z")
     const t3 = block("b3", "text", "reply", "2024-01-01T00:00:03Z")
-    const s = makeStream({ blocks: [t1, t2, t3] })
+    const s = agentStream({ blocks: [t1, t2, t3] })
 
     cut(s, null, { boundaryId: "b2" })
     expect(s.blocks.map((b) => b.id)).toEqual(["b1"])
@@ -175,7 +162,7 @@ describe("splitAtBoundary", () => {
   it("reverts all loaded blocks when boundaryId is older than loaded messages and boundaryTime is null", () => {
     const t1 = block("b10", "user", "tenth", "2024-01-01T00:00:10Z")
     const t2 = block("b11", "text", "reply", "2024-01-01T00:00:11Z")
-    const s = makeStream({ blocks: [t1, t2] })
+    const s = agentStream({ blocks: [t1, t2] })
 
     cut(s, null, { boundaryId: "b1" })
     expect(s.blocks).toEqual([])
@@ -186,7 +173,7 @@ describe("splitAtBoundary", () => {
     const t1 = block("b1", "user", "u1", "2024-01-01T00:00:00Z")
     const t2 = block("b2", "user", "u2", "2024-01-01T00:00:02Z")
     const t3 = block("b3", "user", "u3", "2024-01-01T00:00:04Z")
-    const s = makeStream({ blocks: [t1, t2, t3] })
+    const s = agentStream({ blocks: [t1, t2, t3] })
 
     cut(s, new Date("2024-01-01T00:00:02Z").getTime())
     expect(s.blocks.map((b) => b.id)).toEqual(["b1"])
@@ -198,7 +185,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("counts user + compaction blocks toward the reverted count", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "first", "2024-01-01T00:00:00Z"),
         block("a1", "text", "answer", "2024-01-01T00:00:01Z"),
@@ -226,7 +213,7 @@ describe("splitAtBoundary", () => {
       extra: { from_agent: fromAgent },
     })
 
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "first", "2024-01-01T00:00:00Z"),
         block("a1", "text", "answer", "2024-01-01T00:00:01Z"),
@@ -249,7 +236,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("counts a user block whose from_agent is the user itself", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "kept", "2024-01-01T00:00:00Z"),
         {
@@ -266,7 +253,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("populates the reverted-message preview with content and compaction label", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "kept", "2024-01-01T00:00:00Z"),
         block("u2", "user", "undone-1", "2024-01-01T00:00:02Z"),
@@ -283,7 +270,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("skips empty-content blocks from the preview", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "kept", "2024-01-01T00:00:00Z"),
         block("u2", "user", "   ", "2024-01-01T00:00:02Z"),
@@ -295,7 +282,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("can include in-flight blocks and match the optimistic user by content", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
       currentBlocks: [
         // Optimistic client timestamp can be earlier than the server-created
@@ -316,7 +303,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("tightens a timestamp split when the optimistic user predates the boundary", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "first", "2024-01-01T00:00:00Z"),
         block("u2", "user", "second", "2024-01-01T00:00:01Z"),
@@ -334,7 +321,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("prefers the backend boundary id for in-flight queued messages with client timestamps", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
       currentBlocks: [
         block("q1", "user", "queued one", "2024-01-01T00:00:10Z"),
@@ -359,7 +346,7 @@ describe("splitAtBoundary", () => {
   // server id may widen the visible range, the content heuristic may not.
 
   it("lets an authoritative boundaryId WIDEN the split past the timestamp guess", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
       // Both queued rows carry optimistic client timestamps after the boundary,
       // so the timestamp scan alone would split at q1 and revert it.
@@ -380,7 +367,7 @@ describe("splitAtBoundary", () => {
   })
 
   it("never lets the boundaryContent heuristic WIDEN the split", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "repeat", "2024-01-01T00:00:00Z"),
         block("u2", "user", "other", "2024-01-01T00:00:05Z"),
@@ -402,7 +389,7 @@ describe("splitAtBoundary", () => {
     // Streamed assistant blocks have no timestamp until `done` stamps them.
     // They read as t=0, but the split is positional after the first crossing
     // block, so a trailing partial answer is still reverted.
-    const s = makeStream({
+    const s = agentStream({
       blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
       currentBlocks: [
         block("u2", "user", "second", "2024-01-01T00:00:05Z"),
@@ -427,7 +414,7 @@ describe("splitAtBoundary", () => {
   // clears currentText/currentThinking and resets status.
 
   it("clears currentText, currentThinking and status when includeCurrent=true", () => {
-    const s = makeStream({
+    const s = agentStream({
       blocks: [block("u1", "user", "kept", "2024-01-01T00:00:00Z")],
       currentBlocks: [
         block("u2", "user", "in-flight", "2024-01-01T00:00:01Z"),
@@ -453,7 +440,7 @@ describe("splitAtBoundary", () => {
     // /redo and loadSession use the non-includeCurrent branch — those
     // callers manage scratch state themselves, so the helper must not
     // overstep and stomp on a still-active stream.
-    const s = makeStream({
+    const s = agentStream({
       blocks: [
         block("u1", "user", "first", "2024-01-01T00:00:00Z"),
         block("u2", "user", "second", "2024-01-01T00:00:02Z"),
@@ -472,7 +459,7 @@ describe("splitAtBoundary", () => {
 
   it("preserves the ghost-block fix idempotently when includeCurrent=true twice", () => {
     // Double-undo should not regress the cleared scratch state.
-    const s = makeStream({
+    const s = agentStream({
       currentText: "x",
       currentThinking: "y",
       status: "working",
@@ -715,13 +702,13 @@ describe("undoAgent — local boundary application", () => {
       sessionId: "sess-1",
       leadName: "lead",
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           blocks: [
             block("L-u1", "user", "1", "2024-01-01T00:00:00Z"),
             block("L-u2", "user", "2", "2024-01-01T00:00:02Z"),
           ],
         }),
-        worker: makeStream({
+        worker: agentStream({
           blocks: [
             block("W-t1", "text", "early", "2024-01-01T00:00:00Z"),
             block("W-t2", "text", "late", "2024-01-01T00:00:03Z"),
@@ -1069,7 +1056,7 @@ describe("loadSession — parses all messages and populates the hidden tail", ()
             block("stale", "user", "from old session", "2023-01-01T00:00:00Z"),
           ] }),
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
         }),
       },
     })

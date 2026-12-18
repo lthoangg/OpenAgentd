@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
+import { agentStream } from "../helpers/agent-stream";
 import { useAgentStore } from "@/stores/useAgentStore";
-import type { ContentBlock } from "@/api/types";
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
@@ -29,20 +29,6 @@ beforeEach(() => {
   useAgentStore.setState(INITIAL);
 });
 
-function makeStream(overrides: object = {}) {
-  return {
-    blocks: [] as ContentBlock[],
-    currentBlocks: [] as ContentBlock[],
-    status: "idle" as const,
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 },
-    model: null,
-    lastError: null,
-    currentText: "",
-    currentThinking: "",
-    ...overrides,
-  };
-}
-
 // ── newSession ────────────────────────────────────────────────────────────────
 
 describe("newSession", () => {
@@ -59,8 +45,8 @@ describe("newSession", () => {
       leadName: "lead",
       agentNames: ["lead", "worker"],
       agentStreams: {
-        lead: makeStream({ blocks: [{ id: "b1", type: "text" as const, content: "old" }] }),
-        worker: makeStream({ status: "working" }),
+        lead: agentStream({ blocks: [{ id: "b1", type: "text" as const, content: "old" }] }),
+        worker: agentStream({ status: "working" }),
       },
     });
     useAgentStore.getState().newSession();
@@ -144,7 +130,7 @@ describe("beginResolvedSession", () => {
       streamLink: linkOf(true),
       _abortController: abort,
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           status: "working",
           currentText: "streaming in A",
           currentBlocks: [{ id: "b1", type: "text" as const, content: "streaming in A" }],
@@ -171,7 +157,7 @@ describe("beginResolvedSession", () => {
       agentNames: ["lead"],
       sessionRun: runOf(true),
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           status: "working",
           currentBlocks: [{ id: "b1", type: "text" as const, content: "streaming in A" }],
         }),
@@ -190,8 +176,8 @@ describe("beginResolvedSession", () => {
       leadName: "lead",
       agentNames: ["lead", "worker"],
       agentStreams: {
-        lead: makeStream({ blocks: [{ id: "b1", type: "text" as const, content: "old" }] }),
-        worker: makeStream({ status: "working" }),
+        lead: agentStream({ blocks: [{ id: "b1", type: "text" as const, content: "old" }] }),
+        worker: agentStream({ status: "working" }),
       },
     });
 
@@ -217,8 +203,8 @@ describe("isEmptyIdleSession", () => {
       sessionRun: runOf(false),
       agentNames: ["lead", "worker"],
       agentStreams: {
-        lead: makeStream(),
-        worker: makeStream(),
+        lead: agentStream(),
+        worker: agentStream(),
       },
     });
 
@@ -231,7 +217,7 @@ describe("isEmptyIdleSession", () => {
       sessionRun: runOf(false),
       agentNames: ["lead"],
       agentStreams: {
-        lead: makeStream({ blocks: [{ id: "c1", type: "compaction" as const, content: "summary" }] }),
+        lead: agentStream({ blocks: [{ id: "c1", type: "compaction" as const, content: "summary" }] }),
       },
     });
 
@@ -244,7 +230,7 @@ describe("isEmptyIdleSession", () => {
       sessionRun: runOf(false),
       agentNames: ["lead"],
       agentStreams: {
-        lead: makeStream({ blocks: [{ id: "u1", type: "user" as const, content: "hello" }] }),
+        lead: agentStream({ blocks: [{ id: "u1", type: "user" as const, content: "hello" }] }),
       },
     });
 
@@ -258,7 +244,7 @@ describe("isEmptyIdleSession", () => {
       sessionRun: runOf(false),
       historyLoad: { kind: "loading" as const },
       agentNames: ["lead"],
-      agentStreams: { lead: makeStream() },
+      agentStreams: { lead: agentStream() },
     });
 
     expect(useAgentStore.getState().isEmptyIdleSession()).toBe(false);
@@ -346,7 +332,7 @@ describe("_handleSSEEvent: tool lifecycle", () => {
         leadName: "lead",
         agentNames: ["lead"],
         agentStreams: {
-          lead: makeStream({
+          lead: agentStream({
             status: "working",
             blocks: [{
               id: "persisted-tool",
@@ -423,7 +409,7 @@ describe("_handleSSEEvent: agent_status", () => {
     state._handleSSEEvent("done", {});
     // A stale "working" left on a member must not hide the next turn's start.
     useAgentStore.setState((s) => ({
-      agentStreams: { ...s.agentStreams, "worker-a": makeStream({ status: "working" }) },
+      agentStreams: { ...s.agentStreams, "worker-a": agentStream({ status: "working" }) },
     }));
     state._handleSSEEvent("agent_status", { agent: "lead", status: "working" });
     expect(useAgentStore.getState().cacheInvalidations).toEqual([
@@ -496,7 +482,7 @@ describe("_handleSSEEvent: done", () => {
       sessionRun: runOf(true),
       leadName: "lead",
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           currentBlocks: [{ id: "b1", type: "text" as const, content: "response" }],
           status: "working" as const,
         }),
@@ -514,7 +500,7 @@ describe("_handleSSEEvent: done", () => {
       sessionRun: runOf(true),
       leadName: "lead",
       agentStreams: {
-        worker: makeStream({
+        worker: agentStream({
           currentBlocks: [{ id: "b1", type: "text" as const, content: "worker output" }],
           status: "working" as const,
         }),
@@ -531,8 +517,8 @@ describe("_handleSSEEvent: done", () => {
       sessionRun: runOf(true),
       leadName: "lead",
       agentStreams: {
-        lead: makeStream({ status: "working" as const }),
-        worker: makeStream({ status: "working" as const }),
+        lead: agentStream({ status: "working" as const }),
+        worker: agentStream({ status: "working" as const }),
       },
     });
     useAgentStore.getState()._handleSSEEvent("done", {});
@@ -545,7 +531,7 @@ describe("_handleSSEEvent: done", () => {
       sessionRun: runOf(true),
       leadName: "lead",
       agentStreams: {
-        worker: makeStream({ status: "offline" as const }),
+        worker: agentStream({ status: "offline" as const }),
       },
     });
     useAgentStore.getState()._handleSSEEvent("done", {});
@@ -566,7 +552,7 @@ describe("_handleSSEEvent: session", () => {
 
 describe("_handleSSEEvent: message", () => {
   it("stamps the live answer with the model and thinking level from the delta", () => {
-    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ status: "working" }) } });
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: agentStream({ status: "working" }) } });
     useAgentStore.getState()._handleSSEEvent("message", {
       agent: "lead",
       text: "hi",
@@ -577,7 +563,7 @@ describe("_handleSSEEvent: message", () => {
   });
 
   it("stamps live thinking with the model from the delta", () => {
-    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ status: "working" }) } });
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: agentStream({ status: "working" }) } });
     useAgentStore.getState()._handleSSEEvent("thinking", {
       agent: "lead",
       text: "hmm",
@@ -589,7 +575,7 @@ describe("_handleSSEEvent: message", () => {
   });
 
   it("stamps a live tool call with the model from its event", () => {
-    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ status: "working" }) } });
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: agentStream({ status: "working" }) } });
     useAgentStore.getState()._handleSSEEvent("tool_call", {
       agent: "lead",
       tool_call_id: "call-1",
@@ -773,7 +759,7 @@ describe("_handleSSEEvent: usage", () => {
     // call's output on top.
     useAgentStore.setState({
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           usage: {
             promptTokens: 120,
             completionTokens: 50,
@@ -819,7 +805,7 @@ describe("_handleSSEEvent: usage", () => {
   it("does not move token counts while text streams", () => {
     // Output used to be guessed from `text.length / 4` — which also counted
     // reasoning text, and never corrected downward.
-    useAgentStore.setState({ agentStreams: { lead: makeStream() } });
+    useAgentStore.setState({ agentStreams: { lead: agentStream() } });
 
     useAgentStore.getState()._handleSSEEvent("message", {
       agent: "lead", text: "a".repeat(400),
@@ -950,7 +936,7 @@ describe("_handleSSEEvent: summarization", () => {
   it("places auto-triggered compaction after content already streamed in the turn", () => {
     useAgentStore.setState({
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           blocks: [{ id: "old", type: "text" as const, content: "earlier turn" }],
           currentBlocks: [{ id: "pre-trigger", type: "text" as const, content: "streamed before trigger" }],
         }),
@@ -984,7 +970,7 @@ describe("_handleSSEEvent: summarization", () => {
   it("full sequence: start→content→end preserves the auto-trigger boundary", () => {
     useAgentStore.setState({
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           blocks: [{ id: "t0", type: "text" as const, content: "earlier" }],
           currentBlocks: [
             { id: "u1", type: "user" as const, content: "hello" },
@@ -1028,7 +1014,7 @@ describe("_handleSSEEvent: summarization", () => {
     useAgentStore.setState({
       sessionRun: runOf(true),
       agentStreams: {
-        lead: makeStream({
+        lead: agentStream({
           blocks: [
             { id: "t0", type: "text" as const, content: "earlier" },
             { id: "c1", type: "compaction" as const, content: "summary", extra: { state: "compacted" } },

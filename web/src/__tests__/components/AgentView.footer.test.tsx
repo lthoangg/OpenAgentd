@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, mock } from "bun:test"
+import { userBlock, textBlock, thinkingBlock, toolBlock } from "../helpers/agent-stream"
 import { fireEvent, render, screen, cleanup, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { AgentView } from "@/components/AgentView"
@@ -18,22 +19,6 @@ afterEach(() => {
 mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
-function makeTextBlock(id: string, content: string, timestamp?: Date): ContentBlock {
-  return { id, type: "text", content, timestamp }
-}
-
-function makeUserBlock(id: string, content: string): ContentBlock {
-  return { id, type: "user", content }
-}
-
-function makeThinkingBlock(id: string, content: string): ContentBlock {
-  return { id, type: "thinking", content }
-}
-
-function makeToolBlock(id: string, toolName: string): ContentBlock {
-  return { id, type: "tool", content: "", toolName, toolDone: true }
-}
 
 function makeCompactionBlock(id: string, content: string): ContentBlock {
   return { id, type: "compaction", content }
@@ -62,10 +47,10 @@ function renderStream(props: Partial<React.ComponentProps<typeof AgentView>> = {
 
 describe("AgentView — reader transcript", () => {
   const blocks = [
-    makeUserBlock("u1", "Fix it"),
-    makeThinkingBlock("t1", "Looking around."),
-    { ...makeToolBlock("r1", "read"), toolArgs: '{"path":"src/a.ts"}', toolResult: "x" },
-    makeTextBlock("a1", "Fixed."),
+    userBlock("u1", "Fix it"),
+    thinkingBlock("t1", "Looking around."),
+    { ...toolBlock("r1", "read"), toolArgs: '{"path":"src/a.ts"}', toolResult: "x" },
+    textBlock("a1", "Fixed."),
   ]
 
   it("folds a turn's work behind one row when reader mode is on", () => {
@@ -89,9 +74,9 @@ describe("AgentView — reader transcript", () => {
   it("times the running turn from the prompt that started it", () => {
     useDisplayPrefsStore.setState({ transcriptStyle: "reader" })
     renderStream({
-      blocks: [{ ...makeUserBlock("u1", "Fix it"), timestamp: new Date(Date.now() - 65_000) }],
+      blocks: [{ ...userBlock("u1", "Fix it"), timestamp: new Date(Date.now() - 65_000) }],
       currentBlocks: [
-        makeThinkingBlock("t1", "Looking around."),
+        thinkingBlock("t1", "Looking around."),
         { id: "r1", type: "tool", content: "", toolName: "read", toolArgs: '{"path":"src/a.ts"}', toolDone: false },
       ],
       isWorking: true,
@@ -102,11 +87,11 @@ describe("AgentView — reader transcript", () => {
 
   describe("with a subagent report", () => {
     const delegated = [
-      makeUserBlock("u1", "Find the bug"),
-      makeToolBlock("d1", "team"),
-      makeTextBlock("n1", "Waiting on the explorer."),
+      userBlock("u1", "Find the bug"),
+      toolBlock("d1", "team"),
+      textBlock("n1", "Waiting on the explorer."),
       { id: "r1", type: "user", content: "The bug is in a.ts.", extra: { from_agent: "explorer#1" } } as ContentBlock,
-      makeTextBlock("a1", "Fixed the bug in a.ts."),
+      textBlock("a1", "Fixed the bug in a.ts."),
     ]
 
     it("folds the report into the turn's work, under one footer", async () => {
@@ -150,7 +135,7 @@ describe("AgentView — mentioned files", () => {
   it("hides mention-generated attachment cards", () => {
     renderStream({
       blocks: [{
-        ...makeUserBlock("u1", "Use @Makefile#L4-L6"),
+        ...userBlock("u1", "Use @Makefile#L4-L6"),
         attachments: [{
           filename: "generated.txt",
           original_name: "Makefile#L4-L6",
@@ -169,7 +154,7 @@ describe("AgentView — mentioned files", () => {
   it("shows explicit upload attachment cards using stored filename", () => {
     renderStream({
       blocks: [{
-        ...makeUserBlock("u1", "Use attached notes"),
+        ...userBlock("u1", "Use attached notes"),
         attachments: [{
           filename: "generated.txt",
           original_name: "notes.txt",
@@ -189,7 +174,7 @@ describe("AgentView — mentioned files", () => {
     const onMentionFileOpen = mock(() => {})
 
     renderStream({
-      blocks: [makeUserBlock("u1", "Please inspect @src/App.tsx before changing it")],
+      blocks: [userBlock("u1", "Please inspect @src/App.tsx before changing it")],
       onMentionFileOpen,
     })
 
@@ -203,7 +188,7 @@ describe("AgentView — mentioned files", () => {
     const onMentionFileOpen = mock(() => {})
 
     renderStream({
-      blocks: [makeUserBlock("u1", "Look at @src/App.tsx#L3-L9 first")],
+      blocks: [userBlock("u1", "Look at @src/App.tsx#L3-L9 first")],
       onMentionFileOpen,
     })
 
@@ -214,7 +199,7 @@ describe("AgentView — mentioned files", () => {
 
   it("does not make folder mentions clickable", () => {
     renderStream({
-      blocks: [makeUserBlock("u1", "Check @src/components/ first")],
+      blocks: [userBlock("u1", "Check @src/components/ first")],
       onMentionFileOpen: mock(() => {}),
     })
 
@@ -225,7 +210,7 @@ describe("AgentView — mentioned files", () => {
 
 describe("AgentView — message windowing", () => {
   it("renders recent turns first, with no button for the older ones", () => {
-    const blocks = Array.from({ length: 85 }, (_, i) => makeUserBlock(`u${i}`, `message ${i}`))
+    const blocks = Array.from({ length: 85 }, (_, i) => userBlock(`u${i}`, `message ${i}`))
 
     renderStream({ blocks })
 
@@ -236,7 +221,7 @@ describe("AgentView — message windowing", () => {
   })
 
   it("reveals older local turns when scrolling to the top", () => {
-    const blocks = Array.from({ length: 85 }, (_, i) => makeUserBlock(`u${i}`, `message ${i}`))
+    const blocks = Array.from({ length: 85 }, (_, i) => userBlock(`u${i}`, `message ${i}`))
     const { container } = renderStream({ blocks })
 
     expect(screen.queryByText("message 0")).toBeNull()
@@ -253,8 +238,8 @@ describe("AgentView — message windowing", () => {
 
   it("renders a large thread window without mounting older hidden turns", () => {
     const blocks = Array.from({ length: 160 }, (_, i) => [
-      makeUserBlock(`u${i}`, `question ${i}`),
-      makeTextBlock(`a${i}`, `answer ${i}`),
+      userBlock(`u${i}`, `question ${i}`),
+      textBlock(`a${i}`, `answer ${i}`),
     ]).flat()
 
     renderStream({ blocks })
@@ -278,8 +263,8 @@ describe("AgentView — AssistantFooter", () => {
     })
 
     renderStream({
-      blocks: [makeUserBlock("u1", "start")],
-      currentBlocks: [makeTextBlock("a1", "streaming response")],
+      blocks: [userBlock("u1", "start")],
+      currentBlocks: [textBlock("a1", "streaming response")],
       isWorking: true,
     })
 
@@ -299,8 +284,8 @@ describe("AgentView — AssistantFooter", () => {
     })
 
     renderStream({
-      blocks: [makeUserBlock("u1", "start")],
-      currentBlocks: [makeTextBlock("a1", "streaming response")],
+      blocks: [userBlock("u1", "start")],
+      currentBlocks: [textBlock("a1", "streaming response")],
       isWorking: true,
       jumpToLatestInComposer: true,
     })
@@ -320,8 +305,8 @@ describe("AgentView — AssistantFooter", () => {
     })
 
     const { container } = renderStream({
-      blocks: [makeUserBlock("u1", "start")],
-      currentBlocks: [makeTextBlock("a1", "streaming response")],
+      blocks: [userBlock("u1", "start")],
+      currentBlocks: [textBlock("a1", "streaming response")],
       isWorking: true,
     })
 
@@ -342,8 +327,8 @@ describe("AgentView — AssistantFooter", () => {
     })
 
     renderStream({
-      blocks: [makeUserBlock("u1", "start")],
-      currentBlocks: [makeTextBlock("a1", "streaming response")],
+      blocks: [userBlock("u1", "start")],
+      currentBlocks: [textBlock("a1", "streaming response")],
       isWorking: true,
     })
 
@@ -362,7 +347,7 @@ describe("AgentView — AssistantFooter", () => {
   describe("footer visibility", () => {
     it("does not render footer when isWorking=true even with text blocks", () => {
       const { container } = renderStream({
-        blocks: [makeTextBlock("b1", "Hello world")],
+        blocks: [textBlock("b1", "Hello world")],
         currentBlocks: [],
         isWorking: true,
       })
@@ -372,7 +357,7 @@ describe("AgentView — AssistantFooter", () => {
 
     it("does not render footer when all blocks are user-type", () => {
       const { container } = renderStream({
-        blocks: [makeUserBlock("u1", "Hello"), makeUserBlock("u2", "World")],
+        blocks: [userBlock("u1", "Hello"), userBlock("u2", "World")],
       })
       const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
       expect(footer).toBeNull()
@@ -396,8 +381,8 @@ describe("AgentView — AssistantFooter", () => {
     it("does not render footer when there is no text content and no timestamp", () => {
       const { container } = renderStream({
         blocks: [
-          makeThinkingBlock("t1", "Thinking..."),
-          makeToolBlock("tool1", "read"),
+          thinkingBlock("t1", "Thinking..."),
+          toolBlock("tool1", "read"),
         ],
       })
       const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
@@ -407,26 +392,26 @@ describe("AgentView — AssistantFooter", () => {
 
   describe("copy button", () => {
     it("renders copy button when there is text content", () => {
-      renderStream({ blocks: [makeTextBlock("b1", "Hello world")] })
+      renderStream({ blocks: [textBlock("b1", "Hello world")] })
       const copyBtn = screen.queryByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeTruthy()
     })
 
     it("does not render copy button when there is no text content", () => {
-      renderStream({ blocks: [makeThinkingBlock("t1", "Thinking...")] })
+      renderStream({ blocks: [thinkingBlock("t1", "Thinking...")] })
       const copyBtn = screen.queryByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeNull()
     })
 
     it("copy button has correct aria-label", () => {
-      renderStream({ blocks: [makeTextBlock("b1", "Hello world")] })
+      renderStream({ blocks: [textBlock("b1", "Hello world")] })
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       expect(copyBtn.getAttribute("aria-label")).toBe("Copy response")
     })
 
     it("copy button shows a 'Copy' tooltip on hover", async () => {
       const user = userEvent.setup()
-      renderStream({ blocks: [makeTextBlock("b1", "Hello world")] })
+      renderStream({ blocks: [textBlock("b1", "Hello world")] })
       // The hint is a title, drawn by the app's title layer.
       render(<TitleTooltipLayer />)
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
@@ -440,7 +425,7 @@ describe("AgentView — AssistantFooter", () => {
       const user = userEvent.setup()
       const writeText = stubClipboard()
 
-      renderStream({ blocks: [makeTextBlock("b1", "Hello world")] })
+      renderStream({ blocks: [textBlock("b1", "Hello world")] })
 
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       await user.click(copyBtn)
@@ -455,9 +440,9 @@ describe("AgentView — AssistantFooter", () => {
 
       renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
-          makeTextBlock("b1", "First response"),
-          makeTextBlock("b2", "Second response"),
+          userBlock("u1", "Question"),
+          textBlock("b1", "First response"),
+          textBlock("b2", "Second response"),
         ],
       })
 
@@ -476,9 +461,9 @@ describe("AgentView — AssistantFooter", () => {
 
       renderStream({
         blocks: [
-          makeTextBlock("b1", "Old response"),
-          makeUserBlock("u1", "New question"),
-          makeTextBlock("b2", "New response"),
+          textBlock("b1", "Old response"),
+          userBlock("u1", "New question"),
+          textBlock("b2", "New response"),
         ],
       })
 
@@ -498,7 +483,7 @@ describe("AgentView — AssistantFooter", () => {
     // the finish time in its details (the popover and the aria summary).
     it("leaves the finish time out of the footer's line; it is in the turn details", () => {
       const date = new Date(2024, 0, 15, 14, 30, 0)
-      const block = makeTextBlock("b1", "Hello", date)
+      const block = textBlock("b1", "Hello", date)
       block.responseDurationMs = 1234
       const { container } = renderStream({
         blocks: [block],
@@ -515,12 +500,12 @@ describe("AgentView — AssistantFooter", () => {
     it("details the time of the last non-user block even if earlier blocks have timestamps", () => {
       const date1 = new Date(2024, 0, 15, 10, 0, 0)
       const date2 = new Date(2024, 0, 15, 14, 30, 0)
-      const second = makeTextBlock("b2", "Second", date2)
+      const second = textBlock("b2", "Second", date2)
       second.responseDurationMs = 1234
       renderStream({
         blocks: [
-          makeTextBlock("b1", "First", date1),
-          makeThinkingBlock("t1", "Thinking"),
+          textBlock("b1", "First", date1),
+          thinkingBlock("t1", "Thinking"),
           second,
         ],
       })
@@ -533,7 +518,7 @@ describe("AgentView — AssistantFooter", () => {
 
     it("does not render timestamp when no block has a timestamp", () => {
       const { container } = renderStream({
-        blocks: [makeTextBlock("b1", "Hello")],
+        blocks: [textBlock("b1", "Hello")],
       })
       // Should only have the copy button, no time
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
@@ -549,9 +534,9 @@ describe("AgentView — AssistantFooter", () => {
     it("renders timestamp from thinking block if it's the last non-user block", () => {
       const { container } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
-          makeThinkingBlock("t1", "Thinking", ),
-          makeTextBlock("b1", "Response"),
+          userBlock("u1", "Question"),
+          thinkingBlock("t1", "Thinking", ),
+          textBlock("b1", "Response"),
         ],
       })
       // The last non-user block is the text block, so it should have a timestamp
@@ -576,7 +561,7 @@ describe("AgentView — AssistantFooter", () => {
       }
       const { container } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
+          userBlock("u1", "Question"),
           toolBlock,
         ],
       })
@@ -590,12 +575,12 @@ describe("AgentView — AssistantFooter", () => {
   describe("footer with mixed content", () => {
     it("renders footer with copy button and duration, and no time or model: the prompt's row and the details have them", () => {
       const date = new Date(2024, 0, 15, 14, 30, 0)
-      const response = makeTextBlock("b1", "Response", date)
+      const response = textBlock("b1", "Response", date)
       response.extra = { model: "openrouter:anthropic/claude-sonnet-4.5" }
       response.responseDurationMs = 1234
       const { container } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
+          userBlock("u1", "Question"),
           response,
         ],
       })
@@ -627,7 +612,7 @@ describe("AgentView — AssistantFooter", () => {
       }
       const { container } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
+          userBlock("u1", "Question"),
           toolBlock,
         ],
       })
@@ -641,7 +626,7 @@ describe("AgentView — AssistantFooter", () => {
     it("does not render footer when isWorking=true even with text in currentBlocks", () => {
       const { container } = renderStream({
         blocks: [],
-        currentBlocks: [makeTextBlock("b1", "Streaming response")],
+        currentBlocks: [textBlock("b1", "Streaming response")],
         isWorking: true,
       })
       const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
@@ -655,7 +640,7 @@ describe("AgentView — AssistantFooter", () => {
       const date = new Date(2024, 0, 15, 14, 30, 0)
       renderStream({
         blocks: [],
-        currentBlocks: [makeTextBlock("b1", "Response", date)],
+        currentBlocks: [textBlock("b1", "Response", date)],
         isWorking: false,
       })
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
@@ -669,10 +654,10 @@ describe("AgentView — AssistantFooter", () => {
       const date = new Date(2024, 0, 15, 14, 30, 0)
       renderStream({
         blocks: [
-          makeUserBlock("u1", "First question"),
-          makeTextBlock("b1", "First response", date),
+          userBlock("u1", "First question"),
+          textBlock("b1", "First response", date),
         ],
-        currentBlocks: [makeUserBlock("u2", "Second question")],
+        currentBlocks: [userBlock("u2", "Second question")],
         isWorking: true,
       })
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
@@ -682,7 +667,7 @@ describe("AgentView — AssistantFooter", () => {
     it("renders footer when isWorking=false and currentBlocks is empty (turn fully flushed)", () => {
       const date = new Date(2024, 0, 15, 14, 30, 0)
       const { container } = renderStream({
-        blocks: [makeUserBlock("u1", "Question"), makeTextBlock("b1", "Response", date)],
+        blocks: [userBlock("u1", "Question"), textBlock("b1", "Response", date)],
       })
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeTruthy()
@@ -695,8 +680,8 @@ describe("AgentView — AssistantFooter", () => {
     it("preserves paragraph separation in agent text response", async () => {
       const { container, findByText } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
-          makeTextBlock("b1", "Response line one\n\n\n\nResponse line two"),
+          userBlock("u1", "Question"),
+          textBlock("b1", "Response line one\n\n\n\nResponse line two"),
         ],
       })
       const p1 = await findByText("Response line one")
@@ -711,8 +696,8 @@ describe("AgentView — AssistantFooter", () => {
       const codeText = "```python\ndef foo():\n    x = 1\n\n    return x\n```"
       const { container } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
-          makeTextBlock("b1", `Prose one\n\n${codeText}\n\nProse two`),
+          userBlock("u1", "Question"),
+          textBlock("b1", `Prose one\n\n${codeText}\n\nProse two`),
         ],
       })
       // Code block content should retain the blank line between `x = 1` and `return x`
@@ -722,8 +707,8 @@ describe("AgentView — AssistantFooter", () => {
     it("preserves double newlines in thinking block as-is", () => {
       const { container } = renderStream({
         blocks: [
-          makeUserBlock("u1", "Question"),
-          makeThinkingBlock("t1", "Reasoning line one\n\nReasoning line two"),
+          userBlock("u1", "Question"),
+          thinkingBlock("t1", "Reasoning line one\n\nReasoning line two"),
         ],
       })
       expect(container.textContent).toContain("Reasoning line one\n\nReasoning line two")
@@ -735,10 +720,10 @@ describe("AgentView — footer and a forced compaction", () => {
   const forcedCompaction = (state: "compacting" | "compacted"): ContentBlock => ({
     id: "c1", type: "compaction", content: "Summary.", extra: { state, forced: true },
   })
-  const reply = makeTextBlock("a1", "Done.", new Date(2024, 0, 15, 14, 30, 0))
+  const reply = textBlock("a1", "Done.", new Date(2024, 0, 15, 14, 30, 0))
 
   it("keeps the reply's footer above a /compact divider", () => {
-    renderStream({ blocks: [makeUserBlock("u1", "Fix it"), reply, forcedCompaction("compacted")] })
+    renderStream({ blocks: [userBlock("u1", "Fix it"), reply, forcedCompaction("compacted")] })
 
     const copy = screen.getByRole("button", { name: /copy response/i })
     const divider = screen.getByRole("region", { name: "Earlier messages summarized" })
@@ -746,7 +731,7 @@ describe("AgentView — footer and a forced compaction", () => {
   })
 
   it("keeps the reply's footer while the compaction runs", () => {
-    renderStream({ blocks: [makeUserBlock("u1", "Fix it"), reply, forcedCompaction("compacting")], isWorking: true })
+    renderStream({ blocks: [userBlock("u1", "Fix it"), reply, forcedCompaction("compacting")], isWorking: true })
 
     expect(screen.getByRole("button", { name: /copy response/i })).toBeTruthy()
     expect(screen.getByRole("region", { name: "Summarizing earlier messages…" })).toBeTruthy()
@@ -754,7 +739,7 @@ describe("AgentView — footer and a forced compaction", () => {
 
   it("keeps an auto-compaction inside its run, under the run's one footer", () => {
     renderStream({
-      blocks: [makeUserBlock("u1", "Fix it"), makeTextBlock("a0", "Working on it."), makeCompactionBlock("c1", "Summary."), reply],
+      blocks: [userBlock("u1", "Fix it"), textBlock("a0", "Working on it."), makeCompactionBlock("c1", "Summary."), reply],
     })
 
     const copies = screen.getAllByRole("button", { name: /copy response/i })
@@ -772,11 +757,11 @@ describe("AgentView — footer model label", () => {
   it("names each turn's model once, on its prompt, as provider:model", () => {
     const { container } = renderStream({
       blocks: [
-        makeUserBlock("u1", "one"),
+        userBlock("u1", "one"),
         answer("a1", "openai:gpt-5"),
-        makeUserBlock("u2", "two"),
+        userBlock("u2", "two"),
         answer("a2", "openai:gpt-5"),
-        makeUserBlock("u3", "three"),
+        userBlock("u3", "three"),
         answer("a3", "anthropic:claude-opus-4"),
       ],
     })
@@ -797,13 +782,13 @@ describe("AgentView — footer model label", () => {
     })
     const { container } = renderStream({
       blocks: [
-        makeUserBlock("u1", "one"),
+        userBlock("u1", "one"),
         leveled("a1", "openai:gpt-5", "high"),
-        makeUserBlock("u2", "two"),
+        userBlock("u2", "two"),
         leveled("a2", "openai:gpt-5", "high"),
-        makeUserBlock("u3", "three"),
+        userBlock("u3", "three"),
         leveled("a3", "openai:gpt-5", "low"),
-        makeUserBlock("u4", "four"),
+        userBlock("u4", "four"),
         { ...answer("a4", "openai:gpt-5"), responseDurationMs: 1000 },
       ],
     })
@@ -818,13 +803,13 @@ describe("AgentView — footer model label", () => {
     const { container } = renderStream({
       blocks: [
         // No model on the prompt itself: the answer's is used.
-        makeUserBlock("u1", "one"),
+        userBlock("u1", "one"),
         { id: "a1", type: "text", content: "answer a1", extra: { model: "openai:gpt-5", thinking_level: "high" } },
         // The answer's wins over what the prompt was sent with.
-        { ...makeUserBlock("u2", "two"), extra: { model: "openai:gpt-4o" } },
+        { ...userBlock("u2", "two"), extra: { model: "openai:gpt-4o" } },
         answer("a2", "anthropic:claude-opus-4"),
         // Not answered yet: the prompt's own model is used.
-        { ...makeUserBlock("u3", "three"), extra: { model: "openai:gpt-5", thinking_level: "low" } },
+        { ...userBlock("u3", "three"), extra: { model: "openai:gpt-5", thinking_level: "low" } },
       ],
     })
 
@@ -837,7 +822,7 @@ describe("AgentView — footer model label", () => {
   it("shows one tooltip for a prompt's model and thinking level", async () => {
     const user = userEvent.setup()
     const { container } = renderStream({
-      blocks: [{ ...makeUserBlock("u1", "one"), extra: { model: "openai:gpt-5", thinking_level: "high" } }],
+      blocks: [{ ...userBlock("u1", "one"), extra: { model: "openai:gpt-5", thinking_level: "high" } }],
     })
     render(<TitleTooltipLayer />)
     const line = container.querySelector("[data-prompt-model]") as HTMLElement
@@ -857,7 +842,7 @@ describe("AgentView — footer model label", () => {
 describe("AgentView — a turn shows its model, time and Edit once", () => {
   const at = (hour: number, minute: number) => new Date(2024, 0, 15, hour, minute, 0)
   const turn = (n: number, promptAt: Date, answerAt: Date): ContentBlock[] => [
-    { ...makeUserBlock(`u${n}`, `prompt ${n}`), timestamp: promptAt, extra: { model: "openai:gpt-5" } },
+    { ...userBlock(`u${n}`, `prompt ${n}`), timestamp: promptAt, extra: { model: "openai:gpt-5" } },
     {
       id: `a${n}`,
       type: "text",

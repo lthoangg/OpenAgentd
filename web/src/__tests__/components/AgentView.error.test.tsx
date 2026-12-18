@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
+import { userBlock, textBlock } from "../helpers/agent-stream"
 import { act, render, screen, cleanup, fireEvent } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { AgentView } from "@/components/AgentView"
@@ -17,21 +18,13 @@ mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-function makeTextBlock(id: string, content: string): ContentBlock {
-  return { id, type: "text", content }
-}
-
-function makeUserBlock(id: string): ContentBlock {
-  return { id, type: "user", content: "hello" }
-}
-
 // ── isError / lastError props ─────────────────────────────────────────────────
 
 describe("AgentView — error state", () => {
   it("renders nothing special when isError is false", () => {
     render(
       <AgentView
-        blocks={[makeTextBlock("b1", "some output")]}
+        blocks={[textBlock("b1", "some output")]}
         currentBlocks={[]}
         isWorking={false}
         isError={false}
@@ -84,7 +77,7 @@ describe("AgentView — error state", () => {
   it("shows error box alongside existing blocks", () => {
     render(
       <AgentView
-        blocks={[makeTextBlock("b1", "partial output")]}
+        blocks={[textBlock("b1", "partial output")]}
         currentBlocks={[]}
         isWorking={false}
         isError={true}
@@ -101,7 +94,7 @@ describe("AgentView — error state", () => {
     const { container } = render(
       <AgentView
         blocks={[]}
-        currentBlocks={[makeUserBlock("u1")]}
+        currentBlocks={[userBlock("u1", "hello")]}
         isWorking={false}
         isError={true}
         lastError="Something went wrong"
@@ -118,7 +111,7 @@ describe("AgentView — omitting isError/lastError props", () => {
   it("renders normally without isError or lastError props", () => {
     render(
       <AgentView
-        blocks={[makeTextBlock("b1", "hello world")]}
+        blocks={[textBlock("b1", "hello world")]}
         currentBlocks={[]}
         isWorking={false}
       />
@@ -130,7 +123,7 @@ describe("AgentView — omitting isError/lastError props", () => {
     const { container } = render(
       <AgentView
         blocks={[]}
-        currentBlocks={[makeUserBlock("u1")]}
+        currentBlocks={[userBlock("u1", "hello")]}
         isWorking={true}
       />
     )

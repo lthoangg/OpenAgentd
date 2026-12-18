@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, afterEach, mock } from 'bun:test'
+import { userBlock, textBlock } from '../helpers/agent-stream'
 import { render, screen, cleanup } from '@testing-library/react'
 import { AgentView } from '@/components/AgentView'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -62,14 +63,6 @@ function makeCompactionBlock(
   state: 'compacting' | 'compacted' = 'compacted',
 ): ContentBlock {
   return { id, type: 'compaction', content, extra: { state } }
-}
-
-function makeTextBlock(id: string, content: string): ContentBlock {
-  return { id, type: 'text', content }
-}
-
-function makeUserBlock(id: string, content: string): ContentBlock {
-  return { id, type: 'user', content }
 }
 
 function renderView(props: Partial<React.ComponentProps<typeof AgentView>> = {}) {
@@ -146,10 +139,10 @@ describe('AgentView — compaction block rendering', () => {
     // streaming just because the agent is currently working on new content.
     renderView({
       blocks: [
-        makeUserBlock('u1', 'Question'),
+        userBlock('u1', 'Question'),
         makeCompactionBlock('c1', 'Earlier summary', 'compacted'),
       ],
-      currentBlocks: [makeTextBlock('t1', 'New streaming response')],
+      currentBlocks: [textBlock('t1', 'New streaming response')],
       isWorking: true,
     })
     const compactionCall = dividerCalls.find((c) => c.summary === 'Earlier summary')

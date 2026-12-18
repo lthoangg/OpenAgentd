@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
-import type { AgentCommandResponse, ContentBlock } from '@/api/types'
+import { agentStream } from '../helpers/agent-stream'
+import type { AgentCommandResponse } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
 import { REVERT_LIVE, hiddenTail, revertBoundaryTime, revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
@@ -25,20 +26,6 @@ mock.module('@/api/client', () => ({
 }))
 
 const { useAgentStore } = await import('@/stores/useAgentStore')
-
-function makeStream(overrides: object = {}) {
-  return {
-    blocks: [] as ContentBlock[],
-    currentBlocks: [] as ContentBlock[],
-    status: 'idle' as const,
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 },
-    model: null,
-    lastError: null,
-    currentText: '',
-    currentThinking: '',
-    ...overrides,
-  }
-}
 
 beforeEach(() => {
   postAgentCommand.mockClear()
@@ -78,7 +65,7 @@ describe('compactAgent', () => {
       agentNames: ['lead'],
       revertState: revertedAt(1234, false, { lead: [reverted] }),
       agentStreams: {
-        lead: makeStream({ blocks: [visible] }),
+        lead: agentStream({ blocks: [visible] }),
       },
     })
 
@@ -119,7 +106,7 @@ describe('commands completing after session navigation', () => {
             failureSlots: NO_FAILURES,
             pendingDraft: { content: 'second draft', attachments: [] },
             agentStreams: {
-              lead: makeStream(),
+              lead: agentStream(),
             },
           }
           useAgentStore.setState(nextState)

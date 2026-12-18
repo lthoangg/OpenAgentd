@@ -6,10 +6,10 @@
  * down, so it must not turn bottom-following back on.
  */
 import { describe, it, expect, afterEach, mock } from "bun:test"
+import { userBlock, textBlock } from "../helpers/agent-stream"
 import { act, render, cleanup } from "@testing-library/react"
 import { AgentView } from "@/components/AgentView"
 import { useAgentStore } from "@/stores/useAgentStore"
-import type { ContentBlock } from "@/api/types"
 
 mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 
@@ -19,13 +19,6 @@ afterEach(() => {
     useAgentStore.setState({ sessionId: null })
   })
 })
-
-function makeUserBlock(id: string, content: string): ContentBlock {
-  return { id, type: "user", content }
-}
-function makeTextBlock(id: string, content: string): ContentBlock {
-  return { id, type: "text", content }
-}
 
 async function waitFrame() {
   await act(async () => {
@@ -58,8 +51,8 @@ describe("AgentView — a finishing turn leaves a scrolled-up reader alone", () 
     try {
       const { container, rerender } = render(
         <AgentView
-          blocks={[makeUserBlock("u1", "Explain the build")]}
-          currentBlocks={[makeTextBlock("block-live-1", "A long answer")]}
+          blocks={[userBlock("u1", "Explain the build")]}
+          currentBlocks={[textBlock("block-live-1", "A long answer")]}
           isWorking={true}
         />,
       )
@@ -117,7 +110,7 @@ describe("AgentView — a finishing turn leaves a scrolled-up reader alone", () 
       await act(async () => {
         rerender(
           <AgentView
-            blocks={[makeUserBlock("u1", "Explain the build"), makeTextBlock("m2:text", "A long answer")]}
+            blocks={[userBlock("u1", "Explain the build"), textBlock("m2:text", "A long answer")]}
             currentBlocks={[]}
             isWorking={false}
           />,

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, mock, spyOn } from "bun:test"
+import { userBlock } from "../helpers/agent-stream"
 import { act, render, screen, cleanup, fireEvent } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { AgentView } from "@/components/AgentView"
@@ -48,14 +49,6 @@ function makeQuotaBlock(
       retry_after: 7200,
       resets_at: resetsAt,
     },
-  }
-}
-
-function makeUserBlock(id: string, content = "continue"): ContentBlock {
-  return {
-    id,
-    type: "user",
-    content,
   }
 }
 
@@ -196,7 +189,7 @@ describe("AgentView — waiting_quota status rendering", () => {
     try {
       render(
         <AgentView
-          blocks={[makeUserBlock("u1")]}
+          blocks={[userBlock("u1", "continue")]}
           currentBlocks={[makeQuotaBlock("q-reset", "codex:gpt-5.4", undefined, start / 1000 + 90)]}
           isWorking={true}
         />,
@@ -218,7 +211,7 @@ describe("AgentView — waiting_quota status rendering", () => {
   it("does not keep the quota wait notice after session activity resumes", () => {
     render(
       <AgentView
-        blocks={[makeQuotaBlock("q-old"), makeUserBlock("u-next")]}
+        blocks={[makeQuotaBlock("q-old"), userBlock("u-next", "continue")]}
         currentBlocks={[]}
         isWorking={true}
       />,

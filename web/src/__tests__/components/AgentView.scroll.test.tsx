@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
+import { userBlock, textBlock, thinkingBlock } from "../helpers/agent-stream"
 import { useFakeTimers } from '../fake-timers'
 import { act, render, cleanup } from "@testing-library/react"
 import { AgentView } from "@/components/AgentView"
 import { useAgentStore } from "@/stores/useAgentStore"
-import type { ContentBlock } from "@/api/types"
 
 afterEach(() => {
   cleanup()
@@ -19,16 +19,6 @@ beforeEach(() => {
 mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 
 // ── helpers ───────────────────────────────────────────────────────────────
-
-function makeTextBlock(id: string, content: string): ContentBlock {
-  return { id, type: "text", content }
-}
-function makeUserBlock(id: string, content: string): ContentBlock {
-  return { id, type: "user", content }
-}
-function makeThinkingBlock(id: string, content: string): ContentBlock {
-  return { id, type: "thinking", content }
-}
 
 function renderStream(props: Partial<React.ComponentProps<typeof AgentView>> = {}) {
   return render(
@@ -69,12 +59,12 @@ async function fireScroll(el: HTMLDivElement, distFromBottom: number) {
 
 describe("AgentView — scroll-to-bottom button", () => {
   it("hidden by default (attached)", () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     expect(container.querySelector('button[aria-label^="Jump to latest"]')).toBeNull()
   })
 
   it("appears when user scrolls away from bottom", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 200) // 200px above bottom → detach
     expect(container.querySelector('button[aria-label^="Jump to latest"]')).toBeTruthy()
@@ -82,7 +72,7 @@ describe("AgentView — scroll-to-bottom button", () => {
 
 
   it("clicking button sets attached=true and hides button", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 200)
 
@@ -94,7 +84,7 @@ describe("AgentView — scroll-to-bottom button", () => {
   })
 
   it("uses smooth scroll and ignores scroll events during programmatic scroll", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
 
     const scrollToMock = mock(() => {})
@@ -114,7 +104,7 @@ describe("AgentView — scroll-to-bottom button", () => {
   })
 
   it("hides button when user scrolls back to the bottom", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
 
     await fireScroll(el, 200) // detach
@@ -125,7 +115,7 @@ describe("AgentView — scroll-to-bottom button", () => {
   })
 
   it("is the one jump chip, saying Jump to latest, and counting what arrives while the reader is away", async () => {
-    const view = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const view = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = view.container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 200)
 
@@ -138,7 +128,7 @@ describe("AgentView — scroll-to-bottom button", () => {
 
     view.rerender(
       <AgentView
-        blocks={[makeTextBlock("b1", "Hi"), makeTextBlock("b2", "More"), makeTextBlock("b3", "Even more")]}
+        blocks={[textBlock("b1", "Hi"), textBlock("b2", "More"), textBlock("b3", "Even more")]}
         currentBlocks={[]}
         isWorking={false}
       />,
@@ -148,7 +138,7 @@ describe("AgentView — scroll-to-bottom button", () => {
   })
 
   it("does not detach when keyboard is open (data-keyboard-open attribute)", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
 
     // Simulate keyboard open
@@ -160,7 +150,7 @@ describe("AgentView — scroll-to-bottom button", () => {
   })
 
   it("hides stale button when session resets to empty", async () => {
-    const { container, rerender } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container, rerender } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 200)
     expect(container.querySelector('button[aria-label^="Jump to latest"]')).toBeTruthy()
@@ -173,7 +163,7 @@ describe("AgentView — scroll-to-bottom button", () => {
 
   it("re-attaches when new user message arrives (regardless of scroll position)", async () => {
     const { container, rerender } = renderStream({
-      blocks: [makeTextBlock("b1", "Hello")],
+      blocks: [textBlock("b1", "Hello")],
       isWorking: false,
     })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
@@ -183,7 +173,7 @@ describe("AgentView — scroll-to-bottom button", () => {
     await act(async () => {
       rerender(
         <AgentView
-          blocks={[makeTextBlock("b1", "Hello"), makeUserBlock("u1", "New message")]}
+          blocks={[textBlock("b1", "Hello"), userBlock("u1", "New message")]}
           currentBlocks={[]}
           isWorking={true}
         />,
@@ -196,7 +186,7 @@ describe("AgentView — scroll-to-bottom button", () => {
 
   it("re-attaches after Jump to latest: a delta lets the glide run, then it lands on the new end", async () => {
     const { container, rerender } = renderStream({
-      blocks: [makeTextBlock("b1", "First")],
+      blocks: [textBlock("b1", "First")],
       isWorking: true,
     })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
@@ -229,7 +219,7 @@ describe("AgentView — scroll-to-bottom button", () => {
       await act(async () => {
         rerender(
           <AgentView
-            blocks={[makeTextBlock("b1", "First"), makeTextBlock("b2", "Streamed")]}
+            blocks={[textBlock("b1", "First"), textBlock("b2", "Streamed")]}
             currentBlocks={[]}
             isWorking={true}
           />,
@@ -270,7 +260,7 @@ describe("AgentView — scroll-to-bottom button", () => {
 
 
   it("does not detach on trailing scroll events after programmatic smooth scroll ends (due to scroll-up prevention)", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
 
     // 1. Detach by scrolling away from bottom
@@ -315,7 +305,7 @@ describe("attach-to-stream — session switch", () => {
     act(() => {
       useAgentStore.setState({ sessionId: "session-a" })
     })
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hello")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hello")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
 
     // Detach in session A (user scrolled up to read).
@@ -336,7 +326,7 @@ describe("attach-to-stream — session switch", () => {
 
 describe("attach-to-stream — smooth scroll no-op fallback (WKWebView)", () => {
   it("falls back to an instant jump when smooth scrollTo silently does nothing", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
 
     await fireScroll(el, 200) // detach at scrollTop=300
@@ -362,8 +352,8 @@ describe("attach-to-stream — smooth scroll no-op fallback (WKWebView)", () => 
 
 describe("session layout resize", () => {
   for (const [name, viewportWidth, renderChat] of [
-    ["AgentView on desktop", 1440, () => renderStream({ blocks: [makeTextBlock("b1", "Hi")] })],
-    ["AgentView on mobile", 390, () => renderStream({ blocks: [makeTextBlock("b1", "Hi")] })],
+    ["AgentView on desktop", 1440, () => renderStream({ blocks: [textBlock("b1", "Hi")] })],
+    ["AgentView on mobile", 390, () => renderStream({ blocks: [textBlock("b1", "Hi")] })],
   ] as const) {
     it(`${name} stays attached when collapsing content lowers the scroll range`, async () => {
       const originalResizeObserver = globalThis.ResizeObserver
@@ -472,7 +462,7 @@ describe("session layout resize", () => {
     } as unknown as typeof globalThis.ResizeObserver
 
     try {
-      const { container } = renderStream({ blocks: [makeTextBlock("b1", "Initial content")], isWorking: true })
+      const { container } = renderStream({ blocks: [textBlock("b1", "Initial content")], isWorking: true })
       const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
       const content = container.querySelector(".mx-auto") as HTMLDivElement
       let scrollHeight = 1200
@@ -539,7 +529,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("shows 3 dots when isWorking=true with only user currentBlocks", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeUserBlock("u1", "Hello")],
+      currentBlocks: [userBlock("u1", "Hello")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(3)
@@ -548,7 +538,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("no dots when isWorking=true with a text block in currentBlocks", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeTextBlock("b1", "Response")],
+      currentBlocks: [textBlock("b1", "Response")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(0)
@@ -557,7 +547,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("no dots when isWorking=true with mixed blocks including text", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeUserBlock("u1", "Hi"), makeTextBlock("b1", "Response")],
+      currentBlocks: [userBlock("u1", "Hi"), textBlock("b1", "Response")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(0)
@@ -566,7 +556,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("no dots when isWorking=true with thinking block only", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeThinkingBlock("t1", "Thinking...")],
+      currentBlocks: [thinkingBlock("t1", "Thinking...")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(0)
@@ -575,7 +565,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("no dots when isWorking=true with user and thinking blocks", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeUserBlock("u1", "Hi"), makeThinkingBlock("t1", "Thinking...")],
+      currentBlocks: [userBlock("u1", "Hi"), thinkingBlock("t1", "Thinking...")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(0)
@@ -591,7 +581,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("still shows dots when the only non-user block is a whitespace-only thinking chunk", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeUserBlock("u1", "Hi"), makeThinkingBlock("t1", "\n\n")],
+      currentBlocks: [userBlock("u1", "Hi"), thinkingBlock("t1", "\n\n")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(3)
@@ -600,7 +590,7 @@ describe("AgentView — bounce dots indicator", () => {
   it("still shows dots when the only non-user block is a whitespace-only text chunk", () => {
     const { container } = renderStream({
       blocks: [],
-      currentBlocks: [makeUserBlock("u1", "Hi"), makeTextBlock("b1", "   ")],
+      currentBlocks: [userBlock("u1", "Hi"), textBlock("b1", "   ")],
       isWorking: true,
     })
     expect(container.querySelectorAll('[aria-label="Agent is preparing a response"] > span').length).toBe(3)
@@ -636,7 +626,7 @@ async function fireTouch(el: HTMLDivElement, type: "touchstart" | "touchmove", c
 
 describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   it("AgentView detaches on wheel-up even when scroll events never observe an upward scrollTop", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 0) // establish scrollable metrics, at bottom, attached
 
@@ -647,7 +637,7 @@ describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   })
 
   it("does not re-attach at the bottom while the wheel gesture is still in flight", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 0)
 
@@ -662,7 +652,7 @@ describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   })
 
   it("re-attaches at the bottom once the gesture window has passed", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 0)
 
@@ -675,7 +665,7 @@ describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   })
 
   it("does not detach on wheel-down", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 0)
 
@@ -684,7 +674,7 @@ describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   })
 
   it("does not detach on wheel-up when the pane cannot scroll", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     // default happy-dom metrics: scrollHeight = clientHeight = 0 → not scrollable
 
@@ -693,7 +683,7 @@ describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   })
 
   it("detaches when a touch drag moves the finger downward (scrolling up)", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 0)
 
@@ -703,7 +693,7 @@ describe("attach-to-stream — wheel/touch detach during stream growth", () => {
   })
 
   it("does not detach when a touch drag moves the finger upward (scrolling down)", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")], isWorking: true })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")], isWorking: true })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 0)
 
@@ -732,7 +722,7 @@ describe("AgentView — escaping auto-follow without a wheel event", () => {
   }
 
   it("detaches when the user scrolls up with the keyboard", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     scrollable(container)
 
     // With nothing focused the browser targets <body> — that is the case in
@@ -745,7 +735,7 @@ describe("AgentView — escaping auto-follow without a wheel event", () => {
   })
 
   it("ignores scroll keys typed into a text field", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     scrollable(container)
     const input = document.createElement("textarea")
     document.body.appendChild(input)
@@ -759,7 +749,7 @@ describe("AgentView — escaping auto-follow without a wheel event", () => {
   })
 
   it("ignores scroll keys aimed at a menu or dialog outside the transcript", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     scrollable(container)
     // A listbox/menu item elsewhere in the app navigating itself with arrows.
     const menuItem = document.createElement("div")
@@ -789,7 +779,7 @@ describe("AgentView — escaping auto-follow without a wheel event", () => {
     } as unknown as typeof globalThis.ResizeObserver
 
     try {
-      const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+      const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
       const el = scrollable(container)
       const content = el.querySelector(".space-y-3")?.parentElement as HTMLElement
       const anchor = container.querySelector("[data-chat-scroll-anchor]")!
@@ -828,7 +818,7 @@ describe("AgentView — escaping auto-follow without a wheel event", () => {
 
 describe("AgentView — streaming auto-follow without compositor churn", () => {
   it("opts the transcript scroller out of overflow-anchor and pins a bottom sentinel", () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     const anchor = el.querySelector("[data-chat-scroll-anchor]") as HTMLElement
 
@@ -842,14 +832,14 @@ describe("AgentView — streaming auto-follow without compositor churn", () => {
   // over-wide row let the whole transcript pan sideways on touch screens. Wide
   // content (code, tables, diagrams) scrolls inside its own box.
   it("scrolls the transcript vertically only", () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".oa-chat-scroll") as HTMLDivElement
 
     expect(el.className).toContain("overflow-x-hidden")
   })
 
   it("disables the sentinel's overflow-anchor when the user detaches, and restores it on re-attach", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     const anchor = el.querySelector("[data-chat-scroll-anchor]") as HTMLElement
 
@@ -867,7 +857,7 @@ describe("AgentView — streaming auto-follow without compositor churn", () => {
   // opts into native anchoring only then (index.css keys on data-follow);
   // while following, JS owns the position.
   it("marks the scroller as reading while detached so the browser anchors the view", async () => {
-    const { container } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
+    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     expect(el.dataset.follow).toBe("live")
 
@@ -895,8 +885,8 @@ describe("AgentView — streaming auto-follow without compositor churn", () => {
 
     try {
       const { container } = renderStream({
-        blocks: [makeTextBlock("b1", "Hi")],
-        currentBlocks: [makeTextBlock("b2", "Streaming…")],
+        blocks: [textBlock("b1", "Hi")],
+        currentBlocks: [textBlock("b2", "Streaming…")],
         isWorking: true,
       })
       const el = container.querySelector(".overflow-y-auto") as HTMLDivElement

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { agentStream } from "../helpers/agent-stream";
 import type { Toast } from "@/stores/useToastStore";
 import { inferErrorTitle, useAgentStore } from "@/stores/useAgentStore";
 import { useToastStore } from "@/stores/useToastStore";
@@ -38,22 +39,9 @@ afterEach(() => {
   useToastStore.setState({ toasts: [], push: realPush, dismiss: realDismiss });
 });
 
-function makeStream(status: "idle" | "working" | "error") {
-  return {
-    blocks: [],
-    currentBlocks: [],
-    status,
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 },
-    model: null,
-    lastError: null,
-    currentText: "",
-    currentThinking: "",
-  };
-}
-
 describe("_handleSSEEvent: done", () => {
   it("keeps one retry notice while a call keeps retrying", () => {
-    useAgentStore.setState({ agentStreams: { lead: makeStream("working") } });
+    useAgentStore.setState({ agentStreams: { lead: agentStream({ status: "working" }) } });
     const retry = (attempt: number) =>
       useAgentStore.getState()._handleSSEEvent("provider_status", {
         agent: "lead",
@@ -76,7 +64,7 @@ describe("_handleSSEEvent: done", () => {
     useAgentStore.setState({
       sessionRun: runOf(true),
       agentStreams: {
-        lead: makeStream("error"),
+        lead: agentStream({ status: "error" }),
       },
     });
 
@@ -89,7 +77,7 @@ describe("_handleSSEEvent: done", () => {
     useAgentStore.setState({
       sessionRun: runOf(true),
       agentStreams: {
-        lead: makeStream("working"),
+        lead: agentStream({ status: "working" }),
       },
     });
 
@@ -102,7 +90,7 @@ describe("_handleSSEEvent: done", () => {
     useAgentStore.setState({
       sessionRun: runOf(true),
       agentStreams: {
-        lead: makeStream("idle"),
+        lead: agentStream({ status: "idle" }),
       },
     });
 
@@ -397,7 +385,7 @@ describe("_handleSSEEvent structured error handling", () => {
       category: "provider",
     };
     const call = { agent: "code", model: "router9:test-model", max_attempts: 5, error_type: "HTTPStatusError", status_code: 503, message: null };
-    useAgentStore.setState({ leadName: "code", sessionRun: runOf(true), agentStreams: { code: makeStream("working") } });
+    useAgentStore.setState({ leadName: "code", sessionRun: runOf(true), agentStreams: { code: agentStream({ status: "working" }) } });
     const send = useAgentStore.getState()._handleSSEEvent;
 
     send("provider_status", { ...call, status: "retrying", attempt: 2, delay_seconds: 2.6 });

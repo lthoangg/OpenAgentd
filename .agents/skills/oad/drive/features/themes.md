@@ -7,8 +7,10 @@ folder's `themes/*.json`. The pick is kept on this device.
 
 ## Sub-features
 
-- Light theme and Dark theme pickers: Paper (built in), then each theme
-  that has a set for that mode, named "<name> · <plugin>" or "· You".
+- Light theme and Dark theme pickers: a list with a search field, Paper
+  (built in) first, then each theme that has a set for that mode, named
+  "<name> · <plugin>" or "· You". Typing filters by name or source; arrows
+  and Enter or a click choose.
 - The colours change at once, and only for the mode in use.
 - Gradient wash: shown when the picked theme has one; off until turned on;
   a still gradient behind the app (nothing moves).

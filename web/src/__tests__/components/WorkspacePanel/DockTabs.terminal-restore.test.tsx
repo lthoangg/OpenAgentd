@@ -115,6 +115,23 @@ describe('shell exit in the dock', () => {
     expect(onCloseDock).not.toHaveBeenCalled()
   })
 
+  it('hides the canvas when the last shell exits beside an unavailable Changes tab', async () => {
+    const onCloseDock = mock(() => {})
+    const { result, rerender } = renderHook(
+      ({ noGit }) => useDockTabs({ workspace: WS, noGit, terminalOpenKey: 1, viewRequest: null, onCloseDock }),
+      { initialProps: { noGit: false } },
+    )
+    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    act(() => result.current.openGitTab())
+    expect(result.current.visibleTabs.map((tab) => tab.type)).toContain('review')
+    rerender({ noGit: true })
+    expect(result.current.visibleTabs.map((tab) => tab.type)).toEqual(['terminal'])
+
+    act(() => callbacks.onExit?.())
+    expect(result.current.visibleTabs).toEqual([])
+    expect(onCloseDock).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the tab when another window takes the shell', async () => {
     const onCloseDock = mock(() => {})
     const { result } = renderTabs(1, { onCloseDock })

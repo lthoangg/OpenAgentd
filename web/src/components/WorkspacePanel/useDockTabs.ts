@@ -200,6 +200,13 @@ export function useDockTabs({
   useEffect(() => {
     if (open) void useTerminalStore.getState().restoreSessions(workspace)
   }, [open, workspace])
+  // A chat workspace is not a repository: no Git tabs in its strip. Plan and
+  // Result show only once the session has a plan or a goal (a remembered or
+  // requested tab waits, hidden, until then).
+  const hidden = useCallback(
+    (tab: DockTab) => (noGit && GIT_VIEWS.has(tab.type)) || (!hasPlan && tab.type === 'plan') || (!hasResult && tab.type === 'result'),
+    [noGit, hasPlan, hasResult],
+  )
   // Shells belong to the workspace: adopt them into whatever tabs are shown.
   useEffect(() => {
     // Only an explicit shell exit closes its tab; a disconnected shell stays
@@ -214,10 +221,10 @@ export function useDockTabs({
     setState((current) => syncTerminalTabs(current, remaining, frontId))
     for (const meta of exited) useTerminalStore.getState().close(meta.id)
     if (open && exitedIds.size && state.tabs.some((tab) => tab.type === 'terminal' && exitedIds.has(tab.termId))
-      && syncTerminalTabs(state, remaining, frontId).tabs.length === 0) {
+      && !stripTabs(syncTerminalTabs(state, remaining, frontId)).some((tab) => !hidden(tab))) {
       onCloseDock?.()
     }
-  }, [terminalMetas, stateKey, workspace, state, open, phone, onCloseDock])
+  }, [terminalMetas, stateKey, workspace, state, open, phone, onCloseDock, hidden])
   // Remember the strip's terminal order, so the next reload restores it.
   const terminalTabOrder = useMemo(
     () => stripTabs(state).flatMap((tab) => (tab.type === 'terminal' ? [tab.termId] : [])),
@@ -227,13 +234,6 @@ export function useDockTabs({
     useTerminalStore.getState().noteTerminalOrder(workspace, terminalTabOrder)
   }, [workspace, terminalTabOrder, terminalMetas])
 
-  // A chat workspace is not a repository: no Git tabs in its strip. Plan and
-  // Result show only once the session has a plan or a goal (a remembered or
-  // requested tab waits, hidden, until then).
-  const hidden = useCallback(
-    (tab: DockTab) => (noGit && GIT_VIEWS.has(tab.type)) || (!hasPlan && tab.type === 'plan') || (!hasResult && tab.type === 'result'),
-    [noGit, hasPlan, hasResult],
-  )
   const visibleTabs = useMemo(() => stripTabs(state).filter((tab) => !hidden(tab)), [state, hidden])
   const activeTab = useMemo<DockTab | undefined>(() => {
     const id = state.active

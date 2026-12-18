@@ -33,8 +33,11 @@ describe('answer headings', () => {
 })
 
 describe('task lists', () => {
-  it('drops the bullet in front of a checkbox item and gives the box the theme colour', () => {
-    expect(css).toMatch(/\.oa-prose li:has\(> input\[type="checkbox"\]:first-child\)\s*\{[^}]*list-style:\s*none/)
-    expect(css).toMatch(/\.oa-prose li > input\[type="checkbox"\]\s*\{[^}]*accent-color:\s*var\(--color-accent\)/)
+  it.each([
+    ['tight', '> input[type="checkbox"]:first-child'],
+    ['loose', '> p:first-child > input[type="checkbox"]:first-child'],
+  ])('uses only the themed checkbox marker for %s items', (_kind, checkbox) => {
+    expect(rulesFor(`.oa-prose li:has(${checkbox})`)).toMatch(/list-style:\s*none/)
+    expect(rulesFor(`.oa-prose li ${checkbox}`)).toMatch(/accent-color:\s*var\(--color-accent\)/)
   })
 })

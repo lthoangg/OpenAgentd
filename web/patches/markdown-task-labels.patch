@@ -1,0 +1,27 @@
+diff --git a/dist/parser.js b/dist/parser.js
+--- a/dist/parser.js
++++ b/dist/parser.js
+@@ -171,11 +171,8 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+             const marker = listMarker(current());
+             if (!marker || marker.marker !== first.marker || marker.indent !== baseIndent)
+                 break;
+-            let firstLine = marker.content;
+-            const task = firstLine.match(/^\[([ xX])\]\s+(.*)$/);
+-            const checked = task ? task[1].toLowerCase() === 'x' : undefined;
+-            if (task)
+-                firstLine = task[2];
+-            const itemLines = [firstLine];
++            const task = marker.content.match(/^\[([ xX])\]\s+(.*)$/);
++            // A number on the checkbox's own line is label text, not a nested list.
++            const itemLines = [task ? task[2].replace(/^(\d{1,9})([.)])(?=[ \t]|$)/, '$1\\$2') : marker.content];
+             cursor++;
+             while (cursor < inputLines.length) {
+@@ -215,7 +212,7 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+                 }
+             }
+             const parser = createNestedParser(itemLines);
+-            items.push({ type: 'listItem', children: parser.parse(), ...(checked !== undefined && { checked }) });
++            items.push({ type: 'listItem', children: parser.parse(), ...(task && { checked: task[1] !== ' ' }) });
+             loose ||= parser.loose;
+         }
+         return {

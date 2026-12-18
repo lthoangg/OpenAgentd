@@ -1422,11 +1422,14 @@ html[data-app-hidden="true"] *::after {
 .oa-prose li { margin-bottom: 0.25em; }
 /* GFM task lists: the checkbox is the marker, so the bullet goes and the box
  * sits where it was (the text lines up with the other items'), in the
- * theme's accent instead of the platform's blue. */
-.oa-prose li:has(> input[type="checkbox"]:first-child) {
+ * theme's accent instead of the platform's blue. The parser wraps the label
+ * and checkbox in a paragraph when the items are separated by blank lines. */
+.oa-prose li:has(> input[type="checkbox"]:first-child),
+.oa-prose li:has(> p:first-child > input[type="checkbox"]:first-child) {
   list-style: none;
 }
-.oa-prose li > input[type="checkbox"] {
+.oa-prose li > input[type="checkbox"]:first-child,
+.oa-prose li > p:first-child > input[type="checkbox"]:first-child {
   accent-color: var(--color-accent);
   margin: 0 0.4em 0 -1.35em;
   vertical-align: -0.1em;

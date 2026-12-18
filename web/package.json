@@ -80,5 +80,8 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-svgr": "^5.2.0"
+  },
+  "patchedDependencies": {
+    "@tanstack/markdown@1.2.2": "patches/markdown-task-labels.patch"
   }
 }

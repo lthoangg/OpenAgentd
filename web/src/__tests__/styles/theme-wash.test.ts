@@ -10,7 +10,8 @@
 import { describe, expect, it } from 'bun:test'
 import { readSrc, stripComments } from '@/__tests__/helpers/rest/css'
 
-const css = stripComments(readSrc('index.css'))
+const indexCss = stripComments(readSrc('index.css'))
+const css = stripComments(readSrc('styles/theme-wash.css'))
 
 function washRule(): { selectors: string[]; body: string } {
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
@@ -26,7 +27,8 @@ function washRule(): { selectors: string[]; body: string } {
 }
 
 describe('theme gradient wash (index.css)', () => {
-  it('anchors the wash to the viewport so adjacent panels share one seamless gradient', () => {
+  it('imports styles/theme-wash.css from index.css and anchors the wash to the viewport', () => {
+    expect(indexCss).toContain('@import "./styles/theme-wash.css"')
     const { body } = washRule()
     expect(body).toMatch(/background-image:\s*var\(--theme-wash\)/)
     expect(body).toMatch(/background-attachment:\s*fixed/)

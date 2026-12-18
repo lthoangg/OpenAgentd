@@ -66,10 +66,10 @@ function VimModeSetting() {
       <ul className="divide-y divide-(--color-border-subtle)">
         <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
           <div className="min-w-0 flex-1">
-            <p className={TEXT.label}>Vim mode</p>
-            <p className={TEXT.hint}>j and k scroll the area in front three lines; r reloads the preview page. Stored on this device.</p>
+            <p className={TEXT.label}>Use Vim keybindings</p>
+            <p className={TEXT.hint}>j and k scroll the area in front three lines; r reloads the preview page. Works in the sidebar, the transcript and a preview. Stored on this device.</p>
           </div>
-          <Switch aria-label="Vim mode" checked={vimMode} onCheckedChange={setVimMode} />
+          <Switch aria-label="Vim keybindings" checked={vimMode} onCheckedChange={setVimMode} />
         </li>
       </ul>
     </SectionCard>

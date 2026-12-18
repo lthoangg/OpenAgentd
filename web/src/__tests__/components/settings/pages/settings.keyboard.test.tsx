@@ -103,7 +103,7 @@ describe('KeyboardSettingsPage', () => {
   it('offers the Vim mode switch on this device, only with a fine pointer', async () => {
     window.matchMedia = ((query: string) => ({ matches: query === '(pointer: fine)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     renderPage()
-    const toggle = await screen.findByRole('switch', { name: 'Vim mode' })
+    const toggle = await screen.findByRole('switch', { name: 'Vim keybindings' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(toggle)
     expect(useDisplayPrefsStore.getState().vimMode).toBe(true)
@@ -114,6 +114,6 @@ describe('KeyboardSettingsPage', () => {
     window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     renderPage()
     await screen.findAllByRole('button', { name: /^Change the shortcut for / })
-    expect(screen.queryByRole('switch', { name: 'Vim mode' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Vim keybindings' })).toBeNull()
   })
 })

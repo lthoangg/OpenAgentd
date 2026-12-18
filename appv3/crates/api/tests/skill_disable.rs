@@ -17,6 +17,11 @@ fn skill_file(name: &str) -> std::path::PathBuf {
     appv3_core::settings().skills_dir.join(name).join("SKILL.md")
 }
 
+/// The names the composer's `/` menu offers.
+fn menu_names(menu: &Value) -> Vec<String> {
+    menu["commands"].as_array().map(|rows| rows.iter().filter_map(|c| c["name"].as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
 fn config_state() -> appv3_core::skill_state::SkillState {
     appv3_core::skill_state::load_from(&appv3_core::skill_state::path()).unwrap()
 }
@@ -47,6 +52,11 @@ async fn a_skill_turns_off_and_on_without_its_files_changing_and_delete_clears_i
     assert!(std::path::Path::new(&saved.disabled[0]).ends_with("skills/deploy"), "the entry names the skill's folder: {saved:?}");
     assert!(folder.is_dir(), "the folder stays");
 
+    // The `/` menu must not offer it: its body asks the model to load the skill
+    // through the tool, which now refuses it.
+    let (_, menu) = call(&app, "GET", "/api/commands", None).await;
+    assert!(!menu_names(&menu).contains(&"deploy".to_string()), "a disabled skill is out of the / menu: {menu}");
+
     // The list keeps the row, marked off, with the file's own flag beside it.
     let (st, list) = call(&app, "GET", "/api/skills", None).await;
     assert_eq!(st, StatusCode::OK);
@@ -61,6 +71,8 @@ async fn a_skill_turns_off_and_on_without_its_files_changing_and_delete_clears_i
     assert_eq!(std::fs::read(&file).unwrap(), bytes);
     let (_, list) = call(&app, "GET", "/api/skills", None).await;
     assert_eq!(row(&list, "deploy")["disabled"], json!(false));
+    let (_, menu) = call(&app, "GET", "/api/commands", None).await;
+    assert!(menu_names(&menu).contains(&"deploy".to_string()), "a skill that is on is back in the / menu: {menu}");
 
     // A built-in skill can be quieted too: the switch writes this app's config,
     // never the read-only file the launch rewrites.

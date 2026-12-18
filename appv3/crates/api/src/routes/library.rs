@@ -100,11 +100,13 @@ async fn list_commands(q: Qs) -> ApiResult<Response> {
 
 /// Skills as slash commands (`source: "skill"`), after the user's commands
 /// and the built-ins, which keep their names. A skill with
-/// `user-invocable: false` is the model's only.
+/// `user-invocable: false` is the model's only. A skill switched off here is
+/// left out too: the menu's body tells the model to load it, which the tool
+/// now refuses, so the menu must not offer it.
 fn skill_commands(workspace: Option<&Path>, commands: &[MdItem]) -> Vec<MdItem> {
     skills::discover_skills(workspace)
         .into_iter()
-        .filter(|s| s.user_invocable && !s.description.trim().is_empty() && builtin_commands().get(&s.name).is_none() && !commands.iter().any(|c| c.name == s.name))
+        .filter(|s| s.user_invocable && !s.disabled && !s.description.trim().is_empty() && builtin_commands().get(&s.name).is_none() && !commands.iter().any(|c| c.name == s.name))
         .map(|s| MdItem {
             body: skill_command_body(&s.name),
             name: s.name,

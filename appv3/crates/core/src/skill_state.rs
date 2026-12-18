@@ -8,6 +8,10 @@
 //! never silently off. Discovery marks an entry's skill off for this app only
 //! (the session's skill list); the `skill` tool refuses it while `/name` still
 //! runs it, and Delete removes the folder and clears its entry.
+//!
+//! The entries are absolute folders on this computer, so the file is
+//! machine-local: a config folder copied to another machine names no folder
+//! there and leaves every skill on, which is the safe reading.
 
 use crate::schema_version::{Format, SchemaVersion};
 use anyhow::Result;

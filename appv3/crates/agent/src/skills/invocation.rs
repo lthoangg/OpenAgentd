@@ -66,6 +66,10 @@ pub async fn profile_skill(name: &str, workspace: Option<&Path>) -> Option<(Stri
 async fn profile_skill_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], name: &str, workspace: Option<&Path>) -> Option<(String, String)> {
     for c in candidates(roots, plugins) {
         match load_candidate_with_meta(&c, workspace, |n, s| n == name || s == name).await {
+            // A profile names the skills a session starts with, so one switched
+            // off here must not come back through the profile: that would load
+            // it in full although its own list no longer offers it.
+            Ok(Some((_, found))) if found.disabled => continue,
             Ok(Some((_, found))) => return Some((found.name, found.text)),
             Ok(None) => {}
             Err(e) => tracing::warn!("profile_skill_skipped path={} error={}", c.path.display(), e),

@@ -78,7 +78,9 @@ Full instructions the agent reads when it calls skill("skill-name").
   folder, keyed by the skill's folder, so `SKILL.md` is never edited and
   another tool still reads and runs the skill. The `skill` tool refuses a
   skill left out of its list for either reason; the user still runs it by
-  typing `/name`, and Delete removes the folder and its entry.
+  typing `/name`, and Delete removes the folder and its entry. Those entries
+  are absolute folders on this computer, so `skills.json` is machine-local: a
+  config folder copied elsewhere names nothing there and leaves every skill on.
 - `$ARGUMENTS` in the body is replaced by the text typed after `/name`
   (`$0`, `$1`… by its words); without a placeholder that text follows as
   `ARGUMENTS: …`.

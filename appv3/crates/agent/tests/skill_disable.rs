@@ -124,3 +124,27 @@ async fn a_file_that_hides_its_skill_from_the_model_is_refused_by_name_too() {
     assert!(err.to_string().contains("disable-model-invocation"), "{err}");
     assert!(appv3_agent::skills::invocation::skill_invocation("/prompt", Some(&ws)).await.is_some(), "the user still runs it");
 }
+
+/// An agent profile names the skills a session starts with, so a skill switched
+/// off here must not come back through the profile: that would load it in full
+/// at session start although the session's own list no longer offers it.
+#[tokio::test]
+async fn a_profile_does_not_preload_a_skill_this_app_switched_off() {
+    let root = tempfile::tempdir().unwrap();
+    setup_env(root.path());
+    let ws = root.path().join("ws");
+    let skills = appv3_core::settings().skills_dir.clone();
+    let deploy = skill_in(&skills, "deploy", "");
+
+    let loaded = appv3_agent::skills::invocation::profile_skill("deploy", Some(&ws)).await;
+    assert!(loaded.is_some(), "a profile loads the skill while it is on");
+
+    appv3_core::skill_state::set_disabled(&deploy, true).unwrap();
+    assert!(
+        appv3_agent::skills::invocation::profile_skill("deploy", Some(&ws)).await.is_none(),
+        "a profile must not preload a skill this app switched off"
+    );
+
+    appv3_core::skill_state::set_disabled(&deploy, false).unwrap();
+    assert!(appv3_agent::skills::invocation::profile_skill("deploy", Some(&ws)).await.is_some(), "turning it back on restores the profile load");
+}

@@ -33,12 +33,6 @@ pub const PLAN_DECISION_EXTRA: &str = "plan_decision";
 /// Appended to an approval that started a goal.
 pub(super) const KEEP_GOING_NOTE: &str = " The user chose to keep going until done: a session goal now runs this plan (see `<session_goal>`), so turns continue on their own. When output in this conversation proves the plan's Done when, call `update_goal` with status \"complete\".";
 
-/// What a review an older version left open as a question returns when
-/// startup closes it: the decision comes back as a message.
-pub fn submitted_text(revision: u64) -> String {
-    format!("Submitted plan revision {revision} for review. Your turn ends here; the user's decision arrives as their next message.")
-}
-
 /// What the held `plan` call returns when the user approves `revision`.
 pub fn approved_text(revision: u64) -> String {
     format!("The user approved plan revision {revision}. Their approval follows as a message.")

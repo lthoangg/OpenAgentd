@@ -350,12 +350,6 @@ pub fn note_extra(goal: &SessionGoal) -> Map<String, Value> {
     note
 }
 
-/// Whether `session_id` has an active goal (one that takes turns now, or
-/// waits only for queued messages or subagents).
-pub async fn has_active_goal(pool: &DbPool, session_id: &str) -> Result<bool> {
-    Ok(db::live_session_goal(pool, session_id).await?.is_some_and(|g| g.is_active()))
-}
-
 /// Release the rules note of every goal that is no longer live: unpin it and
 /// let compaction summarize it, then add a `<goal_ended>` note. Only call
 /// between turns: it appends rows. Returns how many goals it released.

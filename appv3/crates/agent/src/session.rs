@@ -390,9 +390,6 @@ impl AgentSession {
     pub fn last_error(&self) -> Option<String> {
         self.last_error_info.lock().unwrap().as_ref()?["message"].as_str().map(String::from)
     }
-    pub fn last_error_info(&self) -> Option<Value> {
-        self.last_error_info.lock().unwrap().clone()
-    }
     pub fn is_busy(&self) -> bool {
         self.control.lock().unwrap().is_busy()
     }

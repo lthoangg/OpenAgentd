@@ -364,14 +364,6 @@ impl StreamStore {
         turns.insert(session_id.to_string(), TurnState::fresh(now));
     }
 
-    /// `ensure_turn`.
-    pub fn ensure_turn(&self, session_id: &str) {
-        let exists = self.turns.lock().unwrap().contains_key(session_id);
-        if !exists {
-            self.init_turn(session_id, false);
-        }
-    }
-
     pub fn has_turn(&self, session_id: &str) -> bool {
         self.turns.lock().unwrap().contains_key(session_id)
     }

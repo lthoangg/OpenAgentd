@@ -36,13 +36,6 @@ pub fn parse_slash_invocation(message: &str) -> Option<(String, String)> {
     Some((token.replacen(':', "/", 1), rest[end..].trim().to_string()))
 }
 
-/// The skill `message` runs (`/name args`), loaded and with its arguments
-/// filled in; `None` when it starts with no skill the user may run.
-pub async fn skill_invocation(message: &str, workspace: Option<&Path>) -> Option<SkillInvocation> {
-    let (name, arguments) = parse_slash_invocation(message)?;
-    invoke_in(&skill_roots(workspace), &plugin_skills(), &name, &arguments, workspace).await
-}
-
 /// What `/name args` at the start of `message` runs: the user's command
 /// file of that name ([`super::commands`]), else a skill the user may run.
 /// Built-in commands are the caller's to rule out first.

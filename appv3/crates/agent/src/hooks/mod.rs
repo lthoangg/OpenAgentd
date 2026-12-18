@@ -89,9 +89,6 @@ impl AgentState {
     pub fn meta_str(&self, key: &str) -> Option<String> {
         self.meta_get(key).and_then(|v| v.as_str().map(String::from))
     }
-    pub fn meta_set(&self, key: &str, value: Value) {
-        self.metadata.lock().unwrap().insert(key.to_string(), value);
-    }
     pub fn meta_pop(&self, key: &str) -> Option<Value> {
         self.metadata.lock().unwrap().shift_remove(key)
     }

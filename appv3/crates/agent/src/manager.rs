@@ -48,10 +48,6 @@ pub fn try_pool() -> Option<DbPool> {
     MANAGER.get().map(|m| m.pool.clone())
 }
 
-pub fn provider_factory() -> ProviderFactory {
-    mgr().factory.clone()
-}
-
 const BLOCKED: &[&str] = &["/etc", "/proc", "/sys", "/dev", "/run", "/boot", "/sbin", "/bin", "/usr/bin", "/usr/sbin", "/private/etc"];
 
 fn expanduser(p: &str) -> PathBuf {

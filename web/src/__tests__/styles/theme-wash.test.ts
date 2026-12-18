@@ -61,6 +61,13 @@ describe('theme gradient wash (index.css)', () => {
   it('paints gradient frames using border-box clipping and guards breathing behind prefers-reduced-motion', () => {
     expect(css).toContain('var(--theme-wash-border)')
     expect(css).toContain('html[data-theme-wash] .oa-composer-pill')
+    expect(css).toContain('[data-session-row]:has([aria-current="page"])')
+    expect(css).toContain('[data-user-bubble] .rounded-control')
+    expect(css).toContain('[data-slot="segmented-control"]')
+    expect(css).toContain('[data-slot="button"][data-variant="secondary"]')
+    expect(css).toContain('[data-slot="dialog-content"]')
+    expect(css).toContain('[data-slot="input"]')
+    expect(css).toContain('kbd.rounded-xs')
     expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*html\[data-theme-wash\]\[data-theme-breathe\]/)
     expect(css).toContain('@keyframes oa-theme-breathe')
   })

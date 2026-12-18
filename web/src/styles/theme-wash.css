@@ -45,7 +45,9 @@ html[data-theme-wash] .oa-composer-pill {
   background-attachment: fixed, scroll, fixed;
 }
 
-html[data-theme-wash] [data-sidebar-panel] [aria-current="page"],
+/* Active sidebar rows (whole row including timestamp) and active dock tabs. */
+html[data-theme-wash] [data-sidebar-panel] [data-session-row]:has([aria-current="page"]),
+html[data-theme-wash] [data-sidebar-panel] [aria-current="page"]:not([data-sidebar-session]),
 html[data-theme-wash] [data-review-dock] [aria-current="true"] {
   border: 1px solid transparent;
   background-image:
@@ -56,14 +58,64 @@ html[data-theme-wash] [data-review-dock] [aria-current="true"] {
   background-attachment: scroll, fixed;
 }
 
-html[data-theme-wash] [data-settings-page] .rounded-surface {
-  border-color: transparent;
+/* Card-filled surfaces: dialogs, popovers, menus, tooltips, Settings & stage cards. */
+html[data-theme-wash] [data-settings-page] .rounded-surface,
+html[data-theme-wash] [data-slot="dialog-content"],
+html[data-theme-wash] [data-slot="popover-content"],
+html[data-theme-wash] [data-slot="dropdown-panel"],
+html[data-theme-wash] [data-slot="tooltip-content"],
+html[data-theme-wash] [data-sessions-dashboard],
+html[data-theme-wash] [data-workspace-card],
+html[data-theme-wash] [data-chat-shell] .rounded-surface.border:not([role="alert"]),
+html[data-theme-wash] [data-review-dock] .rounded-surface.border:not([role="alert"]) {
+  border: 1px solid transparent;
   background-image:
     linear-gradient(var(--bg-card), var(--bg-card)),
     var(--theme-wash-border);
   background-origin: padding-box, border-box;
   background-clip: padding-box, border-box;
   background-attachment: scroll, fixed;
+}
+
+/* Key-filled controls, user bubbles, info callouts, segmented pills, and keycaps. */
+html[data-theme-wash] [data-user-bubble] .rounded-control,
+html[data-theme-wash] [role="status"].rounded-control.border,
+html[data-theme-wash] [data-slot="segmented-control"],
+html[data-theme-wash] [data-slot="tabs-list"][data-variant="default"],
+html[data-theme-wash] [data-slot="button"][data-variant="secondary"],
+html[data-theme-wash] kbd.rounded-xs {
+  border: 1px solid transparent;
+  background-image:
+    linear-gradient(var(--bg-key), var(--bg-key)),
+    var(--theme-wash-border);
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  background-attachment: scroll, fixed;
+}
+
+html[data-theme-wash] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+  background-image:
+    linear-gradient(var(--color-fill-key-hover), var(--color-fill-key-hover)),
+    var(--theme-wash-border);
+}
+
+/* Input-filled fields and tool call sections. */
+html[data-theme-wash] [data-slot="input"],
+html[data-theme-wash] [data-slot="textarea"],
+html[data-theme-wash] [data-tool-call] section.border {
+  border-color: transparent;
+  background-image:
+    linear-gradient(var(--bg-input), var(--bg-input)),
+    var(--theme-wash-border);
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  background-attachment: scroll, fixed;
+}
+
+html.dark[data-theme-wash] [data-tool-call] section.border {
+  background-image:
+    linear-gradient(var(--bg-card), var(--bg-card)),
+    var(--theme-wash-border);
 }
 
 @keyframes oa-theme-breathe {
@@ -82,7 +134,8 @@ html[data-theme-wash] [data-settings-page] .rounded-surface {
   html[data-theme-wash][data-theme-breathe] [data-list-header],
   html[data-theme-wash][data-theme-breathe] [data-focus-region="composer"],
   html[data-theme-wash][data-theme-breathe] .oa-composer-pill,
-  html[data-theme-wash][data-theme-breathe] [data-sidebar-panel] [aria-current="page"],
+  html[data-theme-wash][data-theme-breathe] [data-sidebar-panel] [data-session-row]:has([aria-current="page"]),
+  html[data-theme-wash][data-theme-breathe] [data-sidebar-panel] [aria-current="page"]:not([data-sidebar-session]),
   html[data-theme-wash][data-theme-breathe] [data-review-dock] [aria-current="true"],
   html[data-theme-wash][data-theme-breathe] [data-chat-shell] header.mobile-safe-header,
   html[data-theme-wash][data-theme-breathe] [data-phone-stack-page],
@@ -91,7 +144,22 @@ html[data-theme-wash] [data-settings-page] .rounded-surface {
   html[data-theme-wash][data-theme-breathe] [data-settings-modal] [data-slot="overlay-header"],
   html[data-theme-wash][data-theme-breathe] [data-settings-modal] main,
   html[data-theme-wash][data-theme-breathe] [data-settings-page],
-  html[data-theme-wash][data-theme-breathe] [data-settings-page] .rounded-surface {
+  html[data-theme-wash][data-theme-breathe] [data-settings-page] .rounded-surface,
+  html[data-theme-wash][data-theme-breathe] [data-slot="dialog-content"],
+  html[data-theme-wash][data-theme-breathe] [data-slot="popover-content"],
+  html[data-theme-wash][data-theme-breathe] [data-slot="dropdown-panel"],
+  html[data-theme-wash][data-theme-breathe] [data-slot="tooltip-content"],
+  html[data-theme-wash][data-theme-breathe] [data-sessions-dashboard],
+  html[data-theme-wash][data-theme-breathe] [data-workspace-card],
+  html[data-theme-wash][data-theme-breathe] [data-user-bubble] .rounded-control,
+  html[data-theme-wash][data-theme-breathe] [role="status"].rounded-control.border,
+  html[data-theme-wash][data-theme-breathe] [data-slot="segmented-control"],
+  html[data-theme-wash][data-theme-breathe] [data-slot="tabs-list"][data-variant="default"],
+  html[data-theme-wash][data-theme-breathe] [data-slot="button"][data-variant="secondary"],
+  html[data-theme-wash][data-theme-breathe] kbd.rounded-xs,
+  html[data-theme-wash][data-theme-breathe] [data-slot="input"],
+  html[data-theme-wash][data-theme-breathe] [data-slot="textarea"],
+  html[data-theme-wash][data-theme-breathe] [data-tool-call] section.border {
     background-size: 220% 220%;
     animation: oa-theme-breathe var(--theme-breathe-duration, 14s) ease-in-out infinite;
   }

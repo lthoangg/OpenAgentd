@@ -30,7 +30,7 @@ pub mod theme;
 pub mod update_run;
 pub mod which;
 
-pub use error::{panic_message, AppError, AppResult};
+pub use error::panic_message;
 pub use path_locks::{acquire_all_locks, path_lock, PathLockManager};
 pub use settings::{settings, Settings};
 

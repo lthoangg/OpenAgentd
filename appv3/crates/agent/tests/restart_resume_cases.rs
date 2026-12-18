@@ -247,3 +247,51 @@ async fn a_lead_stops_waiting_on_an_agent_the_restart_left_stopped() {
         tokio::time::timeout(Duration::from_secs(10), s.wait_turn_finished()).await.expect("turns finish");
     }
 }
+
+/// Two sessions that each wait on the other's report (an earlier release let
+/// them ask each other) never answer: each turn ends with its own work still
+/// out. The next start stops the newer link of the circle, so the session
+/// that sent it answers the other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restart_breaks_two_sessions_waiting_on_each_other() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    setup_roots(root);
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![]));
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
+    manager::init(pool.clone(), factory);
+    let dir = root.join("project");
+    std::fs::create_dir_all(&dir).unwrap();
+    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
+    let session = |answer: &'static str| {
+        let (pool, ws) = (pool.clone(), ws.clone());
+        async move {
+            let sid = cut_off_session(&pool, &ws, None, None).await;
+            appv3_db::save_message(&pool, &sid, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
+            appv3_db::save_message(&pool, &sid, NewMessage::assistant(Some(answer.into()))).await.unwrap();
+            sid
+        }
+    };
+    let a = session("A asked B.").await;
+    let b = session("B is done.").await;
+    appv3_agent::delegation::link(&pool, &a, &b, true).await.unwrap();
+    appv3_agent::delegation::link(&pool, &b, &a, true).await.unwrap();
+
+    restart_resume::set_resume_spacing(Duration::ZERO);
+    restart_resume::resume_after_restart(&pool).await;
+
+    let status = |from: &str, to: &str| {
+        let (pool, from, to) = (pool.clone(), from.to_string(), to.to_string());
+        async move { appv3_db::get_delegation(&pool, &from, &to).await.unwrap().unwrap().status }
+    };
+    assert_eq!(status(&b, &a).await, "stopped", "the newer link of the circle is stopped");
+    assert_eq!(status(&a, &b).await, "answered", "B, no longer waiting, answers A");
+    wait_until_async("A to hear B's answer", async || {
+        rows(&pool, &a).await.iter().any(|r| r.extra_json().is_some_and(|e| e["reply_from"]["status"] == "completed") && r.content.as_deref() == Some("B is done."))
+    })
+    .await;
+    if let Some(s) = manager::find_live_session(&ws, Some(&a)) {
+        tokio::time::timeout(Duration::from_secs(10), s.wait_turn_finished()).await.expect("turns finish");
+    }
+}

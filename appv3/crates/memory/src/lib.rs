@@ -603,19 +603,6 @@ fn assert_no_symlinks(path: &Path) -> Result<(), MemoryError> {
     Ok(())
 }
 
-/// `assert_authorized_memory_path` (used by file-mutating tools).
-pub fn assert_authorized_memory_path(path: &Path) -> Result<(), MemoryError> {
-    if path.extension().map(|e| e.to_string_lossy().to_lowercase() != "md").unwrap_or(true) {
-        return Err(MemoryError::Containment(format!("Memory files must have a .md extension: {}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())));
-    }
-    assert_no_symlinks(path)?;
-    let root = global_memory_root();
-    if !canon(path).starts_with(&root) {
-        return Err(MemoryError::Scope(format!("Memory mutation is only allowed in global memory ({}): {}", root.display(), path.display())));
-    }
-    Ok(())
-}
-
 fn resolve_scope_file(root: &Path, rel: &str) -> Result<PathBuf, MemoryError> {
     let norm = Path::new(rel);
     if norm.is_absolute() || norm.components().any(|c| matches!(c, Component::ParentDir)) {

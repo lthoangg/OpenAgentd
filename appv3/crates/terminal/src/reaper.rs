@@ -1,21 +1,21 @@
 //! The reaper: one task, alive while any terminal session exists, that
 //! closes sessions whose shell exited, that nobody attached to for
-//! [`detached_grace`], or that sat idle with no command running.
+//! [`DETACHED_GRACE`], or that sat idle with no command running.
 
-use crate::{detached_grace, sessions, TerminalSession, IDLE_TIMEOUT, REAP_NOW};
+use crate::{sessions, TerminalSession, DETACHED_GRACE, IDLE_TIMEOUT, REAP_NOW};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Why a session should be closed now, if it should: its shell exited, nobody
-/// has been attached for [`detached_grace`], or it is idle (with no command
+/// has been attached for [`DETACHED_GRACE`], or it is idle (with no command
 /// running).
 pub(crate) fn reap_reason(s: &TerminalSession) -> Option<&'static str> {
     if !s.alive() {
         return Some("exited");
     }
-    if s.output.detached_for().is_some_and(|d| d > detached_grace()) {
+    if s.output.detached_for().is_some_and(|d| d > DETACHED_GRACE) {
         return Some("detached");
     }
     // A running command keeps its session, however quiet it is.
@@ -74,7 +74,7 @@ pub(crate) fn ensure_reaper() {
     };
     handle.spawn(async {
         loop {
-            let tick = (IDLE_TIMEOUT.min(detached_grace()) / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
+            let tick = (IDLE_TIMEOUT.min(DETACHED_GRACE) / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
             tokio::select! {
                 _ = tokio::time::sleep(tick) => {}
                 _ = REAP_NOW.notified() => {}

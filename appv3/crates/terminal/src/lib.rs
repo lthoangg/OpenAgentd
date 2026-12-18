@@ -45,8 +45,7 @@ pub const MAX_SESSIONS: usize = 8;
 /// Idle sessions are reaped after this long (`IDLE_TIMEOUT_SECONDS`), unless
 /// a command is still running in them ([`TerminalSession::busy`]).
 pub const IDLE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-/// A session nobody is attached to is closed after this long. Tests can
-/// shorten it with [`set_detached_grace`].
+/// A session nobody is attached to is closed after this long.
 pub const DETACHED_GRACE: Duration = Duration::from_secs(10 * 60);
 /// Raw PTY output kept per session for replay.
 pub const RING_BYTES: usize = 2 * 1024 * 1024;
@@ -55,22 +54,6 @@ pub const CHUNK_BYTES: usize = 64 * 1024;
 const READ_CHUNK: usize = 65536;
 /// Outer-terminal identity vars that must not leak into the spawned shell.
 const IDENTITY_LEAK_KEYS: [&str; 2] = ["TERM_SESSION_ID", "ITERM_SESSION_ID"];
-
-static GRACE_OVERRIDE_MS: AtomicU64 = AtomicU64::new(0);
-
-/// The detached-session grace in force ([`DETACHED_GRACE`] unless overridden).
-pub fn detached_grace() -> Duration {
-    match GRACE_OVERRIDE_MS.load(Ordering::Relaxed) {
-        0 => DETACHED_GRACE,
-        ms => Duration::from_millis(ms),
-    }
-}
-
-/// Override [`DETACHED_GRACE`] (`None` restores it). For tests.
-#[doc(hidden)]
-pub fn set_detached_grace(grace: Option<Duration>) {
-    GRACE_OVERRIDE_MS.store(grace.map_or(0, |d| (d.as_millis() as u64).max(1)), Ordering::Relaxed);
-}
 
 /// Wakes the reaper when a shell's output ends, so exited sessions go at once.
 pub(crate) static REAP_NOW: Notify = Notify::const_new();
@@ -878,15 +861,15 @@ mod tests {
         let d = std::env::temp_dir();
         let s = create_session(&d.display().to_string(), 24, 80).unwrap();
         let att = s.attach(0);
-        tokio::time::advance(detached_grace() * 2).await;
+        tokio::time::advance(DETACHED_GRACE * 2).await;
         assert!(!reap_session(&s).await, "an attached session is never reaped for detaching");
         drop(att);
         assert!(!s.is_attached() && s.alive(), "detaching leaves the shell running");
-        tokio::time::advance(detached_grace() - Duration::from_secs(1)).await;
+        tokio::time::advance(DETACHED_GRACE - Duration::from_secs(1)).await;
         assert!(!reap_session(&s).await);
         // Reattaching restarts the clock.
         drop(s.attach(0));
-        tokio::time::advance(detached_grace() - Duration::from_secs(1)).await;
+        tokio::time::advance(DETACHED_GRACE - Duration::from_secs(1)).await;
         assert!(!reap_session(&s).await);
         tokio::time::advance(Duration::from_secs(2)).await;
         assert_eq!(reap_reason(&s), Some("detached"));

@@ -317,7 +317,8 @@ pub enum StartedBy {
 
 /// The copy a new session of profile `name` keeps: the file as it stands
 /// now, with the skills it lists loaded in full after its instructions. A
-/// skill that cannot be found is left out and logged.
+/// skill that cannot be found, or one switched off for this app, is left out
+/// and logged.
 pub async fn start_copy(workspace: Option<&str>, name: &str, by: StartedBy) -> Result<ProfileCopy, String> {
     let loaded = load_live(workspace);
     let mut copy = match loaded.find(name) {
@@ -330,7 +331,9 @@ pub async fn start_copy(workspace: Option<&str>, name: &str, by: StartedBy) -> R
     for skill in &copy.skills {
         match crate::skills::invocation::profile_skill(skill, ws).await {
             Some((found, text)) => blocks.push(format!("<skill name=\"{found}\">\n{text}\n</skill>")),
-            None => tracing::warn!("agent_profile_skill_missing profile={} skill={}", name, skill),
+            // Missing, or switched off: either way the profile names a skill
+            // this session does not load, and the log says which one.
+            None => tracing::warn!("agent_profile_skill_not_loaded profile={} skill={}", name, skill),
         }
     }
     if !blocks.is_empty() {

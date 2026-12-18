@@ -58,7 +58,8 @@ pub async fn slash_invocation(message: &str, workspace: Option<&Path>) -> Option
 
 /// The text of skill `name` as an agent profile loads it at session start:
 /// the skill's directory and body, whoever may run it. `None` when no skill
-/// has that name.
+/// has that name, or the skill is switched off for this app: a profile loads
+/// what the session's own list offers, never more.
 pub async fn profile_skill(name: &str, workspace: Option<&Path>) -> Option<(String, String)> {
     profile_skill_in(&skill_roots(workspace), &plugin_skills(), name, workspace).await
 }

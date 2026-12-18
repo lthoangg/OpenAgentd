@@ -140,10 +140,7 @@ async fn a_profile_does_not_preload_a_skill_this_app_switched_off() {
     assert!(loaded.is_some(), "a profile loads the skill while it is on");
 
     appv3_core::skill_state::set_disabled(&deploy, true).unwrap();
-    assert!(
-        appv3_agent::skills::invocation::profile_skill("deploy", Some(&ws)).await.is_none(),
-        "a profile must not preload a skill this app switched off"
-    );
+    assert!(appv3_agent::skills::invocation::profile_skill("deploy", Some(&ws)).await.is_none(), "a profile must not preload a skill this app switched off");
 
     appv3_core::skill_state::set_disabled(&deploy, false).unwrap();
     assert!(appv3_agent::skills::invocation::profile_skill("deploy", Some(&ws)).await.is_some(), "turning it back on restores the profile load");

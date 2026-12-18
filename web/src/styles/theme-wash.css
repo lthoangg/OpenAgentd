@@ -93,6 +93,6 @@ html[data-theme-wash] [data-settings-page] .rounded-surface {
   html[data-theme-wash][data-theme-breathe] [data-settings-page],
   html[data-theme-wash][data-theme-breathe] [data-settings-page] .rounded-surface {
     background-size: 220% 220%;
-    animation: oa-theme-breathe 14s ease-in-out infinite;
+    animation: oa-theme-breathe var(--theme-breathe-duration, 14s) ease-in-out infinite;
   }
 }

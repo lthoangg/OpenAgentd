@@ -28,19 +28,35 @@ export interface CustomThemeChoice {
   dark: CustomThemeSet | null
   /** The theme's gradient wash is on (off until the user turns it on). */
   wash: boolean
+  /** Multiplier for wash & gradient frame opacity (0.25..2.0, default 1 = 100%). */
+  washIntensity?: number
   /** Gently drift the gradient wash and frames over time (opt-in; off under reduced motion). */
   breathe?: boolean
+  /** Speed multiplier for Breathing aurora (0.25..3.0, default 1 = 100%). */
+  breatheSpeed?: number
 }
 
-const NONE: CustomThemeChoice = { light: null, dark: null, wash: false, breathe: false }
+const NONE: CustomThemeChoice = { light: null, dark: null, wash: false, washIntensity: 1, breathe: false, breatheSpeed: 1 }
 const TOKEN = /^--[a-z0-9-]{1,60}$/
 const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
+}
 
 export function readCustomTheme(): CustomThemeChoice {
   try {
     const raw = JSON.parse(localStorage.getItem(CUSTOM_THEME_KEY) ?? 'null') as CustomThemeChoice | null
     return raw && typeof raw === 'object'
-      ? { light: raw.light ?? null, dark: raw.dark ?? null, wash: raw.wash === true, breathe: raw.breathe === true }
+      ? {
+          light: raw.light ?? null,
+          dark: raw.dark ?? null,
+          wash: raw.wash === true,
+          washIntensity: clampNumber(raw.washIntensity, 0.25, 2.0, 1),
+          breathe: raw.breathe === true,
+          breatheSpeed: clampNumber(raw.breatheSpeed, 0.25, 3.0, 1),
+        }
       : NONE
   } catch {
     return NONE
@@ -51,17 +67,26 @@ export function readCustomTheme(): CustomThemeChoice {
 let applied: string[] = typeof document === 'undefined' ? [] : (document.documentElement.dataset.themeTokens ?? '').split(' ').filter(Boolean)
 
 /** The wash as a CSS gradient, from numbers only. */
-export function washCss(wash: NonNullable<CustomThemeSet['wash']>): string {
-  const alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength))
+export function washCss(wash: NonNullable<CustomThemeSet['wash']>, intensity = 1): string {
+  const scale = clampNumber(intensity, 0.25, 2.0, 1)
+  const cap = scale > 1 ? 0.35 : 0.3
+  const alpha = Math.max(0.02, Math.min(cap, 0.18 * wash.strength * scale))
   const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
   return `linear-gradient(135deg, ${stops.join(', ')})`
 }
 
 /** Crisp 4-stop gradient border frame derived from the theme's wash stops. */
-export function washBorderCss(wash: NonNullable<CustomThemeSet['wash']>): string {
-  const alpha = Math.max(0.28, Math.min(0.72, 0.52 * Math.max(0.6, wash.strength)))
+export function washBorderCss(wash: NonNullable<CustomThemeSet['wash']>, intensity = 1): string {
+  const scale = clampNumber(intensity, 0.25, 2.0, 1)
+  const alpha = Math.max(0.2, Math.min(0.85, 0.52 * Math.max(0.6, wash.strength) * scale))
   const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
   return `linear-gradient(135deg, ${stops.join(', ')})`
+}
+
+/** Cycle duration for Breathing aurora derived from speed multiplier (0.25..3.0). */
+export function breatheDurationCss(speed = 1): string {
+  const clamped = clampNumber(speed, 0.25, 3.0, 1)
+  return `${(14 / clamped).toFixed(2)}s`
 }
 
 /** Puts the chosen set for `resolved` on the page, and takes the other one off. */
@@ -78,12 +103,18 @@ export function applyCustomTheme(resolved: 'light' | 'dark', choice: CustomTheme
     applied.push(key)
   }
   if (choice.wash && set?.wash) {
-    root.style.setProperty('--theme-wash', washCss(set.wash))
-    root.style.setProperty('--theme-wash-border', washBorderCss(set.wash))
+    const intensity = clampNumber(choice.washIntensity, 0.25, 2.0, 1)
+    root.style.setProperty('--theme-wash', washCss(set.wash, intensity))
+    root.style.setProperty('--theme-wash-border', washBorderCss(set.wash, intensity))
     applied.push('--theme-wash', '--theme-wash-border')
     root.dataset.themeWash = ''
-    if (choice.breathe) root.dataset.themeBreathe = ''
-    else delete root.dataset.themeBreathe
+    if (choice.breathe) {
+      root.style.setProperty('--theme-breathe-duration', breatheDurationCss(choice.breatheSpeed))
+      applied.push('--theme-breathe-duration')
+      root.dataset.themeBreathe = ''
+    } else {
+      delete root.dataset.themeBreathe
+    }
   } else {
     delete root.dataset.themeWash
     delete root.dataset.themeBreathe

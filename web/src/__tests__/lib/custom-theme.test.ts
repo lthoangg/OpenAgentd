@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washBorderCss, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
+import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, breatheDurationCss, readCustomTheme, setCustomTheme, washBorderCss, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
 import { applyTheme } from '@/lib/theme'
 
 /** The class change reaches the theme through a MutationObserver. */
@@ -67,8 +67,14 @@ describe('custom theme', () => {
     expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))
     expect(root.style.getPropertyValue('--theme-wash-border')).toBe(washBorderCss(harbor.dark!.wash!))
     expect(washCss(harbor.dark!.wash!)).toBe('linear-gradient(135deg, rgba(66, 133, 244, 0.180), rgba(52, 168, 83, 0.180))')
-    setCustomTheme({ ...harbor, wash: true, breathe: true })
+    setCustomTheme({ ...harbor, wash: true, washIntensity: 1.5, breathe: true, breatheSpeed: 2 })
     expect(root.dataset.themeBreathe).toBe('')
+    expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!, 1.5))
+    expect(root.style.getPropertyValue('--theme-wash-border')).toBe(washBorderCss(harbor.dark!.wash!, 1.5))
+    expect(root.style.getPropertyValue('--theme-breathe-duration')).toBe(breatheDurationCss(2))
+    expect(breatheDurationCss(2)).toBe('7.00s')
+    expect(readCustomTheme().washIntensity).toBe(1.5)
+    expect(readCustomTheme().breatheSpeed).toBe(2)
   })
 
   it('forgets the choice when both modes go back to Paper', () => {

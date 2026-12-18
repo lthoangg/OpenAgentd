@@ -52,8 +52,46 @@ export function ThemePickers() {
         </PanelRow>
       )}
       {hasWash && choice.wash && (
+        <PanelRow label="Wash intensity" description="Adjust gradient wash and frame strength live (25%–200%).">
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              aria-label="Wash intensity"
+              min={25}
+              max={200}
+              step={5}
+              value={Math.round((choice.washIntensity ?? 1) * 100)}
+              onChange={(e) => update({ ...choice, washIntensity: Number(e.target.value) / 100 })}
+              className="w-28 cursor-pointer accent-(--color-accent) sm:w-36"
+            />
+            <span className="w-10 text-right font-mono text-xs tabular-nums text-(--color-text-muted)">
+              {Math.round((choice.washIntensity ?? 1) * 100)}%
+            </span>
+          </div>
+        </PanelRow>
+      )}
+      {hasWash && choice.wash && (
         <PanelRow label="Breathing aurora" description="Gently drift the gradient wash and frames over time (off under reduced motion).">
           <Switch aria-label="Breathing aurora" checked={Boolean(choice.breathe)} onCheckedChange={(on) => update({ ...choice, breathe: on })} />
+        </PanelRow>
+      )}
+      {hasWash && choice.wash && choice.breathe && (
+        <PanelRow label="Breathing speed" description="Control how fast the aurora drifts (25%–300%).">
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              aria-label="Breathing speed"
+              min={25}
+              max={300}
+              step={5}
+              value={Math.round((choice.breatheSpeed ?? 1) * 100)}
+              onChange={(e) => update({ ...choice, breatheSpeed: Number(e.target.value) / 100 })}
+              className="w-28 cursor-pointer accent-(--color-accent) sm:w-36"
+            />
+            <span className="w-10 text-right font-mono text-xs tabular-nums text-(--color-text-muted)">
+              {Math.round((choice.breatheSpeed ?? 1) * 100)}%
+            </span>
+          </div>
         </PanelRow>
       )}
     </>

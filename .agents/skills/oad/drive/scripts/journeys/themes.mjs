@@ -1,6 +1,7 @@
 // Settings → Appearance: a theme from a plugin and one from the themes
 // folder; the dark theme shows only in dark mode, the user's mode decides,
-// the gradient wash is off until turned on, and a reload keeps it all.
+// a theme's gradient wash comes with it (only Moss, which has none, shows
+// none), and a reload keeps it all from the first frame.
 // Feature notes: ../../features/themes.md
 import { mkdirSync, writeFileSync } from "node:fs"
 
@@ -65,13 +66,13 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await expect.poll(bgPage).toBe("#f1f4ec")
   })
 
-  await step("the gradient wash is off until turned on", async () => {
+  const washed = () => page.evaluate(() => "themeWash" in document.documentElement.dataset)
+  await step("a theme's gradient wash comes with it, with no switch to turn on", async () => {
+    // Light mode is on Moss, which has no wash.
+    await expect.poll(washed).toBe(false)
     await mode("Dark").click()
-    const wash = page.getByRole("switch", { name: "Gradient wash" })
-    await expect(wash).not.toBeChecked()
-    await expect.poll(() => page.evaluate(() => "themeWash" in document.documentElement.dataset)).toBe(false)
-    await wash.click()
-    await expect.poll(() => page.evaluate(() => "themeWash" in document.documentElement.dataset)).toBe(true)
+    await expect.poll(washed).toBe(true)
+    await expect(page.getByRole("switch", { name: "Gradient wash" })).toHaveCount(0)
   })
 
   // Picked in this page's life, so no reload has started following it yet.
@@ -99,6 +100,7 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
   await step("a reload keeps the theme from the first frame", async () => {
     await page.reload()
     await expect.poll(bgPage).toBe("#0d1522")
+    await expect.poll(washed).toBe(true)
   })
 
   await step("Paper puts the app's own colours back", async () => {

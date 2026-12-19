@@ -327,7 +327,7 @@ describe('recovery code', () => {
 
     expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy()
     expect(screen.getByText(/OpenAgentd can't recover it for you/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
     expect(screen.getByText('AAAAA BBBBB CCCCC DDDDD EEEEE')).toBeTruthy()
     expect(screen.getByText('FFFFF GGGGG')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()

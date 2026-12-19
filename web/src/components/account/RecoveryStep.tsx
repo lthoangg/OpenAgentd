@@ -1,10 +1,8 @@
 /**
  * The recovery code of a new account (spec 4.1), on whichever device creates
  * it: shown once, then two groups typed back. It may be selected, copied,
- * downloaded as a text file and screenshotted (tunnel-threats.md, "Recovery
- * code": the code alone does not open the account); a copy is cleared, best
- * effort, after two minutes. The file holds the code and what it is for,
- * nothing about the account or the device.
+ * screenshotted or downloaded outside the mobile shells (tunnel-threats.md,
+ * "Recovery code"); a copy is cleared, best effort, after two minutes.
  */
 import { useState } from 'react'
 
@@ -13,7 +11,9 @@ import { Button } from '@/components/ui/button'
 import { ActionRow } from '@/components/ui/action-row'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { usePlatform } from '@/hooks/use-platform'
 import { scheduleClipboardClear } from '@/lib/clipboard-clear'
+import { isMobileApp } from '@/lib/mobile-app'
 import { tauriDownload } from '@/lib/tauri-download'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { failureSentence } from '@/lib/failure-toast'
@@ -28,10 +28,6 @@ function lines(code: string): string[] {
   return out
 }
 
-/**
- * The recovery code, once, with Download, Copy code and where to keep it;
- * then two groups typed back.
- */
 export function RecoveryStep({
   code,
   check,
@@ -46,6 +42,7 @@ export function RecoveryStep({
   /** Sends the two groups; its error stays on this step. */
   confirm: { mutate: (groups: { first: string; second: string }) => void; error: Error | null; isPending: boolean }
 }) {
+  const canDownload = !isMobileApp(usePlatform())
   const [step, setStep] = useState<'show' | 'check'>('show')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
@@ -90,7 +87,7 @@ export function RecoveryStep({
         </div>
         <p>Keep it in a password manager, take a screenshot, or write it down. It is shown only once.</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => { void download() }}>Download</Button>
+          {canDownload && <Button size="sm" onClick={() => { void download() }}>Download</Button>}
           <Button size="sm" onClick={() => { void copy() }}>Copy code</Button>
           <Button variant="primary" size="sm" onClick={() => setStep('check')}>I saved it</Button>
           <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>
@@ -98,7 +95,7 @@ export function RecoveryStep({
         {kept === 'copied' && <p role="status" className="text-(--accent-green-text)">Copied. The clipboard is cleared in 2 minutes.</p>}
         {kept === 'downloaded' && <p role="status" className="text-(--accent-green-text)">Downloaded. Keep the file somewhere safe, such as a password manager.</p>}
         {kept === 'copy_failed' && <p role="alert" className="text-(--color-error)">Couldn&apos;t copy. Take a screenshot or write it down.</p>}
-        {kept === 'download_failed' && <p role="alert" className="text-(--color-error)">Couldn&apos;t download the code. Copy it or write it down.</p>}
+        {kept === 'download_failed' && <p role="status">No file saved. Copy the code or write it down.</p>}
       </Body>
     )
   }

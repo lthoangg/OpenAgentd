@@ -35,7 +35,7 @@ function anchorDownload(url: string, filename: string): void {
   a.remove()
 }
 
-/** Saves `url` as `filename`; false when the shell could not (it has said so in a toast). */
+/** Hands off a download; false if the shell cancels or fails (failures show a toast). */
 export async function tauriDownload(url: string, filename: string): Promise<boolean> {
   if (getPlatform().isTauri) {
     try {
@@ -43,11 +43,9 @@ export async function tauriDownload(url: string, filename: string): Promise<bool
       if (url.startsWith('blob:')) {
         const blob = await fetch(url).then((r) => r.blob())
         const base64 = await blobToBase64(blob)
-        await invoke('save_workspace_file', { request: { base64, filename } })
-      } else {
-        await invoke('save_workspace_file', { request: { url, filename } })
+        return await invoke<boolean>('save_workspace_file', { request: { base64, filename } })
       }
-      return true
+      return await invoke<boolean>('save_workspace_file', { request: { url, filename } })
     } catch (e) {
       console.error('[tauri-download] invoke failed:', e)
       useToastStore.getState().push(failureToast("Couldn't download the file", e))

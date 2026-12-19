@@ -123,13 +123,19 @@ impl Follow {
         agent.is_some_and(|a| self.lead.iter().any(|l| l == a) || a == "openagentd" || a == "lead")
     }
 
+    /// Prints the notes given to the agent since the last look, as `harness_note` lines.
+    pub fn print_notes(&self, out: &mut impl Write) -> std::io::Result<()> {
+        for note in self.limits.iter().flat_map(|l| l.take_notes()) {
+            writeln!(out, "{}", json!({"event": "harness_note", "data": {"kind": note.kind, "text": note.text}}))?;
+        }
+        Ok(())
+    }
+
     /// Reads one event, printing what this output prints.
     pub fn on(&mut self, out: &mut impl Write, event: &str, data: &str) -> std::io::Result<Step> {
         self.saw_events = true;
         if self.output == RunOutput::Events {
-            for note in self.limits.iter().flat_map(|l| l.take_notes()) {
-                writeln!(out, "{}", json!({"event": "harness_note", "data": {"kind": note.kind, "text": note.text}}))?;
-            }
+            self.print_notes(out)?;
             writeln!(out, "{}", json_line(event, data))?;
             out.flush()?;
         }
@@ -155,8 +161,10 @@ impl Follow {
                 }
             }
             "usage" => {
-                // One usage event ends each model call.
-                if !self.call_text.is_empty() {
+                // One usage event ends each model call. A delegate's calls
+                // are not the lead's: its usage does not end the lead's text.
+                let agent = data.get("metadata").and_then(|m| m.get("agent")).and_then(Value::as_str);
+                if (agent.is_none() || self.is_lead(agent)) && !self.call_text.is_empty() {
                     self.last_answer = std::mem::take(&mut self.call_text);
                 }
                 let n = |k: &str| data.get(k).and_then(Value::as_i64).unwrap_or(0);
@@ -333,6 +341,25 @@ mod tests {
         assert_eq!(f.result("s")["reply"], "Checked, done.");
     }
 
+    /// A delegate's usage event, between two pieces of the lead's reply,
+    /// does not end the lead's call: the result is the whole answer.
+    #[test]
+    fn a_delegates_usage_does_not_cut_the_leads_answer() {
+        let mut f = follow(RunOutput::Result);
+        f.final_check = true;
+        let mut out = Vec::new();
+        for ev in [
+            ("message", r#"{"agent":"code","text":"Done"}"#),
+            ("usage", r#"{"prompt_tokens":3,"total_tokens":3,"metadata":{"agent":"helper"}}"#),
+            ("message", r#"{"agent":"code","text":", all of it."}"#),
+            ("usage", r#"{"prompt_tokens":4,"total_tokens":4,"metadata":{"agent":"code"}}"#),
+        ] {
+            f.on(&mut out, ev.0, ev.1).unwrap();
+        }
+        assert_eq!(f.answer(), "Done, all of it.");
+        assert_eq!(f.usage.total_tokens, 7, "the totals count every agent");
+    }
+
     #[test]
     fn without_a_final_check_every_reply_is_the_result() {
         let mut f = follow(RunOutput::Result);
@@ -341,6 +368,18 @@ mod tests {
             f.on(&mut out, ev.0, ev.1).unwrap();
         }
         assert_eq!(f.result("s")["reply"], "Done. More.");
+    }
+
+    /// A note given before a call whose events never arrive is still listed.
+    #[test]
+    fn notes_still_pending_when_the_stream_ends_are_listed() {
+        let mut f = follow(RunOutput::Events);
+        f.limits = appv3_agent::agent::limits::OneShotLimits::new(None, true);
+        assert!(f.limits.as_ref().unwrap().final_check_note().is_some());
+        let mut out = Vec::new();
+        f.print_notes(&mut out).unwrap();
+        let line: Value = serde_json::from_str(String::from_utf8(out).unwrap().trim()).unwrap();
+        assert_eq!((line["event"].as_str(), line["data"]["kind"].as_str()), (Some("harness_note"), Some("final_check")));
     }
 
     #[test]

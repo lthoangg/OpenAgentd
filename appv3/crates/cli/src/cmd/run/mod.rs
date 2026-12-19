@@ -371,6 +371,9 @@ async fn settle_if_unseen(f: &mut Follow, backend: &Backend, session_id: &str, d
 }
 
 async fn finish(args: &RunArgs, output: RunOutput, f: &Follow, backend: &Backend, session_id: &str, interrupted: bool) -> Result<()> {
+    if output == RunOutput::Events {
+        f.print_notes(&mut std::io::stdout().lock())?;
+    }
     if output == RunOutput::Text && !f.reply.is_empty() {
         println!();
     }

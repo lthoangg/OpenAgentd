@@ -56,8 +56,16 @@ class OpenAgentd(BaseInstalledAgent):
                       ``<dist_dir>/<target>/agentd``
     """
 
-    def __init__(self, *args, config_dir: str | None = None, thinking: str | None = None,
-        time_limit: str | int | None = None, final_check: str | bool = False, dist_dir: str | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        config_dir: str | None = None,
+        thinking: str | None = None,
+        time_limit: str | int | None = None,
+        final_check: str | bool = False,
+        dist_dir: str | None = None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         match = _MODEL.match(self.model_name or "")
         if not match:

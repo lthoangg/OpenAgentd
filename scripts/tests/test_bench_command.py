@@ -44,11 +44,11 @@ def test_the_instruction_arrives_whole_on_stdin(tmp_path: Path) -> None:
 
 
 def test_the_instruction_is_not_in_the_command_line(tmp_path: Path) -> None:
-    # A task's `pkill -f 'git@localho[s]t'` matches every process whose argv
-    # holds that text; the prompt must not be in agentd's.
-    instruction = "Push to git@localhost:repo.git"
+    # A task's own `pkill -f <text>` matches every process whose argv holds
+    # that text; text from the prompt must not be in agentd's.
+    instruction = "Stop the old server with pkill -f 'serve --port 8080', then start it again."
     seen = _run(tmp_path, instruction)
-    assert not any("git@localhost" in arg for arg in seen["args"])
+    assert not any("serve --port" in arg for arg in seen["args"])
     assert seen["stdin"] == instruction
 
 

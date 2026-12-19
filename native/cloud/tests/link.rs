@@ -14,7 +14,7 @@ use fake_cloud::accounts::{account, cloud_via};
 use fake_cloud::Fake;
 use openagentd_cloud::account_state::AccountProblem;
 use openagentd_cloud::flows::Member;
-use openagentd_cloud::link::{DownReason, Link, LinkDeps, LinkOptions, LinkState, Poke, Route, Target};
+use openagentd_cloud::link::{DirectTry, DownReason, Link, LinkDeps, LinkOptions, LinkState, Poke, Route, Target, Up};
 use openagentd_cloud::mux::Stream;
 use openagentd_cloud::relay::{self, EndCause, HostHandler, HostOptions, Join, Keepalive, Sessions, Waits};
 use openagentd_cloud::roster::Roster;
@@ -69,6 +69,7 @@ async fn start_host(server: &Member, base: &str) -> oneshot::Sender<()> {
 struct Deps {
     target: Target,
     problems: Mutex<Vec<AccountProblem>>,
+    ups: Mutex<Vec<(Route, DirectTry, usize)>>,
 }
 
 impl LinkDeps for Deps {
@@ -78,11 +79,22 @@ impl LinkDeps for Deps {
     fn on_problem(&self, problem: AccountProblem) {
         self.problems.lock().unwrap().push(problem);
     }
+    fn on_up(&self, _device_id: &str, up: &Up) {
+        self.ups.lock().unwrap().push((up.route.clone(), up.direct, up.direct_addrs));
+    }
+}
+
+fn routes(d: &Deps) -> Vec<(bool, DirectTry, usize)> {
+    d.ups.lock().unwrap().iter().map(|(r, t, n)| (matches!(r, Route::Direct { .. }), *t, *n)).collect()
 }
 
 fn deps(phone: &Member, server: &Member, base: &str) -> Arc<Deps> {
     let host_box = phone.box_of(&server.cloud.device_id()).unwrap();
-    Arc::new(Deps { target: Target { cloud: Arc::new(cloud_via(phone, base)), http1: relay::http1_client(), host_box, direct: vec![] }, problems: Mutex::new(vec![]) })
+    Arc::new(Deps {
+        target: Target { cloud: Arc::new(cloud_via(phone, base)), http1: relay::http1_client(), host_box, direct: vec![] },
+        problems: Mutex::new(vec![]),
+        ups: Mutex::new(vec![]),
+    })
 }
 
 fn quick(backoff_first: Duration) -> LinkOptions {
@@ -122,7 +134,8 @@ async fn a_link_reconnects_by_itself_after_the_tunnel_dies() {
     let base = fake.serve().await;
     let (phone, server) = account(&fake, &base).await;
     let _host = start_host(&server, &base).await;
-    let link = Link::start_with(deps(&phone, &server, &base), server.cloud.device_id(), quick(Duration::from_millis(200)));
+    let d = deps(&phone, &server, &base);
+    let link = Link::start_with(d.clone(), server.cloud.device_id(), quick(Duration::from_millis(200)));
     wait_for(&link, Duration::from_secs(5), up).await;
     round_trip(&link, "first").await;
     close_controller(&fake, 1011);
@@ -131,6 +144,9 @@ async fn a_link_reconnects_by_itself_after_the_tunnel_dies() {
     wait_for(&link, Duration::from_secs(3), up).await;
     round_trip(&link, "again").await;
     assert_eq!(fake.1.lock().unwrap().data_opens, 2);
+    // Each session says it went through the relay because no direct
+    // address was known.
+    assert_eq!(routes(&d), vec![(false, DirectTry::NoAddress, 0); 2]);
 }
 
 #[tokio::test]
@@ -422,7 +438,7 @@ fn direct_deps(phone: &Member, server: &Member, base: &str, addr: std::net::Sock
     let d = deps(phone, server, base);
     let mut target = d.target.clone();
     target.direct = vec![addr];
-    Arc::new(Deps { target, problems: Mutex::new(vec![]) })
+    Arc::new(Deps { target, problems: Mutex::new(vec![]), ups: Mutex::new(vec![]) })
 }
 
 fn on_direct(s: &LinkState) -> bool {
@@ -443,7 +459,8 @@ async fn direct_wins_falls_back_to_the_relay_and_comes_back_on_a_poke() {
         eprintln!("no reachable private address on this machine: skipped");
         return;
     };
-    let link = Link::start_with(direct_deps(&phone, &server, &base, addr), server.cloud.device_id(), quick(Duration::from_millis(200)));
+    let d = direct_deps(&phone, &server, &base, addr);
+    let link = Link::start_with(d.clone(), server.cloud.device_id(), quick(Duration::from_millis(200)));
     // Direct wins the race.
     wait_for(&link, Duration::from_secs(5), on_direct).await;
     round_trip(&link, "at home").await;
@@ -463,6 +480,13 @@ async fn direct_wins_falls_back_to_the_relay_and_comes_back_on_a_poke() {
     wait_for(&link, Duration::from_secs(5), on_direct).await;
     eprintln!("relay to direct in {:?}", t.elapsed());
     round_trip(&link, "home again").await;
+    // Direct won, the relay took over when the direct dial failed, and a
+    // later direct try took over again. The first relay session may also
+    // report the dial as still running, if the relay answered first.
+    let got = routes(&d);
+    assert_eq!(got.first(), Some(&(true, DirectTry::Won, 1)), "{got:?}");
+    assert_eq!(got.last(), Some(&(true, DirectTry::Won, 1)), "{got:?}");
+    assert!(got.contains(&(false, DirectTry::Failed, 1)) || got.contains(&(false, DirectTry::Slower, 1)), "{got:?}");
 }
 
 #[tokio::test]
@@ -478,9 +502,13 @@ async fn a_dead_address_does_not_delay_the_relay() {
     };
     task.abort();
     tokio::time::sleep(Duration::from_millis(50)).await;
-    let link = Link::start_with(direct_deps(&phone, &server, &base, addr), server.cloud.device_id(), quick(Duration::from_millis(200)));
+    let d = direct_deps(&phone, &server, &base, addr);
+    let link = Link::start_with(d.clone(), server.cloud.device_id(), quick(Duration::from_millis(200)));
     let t = Instant::now();
     wait_for(&link, Duration::from_secs(5), on_relay).await;
     assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
     round_trip(&link, "relay").await;
+    let got = routes(&d);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(matches!(got[0], (false, DirectTry::Failed | DirectTry::Slower, 1)), "{got:?}");
 }

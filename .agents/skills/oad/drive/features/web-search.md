@@ -1,7 +1,7 @@
 # Web search
 
 Choose the sources the agent's `web` tool tries for a search, in order: the free search,
-Exa or Firecrawl with your own key, and the built-in search of connected
+Exa, Firecrawl or treg with your own key, and the built-in search of connected
 models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
 
 ## Sub-features
@@ -10,8 +10,11 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
   handle ("Drag to reorder <label>"), a rank, a "Test" button and a
   "Use <label>" switch. Turned-off rows sit below in the list "Turned off".
   Provider rows ask for "Model for <label>" before they can be on.
-- "Search API keys": key fields for Exa / Firecrawl with Save, Test and
-  Remove key. Saving a key adds the service above the free search.
+- "Search API keys": key fields for Exa / Firecrawl / treg with Save, Test
+  and Remove key. Saving a key adds the service above the free search. treg
+  is one key routed across its own search providers: its row says that
+  each attempt is billed and that one search is capped at $0.25 (treg's
+  own default is $1).
 - "Search with your models": providers not connected yet, and connected ones
   without built-in search.
 - The `web` tool trying the order, with a one-line note naming what
@@ -35,8 +38,9 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
   order stays on screen while the save is in flight.
 - Key field labelled "Exa API key"; buttons "Save", "Test", "Remove key".
   Test reports "✓ Works — N results in X s" or "✕ <reason>".
-- Exa is a stand-in the journey serves on `EXA_STUB_PORT` (8793);
-  `drive.sh` sets the backend's `EXA_BASE_URL` to it.
+- Exa and treg are stand-ins the journey serves on `EXA_STUB_PORT` (8793) and
+  `TREG_STUB_PORT` (8794); `drive.sh` sets the backend's `EXA_BASE_URL` and
+  `TREG_BASE_URL` to them.
 - The agent searches through `drive:script return await tools.web(…)`;
   the tool result is read from `ctx.modelRequests()`. `drive:web {…}` makes
   a `web` row of its own, and `drive:retired web_search {…}` a call by the

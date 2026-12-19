@@ -2,15 +2,18 @@
 // order above the free search), drag rows to reorder with a real pointer (a
 // mouse on desktop, a finger on the phone), turn on Claude search through
 // anthropic:stub and drag it to the top; the agent's web_search uses Claude,
-// and when Claude fails it moves on to Exa and says so in one line.
+// and when Claude fails it moves on to Exa and says so in one line. Save a
+// treg key, test it, and search through it: one key routed across treg's own
+// search providers.
 // The `web` tool's rows: a query shows the search's hits as links, a url the
 // fetched page, and a call by the old name web_search still runs and shows.
-// Exa is a stand-in served here on EXA_STUB_PORT (drive.sh points the
-// backend's EXA_BASE_URL at it).
+// Exa and treg are stand-ins served here on EXA_STUB_PORT and TREG_STUB_PORT
+// (drive.sh points the backend's EXA_BASE_URL and TREG_BASE_URL at them).
 // Feature notes: ../../features/web-search.md
 import { createServer } from "node:http"
 
 const GOOD_KEY = "exa-drive-key-0001"
+const TREG_GOOD_KEY = "treg-drive-key-0002"
 
 /** Exa's /search: results for GOOD_KEY, 401 for any other, 429 for a query with "quota". */
 function fakeExa(port) {
@@ -35,13 +38,44 @@ function fakeExa(port) {
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, seen })))
 }
 
+/** treg's routed web search: a routed answer for TREG_GOOD_KEY, 401 for any other token. */
+function fakeTreg(port) {
+  const seen = []
+  const server = createServer((req, res) => {
+    let body = ""
+    req.on("data", (c) => (body += c))
+    req.on("end", () => {
+      seen.push({ path: req.url, token: req.headers["x-treg-token"], maxCost: req.headers["x-treg-route-max-cost"], body })
+      const send = (status, payload) => {
+        res.writeHead(status, { "content-type": "application/json" })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.headers["x-treg-token"] !== TREG_GOOD_KEY) return send(401, { detail: "invalid token" })
+      send(200, {
+        output: {
+          results: [
+            { title: "treg drive result one", url: "https://one.example", snippet: "from the treg stand-in" },
+            { title: "treg drive result two", url: "https://two.example", snippet: "second" },
+          ],
+          count: 2,
+        },
+        raw: {},
+        _treg: { served_by: "exa.web.search" },
+      })
+    })
+  })
+  return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, seen })))
+}
+
 export default async function webSearch({ page, expect, step, open, phone, run, api, send, newSessionInDemo, modelRequests, sessionId }) {
   let session = null
   const exa = await fakeExa(Number(process.env.EXA_STUB_PORT ?? 8793))
+  const treg = await fakeTreg(Number(process.env.TREG_STUB_PORT ?? 8794))
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const orderList = dialog.getByRole("list", { name: "Search order" })
   const offList = dialog.getByRole("list", { name: "Turned off" })
   const exaForm = dialog.getByRole("form", { name: "Exa key" })
+  const tregForm = dialog.getByRole("form", { name: "treg key" })
   const row = (id) => dialog.locator(`li[data-source="${id}"]`)
   const shownOrder = () => orderList.locator(":scope > li").evaluateAll((lis) => lis.map((li) => li.getAttribute("data-source")))
   const storedOrder = async () => (await api("GET", "/settings/web-search")).order
@@ -88,6 +122,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
     await step("with no search source set up, the order holds only the free search", async () => {
       // Each width starts from the defaults: the server is shared by both runs.
       await api("PUT", "/settings/web-search/keys/exa", { api_key: "" })
+      await api("PUT", "/settings/web-search/keys/treg", { api_key: "" })
       await api("PUT", "/settings/web-search", { order: ["free"], models: { anthropic: "" } })
       // A Claude search left cooling by the other width is cleared by a passing test.
       await api("POST", "/settings/web-search/test", { source: "anthropic", model: "anthropic:stub" })
@@ -255,7 +290,51 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       await expect(row("anthropic").getByText(/Skipped for (9|10) min/)).toBeVisible()
       if (phone) await expect(row("anthropic").getByRole("button", { name: "Test" })).toBeVisible()
     })
+
+    await step("a wrong treg key fails its test, and the right one saves above the free search", async () => {
+      await tregForm.getByLabel("treg API key").fill("treg-wrong-key-9999")
+      await tregForm.getByRole("button", { name: "Test" }).click()
+      await expect(dialog.getByText("The test search failed. Check the key, then test again.")).toBeVisible()
+      await dialog.getByRole("button", { name: "Details of the error from the test search" }).click()
+      await expect(dialog.getByText("treg rejected the API key (HTTP 401)")).toBeVisible()
+      await tregForm.getByLabel("treg API key").fill(TREG_GOOD_KEY)
+      await tregForm.getByRole("button", { name: "Save" }).click()
+      await expect(dialog.getByText(/Saved key …0002/)).toBeVisible()
+      await expect.poll(shownOrder).toEqual(["anthropic", "exa", "treg", "free"])
+      const stored = await api("GET", "/settings/web-search")
+      expect(stored.keys.treg).toEqual({ saved: true, hint: "…0002", env_pinned: false })
+      expect(JSON.stringify(stored)).not.toContain(TREG_GOOD_KEY)
+    })
+
+    await step("Test on the treg row searches its routed endpoint with the token", async () => {
+      await row("treg").getByRole("button", { name: "Test" }).click()
+      await expect(row("treg").getByText(/✓ Works: 2 results/)).toBeVisible({ timeout: 20_000 })
+      expect(treg.seen.some((r) => r.path === "/call/treg.web.search" && r.token === TREG_GOOD_KEY && r.maxCost === "0.25")).toBe(true)
+    })
+
+    await step("the agent's search goes through treg", async () => {
+      await openWebSearch()
+      await drag("treg", row("anthropic"), "above")
+      await expect.poll(storedOrder).toEqual(["treg", "anthropic", "exa", "free"])
+      await open(`/${session}`)
+      const before = treg.seen.length
+      await send(`drive:script return await tools.web({ query: "treg ${run}" })`)
+      await expect.poll(() => treg.seen.slice(before).some((r) => r.body.includes(`treg ${run}`)), { timeout: 20_000 }).toBe(true)
+      await expect.poll(() => toolResultSeen("treg drive result one"), { timeout: 20_000 }).toBe(true)
+    })
+
+    await step("Settings shows the treg key saved, reachable from anywhere in the page", async () => {
+      await openWebSearch()
+      await expect(tregForm.getByText(/Saved key …0002/)).toBeVisible()
+      await expect(tregForm.getByText(/capped at \$0\.25/)).toBeVisible()
+      await expect(row("treg")).toContainText("one key routed across search providers")
+      await tregForm.getByLabel("treg API key").scrollIntoViewIfNeeded()
+    })
   } finally {
+    // Leave the shared server as it started: the next journey gets no saved treg key or reordered list.
+    await api("PUT", "/settings/web-search/keys/treg", { api_key: "" }).catch(() => {})
+    await api("PUT", "/settings/web-search", { order: ["free"], models: { anthropic: "" } }).catch(() => {})
+    await new Promise((resolve) => treg.server.close(resolve))
     await new Promise((resolve) => exa.server.close(resolve))
   }
 }

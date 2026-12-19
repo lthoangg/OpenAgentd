@@ -23,20 +23,20 @@ const NO_KEY = { saved: false, hint: null, env_pinned: false }
 type State = {
   order: string[]
   models: Record<string, string>
-  keys: Record<'exa' | 'firecrawl', typeof NO_KEY | { saved: true; hint: string; env_pinned: boolean }>
+  keys: Record<'exa' | 'firecrawl' | 'treg', typeof NO_KEY | { saved: true; hint: string; env_pinned: boolean }>
   connected: string[]
   cooling?: Record<string, WebSearchSource['cooling']>
 }
 
-const LABELS: Record<string, string> = { free: 'Free search', exa: 'Exa', firecrawl: 'Firecrawl', codex: 'ChatGPT search', anthropic: 'Claude search' }
+const LABELS: Record<string, string> = { free: 'Free search', exa: 'Exa', firecrawl: 'Firecrawl', treg: 'treg', codex: 'ChatGPT search', anthropic: 'Claude search' }
 const PROVIDER_LABELS: Record<string, string> = { codex: 'OpenAI Codex', anthropic: 'Anthropic' }
 
 /** The server's answer for `st`, built the way the API builds it. */
 function view(st: State): WebSearchSettings {
-  const ids = ['free', 'exa', 'firecrawl', 'codex', 'anthropic']
+  const ids = ['free', 'exa', 'firecrawl', 'treg', 'codex', 'anthropic']
   const sorted = [...st.order, ...ids.filter((id) => !st.order.includes(id))]
   const sources: WebSearchSource[] = sorted.map((id) => {
-    const kind = id === 'free' ? 'free' : id === 'exa' || id === 'firecrawl' ? 'key' : 'provider'
+    const kind = id === 'free' ? 'free' : id === 'exa' || id === 'firecrawl' || id === 'treg' ? 'key' : 'provider'
     const available = kind === 'free' || (kind === 'key' ? st.keys[id as 'exa'].saved : st.connected.includes(id))
     const s: WebSearchSource = { id, label: LABELS[id], kind, available, enabled: st.order.includes(id), cooling: st.cooling?.[id] ?? null }
     if (kind === 'provider') Object.assign(s, { provider_label: PROVIDER_LABELS[id], model: st.models[id] ?? null })
@@ -47,7 +47,7 @@ function view(st: State): WebSearchSettings {
 }
 
 function backend(start: Partial<State> = {}) {
-  const st: State = { order: ['free'], models: {}, keys: { exa: NO_KEY, firecrawl: NO_KEY }, connected: [], ...start }
+  const st: State = { order: ['free'], models: {}, keys: { exa: NO_KEY, firecrawl: NO_KEY, treg: NO_KEY }, connected: [], ...start }
   server.use(
     http.get(URL_, () => HttpResponse.json(view(st))),
     http.put(URL_, async ({ request }) => {
@@ -59,7 +59,7 @@ function backend(start: Partial<State> = {}) {
     }),
     http.put(`${URL_}/keys/:service`, async ({ request, params }) => {
       const body = (await request.json()) as { api_key: string }
-      const service = String(params.service) as 'exa' | 'firecrawl'
+      const service = String(params.service) as 'exa' | 'firecrawl' | 'treg'
       sent.push({ method: 'PUT', path: `keys/${service}`, body })
       const key = body.api_key ? { saved: true as const, hint: `…${body.api_key.slice(-4)}`, env_pinned: false } : NO_KEY
       st.keys = { ...st.keys, [service]: key }
@@ -150,13 +150,54 @@ describe('WebSearchSettingsPage', () => {
     expect(await screen.findByText(/Saved key …9f3a/)).toBeTruthy()
   })
 
+  it('saves a treg key, which joins the order above the free search', async () => {
+    backend()
+    renderPage()
+    const input = await screen.findByLabelText('treg API key')
+    const form = input.closest('form') as HTMLElement
+    fireEvent.change(input, { target: { value: 'treg-key-7f2c' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('treg key saved')).toBeTruthy()
+    expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/treg', body: { api_key: 'treg-key-7f2c' } })
+    await waitFor(() => expect(orderShown()).toEqual(['treg', 'free']))
+    expect(await screen.findByText(/Saved key …7f2c/)).toBeTruthy()
+  })
+
+  it('the treg row discloses the per-search cap the server sets', async () => {
+    backend()
+    renderPage()
+    const form = (await screen.findByLabelText('treg API key')).closest('form') as HTMLElement
+    expect(within(form).getByText(/capped at \$0\.25/)).toBeTruthy()
+  })
+
+  it('an older server that has no treg key shows only the key rows it knows', async () => {
+    // A server from before treg answers without a treg key entry or source.
+    const older = {
+      order: ['free'],
+      models: {},
+      sources: [
+        { id: 'free', label: 'Free search', kind: 'free', available: true, enabled: true, cooling: null },
+        { id: 'exa', label: 'Exa', kind: 'key', available: false, enabled: false, cooling: null, key: NO_KEY },
+        { id: 'firecrawl', label: 'Firecrawl', kind: 'key', available: false, enabled: false, cooling: null, key: NO_KEY },
+      ],
+      keys: { exa: NO_KEY, firecrawl: NO_KEY },
+      no_search_providers: [],
+    } as unknown as WebSearchSettings
+    server.use(http.get(URL_, () => HttpResponse.json(older)))
+    renderPage()
+    expect(await screen.findByLabelText('Exa API key')).toBeTruthy()
+    expect(screen.getByLabelText('Firecrawl API key')).toBeTruthy()
+    expect(screen.queryByLabelText('treg API key')).toBeNull()
+    expect(screen.queryByText(/capped at/)).toBeNull()
+  })
+
   it('a test that works says what it found, with no dash', () => {
     render(<TestOutcome result={{ ok: true, count: 3, latency_ms: 420, error: null, results: [] }} />)
     expect(screen.getByRole('status').textContent).toBe('✓ Works: 3 results in 0.4 s')
   })
 
   it('reorders by dragging a row with the pointer', async () => {
-    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY, treg: NO_KEY } })
     renderPage()
     await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
     // Rows 40px tall: Exa at 0–40, Free at 40–80.
@@ -176,7 +217,7 @@ describe('WebSearchSettingsPage', () => {
   })
 
   it('reorders from the keyboard on the drag handle', async () => {
-    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY, treg: NO_KEY } })
     renderPage()
     await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
     act(() => handle('Exa').focus())
@@ -190,7 +231,7 @@ describe('WebSearchSettingsPage', () => {
   })
 
   it('Escape puts a lifted row back without saving', async () => {
-    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY, treg: NO_KEY } })
     renderPage()
     await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
     act(() => handle('Exa').focus())
@@ -202,7 +243,7 @@ describe('WebSearchSettingsPage', () => {
   })
 
   it('keeps the dropped order on screen while the save is in flight, and puts it back if the save fails', async () => {
-    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY, treg: NO_KEY } })
     let release: (ok: boolean) => void = () => {}
     server.use(
       http.put(URL_, async ({ request }) => {
@@ -226,7 +267,7 @@ describe('WebSearchSettingsPage', () => {
   })
 
   it('turns a source off and back on', async () => {
-    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY, treg: NO_KEY } })
     renderPage()
     fireEvent.click(await screen.findByRole('switch', { name: 'Use Free search' }))
     await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { order: ['exa'] } }))
@@ -255,7 +296,7 @@ describe('WebSearchSettingsPage', () => {
   it('shows a source that is cooling down and lists models that are not connected', async () => {
     backend({
       order: ['exa', 'free'],
-      keys: { exa: EXA_KEY, firecrawl: NO_KEY },
+      keys: { exa: EXA_KEY, firecrawl: NO_KEY, treg: NO_KEY },
       cooling: { exa: { reason: 'Exa account is out of credits (HTTP 402)', retry_in_s: 480 } },
     })
     renderPage()
@@ -265,7 +306,7 @@ describe('WebSearchSettingsPage', () => {
   })
 
   it('removes a saved key after asking, which takes its service out of the order', async () => {
-    backend({ order: ['firecrawl', 'free'], keys: { exa: NO_KEY, firecrawl: { saved: true, hint: '…abcd', env_pinned: false } } })
+    backend({ order: ['firecrawl', 'free'], keys: { exa: NO_KEY, firecrawl: { saved: true, hint: '…abcd', env_pinned: false }, treg: NO_KEY } })
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Remove key…' }))
     // Removing a provider key asks first; a search key once went at once.

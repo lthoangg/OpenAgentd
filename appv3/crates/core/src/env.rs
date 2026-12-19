@@ -49,7 +49,8 @@ pub fn mark_server_set(key: &str) {
 }
 
 /// Variables no shell or terminal child may inherit: the server's auth
-/// variables, every key from [`mark_server_set`], and the server's own mode
+/// variables and keyed web search keys ([`crate::auth::CHILD_ENV_SECRETS`]),
+/// every key from [`mark_server_set`], and the server's own mode
 /// and `OPENAGENTD_*` variables. Its launcher sets those, and a child would
 /// otherwise carry the installed app's `production` mode and paths into the
 /// user's projects and into development builds started from the agent's
@@ -63,11 +64,28 @@ pub fn child_env_blocklist() -> Vec<String> {
     keys
 }
 
+/// Values the server scrubbed from its own environment after reading them
+/// ([`crate::auth::scrub_child_env_secrets`]): exported provider keys it
+/// still uses while no child inherits them.
+fn scrubbed() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>> {
+    static S: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> = std::sync::OnceLock::new();
+    S.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Keep `value` for [`os_environ`] after its variable left the environment.
+pub fn keep_scrubbed(key: &str, value: String) {
+    scrubbed().lock().unwrap().insert(key.to_string(), value);
+}
+
 /// The process environment variable `name`, *without* values that
 /// only exist because a `.env` file was loaded into it. Those values are
 /// settings, not environment, so checks such as "is this provider
-/// configured" must not see them.
+/// configured" must not see them. A scrubbed exported value still reads as
+/// environment, since the user exported it.
 pub fn os_environ(name: &str) -> Option<String> {
+    if let Some(v) = scrubbed().lock().unwrap().get(name) {
+        return Some(v.clone());
+    }
     let v = std::env::var(name).ok()?;
     match injected().lock().unwrap().get(name) {
         Some(inj) if *inj == v => None,

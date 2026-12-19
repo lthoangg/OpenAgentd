@@ -1,11 +1,11 @@
 //! `/api/settings/web-search`: the ordered sources the
 //! `web` tool's search tries, the model each provider source searches with,
-//! the Exa / Firecrawl keys, and a test search.
+//! the Exa / Firecrawl / treg keys, and a test search.
 //!
-//! Keys are stored in `credentials.yaml` under the providers `exa` and
-//! `firecrawl`; they go in through `PUT .../keys/{service}` only and come
-//! back as a masked hint. Saving a key adds its service to the order just
-//! above the free search; removing it takes the service out.
+//! Keys are stored in `credentials.yaml` under the providers `exa`,
+//! `firecrawl` and `treg`; they go in through `PUT .../keys/{service}` only
+//! and come back as a masked hint. Saving a key adds its service to the order
+//! just above the free search; removing it takes the service out.
 
 use crate::error::{ApiError, ApiResult};
 use crate::providers as prov;
@@ -99,7 +99,7 @@ fn source_json(id: &str, cfg: &WebSearchSettings) -> Value {
 }
 
 fn settings_json(cfg: &WebSearchSettings) -> Value {
-    let mut ids = vec!["free".to_string(), "exa".into(), "firecrawl".into()];
+    let mut ids = vec!["free".to_string(), "exa".into(), "firecrawl".into(), "treg".into()];
     ids.extend(provider_source_ids());
     // Enabled sources first, in the order they are tried; then the rest.
     let order = cfg.effective_order();
@@ -112,7 +112,7 @@ fn settings_json(cfg: &WebSearchSettings) -> Value {
         "order": order,
         "models": cfg.models,
         "sources": sorted.iter().map(|id| source_json(id, cfg)).collect::<Vec<_>>(),
-        "keys": {"exa": key_json(&Service::EXA), "firecrawl": key_json(&Service::FIRECRAWL)},
+        "keys": {"exa": key_json(&Service::EXA), "firecrawl": key_json(&Service::FIRECRAWL), "treg": key_json(&Service::TREG)},
         "no_search_providers": no_search,
     })
 }
@@ -173,7 +173,7 @@ fn apply_settings(w: &mut WebSearchSettings, order: Option<Vec<String>>, models:
         }
         w.order = next;
     }
-    for id in w.order.iter().filter(|id| model::can_search(id) && !matches!(id.as_str(), "free" | "exa" | "firecrawl")) {
+    for id in w.order.iter().filter(|id| model::can_search(id) && Service::by_provider(id).is_none()) {
         if model::model_for(id, w.models.get(id).map(String::as_str)).is_none() {
             return Err(ApiError::unprocessable(format!("Choose a model for {}.", ws::source_label(id))));
         }
@@ -185,7 +185,7 @@ fn service(id: &str) -> ApiResult<&'static Service> {
     Service::by_provider(id).ok_or_else(|| ApiError::not_found(format!("Unknown search service '{id}'")))
 }
 
-/// `PUT /keys/{exa|firecrawl}` with `{api_key}`; an empty key removes it.
+/// `PUT /keys/{exa|firecrawl|treg}` with `{api_key}`; an empty key removes it.
 async fn put_key(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
     let v = body_value(&raw)?;
     let mut b = Body::new(&v)?;

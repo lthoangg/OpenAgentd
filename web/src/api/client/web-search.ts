@@ -1,14 +1,14 @@
 /**
  * OpenAgentd API client — Settings → Web search: the ordered sources the
  * agent's `web` tool tries for a search (top to bottom, moving on when one fails),
- * the model each provider source searches with, the Exa / Firecrawl keys,
- * and a test search.
+ * the model each provider source searches with, the Exa / Firecrawl / treg
+ * keys, and a test search.
  */
 
 import { apiBaseUrl } from '../base-url'
 import { parseDetailOrThrow } from './_shared'
 
-export type WebSearchService = 'exa' | 'firecrawl'
+export type WebSearchService = 'exa' | 'firecrawl' | 'treg'
 
 export type WebSearchKey = {
   saved: boolean
@@ -19,7 +19,7 @@ export type WebSearchKey = {
 }
 
 export type WebSearchSource = {
-  /** `free`, `exa`, `firecrawl`, or a model provider id (`codex`, `anthropic`, …). */
+  /** `free`, `exa`, `firecrawl`, `treg`, or a model provider id (`codex`, `anthropic`, …). */
   id: string
   /** "Free search", "Exa", "ChatGPT search". */
   label: string

@@ -11,8 +11,15 @@ pub const HANDSHAKE_FILE_ENV: &str = "OPENAGENTD_HANDSHAKE_FILE";
 pub const QS_TOKEN_PARAM: &str = "_token";
 
 /// Server-process variables no child process may inherit: any child holding
-/// the token could call the API with full rights.
-pub const CHILD_ENV_SECRETS: [&str; 3] = [DESKTOP_TOKEN_ENV, ACCESS_KEY_ENV, HANDSHAKE_FILE_ENV];
+/// the token could call the API with full rights, and an agent's command
+/// holding a web search key could spend the user's paid quota.
+pub const CHILD_ENV_SECRETS: [&str; 6] = [DESKTOP_TOKEN_ENV, ACCESS_KEY_ENV, HANDSHAKE_FILE_ENV, "EXA_API_KEY", "FIRECRAWL_API_KEY", "TREG_API_KEY"];
+
+/// The keyed web search providers' keys among [`CHILD_ENV_SECRETS`]. The
+/// server keeps using an exported one as a pinned key (it is moved into
+/// [`crate::env::keep_scrubbed`] before the variable is removed), while no
+/// child process inherits it.
+pub const PROVIDER_ENV_KEYS: [&str; 3] = ["EXA_API_KEY", "FIRECRAWL_API_KEY", "TREG_API_KEY"];
 
 /// Set to `1` in every process an agent can drive: the server and
 /// `agentd run` set it on themselves before any thread starts, so the
@@ -45,9 +52,17 @@ pub fn is_desktop_session() -> bool {
 /// server has read them, so nothing it spawns (agent shell, terminal, git
 /// hooks, package installs, MCP servers, plugins) inherits them. Call before
 /// the async runtime starts: environment mutation is not thread-safe.
+///
+/// Exported provider keys ([`PROVIDER_ENV_KEYS`]) are kept in memory first:
+/// the server still reads them as the pinned key, while its children do not.
 pub fn scrub_child_env_secrets() {
     is_desktop_session();
     for k in CHILD_ENV_SECRETS {
+        if PROVIDER_ENV_KEYS.contains(&k) {
+            if let Some(v) = crate::env::os_environ(k) {
+                crate::env::keep_scrubbed(k, v);
+            }
+        }
         std::env::remove_var(k);
     }
 }

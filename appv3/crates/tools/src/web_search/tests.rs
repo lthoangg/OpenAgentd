@@ -1,4 +1,4 @@
-use super::keyed::{exa, firecrawl, parse_exa, parse_firecrawl};
+use super::keyed::{exa, firecrawl, parse_exa, parse_firecrawl, parse_treg, treg};
 use super::*;
 use async_trait::async_trait;
 use serde_json::json;
@@ -130,6 +130,122 @@ async fn a_rejected_key_is_a_reason_without_the_key() {
     let (base, _) = stub(402, json!({})).await;
     let e = firecrawl(&base, "fc", &Query::new("q", 5)).await.unwrap_err();
     assert_eq!(e.0, "Firecrawl account is out of credits (HTTP 402)");
+    let (base, _) = stub(401, json!({"detail": "invalid token"})).await;
+    let e = treg(&base, "treg-secret-4", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!((e.0.as_str(), e.1), ("treg rejected the API key (HTTP 401)", FailKind::Auth));
+}
+
+/// treg's routed answer keeps the serving provider's own row fields (read
+/// from its public per-provider examples: Exa's `url`, Serper's `link` and
+/// `snippet`, Linkup's `name` and `content`), and a row without a URL is
+/// dropped like every other source's.
+#[test]
+fn treg_rows_keep_the_serving_providers_fields() {
+    let v = json!({"output": {"results": [
+        {"title": "Exa one", "url": "https://one.example"},
+        {"title": "Serper two", "link": "https://two.example", "snippet": "from serper"},
+        {"name": "Linkup three", "url": "https://three.example", "content": "from linkup"},
+        {"title": "No url", "snippet": "dropped"},
+    ], "count": 3}});
+    assert_eq!(
+        parse_treg(&v),
+        vec![
+            json!({"title": "Exa one", "href": "https://one.example", "body": ""}),
+            json!({"title": "Serper two", "href": "https://two.example", "body": "from serper"}),
+            json!({"title": "Linkup three", "href": "https://three.example", "body": "from linkup"}),
+        ]
+    );
+}
+
+/// A provider that answers with passages puts them in a list.
+#[test]
+fn treg_passage_lists_become_the_body() {
+    let v = json!({"output": {"results": [
+        {"title": "Parallel", "url": "https://p.example", "excerpts": ["first", "second"]},
+        {"title": "Exa", "url": "https://e.example", "highlights": ["one"]},
+    ]}});
+    assert_eq!(parse_treg(&v)[0]["body"], "first\nsecond");
+    assert_eq!(parse_treg(&v)[1]["body"], "one");
+}
+
+/// A miss is an empty answer, not an error.
+#[test]
+fn treg_an_empty_routed_answer_has_no_rows() {
+    assert!(parse_treg(&json!({"output": {"results": [], "count": 0}})).is_empty());
+}
+
+#[tokio::test]
+async fn treg_asks_its_routed_search_with_the_token_in_a_header() {
+    let (base, seen) = stub(200, json!({"output": {"results": [{"title": "One", "url": "https://one.example", "snippet": "first"}], "count": 1}})).await;
+    let r = treg(&base, "treg-secret-1", &Query::new("rust async", 5)).await.unwrap();
+    assert_eq!(r, vec![json!({"title": "One", "href": "https://one.example", "body": "first"})]);
+    let req = seen.lock().unwrap()[0].clone();
+    assert!(req.starts_with("POST /call/treg.web.search "), "{req}");
+    assert!(req.to_ascii_lowercase().contains("x-treg-token: treg-secret-1"), "{req}");
+    assert!(req.to_ascii_lowercase().contains("x-treg-route-max-cost: 0.25"), "{req}");
+    assert!(req.contains(r#""q":"rust async""#), "{req}");
+    assert!(req.contains(r#""limit":5"#), "{req}");
+}
+
+/// The key rides on the request, so a redirect must not carry it to another
+/// host: treg's answer is refused and the redirect's target gets nothing.
+#[tokio::test]
+async fn treg_refuses_a_redirect_and_keeps_the_token_off_its_target() {
+    let (target, target_seen) = stub(200, json!({"output": {"results": [], "count": 0}})).await;
+    appv3_providers::http::skip_system_roots_for_tests();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let location = format!("{target}/call/treg.web.search");
+    tokio::spawn(async move {
+        let Ok((mut sock, _)) = listener.accept().await else { return };
+        let mut buf = [0u8; 4096];
+        let _ = sock.read(&mut buf).await;
+        let resp = format!("HTTP/1.1 302 Found\r\nlocation: {location}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+        let _ = sock.write_all(resp.as_bytes()).await;
+    });
+    let e = treg(&base, "treg-secret-2", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!(e.0, "treg redirected the request (HTTP 302)");
+    assert!(target_seen.lock().unwrap().is_empty(), "the token reached the redirect's target");
+}
+
+/// A wrong key or a proxy page that still answers 200 without `output.results`
+/// is an error, not a successful empty search; an empty list is a real miss.
+#[tokio::test]
+async fn treg_an_answer_without_routed_results_is_an_error() {
+    let (base, _) = stub(200, json!({"detail": "not a routed answer"})).await;
+    let e = treg(&base, "treg-secret-3", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!(e.0, "treg sent an unexpected answer");
+    let (base, _) = stub(200, json!({"output": {}})).await;
+    let e = treg(&base, "treg-secret-3", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!(e.0, "treg sent an unexpected answer");
+    let (base, _) = stub(200, json!({"output": {"results": [], "count": 0}})).await;
+    assert!(treg(&base, "treg-secret-3", &Query::new("q", 5)).await.unwrap().is_empty());
+}
+
+/// treg's search is capped: a refusal from its ceiling reads as the ceiling,
+/// and a 402 that is not one still reads as an empty account.
+#[tokio::test]
+async fn treg_a_refusal_over_its_ceiling_reads_as_the_ceiling() {
+    let (base, _) = stub(402, json!({"error": "route_max_cost", "max_cost_micro": 250_000, "estimated_cost_micro": 900_000})).await;
+    let e = treg(&base, "treg-secret-5", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!(e.0, "treg would cost more than the $0.25 ceiling for one search");
+    let (base, _) = stub(402, json!({"detail": "no funds"})).await;
+    let e = treg(&base, "treg-secret-5", &Query::new("q", 5)).await.unwrap_err();
+    assert_eq!(e.0, "treg account is out of credits (HTTP 402)");
+}
+
+/// treg returns at most 50 results per search: a page past the 50th result is
+/// empty and asks treg nothing (Exa's and Firecrawl's window is 100).
+#[tokio::test]
+async fn treg_a_page_past_its_fifty_results_asks_nothing() {
+    let (base, seen) = stub(200, json!({"output": {"results": [{"title": "One", "url": "https://one.example"}], "count": 1}})).await;
+    let past = Query { page: 11, max: 5, ..Query::new("q", 5) };
+    assert!(treg(&base, "treg-secret-6", &past).await.unwrap().is_empty());
+    assert!(seen.lock().unwrap().is_empty(), "page 11 still called treg");
+    let at_cap = Query { page: 10, max: 5, ..Query::new("q", 5) };
+    assert!(treg(&base, "treg-secret-6", &at_cap).await.unwrap().is_empty(), "one row sits before the skipped 45");
+    let req = seen.lock().unwrap()[0].clone();
+    assert!(req.contains(r#""limit":50"#), "{req}");
 }
 
 // ── router ──────────────────────────────────────────────────────────────
@@ -256,9 +372,10 @@ async fn only_free_behaves_as_before_the_ordered_list() {
 fn sources_have_the_names_the_user_knows() {
     assert_eq!(source_label("free"), "Free search");
     assert_eq!(source_label("exa"), "Exa");
+    assert_eq!(source_label("treg"), "treg");
     assert_eq!(source_label("codex"), "ChatGPT search");
     assert_eq!(source_label("anthropic"), "Claude search");
-    assert!(is_known_source("codex") && is_known_source("openrouter"));
+    assert!(is_known_source("codex") && is_known_source("openrouter") && is_known_source("treg"));
     assert!(!is_known_source("deepseek") && !is_known_source("copilot") && !is_known_source("bing"));
 }
 

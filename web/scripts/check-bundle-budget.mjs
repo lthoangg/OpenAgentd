@@ -200,7 +200,13 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // The static theme wash added 39 bytes raw to the index chunk: the docked
 // composer's `data-composer-dock` marker and the phone loading skeleton's
 // opaque header are startup code, so the limits rose by that much.
-export const LIMITS = { eagerBytes: 2_017_759, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_659 }
+// The treg search source (its settings row, key field, cost note and the
+// settings index entries that name it) added 13 bytes to startup and to the
+// index chunk; the row is drawn in Settings and the settings index is read at
+// startup, so they stay eager. With the theme wash it measures 2017772 bytes
+// (index chunk 1015672, 682207 gzip on CI) on Bun 1.4.0; the limits leave a
+// few bytes of slack for Bun 1.4.4, which measures 2 bytes more.
+export const LIMITS = { eagerBytes: 2_017_777, eagerGzipBytes: 682_215, largestChunkBytes: 1_015_674 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

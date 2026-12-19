@@ -3,13 +3,17 @@
  *
  * The wash stays static and anchors to the viewport (`background-attachment: fixed`)
  * so the outer stage, panel gaps, sidebar, chat, docked composer bar, right dock,
- * phone pages, sticky headers, and Settings share one continuous gradient.
+ * phone screens, sticky headers, and Settings share one continuous gradient.
  */
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
+import { cleanup, render } from '@testing-library/react'
 import { readSrc, stripComments } from '@/__tests__/helpers/rest/css'
+import { SettingsPage } from '@/components/settings/SettingsPage'
 
 const indexCss = stripComments(readSrc('index.css'))
 const css = stripComments(readSrc('styles/theme-wash.css'))
+
+afterEach(cleanup)
 
 function washRule(): { selectors: string[]; body: string } {
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
@@ -33,36 +37,61 @@ describe('theme gradient wash', () => {
     expect(css).not.toContain('@keyframes')
   })
 
-  it('covers desktop and phone surfaces without leaving opaque seams', () => {
+  it('lists every surface the wash covers', () => {
     const { selectors } = washRule()
     const required = [
       'html[data-theme-wash] [data-chat-shell]',
       'html[data-theme-wash] [data-stage]',
       'html[data-theme-wash] [data-stage-panel]',
       'html[data-theme-wash] [data-sidebar-panel]',
+      'html[data-theme-wash] [data-sidebar-page]',
       'html[data-theme-wash] [data-review-dock]',
       'html[data-theme-wash] [data-dock-strip]',
       'html[data-theme-wash] [data-list-header]',
       'html[data-theme-wash] [data-focus-region="composer"]',
-      'html[data-theme-wash] [data-chat-shell] header.mobile-safe-header',
+      'html[data-theme-wash] header.mobile-safe-header',
       'html[data-theme-wash] [data-phone-stack-page]',
       'html[data-theme-wash] [data-phone-dashboard]',
+      'html[data-theme-wash] [data-servers-screen]',
+      'html[data-theme-wash] [data-computers-actions]',
+      'html[data-theme-wash] [data-overlay-variant]:has(> [data-settings-modal])',
       'html[data-theme-wash] [data-settings-nav]',
       'html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"]',
+      'html[data-theme-wash] [data-settings-modal] [data-editor-kind]',
       'html[data-theme-wash] [data-settings-modal] main',
       'html[data-theme-wash] [data-settings-page]',
+      'html[data-theme-wash] [data-memory-editor="phone"]',
+      'html[data-theme-wash] [data-agents-editor="phone"]',
     ]
     for (const sel of required) {
       expect(selectors).toContain(sel)
     }
   })
 
-  it('keeps the composer, phone, overlay header, and Settings wash markers wired', () => {
+  it('places data-settings-page on the rendered SettingsPage surface box in both scroll and fill layouts', () => {
+    for (const layout of ['scroll', 'fill'] as const) {
+      const { container, unmount } = render(
+        <SettingsPage title="Appearance" layout={layout}>
+          <p>Content</p>
+        </SettingsPage>,
+      )
+      const surface = container.querySelector('[data-settings-page]')
+      expect(surface).not.toBeNull()
+      expect(surface?.className).toContain('bg-(--bg-page)')
+      unmount()
+    }
+  })
+
+  it('keeps the composer, phone, overlay, editor, and Settings wash markers wired', () => {
     expect(readSrc('components/composer/Composer.tsx')).toContain('data-focus-region="composer"')
+    expect(readSrc('components/Sidebar.tsx')).toContain('data-sidebar-page=')
     expect(readSrc('components/phone/PhoneStack.tsx')).toContain('data-phone-stack-page=')
+    expect(readSrc('components/phone/ServersScreen.tsx')).toContain('data-servers-screen=')
+    expect(readSrc('components/phone/ServersScreen.tsx')).toContain('data-computers-actions=')
+    expect(readSrc('components/ui/app-overlay.tsx')).toContain('data-overlay-variant=')
     expect(readSrc('components/ui/app-overlay.tsx')).toContain('data-slot="overlay-header"')
+    expect(readSrc('components/settings/EditorSubHeader.tsx')).toContain('data-editor-kind=')
     expect(readSrc('components/SettingsModal.tsx')).toContain('data-settings-nav=')
-    expect(readSrc('components/settings/SettingsPage.tsx')).toContain('data-settings-page=')
     expect(readSrc('components/settings/SettingsMobileIndex.tsx')).toContain('data-settings-page=')
   })
 })

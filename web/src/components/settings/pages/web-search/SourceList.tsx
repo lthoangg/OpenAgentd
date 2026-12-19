@@ -69,13 +69,17 @@ export function useTest() {
   }
 }
 
+/** Providers whose search draws on a subscription plan rather than a bill. */
+const PLAN_NAMES: Record<string, string> = { codex: 'ChatGPT', grok: 'Grok' }
+
 function describe(s: WebSearchSource): string {
   if (s.kind === 'free') return "DuckDuckGo, then Exa's free tier · shared limits, can be slowed or blocked"
   if (s.kind === 'key') {
     const what = s.id === 'exa' ? 'search built for AI agents' : s.id === 'treg' ? 'one key routed across search providers' : 'web search with page descriptions'
     return `Key ${s.key?.hint ?? ''} · ${what}`
   }
-  const billing = s.id === 'codex' ? "uses your ChatGPT plan's limits" : `billed by ${s.provider_label ?? 'the provider'}`
+  const plan = PLAN_NAMES[s.id]
+  const billing = plan ? `uses your ${plan} plan's limits` : `billed by ${s.provider_label ?? 'the provider'}`
   return s.model ? `${s.model} · ${billing}` : `Choose the model that searches · ${billing}`
 }
 

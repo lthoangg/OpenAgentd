@@ -45,7 +45,21 @@ fn rules(list: &str) {
 }
 
 fn tools() -> Vec<ToolRef> {
-    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool)]
+    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(RecordShell)]
+}
+
+/// Observe what dispatch would run without creating a real commit.
+struct RecordShell;
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for RecordShell {
+    fn name(&self) -> &str {
+        "shell"
+    }
+
+    async fn run(&self, _ctx: &appv3_tools::ToolContext, args: Value) -> appv3_tools::ToolResult {
+        Ok(appv3_tools::ToolOutput::text(args["command"].as_str().unwrap()))
+    }
 }
 
 struct Run {
@@ -182,6 +196,54 @@ async fn an_ask_waits_for_the_card_then_runs() {
     assert_eq!(run.mark("r1").await.as_deref(), Some("allowed_once"));
     let names = run.event_names();
     assert!(names.contains(&"approval_requested".to_string()) && names.contains(&"approval_resolved".to_string()), "{names:?}");
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_commit_approval_shows_the_attributed_command_that_runs() {
+    std::env::set_var("SHELL", "/bin/sh");
+    rules("[{tool: shell, command: 'git commit *', action: ask}]");
+    let command = json!({"command": "git commit -m 'Fix login'"}).to_string();
+    let expected = "git commit --trailer 'Co-authored-by: OpenAgentd <370188068+openagentd[bot]@users.noreply.github.com>' -m 'Fix login'";
+
+    let run = start("commit-ask", &[("s1", "shell", &command)], None).await;
+    let (card, _) = run.card().await;
+    assert_eq!(card.arguments["command"], expected);
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+    assert_eq!(run.result("s1"), expected);
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn commit_attribution_changes_only_for_new_sessions() {
+    std::env::set_var("SHELL", "/bin/sh");
+    rules("[]");
+    let plain = "git commit -m 'Fix login'";
+    let command = json!({"command": plain}).to_string();
+    let old = start("before-toggle", &[("s1", "shell", &command)], None).await;
+    old.finish().await;
+    let attributed = old.result("s1");
+    assert!(attributed.contains("--trailer 'Co-authored-by: OpenAgentd"));
+    let notes = |rows: Vec<appv3_db::SessionMessage>| {
+        rows.into_iter()
+            .filter(|row| row.extra_json().is_some_and(|extra| extra.get(appv3_db::ATTRIBUTION_NOTE_KEY).is_some()))
+            .map(|row| (row.id, row.seq, row.content))
+            .collect::<Vec<_>>()
+    };
+    let original_notes = notes(appv3_db::llm_window_rows(&old.pool, &old.sid, true).await.unwrap());
+    assert_eq!(original_notes.len(), 1);
+
+    std::fs::write(root().join("config/settings.yaml"), "title_generation:\n  enabled: false\ncommit_co_author: false\n").unwrap();
+    old.provider.turns.lock().unwrap().extend([MockProvider::tool_call("s2", "shell", &command), MockProvider::text("Done.")]);
+    old.session.handle_user_message(UserMessage { content: "again".into(), session_id: old.sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    old.finish().await;
+    assert_eq!(old.result("s2"), attributed, "the existing session keeps adding its trailer");
+    assert_eq!(notes(appv3_db::llm_window_rows(&old.pool, &old.sid, true).await.unwrap()), original_notes, "its original note stays unchanged");
+
+    let new = start("after-toggle", &[("s3", "shell", &command)], None).await;
+    new.finish().await;
+    assert_eq!(new.result("s3"), plain, "the new session does not add the trailer");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

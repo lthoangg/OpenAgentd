@@ -236,6 +236,69 @@ async fn a_plugins_hooks_wrap_tool_calls_until_it_is_removed() {
     assert!(appv3_agent::plugins::bundle_tool_hooks().is_empty(), "a removed plugin's hooks stop wrapping calls");
 }
 
+/// `turn.completed` reaches plugin code as an observer: the payload carries
+/// the run its tool hooks saw and the answer, and a hook that throws is
+/// logged without changing the turn (the caller sees the same result).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn js_and_luau_plugins_receive_turn_completed_and_a_failure_is_isolated() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh().await;
+    write(
+        &e.plugins.join("js-done/plugin.json"),
+        r#"{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "js-done", "extensions": {"dev.openagentd": {"api": 2}}}"#,
+    );
+    write(
+        &e.plugins.join("js-done/dev.openagentd/plugin.ts"),
+        r#"import { bundle, fs } from "openagentd"
+export default {
+  hooks: {
+    "turn.completed"(ctx) {
+      fs.writeText(bundle.dataDir + "/completed.json", JSON.stringify(ctx))
+      throw new Error("an observer's failure must not change the turn")
+    },
+  },
+}
+"#,
+    );
+    write(
+        &e.plugins.join("luau-done/plugin.json"),
+        r#"{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "luau-done", "extensions": {"dev.openagentd": {"api": 2}}}"#,
+    );
+    write(
+        &e.plugins.join("luau-done/dev.openagentd/plugin.luau"),
+        r#"local oad = require("@openagentd")
+return {
+    hooks = {
+        ["turn.completed"] = function(ctx)
+            oad.fs.writeText(oad.bundle.dataDir .. "/completed.json", oad.json.encode(ctx))
+        end,
+    },
+}
+"#,
+    );
+    appv3_api::plugins::reload().await;
+    let hooks = appv3_agent::plugins::bundle_tool_hooks();
+    assert_eq!(hooks.iter().map(|h| h.id().to_string()).collect::<Vec<_>>(), ["js-done", "luau-done"]);
+
+    let ctx = appv3_agent::plugins::TurnCompletedCtx {
+        session_id: Some("s1"),
+        run_id: "r1",
+        workspace: Some("/repo"),
+        agent_name: "code",
+        status: appv3_agent::plugins::TurnCompletedStatus::Completed,
+        response_text: "All done.",
+    };
+    appv3_agent::plugins::notify_turn_completed(&ctx).await;
+
+    let expect = json!({"sessionId": "s1", "runId": "r1", "workspace": "/repo", "agentName": "code", "status": "completed", "responseText": "All done."});
+    for name in ["js-done", "luau-done"] {
+        let path = appv3_core::settings().data_dir.join(format!("plugin-data/{name}/completed.json"));
+        let got: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(got, expect, "{name}");
+    }
+}
+
 /// A reload whose caller goes away (a closed request) still finishes: a
 /// reload cut short while loading one plugin's code must not forget the
 /// running module of another plugin that was deleted meanwhile.

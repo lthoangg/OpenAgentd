@@ -11,6 +11,11 @@
 //! preflights itself (the computer's connector drops `Origin`), refuses any
 //! page whose origin the caller's check does not allow, and passes WebSocket
 //! upgrades and event streams through unbuffered.
+//!
+//! The computer's connector drops the server's `: ping` comments, so nothing
+//! idle crosses the relay (spec section 5). The bridge writes them to its
+//! own client instead ([`KeepAlive`]): a quiet event stream would otherwise
+//! look dead to a client with an idle limit (the desktop island's is 45 s).
 
 use std::convert::Infallible;
 use std::future::Future;
@@ -18,12 +23,13 @@ use std::io;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::Bytes;
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full};
-use hyper::body::Incoming;
+use hyper::body::{Frame, Incoming};
 use hyper::header::{self, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
@@ -48,6 +54,84 @@ pub type OpenFuture = Pin<Box<dyn Future<Output = io::Result<Box<dyn Io>>> + Sen
 pub type Opener = Arc<dyn Fn() -> OpenFuture + Send + Sync>;
 
 type Body = BoxBody<Bytes, hyper::Error>;
+
+/// Silence after which the bridge writes a keep-alive comment to its client:
+/// the server's own ping interval.
+const PING_EVERY: Duration = Duration::from_secs(15);
+
+/// The comment the server sends as a keep-alive.
+const PING: &[u8] = b": ping\r\n\r\n";
+
+/// An event-stream body that writes [`PING`] after [`PING_EVERY`] without
+/// bytes, only between events (a relay message can end mid-event). It ends
+/// when the inner body ends or fails, so a dead link still ends the stream.
+struct KeepAlive<B> {
+    inner: B,
+    idle: Pin<Box<tokio::time::Sleep>>,
+    /// The last bytes seen, to tell whether the stream is between events.
+    tail: Vec<u8>,
+    done: bool,
+}
+
+impl<B> KeepAlive<B> {
+    fn new(inner: B) -> Self {
+        KeepAlive { inner, idle: Box::pin(tokio::time::sleep(PING_EVERY)), tail: Vec::new(), done: false }
+    }
+
+    fn between_events(&self) -> bool {
+        let t = &self.tail[..];
+        t.is_empty() || t.ends_with(b"\n\n") || t.ends_with(b"\r\n\r\n") || t.ends_with(b"\r\r")
+    }
+
+    fn rearm(&mut self) {
+        self.idle.as_mut().reset(tokio::time::Instant::now() + PING_EVERY);
+    }
+}
+
+impl<B: hyper::body::Body<Data = Bytes> + Unpin> hyper::body::Body for KeepAlive<B> {
+    type Data = Bytes;
+    type Error = B::Error;
+
+    fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, B::Error>>> {
+        let this = &mut *self;
+        if this.done {
+            return Poll::Ready(None);
+        }
+        match Pin::new(&mut this.inner).poll_frame(cx) {
+            Poll::Ready(Some(Ok(frame))) => {
+                if let Some(data) = frame.data_ref().filter(|d| !d.is_empty()) {
+                    this.tail.extend_from_slice(&data[data.len().saturating_sub(4)..]);
+                    let keep = this.tail.len().saturating_sub(4);
+                    this.tail.drain(..keep);
+                }
+                this.rearm();
+                return Poll::Ready(Some(Ok(frame)));
+            }
+            Poll::Ready(end) => {
+                this.done = true;
+                return Poll::Ready(end);
+            }
+            Poll::Pending => {}
+        }
+        while this.idle.as_mut().poll(cx).is_ready() {
+            this.rearm();
+            if this.between_events() {
+                return Poll::Ready(Some(Ok(Frame::data(Bytes::from_static(PING)))));
+            }
+        }
+        Poll::Pending
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.done || self.inner.is_end_stream()
+    }
+}
+
+/// Whether `resp` is an event stream (`200 text/event-stream`).
+fn is_event_stream<T>(resp: &Response<T>) -> bool {
+    resp.status() == StatusCode::OK
+        && resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.trim_start().to_ascii_lowercase().starts_with("text/event-stream"))
+}
 
 /// What every connection of a bridge shares, across its listeners.
 struct Shared {
@@ -463,6 +547,9 @@ async fn handle(mut req: Request<Incoming>, shared: &Shared) -> Response<Body> {
         }
     }
     let mut resp = resp.map(|b| b.boxed());
+    if is_event_stream(&resp) {
+        resp = resp.map(|b| KeepAlive::new(b).boxed());
+    }
     cors(&mut resp, allowed);
     resp
 }
@@ -687,5 +774,74 @@ mod tests {
         .expect("an answer within 10 s");
         assert!(out.starts_with("HTTP/1.1 503"), "{out}");
         assert!(t.elapsed() < std::time::Duration::from_secs(10));
+    }
+
+    /// A body fed by the test, one chunk per send; it ends when the sender drops.
+    struct Fed(tokio::sync::mpsc::UnboundedReceiver<&'static [u8]>);
+
+    impl hyper::body::Body for Fed {
+        type Data = Bytes;
+        type Error = Infallible;
+        fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+            self.0.poll_recv(cx).map(|c| c.map(|c| Ok(Frame::data(Bytes::from_static(c)))))
+        }
+    }
+
+    fn fed() -> (tokio::sync::mpsc::UnboundedSender<&'static [u8]>, KeepAlive<Fed>) {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        (tx, KeepAlive::new(Fed(rx)))
+    }
+
+    /// The next chunk within `wait`: `None` if nothing came, `Some(None)` at the end.
+    async fn next_within(body: &mut KeepAlive<Fed>, wait: Duration) -> Option<Option<Bytes>> {
+        let frame = tokio::time::timeout(wait, body.frame()).await.ok()?;
+        Some(frame.map(|f| f.unwrap().into_data().unwrap()))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_quiet_event_stream_gets_a_ping_after_15_s_and_not_before() {
+        let (tx, mut body) = fed();
+        tx.send(b"data: a\n\n").unwrap();
+        assert_eq!(next_within(&mut body, Duration::from_secs(1)).await, Some(Some(Bytes::from_static(b"data: a\n\n"))));
+        assert_eq!(next_within(&mut body, Duration::from_millis(14_900)).await, None, "a ping before 15 s");
+        assert_eq!(next_within(&mut body, Duration::from_secs(1)).await, Some(Some(Bytes::from_static(PING))));
+        assert_eq!(next_within(&mut body, Duration::from_millis(14_900)).await, None);
+        assert_eq!(next_within(&mut body, Duration::from_secs(1)).await, Some(Some(Bytes::from_static(PING))), "pings keep coming while quiet");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_ping_lands_inside_an_event() {
+        let (tx, mut body) = fed();
+        tx.send(b"event: x\r\ndata: a\r\n").unwrap();
+        assert!(next_within(&mut body, Duration::from_secs(1)).await.is_some());
+        assert_eq!(next_within(&mut body, Duration::from_secs(60)).await, None, "a ping split an event");
+        tx.send(b"\r\n").unwrap();
+        assert_eq!(next_within(&mut body, Duration::from_secs(1)).await, Some(Some(Bytes::from_static(b"\r\n"))));
+        assert_eq!(next_within(&mut body, Duration::from_secs(16)).await, Some(Some(Bytes::from_static(PING))));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_stream_ends_when_the_computer_side_ends() {
+        let (tx, mut body) = fed();
+        tx.send(b"data: a\n\n").unwrap();
+        assert!(next_within(&mut body, Duration::from_secs(1)).await.is_some());
+        drop(tx);
+        assert_eq!(next_within(&mut body, Duration::from_secs(1)).await, Some(None));
+        assert_eq!(next_within(&mut body, Duration::from_secs(30)).await, Some(None), "a ping after the end");
+    }
+
+    #[test]
+    fn only_ok_event_streams_are_kept_alive() {
+        let with = |status: StatusCode, ct: &str| {
+            let mut r = Response::new(());
+            *r.status_mut() = status;
+            r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_str(ct).unwrap());
+            is_event_stream(&r)
+        };
+        assert!(with(StatusCode::OK, "text/event-stream"));
+        assert!(with(StatusCode::OK, "text/event-stream; charset=utf-8"));
+        assert!(!with(StatusCode::OK, "application/json"));
+        assert!(!with(StatusCode::NOT_FOUND, "text/event-stream"));
+        assert!(!is_event_stream(&Response::new(())));
     }
 }

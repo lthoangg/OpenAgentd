@@ -95,6 +95,11 @@ async fn set_up(pool: &DbPool, sender: &str, sender_row: Option<&db::ChatSession
     crate::skills_note::ensure(pool, sid, workspace).await?;
     crate::agents_note::ensure(pool, sid, workspace).await?;
     crate::date_note::ensure(pool, sid).await?;
+    if fork {
+        crate::agent::attribution::initialize_fork(pool, sid).await?;
+    } else {
+        crate::agent::attribution::ensure(pool, sid).await?;
+    }
     let link = super::link_as(pool, sender, sid, reply, prefix).await?;
     db::update_session(pool, sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;
     Ok(link.handle)

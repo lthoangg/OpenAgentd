@@ -32,11 +32,15 @@ fn now_s() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
-/// The access token's `sub` claim (the xAI user id), read without verification.
-pub(crate) fn token_subject(token: &str) -> Option<String> {
+/// The access token's claims, read without verification.
+fn token_claims(token: &str) -> Option<Value> {
     let payload = token.split('.').nth(1)?;
-    let claims: Value = serde_json::from_slice(&crate::codex::b64_lenient(payload)?).ok()?;
-    claims.get("sub")?.as_str().filter(|s| !s.is_empty()).map(String::from)
+    serde_json::from_slice(&crate::codex::b64_lenient(payload)?).ok()
+}
+
+/// The access token's `sub` claim (the xAI user id).
+pub(crate) fn token_subject(token: &str) -> Option<String> {
+    token_claims(token)?.get("sub")?.as_str().filter(|s| !s.is_empty()).map(String::from)
 }
 
 /// `session_headers(access_token, model=...)` — what every cli-chat-proxy
@@ -317,11 +321,18 @@ impl LlmProvider for GrokProvider {
     fn base_kwargs(&self) -> &Kwargs {
         &self.kw
     }
+    /// It streams through an [`OpenAiProvider`] (`make_inner`).
+    fn reports_response_id(&self) -> bool {
+        true
+    }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         self.current().await?.chat(messages, tools, kwargs).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         self.current().await?.stream(messages, tools, kwargs).await
+    }
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        self.current().await?.web_search(query, max).await
     }
 }
 
@@ -582,22 +593,28 @@ pub async fn get_usage() -> Result<Value, UsageError> {
 /// Usage of one stored account.
 pub async fn get_usage_for(slot: &TokenSlot) -> Result<Value, UsageError> {
     let Some(auth) = GrokAuth::load(slot) else { return Err(UsageError::Credentials("Grok Build OAuth credentials not found.".into())) };
-    let res: Result<Value, UsageError> = async {
+    let res: Result<(Value, Option<String>), UsageError> = async {
         let auth = if auth.is_expired() { auth.refresh(slot).await.map_err(|e| UsageError::Unavailable(e.to_string()))? } else { auth };
+        let headers = session_headers(&auth.access_token, None);
         let url = format!("{API_BASE}/billing?format=credits");
-        let r = with_headers(shared_client().get(&url), &session_headers(&auth.access_token, None))
-            .timeout(Duration::from_secs(5))
-            .send()
-            .await
-            .map_err(|e| UsageError::Unavailable(e.to_string()))?;
+        let billing = with_headers(shared_client().get(&url), &headers).timeout(Duration::from_secs(5)).send();
+        let settings = with_headers(shared_client().get(format!("{API_BASE}/settings")), &headers).timeout(Duration::from_secs(5)).send();
+        let (r, settings) = tokio::join!(billing, settings);
+        let r = r.map_err(|e| UsageError::Unavailable(e.to_string()))?;
         let st = r.status().as_u16();
         if st >= 400 {
             return Err(crate::usage::usage_http_error(&r, &url));
         }
-        r.json::<Value>().await.map_err(|e| UsageError::Unavailable(e.to_string()))
+        let payload = r.json::<Value>().await.map_err(|e| UsageError::Unavailable(e.to_string()))?;
+        // The plan name is a label: without `/settings` it comes from the token.
+        let settings = match settings {
+            Ok(s) if s.status().is_success() => s.json::<Value>().await.unwrap_or(Value::Null),
+            _ => Value::Null,
+        };
+        Ok((payload, plan_name(&settings, &auth.access_token)))
     }
     .await;
-    let payload = match res {
+    let (payload, plan) = match res {
         Ok(p) => p,
         Err(UsageError::Unavailable(e)) => {
             tracing::info!("provider_usage_unavailable provider=grok error={}", e);
@@ -605,15 +622,40 @@ pub async fn get_usage_for(slot: &TokenSlot) -> Result<Value, UsageError> {
         }
         Err(e) => return Err(e),
     };
-    usage_from_payload(&payload)
+    usage_from_payload(&payload, plan.as_deref())
 }
 
-/// The response-parsing half of `get_usage` (pure).
-pub fn usage_from_payload(payload: &Value) -> Result<Value, UsageError> {
+/// The plan name Grok Build shows: `/settings` `subscription_tier_display`,
+/// else the token's numeric `tier` claim, mapped as Grok Build's
+/// `jwt_tier_claim` does. An unknown number gives no name rather than a guess.
+fn plan_name(settings: &Value, token: &str) -> Option<String> {
+    if let Some(display) = settings.get("subscription_tier_display").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+        return Some(display.into());
+    }
+    let name = match token_claims(token)?.get("tier")?.as_u64()? {
+        0 => "Free",
+        1 => "SuperGrok",
+        2 => "X Basic",
+        3 => "X Premium",
+        4 => "X Premium+",
+        5 => "SuperGrok Heavy",
+        6 => "SuperGrok Lite",
+        7 => "SuperGrok Plus",
+        _ => return None,
+    };
+    Some(name.into())
+}
+
+/// The response-parsing half of `get_usage` (pure); `plan` labels every limit.
+pub fn usage_from_payload(payload: &Value, plan: Option<&str>) -> Result<Value, UsageError> {
     let Some(config) = payload.as_object().and_then(|p| p.get("config")).and_then(|c| c.as_object()) else {
         return Err(UsageError::Unavailable("Provider usage response was invalid.".into()));
     };
-    Ok(usage_response("grok", limits(config)))
+    let mut limits = limits(config);
+    for limit in &mut limits {
+        limit.plan_type = plan.map(String::from);
+    }
+    Ok(usage_response("grok", limits))
 }
 
 // ── OAuth device login ──────────────────────────────────────────────────────
@@ -838,6 +880,26 @@ mod tests {
         let cfg = json!({"monthlyLimit": {"val": 2000}, "used": {"val": 500}, "billingPeriodStart": "2026-10-01T00:00:00Z", "billingPeriodEnd": "2026-11-01T00:00:00Z"});
         let l = limits(cfg.as_object().unwrap());
         assert_eq!(l[0].primary.as_ref().unwrap().used_percent, 25.0);
+    }
+
+    #[test]
+    fn every_limit_carries_the_plan_name() {
+        let payload = json!({"config": {"creditUsagePercent": 10, "onDemandCap": {"val": 1000}, "prepaidBalance": {"val": -100}}});
+        let usage = usage_from_payload(&payload, Some("SuperGrok Lite")).unwrap();
+        let plans: Vec<&str> = usage["limits"].as_array().unwrap().iter().map(|l| l["plan_type"].as_str().unwrap()).collect();
+        assert_eq!(plans, ["SuperGrok Lite"; 3]);
+        assert!(usage_from_payload(&payload, None).unwrap()["limits"][0]["plan_type"].is_null());
+    }
+
+    #[test]
+    fn plan_name_prefers_the_server_display_then_the_token_tier() {
+        let token = jwt(json!({"sub": "u", "tier": 6}));
+        assert_eq!(plan_name(&json!({"subscription_tier_display": "X Plus"}), &token).as_deref(), Some("X Plus"));
+        assert_eq!(plan_name(&json!({"subscription_tier_display": " "}), &token).as_deref(), Some("SuperGrok Lite"));
+        assert_eq!(plan_name(&Value::Null, &jwt(json!({"tier": 4}))).as_deref(), Some("X Premium+"));
+        assert_eq!(plan_name(&Value::Null, &jwt(json!({"tier": 0}))).as_deref(), Some("Free"));
+        assert_eq!(plan_name(&Value::Null, &jwt(json!({"tier": 42}))), None);
+        assert_eq!(plan_name(&Value::Null, "opaque-token"), None);
     }
 
     /// Trimmed live `/v1/models` item (2026-10).

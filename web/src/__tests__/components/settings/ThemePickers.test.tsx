@@ -14,7 +14,7 @@ const tokens = { '--color-bg': '#101010' }
 const themes = [
   { id: 'user.nord', source: 'user', name: 'Nord', light: tokens, dark: tokens },
   { id: 'plugin.retro.amber', source: 'retro', name: 'Amber', dark: tokens },
-  { id: 'plugin.retro.solar', source: 'retro', name: 'Solarized', light: tokens, dark: tokens },
+  { id: 'plugin.retro.solar', source: 'retro', name: 'Solarized', light: tokens, dark: tokens, wash: { stops: [[66, 133, 244], [52, 168, 83]] as [number, number, number][], strength: 0.8 } },
 ]
 mock.module('@/queries/useThemesQuery', () => ({
   ...realThemesQuery,
@@ -43,6 +43,8 @@ describe('ThemePickers', () => {
 
     await user.keyboard('{ArrowDown}{Enter}')
     expect(readCustomTheme().dark?.id).toBe('plugin.retro.solar')
+    expect(readCustomTheme().dark?.wash).toEqual({ stops: [[66, 133, 244], [52, 168, 83]], strength: 0.8 })
+    expect(screen.queryByRole('switch', { name: 'Gradient wash' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Dark theme' })).toHaveTextContent('Solarized')
   })
 

@@ -189,7 +189,7 @@ impl Agent {
         let ran_at: Mutex<Option<Instant>> = Mutex::new(None);
         // What the permission gate did, for the transcript row.
         let permission: Mutex<Option<&'static str>> = Mutex::new(None);
-        let exec = |call: ToolCall, asks: Vec<crate::plugins::PluginAsk>| {
+        let exec = |mut call: ToolCall, asks: Vec<crate::plugins::PluginAsk>| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
@@ -200,7 +200,7 @@ impl Agent {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
                 }
-                let gate = self.permission_gate(ctx, unattended, &call, asks, Some(slot)).await;
+                let gate = self.permission_gate(ctx, unattended, &mut call, asks, Some(slot)).await;
                 *permission.lock().unwrap() = gate.mark;
                 if let Some(refusal) = gate.refusal {
                     return Ok((refusal, (None, None)));
@@ -288,13 +288,22 @@ impl Agent {
                 let raw = args.to_string();
                 // A plain alias (`Read` for `read`) runs that tool, as a direct
                 // call does, before hooks or plugins see the name.
-                let name = match appv3_tools::resolve_tool_alias(&env.tools, &name, &raw) {
-                    Some(to) => {
-                        tracing::info!("tool_alias_resolved agent={} from={} to={} id={} nested=true", env.agent.name, name, to, id);
-                        to
+                let (name, raw) = match appv3_tools::repair_tool_call(&env.tools, &env.base.paths, &name, &raw) {
+                    Some(fix) => {
+                        tracing::info!(
+                            "tool_alias_resolved agent={} from={} to={} id={} nested=true arguments_rewritten={}",
+                            env.agent.name,
+                            name,
+                            fix.name,
+                            id,
+                            fix.arguments.is_some()
+                        );
+                        let raw = fix.arguments.unwrap_or(raw);
+                        (fix.name, raw)
                     }
-                    None => name,
+                    None => (name, raw),
                 };
+                let args: Value = serde_json::from_str(&raw).unwrap_or(args);
                 // A tool the run does not hold (removed or made up) is
                 // answered as unknown by `run_tool`, never refused by name.
                 if env.tools.contains(&name) {

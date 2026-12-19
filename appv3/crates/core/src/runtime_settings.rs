@@ -260,9 +260,8 @@ pub struct RuntimeSettings {
     /// `appv3_api::plugin_updates`). Written only when off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plugin_auto_update: Option<bool>,
-    /// `false` leaves the OpenAgentd co-author line out of the commits the
-    /// agent writes (`appv3_agent::hooks::basic::SystemPromptHook`). Written
-    /// only when off.
+    /// `false` disables commit trailers and their reminder in new sessions.
+    /// Existing sessions keep their setting. The PR footer is independent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit_co_author: Option<bool>,
     /// What this computer is called in the apps' lists; its host name when

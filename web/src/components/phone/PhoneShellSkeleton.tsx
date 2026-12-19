@@ -32,7 +32,7 @@ export function PhoneShellSkeleton({ label, message, back, className }: {
       data-phone-shell-skeleton=""
       className={cn('mobile-safe-shell mobile-viewport relative flex h-dvh flex-col bg-(--bg-page)', className)}
     >
-      <header className="mobile-safe-header flex shrink-0 items-center gap-3 px-4">
+      <header className="mobile-safe-header flex shrink-0 items-center gap-3 bg-(--bg-page) px-4">
         {/* Back places itself over the bar; the title bar keeps clear of it. */}
         {back ? <>{back}<span aria-hidden="true" className="w-14 shrink-0" /></> : <Skeleton aria-hidden="true" className="size-5 shrink-0 rounded-full" />}
         <Skeleton aria-hidden="true" className="h-3.5 w-36" />

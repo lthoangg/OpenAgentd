@@ -14,7 +14,7 @@ describe('theme sets', () => {
   })
 
   it('takes a changed theme and drops a removed one', () => {
-    const choice = { light: themeSet(both, 'light'), dark: themeSet(night, 'dark'), wash: false }
+    const choice = { light: themeSet(both, 'light'), dark: themeSet(night, 'dark') }
     expect(refreshedChoice(choice, [night, both])).toBeNull()
     const updated = { ...night, dark: { '--bg-page': '#111827' } }
     expect(refreshedChoice(choice, [updated, both])?.dark?.tokens).toEqual({ '--bg-page': '#111827' })
@@ -22,7 +22,7 @@ describe('theme sets', () => {
   })
 
   it('keeps the colours of a theme whose file has an error right now', () => {
-    const choice = { light: themeSet(both, 'light'), dark: null, wash: false }
+    const choice = { light: themeSet(both, 'light'), dark: null }
     expect(refreshedChoice(choice, [{ id: 'user.moss', source: 'You', error: 'not JSON' }])).toBeNull()
   })
 })

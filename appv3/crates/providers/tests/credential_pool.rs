@@ -46,3 +46,16 @@ async fn quota_on_one_key_moves_the_provider_to_the_next_and_it_sticks() {
     assert_eq!(p.rotate_credential(&err, "quota", 120.0).as_deref(), Some("Backup"));
     assert_eq!(ask(&p).await.unwrap(), "backup-key");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pooled_provider_passes_on_what_its_credentials_provider_says() {
+    let root = tempfile::tempdir().unwrap();
+    setup(root.path());
+    let (base, _) = fake_server().await;
+    add("Personal", "key", &base);
+
+    let p = tokio::task::spawn_blocking(|| build_provider(Some("router9:m"), Kwargs::new())).await.unwrap().unwrap();
+    assert!(p.reports_response_id());
+    ask(&p).await.unwrap();
+    assert!(p.reports_response_id(), "still, once it served a request");
+}

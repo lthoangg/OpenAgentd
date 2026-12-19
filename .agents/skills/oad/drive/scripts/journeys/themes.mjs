@@ -1,6 +1,7 @@
 // Settings → Appearance: a theme from a plugin and one from the themes
 // folder; the dark theme shows only in dark mode, the user's mode decides,
-// the gradient wash is off until turned on, and a reload keeps it all.
+// a theme's gradient wash comes with it (only Moss, which has none, shows
+// none), and a reload keeps it all from the first frame.
 // Feature notes: ../../features/themes.md
 import { mkdirSync, writeFileSync } from "node:fs"
 
@@ -65,17 +66,34 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await expect.poll(bgPage).toBe("#f1f4ec")
   })
 
-  await step("the gradient wash is off until turned on", async () => {
+  const washed = () => page.evaluate(() => "themeWash" in document.documentElement.dataset)
+  await step("a theme's gradient wash comes with it, with no switch to turn on", async () => {
+    // Light mode is on Moss, which has no wash.
+    await expect.poll(washed).toBe(false)
     await mode("Dark").click()
-    const wash = page.getByRole("switch", { name: "Gradient wash" })
-    await expect(wash).not.toBeChecked()
-    await expect.poll(() => page.evaluate(() => "themeWash" in document.documentElement.dataset)).toBe(false)
-    await wash.click()
-    await expect.poll(() => page.evaluate(() => "themeWash" in document.documentElement.dataset)).toBe(true)
+    await expect.poll(washed).toBe(true)
+    await expect(page.getByRole("switch", { name: "Gradient wash" })).toHaveCount(0)
+  })
+
+  await step("the wash lies once behind a new chat: its composer adds no second layer", async () => {
+    if (phone) {
+      await page.getByRole("button", { name: "Done" }).click()
+      await page.getByRole("button", { name: "New session" }).click()
+    } else {
+      await page.keyboard.press("Escape")
+    }
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    const layers = () => page.evaluate(() => [...document.querySelectorAll("[data-focus-region='composer']")].map((el) => getComputedStyle(el).backgroundImage !== "none"))
+    // A docked composer paints its own page colour, so it carries the wash; the
+    // inline one is see-through over the washed chat and must not.
+    await expect.poll(async () => (await layers()).length).toBeGreaterThan(0)
+    const docked = await page.evaluate(() => [...document.querySelectorAll("[data-focus-region='composer']")].map((el) => el.hasAttribute("data-composer-dock")))
+    expect(await layers()).toEqual(docked)
   })
 
   // Picked in this page's life, so no reload has started following it yet.
   await step("turning the plugin off puts Paper back for its mode; the other mode keeps its theme", async () => {
+    await openAppearance()
     const dialog = page.getByRole("dialog").first()
     // On a phone the search is on Settings' first page.
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
@@ -99,6 +117,7 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
   await step("a reload keeps the theme from the first frame", async () => {
     await page.reload()
     await expect.poll(bgPage).toBe("#0d1522")
+    await expect.poll(washed).toBe(true)
   })
 
   await step("Paper puts the app's own colours back", async () => {

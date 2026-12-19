@@ -2093,6 +2093,10 @@ impl LinkDeps for PhoneDeps {
         }
     }
 
+    fn on_up(&self, _device_id: &str, up: &openagentd_cloud::link::Up) {
+        eprintln!("cloud: link up {up}");
+    }
+
     fn on_problem(&self, problem: AccountProblem) {
         tauri::async_runtime::spawn(async move {
             let _ = on_problem(problem).await;

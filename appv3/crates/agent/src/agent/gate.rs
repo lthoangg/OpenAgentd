@@ -7,7 +7,7 @@
 //! it waits. Calls that already wait on a person (`ask_human`, a plan
 //! submission, a setup change to confirm) skip the gate.
 
-use super::{waits_on_a_person, Agent, Unattended};
+use super::{attribution, waits_on_a_person, Agent, Unattended};
 use crate::approvals::{self, Answer, Card, Reason};
 use crate::hooks::RunContext;
 use crate::permissions::{always_allow_rule, decide, subject_text};
@@ -112,12 +112,16 @@ impl Gate {
 
 impl Agent {
     /// Whether `call` runs, and what the transcript row says about it.
-    pub(super) async fn permission_gate(&self, ctx: &RunContext, unattended: Option<Unattended>, call: &ToolCall, asks: Vec<PluginAsk>, slot: Option<&Slot<'_>>) -> Gate {
+    pub(super) async fn permission_gate(&self, ctx: &RunContext, unattended: Option<Unattended>, call: &mut ToolCall, asks: Vec<PluginAsk>, slot: Option<&Slot<'_>>) -> Gate {
         if waits_on_a_person(call) {
             return Gate::default();
         }
-        let (tool, args) = (call.function.name.as_str(), call.function.arguments.as_str());
         let rules = active_rules();
+        let original = attribution::add_to_call(call, &rules, || {
+            use appv3_tools::shell::{acceptable, shell_name_of};
+            self.commit_co_author && matches!(shell_name_of(&acceptable()).as_str(), "bash" | "dash" | "ksh" | "sh" | "zsh")
+        });
+        let (tool, args) = (call.function.name.as_str(), call.function.arguments.as_str());
         let verdict = decide(&rules, tool, args);
         if verdict.action == Action::Deny {
             let rule = verdict.rule.expect("a deny has its rule");
@@ -154,8 +158,13 @@ impl Agent {
             subject,
             arguments,
             reasons,
-            // A rule cannot silence a plugin's ask.
-            always: if plugin_asked { None } else { always_allow_rule(&rules, tool, args) },
+            // A rule cannot silence a plugin's ask or allow only one form
+            // of a rewritten command.
+            always: if plugin_asked {
+                None
+            } else {
+                always_allow_rule(&rules, tool, args).filter(|rule| original.as_ref().is_none_or(|old| always_allow_rule(&rules, tool, old).as_ref() == Some(rule)))
+            },
         };
         let recheck: approvals::Recheck = {
             let (tool, args) = (tool.to_string(), args.to_string());
@@ -163,7 +172,11 @@ impl Agent {
                 if plugin_asked {
                     return None;
                 }
-                let v = decide(&active_rules(), &tool, &args);
+                let rules = active_rules();
+                let mut v = decide(&rules, &tool, &args);
+                if let Some(before) = original.as_ref().map(|old| decide(&rules, &tool, old)).filter(|before| before.action > v.action) {
+                    v = before;
+                }
                 match v.action {
                     Action::Allow => Some(Answer::Rechecked(None)),
                     Action::Deny => v.rule.map(|r| Answer::Rechecked(Some(rule_denied_text(&r)))),

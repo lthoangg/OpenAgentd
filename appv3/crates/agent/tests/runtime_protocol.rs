@@ -173,7 +173,11 @@ async fn global_and_workspace_agents_md_are_both_loaded() {
     assert!(!first.contains("Legacy config-dir rule."), "`~/.agents/AGENTS.md` wins over the config-dir file:\n{first}");
     let memory = at(first, "<openagentd_memory>");
     let date = at(first, "<current_date>");
-    assert!(workspace < instructions && instructions < files && files < global && global < memory && memory < date && first.ends_with("</current_date>\n\nhi"), "{first}");
+    let attribution = at(first, "<attribution>");
+    assert!(
+        workspace < instructions && instructions < files && files < global && global < memory && memory < date && date < attribution && first.ends_with("</attribution>\n\nhi"),
+        "{first}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

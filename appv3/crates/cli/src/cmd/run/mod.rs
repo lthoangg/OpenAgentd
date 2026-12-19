@@ -22,6 +22,7 @@ mod remote;
 use crate::cli::{RunArgs, RunOutput};
 use crate::ui::coded;
 use anyhow::{anyhow, bail, Context, Result};
+use appv3_agent::agent::limits::OneShotLimits;
 use appv3_agent::retry::format_duration;
 use follow::{End, Follow, Step};
 use futures::{Stream, StreamExt};
@@ -250,6 +251,12 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
     let output = if args.json { RunOutput::Events } else { args.output };
     let model = normalized(args.model.as_deref());
     let thinking = normalized(args.thinking.as_deref());
+    // The server's process would run the agent and never see this one's
+    // options: refuse before anything else is done.
+    let server = crate::client::Client::running().await;
+    if server.is_some() && (args.time_limit.is_some() || args.final_check) {
+        return Err(coded(2, "--time-limit and --final-check need a run with no server", Some("stop the server (`agentd server stop`) and run again")));
+    }
     if let Some(m) = &model {
         check_model(m).await?;
     }
@@ -264,14 +271,15 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
 
     let message =
         remote::Message { workspace: &workspace, session_id: &session_id, prompt: &input.prompt, files: &input.files, model: model.as_deref(), thinking: thinking.as_deref() };
-    let (backend, started) = match crate::client::Client::running().await {
+    let limits = OneShotLimits::new(args.time_limit, args.final_check);
+    let (backend, started) = match server {
         Some(client) => {
             let r = remote::Remote::new(client, workspace.clone());
             let started = r.start(&message).await?;
             (Backend::Remote(r), started)
         }
         None => {
-            let mut l = local::Local::start(pool.clone(), &message).await?;
+            let mut l = local::Local::start(pool.clone(), &message, limits.clone()).await?;
             let started = l.started.take().expect("a local run starts once");
             (Backend::Local(l), started)
         }
@@ -279,6 +287,8 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
     let Started { session_id, mut events, lead } = started;
     tracing::info!("run_phase turn_started backend={}", if matches!(backend, Backend::Local(_)) { "local" } else { "server" });
     let mut f = Follow::new(output, lead);
+    f.final_check = args.final_check;
+    f.limits = limits;
     if output == RunOutput::Events {
         let ev = appv3_agent::events::session(&session_id).to_wire();
         let mut out = std::io::stdout().lock();
@@ -361,11 +371,14 @@ async fn settle_if_unseen(f: &mut Follow, backend: &Backend, session_id: &str, d
 }
 
 async fn finish(args: &RunArgs, output: RunOutput, f: &Follow, backend: &Backend, session_id: &str, interrupted: bool) -> Result<()> {
+    if output == RunOutput::Events {
+        f.print_notes(&mut std::io::stdout().lock())?;
+    }
     if output == RunOutput::Text && !f.reply.is_empty() {
         println!();
     }
     if let Some(path) = &args.output_file {
-        std::fs::write(path, &f.reply).with_context(|| format!("write the reply to {}", path.display()))?;
+        std::fs::write(path, f.answer()).with_context(|| format!("write the reply to {}", path.display()))?;
     }
     if output == RunOutput::Result {
         println!("{}", f.result(session_id));

@@ -31,19 +31,39 @@
     try {
       var custom = JSON.parse(localStorage.getItem('oa.customTheme.v1') || 'null');
       var set = custom && custom[resolved];
-      if (set && set.tokens) {
+      if (set && (set.tokens || set.wash)) {
         var token = /^--[a-z0-9-]{1,60}$/;
         var color = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i;
         var set_ = [];
-        for (var key in set.tokens) {
-          var value = set.tokens[key];
-          if (token.test(key) && typeof value === 'string' && color.test(value.trim())) {
-            root.style.setProperty(key, value.trim());
-            set_.push(key);
+        if (set.tokens) {
+          for (var key in set.tokens) {
+            var value = set.tokens[key];
+            if (token.test(key) && typeof value === 'string' && color.test(value.trim())) {
+              root.style.setProperty(key, value.trim());
+              set_.push(key);
+            }
+          }
+        }
+        var wash = set.wash;
+        if (wash && Array.isArray(wash.stops) && wash.stops.length >= 2 && wash.stops.length <= 4 && typeof wash.strength === 'number' && isFinite(wash.strength)) {
+          var alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength));
+          var parts = [];
+          for (var i = 0; i < wash.stops.length; i++) {
+            var stop = wash.stops[i];
+            if (!Array.isArray(stop) || stop.length < 3 || typeof stop[0] !== 'number' || typeof stop[1] !== 'number' || typeof stop[2] !== 'number') {
+              parts = null;
+              break;
+            }
+            parts.push('rgba(' + (stop[0] | 0) + ', ' + (stop[1] | 0) + ', ' + (stop[2] | 0) + ', ' + alpha.toFixed(3) + ')');
+          }
+          if (parts) {
+            root.style.setProperty('--theme-wash', 'linear-gradient(135deg, ' + parts.join(', ') + ')');
+            set_.push('--theme-wash');
+            root.dataset.themeWash = '';
           }
         }
         // So the app can take them off again (custom-theme.ts).
-        root.dataset.themeTokens = set_.join(' ');
+        if (set_.length > 0) root.dataset.themeTokens = set_.join(' ');
       }
     } catch (_e) {
       // An unreadable choice: the app's own colours.

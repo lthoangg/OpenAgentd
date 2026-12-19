@@ -35,6 +35,9 @@ pub const MEMORY_NOTE_KEY: &str = "memory_note";
 /// compaction like a `<workspace>` note.
 pub const DATE_NOTE_KEY: &str = "current_date";
 
+/// `extra` key of an `<attribution>` note: whether commit trailers are enabled.
+pub const ATTRIBUTION_NOTE_KEY: &str = "attribution_note";
+
 /// `extra` key of a `<global_instructions>` note (`agent::global_note`):
 /// the global `AGENTS.md`, written once. Kept by an undo and by
 /// compaction like a `<workspace>` note.
@@ -57,8 +60,17 @@ pub const AGENTS_NOTE_KEY: &str = "agents_note";
 /// deleted, and a change is told by a new note after it. An undo keeps
 /// them (`queries::queued::revert_tail`); compaction, the one sanctioned
 /// rewrite, keeps the newest of each (`agent::hooks::summarization`).
-pub const KEPT_NOTE_KEYS: [&str; 8] =
-    [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, WORKSPACE_FILES_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY, SKILLS_NOTE_KEY, AGENTS_NOTE_KEY];
+pub const KEPT_NOTE_KEYS: [&str; 9] = [
+    WORKSPACE_NOTE_KEY,
+    PROJECT_INSTRUCTIONS_KEY,
+    WORKSPACE_FILES_KEY,
+    GLOBAL_INSTRUCTIONS_KEY,
+    MEMORY_NOTE_KEY,
+    DATE_NOTE_KEY,
+    SKILLS_NOTE_KEY,
+    AGENTS_NOTE_KEY,
+    ATTRIBUTION_NOTE_KEY,
+];
 
 /// `session_messages.kind` values.
 pub mod kind {

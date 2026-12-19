@@ -17,15 +17,20 @@ import certifi
 from harbor.agents.installed.base import BaseInstalledAgent, with_prompt_template
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
+from harbor.models.trajectories.trajectory import Trajectory
+from harbor.utils.trajectory_utils import format_trajectory_json
 
 from .command import HAS_CA_COMMAND, run_command
 from .release import latest_version, local_binary, release_binary
 from .run_log import summarize
+from .trajectory import convert
 
 _ROOT = "/installed-agent/openagentd"
 _BIN = f"{_ROOT}/bin/agentd"
 _CONFIG = f"{_ROOT}/config"
 _CA = f"{_ROOT}/ca-certificates.pem"
+# The task's instruction, outside the task's workspace.
+_PROMPT = f"{_ROOT}/prompt.txt"
 _MODEL = re.compile(r"^([a-z0-9_-]+)/([A-Za-z0-9._:-]+)$")
 # Release binaries, kept between trials and jobs.
 _CACHE = Path(tempfile.gettempdir()) / "openagentd-bench"
@@ -41,11 +46,26 @@ class OpenAgentd(BaseInstalledAgent):
       ``config_dir``  host folder holding the ``credentials.yaml`` to use (required)
       ``thinking``    thinking level passed to ``agentd run --thinking``
       ``version``     release to install (default: the latest)
+      ``time_limit``  seconds of the task's agent timeout: `agentd run` then tells
+                      the agent how much is left at 50%, 75% and 90% of it.
+                      Harbor does not give an agent its timeout, so pass it
+                      here (default: no notes)
+      ``final_check`` ``true``: before the first text answer ends the run, the
+                      agent checks its work against the task once (default: off)
       ``dist_dir``    use local builds instead of a release:
                       ``<dist_dir>/<target>/agentd``
     """
 
-    def __init__(self, *args, config_dir: str | None = None, thinking: str | None = None, dist_dir: str | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        config_dir: str | None = None,
+        thinking: str | None = None,
+        time_limit: str | int | None = None,
+        final_check: str | bool = False,
+        dist_dir: str | None = None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         match = _MODEL.match(self.model_name or "")
         if not match:
@@ -57,6 +77,10 @@ class OpenAgentd(BaseInstalledAgent):
         if thinking is not None and not re.fullmatch(r"[a-z]+", str(thinking)):
             raise ValueError(f"thinking level {thinking!r} is not a word")
         self._thinking = thinking
+        self._time_limit = int(time_limit) if time_limit not in (None, "") else None
+        if self._time_limit is not None and self._time_limit <= 0:
+            raise ValueError("time_limit is a number of seconds above 0")
+        self._final_check = str(final_check).strip().lower() in ("1", "true", "yes", "on")
         self._dist_dir = Path(dist_dir).expanduser() if dist_dir else None
 
     @staticmethod
@@ -103,13 +127,19 @@ class OpenAgentd(BaseInstalledAgent):
 
     @with_prompt_template
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        self._instruction = instruction
+        # On stdin: the instruction would otherwise sit in agentd's command
+        # line, where a task's `pkill -f` can match it.
+        await self._upload_config_text(environment, content=instruction, remote_path=_PROMPT, filename="prompt.txt")
         await self.exec_as_agent(
             environment,
             command=run_command(
                 binary=_BIN,
                 model=f"{self._provider}:{self._model}",
                 thinking=self._thinking,
-                instruction=instruction,
+                time_limit=self._time_limit,
+                final_check=self._final_check,
+                prompt_file=_PROMPT,
                 logs=self.environment_logs_dir.as_posix(),
                 ca_file=_CA,
             ),
@@ -128,3 +158,14 @@ class OpenAgentd(BaseInstalledAgent):
         context.n_output_tokens = totals["output_tokens"]
         context.cost_usd = totals["cost_usd"]
         context.metadata = {"model_calls": totals["model_calls"], "error": totals["error"]}
+        self._write_trajectory(log)
+
+    def _write_trajectory(self, log: Path) -> None:
+        """``trajectory.json`` beside the log: a benchmark submission can ask for one with every solved trial."""
+        try:
+            data = convert(log, instruction=getattr(self, "_instruction", None), agent_version=self.version(), model_name=self.model_name, session_id=None)
+            if data is not None:
+                trajectory = Trajectory.model_validate(data)
+                (self.logs_dir / "trajectory.json").write_text(format_trajectory_json(trajectory.to_json_dict()), encoding="utf-8")
+        except Exception as e:  # a log that does not convert must not fail the trial
+            self.logger.warning(f"could not write trajectory.json: {e}")

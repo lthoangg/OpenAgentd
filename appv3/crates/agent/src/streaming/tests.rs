@@ -878,7 +878,7 @@ async fn timing_measures_first_output_and_generation_speed() {
 
 #[test]
 fn output_speed_needs_tokens_and_a_measurable_window() {
-    let t = |ms: u64| StreamTiming { ttft: Some(Duration::from_millis(200)), generation: Some(Duration::from_millis(ms)) };
+    let t = |ms: u64| StreamTiming { ttft: Some(Duration::from_millis(200)), generation: Some(Duration::from_millis(ms)), ..Default::default() };
     assert_eq!(t(1000).output_tokens_per_second(40), Some(40.0));
     assert_eq!(t(1000).output_tokens_per_second(0), None);
     // Everything in one burst: no rate to speak of.

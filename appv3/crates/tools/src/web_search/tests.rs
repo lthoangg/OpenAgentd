@@ -405,6 +405,16 @@ async fn openai_xai_and_openrouter_search_with_their_tools() {
     let req = seen.lock().unwrap()[0].clone();
     assert!(req.starts_with("POST /responses ") && req.contains(r#""type":"web_search""#) && !req.contains("tool_choice"), "{req}");
 
+    // Grok Build's proxy takes the same Responses `web_search` tool.
+    let (base, seen) = stub(200, json!({"output": [{"type": "message", "content": [{"type": "output_text", "text": "grok"}]}]})).await;
+    let mut p = appv3_providers::openai::OpenAiProvider::new("tok", "grok-4.7", &base, Kwargs::new(), appv3_providers::openai::CompletionsDialect::OpenAi, true).unwrap();
+    p.provider_name = Some("grok".into());
+    assert_eq!(p.web_search("q", 5).await.unwrap().answer, "grok");
+    let req = seen.lock().unwrap()[0].clone();
+    assert!(req.starts_with("POST /responses ") && req.contains(r#""type":"web_search""#), "{req}");
+    assert!(model::can_search("grok"));
+    assert_eq!(model::label("grok"), "Grok search");
+
     let (base, seen) =
         stub(200, json!({"choices": [{"message": {"content": "yes", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://o.example", "title": "O"}}]}}]}))
             .await;

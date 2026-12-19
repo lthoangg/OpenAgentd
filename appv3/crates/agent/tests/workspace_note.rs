@@ -49,13 +49,16 @@ async fn notes(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
 }
 
 /// Everything in the session's model window but its `<current_date>`,
-/// `<available_skills>` and `<workspace_files>` notes (tested on their
-/// own), oldest first.
+/// `<available_skills>`, `<workspace_files>` and `<attribution>` notes
+/// (tested on their own), oldest first.
 async fn window(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
-    let other_note = |r: &appv3_db::SessionMessage| {
-        common::is_date_note(r) || r.extra_json().is_some_and(|e| e.get(appv3_db::SKILLS_NOTE_KEY).is_some() || e.get(appv3_db::WORKSPACE_FILES_KEY).is_some())
-    };
-    appv3_db::llm_window_rows(pool, sid, true).await.unwrap().into_iter().filter(|r| !other_note(r)).filter_map(|r| r.content).collect()
+    appv3_db::llm_window_rows(pool, sid, true)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|r| !common::is_context_note(r) || r.extra_json().is_some_and(|e| e.get(WORKSPACE_NOTE_KEY).is_some()))
+        .filter_map(|r| r.content)
+        .collect()
 }
 
 /// The session's `<workspace_files>` notes, oldest first.
@@ -337,6 +340,7 @@ async fn every_request_extends_the_one_before_even_after_a_move() {
     assert!(tail.starts_with(&moved) && tail.ends_with("three"), "the move is said with the new prompt: {tail}");
     assert_eq!(sent[2].iter().filter(|(role, _)| role != "system").map(|(_, c)| c.matches("<workspace>\n").count()).sum::<usize>(), 2, "one first note, one move");
     let all: String = sent[2].iter().map(|(_, c)| c.as_str()).collect::<Vec<_>>().join("\n");
+    assert_eq!(all.matches("<attribution>\n").count(), 1, "the saved note stays in the shared prefix");
     assert_eq!(all.matches("<project_instructions").count(), 2, "one for each project: {all}");
     assert!(all.contains("First rule.") && !all.contains("First rule, edited."), "an edit mid-session is not sent: {all}");
     assert!(!sent[0][0].1.contains("First rule") && !sent[2][0].1.contains("Second rule"), "neither file is in the system prompt");

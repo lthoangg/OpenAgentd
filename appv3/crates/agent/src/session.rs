@@ -125,6 +125,8 @@ pub struct AgentSession {
     /// leads to (a background command's report) are unattended too. The
     /// next message clears or sets it.
     one_shot_run: AtomicBool,
+    /// `agentd run`'s time limit and final check, set on the lead's session.
+    one_shot_limits: Mutex<Option<Arc<crate::agent::limits::OneShotLimits>>>,
     /// What the running turn will pause on when it ends, from its run
     /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
@@ -173,11 +175,26 @@ pub struct AgentSession {
     request_frame: crate::side_question::FrameSlot,
     /// The goal turn running now, if any (see [`crate::goal`]).
     goal_turn: Mutex<Option<crate::goal::GoalTurn>>,
+    /// The turn whose `turn.completed` hook has not fired yet. The close
+    /// and the stop that may stand in for it take it, so exactly one of
+    /// them tells the plugins.
+    pending_turn: Mutex<Option<PendingTurn>>,
     /// Held across each read-modify-write of the session's goal row: a
     /// turn's accounting, Stop, the API and `update_goal` all write it.
     /// It also guards the goal state that is not stored.
     goal_lock: tokio::sync::Mutex<crate::goal::GoalLocal>,
     me: Weak<AgentSession>,
+}
+
+/// A turn's plugin completion, waiting for the close (or the stop that
+/// stands in for it) to take it.
+#[derive(Debug, Clone)]
+pub(crate) struct PendingTurn {
+    pub(crate) session_id: String,
+    pub(crate) run_id: String,
+    /// The newest assistant row before this turn; its answer is the newest
+    /// one after it.
+    pub(crate) answer_after: Option<i64>,
 }
 
 /// Turn metadata key: the `seq` of the newest assistant row when the turn
@@ -249,6 +266,7 @@ impl AgentSession {
             turn_generation: tokio::sync::watch::channel(0).0,
             config_dirty: AtomicBool::new(false),
             one_shot_run: AtomicBool::new(false),
+            one_shot_limits: Mutex::new(None),
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
             question_track: Mutex::new(Default::default()),
@@ -265,6 +283,7 @@ impl AgentSession {
             test_hooks: Mutex::new(vec![]),
             request_frame: Default::default(),
             goal_turn: Mutex::new(None),
+            pending_turn: Mutex::new(None),
             goal_lock: tokio::sync::Mutex::new(Default::default()),
             me: me.clone(),
         })
@@ -302,6 +321,11 @@ impl AgentSession {
         &self.goal_lock
     }
 
+    /// Gives this session's turns `agentd run`'s time limit and final check.
+    pub fn set_one_shot_limits(&self, limits: Option<Arc<crate::agent::limits::OneShotLimits>>) {
+        *self.one_shot_limits.lock().unwrap() = limits;
+    }
+
     pub fn name(&self) -> String {
         self.agent().name.clone()
     }
@@ -316,6 +340,17 @@ impl AgentSession {
     }
     pub fn state(&self) -> String {
         self.status().as_str().to_string()
+    }
+
+    /// The running turn's plugin completion, while it is still owed.
+    pub(crate) fn pending_turn_run_id(&self, session_id: &str) -> Option<String> {
+        self.pending_turn.lock().unwrap().as_ref().filter(|p| p.session_id == session_id).map(|p| p.run_id.clone())
+    }
+
+    /// Take the completion of `(session_id, run_id)`: the close and the
+    /// stop race for it, and only one wins.
+    pub(crate) fn take_turn_completion(&self, session_id: &str, run_id: &str) -> Option<PendingTurn> {
+        self.pending_turn.lock().unwrap().take_if(|p| p.session_id == session_id && p.run_id == run_id)
     }
 
     fn status(&self) -> SessionStatus {
@@ -781,6 +816,9 @@ impl AgentSession {
 
     async fn handle_stop_with(&self, keep_goal: bool, cause: StopCause) -> bool {
         let sid = self.session_id();
+        // Stop can land while a paused turn still owns the session until it
+        // releases the wait; that pause has no close of its own.
+        let was_paused = self.is_awaiting_question_answer();
         // Ownership, not the status, says a turn is alive: Stop reads idle
         // while the task drains, and a second Stop must still reach it.
         if !self.is_busy() {
@@ -815,6 +853,10 @@ impl AgentSession {
             self.pause_goal_on_stop(&sid).await;
         }
         self.dismiss_pending_question("dismissed", None).await;
+        // A turn paused on a question had no close: this Stop ends it.
+        if was_paused || !self.owns_turn() {
+            self.finish_paused_turn(crate::plugins::TurnCompletedStatus::Stopped).await;
+        }
         if moved {
             self.emit_status(None);
         }

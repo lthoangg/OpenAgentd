@@ -42,10 +42,11 @@ fn root() -> &'static Path {
 
 /// The system prompt and tool definitions of the first model call of a turn.
 async fn first_call(name: &str, delegated: bool) -> (String, Vec<Value>) {
-    first_call_with(name, delegated, default_tool_registry().into_values().collect()).await
+    let (system, _, tools) = first_call_with(name, delegated, default_tool_registry().into_values().collect()).await;
+    (system, tools)
 }
 
-async fn first_call_with(name: &str, delegated: bool, tools: Vec<appv3_tools::ToolRef>) -> (String, Vec<Value>) {
+async fn first_call_with(name: &str, delegated: bool, tools: Vec<appv3_tools::ToolRef>) -> (String, usize, Vec<Value>) {
     let root = root();
     let pool = appv3_db::create_pool(root.join(format!("{name}.db"))).await.unwrap();
     let ws = root.join("project");
@@ -85,7 +86,17 @@ async fn first_call_with(name: &str, delegated: bool, tools: Vec<appv3_tools::To
         ChatMessage::System { content, .. } => content.clone().unwrap_or_default(),
         other => panic!("first message is not the system prompt: {other:?}"),
     };
-    (system, tools.clone().unwrap_or_default())
+    // The wire joins consecutive user messages, so count only the note.
+    let attribution_chars = messages
+        .iter()
+        .filter_map(ChatMessage::content)
+        .find_map(|text| {
+            let (_, rest) = text.split_once("<attribution>")?;
+            let (note, _) = rest.split_once("</attribution>")?;
+            Some("<attribution></attribution>\n\n".len() + note.chars().count())
+        })
+        .unwrap_or_default();
+    (system, attribution_chars, tools.clone().unwrap_or_default())
 }
 
 fn tool_names(defs: &[Value]) -> BTreeSet<String> {
@@ -142,8 +153,8 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 }
 
 /// Characters a coding lead's first request carries before any user text,
-/// memory, or `AGENTS.md`: the system prompt plus every tool definition, as
-/// they were before the prompt review. Every turn pays for this text, so a
+/// memory, or `AGENTS.md`: the system prompt, attribution note, and every
+/// tool definition. Every turn pays for this text, so a
 /// change that grows it should be a deliberate one; raise the number then.
 /// Raised for the memory rules that tell the agent it has memory and to save
 /// facts given inside a request.
@@ -273,7 +284,7 @@ const LEAD_ALWAYS_ON_CHARS: usize = 36_757;
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
     let registry = default_tool_registry();
     let names: Vec<String> = appv3_agent::tool_registry::own_tool_names().into_iter().map(String::from).collect();
-    let (system, mut tools) = first_call_with("budget", false, names.iter().map(|n| registry[n].clone()).collect()).await;
+    let (system, attribution_chars, mut tools) = first_call_with("budget", false, names.iter().map(|n| registry[n].clone()).collect()).await;
     // Leave out what differs by machine: the temp root and the shell's OS line.
     // The prompt shows the root canonicalized (`/private/var/...` on macOS, the
     // long `C:\Users\runneradmin\...` form on Windows), so strip that form too,
@@ -288,7 +299,7 @@ async fn a_coding_leads_always_on_text_stays_within_its_budget() {
         t["function"]["description"] = Value::String(d);
     }
 
-    let total = system.chars().count() + serde_json::to_string(&tools).unwrap().chars().count();
+    let total = system.chars().count() + attribution_chars + serde_json::to_string(&tools).unwrap().chars().count();
 
     assert!(total <= LEAD_ALWAYS_ON_CHARS, "always-on text grew to {total} chars (budget {LEAD_ALWAYS_ON_CHARS})");
 }
@@ -363,7 +374,7 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
     let (lead_prompt, lead_tools) = first_call("lead-text", false).await;
     let (delegated_prompt, delegated_tools) = first_call("delegated-text", true).await;
     let mut texts = vec![lead_prompt, delegated_prompt];
-    texts.extend([appv3_agent::agent::TRUNCATED_TOOL_CALL_NOTICE, appv3_agent::agent::TRUNCATED_REPLY_NOTICE].map(String::from));
+    texts.extend([appv3_agent::agent::notes::TRUNCATED_TOOL_CALL_NOTICE, appv3_agent::agent::notes::TRUNCATED_REPLY_NOTICE].map(String::from));
     strings(prompts::contract(), &mut texts);
     strings(&Value::Array(lead_tools), &mut texts);
     strings(&Value::Array(delegated_tools), &mut texts);

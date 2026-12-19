@@ -32,7 +32,7 @@ use futures::FutureExt;
 /// The hidden notes every turn makes sure of, after its `<workspace>` note.
 /// A note that goes with a tool is left out of a session that does not
 /// hold that tool (`tool_registry::Held`).
-async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> anyhow::Result<()> {
+async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> anyhow::Result<bool> {
     crate::global_note::ensure(pool, sid).await?;
     if held.has("memory") {
         crate::memory_note::ensure(pool, sid, ws).await?;
@@ -44,7 +44,7 @@ async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> an
         crate::agents_note::ensure(pool, sid, ws).await?;
     }
     crate::date_note::ensure(pool, sid).await?;
-    Ok(())
+    crate::agent::attribution::ensure(pool, sid).await
 }
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -78,8 +78,25 @@ impl AgentSession {
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
     }
 
-    pub(super) async fn run_turn(self: Arc<Self>, opts: TurnOptions) {
+    pub(super) async fn run_turn(self: Arc<Self>, mut opts: TurnOptions) {
         let sid = self.session_id();
+        // A queued steer or a question's answer continues the run that
+        // started the turn, so every plugin hook of it shares one run id.
+        let continuing = if opts.origin.starts_run() { None } else { self.pending_turn.lock().unwrap().as_ref().filter(|p| p.session_id == sid).cloned() };
+        if let Some(pending) = &continuing {
+            opts.run_id = pending.run_id.clone();
+        }
+        // A compaction is housekeeping: it keeps its own run id but must not
+        // replace a conversation turn's pending completion (a paused question
+        // may still be waiting for it).
+        if opts.work().is_conversation() {
+            let answer_after = match &continuing {
+                Some(pending) => pending.answer_after,
+                None if sid.is_empty() => None,
+                None => db::last_assistant_seq(&self.pool, &sid).await.ok(),
+            };
+            *self.pending_turn.lock().unwrap() = Some(super::PendingTurn { session_id: sid.clone(), run_id: opts.run_id.clone(), answer_after });
+        }
         // The session this turn marked in flight. The AgentSession can be
         // bound to another session while the turn runs, so the end clears
         // this one, not whatever `session_id()` reads by then.
@@ -292,7 +309,7 @@ impl AgentSession {
                     // moves it) yet ends the turn for clients: the plan waits
                     // as "Needs you", told at submit, and Approve or a message
                     // starts the next turn.
-                    self.close_turn(&sid, outcome, false, false, goal_id.as_deref()).await;
+                    self.close_turn(&sid, outcome, false, false, goal_id.as_deref(), &opts.run_id).await;
                 } else {
                     // A plain question expires when nobody answers in time.
                     if let Some(row) = &row {
@@ -320,13 +337,13 @@ impl AgentSession {
                     self.record_end(tracks_in_flight, &marked_sid, outcome).await;
                     self.transition(Transition::Finish);
                     self.emit_status(None);
-                    self.close_turn(&sid, outcome, notify, opts.origin.is_idle_compaction(), goal_id.as_deref()).await;
+                    self.close_turn(&sid, outcome, notify, opts.origin.is_idle_compaction(), goal_id.as_deref(), &opts.run_id).await;
                     completed = true;
                 }
             }
             TurnExit::Failed => {
                 self.record_end(tracks_in_flight, &marked_sid, outcome).await;
-                self.close_turn(&sid, outcome, notify, opts.origin.is_idle_compaction(), goal_id.as_deref()).await;
+                self.close_turn(&sid, outcome, notify, opts.origin.is_idle_compaction(), goal_id.as_deref(), &opts.run_id).await;
             }
         }
         if !activated {
@@ -381,8 +398,6 @@ impl AgentSession {
         // The agent as this session's profile copy holds it.
         let profile = crate::session_profile::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         let held = Held::of(&profile);
-        let agent = Arc::new(crate::session_profile::apply(&self.agent(), &profile, &held));
-        let name = agent.name.clone();
         let agent_mode = settings().workspace_mode(if workspace.is_empty() { None } else { Some(Path::new(&workspace)) });
 
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
@@ -392,7 +407,11 @@ impl AgentSession {
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
-        ensure_notes(&self.pool, &sid, &workspace, &held).await.map_err(dberr)?;
+        let commit_co_author = ensure_notes(&self.pool, &sid, &workspace, &held).await.map_err(dberr)?;
+        let mut agent = crate::session_profile::apply(&self.agent(), &profile, &held);
+        agent.commit_co_author = commit_co_author;
+        let agent = Arc::new(agent);
+        let name = agent.name.clone();
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {
@@ -549,11 +568,13 @@ impl AgentSession {
         if !workspace.is_empty() {
             meta.insert("workspace".into(), json!(workspace));
         }
+        let one_shot = if is_lead { self.one_shot_limits.lock().unwrap().clone() } else { None };
         let result = agent
             .run(
                 history,
                 RunOptions {
                     session_id: Some(sid.clone()),
+                    run_id: Some(opts.run_id.clone()),
                     mode: if opts.origin.is_compaction() { RunMode::Compaction } else { RunMode::Conversation },
                     metadata: meta,
                     hooks,
@@ -565,6 +586,8 @@ impl AgentSession {
                     model_id: effective_model.clone(),
                     paths,
                     workspace: if workspace.is_empty() { None } else { Some(workspace.clone()) },
+                    // Only the lead's session holds them: delegates never do.
+                    one_shot,
                 },
             )
             .await;
@@ -607,8 +630,11 @@ impl AgentSession {
     /// clients do not flag the session as having something new to read.
     /// `goal_id`: the turn worked on that goal, so its notification names
     /// what became of the goal.
-    async fn close_turn(&self, session_id: &str, outcome: TurnOutcome, notify: bool, idle_compaction: bool, goal_id: Option<&str>) {
+    async fn close_turn(&self, session_id: &str, outcome: TurnOutcome, notify: bool, idle_compaction: bool, goal_id: Option<&str>, run_id: &str) {
         let status = outcome.close_status();
+        // Claim this turn's plugin completion before the first await: a
+        // stop that arrives later must not report it a second time.
+        let pending = self.take_turn_completion(session_id, run_id);
         // Before `done`: a client that reloads on `done` reads the error from
         // the session, since the stream forgets the turn once it closes.
         let stopped_on = self.last_error().filter(|_| status == "error");
@@ -683,11 +709,47 @@ impl AgentSession {
         // `waiting`: the answer is in, but work the session started will run
         // it again; clients keep it running and draw no Done for this turn.
         // A stop the user asked for is announced by its interrupt instead.
-        if self.interrupt_announces_this_turn() {
-            return;
+        if !self.interrupt_announces_this_turn() {
+            let payload = crate::session_activity::with_activity(&self.pool, session_id, payload).await;
+            broadcaster::publish("session_turn_completed", payload);
         }
-        let payload = crate::session_activity::with_activity(&self.pool, session_id, payload).await;
-        broadcaster::publish("session_turn_completed", payload);
+        if let Some(pending) = pending {
+            let completed = match outcome {
+                TurnOutcome::Completed => crate::plugins::TurnCompletedStatus::Completed,
+                TurnOutcome::Failed => crate::plugins::TurnCompletedStatus::Error,
+                TurnOutcome::Stopped => crate::plugins::TurnCompletedStatus::Stopped,
+            };
+            self.emit_turn_completed(pending, completed).await;
+        }
+    }
+
+    /// Tell plugins that observe `turn.completed` about `pending`. Its
+    /// answer is the newest assistant row after the turn's baseline: a
+    /// member session has no `turn_floor`, so it needs its own. The caller
+    /// has already claimed the pending completion, so one close (or the
+    /// stop that stood in for it) reports a turn once.
+    pub(crate) async fn emit_turn_completed(&self, pending: super::PendingTurn, status: crate::plugins::TurnCompletedStatus) {
+        // A stopped or failed turn's partial text is not an answer.
+        let response = match (status, pending.answer_after) {
+            (crate::plugins::TurnCompletedStatus::Completed, Some(seq)) => db::turn_answer(&self.pool, &pending.session_id, seq)
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!("turn_completed_answer_failed session_id={} error={}", pending.session_id, e);
+                    None
+                })
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        let ws = self.workspace();
+        crate::plugins::notify_turn_completed(&crate::plugins::TurnCompletedCtx {
+            session_id: (!pending.session_id.is_empty()).then_some(pending.session_id.as_str()),
+            run_id: &pending.run_id,
+            workspace: (!ws.is_empty()).then_some(ws.as_str()),
+            agent_name: &self.name(),
+            status,
+            response_text: &response,
+        })
+        .await;
     }
 
     /// A turn only agents worked in: every prompt that started or steered it

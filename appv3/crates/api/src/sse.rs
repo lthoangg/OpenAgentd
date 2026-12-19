@@ -8,7 +8,7 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::Response;
 use bytes::Bytes;
 use futures::{Stream, StreamExt};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -21,45 +21,75 @@ pub const WRITE_BATCH_MAX: usize = 32;
 /// A webview opens at most 6 HTTP/1.1 connections per host, shared by every
 /// window. Long-lived streams hold one each, so at this many the next request
 /// can queue behind them with no error. Logged as a warning to make that
-/// visible in the log.
+/// visible in the log. Only local streams count: a remote client (LAN,
+/// tunnel, relay) has its own connection limit, not this webview's.
 const NEAR_WEBVIEW_LIMIT: usize = 5;
 
-/// Open SSE responses, for the log only.
-#[derive(Default)]
-pub struct StreamCounter(AtomicUsize);
+/// Open SSE responses, and how many of them have a local peer, for the log only.
+pub struct StreamCounter {
+    active: AtomicUsize,
+    local: AtomicUsize,
+}
 
-static STREAMS: StreamCounter = StreamCounter(AtomicUsize::new(0));
+static STREAMS: StreamCounter = StreamCounter::new();
 
 impl StreamCounter {
+    const fn new() -> Self {
+        StreamCounter { active: AtomicUsize::new(0), local: AtomicUsize::new(0) }
+    }
+
     fn open(&'static self, stats: Arc<SseStats>) -> StreamGuard {
-        let active = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+        let active = self.active.fetch_add(1, Ordering::SeqCst) + 1;
         tracing::info!("sse_stream_open active={}", active);
-        if active >= NEAR_WEBVIEW_LIMIT {
-            tracing::warn!("sse_streams_near_webview_limit active={}", active);
-        }
         StreamGuard { counter: self, stats, opened: Instant::now() }
     }
 
     pub fn active(&self) -> usize {
-        self.0.load(Ordering::SeqCst)
+        self.active.load(Ordering::SeqCst)
+    }
+
+    pub fn local(&self) -> usize {
+        self.local.load(Ordering::SeqCst)
     }
 }
 
 /// What one SSE response sent, logged by `sse_stream_close`. The response
 /// carries it as an extension so a middleware can add the path and peer.
-#[derive(Default)]
 pub struct SseStats {
+    counter: &'static StreamCounter,
     events: AtomicU64,
     writes: AtomicU64,
     pings: AtomicU64,
     bytes: AtomicU64,
     label: OnceLock<String>,
+    /// Counted in the counter's `local` until the stream closes.
+    local: AtomicBool,
 }
 
 impl SseStats {
-    /// Names the stream in the close log (first call wins).
-    pub fn label(&self, label: String) {
-        let _ = self.label.set(label);
+    fn new(counter: &'static StreamCounter) -> Self {
+        SseStats {
+            counter,
+            events: AtomicU64::new(0),
+            writes: AtomicU64::new(0),
+            pings: AtomicU64::new(0),
+            bytes: AtomicU64::new(0),
+            label: OnceLock::new(),
+            local: AtomicBool::new(false),
+        }
+    }
+
+    /// Names the stream in the close log and records whether its peer is
+    /// local (first call wins).
+    pub fn label(&self, label: String, remote: bool) {
+        if self.label.set(label).is_err() || remote {
+            return;
+        }
+        self.local.store(true, Ordering::SeqCst);
+        let local = self.counter.local.fetch_add(1, Ordering::SeqCst) + 1;
+        if local >= NEAR_WEBVIEW_LIMIT {
+            tracing::warn!("sse_streams_near_webview_limit local={} active={}", local, self.counter.active());
+        }
     }
 
     #[cfg(test)]
@@ -89,11 +119,13 @@ struct StreamGuard {
 
 impl Drop for StreamGuard {
     fn drop(&mut self) {
-        let active = self.counter.0.fetch_sub(1, Ordering::SeqCst) - 1;
+        let active = self.counter.active.fetch_sub(1, Ordering::SeqCst) - 1;
         let s = &self.stats;
+        let local = if s.local.swap(false, Ordering::SeqCst) { self.counter.local.fetch_sub(1, Ordering::SeqCst) - 1 } else { self.counter.local() };
         tracing::info!(
-            "sse_stream_close active={} events={} writes={} pings={} bytes={} secs={} {}",
+            "sse_stream_close active={} local={} events={} writes={} pings={} bytes={} secs={} {}",
             active,
+            local,
             s.events.load(Ordering::Relaxed),
             s.writes.load(Ordering::Relaxed),
             s.pings.load(Ordering::Relaxed),
@@ -120,7 +152,7 @@ fn sse_response_counted<S>(events: S, counter: &'static StreamCounter) -> Respon
 where
     S: Stream<Item = Arc<WireEvent>> + Send + 'static,
 {
-    let stats = Arc::new(SseStats::default());
+    let stats = Arc::new(SseStats::new(counter));
     let guard = counter.open(stats.clone());
     let body_stats = stats.clone();
     let body = async_stream::stream! {
@@ -218,7 +250,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_streams_are_counted_until_the_body_is_dropped() {
-        static COUNTER: StreamCounter = StreamCounter(AtomicUsize::new(0));
+        static COUNTER: StreamCounter = StreamCounter::new();
         assert_eq!(COUNTER.active(), 0);
         let a = sse_response_counted(futures::stream::pending::<Arc<WireEvent>>(), &COUNTER);
         let b = sse_response_counted(futures::stream::pending::<Arc<WireEvent>>(), &COUNTER);
@@ -231,5 +263,25 @@ mod tests {
         drop(ended);
         drop(b);
         assert_eq!(COUNTER.active(), 0);
+    }
+
+    fn stats_of(resp: &Response) -> Arc<SseStats> {
+        resp.extensions().get::<Arc<SseStats>>().unwrap().clone()
+    }
+
+    #[test]
+    fn only_streams_with_a_local_peer_count_toward_the_webview_limit() {
+        static COUNTER: StreamCounter = StreamCounter::new();
+        let remote = sse_response_counted(futures::stream::pending::<Arc<WireEvent>>(), &COUNTER);
+        stats_of(&remote).label("path=/s remote=true".into(), true);
+        let local = sse_response_counted(futures::stream::pending::<Arc<WireEvent>>(), &COUNTER);
+        stats_of(&local).label("path=/s remote=false".into(), false);
+        // A second label is ignored, as for the log line.
+        stats_of(&local).label("path=/s remote=false".into(), false);
+        assert_eq!((COUNTER.active(), COUNTER.local()), (2, 1));
+        drop(remote);
+        assert_eq!((COUNTER.active(), COUNTER.local()), (1, 1));
+        drop(local);
+        assert_eq!((COUNTER.active(), COUNTER.local()), (0, 0));
     }
 }

@@ -79,6 +79,13 @@ async fn lead_request(name: &str, goal: bool) -> Value {
         let _ = tokio::time::timeout(Duration::from_secs(20), async { while sub.next().await.is_some() {} }).await;
     }
     tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("turn finishes");
+    let rows = appv3_db::llm_window_rows(&pool, &sid, true).await.unwrap();
+    let notes: Vec<_> = rows.iter().filter(|row| row.content.as_deref().is_some_and(|text| text.starts_with("<attribution>\n"))).collect();
+    assert_eq!(notes.len(), 1, "attribution is saved once in history");
+    assert!(notes[0].pinned && notes[0].kind == appv3_db::kind::NOTE);
+    assert_eq!(notes[0].extra_json().unwrap()["hidden_from_user"], true);
+    let (visible, _, _) = appv3_db::history_page(&pool, &sid, None).await.unwrap();
+    assert!(!visible.iter().any(|row| row.id == notes[0].id), "the saved note is hidden from the transcript");
     let calls = mock.calls.lock().unwrap();
     render(calls.first().expect("the model was called"))
 }
@@ -170,6 +177,15 @@ async fn requests_match_the_snapshot() {
     let lead = lead_request("code", false).await;
     let copy = copy_request().await;
     let goal = lead_request("goal", true).await;
+    for request in [&lead, &copy, &goal] {
+        let messages = request["messages"].as_array().unwrap();
+        let notes: Vec<_> = messages.iter().filter(|message| message["content"].as_str().is_some_and(|text| text.contains("Co-authored by OpenAgentd"))).collect();
+        assert_eq!(notes.len(), 1, "each request contains one attribution note");
+        assert_eq!(notes[0]["role"], "user", "attribution belongs in conversation context, not the system prompt");
+        let text = notes[0]["content"].as_str().unwrap();
+        assert!(text.contains("<attribution>\ngit commit: `--trailer 'Co-authored-by: OpenAgentd"), "{text}");
+        assert!(!messages.iter().any(|message| message["role"] == "system" && message["content"].as_str().is_some_and(|text| text.contains("Co-authored-by: OpenAgentd"))));
+    }
     let tools = lead["tools"].clone();
     let shared = |mut scenario: Value| {
         if scenario["tools"] == tools {

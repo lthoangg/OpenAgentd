@@ -291,6 +291,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
     <div
       ref={dockedRef}
       data-testid="docked-composer"
+      data-composer-dock=""
       data-focus-region="composer"
       className={isMobile ? 'relative shrink-0 bg-(--bg-page) px-2 pb-safe pt-1.5' : 'relative shrink-0 bg-(--bg-page) px-3 pb-3 pt-1 sm:px-4'}
     >

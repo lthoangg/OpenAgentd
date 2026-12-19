@@ -420,6 +420,12 @@ pub trait LlmProvider: Send + Sync {
     fn support_interrupt(&self) -> bool {
         true
     }
+    /// Whether the `id` of the chunks it streams is the one the server gave
+    /// the response. A provider that makes its own chunk ids (a clock, a
+    /// constant) leaves this `false`, so that id is never taken for the server's.
+    fn reports_response_id(&self) -> bool {
+        false
+    }
     /// Provider-level kwargs (max_tokens + model_kwargs).
     fn base_kwargs(&self) -> &Kwargs;
     /// The provider's kwargs with the call's on top. A `thinking_level` the

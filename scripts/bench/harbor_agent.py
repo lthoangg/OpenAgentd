@@ -17,10 +17,13 @@ import certifi
 from harbor.agents.installed.base import BaseInstalledAgent, with_prompt_template
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
+from harbor.models.trajectories.trajectory import Trajectory
+from harbor.utils.trajectory_utils import format_trajectory_json
 
 from .command import HAS_CA_COMMAND, run_command
 from .release import latest_version, local_binary, release_binary
 from .run_log import summarize
+from .trajectory import convert
 
 _ROOT = "/installed-agent/openagentd"
 _BIN = f"{_ROOT}/bin/agentd"
@@ -105,6 +108,7 @@ class OpenAgentd(BaseInstalledAgent):
 
     @with_prompt_template
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        self._instruction = instruction
         # On stdin: the instruction would otherwise sit in agentd's command
         # line, where a task's `pkill -f` can match it.
         await self._upload_config_text(environment, content=instruction, remote_path=_PROMPT, filename="prompt.txt")
@@ -133,3 +137,14 @@ class OpenAgentd(BaseInstalledAgent):
         context.n_output_tokens = totals["output_tokens"]
         context.cost_usd = totals["cost_usd"]
         context.metadata = {"model_calls": totals["model_calls"], "error": totals["error"]}
+        self._write_trajectory(log)
+
+    def _write_trajectory(self, log: Path) -> None:
+        """``trajectory.json`` beside the log: a benchmark submission can ask for one with every solved trial."""
+        try:
+            data = convert(log, instruction=getattr(self, "_instruction", None), agent_version=self.version(), model_name=self.model_name, session_id=None)
+            if data is not None:
+                trajectory = Trajectory.model_validate(data)
+                (self.logs_dir / "trajectory.json").write_text(format_trajectory_json(trajectory.to_json_dict()), encoding="utf-8")
+        except Exception as e:  # a log that does not convert must not fail the trial
+            self.logger.warning(f"could not write trajectory.json: {e}")

@@ -18,6 +18,11 @@ Known limits.
 - `command.py`: the `agentd run` line a container runs. The instruction goes
   in on stdin (`--prompt -`), from a file outside the task's workspace, so
   a task's own `pkill -f` cannot match it in `agentd`'s command line.
+- `trajectory.py`: turns that log into an ATIF trajectory. The adapter writes
+  it as `trajectory.json` beside the log, which a benchmark submission can ask for
+  with every solved trial. The live event feed omits a described shell call's
+  command and most tools' results, so a step shows the call's description and
+  the streamed output.
 - `run_log.py`: totals the tokens and estimated cost of a run from its
   `agentd run --json` log.
 
@@ -91,7 +96,8 @@ affected, resume the job, and say so with the result.
 
 `harbor view .openagentd/bench/jobs` opens the results. Each trial folder
 holds `result.json` (reward, tokens, timing) and `agent/openagentd.jsonl`
-(every event of the run). `agent/state/logs/app/app.log` is the app's own log,
+(every event of the run) and `agent/trajectory.json` (the same run as ATIF).
+`agent/state/logs/app/app.log` is the app's own log,
 kept when a run times out; its `run_phase` lines show how far a run got
 before its first event.
 

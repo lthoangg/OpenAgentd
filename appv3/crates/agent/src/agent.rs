@@ -470,7 +470,7 @@ impl Agent {
         if let Some((o, span)) = &model_span {
             use crate::hooks::otel::ModelOutcome;
             match &call {
-                Ok((a, _, timing)) => o.end_model_span(span, ModelOutcome::Ok(a, *timing)),
+                Ok((a, _, timing)) => o.end_model_span(span, ModelOutcome::Ok(a, timing.clone())),
                 Err(ModelError::Agent(AgentError::Cancelled)) => {
                     span.exit_with_exception(crate::errors::CANCELLED, "");
                 }

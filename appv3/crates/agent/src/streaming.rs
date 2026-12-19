@@ -41,15 +41,20 @@ impl From<AgentError> for ModelError {
 /// measurable rate.
 const MIN_GENERATION: Duration = Duration::from_millis(100);
 
-/// When one streamed model call produced its output, for the `chat` span's
-/// time to first chunk and output speed.
-#[derive(Debug, Clone, Copy, Default)]
+/// What one streamed model call tells the `chat` span besides its message:
+/// when it produced output (time to first chunk and output speed) and the
+/// response id.
+#[derive(Debug, Clone, Default)]
 pub struct StreamTiming {
     /// From issuing the request (the attempt whose output was kept) to the
     /// first chunk carrying output: text, reasoning, or a tool-call delta.
     pub ttft: Option<Duration>,
     /// From the first to the last chunk carrying output.
     pub generation: Option<Duration>,
+    /// The `id` of the stream that was accepted, when it ran to its end and
+    /// every chunk named the same one. `None` for a stopped stream or chunks
+    /// that disagree, so an id on the span is never the wrong response's.
+    pub response_id: Option<String>,
 }
 
 impl StreamTiming {
@@ -626,6 +631,11 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
     // (request issued, first output chunk) and the last output chunk.
     let mut first_output: Option<(Instant, Instant)> = None;
     let mut last_output: Option<Instant> = None;
+    // The id every chunk of the current attempt carries; `id_mixed` once two
+    // chunks differ. `ran_to_end` is set only by the stream's own end.
+    let mut response_id: Option<String> = None;
+    let mut id_mixed = false;
+    let mut ran_to_end = false;
 
     let mut wire = Vec::with_capacity(a.messages.len() + 1);
     wire.push(ChatMessage::system(a.system_prompt));
@@ -656,7 +666,10 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
             _ = wait_opt(a.hard_cancel) => return Err(AgentError::Cancelled.into()),
             r = rs.next() => r?,
         };
-        let Some(item) = item else { break };
+        let Some(item) = item else {
+            ran_to_end = !effective_interrupt.as_ref().is_some_and(|e| e.is_set());
+            break;
+        };
         let chunk = match item {
             RetryItem::Restart => {
                 tracing::warn!("agent_stream_restart_reset agent={} dropped_content_len={} dropped_tool_calls={}", a.agent_name, full.len(), buf.len());
@@ -671,10 +684,18 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
                 stop_details = None;
                 first_output = None;
                 last_output = None;
+                response_id = None;
+                id_mixed = false;
                 continue;
             }
             RetryItem::Chunk(c) => c,
         };
+        if !chunk.id.is_empty() {
+            match &response_id {
+                None => response_id = Some(chunk.id.clone()),
+                Some(id) => id_mixed |= *id != chunk.id,
+            }
+        }
         let has_output = chunk.choices.first().is_some_and(|c| {
             let d = &c.delta;
             d.content.as_deref().is_some_and(|s| !s.is_empty())
@@ -824,12 +845,15 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
         agent_name: Some(a.agent_name.to_string()),
         meta,
     };
-    let timing = match (first_output, last_output) {
-        (Some((requested, first)), Some(last)) => StreamTiming { ttft: Some(first - requested), generation: Some(last - first) },
+    let mut timing = match (first_output, last_output) {
+        (Some((requested, first)), Some(last)) => StreamTiming { ttft: Some(first - requested), generation: Some(last - first), response_id: None },
         _ => StreamTiming::default(),
     };
+    timing.response_id = response_id.filter(|_| ran_to_end && !id_mixed);
     Ok((msg, last_usage, timing))
 }
 
+#[cfg(test)]
+mod response_id_tests;
 #[cfg(test)]
 mod tests;

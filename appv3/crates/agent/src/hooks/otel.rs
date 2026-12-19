@@ -26,6 +26,9 @@ pub const WORKSPACE_ATTR: &str = "openagentd.workspace";
 /// `chat` span attribute (GenAI semconv): seconds from issuing the request
 /// to the first chunk carrying output (see [`StreamTiming::ttft`]).
 pub const TTFT_ATTR: &str = "gen_ai.response.time_to_first_chunk";
+/// `chat` span attribute (GenAI semconv): the id the provider gave the
+/// response (see [`StreamTiming::response_id`]).
+pub const RESPONSE_ID_ATTR: &str = "gen_ai.response.id";
 /// `chat` span attribute: output tokens per second while the
 /// model streamed output (see [`StreamTiming::output_tokens_per_second`]).
 pub const OUTPUT_TPS_ATTR: &str = "openagentd.response.output_tokens_per_second";
@@ -379,6 +382,9 @@ impl OtelHook {
                 }
                 if let Some(ttft) = timing.ttft {
                     span.set_attr(TTFT_ATTR, ttft.as_secs_f64());
+                }
+                if let Some(id) = &timing.response_id {
+                    span.set_attr(RESPONSE_ID_ATTR, id.as_str());
                 }
                 let output_tokens = usage.get("output").and_then(Value::as_i64).unwrap_or(0);
                 if let Some(tps) = timing.output_tokens_per_second(output_tokens) {
@@ -735,7 +741,7 @@ mod tests {
     #[test]
     fn chat_span_records_time_to_first_chunk_and_output_speed() {
         let hook = OtelHook::new("lead", Some("mock:mock"));
-        let timing = StreamTiming { ttft: Some(Duration::from_millis(800)), generation: Some(Duration::from_secs(2)) };
+        let timing = StreamTiming { ttft: Some(Duration::from_millis(800)), generation: Some(Duration::from_secs(2)), ..Default::default() };
         let span = Span::start_with_parent("chat mock", SpanKind::Client, None, vec![]);
         hook.end_model_span(&span, ModelOutcome::Ok(&answer(100), timing));
         assert!(span.has_attr(TTFT_ATTR));

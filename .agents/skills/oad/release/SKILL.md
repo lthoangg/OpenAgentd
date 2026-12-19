@@ -203,6 +203,11 @@ git log ${PREV_TAG}..HEAD --no-merges --format=fuller
   and commits unrelated to this release.
 - `## What's changed`: one bullet per user-visible outcome, grouping commits that ship
   one outcome. Lead with the behavior change; paraphrase, no internals or file paths.
+- Link every issue the release resolves or contains work for at the end of its bullet:
+  `(fixes #<n>)` when it resolves the issue, `(#<n>)` when it ships part of it. Take them
+  from the commits' `Fixes`/`Closes`/`Refs` lines, the merged PRs' linked issues and
+  step 2's triage. After publishing, comment the release link on each resolved issue
+  that is still open, then close it.
 - `## Breaking Changes` only when users must migrate, with just the steps.
 - `## Thanks`: credit by GitHub handle each outside contributor whose PR shipped
   (`@login` and what it changed, `(#PR)`) and each person whose issue led to a

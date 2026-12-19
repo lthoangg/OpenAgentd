@@ -15,7 +15,9 @@ Known limits.
 - `release.py`: gets the Linux binary for a container: a release archive
   downloaded once on the host and checked against its `.sha256`, or a local
   build. The adapter uploads it, so a task image needs no `curl`.
-- `command.py`: the `agentd run` line a container runs.
+- `command.py`: the `agentd run` line a container runs. The instruction goes
+  in on stdin (`--prompt -`), from a file outside the task's workspace, so
+  a task's own `pkill -f` cannot match it in `agentd`'s command line.
 - `run_log.py`: totals the tokens and estimated cost of a run from its
   `agentd run --json` log.
 

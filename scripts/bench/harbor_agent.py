@@ -26,6 +26,8 @@ _ROOT = "/installed-agent/openagentd"
 _BIN = f"{_ROOT}/bin/agentd"
 _CONFIG = f"{_ROOT}/config"
 _CA = f"{_ROOT}/ca-certificates.pem"
+# The task's instruction, outside the task's workspace.
+_PROMPT = f"{_ROOT}/prompt.txt"
 _MODEL = re.compile(r"^([a-z0-9_-]+)/([A-Za-z0-9._:-]+)$")
 # Release binaries, kept between trials and jobs.
 _CACHE = Path(tempfile.gettempdir()) / "openagentd-bench"
@@ -103,13 +105,16 @@ class OpenAgentd(BaseInstalledAgent):
 
     @with_prompt_template
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        # On stdin: the instruction would otherwise sit in agentd's command
+        # line, where a task's `pkill -f` can match it.
+        await self._upload_config_text(environment, content=instruction, remote_path=_PROMPT, filename="prompt.txt")
         await self.exec_as_agent(
             environment,
             command=run_command(
                 binary=_BIN,
                 model=f"{self._provider}:{self._model}",
                 thinking=self._thinking,
-                instruction=instruction,
+                prompt_file=_PROMPT,
                 logs=self.environment_logs_dir.as_posix(),
                 ca_file=_CA,
             ),

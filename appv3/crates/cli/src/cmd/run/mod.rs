@@ -271,6 +271,7 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
 
     let message =
         remote::Message { workspace: &workspace, session_id: &session_id, prompt: &input.prompt, files: &input.files, model: model.as_deref(), thinking: thinking.as_deref() };
+    let limits = OneShotLimits::new(args.time_limit, args.final_check);
     let (backend, started) = match server {
         Some(client) => {
             let r = remote::Remote::new(client, workspace.clone());
@@ -278,7 +279,7 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
             (Backend::Remote(r), started)
         }
         None => {
-            let mut l = local::Local::start(pool.clone(), &message, OneShotLimits::new(args.time_limit, args.final_check)).await?;
+            let mut l = local::Local::start(pool.clone(), &message, limits.clone()).await?;
             let started = l.started.take().expect("a local run starts once");
             (Backend::Local(l), started)
         }
@@ -286,6 +287,8 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
     let Started { session_id, mut events, lead } = started;
     tracing::info!("run_phase turn_started backend={}", if matches!(backend, Backend::Local(_)) { "local" } else { "server" });
     let mut f = Follow::new(output, lead);
+    f.final_check = args.final_check;
+    f.limits = limits;
     if output == RunOutput::Events {
         let ev = appv3_agent::events::session(&session_id).to_wire();
         let mut out = std::io::stdout().lock();
@@ -372,7 +375,7 @@ async fn finish(args: &RunArgs, output: RunOutput, f: &Follow, backend: &Backend
         println!();
     }
     if let Some(path) = &args.output_file {
-        std::fs::write(path, &f.reply).with_context(|| format!("write the reply to {}", path.display()))?;
+        std::fs::write(path, f.answer()).with_context(|| format!("write the reply to {}", path.display()))?;
     }
     if output == RunOutput::Result {
         println!("{}", f.result(session_id));

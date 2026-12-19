@@ -857,6 +857,28 @@ async fn the_first_text_answer_gets_a_final_check_once() {
     assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Checked, done.")), "{:?}", out.messages.last());
 }
 
+/// The notes a run was given stay in a log the caller can read, so a harness
+/// can show why the agent acted (the notes are hidden from the user).
+#[tokio::test(start_paused = true)]
+async fn the_notes_a_run_was_given_are_logged() {
+    use appv3_providers::mock::MockProvider;
+    let calls = [("c1", "shell", "{}")];
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_calls(&calls), MockProvider::text("Done."), MockProvider::text("Checked.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(660))], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+    let opts = lead_opts(root.path(), Some(1200), true);
+    let limits = opts.one_shot.clone().unwrap();
+
+    agent.run(vec![ChatMessage::user("build it")], opts).await.unwrap();
+
+    let notes = limits.take_notes();
+    let kinds: Vec<_> = notes.iter().map(|n| n.kind).collect();
+    assert_eq!(kinds, ["time_left", "final_check"]);
+    assert!(notes[0].text.contains("9 minutes left of 20 minutes"), "{}", notes[0].text);
+    assert!(notes[1].text.contains("services left running"), "{}", notes[1].text);
+    assert!(limits.take_notes().is_empty(), "taken once");
+}
+
 /// A reply that calls a tool is not an answer: the check waits for the first
 /// text-only one.
 #[tokio::test(start_paused = true)]

@@ -1,0 +1,22 @@
+/* A theme's gradient wash (lib/custom-theme.ts), on only when the user turns it on:
+ * static and anchored to the viewport so the outer stage, panel gaps, sidebar, chat,
+ * docked composer bar, right dock, phone views, sticky headers, and Settings share
+ * one continuous wash without seams. */
+html[data-theme-wash] [data-chat-shell],
+html[data-theme-wash] [data-stage],
+html[data-theme-wash] [data-stage-panel],
+html[data-theme-wash] [data-sidebar-panel],
+html[data-theme-wash] [data-review-dock],
+html[data-theme-wash] [data-dock-strip],
+html[data-theme-wash] [data-list-header],
+html[data-theme-wash] [data-focus-region="composer"],
+html[data-theme-wash] [data-chat-shell] header.mobile-safe-header,
+html[data-theme-wash] [data-phone-stack-page],
+html[data-theme-wash] [data-phone-dashboard],
+html[data-theme-wash] [data-settings-nav],
+html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"],
+html[data-theme-wash] [data-settings-modal] main,
+html[data-theme-wash] [data-settings-page] {
+  background-image: var(--theme-wash);
+  background-attachment: fixed;
+}

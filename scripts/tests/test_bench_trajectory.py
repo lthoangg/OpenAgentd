@@ -134,3 +134,26 @@ def test_the_trajectory_passes_harbors_validator(tmp_path: Path) -> None:
     check = validator.TrajectoryValidator()
     assert check.validate(_convert(tmp_path)), check.get_errors()
     assert check.validate(_convert(tmp_path, instruction=None)), check.get_errors()
+
+
+def _noted(rows: list[dict]) -> list[dict]:
+    """``rows`` with the two notes a run with a time limit and a final check gives, ahead of the calls they came before."""
+    note = lambda kind, text: {"event": "harness_note", "data": {"kind": kind, "text": text}}  # noqa: E731
+    return [*rows[:18], note("time_left", "<time_left>55% passed</time_left>"), *rows[18:], note("final_check", "<final_check>check</final_check>"), _ev("message", text="Checked."), _usage(10, 1)]
+
+
+def test_harness_notes_are_system_steps_in_order(tmp_path: Path) -> None:
+    out = _convert(tmp_path, _noted(_STREAM))
+    steps = out["steps"]
+    assert [s["source"] for s in steps] == ["user", "agent", "system", "agent", "system", "agent"]
+    assert steps[2]["message"] == "<time_left>55% passed</time_left>"
+    assert steps[2]["extra"] == {"harness_note": "time_left"}
+    assert steps[4]["extra"] == {"harness_note": "final_check"}
+    assert steps[5]["message"] == "Checked."
+    assert [s["step_id"] for s in steps] == [1, 2, 3, 4, 5, 6]
+
+
+def test_a_trajectory_with_notes_passes_harbors_validator(tmp_path: Path) -> None:
+    validator = pytest.importorskip("harbor.utils.trajectory_validator", reason="harbor is not importable here; the ATIF schema was not checked")
+    check = validator.TrajectoryValidator()
+    assert check.validate(_convert(tmp_path, _noted(_STREAM))), check.get_errors()

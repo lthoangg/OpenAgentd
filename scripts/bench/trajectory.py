@@ -9,7 +9,9 @@ The log holds one ``{"event": ..., "data": ...}`` object per line. One model
 call streams ``thinking`` and ``message`` text deltas and one ``tool_call``
 per call it makes, then a ``usage`` event; the tools then run (``tool_start``
 with the arguments, ``tool_output_delta`` text, ``tool_end``). Each model
-call becomes one agent step. The live feed leaves out a described shell
+call becomes one agent step. A ``harness_note`` line (the hidden time and
+final-check notes the run gave its agent) becomes a system step, marked in
+its ``extra``, at the place it came. The live feed leaves out a described shell
 call's command and most tools' results (``result_omitted``), so a step has
 the description for the first and the streamed output for the second.
 """
@@ -57,6 +59,20 @@ class _Call:
         return step
 
 
+class _Note:
+    """A note the run gave its agent, which the user never sees (``harness_note``)."""
+
+    def __init__(self, kind: str, text: str) -> None:
+        self.kind = kind
+        self.text = text
+
+    def empty(self) -> bool:
+        return False
+
+    def step(self, step_id: int) -> dict[str, Any]:
+        return {"step_id": step_id, "source": "system", "message": self.text, "extra": {"harness_note": self.kind}}
+
+
 def _events(path: Path):
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
@@ -85,7 +101,7 @@ def convert(path: Path, *, instruction: str | None, agent_version: str | None, m
 
     ``instruction`` is the first, user step; the log does not hold it.
     """
-    calls: list[_Call] = []
+    calls: list[_Call | _Note] = []
     open_call: dict[str, _Call] = {}  # agent -> the call whose events are streaming
     by_tool: dict[str, _Call] = {}  # tool_call_id -> its call
     output: dict[str, str] = {}
@@ -162,6 +178,8 @@ def convert(path: Path, *, instruction: str | None, agent_version: str | None, m
             totals["prompt"] += prompt
             totals["completion"] += completion
             totals["cached"] += cached or 0
+        elif event == "harness_note":
+            calls.append(_Note(str(data.get("kind") or "note"), str(data.get("text") or "")))
         elif event == "session":
             session_id = session_id or data.get("session_id")
         elif event == "error":

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, shortcutLabel } from '@/lib/app-shortcuts'
+import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PLUGIN_PANEL_SHORTCUTS, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, shortcutLabel } from '@/lib/app-shortcuts'
 import { isPrimaryShortcut } from '@/lib/keyboard-shortcut'
 import { formatChord, matchChord } from '@/lib/keyboard/chord'
 import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from '@/lib/keyboard/history-keys'
@@ -83,12 +83,27 @@ describe('APP_SHORTCUTS', () => {
     expect(matchChord(press(false), chordOf(APP_SHORTCUTS.runThinking), 'macos')).toBe(false)
   })
 
-  // Terminals open from the palette (Open Terminal) and the Review panel's
-  // "+" menu and launcher; no key of their own.
-  it('has no terminal key, with or without Shift', () => {
-    expect(Object.keys(APP_SHORTCUTS).filter((name) => /terminal/i.test(name))).toEqual([])
+  // OPE2-30's approved plan: every row of the canvas's "+" menu has a key.
+  // The terminal's own Control+` stays with its shell.
+  it('gives every canvas menu row its own key, spelled as the plan chose', () => {
+    const label = (name: keyof typeof APP_SHORTCUTS) => shortcutLabel(APP_SHORTCUTS[name], 'macos')
+    expect([label('openGit'), label('quickOpen')]).toEqual(['⌘⇧G', '⌘P'])
+    expect([label('openHistory'), label('openSideQuestions'), label('openAutomations'), label('openUsage'), label('openPreview'), label('openTerminal')])
+      .toEqual(['⌘⇧H', '⌘⇧B', '⌘⇧A', '⌘U', '⌘⇧P', '⌥⌘T'])
+    expect(PLUGIN_PANEL_SHORTCUTS.map(label)).toEqual(['⌥⌘1', '⌥⌘2', '⌥⌘3', '⌥⌘4', '⌥⌘5', '⌥⌘6', '⌥⌘7'])
+    expect(shortcutLabel(APP_SHORTCUTS.openTerminal, 'windows')).toBe('Ctrl+Alt+T')
     const codes: (string | undefined)[] = Object.values(APP_SHORTCUTS).map((s) => ('code' in s ? s.code : undefined))
     expect(codes).not.toContain('Backquote')
+  })
+
+  // ⌥T prints "†" on a Mac layout: the key is matched on the physical key.
+  it('matches ⌥⌘T and ⌥⌘1 on the physical key, where Option changes the character', () => {
+    const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { metaKey: true, altKey: true, ...init })
+    expect(matchChord(press({ key: '†', code: 'KeyT' }), chordOf(APP_SHORTCUTS.openTerminal), 'macos')).toBe(true)
+    expect(matchChord(press({ key: '¡', code: 'Digit1' }), chordOf(APP_SHORTCUTS.pluginSlot1), 'macos')).toBe(true)
+    // Without Option, ⌘T is New tab and ⌘1 is the first tab.
+    expect(matchChord(new KeyboardEvent('keydown', { key: 't', code: 'KeyT', metaKey: true }), chordOf(APP_SHORTCUTS.openTerminal), 'macos')).toBe(false)
+    expect(matchChord(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', metaKey: true }), chordOf(APP_SHORTCUTS.pluginSlot1), 'macos')).toBe(false)
   })
 
   // The canvas is one tab strip (design/redesign.md → Stage layout): no

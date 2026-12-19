@@ -17,6 +17,10 @@ import {
 } from '@/queries/workspace-files'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { appShortcut, useShortcuts } from '@/lib/keyboard/hooks'
+import { PLUGIN_PANEL_SHORTCUTS } from '@/lib/app-shortcuts'
+import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
+import { useSideQuestions } from '@/queries/useSideQuestionsQuery'
+import { openTelemetry } from '@/stores/useTelemetryStore'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
@@ -35,6 +39,8 @@ import { buildDockTabCommands } from './paletteDockTabCommands'
 import { usePalettePinCommand } from './usePalettePinCommand'
 import { useDockTabListStore } from '../WorkspacePanel/dock-tab-list'
 import { requestDockAddMenu } from '../WorkspacePanel/dock-add-menu-request'
+import { pluginDockPanels } from '../WorkspacePanel/usePluginDockPanels'
+import { openPluginPanel } from '../plugins/open-plugin-panel'
 
 export interface UseCommandPaletteArgs {
   workspace: string | null
@@ -135,6 +141,15 @@ export function useCommandPalette({
     () => (sessionIdState ? () => openSideQuestions(sessionIdState) : undefined),
     [sessionIdState, openSideQuestions],
   )
+
+  // The canvas menu's other rows take a key each. A key runs only where its
+  // row is listed (``dockOpenItems``): Side questions once the session has
+  // one, plugin panels by their place in the menu. The queries are the ones
+  // the canvas itself reads, so they share its cache.
+  const sideQuestions = useSideQuestions(sessionIdState, { countEnabled: !isMobile && Boolean(workspace), listEnabled: false })
+  const hasSideQuestions = sideQuestions.total > 0 || sideQuestions.live !== null
+  const { data: pluginContributions } = usePluginContributionsQuery(Boolean(workspace))
+  const pluginPanels = useMemo(() => pluginDockPanels(pluginContributions), [pluginContributions])
 
   const agentCommands = useAgentCommands({
     toggleRunPicker: handleToggleRunPicker,
@@ -250,6 +265,16 @@ export function useCommandPalette({
       within: () => document.getElementById('main'),
     }),
     appShortcut('openGit', () => { handleOpenGit?.() }, { enabled: handleOpenGit !== undefined }),
+    appShortcut('openHistory', () => { handleOpenHistory?.() }, { enabled: handleOpenHistory !== undefined }),
+    appShortcut('openSideQuestions', () => { if (sessionIdState) openSideQuestions(sessionIdState) }, { enabled: !isMobile && Boolean(workspace) && Boolean(sessionIdState) && hasSideQuestions }),
+    appShortcut('openAutomations', () => { handleToggleScheduler() }, { enabled: Boolean(workspace) }),
+    appShortcut('openUsage', () => { openTelemetry() }, { enabled: Boolean(workspace) }),
+    appShortcut('openPreview', () => { handleOpenPreview?.() }, { enabled: handleOpenPreview !== undefined }),
+    appShortcut('openTerminal', () => { handleOpenTerminal() }, { enabled: Boolean(workspace) }),
+    ...PLUGIN_PANEL_SHORTCUTS.map((name, index) => appShortcut(name, () => {
+      const panel = pluginPanels[index]
+      if (panel) openPluginPanel({ plugin: panel.plugin, panel: panel.panel, title: panel.title, icon: panel.icon })
+    }, { enabled: Boolean(workspace) && index < pluginPanels.length })),
   ])
 
   return {

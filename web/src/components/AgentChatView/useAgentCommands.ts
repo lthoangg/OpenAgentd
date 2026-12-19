@@ -145,6 +145,7 @@ export function useAgentCommands({
           label: 'Side questions',
           description: 'Reopen this session\'s /btw questions and answers',
           keywords: 'btw by the way aside side question answer',
+          shortcut: shortcut('openSideQuestions'),
           action: handleOpenSideQuestions,
         }]
       : []),
@@ -152,7 +153,7 @@ export function useAgentCommands({
       ? [{ id: 'open-git', group: 'View' as const, label: 'Open Changes', description: 'The changed files and their diffs in the canvas', keywords: 'git changes diff review working tree', shortcut: shortcut('openGit'), action: handleOpenGit }]
       : []),
     ...(handleOpenHistory
-      ? [{ id: 'open-history', group: 'View' as const, label: 'Open History', description: 'This branch\'s commits in the canvas', keywords: 'git history commits log branch', action: handleOpenHistory }]
+      ? [{ id: 'open-history', group: 'View' as const, label: 'Open History', description: 'This branch\'s commits in the canvas', keywords: 'git history commits log branch', shortcut: shortcut('openHistory'), action: handleOpenHistory }]
       : []),
     ...(handleToggleDockMaximized
       ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize the canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcut('maximizeDock'), action: handleToggleDockMaximized }]
@@ -161,7 +162,7 @@ export function useAgentCommands({
       ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcut('findInSession'), action: handleFindInSession }]
       : []),
     { id: 'collapse-sidebar', group: 'View', label: 'Toggle sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcut('sidebar'), action: handleSidebarToggle },
-    { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', action: toggleScheduler },
+    { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', shortcut: shortcut('openAutomations'), action: toggleScheduler },
     ...(handleOpenPreview
       ? [{
           id: 'open-preview',
@@ -169,15 +170,16 @@ export function useAgentCommands({
           label: 'Open Preview',
           description: 'Show a website, local dev server or HTML file in the canvas',
           keywords: 'preview web view website localhost dev server design inspect',
+          shortcut: shortcut('openPreview'),
           action: handleOpenPreview,
         }]
       : []),
-    { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: 'The last terminal, or a new shell in the workspace (runs on the connected server)', keywords: 'shell console', action: handleOpenTerminal },
+    { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: 'The last terminal, or a new shell in the workspace (runs on the connected server)', keywords: 'shell console', shortcut: shortcut('openTerminal'), action: handleOpenTerminal },
     { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcut('settings'), action: () => openSettings('models') },
     { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcut('openWorkspace'), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
     { id: 'next-needs-you', group: 'Navigation', label: 'Next session that needs you', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcut('nextNeedsYou'), action: () => openNextNeedsYou(router) },
     ...(isPhone ? [] : [{ id: 'go-dashboard', group: 'Navigation' as const, label: 'Open Dashboard', description: 'Every running session and the branch it works on', keywords: 'overview running agents sessions branches graph', action: () => { void router.navigate({ to: '/dashboard' }) } }]),
-    { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by workspace and model', keywords: 'telemetry usage spend cost traces', action: () => openTelemetry() },
+    { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by workspace and model', keywords: 'telemetry usage spend cost traces', shortcut: shortcut('openUsage'), action: () => openTelemetry() },
     // Remote control's two pages: each opens the page and starts nothing.
     { id: 'go-local-servers', group: 'Navigation', label: 'Open Local servers', description: 'This computer, the ones added by address, and your network', keywords: 'devices remote control computers switch computer server address local network lan qr scan', action: () => openSettings('local_servers') },
     { id: 'go-account-devices', group: 'Navigation', label: 'Open Account devices', description: "Your account's computers and phones", keywords: 'devices remote control connect your phone pair qr account mobile iphone scan sign in add a device', action: () => openSettings('account_devices') },

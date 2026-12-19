@@ -7,7 +7,7 @@
  * row (``shortcuts``).
  */
 import type { OS } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, type AppShortcutName } from '@/lib/app-shortcuts'
+import { APP_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PLUGIN_PANEL_SHORTCUTS, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, type AppShortcutName } from '@/lib/app-shortcuts'
 import { NEXT_REGION_CHORD, PREV_REGION_CHORD } from '@/lib/focus-regions'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 
@@ -89,6 +89,13 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         app('workspaceFiles', 'Show or hide the canvas'),
         app('maximizeDock', 'Maximize the canvas'),
         app('openGit', 'Open Changes'),
+        app('openHistory', 'Open History'),
+        app('openSideQuestions', 'Open Side questions'),
+        app('openAutomations', 'Open Automations'),
+        app('openUsage', 'Open Usage'),
+        app('openPreview', 'Open Preview'),
+        app('openTerminal', 'Open Terminal'),
+        ...PLUGIN_PANEL_SHORTCUTS.map((name, index) => app(name, `Open plugin panel ${index + 1}`)),
         app('newTab', appOnly('New tab')),
         {
           ...keys(appOnly('Tab 1 to 8, and the last'), chordOf(APP_SHORTCUTS.dockTab1), chordOf(APP_SHORTCUTS.dockTab9)),

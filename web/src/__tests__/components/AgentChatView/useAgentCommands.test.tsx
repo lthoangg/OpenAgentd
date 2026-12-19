@@ -62,7 +62,7 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "agent-info").shortcut).toBe("Ctrl+.")
     expect(result.current.find((c) => c.id === "todos")).toBeUndefined()
     expect(byId(result.current, "workspace-files").shortcut).toBe("Ctrl+D")
-    expect(byId(result.current, "scheduled-tasks").shortcut).toBeUndefined()
+    expect(byId(result.current, "scheduled-tasks").shortcut).toBe("Ctrl+Shift+A")
     expect(byId(result.current, "collapse-sidebar").shortcut).toBe("Ctrl+B")
     expect(byId(result.current, "go-settings").shortcut).toBe("Ctrl+,")
     expect(byId(result.current, "new-chat").label).toBe("New session")
@@ -231,13 +231,14 @@ describe("useAgentCommands — reload-window", () => {
 //  Open Terminal command
 // ════════════════════════════════════════════════════════════════════════════
 describe("useAgentCommands — open-terminal", () => {
-  it("is the one terminal entry, with no key of its own", () => {
+  // OPE2-30's approved plan: Open Terminal takes ⌥⌘T (Ctrl+Alt+T off macOS).
+  it("is the one terminal entry, on its own key", () => {
     const handleOpenTerminal = mock(() => {})
     const { result } = renderHook(() =>
       useAgentCommands(makeArgs({ handleOpenTerminal })),
     )
     const cmd = byId(result.current, "open-terminal")
-    expect(cmd.shortcut).toBeUndefined()
+    expect(cmd.shortcut).toBe("Ctrl+Alt+T")
     expect(result.current.filter((c) => /terminal/i.test(c.label))).toEqual([cmd])
     cmd.action()
     expect(handleOpenTerminal).toHaveBeenCalledTimes(1)

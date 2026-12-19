@@ -211,9 +211,9 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
     let view_scheduler = MenuItem::with_id(
         app,
         MENU_SCHEDULER,
-        "Scheduled Tasks",
+        "Automations",
         true,
-        None::<&str>,
+        Some("CmdOrCtrl+Shift+A"),
     )?;
     let view_toggle_sidebar = MenuItem::with_id(
         app,
@@ -230,9 +230,15 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
         true,
         Some("CmdOrCtrl+D"),
     )?;
-    // The last terminal, or a new shell. No key: the palette and the Review
-    // panel's "+" menu open one too, and a terminal keeps Ctrl+` for its shell.
-    let view_terminal = MenuItem::with_id(app, MENU_TERMINAL, "Open Terminal", true, None::<&str>)?;
+    // The last terminal, or a new shell. Its key is ⌥⌘T, the in-app binding;
+    // a focused terminal keeps Ctrl+` for its shell.
+    let view_terminal = MenuItem::with_id(
+        app,
+        MENU_TERMINAL,
+        "Open Terminal",
+        true,
+        Some("CmdOrCtrl+Alt+T"),
+    )?;
     let view_maximize_review_panel = MenuItem::with_id(
         app,
         MENU_MAXIMIZE_REVIEW_PANEL,

@@ -72,9 +72,25 @@ export const DEFAULT_APP_SHORTCUTS = {
   save: { key: 'S' },
   historyBack: { key: '[' },
   historyForward: { key: ']' },
-  // No terminal key: Open Terminal in the palette and the Review panel's "+"
-  // menu start one, and a focused terminal keeps Control+` for its shell.
+  // One key per row of the canvas's "+" menu (Find file is ``quickOpen``).
+  // Changes keeps its key; the terminal's own Control+` stays with its shell.
+  // An Alt chord matches the physical key: ⌥T prints another character.
   openGit: { key: 'G', shift: true },
+  openHistory: { key: 'H', shift: true },
+  openSideQuestions: { key: 'B', shift: true },
+  openAutomations: { key: 'A', shift: true },
+  // ⌘U alone: the one free two-key ⌘ letter that means something here.
+  openUsage: { key: 'U' },
+  openPreview: { key: 'P', shift: true },
+  openTerminal: { key: 'T', code: 'KeyT', alt: true },
+  // Plugin panels by their order in the "+" menu; an open view is ⌘1–⌘9 by position.
+  pluginSlot1: { key: '1', code: 'Digit1', alt: true },
+  pluginSlot2: { key: '2', code: 'Digit2', alt: true },
+  pluginSlot3: { key: '3', code: 'Digit3', alt: true },
+  pluginSlot4: { key: '4', code: 'Digit4', alt: true },
+  pluginSlot5: { key: '5', code: 'Digit5', alt: true },
+  pluginSlot6: { key: '6', code: 'Digit6', alt: true },
+  pluginSlot7: { key: '7', code: 'Digit7', alt: true },
   shortcutsHelp: { key: '/', switcher: true },
   // Dock tabs by position; matched on the digit key so layouts that print
   // another character there (AZERTY) work too. 9 is the last tab.
@@ -150,6 +166,11 @@ export function setAppShortcuts(next: Record<AppShortcutName, AppShortcut>): boo
 /** ⌘1–⌘9 in order: the dock tab at that position, the last for 9. */
 export const DOCK_TAB_SHORTCUTS = [
   'dockTab1', 'dockTab2', 'dockTab3', 'dockTab4', 'dockTab5', 'dockTab6', 'dockTab7', 'dockTab8', 'dockTab9',
+] as const satisfies readonly AppShortcutName[]
+
+/** ⌥⌘1–⌥⌘7 in order: the plugin panel at that position in the canvas's "+" menu. */
+export const PLUGIN_PANEL_SHORTCUTS = [
+  'pluginSlot1', 'pluginSlot2', 'pluginSlot3', 'pluginSlot4', 'pluginSlot5', 'pluginSlot6', 'pluginSlot7',
 ] as const satisfies readonly AppShortcutName[]
 
 /** Next / previous dock tab: Control+Tab on every OS (not ⌘Tab, the app switcher). */

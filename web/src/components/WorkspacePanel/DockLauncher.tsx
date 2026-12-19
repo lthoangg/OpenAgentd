@@ -12,7 +12,7 @@ import { useRef } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Kbd } from '@/components/ui/kbd'
 
-import type { AppShortcutName } from '@/lib/app-shortcuts'
+import { PLUGIN_PANEL_SHORTCUTS, type AppShortcutName } from '@/lib/app-shortcuts'
 import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { DockEmptyArrow } from './DockEmptyArrow'
 
@@ -69,15 +69,19 @@ export function dockOpenItems(
     if (run) tools.push({ id, label, shortcut: keys, group: 'tool', run })
   }
   view('review', 'Changes', actions.onOpenChanges, shortcut('openGit'))
-  view('history', 'History', actions.onOpenHistory)
+  view('history', 'History', actions.onOpenHistory, shortcut('openHistory'))
   view('plan', 'Plan', actions.onOpenPlan)
   view('result', 'Result', actions.onOpenResult)
-  view('btw', 'Side questions', actions.onOpenSideQuestions)
-  view('schedule', 'Automations', actions.onOpenSchedule)
-  view('usage', 'Usage', actions.onOpenUsage)
-  for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.run)
-  tool('terminal', 'Terminal', actions.onOpenTerminal)
-  tool('preview', 'Preview', actions.onOpenPreview)
+  view('btw', 'Side questions', actions.onOpenSideQuestions, shortcut('openSideQuestions'))
+  view('schedule', 'Automations', actions.onOpenSchedule, shortcut('openAutomations'))
+  view('usage', 'Usage', actions.onOpenUsage, shortcut('openUsage'))
+  // Plugin panels take ⌥⌘1… in menu order; past the seventh there is no key.
+  for (const [index, panel] of (actions.pluginPanels ?? []).entries()) {
+    const slot = PLUGIN_PANEL_SHORTCUTS[index]
+    view(panel.id, panel.label, panel.run, slot && shortcut(slot))
+  }
+  tool('terminal', 'Terminal', actions.onOpenTerminal, shortcut('openTerminal'))
+  tool('preview', 'Preview', actions.onOpenPreview, shortcut('openPreview'))
   tool('file', 'Find file…', actions.onOpenFile, shortcut('quickOpen'))
   return toolsFirst ? [...[...tools].reverse(), ...views] : [...views, ...tools]
 }

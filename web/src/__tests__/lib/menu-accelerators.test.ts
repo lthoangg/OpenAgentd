@@ -55,6 +55,8 @@ const MENU_SHORTCUTS: Record<string, AppShortcutName> = {
   review_panel: 'workspaceFiles',
   maximize_review_panel: 'maximizeDock',
   agent_capabilities: 'sessionSettings',
+  scheduler: 'openAutomations',
+  terminal: 'openTerminal',
 }
 
 /** Keys only the native shell handles: the page has no binding for them. */

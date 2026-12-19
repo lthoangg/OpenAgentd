@@ -197,7 +197,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // `tauriDownload` saying whether the file was saved (the recovery code's
 // Download reports it) added 20 bytes raw to the index chunk (2.0177 MB,
 // 1.0156 MB); the shared download helper is startup code, so the limits rose.
-export const LIMITS = { eagerBytes: 2_017_720, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_620 }
+// A key for every canvas menu row (History, Side questions, Automations,
+// Usage, Preview, Terminal and ⌥⌘1–⌥⌘7 for plugin panels) added 3.4 kB raw /
+// 1.2 kB gzip (2.0211 MB / 683.4 kB, the index chunk 1.0184 MB): the shortcut
+// table, their handlers in the shell's shortcut map and the row labels run on
+// the first screen. The sheet's rows are in the lazy KeyboardShortcutsSheet.
+export const LIMITS = { eagerBytes: 2_021_125, eagerGzipBytes: 683_400, largestChunkBytes: 1_018_419 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

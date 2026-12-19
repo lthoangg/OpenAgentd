@@ -16,7 +16,7 @@
  * On every OS, Ctrl+Tab and Ctrl+Shift+Tab step through the dock tabs, as
  * in editors: a shell has no use for them. So does Control+Alt with an
  * arrow, which sends the tab to a side. Control with the backquote key
- * stays with the shell: the app has no terminal key.
+ * stays with the shell: the app's terminal key is ⌥⌘T.
  *
  * The terminal also owns a few chords of its own (``terminalShortcut``): find
  * (⌘F, or Ctrl+Shift+F elsewhere, so plain Ctrl+F still reaches the shell),

@@ -82,6 +82,21 @@ describe('shortcutHelp', () => {
     expect(find('ios', 'Tab 1 to 8, and the last')?.keys).toEqual(['⌘1', '⌘9'])
   })
 
+  // OPE2-30's approved plan: every canvas menu row's key is in the sheet.
+  it('lists a Canvas row for every canvas menu key', () => {
+    const canvas = shortcutHelp('macos').find((group) => group.title === 'Canvas')!.entries
+    const keysOf = (label: string) => canvas.find((entry) => entry.label === label)?.keys
+    expect(keysOf('Open Changes')).toEqual(['⌘⇧G'])
+    expect(keysOf('Open History')).toEqual(['⌘⇧H'])
+    expect(keysOf('Open Side questions')).toEqual(['⌘⇧B'])
+    expect(keysOf('Open Automations')).toEqual(['⌘⇧A'])
+    expect(keysOf('Open Usage')).toEqual(['⌘U'])
+    expect(keysOf('Open Preview')).toEqual(['⌘⇧P'])
+    expect(keysOf('Open Terminal')).toEqual(['⌥⌘T'])
+    expect(keysOf('Open plugin panel 1')).toEqual(['⌥⌘1'])
+    expect(keysOf('Open plugin panel 7')).toEqual(['⌥⌘7'])
+  })
+
   it('lists Search sessions on ⌘⇧F', () => {
     expect(find('macos', 'Search sessions')?.keys).toEqual(['⌘⇧F'])
     expect(find('windows', 'Search sessions')?.keys).toEqual(['Ctrl+Shift+F'])
@@ -94,7 +109,8 @@ describe('shortcutHelp', () => {
       const keys = entries.flatMap((entry) => entry.keys)
       expect(keys.filter((key) => key.includes('\\') || /(⌃⌥|Ctrl\+Alt\+)[←→↑↓]/.test(key))).toEqual([])
     }
-    // No terminal key: the palette and the panel's "+" menu open terminals.
+    // The terminal's key is ⌥⌘T; the sheet lists no other row for it.
+    expect(find('macos', 'Open Terminal')?.keys).toEqual(['⌥⌘T'])
     expect(find('macos', 'Show the terminal, or start one')).toBeUndefined()
     expect(find('macos', 'Focus mode')).toBeUndefined()
     expect(find('macos', 'Find in session')?.keys).toEqual(['⌘F'])

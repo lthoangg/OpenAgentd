@@ -23,13 +23,30 @@ afterEach(() => {
 const labelsFor = (os: OS) => (name: AppShortcutName) => shortcutLabel(APP_SHORTCUTS[name], os)
 
 const run = () => {}
-const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
+const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenUsage: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
 
 describe('dockOpenItems', () => {
   it('lists views, then tools', () => {
     expect(dockOpenItems(labelsFor('macos'), everything).map((row) => row.label)).toEqual([
-      'Changes', 'History', 'Plan', 'Result', 'Side questions', 'Automations', 'Terminal', 'Preview', 'Find file…',
+      'Changes', 'History', 'Plan', 'Result', 'Side questions', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…',
     ])
+  })
+
+  // OPE2-30's approved plan: each row shows its key; Plan and Result have none.
+  it('shows each row\'s key beside it, and the plugin panels\' ⌥⌘1… in menu order', () => {
+    const panels = ['A', 'B', 'C'].map((id) => ({ id: `plugin:p/${id}`, label: `Panel ${id}`, run }))
+    const keys = Object.fromEntries(dockOpenItems(labelsFor('macos'), { ...everything, pluginPanels: panels }).map((row) => [row.label, row.shortcut]))
+    expect(keys).toEqual({
+      Changes: '⌘⇧G', History: '⌘⇧H', Plan: undefined, Result: undefined, 'Side questions': '⌘⇧B', Automations: '⌘⇧A', Usage: '⌘U',
+      'Panel A': '⌥⌘1', 'Panel B': '⌥⌘2', 'Panel C': '⌥⌘3',
+      Terminal: '⌥⌘T', Preview: '⌘⇧P', 'Find file…': '⌘P',
+    })
+  })
+
+  it('gives a plugin panel past the seventh no key', () => {
+    const panels = Array.from({ length: 8 }, (_, i) => ({ id: `plugin:p/${i}`, label: `Panel ${i + 1}`, run }))
+    const rows = dockOpenItems(labelsFor('macos'), { pluginPanels: panels })
+    expect(rows.map((row) => row.shortcut)).toEqual(['⌥⌘1', '⌥⌘2', '⌥⌘3', '⌥⌘4', '⌥⌘5', '⌥⌘6', '⌥⌘7', undefined])
   })
 
   it('leads with files, preview and terminal where there is no Git', () => {

@@ -9,8 +9,16 @@ use appv3_providers::types::{Kwargs, ProviderError};
 use serde_json::{json, Value};
 
 /// Built-in providers with a built-in search: (id, name the user knows).
-pub const PROVIDERS: [(&str, &str); 7] =
-    [("codex", "ChatGPT"), ("openai", "OpenAI"), ("anthropic", "Claude"), ("googlegenai", "Gemini"), ("vertexai", "Vertex AI"), ("xai", "xAI"), ("openrouter", "OpenRouter")];
+pub const PROVIDERS: [(&str, &str); 8] = [
+    ("codex", "ChatGPT"),
+    ("grok", "Grok"),
+    ("openai", "OpenAI"),
+    ("anthropic", "Claude"),
+    ("googlegenai", "Gemini"),
+    ("vertexai", "Vertex AI"),
+    ("xai", "xAI"),
+    ("openrouter", "OpenRouter"),
+];
 
 /// Whether provider `id` can search: a built-in one above, or a plugin on
 /// the Anthropic base (its models are Anthropic's).

@@ -1,5 +1,6 @@
 //! Built-in web search for the OpenAI-shaped providers: the Responses
-//! `web_search` tool (OpenAI, Codex, xAI) and OpenRouter's `web` plugin.
+//! `web_search` tool (OpenAI, Codex, xAI, Grok Build) and OpenRouter's `web`
+//! plugin.
 
 use super::{OpenAiProvider, ResponsesHandler};
 use crate::sse;
@@ -13,7 +14,7 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 
 pub(super) async fn run(p: &OpenAiProvider, query: &str, max: usize) -> ProviderResult<WebSearchAnswer> {
     match p.provider_name.as_deref() {
-        Some("openai" | "codex" | "xai") => responses(&p.responses, &p.client, query, max).await,
+        Some("openai" | "codex" | "xai" | "grok") => responses(&p.responses, &p.client, query, max).await,
         Some("openrouter") => openrouter(p, query, max).await,
         other => Err(ws::unsupported(other)),
     }

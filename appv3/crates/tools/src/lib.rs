@@ -835,27 +835,33 @@ mod tests {
         }
     }
 
-    /// Whether the file exists is decided when the call runs: two writes to
-    /// one new path in a reply, and a write after an `rm`, both work.
+    /// Whether the file exists is decided when the call runs, and the call
+    /// was prepared for one state: a second write to one new path in a reply,
+    /// or a write after an `rm`, errors, and sending the write again works.
     #[tokio::test]
-    async fn a_write_call_decides_at_run_time_whether_the_file_exists() {
+    async fn a_write_call_prepared_for_another_file_state_is_sent_again() {
         let set = real_tools();
         let d = tempfile::tempdir().unwrap();
         let rewrite = |content: &str| {
             let args = serde_json::json!({"path": "x.txt", "content": content}).to_string();
             repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap()
         };
+        let run = |fix: ToolRewrite| {
+            let (set, c) = (&set, ctx(d.path()));
+            async move { execute(set, &c, &fix.name, &fix.arguments.unwrap()).await.unwrap().text }
+        };
         let (first, second) = (rewrite("one"), rewrite("two"));
-        for fix in [first, second] {
-            let out = execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
-            assert!(!out.text.starts_with("Error"), "{}", out.text);
-        }
+        assert!(!run(first).await.starts_with("Error"));
+        let refused = run(second).await;
+        assert!(refused.starts_with("Error") && refused.contains("send the write again"), "{refused}");
+        assert_eq!(std::fs::read_to_string(d.path().join("x.txt")).unwrap(), "one");
+        assert!(!run(rewrite("two")).await.starts_with("Error"));
         assert_eq!(std::fs::read_to_string(d.path().join("x.txt")).unwrap(), "two");
 
         let after_rm = rewrite("three");
         std::fs::remove_file(d.path().join("x.txt")).unwrap();
-        let out = execute(&set, &ctx(d.path()), &after_rm.name, &after_rm.arguments.unwrap()).await.unwrap();
-        assert!(!out.text.starts_with("Error"), "{}", out.text);
+        assert!(run(after_rm).await.starts_with("Error"));
+        assert!(!run(rewrite("three")).await.starts_with("Error"));
         assert_eq!(std::fs::read_to_string(d.path().join("x.txt")).unwrap(), "three");
     }
 

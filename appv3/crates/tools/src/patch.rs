@@ -738,8 +738,10 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
 /// The argument of a `patch` call that stands for a whole-file write, set
 /// only by `repair_tool_call`: `{path, content}`. The `patch_text` beside it
 /// is what permission checks, cards and labels read, and is not run; the
-/// write runs only when that text is [`write_stub`] for the same path, so a
-/// model cannot show one file and write another.
+/// write runs only when that text is [`write_stub`] for the same path and for
+/// the file's state when it runs (a file that exists needs the delete and add,
+/// so an ask-before-delete rule has asked), so a model cannot show one file
+/// and write another, or overwrite a file under a card that says "add".
 pub const WRITE_ARGUMENT: &str = "write";
 
 /// The `patch_text` of a repaired whole-file write: an add, preceded by a
@@ -756,11 +758,17 @@ impl PatchTool {
         let (Some(path), Some(content)) = (w.get("path").and_then(Value::as_str), w.get("content").and_then(Value::as_str)) else {
             return Err(verr("A whole-file write needs a path and content."));
         };
-        if !patch_text.is_some_and(|t| t == write_stub(path, false) || t == write_stub(path, true)) {
+        let resolved = ctx.paths.resolve_input(path)?;
+        let _guard = appv3_core::acquire_all_locks(std::slice::from_ref(&resolved)).await;
+        let exists = resolved.exists();
+        let text = patch_text.unwrap_or_default();
+        if text != write_stub(path, exists) {
+            if text == write_stub(path, !exists) {
+                let now = if exists { "now exists" } else { "no longer exists" };
+                return Err(verr(format!("{path} {now} since this write was approved; send the write again.")));
+            }
             return Err(verr("The patch_text does not describe this write."));
         }
-        let resolved = ctx.paths.resolve_input(path)?;
-        let _guard = appv3_core::acquire_all_locks(&[resolved]).await;
         let (paths, path, content) = (ctx.paths.clone(), path.to_string(), content.to_string());
         let (out, _changed) = tokio::task::spawn_blocking(move || write_file(&paths, &path, &content)).await.map_err(ToolError::exec)??;
         Ok(ToolOutput::Text(out))

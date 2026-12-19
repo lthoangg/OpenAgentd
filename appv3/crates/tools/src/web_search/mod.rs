@@ -125,17 +125,21 @@ async fn post_json_on(
     }
     let resp = req.send().await.map_err(|e| SourceError::other(format!("{name} could not be reached ({})", if e.is_timeout() { "timed out" } else { "network error" })))?;
     let status = resp.status().as_u16();
-    let text = resp.text().await.map_err(|_| SourceError::other(format!("{name} answer could not be read")))?;
     if !(200..300).contains(&status) {
         if (300..400).contains(&status) {
             return Err(SourceError::other(format!("{name} redirected the request (HTTP {status})")));
         }
-        let refused_over_cap = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("error").and_then(Value::as_str).map(|e| e == "route_max_cost")).unwrap_or(false);
-        if status == 402 && refused_over_cap && ceiling.is_some() {
-            return Err(SourceError::other(format!("{name} would cost more than the ${} ceiling for one search", ceiling.unwrap_or_default())));
+        // Only a capped request's 402 reads its body: any other failure keeps
+        // its status as the reason, even when the error body cannot be read.
+        if let (402, Some(cap)) = (status, ceiling) {
+            let body = resp.json::<Value>().await.unwrap_or_default();
+            if body.get("error").and_then(Value::as_str) == Some("route_max_cost") {
+                return Err(SourceError::other(format!("{name} would cost more than the ${cap} ceiling for one search")));
+            }
         }
         return Err(http_error(name, status));
     }
+    let text = resp.text().await.map_err(|_| SourceError::other(format!("{name} answer could not be read")))?;
     serde_json::from_str(&text).map_err(|_| SourceError::other(format!("{name} sent an answer that is not JSON")))
 }
 

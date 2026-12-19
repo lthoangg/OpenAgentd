@@ -797,7 +797,8 @@ impl Agent {
             if !has_payload(&assistant) && !dropped && !truncated && !interrupted() {
                 let aborted = !extra.get("finish_reason").map(crate::util::truthy).unwrap_or(false);
                 let prev_tool = matches!(state.messages.last(), Some(ChatMessage::Tool { .. }));
-                if aborted || prev_tool || after_note {
+                let prev_user = matches!(state.messages.last(), Some(ChatMessage::User { .. }));
+                if aborted || prev_tool || after_note || prev_user {
                     if empty_retries.take() {
                         let n = empty_retries.used;
                         tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/{} aborted={}", self.name, iteration, n, RetryBudget::CAP, aborted);
@@ -824,8 +825,10 @@ impl Agent {
                         "each time disconnecting before signalling end-of-turn"
                     } else if prev_tool {
                         "after a tool result"
-                    } else {
+                    } else if after_note {
                         "after being asked to continue"
+                    } else {
+                        "after the user's message"
                     };
                     return Err(AgentError::Request {
                         message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),

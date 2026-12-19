@@ -346,6 +346,37 @@ async fn empty_answer_retries_back_off() {
     assert_eq!(provider.calls.lock().unwrap().len(), 4);
 }
 
+/// The first reply of a turn that is only thinking used to end the turn on
+/// `done` with nothing for the user: the retry only followed a tool result
+/// or one of the loop's own notes.
+#[tokio::test(start_paused = true)]
+async fn reasoning_only_first_reply_retries_instead_of_ending() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![reasoning_only_stop(), MockProvider::text("Here is the answer.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("what is 2+2")], run_opts(root.path(), None)).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 2, "the thinking-only first reply is retried");
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Here is the answer.")), "{:?}", out.messages.last());
+}
+
+/// A model that answers the user's message empty every time ends with an
+/// error instead of a silent `done`.
+#[tokio::test(start_paused = true)]
+async fn empty_answers_to_the_users_message_end_the_turn_with_an_error() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new((0..4).map(|_| empty_stop()).collect()));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![ChatMessage::user("what is 2+2")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert!(err.to_string().contains("empty response 4 times in a row, after the user's message"), "{err}");
+    assert_eq!(provider.calls.lock().unwrap().len(), 4);
+}
+
 #[tokio::test(start_paused = true)]
 async fn stop_during_an_empty_answer_backoff_ends_the_turn() {
     use appv3_providers::mock::MockProvider;

@@ -200,6 +200,8 @@ pub struct RunOptions<'a> {
     pub model_id: Option<String>,
     pub paths: Arc<WorkspacePaths>,
     pub workspace: Option<String>,
+    /// `agentd run`'s time limit and final check, for the lead of that run.
+    pub one_shot: Option<Arc<limits::OneShotLimits>>,
 }
 
 #[derive(Debug, Default)]
@@ -680,7 +682,6 @@ impl Agent {
         // a dropped call, a plugin's stop steer), so a reply that answers
         // nothing is retried as it is after a tool result.
         let mut after_note = false;
-        let lead_of_one_shot_run = opts.metadata.get(limits::LEAD_META).and_then(Value::as_bool).unwrap_or(false);
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
@@ -694,8 +695,8 @@ impl Agent {
             iteration += 1;
             let iter_start = Instant::now();
             // The time left, for the lead of a one-shot run with a limit.
-            if lead_of_one_shot_run {
-                if let Some(note) = limits::time_note() {
+            if let Some(one_shot) = &opts.one_shot {
+                if let Some(note) = one_shot.time_note() {
                     tracing::info!("agent_time_left_note agent={} iteration={}", self.name, iteration);
                     state.messages.push(hidden_note(&note, &[]));
                     after_note = true;
@@ -917,7 +918,7 @@ impl Agent {
                 }
                 // The first text answer of a run asked to check its work:
                 // one note, then the next text-only reply ends the run.
-                if let Some(note) = lead_of_one_shot_run.then(limits::final_check_note).flatten() {
+                if let Some(note) = opts.one_shot.as_ref().and_then(|l| l.final_check_note()) {
                     tracing::info!("agent_final_check_note agent={} iteration={}", self.name, iteration);
                     state.messages.push(hidden_note(&note, &[]));
                     after_note = true;

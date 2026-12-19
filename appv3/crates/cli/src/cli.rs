@@ -331,12 +331,12 @@ pub struct RunArgs {
     pub timeout: Option<std::time::Duration>,
     /// Tell the agent how much of this time has passed (at 50%, 75% and 90%) so
     /// it finishes its outputs in time; a count of seconds or e.g. 90m. Needs a
-    /// run with no server (`agentd server start`) running
-    #[arg(long, value_name = "DURATION", value_parser = parse_duration, env = "OPENAGENTD_RUN_TIME_LIMIT")]
+    /// run with no server running
+    #[arg(long, value_name = "DURATION", value_parser = parse_duration)]
     pub time_limit: Option<std::time::Duration>,
     /// The first time the agent would end the run with a text answer, ask it to
     /// check its work against the task once. Needs a run with no server running
-    #[arg(long, env = "OPENAGENTD_RUN_FINAL_CHECK")]
+    #[arg(long)]
     pub final_check: bool,
     /// What to print: the reply text, every stream event as a JSON line, or
     /// one JSON object with the result at the end

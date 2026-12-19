@@ -2,34 +2,56 @@
 //! by default: notes about the time left (`--time-limit`), and one check of
 //! the work before the first text answer ends the run (`--final-check`).
 //!
-//! The options belong to the process: `agentd run` sets them once, before
-//! its turn, and only the run's lead agent reads them (the loop marks it
-//! with [`LEAD_META`]). Both notes are hidden from the user, added before a
-//! model call, like the loop's other notes.
+//! The options belong to the run: `agentd run` builds an [`OneShotLimits`]
+//! and gives it to the lead's session, which passes it to each turn's
+//! [`RunOptions`](super::RunOptions). Delegates never get one. Both notes
+//! are hidden from the user, added before a model call, like the loop's
+//! other notes.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
-
-/// Run metadata key: this run is the lead of a one-shot run, so the notes apply.
-pub const LEAD_META: &str = "one_shot_lead";
 
 /// The shares of the time limit that each get one note.
 const MARKS: [f64; 3] = [0.5, 0.75, 0.9];
 
-struct Limits {
-    time_limit: Option<Duration>,
-    started: Instant,
+struct State {
     /// How many of [`MARKS`] have had their note (or been passed over).
     marks_noted: usize,
     final_check_pending: bool,
 }
 
-static LIMITS: Mutex<Option<Limits>> = Mutex::new(None);
+/// The options of one run and how far its notes have come.
+pub struct OneShotLimits {
+    time_limit: Option<Duration>,
+    started: Instant,
+    state: Mutex<State>,
+}
 
-/// Turn the notes on for this process; the time limit counts from now.
-pub fn configure(time_limit: Option<Duration>, final_check: bool) {
-    *LIMITS.lock().unwrap() = (time_limit.is_some() || final_check).then(|| Limits { time_limit, started: Instant::now(), marks_noted: 0, final_check_pending: final_check });
+impl OneShotLimits {
+    /// `None` when neither option is on. The time limit counts from now.
+    pub fn new(time_limit: Option<Duration>, final_check: bool) -> Option<Arc<Self>> {
+        (time_limit.is_some() || final_check).then(|| Arc::new(Self { time_limit, started: Instant::now(), state: Mutex::new(State { marks_noted: 0, final_check_pending: final_check }) }))
+    }
+
+    /// The note for the latest mark passed that has none yet, if any.
+    pub(super) fn time_note(&self) -> Option<String> {
+        let limit = self.time_limit?;
+        let elapsed = self.started.elapsed();
+        let passed = MARKS.iter().filter(|m| elapsed.as_secs_f64() >= limit.as_secs_f64() * **m).count();
+        let mut state = self.state.lock().unwrap();
+        if passed <= state.marks_noted {
+            return None;
+        }
+        state.marks_noted = passed;
+        let pct = (elapsed.as_secs_f64() / limit.as_secs_f64() * 100.0).round() as u64;
+        Some(crate::prompts::s("time_left_note").replace("{pct}", &pct.to_string()).replace("{left}", &minutes(limit.saturating_sub(elapsed))).replace("{total}", &minutes(limit)))
+    }
+
+    /// The final-check note, once per run: `Some` the first time it is asked for.
+    pub(super) fn final_check_note(&self) -> Option<String> {
+        std::mem::take(&mut self.state.lock().unwrap().final_check_pending).then(|| crate::prompts::s("final_check_note").to_string())
+    }
 }
 
 /// "9 minutes", "1 minute", "less than a minute".
@@ -39,29 +61,4 @@ fn minutes(d: Duration) -> String {
         1 => "1 minute".into(),
         n => format!("{n} minutes"),
     }
-}
-
-/// The note for the latest mark passed that has none yet, if any.
-pub(super) fn time_note() -> Option<String> {
-    let mut guard = LIMITS.lock().unwrap();
-    let l = guard.as_mut()?;
-    let limit = l.time_limit?;
-    let elapsed = l.started.elapsed();
-    let passed = MARKS.iter().filter(|m| elapsed.as_secs_f64() >= limit.as_secs_f64() * **m).count();
-    if passed <= l.marks_noted {
-        return None;
-    }
-    l.marks_noted = passed;
-    let pct = (elapsed.as_secs_f64() / limit.as_secs_f64() * 100.0).round() as u64;
-    Some(crate::prompts::s("time_left_note").replace("{pct}", &pct.to_string()).replace("{left}", &minutes(limit.saturating_sub(elapsed))).replace("{total}", &minutes(limit)))
-}
-
-/// The final-check note, once per run: `Some` the first time it is asked for.
-pub(super) fn final_check_note() -> Option<String> {
-    let mut guard = LIMITS.lock().unwrap();
-    let l = guard.as_mut()?;
-    if !std::mem::take(&mut l.final_check_pending) {
-        return None;
-    }
-    Some(crate::prompts::s("final_check_note").to_string())
 }

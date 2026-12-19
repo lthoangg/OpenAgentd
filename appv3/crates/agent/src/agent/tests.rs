@@ -107,6 +107,7 @@ async fn stop_during_a_model_call_is_not_an_empty_response() {
         model_id: None,
         paths: Arc::new(WorkspacePaths::new(root.path(), None)),
         workspace: None,
+        one_shot: None,
     };
 
     agent.run(vec![ChatMessage::user("hi")], opts).await.unwrap();
@@ -147,6 +148,7 @@ fn run_opts(root: &Path, interrupt: Option<Event>) -> RunOptions<'_> {
         model_id: None,
         paths: Arc::new(WorkspacePaths::new(root, None)),
         workspace: None,
+        one_shot: None,
     }
 }
 
@@ -746,10 +748,10 @@ async fn a_request_refused_with_and_without_images_keeps_the_model_able_to_see()
     assert!(appv3_providers::registry::may_take_images(Some(model)));
 }
 
-/// Run options for the lead of a one-shot run, which the run's notes apply to.
-fn lead_opts(root: &Path) -> RunOptions<'_> {
+/// Run options for the lead of a one-shot run with these options.
+fn lead_opts(root: &Path, time_limit: Option<u64>, final_check: bool) -> RunOptions<'_> {
     let mut opts = run_opts(root, None);
-    opts.metadata.insert(limits::LEAD_META.into(), json!(true));
+    opts.one_shot = limits::OneShotLimits::new(time_limit.map(Duration::from_secs), final_check);
     opts
 }
 
@@ -786,14 +788,13 @@ fn hidden_notes_sent(provider: &appv3_providers::mock::MockProvider, call: usize
 #[tokio::test(start_paused = true)]
 async fn a_time_limit_adds_remaining_time_notes_before_model_calls() {
     use appv3_providers::mock::MockProvider;
-    limits::configure(Some(Duration::from_secs(1200)), false);
     let calls = [("c1", "shell", "{}")];
     let provider =
         Arc::new(MockProvider::new(vec![MockProvider::tool_calls(&calls), MockProvider::tool_calls(&calls), MockProvider::tool_calls(&calls), MockProvider::text("Done.")]));
     let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(660))], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
 
-    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path(), Some(1200), false)).await.unwrap();
 
     assert!(hidden_notes_sent(&provider, 0).is_empty());
     // 660 s of 1200 s: past 50%.
@@ -817,7 +818,7 @@ async fn no_time_limit_no_remaining_time_notes() {
     let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(100_000))], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
 
-    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path(), None, false)).await.unwrap();
 
     assert!(hidden_notes_sent(&provider, 1).is_empty());
 }
@@ -827,12 +828,11 @@ async fn no_time_limit_no_remaining_time_notes() {
 #[tokio::test(start_paused = true)]
 async fn the_first_text_answer_gets_a_final_check_once() {
     use appv3_providers::mock::MockProvider;
-    limits::configure(None, true);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done."), MockProvider::text("Checked, done."), MockProvider::text("never asked")]));
     let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
 
-    let out = agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+    let out = agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path(), None, true)).await.unwrap();
 
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
     let notes = hidden_notes_sent(&provider, 1);
@@ -846,19 +846,18 @@ async fn the_first_text_answer_gets_a_final_check_once() {
 #[tokio::test(start_paused = true)]
 async fn the_final_check_waits_for_a_reply_with_no_tool_call() {
     use appv3_providers::mock::MockProvider;
-    limits::configure(None, true);
     let calls = [("c1", "shell", "{}")];
     let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_calls(&calls), MockProvider::text("Done."), MockProvider::text("Checked.")]));
     let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(1))], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
 
-    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path(), None, true)).await.unwrap();
 
     assert!(hidden_notes_sent(&provider, 1).is_empty());
     assert_eq!(hidden_notes_sent(&provider, 2).len(), 1);
 }
 
-/// Off unless asked for, and only for the run's lead.
+/// Off unless asked for.
 #[tokio::test(start_paused = true)]
 async fn no_final_check_by_default() {
     use appv3_providers::mock::MockProvider;
@@ -866,20 +865,30 @@ async fn no_final_check_by_default() {
     let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
 
-    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path(), None, false)).await.unwrap();
 
     assert_eq!(provider.calls.lock().unwrap().len(), 1);
 }
 
+/// The options belong to one run: another run in the same process, with
+/// none or with its own, neither gets this one's notes nor uses them up.
 #[tokio::test(start_paused = true)]
-async fn only_the_lead_gets_the_final_check() {
+async fn runs_in_one_process_keep_their_own_final_check() {
     use appv3_providers::mock::MockProvider;
-    limits::configure(None, true);
-    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done.")]));
-    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
+    let run = |final_check: bool| {
+        let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done."), MockProvider::text("Checked.")]));
+        let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+        let opts = lead_opts(root.path(), None, final_check);
+        async move {
+            agent.run(vec![ChatMessage::user("build it")], opts).await.unwrap();
+            provider
+        }
+    };
 
-    agent.run(vec![ChatMessage::user("build it")], run_opts(root.path(), None)).await.unwrap();
+    let (checked, plain, also_checked) = tokio::join!(run(true), run(false), run(true));
 
-    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+    assert_eq!(checked.calls.lock().unwrap().len(), 2);
+    assert_eq!(plain.calls.lock().unwrap().len(), 1);
+    assert_eq!(also_checked.calls.lock().unwrap().len(), 2);
 }

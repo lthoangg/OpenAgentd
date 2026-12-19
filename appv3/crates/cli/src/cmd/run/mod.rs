@@ -22,6 +22,7 @@ mod remote;
 use crate::cli::{RunArgs, RunOutput};
 use crate::ui::coded;
 use anyhow::{anyhow, bail, Context, Result};
+use appv3_agent::agent::limits::OneShotLimits;
 use appv3_agent::retry::format_duration;
 use follow::{End, Follow, Step};
 use futures::{Stream, StreamExt};
@@ -250,6 +251,12 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
     let output = if args.json { RunOutput::Events } else { args.output };
     let model = normalized(args.model.as_deref());
     let thinking = normalized(args.thinking.as_deref());
+    // The server's process would run the agent and never see this one's
+    // options: refuse before anything else is done.
+    let server = crate::client::Client::running().await;
+    if server.is_some() && (args.time_limit.is_some() || args.final_check) {
+        return Err(coded(2, "--time-limit and --final-check need a run with no server", Some("stop the server (`agentd server stop`) and run again")));
+    }
     if let Some(m) = &model {
         check_model(m).await?;
     }
@@ -264,18 +271,14 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
 
     let message =
         remote::Message { workspace: &workspace, session_id: &session_id, prompt: &input.prompt, files: &input.files, model: model.as_deref(), thinking: thinking.as_deref() };
-    let (backend, started) = match crate::client::Client::running().await {
+    let (backend, started) = match server {
         Some(client) => {
-            // The server's process runs the agent: it never sees this one's options.
-            if args.time_limit.is_some() || args.final_check {
-                return Err(coded(2, "--time-limit and --final-check need a run with no server", Some("stop the server (`agentd server stop`) and run again")));
-            }
             let r = remote::Remote::new(client, workspace.clone());
             let started = r.start(&message).await?;
             (Backend::Remote(r), started)
         }
         None => {
-            let mut l = local::Local::start(pool.clone(), &message).await?;
+            let mut l = local::Local::start(pool.clone(), &message, OneShotLimits::new(args.time_limit, args.final_check)).await?;
             let started = l.started.take().expect("a local run starts once");
             (Backend::Local(l), started)
         }
@@ -412,7 +415,6 @@ pub fn run(args: &RunArgs) -> Result<()> {
     // The agent's commands inherit this: see `AGENT_MARKER_ENV`.
     appv3_core::auth::mark_agent_process();
     appv3_agent::agent::mark_one_shot_run();
-    appv3_agent::agent::limits::configure(args.time_limit, args.final_check);
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let res = rt.block_on(run_turn(args, input));
     rt.shutdown_background();

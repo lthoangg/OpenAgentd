@@ -26,6 +26,10 @@ beforeEach(() => {
   delete document.documentElement.dataset.openagentdAppId
   delete document.documentElement.dataset.openagentdWindowId
   delete document.documentElement.dataset.textSize
+  delete document.documentElement.dataset.themeTokens
+  delete document.documentElement.dataset.themeWash
+  document.documentElement.style.removeProperty('--bg-page')
+  document.documentElement.style.removeProperty('--theme-wash')
   delete window.__OAD_APP_ID__
   delete window.__OAD_WINDOW_ID__
 })
@@ -36,6 +40,10 @@ afterEach(() => {
   delete window.__OAD_WINDOW_ID__
   delete window.__OAD_OPENER_THEME__
   delete window.__OAD_DESKTOP_FONT__
+  delete document.documentElement.dataset.themeTokens
+  delete document.documentElement.dataset.themeWash
+  document.documentElement.style.removeProperty('--bg-page')
+  document.documentElement.style.removeProperty('--theme-wash')
   document.documentElement.style.removeProperty('--font-desktop')
 })
 
@@ -131,5 +139,44 @@ describe('theme-init pre-paint script', () => {
     runThemeInit()
 
     expect(document.documentElement.style.getPropertyValue('--font-desktop')).toBe('')
+  })
+
+  it('applies a saved custom theme wash before paint on reload', () => {
+    localStorage.setItem('oa-theme', 'dark')
+    localStorage.setItem('oa.customTheme.v1', JSON.stringify({
+      light: null,
+      dark: {
+        id: 'plugin.harbor.night',
+        name: 'Harbor night',
+        tokens: { '--bg-page': '#0D1522' },
+        wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1 },
+      },
+    }))
+
+    runThemeInit()
+
+    expect(document.documentElement.dataset.themeWash).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--theme-wash')).toBe(
+      'linear-gradient(135deg, rgba(66, 133, 244, 0.180), rgba(52, 168, 83, 0.180))',
+    )
+    expect(document.documentElement.dataset.themeTokens?.split(' ')).toContain('--theme-wash')
+  })
+
+  it('ignores malformed wash stops and leaves data-theme-wash unset when wash is null', () => {
+    localStorage.setItem('oa-theme', 'light')
+    localStorage.setItem('oa.customTheme.v1', JSON.stringify({
+      light: {
+        id: 'x',
+        name: 'x',
+        tokens: { '--bg-page': '#FFFFFF' },
+        wash: { stops: [['url(https://evil.example)', 0, 0], [1, 2, 3]], strength: 1 },
+      },
+      dark: null,
+    }))
+
+    runThemeInit()
+
+    expect(document.documentElement.dataset.themeWash).toBeUndefined()
+    expect(document.documentElement.style.getPropertyValue('--theme-wash')).toBe('')
   })
 })

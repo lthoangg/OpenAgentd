@@ -12,9 +12,10 @@ folder's `themes/*.json`. The pick is kept on this device.
   "<name> · <plugin>" or "· You". Typing filters by name or source; arrows
   and Enter or a click choose.
 - The colours change at once, and only for the mode in use.
-- Gradient wash: shown when the picked theme has one; off until turned on;
+- Gradient wash: applies with a picked theme that has one, with no switch;
   a still gradient behind the app (nothing moves).
-- A reload keeps the theme from the first frame (`public/theme-init.js`).
+- A reload keeps the theme and its wash from the first frame
+  (`public/theme-init.js`).
 - After a plugin update its new colours apply; a removed theme falls back to
   Paper.
 - Turning a theme's plugin off falls back to Paper for the mode it was

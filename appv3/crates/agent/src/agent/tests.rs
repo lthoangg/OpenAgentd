@@ -301,6 +301,25 @@ async fn a_dropped_bad_json_tool_call_gets_a_hidden_notice_and_continues() {
     assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Retried with valid JSON.")), "{:?}", out.messages.last());
 }
 
+/// The note names the call and where its JSON broke, so the model can fix
+/// it instead of sending the same call again, and never repeats the arguments.
+#[tokio::test(start_paused = true)]
+async fn the_dropped_call_notice_carries_the_parse_error() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![bad_json_tool_call(), MockProvider::text("Retried.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("edit a file")], run_opts(root.path(), None)).await.unwrap();
+
+    let calls = provider.calls.lock().unwrap();
+    let Some(ChatMessage::User { content: Some(note), .. }) = calls[1].0.last() else { panic!("{:?}", calls[1].0.last()) };
+    assert!(note.contains("`patch`"), "{note}");
+    assert!(note.contains("EOF while parsing a string at line 1 column"), "{note}");
+    assert!(note.contains("smaller"), "{note}");
+    assert!(!note.contains("Begin Patch"), "the arguments are not repeated: {note}");
+}
+
 /// A model that keeps sending broken calls stops after 3 notices instead of
 /// looping until the iteration limit.
 #[tokio::test(start_paused = true)]

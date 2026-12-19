@@ -4,8 +4,10 @@ pub(crate) mod attribution;
 mod dispatch;
 mod gate;
 mod images;
+pub mod notes;
 mod pause;
 use dispatch::ToolProgress;
+use notes::{dropped_tool_call_note, hidden_note, TRUNCATED_REPLY_NOTICE, TRUNCATED_TOOL_CALL_NOTICE};
 use pause::Pause;
 
 use crate::checkpointer::Checkpointer;
@@ -132,15 +134,6 @@ fn opens_confirm(call: &ToolCall) -> bool {
     crate::confirm::opens(&call.function.name, &call.function.arguments)
 }
 
-/// Hidden notes after a reply hit `max_tokens`, with and without a tool call.
-pub const TRUNCATED_TOOL_CALL_NOTICE: &str = "Error: Your tool call was truncated and could not be executed because you exceeded the maximum output token limit (max_tokens). Retry in smaller steps, for example several smaller `patch` calls instead of one large one.";
-pub const TRUNCATED_REPLY_NOTICE: &str =
-    "Error: Your response was cut off because you exceeded the maximum output token limit (max_tokens). Please continue your response from where you left off.";
-/// A tool call that streaming could not assemble: its name or JSON arguments
-/// were incomplete. Reasoning alone is not an answer, so this goes back to the
-/// model as a hidden note and the turn continues.
-pub const DROPPED_TOOL_CALL_NOTICE: &str = "Error: Your tool call could not be executed because it was incomplete or its arguments were not valid JSON. Retry the call with a tool name and complete, valid JSON arguments.";
-
 /// Tool names only the session injects; an agent config cannot claim them.
 const RESERVED_TOOLS: [&str; 2] = [ASK_HUMAN, PLAN];
 
@@ -264,16 +257,6 @@ fn has_payload(a: &AssistantMessage) -> bool {
 
 fn tool_msg(tc: &ToolCall, content: &str) -> ChatMessage {
     ChatMessage::Tool { content: Some(content.to_string()), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: None, meta: MessageMeta::default() }
-}
-
-/// A user message the model reads and the transcript hides: a note from the
-/// loop itself, with any extra marker keys.
-fn hidden_note(content: &str, markers: &[&str]) -> ChatMessage {
-    let mut e = Map::from_iter([("hidden_from_user".to_string(), json!(true))]);
-    for m in markers {
-        e.insert((*m).to_string(), json!(true));
-    }
-    ChatMessage::User { content: Some(content.to_string()), parts: None, meta: MessageMeta { extra: Some(e), ..MessageMeta::default() } }
 }
 
 /// Back-to-back retries of one kind in a run (an empty reply, a tool call
@@ -917,7 +900,7 @@ impl Agent {
                         });
                     }
                     tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/{}", self.name, iteration, dropped_retries.used, RetryBudget::CAP);
-                    state.messages.push(hidden_note(DROPPED_TOOL_CALL_NOTICE, &[]));
+                    state.messages.push(hidden_note(&dropped_tool_call_note(assistant.meta.extra.as_ref()), &[]));
                     after_note = true;
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;

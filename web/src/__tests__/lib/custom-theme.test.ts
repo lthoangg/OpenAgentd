@@ -68,6 +68,18 @@ describe('custom theme', () => {
     expect(root.style.getPropertyValue('--theme-wash')).toBe('')
   })
 
+  it('drops legacy top-level wash flags from stored choices and still applies the theme wash', () => {
+    for (const legacyWash of [false, true]) {
+      localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, wash: legacyWash }))
+      const choice = readCustomTheme()
+      expect(Object.keys(choice).sort()).toEqual(['dark', 'light'])
+      expect('wash' in choice).toBe(false)
+      applyCustomTheme('dark', choice)
+      expect(root.dataset.themeWash).toBe('')
+      expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))
+    }
+  })
+
   it('forgets the choice when both modes go back to Paper', () => {
     setCustomTheme(harbor)
     expect(readCustomTheme().dark?.name).toBe('Harbor night')

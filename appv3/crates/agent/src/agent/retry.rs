@@ -13,13 +13,8 @@ impl RetryBudget {
 
     /// Counts one retry; `false` when it is over the cap.
     pub(super) fn take(&mut self) -> bool {
-        self.take_up_to(Self::CAP)
-    }
-
-    /// [`Self::take`] with a lower cap, for a retry that is unlikely to help.
-    pub(super) fn take_up_to(&mut self, cap: u32) -> bool {
         self.used += 1;
-        self.used <= cap
+        self.used <= Self::CAP
     }
 
     pub(super) fn reset(&mut self) {

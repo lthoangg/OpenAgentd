@@ -18,7 +18,7 @@ const MARKS: [f64; 3] = [0.5, 0.75, 0.9];
 /// A note the run was given, for a harness that shows why the agent acted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HarnessNote {
-    /// `time_left` or `final_check`.
+    /// `time_left`, `final_check` or `thinking_only`.
     pub kind: &'static str,
     pub text: String,
 }
@@ -77,6 +77,11 @@ impl OneShotLimits {
         let text = std::mem::take(&mut state.final_check_pending).then(|| crate::prompts::s("final_check_note").to_string())?;
         state.log.push(HarnessNote { kind: "final_check", text: text.clone() });
         Some(text)
+    }
+
+    /// Records a note the loop gave on its own, for the same log.
+    pub fn log_note(&self, kind: &'static str, text: &str) {
+        self.state.lock().unwrap().log.push(HarnessNote { kind, text: text.to_string() });
     }
 
     /// The notes given since the last call, oldest first.

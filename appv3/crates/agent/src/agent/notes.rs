@@ -13,6 +13,10 @@ pub const TRUNCATED_REPLY_NOTICE: &str =
 /// were incomplete. Reasoning alone is not an answer, so this goes back to the
 /// model as a hidden note and the turn continues.
 pub const DROPPED_TOOL_CALL_NOTICE: &str = "Error: Your tool call could not be executed because it was incomplete or its arguments were not valid JSON. Retry the call with a tool name and complete, valid JSON arguments.";
+/// A reply that ended inside its thinking: no answer and no tool call. The
+/// reply stays out of the history, so resending the request unchanged would
+/// get the same reply.
+pub const THINKING_ONLY_NOTICE: &str = "Your last reply ended inside your thinking, with no answer and no tool call. Continue: call a tool or give your answer.";
 
 /// [`DROPPED_TOOL_CALL_NOTICE`] with what streaming found wrong in each call
 /// whose arguments were not JSON: the tool and serde's message (line and

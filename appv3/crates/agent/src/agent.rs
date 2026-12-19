@@ -9,7 +9,7 @@ pub mod notes;
 mod pause;
 mod retry;
 use dispatch::ToolProgress;
-use notes::{dropped_tool_call_note, hidden_note, TRUNCATED_REPLY_NOTICE, TRUNCATED_TOOL_CALL_NOTICE};
+use notes::{dropped_tool_call_note, hidden_note, THINKING_ONLY_NOTICE, TRUNCATED_REPLY_NOTICE, TRUNCATED_TOOL_CALL_NOTICE};
 use pause::Pause;
 use retry::RetryBudget;
 
@@ -658,6 +658,7 @@ impl Agent {
         let mut empty_retries = RetryBudget::default();
         let mut dropped_retries = RetryBudget::default();
         let mut truncated_retries = RetryBudget::default();
+        let mut thinking_only_how: Option<&str> = None;
         // The last message is a hidden note the loop added (a cut-off reply,
         // a dropped call, a plugin's stop steer), so a reply that answers
         // nothing is retried as it is after a tool result.
@@ -787,11 +788,29 @@ impl Agent {
                 // A report the runtime sent is not asking for an answer.
                 let prev_user = matches!(state.messages.last(), Some(m @ ChatMessage::User { .. }) if !notes::is_system_report(m));
                 if aborted || prev_tool || after_note || prev_user {
-                    // Thinking alone twice: a third try is a billed call that
-                    // will not differ. A disconnect says nothing about the model.
-                    let cap = if thought && !aborted { 1 } else { RetryBudget::CAP };
-                    if empty_retries.take_up_to(cap) {
+                    let how = if aborted {
+                        "each time disconnecting before signalling end-of-turn"
+                    } else if prev_tool {
+                        "after a tool result"
+                    } else if after_note {
+                        "after being asked to continue"
+                    } else {
+                        "after the user's message"
+                    };
+                    if empty_retries.take() {
                         let n = empty_retries.used;
+                        // Thinking alone resent unchanged gets the same reply, so add a note; a disconnect is resent as it was.
+                        if thought && !aborted {
+                            tracing::warn!("agent_thinking_only_note agent={} iteration={} attempt={}/{}", self.name, iteration, n, RetryBudget::CAP);
+                            if let Some(one_shot) = &opts.one_shot {
+                                one_shot.log_note("thinking_only", THINKING_ONLY_NOTICE);
+                            }
+                            thinking_only_how.get_or_insert(how);
+                            state.messages.push(hidden_note(THINKING_ONLY_NOTICE, &[]));
+                            after_note = true;
+                            Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                            continue;
+                        }
                         tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/{} aborted={}", self.name, iteration, n, RetryBudget::CAP, aborted);
                         // Back off 0.5 s, 1 s, 2 s: an instant retry resends the
                         // same request into the same state. Stop ends the wait.
@@ -812,15 +831,8 @@ impl Agent {
                         continue;
                     }
                     let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
-                    let how = if aborted {
-                        "each time disconnecting before signalling end-of-turn"
-                    } else if prev_tool {
-                        "after a tool result"
-                    } else if after_note {
-                        "after being asked to continue"
-                    } else {
-                        "after the user's message"
-                    };
+                    // After a note, what the first thinking-only reply was answering.
+                    let how = if aborted { how } else { thinking_only_how.unwrap_or(how) };
                     give_up = Some(AgentError::Request {
                         message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),
                         status: None,
@@ -833,6 +845,7 @@ impl Agent {
                 }
             } else if has_payload(&assistant) {
                 empty_retries.reset();
+                thinking_only_how = None;
             }
             let mut extra = extra;
             extra.insert("duration_ms".into(), json!(round3(run_start.elapsed().as_secs_f64() * 1000.0)));

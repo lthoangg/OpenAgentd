@@ -23,6 +23,9 @@ fn stop(delta: ChatCompletionDelta) -> MockTurn {
     )])
 }
 
+/// The start of the note a thinking-only reply is retried with.
+const NOTE: &str = "Your last reply ended inside your thinking";
+
 fn empty() -> MockTurn {
     stop(ChatCompletionDelta::default())
 }
@@ -69,19 +72,27 @@ async fn events(sid: &str) -> Vec<(String, String)> {
     events
 }
 
-/// The reply a model gave with thinking and nothing else, twice, ends the
-/// turn on an error; the thinking of the last one is in the history.
+/// The reply a model gave with thinking and nothing else, every time, ends
+/// the turn on an error after the retries; the thinking of the last one is
+/// in the history.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_turn_that_ends_on_thinking_alone_keeps_the_thinking() {
-    let r = start(vec![thinking_only("First thoughts."), thinking_only("Second thoughts."), MockProvider::text("never asked")]).await;
+    let r = start(vec![
+        thinking_only("First thoughts."),
+        thinking_only("Second thoughts."),
+        thinking_only("Third thoughts."),
+        thinking_only("Fourth thoughts."),
+        MockProvider::text("never asked"),
+    ])
+    .await;
     let events = events(&r.sid).await;
     r.session.wait_turn_finished().await;
 
-    assert!(events.iter().any(|(e, d)| e == "error" && d.contains("empty response 2 times in a row")), "{events:?}");
-    assert_eq!(r.provider.calls.lock().unwrap().len(), 2);
+    assert!(events.iter().any(|(e, d)| e == "error" && d.contains("empty response 4 times in a row")), "{events:?}");
+    assert_eq!(r.provider.calls.lock().unwrap().len(), 4);
     let rows = appv3_db::llm_window_rows(&r.pool, &r.sid, false).await.unwrap();
     let kept: Vec<_> = rows.iter().filter(|row| row.role == "assistant").filter_map(|row| row.reasoning_content.clone()).collect();
-    assert_eq!(kept, vec!["Second thoughts.".to_string()]);
+    assert_eq!(kept, vec!["Fourth thoughts.".to_string()]);
 }
 
 /// A background command's report starts a turn; if the model has nothing to
@@ -107,4 +118,29 @@ async fn an_empty_reply_to_the_users_message_is_retried() {
 
     assert_eq!(r.provider.calls.lock().unwrap().len(), 2);
     assert_ne!(r.session.state(), "error");
+}
+
+/// The notes a thinking-only reply is retried with are saved with the turn
+/// and come back, hidden from the user, when the next turn reloads the
+/// session.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn thinking_only_notes_are_saved_and_sent_again_after_a_reload() {
+    let r = start(vec![thinking_only("Hm."), thinking_only("Hmm."), MockProvider::text("Four."), MockProvider::text("Six.")]).await;
+    r.session.wait_turn_finished().await;
+
+    let rows = appv3_db::llm_window_rows(&r.pool, &r.sid, false).await.unwrap();
+    let first = rows.iter().position(|row| row.content.as_deref().is_some_and(|c| c.starts_with(NOTE))).expect("a saved note");
+    let saved: Vec<_> = rows[first..]
+        .iter()
+        .map(|row| (row.role.as_str(), row.content.as_deref().unwrap_or_default().starts_with(NOTE), row.extra_json().is_some_and(|e| e["hidden_from_user"] == json!(true))))
+        .collect();
+    assert_eq!(saved, [("user", true, true), ("user", true, true), ("assistant", false, false)], "the notes sit before the answer");
+
+    r.session.handle_user_message(UserMessage { content: "And 3+3?".into(), session_id: r.sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    r.session.wait_turn_finished().await;
+
+    let calls = r.provider.calls.lock().unwrap();
+    assert_eq!(calls.len(), 4);
+    let sent: usize = calls[3].0.iter().map(|m| m.content().unwrap_or_default().matches(NOTE).count()).sum();
+    assert_eq!(sent, 2, "the reloaded turn's request carries both notes");
 }

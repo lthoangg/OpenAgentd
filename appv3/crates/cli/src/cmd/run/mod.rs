@@ -266,6 +266,10 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
         remote::Message { workspace: &workspace, session_id: &session_id, prompt: &input.prompt, files: &input.files, model: model.as_deref(), thinking: thinking.as_deref() };
     let (backend, started) = match crate::client::Client::running().await {
         Some(client) => {
+            // The server's process runs the agent: it never sees this one's options.
+            if args.time_limit.is_some() || args.final_check {
+                return Err(coded(2, "--time-limit and --final-check need a run with no server", Some("stop the server (`agentd server stop`) and run again")));
+            }
             let r = remote::Remote::new(client, workspace.clone());
             let started = r.start(&message).await?;
             (Backend::Remote(r), started)
@@ -408,6 +412,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
     // The agent's commands inherit this: see `AGENT_MARKER_ENV`.
     appv3_core::auth::mark_agent_process();
     appv3_agent::agent::mark_one_shot_run();
+    appv3_agent::agent::limits::configure(args.time_limit, args.final_check);
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let res = rt.block_on(run_turn(args, input));
     rt.shutdown_background();

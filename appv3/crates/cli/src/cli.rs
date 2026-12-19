@@ -329,6 +329,15 @@ pub struct RunArgs {
     /// Stop the run after this long and exit 4 (e.g. 90s, 10m, 1h)
     #[arg(long, value_name = "DURATION", value_parser = parse_duration)]
     pub timeout: Option<std::time::Duration>,
+    /// Tell the agent how much of this time has passed (at 50%, 75% and 90%) so
+    /// it finishes its outputs in time; a count of seconds or e.g. 90m. Needs a
+    /// run with no server (`agentd server start`) running
+    #[arg(long, value_name = "DURATION", value_parser = parse_duration, env = "OPENAGENTD_RUN_TIME_LIMIT")]
+    pub time_limit: Option<std::time::Duration>,
+    /// The first time the agent would end the run with a text answer, ask it to
+    /// check its work against the task once. Needs a run with no server running
+    #[arg(long, env = "OPENAGENTD_RUN_FINAL_CHECK")]
+    pub final_check: bool,
     /// What to print: the reply text, every stream event as a JSON line, or
     /// one JSON object with the result at the end
     #[arg(long, value_enum, default_value_t = RunOutput::Text, conflicts_with = "json")]
@@ -942,5 +951,15 @@ mod tests {
     fn unknown_commands_are_usage_errors() {
         assert_eq!(kind(&["bogus"]), ErrorKind::InvalidSubcommand);
         assert_eq!(kind(&["serve"]), ErrorKind::InvalidSubcommand);
+    }
+
+    #[test]
+    fn run_takes_a_time_limit_and_a_final_check() {
+        let Some(Command::Run(a)) = parse(&["run", "--time-limit", "90m", "--final-check", "go"]).unwrap() else { panic!("not run") };
+        assert_eq!(a.time_limit, Some(std::time::Duration::from_secs(5400)));
+        assert!(a.final_check);
+        let Some(Command::Run(a)) = parse(&["run", "--time-limit", "900", "go"]).unwrap() else { panic!("not run") };
+        assert_eq!((a.time_limit, a.final_check), (Some(std::time::Duration::from_secs(900)), false));
+        assert_eq!(kind(&["run", "--time-limit", "0", "go"]), ErrorKind::ValueValidation);
     }
 }

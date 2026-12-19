@@ -70,7 +70,12 @@ PYTHONPATH=. harbor run -d terminal-bench/terminal-bench-2-1 -k 5 \
 ```
 
 Other agent options: `--ak version=3.61.0` pins the release to install, and
-`--ak thinking=high` sets the thinking level. `--ak dist_dir=<folder>` runs
+`--ak thinking=high` sets the thinking level. `--ak time_limit=<seconds>`
+turns on `agentd run --time-limit`: the agent is told how much time is left at
+50%, 75% and 90% of it (Harbor does not give an agent its task's timeout, so
+pass that value). `--ak final_check=true` turns on `agentd run --final-check`:
+before the first text answer ends the run, the agent checks its work against
+the task once. Both are off by default. `--ak dist_dir=<folder>` runs
 local builds instead of a release: `<folder>/<target>/agentd` for
 `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`, built as
 `.github/workflows/release.yml` builds them. `-n` is how many tasks run at

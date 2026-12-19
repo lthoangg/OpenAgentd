@@ -745,3 +745,141 @@ async fn a_request_refused_with_and_without_images_keeps_the_model_able_to_see()
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
     assert!(appv3_providers::registry::may_take_images(Some(model)));
 }
+
+/// Run options for the lead of a one-shot run, which the run's notes apply to.
+fn lead_opts(root: &Path) -> RunOptions<'_> {
+    let mut opts = run_opts(root, None);
+    opts.metadata.insert(limits::LEAD_META.into(), json!(true));
+    opts
+}
+
+/// A tool that takes `0` seconds of (paused) time.
+struct Slow(u64);
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for Slow {
+    fn name(&self) -> &str {
+        "shell"
+    }
+    async fn run(&self, _: &appv3_tools::ToolContext, _: Value) -> appv3_tools::ToolResult {
+        tokio::time::sleep(Duration::from_secs(self.0)).await;
+        Ok(appv3_tools::ToolOutput::text("ok"))
+    }
+}
+
+/// The hidden notes a request ends with, newest last.
+fn hidden_notes_sent(provider: &appv3_providers::mock::MockProvider, call: usize) -> Vec<String> {
+    let calls = provider.calls.lock().unwrap();
+    calls[call]
+        .0
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::User { content: Some(c), meta, .. } if meta.extra.as_ref().is_some_and(|e| e.contains_key("hidden_from_user")) => Some(c.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// With a time limit the model is told how much is left at 50%, 75% and 90%
+/// of it, before the call that follows; a jump past two marks sends the
+/// later one only.
+#[tokio::test(start_paused = true)]
+async fn a_time_limit_adds_remaining_time_notes_before_model_calls() {
+    use appv3_providers::mock::MockProvider;
+    limits::configure(Some(Duration::from_secs(1200)), false);
+    let calls = [("c1", "shell", "{}")];
+    let provider =
+        Arc::new(MockProvider::new(vec![MockProvider::tool_calls(&calls), MockProvider::tool_calls(&calls), MockProvider::tool_calls(&calls), MockProvider::text("Done.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(660))], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+
+    assert!(hidden_notes_sent(&provider, 0).is_empty());
+    // 660 s of 1200 s: past 50%.
+    let second = hidden_notes_sent(&provider, 1);
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert!(second[0].contains("55%") && second[0].contains("9 minutes left of 20 minutes"), "{}", second[0]);
+    assert!(second[0].contains("every required output exists"), "{}", second[0]);
+    // 1320 s: past the limit; the last mark, once.
+    let third = hidden_notes_sent(&provider, 2);
+    assert_eq!(third.len(), 2, "{third:?}");
+    assert!(third[1].contains("110%") && third[1].contains("less than a minute left"), "{}", third[1]);
+    assert_eq!(hidden_notes_sent(&provider, 3).len(), 2, "a mark is not sent twice");
+}
+
+/// A run with no time limit gets no notes.
+#[tokio::test(start_paused = true)]
+async fn no_time_limit_no_remaining_time_notes() {
+    use appv3_providers::mock::MockProvider;
+    let calls = [("c1", "shell", "{}")];
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_calls(&calls), MockProvider::text("Done.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(100_000))], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+
+    assert!(hidden_notes_sent(&provider, 1).is_empty());
+}
+
+/// The first text answer of a run with a final check is followed by one
+/// note; the next text-only reply ends the run.
+#[tokio::test(start_paused = true)]
+async fn the_first_text_answer_gets_a_final_check_once() {
+    use appv3_providers::mock::MockProvider;
+    limits::configure(None, true);
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done."), MockProvider::text("Checked, done."), MockProvider::text("never asked")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    let notes = hidden_notes_sent(&provider, 1);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("how the tests will run them") && notes[0].contains("services left running"), "{}", notes[0]);
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Checked, done.")), "{:?}", out.messages.last());
+}
+
+/// A reply that calls a tool is not an answer: the check waits for the first
+/// text-only one.
+#[tokio::test(start_paused = true)]
+async fn the_final_check_waits_for_a_reply_with_no_tool_call() {
+    use appv3_providers::mock::MockProvider;
+    limits::configure(None, true);
+    let calls = [("c1", "shell", "{}")];
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_calls(&calls), MockProvider::text("Done."), MockProvider::text("Checked.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Slow(1))], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+
+    assert!(hidden_notes_sent(&provider, 1).is_empty());
+    assert_eq!(hidden_notes_sent(&provider, 2).len(), 1);
+}
+
+/// Off unless asked for, and only for the run's lead.
+#[tokio::test(start_paused = true)]
+async fn no_final_check_by_default() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("build it")], lead_opts(root.path())).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_the_lead_gets_the_final_check() {
+    use appv3_providers::mock::MockProvider;
+    limits::configure(None, true);
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("build it")], run_opts(root.path(), None)).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+}

@@ -46,11 +46,18 @@ class OpenAgentd(BaseInstalledAgent):
       ``config_dir``  host folder holding the ``credentials.yaml`` to use (required)
       ``thinking``    thinking level passed to ``agentd run --thinking``
       ``version``     release to install (default: the latest)
+      ``time_limit``  seconds of the task's agent timeout: `agentd run` then tells
+                      the agent how much is left at 50%, 75% and 90% of it.
+                      Harbor does not give an agent its timeout, so pass it
+                      here (default: no notes)
+      ``final_check`` ``true``: before the first text answer ends the run, the
+                      agent checks its work against the task once (default: off)
       ``dist_dir``    use local builds instead of a release:
                       ``<dist_dir>/<target>/agentd``
     """
 
-    def __init__(self, *args, config_dir: str | None = None, thinking: str | None = None, dist_dir: str | None = None, **kwargs):
+    def __init__(self, *args, config_dir: str | None = None, thinking: str | None = None,
+        time_limit: str | int | None = None, final_check: str | bool = False, dist_dir: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         match = _MODEL.match(self.model_name or "")
         if not match:
@@ -62,6 +69,10 @@ class OpenAgentd(BaseInstalledAgent):
         if thinking is not None and not re.fullmatch(r"[a-z]+", str(thinking)):
             raise ValueError(f"thinking level {thinking!r} is not a word")
         self._thinking = thinking
+        self._time_limit = int(time_limit) if time_limit not in (None, "") else None
+        if self._time_limit is not None and self._time_limit <= 0:
+            raise ValueError("time_limit is a number of seconds above 0")
+        self._final_check = str(final_check).strip().lower() in ("1", "true", "yes", "on")
         self._dist_dir = Path(dist_dir).expanduser() if dist_dir else None
 
     @staticmethod
@@ -118,6 +129,8 @@ class OpenAgentd(BaseInstalledAgent):
                 binary=_BIN,
                 model=f"{self._provider}:{self._model}",
                 thinking=self._thinking,
+                time_limit=self._time_limit,
+                final_check=self._final_check,
                 prompt_file=_PROMPT,
                 logs=self.environment_logs_dir.as_posix(),
                 ca_file=_CA,

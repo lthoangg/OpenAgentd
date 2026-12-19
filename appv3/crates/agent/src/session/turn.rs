@@ -564,6 +564,10 @@ impl AgentSession {
         };
         if let Some(u) = unattended {
             u.insert_into(&mut meta);
+            // The time and final-check notes of `agentd run` go to its lead only.
+            if is_lead && u == Unattended::Run {
+                meta.insert(crate::agent::limits::LEAD_META.into(), json!(true));
+            }
         }
         if !workspace.is_empty() {
             meta.insert("workspace".into(), json!(workspace));

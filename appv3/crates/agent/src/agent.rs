@@ -4,6 +4,7 @@ pub(crate) mod attribution;
 mod dispatch;
 mod gate;
 mod images;
+pub mod limits;
 pub mod notes;
 mod pause;
 use dispatch::ToolProgress;
@@ -679,6 +680,7 @@ impl Agent {
         // a dropped call, a plugin's stop steer), so a reply that answers
         // nothing is retried as it is after a tool result.
         let mut after_note = false;
+        let lead_of_one_shot_run = opts.metadata.get(limits::LEAD_META).and_then(Value::as_bool).unwrap_or(false);
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
@@ -691,6 +693,14 @@ impl Agent {
             }
             iteration += 1;
             let iter_start = Instant::now();
+            // The time left, for the lead of a one-shot run with a limit.
+            if lead_of_one_shot_run {
+                if let Some(note) = limits::time_note() {
+                    tracing::info!("agent_time_left_note agent={} iteration={}", self.name, iteration);
+                    state.messages.push(hidden_note(&note, &[]));
+                    after_note = true;
+                }
+            }
             let mut req = ModelRequest { messages: state.messages_for_llm(), system_prompt: state.system_prompt.clone() };
             let mut hook_updated = false;
             for h in &hooks {
@@ -901,6 +911,15 @@ impl Agent {
                     }
                     tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/{}", self.name, iteration, dropped_retries.used, RetryBudget::CAP);
                     state.messages.push(hidden_note(&dropped_tool_call_note(assistant.meta.extra.as_ref()), &[]));
+                    after_note = true;
+                    Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                    continue;
+                }
+                // The first text answer of a run asked to check its work:
+                // one note, then the next text-only reply ends the run.
+                if let Some(note) = lead_of_one_shot_run.then(limits::final_check_note).flatten() {
+                    tracing::info!("agent_final_check_note agent={} iteration={}", self.name, iteration);
+                    state.messages.push(hidden_note(&note, &[]));
                     after_note = true;
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;

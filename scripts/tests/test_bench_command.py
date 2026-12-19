@@ -20,7 +20,7 @@ print(json.dumps({"args": sys.argv[1:], "ca": os.environ.get("SSL_CERT_FILE"), "
 """
 
 
-def _run(tmp_path: Path, instruction: str, *, thinking: str | None = None, ca_bundle: bool = False) -> dict:
+def _run(tmp_path: Path, instruction: str, *, thinking: str | None = None, ca_bundle: bool = False, **options) -> dict:
     binary = tmp_path / "agentd"
     binary.write_text(_FAKE)
     binary.chmod(0o755)
@@ -30,7 +30,7 @@ def _run(tmp_path: Path, instruction: str, *, thinking: str | None = None, ca_bu
     prompt_file = tmp_path / "prompt.txt"
     prompt_file.write_text(instruction)
     line = command.run_command(
-        binary=str(binary), model="acme:big", thinking=thinking, prompt_file=str(prompt_file), logs=str(tmp_path), ca_file=str(ca_file)
+        binary=str(binary), model="acme:big", thinking=thinking, prompt_file=str(prompt_file), logs=str(tmp_path), ca_file=str(ca_file), **options
     )
     subprocess.run(["sh", "-c", line], check=True, env={"PATH": "/usr/bin:/bin:/usr/local/bin"})
     return json.loads((tmp_path / "openagentd.jsonl").read_text())
@@ -55,3 +55,13 @@ def test_the_instruction_is_not_in_the_command_line(tmp_path: Path) -> None:
 def test_uses_the_uploaded_ca_bundle_only_when_there_is_one(tmp_path: Path) -> None:
     assert _run(tmp_path, "hi")["ca"] is None
     assert _run(tmp_path, "hi", ca_bundle=True)["ca"] == str(tmp_path / "ca.pem")
+
+
+def test_a_run_has_no_time_limit_or_final_check_unless_asked(tmp_path: Path) -> None:
+    args = _run(tmp_path, "hi")["args"]
+    assert "--time-limit" not in args and "--final-check" not in args
+
+
+def test_the_time_limit_and_final_check_reach_agentd(tmp_path: Path) -> None:
+    args = _run(tmp_path, "hi", time_limit=900, final_check=True)["args"]
+    assert args == ["run", "--json", "--model", "acme:big", "--time-limit", "900", "--final-check", "--prompt", "-"]

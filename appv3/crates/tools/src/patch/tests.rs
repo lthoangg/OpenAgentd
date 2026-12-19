@@ -298,3 +298,23 @@ async fn a_write_path_must_be_what_the_card_shows() {
     }
     assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 0);
 }
+
+/// The file's state is read under the path lock. A file created while the
+/// write waits for the lock is seen, so an "add" is refused and nothing is
+/// overwritten.
+#[tokio::test]
+async fn a_write_reads_the_files_state_after_taking_the_path_lock() {
+    let t = tempfile::tempdir().unwrap();
+    let held = appv3_core::acquire_all_locks(&[dp(t.path()).resolve_input("a.txt").unwrap()]).await;
+    let ws = t.path().to_path_buf();
+    let write = tokio::spawn(async move { run_write(&ws, &write_stub("a.txt", false), "a.txt", "mine").await });
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    std::fs::write(t.path().join("a.txt"), "theirs").unwrap();
+    drop(held);
+
+    let err = write.await.unwrap().unwrap_err().to_string();
+    assert!(err.contains("send the write again"), "{err}");
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "theirs");
+}

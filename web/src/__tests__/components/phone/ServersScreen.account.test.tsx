@@ -15,11 +15,18 @@ mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: () =>
 let scanned = ''
 /** What the scanner fails with instead of reading a code; null: it reads `scanned`. */
 let scanFails: string | null = null
+let cameraPermission: 'granted' | 'denied' = 'granted'
+let holdScanOpen = false
+let rejectScan: ((reason: string) => void) | undefined
 mock.module('@tauri-apps/plugin-barcode-scanner', () => ({
-  checkPermissions: async () => 'granted',
-  requestPermissions: async () => 'granted',
-  scan: async () => (scanFails === null ? { content: scanned } : Promise.reject(scanFails)),
-  cancel: async () => {},
+  checkPermissions: async () => cameraPermission,
+  requestPermissions: async () => cameraPermission,
+  scan: async () => {
+    if (holdScanOpen) return new Promise<{ content: string }>((_, reject) => { rejectScan = reject })
+    if (scanFails !== null) throw scanFails
+    return { content: scanned }
+  },
+  cancel: async () => { rejectScan?.('cancelled') },
   Format: { QRCode: 'QR_CODE' },
 }))
 
@@ -87,6 +94,10 @@ let dead = new Set<string>()
 beforeEach(() => {
   calls = []
   dead = new Set()
+  cameraPermission = 'granted'
+  holdScanOpen = false
+  rejectScan = undefined
+  scanFails = null
   window.localStorage.clear()
   resetPhoneCloudPush()
   queryClient.setDefaultOptions({ ...queryClient.getDefaultOptions(), queries: { ...queryClient.getDefaultOptions().queries, retry: false } })
@@ -126,6 +137,51 @@ describe('the first screen of a new phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
     await waitFor(() => expect(ran('cloud_join_invite')).toHaveLength(1))
     expect(await screen.findByRole('heading', { name: 'Approve on the device that showed the code' })).toBeTruthy()
+  })
+
+  it('lets the user cancel the QR scan from the first screen', async () => {
+    holdScanOpen = true
+    shell(GUEST, {}, app({ servers: [] }))
+    render(<ServersScreen active />)
+
+    await screen.findByRole('heading', { name: 'Use your computers on this phone' })
+    fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
+    try {
+      await waitFor(() => expect(document.documentElement.hasAttribute('data-qr-scanning')).toBe(true))
+      const viewfinder = await screen.findByRole('dialog', { name: 'Scan QR code' })
+      fireEvent.click(within(viewfinder).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scan QR code' })).toBeNull())
+    } finally {
+      await act(async () => { rejectScan?.('cancelled') })
+    }
+    expect(document.documentElement.hasAttribute('data-qr-scanning')).toBe(false)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Scan QR code' })).toBeTruthy()
+  })
+
+  it('explains denied camera access on the first screen', async () => {
+    cameraPermission = 'denied'
+    shell(GUEST, {}, app({ servers: [] }))
+    render(<ServersScreen active />)
+
+    await screen.findByRole('heading', { name: 'Use your computers on this phone' })
+    fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Camera access is off.')
+  })
+
+  it('shows scan failures on the first screen with the scanner error behind Details', async () => {
+    scanFails = 'No camera available on this device'
+    shell(GUEST, {}, app({ servers: [] }))
+    render(<ServersScreen active />)
+
+    await screen.findByRole('heading', { name: 'Use your computers on this phone' })
+    fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't scan. Try again.")
+    expect(screen.queryByText(scanFails)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from scanning' }))
+    expect(screen.getByText(scanFails)).toBeTruthy()
   })
 
   it('steps aside to the Computers screen for the local network', async () => {

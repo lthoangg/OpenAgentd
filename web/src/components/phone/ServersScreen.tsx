@@ -157,6 +157,18 @@ export function ServersScreen({ active, onOpenSessions }: {
   }, [accountState, signer, move])
   const closeAccount = () => move({ type: 'close', guest: accountState === 'guest' })
   const scan = canScanQr() ? () => { void scanner.scan() } : undefined
+  const scanError = scanner.error && (
+    <Callout tone="error" role="alert">
+      {scanner.error}
+      <ErrorDetails of={scanner.detailOf} error={scanner.detail} />
+    </Callout>
+  )
+  const viewfinder = scanner.scanning && (
+    <QrScanOverlay
+      onCancel={() => { void cancelQrScan() }}
+      hint={welcome ? 'Scan the QR code your computer shows under Add a device.' : undefined}
+    />
+  )
   if (welcome) {
     return (
       <div data-servers-screen="" data-new-device-screen="" className="flex h-full w-full min-w-0 flex-col bg-(--bg-page)">
@@ -164,12 +176,14 @@ export function ServersScreen({ active, onOpenSessions }: {
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-safe">
           <div className="mx-auto max-w-md space-y-6 py-4">
             <PhoneLargeTitle wrap className="px-0">{welcomeTitle()}</PhoneLargeTitle>
+            {scanError}
             <PhoneAccountContent onScan={scan} large />
             <div className="flex justify-center">
               <Button variant="link" size="sm" onClick={() => setOtherWays(true)}>{LOCAL_NETWORK_INSTEAD}</Button>
             </div>
           </div>
         </div>
+        {viewfinder}
       </div>
     )
   }
@@ -188,12 +202,7 @@ export function ServersScreen({ active, onOpenSessions }: {
         </div>
         <div className="space-y-8 px-4 pb-6">
           {allSet && connected && <Callout tone="success" role="status">{ALL_SET}</Callout>}
-          {scanner.error && (
-            <Callout tone="error" role="alert">
-              {scanner.error}
-              <ErrorDetails of={scanner.detailOf} error={scanner.detail} />
-            </Callout>
-          )}
+          {scanError}
           {addError && !scanner.error && <Callout tone="error" role="alert">{addError === JOINED_WITHOUT_APPROVING ? cantAdd : addError}</Callout>}
           <AppBackendPanel
             active={active}
@@ -237,7 +246,7 @@ export function ServersScreen({ active, onOpenSessions }: {
         onScan={scan && (() => { closeAccount(); scan() })}
       />
       {addComputer && <AddScannedSheet link={addComputer} onClose={() => setAddComputer(null)} />}
-      {scanner.scanning && <QrScanOverlay onCancel={() => { void cancelQrScan() }} />}
+      {viewfinder}
     </div>
   )
 }

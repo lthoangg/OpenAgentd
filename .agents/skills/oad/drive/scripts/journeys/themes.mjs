@@ -74,8 +74,25 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await expect.poll(() => page.evaluate(() => "themeWash" in document.documentElement.dataset)).toBe(true)
   })
 
+  await step("the wash lies once behind a new chat: its composer adds no second layer", async () => {
+    if (phone) {
+      await page.getByRole("button", { name: "Done" }).click()
+      await page.getByRole("button", { name: "New session" }).click()
+    } else {
+      await page.keyboard.press("Escape")
+    }
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    const layers = () => page.evaluate(() => [...document.querySelectorAll("[data-focus-region='composer']")].map((el) => getComputedStyle(el).backgroundImage !== "none"))
+    // A docked composer paints its own page colour, so it carries the wash; the
+    // inline one is see-through over the washed chat and must not.
+    await expect.poll(async () => (await layers()).length).toBeGreaterThan(0)
+    const docked = await page.evaluate(() => [...document.querySelectorAll("[data-focus-region='composer']")].map((el) => el.hasAttribute("data-composer-dock")))
+    expect(await layers()).toEqual(docked)
+  })
+
   // Picked in this page's life, so no reload has started following it yet.
   await step("turning the plugin off puts Paper back for its mode; the other mode keeps its theme", async () => {
+    await openAppearance()
     const dialog = page.getByRole("dialog").first()
     // On a phone the search is on Settings' first page.
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()

@@ -197,7 +197,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // `tauriDownload` saying whether the file was saved (the recovery code's
 // Download reports it) added 20 bytes raw to the index chunk (2.0177 MB,
 // 1.0156 MB); the shared download helper is startup code, so the limits rose.
-export const LIMITS = { eagerBytes: 2_017_720, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_620 }
+// The static theme wash added 39 bytes raw to the index chunk: the docked
+// composer's `data-composer-dock` marker and the phone loading skeleton's
+// opaque header are startup code, so the limits rose by that much.
+export const LIMITS = { eagerBytes: 2_017_759, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_659 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

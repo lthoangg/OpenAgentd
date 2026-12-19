@@ -256,12 +256,16 @@ describe('preview inspector', () => {
           ],
         },
       })
-      frame.document.body.insertAdjacentHTML('beforeend', '<input id="field"><textarea id="writer"></textarea>')
+      frame.document.body.insertAdjacentHTML('beforeend', '<input id="field"><textarea id="writer"></textarea><button id="button"><span id="button-child">Go</span></button><summary id="summary">More</summary><a id="link" href="#x">Link</a><div id="switch" role="switch" tabindex="0"></div>')
       const field = frame.document.getElementById('field') as HTMLElement
       // The page’s own inputs keep every key, Shift held or not.
       expect(press(field, { key: 'j' }).defaultPrevented).toBe(false)
       expect(press(field, { key: 'G', code: 'KeyG', shiftKey: true }).defaultPrevented).toBe(false)
       expect(press(field, { key: ' ' }).defaultPrevented).toBe(false)
+      // Space on a focused control belongs to the control, not the app leader.
+      for (const id of ['button', 'button-child', 'summary', 'link', 'switch']) {
+        expect(press(frame.document.getElementById(id) as HTMLElement, { key: ' ' }).defaultPrevented).toBe(false)
+      }
       expect(press(frame.document.body, { key: 'j' }).defaultPrevented).toBe(true)
       expect(press(frame.document.body, { key: 'G', code: 'KeyG', shiftKey: true }).defaultPrevented).toBe(true)
       expect(press(frame.document.body, { key: ' ' }).defaultPrevented).toBe(true)

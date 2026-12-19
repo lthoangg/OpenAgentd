@@ -6,7 +6,7 @@
 /* Motion and palette tokens, shared with the tray popup. */
 @import "./styles/tokens.css";
 
-/* A theme's gradient wash (lib/custom-theme.ts), on only when the user turns it on: static, so nothing moves. */
+/* A theme's gradient wash (lib/custom-theme.ts), applied automatically when the chosen theme defines one: static, so nothing moves. */
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage-panel],
 html[data-theme-wash] [data-sidebar-panel] {

@@ -1,8 +1,8 @@
 /**
  * Settings → Appearance: the theme for light and the theme for dark, from
- * the user's theme files and plugins, and the theme's gradient wash (off
- * until turned on). The Light / Dark / System setting above picks which
- * set shows; a theme cannot force one. Kept on this device, like the mode.
+ * the user's theme files and plugins (any theme gradient wash applies
+ * automatically with the chosen theme). The Light / Dark / System setting above
+ * picks which set shows; a theme cannot force one. Kept on this device, like the mode.
  * Each picker opens a list with a filter field: type part of a theme's name
  * or source, then arrows and Enter, or a click, choose it.
  */
@@ -12,7 +12,6 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { buttonVariants } from '@/components/ui/button'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
-import { Switch } from '@/components/ui/switch'
 import { readCustomTheme, setCustomTheme, type CustomThemeChoice } from '@/lib/custom-theme'
 import { useThemesQuery } from '@/queries/useThemesQuery'
 import { themeSet, themesFor, type ThemeMode } from '@/components/theme/theme-sets'
@@ -191,7 +190,6 @@ export function ThemePickers() {
     const entry = themes.find((t) => t.id === id)
     update({ ...choice, [mode]: id === PAPER || !entry ? null : themeSet(entry, mode) })
   }
-  const hasWash = Boolean(choice.light?.wash || choice.dark?.wash)
   const picker = (mode: ThemeMode, label: string) => {
     const options: ThemeOption[] = [
       { id: PAPER, name: 'Paper', source: 'built in' },
@@ -208,11 +206,6 @@ export function ThemePickers() {
     <>
       {picker('light', 'Light theme')}
       {picker('dark', 'Dark theme')}
-      {hasWash && (
-        <PanelRow label="Gradient wash" description="A soft, still gradient from the theme behind the app.">
-          <Switch aria-label="Gradient wash" checked={choice.wash} onCheckedChange={(on) => update({ ...choice, wash: on })} />
-        </PanelRow>
-      )}
     </>
   )
 }

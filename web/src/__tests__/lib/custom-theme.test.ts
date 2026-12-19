@@ -1,6 +1,6 @@
 /**
  * A picked theme reaches the page only as the set for the mode in use,
- * only as checked colour tokens, and the wash only when turned on.
+ * only as checked colour tokens, and its wash automatically when defined.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
@@ -14,11 +14,10 @@ const root = document.documentElement
 const harbor: CustomThemeChoice = {
   light: { id: 'plugin.harbor.day', name: 'Harbor day', tokens: { '--bg-page': '#F6F8FB' }, wash: null },
   dark: { id: 'plugin.harbor.night', name: 'Harbor night', tokens: { '--bg-page': '#0D1522', '--color-text': 'rgba(240, 240, 240, 0.9)' }, wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1 } },
-  wash: false,
 }
 
 afterEach(() => {
-  setCustomTheme({ light: null, dark: null, wash: false })
+  setCustomTheme({ light: null, dark: null })
   applyTheme('light')
 })
 
@@ -55,21 +54,24 @@ describe('custom theme', () => {
     expect(root.style.getPropertyValue('--color-accent')).toBe('#123456')
   })
 
-  it('shows the wash only when turned on, as a still gradient', async () => {
+  it('applies the wash automatically when the active theme defines one, and clears it otherwise', async () => {
     setCustomTheme(harbor)
     applyTheme('dark')
     await settle()
-    expect(root.dataset.themeWash).toBeUndefined()
-    setCustomTheme({ ...harbor, wash: true })
     expect(root.dataset.themeWash).toBe('')
     expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))
     expect(washCss(harbor.dark!.wash!)).toBe('linear-gradient(135deg, rgba(66, 133, 244, 0.180), rgba(52, 168, 83, 0.180))')
+
+    applyTheme('light')
+    await settle()
+    expect(root.dataset.themeWash).toBeUndefined()
+    expect(root.style.getPropertyValue('--theme-wash')).toBe('')
   })
 
   it('forgets the choice when both modes go back to Paper', () => {
     setCustomTheme(harbor)
     expect(readCustomTheme().dark?.name).toBe('Harbor night')
-    setCustomTheme({ light: null, dark: null, wash: false })
+    setCustomTheme({ light: null, dark: null })
     expect(localStorage.getItem(CUSTOM_THEME_KEY)).toBeNull()
   })
 })

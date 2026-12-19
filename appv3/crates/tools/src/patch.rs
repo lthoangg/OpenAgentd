@@ -42,6 +42,9 @@ pub struct FilePatch {
     pub chunks: Vec<Chunk>,
     /// The bytes of a [`Kind::Write`].
     pub exact: String,
+    /// Whether a [`Kind::Write`] must replace a file that is there (true) or
+    /// create one where none is (false).
+    pub replace: bool,
 }
 
 fn verr(s: impl Into<String>) -> ToolError {
@@ -129,7 +132,7 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
         let header = FILE_OPS.iter().find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
         if let Some((kind, path)) = header {
             finish!();
-            patches.push(FilePatch { kind, path, move_to: None, contents: vec![], chunks: vec![], exact: String::new() });
+            patches.push(FilePatch { kind, path, move_to: None, contents: vec![], chunks: vec![], exact: String::new(), replace: false });
             continue;
         }
         let Some(cur) = patches.last_mut() else {
@@ -549,11 +552,12 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
     apply_file_patches(paths, &parse_patch(patch_text)?)
 }
 
-/// Write `content` to `path` exactly as given, replacing the file there (and
-/// keeping its mode) or creating it, with `patch`'s all-or-nothing writes.
+/// Write `content` to `path` exactly as given, with `patch`'s all-or-nothing
+/// writes: `replace` replaces the file there (keeping its mode) and fails when
+/// none is; otherwise it creates the file and fails when one is there.
 /// Caller holds the path lock.
-pub fn write_file(paths: &WorkspacePaths, path: &str, content: &str) -> Result<(String, Vec<PathBuf>), ToolError> {
-    apply_file_patches(paths, &[FilePatch { kind: Kind::Write, path: path.into(), move_to: None, contents: vec![], chunks: vec![], exact: content.into() }])
+pub fn write_file(paths: &WorkspacePaths, path: &str, content: &str, replace: bool) -> Result<(String, Vec<PathBuf>), ToolError> {
+    apply_file_patches(paths, &[FilePatch { kind: Kind::Write, path: path.into(), move_to: None, contents: vec![], chunks: vec![], exact: content.into(), replace }])
 }
 
 fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(String, Vec<PathBuf>), ToolError> {
@@ -588,6 +592,13 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
                 continue;
             }
             Kind::Write => {
+                if current.is_some() != fp.replace {
+                    return Err(if fp.replace {
+                        verr(format!("File not found: {}{}", paths.display_path(&resolved), paths.absolute_path_hint(&fp.path)))
+                    } else {
+                        verr(format!("Path already exists: {}", paths.display_path(&resolved)))
+                    });
+                }
                 let mode = current.map_or(DEFAULT_FILE_MODE, |c| c.mode);
                 virt.insert(resolved.clone(), Some(VFile { content: fp.exact.clone().into_bytes(), mode }));
                 metadata.push(json!({"path": fp.path, "hunks": [{"old_start": 1, "new_start": 1}]}));
@@ -774,7 +785,7 @@ impl PatchTool {
             return Err(verr("The patch_text does not describe this write."));
         }
         let (paths, path, content) = (ctx.paths.clone(), path.to_string(), content.to_string());
-        let (out, _changed) = tokio::task::spawn_blocking(move || write_file(&paths, &path, &content)).await.map_err(ToolError::exec)??;
+        let (out, _changed) = tokio::task::spawn_blocking(move || write_file(&paths, &path, &content, exists)).await.map_err(ToolError::exec)??;
         Ok(ToolOutput::Text(out))
     }
 }

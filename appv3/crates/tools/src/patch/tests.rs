@@ -318,3 +318,24 @@ async fn a_write_reads_the_files_state_after_taking_the_path_lock() {
     assert!(err.contains("send the write again"), "{err}");
     assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "theirs");
 }
+
+/// `write_file` itself refuses a write meant to add a file when one is there,
+/// and one meant to replace a file when none is, whatever the caller checked.
+#[test]
+fn write_file_refuses_a_file_state_the_write_did_not_expect() {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    std::fs::write(t.path().join("old.txt"), "keep").unwrap();
+
+    let err = write_file(&d, "old.txt", "gone", false).unwrap_err().to_string();
+    assert!(err.contains("already exists"), "{err}");
+    assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "keep");
+
+    let err = write_file(&d, "new.txt", "x", true).unwrap_err().to_string();
+    assert!(err.contains("not found"), "{err}");
+    assert!(!t.path().join("new.txt").exists());
+
+    write_file(&d, "old.txt", "new", true).unwrap();
+    write_file(&d, "new.txt", "x", false).unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "new");
+}

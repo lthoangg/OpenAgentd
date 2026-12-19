@@ -189,7 +189,7 @@ impl Agent {
         let ran_at: Mutex<Option<Instant>> = Mutex::new(None);
         // What the permission gate did, for the transcript row.
         let permission: Mutex<Option<&'static str>> = Mutex::new(None);
-        let exec = |call: ToolCall, asks: Vec<crate::plugins::PluginAsk>| {
+        let exec = |mut call: ToolCall, asks: Vec<crate::plugins::PluginAsk>| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
@@ -200,7 +200,7 @@ impl Agent {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
                 }
-                let gate = self.permission_gate(ctx, unattended, &call, asks, Some(slot)).await;
+                let gate = self.permission_gate(ctx, unattended, &mut call, asks, Some(slot)).await;
                 *permission.lock().unwrap() = gate.mark;
                 if let Some(refusal) = gate.refusal {
                     return Ok((refusal, (None, None)));

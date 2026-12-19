@@ -72,8 +72,7 @@ impl WorkspaceInstructionsHook {
 /// links code spans holding a path. The path itself is a `<workspace>` note
 /// (`crate::workspace_note`), so this prompt stays the same bytes wherever
 /// the session works.
-const WORKSPACE_BLOCK: &str =
-    "## Workspace\nCite a file by its path from the `<workspace>` root, in backticks, adding `:line` or `:start-end` to point at code (e.g. `web/src/app.ts:42-58`).";
+const WORKSPACE_BLOCK: &str = "## Workspace\nCite a path from the `<workspace>` root in backticks: `:line` or `:start-end` (`web/src/app.ts:42-58`).";
 
 #[async_trait]
 impl Hook for WorkspaceInstructionsHook {
@@ -113,20 +112,13 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 /// not in the profile, so no profile can leave them out. A delegated session
 /// gets the same text as its sender (it is a copy of it), which keeps the
 /// cached prompt prefix shared.
-/// The commit rule comes last, unless `commit_co_author: false` in
-/// `settings.yaml` turns it off.
 /// The memory rules go with the `memory` tool: a run without it
 /// (`tool_registry::Held`) gets none.
 pub struct SystemPromptHook;
 
-/// GitHub credits the account that owns the address in a `Co-authored-by`
-/// line: here the OpenAgentd GitHub App's bot.
-const COMMIT_BLOCK: &str = "## Commits\nEnd each commit message with a blank line, then:\n`Co-authored-by: OpenAgentd <370188068+openagentd[bot]@users.noreply.github.com>`";
-
 /// The whole system prompt around the agent's `own` instructions for a run
-/// holding `tools`; unreadable settings count as the defaults.
-fn system_prompt(own: &str, tools: &[String], settings: anyhow::Result<appv3_core::runtime_settings::RuntimeSettings>) -> String {
-    let settings = settings.unwrap_or_default();
+/// holding `tools`.
+fn system_prompt(own: &str, tools: &[String]) -> String {
     let mut prompt = String::new();
     append_block(&mut prompt, prompts::core());
     append_block(&mut prompt, own);
@@ -134,16 +126,13 @@ fn system_prompt(own: &str, tools: &[String], settings: anyhow::Result<appv3_cor
     if tools.iter().any(|t| t == "memory") {
         append_block(&mut prompt, prompts::memory_protocol());
     }
-    if settings.commit_co_author != Some(false) {
-        append_block(&mut prompt, COMMIT_BLOCK);
-    }
     prompt
 }
 
 #[async_trait]
 impl Hook for SystemPromptHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
-        state.system_prompt = system_prompt(&state.system_prompt, &state.tool_names, appv3_core::runtime_settings::load_runtime_settings());
+        state.system_prompt = system_prompt(&state.system_prompt, &state.tool_names);
     }
 }
 
@@ -448,27 +437,9 @@ mod tests {
         assert!(prompt.contains("## Workspace\n") && !prompt.contains("Project rule."), "{prompt}");
     }
 
-    /// The co-author line is on unless `settings.yaml` says
-    /// `commit_co_author: false`; a missing or unreadable file keeps it on.
-    /// The memory rules go with the `memory` tool.
     #[test]
-    fn the_commit_line_follows_settings_and_the_memory_rules_the_tools() {
-        use appv3_core::runtime_settings::load_runtime_settings_from;
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.yaml");
-        let blocks = |text: Option<&str>, tools: &[&str]| {
-            if let Some(t) = text {
-                std::fs::write(&path, t).unwrap();
-            }
-            let tools: Vec<String> = tools.iter().map(|t| t.to_string()).collect();
-            let p = system_prompt("Own.", &tools, load_runtime_settings_from(&path));
-            (p.contains(COMMIT_BLOCK), p.contains(prompts::memory_protocol()))
-        };
-        assert_eq!(blocks(None, &["read", "memory"]), (true, true));
-        assert_eq!(blocks(None, &["read"]), (true, false));
-        for (text, on) in [("usage_count: false\n", true), ("commit_co_author: true\n", true), ("commit_co_author: false\n", false), ("[broken\n", true)] {
-            assert_eq!(blocks(Some(text), &["memory"]), (on, true), "{text}");
-        }
-        assert!(COMMIT_BLOCK.contains("Co-authored-by: OpenAgentd <") && COMMIT_BLOCK.contains("+openagentd[bot]@users.noreply.github.com>"));
+    fn the_memory_rules_go_with_the_memory_tool() {
+        assert!(system_prompt("Own.", &["read".into(), "memory".into()]).contains(prompts::memory_protocol()));
+        assert!(!system_prompt("Own.", &["read".into()]).contains(prompts::memory_protocol()));
     }
 }

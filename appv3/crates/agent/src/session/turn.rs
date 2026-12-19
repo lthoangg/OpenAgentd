@@ -32,7 +32,7 @@ use futures::FutureExt;
 /// The hidden notes every turn makes sure of, after its `<workspace>` note.
 /// A note that goes with a tool is left out of a session that does not
 /// hold that tool (`tool_registry::Held`).
-async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> anyhow::Result<()> {
+async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> anyhow::Result<bool> {
     crate::global_note::ensure(pool, sid).await?;
     if held.has("memory") {
         crate::memory_note::ensure(pool, sid, ws).await?;
@@ -44,7 +44,7 @@ async fn ensure_notes(pool: &db::DbPool, sid: &str, ws: &str, held: &Held) -> an
         crate::agents_note::ensure(pool, sid, ws).await?;
     }
     crate::date_note::ensure(pool, sid).await?;
-    Ok(())
+    crate::agent::attribution::ensure(pool, sid).await
 }
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -398,8 +398,6 @@ impl AgentSession {
         // The agent as this session's profile copy holds it.
         let profile = crate::session_profile::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         let held = Held::of(&profile);
-        let agent = Arc::new(crate::session_profile::apply(&self.agent(), &profile, &held));
-        let name = agent.name.clone();
         let agent_mode = settings().workspace_mode(if workspace.is_empty() { None } else { Some(Path::new(&workspace)) });
 
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
@@ -409,7 +407,11 @@ impl AgentSession {
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
-        ensure_notes(&self.pool, &sid, &workspace, &held).await.map_err(dberr)?;
+        let commit_co_author = ensure_notes(&self.pool, &sid, &workspace, &held).await.map_err(dberr)?;
+        let mut agent = crate::session_profile::apply(&self.agent(), &profile, &held);
+        agent.commit_co_author = commit_co_author;
+        let agent = Arc::new(agent);
+        let name = agent.name.clone();
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {

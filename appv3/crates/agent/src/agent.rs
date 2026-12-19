@@ -1,5 +1,6 @@
 //! The agent loop. Running one tool call lives in `dispatch`.
 
+pub(crate) mod attribution;
 mod dispatch;
 mod gate;
 mod images;
@@ -158,6 +159,8 @@ pub struct Agent {
     pub max_iterations: usize,
     pub source_path: Option<PathBuf>,
     pub config_stamp: Vec<(PathBuf, Option<i128>)>,
+    /// The same value as the session's stored attribution note.
+    pub(crate) commit_co_author: bool,
 }
 
 impl Agent {
@@ -183,6 +186,7 @@ impl Agent {
             max_iterations: MAX_AGENT_ITERATIONS,
             source_path: None,
             config_stamp: vec![],
+            commit_co_author: true,
         }
     }
 }

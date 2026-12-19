@@ -90,6 +90,12 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
         appv3_agent::workspace_files::note(&dir).unwrap(),
         appv3_agent::date_note::text(appv3_agent::date_note::today())
     );
+    let attribution = "<attribution>\nThe sender's attribution note.\n</attribution>";
+    let mut note = NewMessage::user(attribution);
+    note.kind = Some(appv3_db::kind::NOTE.into());
+    note.pinned = Some(true);
+    note.extra = json!({"hidden_from_user": true, (appv3_db::ATTRIBUTION_NOTE_KEY): true}).as_object().cloned();
+    appv3_db::save_message(&pool, &lead, note).await.unwrap();
     // What the lead did so far: a finished step, an answer whose usage it
     // paid for, then the step that is calling `team` right now.
     appv3_db::save_message(&pool, &lead, NewMessage::user("Read src/lib.rs and fix the bug")).await.unwrap();
@@ -125,7 +131,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     let users = user_texts(&fork_call);
     // The fork reads the lead's own `<workspace>` and instructions notes,
     // and no others: it works in the same checkout.
-    assert_eq!(users[0], format!("{opening}\n\nRead src/lib.rs and fix the bug"), "{users:?}");
+    assert_eq!(users[0], format!("{opening}\n\n{attribution}\n\nRead src/lib.rs and fix the bug"), "{users:?}");
     assert_eq!(users.iter().map(|u| u.matches("<workspace>\n").count()).sum::<usize>(), 1, "{users:?}");
     assert_eq!(users.iter().map(|u| u.matches("<project_instructions").count()).sum::<usize>(), 1, "{users:?}");
     let task = users.last().unwrap();
@@ -141,7 +147,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     assert_eq!(row.title.as_deref(), Some("agent#1"));
     let copied: Vec<Value> =
         appv3_db::llm_window_rows(&pool, &child, true).await.unwrap().iter().filter_map(|r| r.extra_json()).filter(|e| e.get("forked_from").is_some()).collect();
-    assert_eq!(copied.len(), 10, "the lead's five notes and its five rows: {copied:?}");
+    assert_eq!(copied.len(), 11, "the lead's six notes and its five rows: {copied:?}");
     assert!(copied.iter().all(|e| e["forked_from"] == json!(lead) && e.get("usage").is_none()), "{copied:?}");
 
     // The lead reads the report; its request and the fork's open alike.
@@ -164,8 +170,10 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     let copy_call = copy_mock.calls.lock().unwrap()[1].clone();
     let users = user_texts(&copy_call);
     assert_eq!(users.len(), 1, "{users:?}");
-    // Its own `<workspace>` and instructions notes, then the request.
-    let request = users[0].strip_prefix(&format!("{opening}\n\n")).unwrap_or_else(|| panic!("{users:?}"));
+    // Its own workspace and attribution notes, then the request.
+    let notes_and_task = users[0].strip_prefix(&format!("{opening}\n\n<attribution>\n")).unwrap_or_else(|| panic!("{users:?}"));
+    let (_, request) = notes_and_task.split_once("</attribution>\n\n").unwrap_or_else(|| panic!("{users:?}"));
+    assert!(!users[0].contains(attribution), "a copy does not inherit the sender's note");
     assert!(request.starts_with("[You are a copy of the agent") && request.ends_with("\nList the callers of main"), "{users:?}");
     assert_eq!(system(&copy_call), system(&lead_call));
 }

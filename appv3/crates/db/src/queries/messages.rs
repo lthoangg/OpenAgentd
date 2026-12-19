@@ -837,6 +837,11 @@ pub async fn newest_memory_note(pool: &DbPool, session_id: &str) -> Result<Optio
     newest_note_extra(pool, session_id, crate::MEMORY_NOTE_KEY).await
 }
 
+/// Whether commit trailers were enabled in the latest attribution note.
+pub async fn newest_attribution_note(pool: &DbPool, session_id: &str) -> Result<Option<bool>> {
+    Ok(newest_note_extra(pool, session_id, crate::ATTRIBUTION_NOTE_KEY).await?.and_then(|v| v.as_bool()))
+}
+
 /// `extra.current_date` of the session's newest `<current_date>` note
 /// ([`crate::DATE_NOTE_KEY`]), in any kind but `reverted`; `None` when it
 /// has none.

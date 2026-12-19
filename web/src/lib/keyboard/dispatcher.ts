@@ -159,11 +159,15 @@ function dispatchKey(event: KeyboardEvent): void {
   const stack = layerStack()
   const top = stack.at(-1) ?? null
   const blocking = [...stack].reverse().find((layer) => layer.kind !== 'transient') ?? null
-  // A pending Vim prefix sees the key before shortcuts: Esc ends it, a
-  // matching pair runs, and any other key ends the wait and acts as itself.
-  if (gate && !editable && gate.prefixKey(event)) {
-    event.preventDefault()
-    return
+  // A pending Vim prefix sees the next bare key before shortcuts only when
+  // no layer blocks the app; a blocking layer's key or a modifier chord ends
+  // the wait and acts as itself (Esc then closes the layer).
+  if (gate && !editable) {
+    if (blocking) gate.abandonPrefix(event)
+    else if (gate.prefixKey(event)) {
+      event.preventDefault()
+      return
+    }
   }
 
   const matches = bindings

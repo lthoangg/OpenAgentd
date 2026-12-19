@@ -11,7 +11,7 @@ import { act, render, screen } from '@testing-library/react'
 import { getPlatform } from '@/hooks/use-platform'
 import { useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
 import { _resetKeyboardForTests, registerShortcut } from '@/lib/keyboard/dispatcher'
-import { pushLayer } from '@/lib/keyboard/layers'
+import { pushLayer, removeLayer } from '@/lib/keyboard/layers'
 import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
 import { hideVimWriteHint, vimWriteHintElement } from '@/lib/keyboard/vim-hint'
 import {
@@ -45,6 +45,17 @@ let dispose: (() => void) | null = null
 function press(target: EventTarget, key: string, init: KeyboardEventInit = {}) {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
   target.dispatchEvent(event)
+  return event
+}
+
+/** A native browser press (trusted), which Vim's synthetic motion keys are not. */
+function nativePress(target: EventTarget, key: string) {
+  let event!: KeyboardEvent
+  act(() => {
+    event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'isTrusted', { value: true })
+    target.dispatchEvent(event)
+  })
   return event
 }
 
@@ -469,6 +480,35 @@ describe('Vim mode — modifiers, IME and widget handlers', () => {
     expect(vimWriteHintElement()).toBeNull()
   })
 
+  it('ends a pending wait on a modifier chord and lets the chord act as itself', () => {
+    const transcript = renderTranscript()
+    transcript.scrollTop = 300
+    const mod = mock(() => {})
+    registerShortcut({ key: 'G', mod: true }, mod)
+    renderMode()
+    press(transcript, 'g')
+    expect(pendingVimPrefix()).toBe('g')
+    const chord = press(transcript, 'g', MOD)
+    expect(mod).toHaveBeenCalledTimes(1)
+    expect(chord.defaultPrevented).toBe(true)
+    expect(transcript.scrollTop).toBe(300)
+    expect(pendingVimPrefix()).toBeNull()
+  })
+
+  it('ends a pending wait on Cmd, Ctrl or Alt without running go-first', () => {
+    const transcript = renderTranscript()
+    transcript.scrollTop = 300
+    renderMode()
+    for (const chord of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) {
+      press(transcript, 'g')
+      expect(pendingVimPrefix()).toBe('g')
+      const event = press(transcript, 'g', chord)
+      expect([chord, event.defaultPrevented]).toEqual([chord, false])
+      expect(transcript.scrollTop).toBe(300)
+      expect(pendingVimPrefix()).toBeNull()
+    }
+  })
+
   it('ignores keys during IME composition', () => {
     const transcript = document.createElement('div')
     transcript.setAttribute('data-focus-region', 'transcript')
@@ -515,6 +555,25 @@ describe('Vim mode — modifiers, IME and widget handlers', () => {
     expect(transcript.scrollTop).toBe(0)
     expect(pendingVimPrefix()).toBeNull()
     expect(vimWriteHintElement()).toBeNull()
+  })
+
+  it('ends a pending wait on the next key behind a dialog without acting or consuming Escape', () => {
+    const transcript = renderTranscript()
+    transcript.scrollTop = 300
+    let closed = 0
+    renderMode()
+    press(transcript, 'g')
+    const first = pushLayer({ kind: 'dialog', close: () => { closed += 1 } })
+    actPress(transcript, 'g')
+    expect(transcript.scrollTop).toBe(300)
+    expect(pendingVimPrefix()).toBeNull()
+    removeLayer(first)
+    press(transcript, 'g')
+    pushLayer({ kind: 'dialog', close: () => { closed += 1 } })
+    const escape = actPress(transcript, 'Escape')
+    expect(closed).toBe(1)
+    expect(escape.defaultPrevented).toBe(true)
+    expect(pendingVimPrefix()).toBeNull()
   })
 })
 
@@ -638,6 +697,28 @@ describe('Vim mode — motion keys press arrows, Home and End into the area in f
     // With two-key dispatch the second press targets the focused row.
     press(document.activeElement as Element, 'G', { shiftKey: true })
     expect(document.activeElement).toBe(two)
+  })
+
+  it('leaves native arrow, Home and End presses to the browser and the widget', () => {
+    const transcript = renderTranscript()
+    transcript.scrollTop = 300
+    for (const on of [false, true]) {
+      renderMode(on)
+      for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+        const event = nativePress(transcript, key)
+        expect([on, key, event.defaultPrevented, transcript.scrollTop]).toEqual([on, key, false, 300])
+      }
+    }
+  })
+
+  it('skips the Vim step when a widget already handled the synthetic press', () => {
+    const transcript = renderTranscript()
+    transcript.scrollTop = 300
+    transcript.addEventListener('keydown', (event) => { if (event.key === 'ArrowDown') event.preventDefault() })
+    renderMode()
+    const handled = actPress(transcript, 'ArrowDown')
+    expect(handled.defaultPrevented).toBe(true)
+    expect(transcript.scrollTop).toBe(300)
   })
 
   it('scrolls the transcript three lines per step and stops at either end', () => {

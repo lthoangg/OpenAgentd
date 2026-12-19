@@ -200,11 +200,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // the type-to-focus skip and the loader that fetches that chunk: 0.1 kB gzip
 // over, so the gzip limit rose by 0.2 kB.
 // Vim mode's key gate keeps the one key table, its handlers, the write
-// hint, the motion mapping and the prefix machine in that same lazy chunk.
-// Startup keeps the dispatcher's gate hook (a bare key outside a field is
-// always swallowed), the editable guard's viewer switch, the type-to-focus
-// skip and the transcript's arrow/Home/End step: 0.6 kB raw / 0.17 kB gzip
-// over, so eagerBytes and eagerGzipBytes rose by that much.
+// hint, the motion mapping and the prefix machine in a lazy chunk shared
+// with the preview view's forwarded keys. Startup keeps the dispatcher's
+// gate hook (a bare key outside a field is always swallowed), the editable
+// guard's viewer switch, the type-to-focus skip and the transcript's
+// arrow/Home/End step: 0.6 kB raw / 0.17 kB gzip over, so eagerBytes and
+// eagerGzipBytes rose by that much.
 export const LIMITS = { eagerBytes: 2_018_400, eagerGzipBytes: 682_700, largestChunkBytes: 1_015_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */

@@ -3,8 +3,10 @@
  *
  * The page runs on another origin, so only its own script can move it. The
  * tab in front registers here; a tab that is not in front registers nothing.
- * Kept apart from the key table so the preview view does not pull the mode's
- * handlers into its chunk.
+ * Kept apart from the key table, which imports it, so a caller holding only
+ * the preview target does not import the mode's handlers. The preview view
+ * also imports the key table for its forwarded chords, so both load together
+ * when a preview opens; neither is on the startup path.
  */
 
 export interface VimPreviewTarget {

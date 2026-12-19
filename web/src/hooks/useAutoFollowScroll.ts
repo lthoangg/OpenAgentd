@@ -473,21 +473,23 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const target = e.target as HTMLElement | null
       if (target && target !== document.body && !el.contains(target)) return
       if (target && (target.isContentEditable || EDITABLE_TAGS.has(target.tagName))) return
-      // Vim mode's j/k/gg/G arrive as bare arrows, Home and End. Move the
-      // transcript itself by three text lines or to its ends so the press
-      // works without a browser default (and in tests); modified arrows
-      // stay with their own handlers.
-      const bare = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
-      if (bare && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        scrollTranscriptLines(el, (e.key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
-        e.preventDefault()
-      } else if (bare && e.key === 'Home') {
-        el.scrollTop = 0
-        lastScrollTopRef.current = el.scrollTop
-        e.preventDefault()
-      } else if (bare && e.key === 'End') {
-        scrollToBottom()
-        e.preventDefault()
+      // Vim mode's j/k/gg/G arrive as untrusted synthetic arrows, Home and
+      // End. Move the transcript by three text lines or to its ends only for
+      // those presses that no widget already took; native presses keep the
+      // browser's and the focused child's own answer.
+      const vimPress = !e.isTrusted && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
+      if (vimPress) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          scrollTranscriptLines(el, (e.key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
+          e.preventDefault()
+        } else if (e.key === 'Home') {
+          el.scrollTop = 0
+          lastScrollTopRef.current = el.scrollTop
+          e.preventDefault()
+        } else if (e.key === 'End') {
+          scrollToBottom()
+          e.preventDefault()
+        }
       }
       if (up) detachForUserScrollUp()
       else resumeAtEnd()

@@ -144,10 +144,11 @@ export function vimKeyLabel(key: string): string {
 
 /**
  * The dispatcher's bare-key gate, loaded with the mode: a pending prefix
- * sees the key first (Esc ends it and is consumed; a matching second key
- * runs its entry; any other key ends the wait and acts as itself). A bare
- * printable key outside text fields then runs its table entry or shows the
- * quiet write hint.
+ * sees the key first when no layer blocks the app (Esc ends it and is
+ * consumed; a matching second key runs its entry; any other key ends the
+ * wait and acts as itself). A modifier chord ends the wait and is never
+ * taken as the prefix's second key. A bare printable key outside text
+ * fields then runs its table entry or shows the quiet write hint.
  */
 export const vimKeyGate = {
   /** Returns true when the key was consumed as a prefix (Esc, repeat or a full pair). */
@@ -155,6 +156,11 @@ export const vimKeyGate = {
     const pending = pendingVimPrefix()
     if (pending === null) return false
     if (isModifierKey(event.key)) return false
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      endVimPrefix()
+      hideVimWriteHint()
+      return false
+    }
     if (event.repeat && keyMatches(pending, event)) {
       repeatVimPrefix()
       return true

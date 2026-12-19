@@ -172,7 +172,7 @@ export function ServersScreen({ active, onOpenSessions }: {
   if (welcome) {
     return (
       <div data-servers-screen="" data-new-device-screen="" className="flex h-full w-full min-w-0 flex-col bg-(--bg-page)">
-        <header className="mobile-safe-header shrink-0" />
+        <header className="mobile-safe-header shrink-0 bg-(--bg-page)" />
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-safe">
           <div className="mx-auto max-w-md space-y-6 py-4">
             <PhoneLargeTitle wrap className="px-0">{welcomeTitle()}</PhoneLargeTitle>

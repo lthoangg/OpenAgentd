@@ -51,6 +51,7 @@ describe('theme gradient wash', () => {
       'html[data-theme-wash] [data-composer-dock]',
       'html[data-theme-wash] header.mobile-safe-header',
       'html[data-theme-wash] [data-phone-stack-page]',
+      'html[data-theme-wash] [data-phone-shell-skeleton]',
       'html[data-theme-wash] [data-phone-dashboard]',
       'html[data-theme-wash] [data-servers-screen]',
       'html[data-theme-wash] [data-computers-actions]',
@@ -88,6 +89,12 @@ describe('theme gradient wash', () => {
     expect(readSrc('components/composer/Composer.tsx')).toContain('data-composer-dock=')
     expect(readSrc('components/Sidebar.tsx')).toContain('data-sidebar-page=')
     expect(readSrc('components/phone/PhoneStack.tsx')).toContain('data-phone-stack-page=')
+    // Every header the wash matches paints its own colour, so the wash is not laid twice.
+    for (const file of ['components/phone/ServersScreen.tsx', 'components/phone/PhoneShellSkeleton.tsx']) {
+      for (const header of readSrc(file).match(/<header className="mobile-safe-header[^"]*"/g) ?? []) {
+        expect(header).toContain('bg-(--bg-page)')
+      }
+    }
     expect(readSrc('components/phone/ServersScreen.tsx')).toContain('data-servers-screen=')
     expect(readSrc('components/phone/ServersScreen.tsx')).toContain('data-computers-actions=')
     expect(readSrc('components/ui/app-overlay.tsx')).toContain('data-overlay-variant=')

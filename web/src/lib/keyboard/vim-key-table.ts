@@ -38,9 +38,9 @@ export interface VimKeyEntry {
 export const VIM_LEADER_KEY = ' '
 
 /**
- * Controls whose own Space activation wins over the leader: the order of
- * Infinitary, which keeps Space for scrolling and pressing controls, and of
- * Zed, which scopes Vim keys to its editor instead of workspace controls.
+ * Controls that keep their own Space activation instead of the leader: a
+ * focused control keeps the Space key that presses it, as in Zed, where Vim
+ * keys are scoped to the editor rather than workspace controls.
  */
 const SPACE_ACTIVATED = [
   'button',

@@ -37,9 +37,9 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   A held first key keeps waiting. Space on a focused control that Space
   activates (native button, summary, link, checkbox/radio input, or a
   button/switch/tab/menuitem/checkbox/radio/option/link role) belongs to that
-  control, not the leader, as Infinitary keeps Space for scrolling and pressing
-  controls and Zed scopes Vim keys to its editor; a wait pending on Space ends
-  there and the control acts.
+  control, not the leader, because a focused control keeps its own Space
+  activation and Zed scopes Vim keys to the editor rather than workspace
+  controls; a wait pending on Space ends there and the control acts.
 - **File and diff viewers:** scroll-capture viewers stop counting as typing in
   the mode, so the gate and motions handle keys there.
 - **The shortcuts sheet:** while the mode is on, ⌘/ (Ctrl+/) lists a Vim

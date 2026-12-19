@@ -737,9 +737,19 @@ impl Agent {
             // A name the model meant plainly (`bash` for `shell`) becomes that
             // tool's before history, mode checks, hooks or plugins see it.
             for tc in assistant.tool_calls.iter_mut().flatten() {
-                if let Some(to) = appv3_tools::resolve_tool_alias(&run_tools, &tc.function.name, &tc.function.arguments) {
-                    tracing::info!("tool_alias_resolved agent={} from={} to={} id={}", self.name, tc.function.name, to, tc.id);
-                    tc.function.name = to;
+                if let Some(fix) = appv3_tools::repair_tool_call(&run_tools, &tc.function.name, &tc.function.arguments, Some(&opts.paths.workspace_root)) {
+                    tracing::info!(
+                        "tool_alias_resolved agent={} from={} to={} id={} arguments_rewritten={}",
+                        self.name,
+                        tc.function.name,
+                        fix.name,
+                        tc.id,
+                        fix.arguments.is_some()
+                    );
+                    tc.function.name = fix.name;
+                    if let Some(arguments) = fix.arguments {
+                        tc.function.arguments = arguments;
+                    }
                 }
             }
             let tc_list = assistant.tool_calls.clone().unwrap_or_default();

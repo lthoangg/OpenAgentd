@@ -435,6 +435,35 @@ async fn an_aliased_call_runs_the_tool_it_means() {
     assert!(results[0].starts_with("ran shell with"), "{results:?}");
 }
 
+/// A model with no `write` tool calls one anyway: the call runs as a
+/// `patch` that writes the file, over an existing one too.
+#[tokio::test]
+async fn a_write_call_writes_the_file_through_patch() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("old.txt"), "before\n").unwrap();
+    let tools: Vec<appv3_tools::ToolRef> = vec![Arc::new(appv3_tools::patch::PatchTool)];
+    let (new, old) = (r#"{"path": "new.txt", "content": "hello\n"}"#, r#"{"path": "old.txt", "content": "after\n"}"#);
+
+    let out = run_step(tools, &[("c1", "write", new), ("c2", "write", old)], root.path(), None).await;
+
+    assert_eq!(std::fs::read_to_string(root.path().join("new.txt")).unwrap(), "hello\n", "{:?}", tool_results(&out.messages));
+    assert_eq!(std::fs::read_to_string(root.path().join("old.txt")).unwrap(), "after\n", "{:?}", tool_results(&out.messages));
+    let names: Vec<_> =
+        out.messages.iter().filter_map(|m| if let ChatMessage::Assistant(a) = m { a.tool_calls.clone() } else { None }).flatten().map(|tc| tc.function.name).collect();
+    assert_eq!(names, ["patch", "patch"], "history names the tool that ran");
+}
+
+/// `web=query` is the tool's name and a parameter run together.
+#[tokio::test]
+async fn a_name_joined_to_a_parameter_runs_the_tool() {
+    let root = tempfile::tempdir().unwrap();
+
+    let out = run_step(vec![Arc::new(Echo("web"))], &[("c1", "web=query", r#"{"query": "rust"}"#)], root.path(), None).await;
+
+    let results = tool_results(&out.messages);
+    assert!(results[0].starts_with("ran web with"), "{results:?}");
+}
+
 /// The results of a step's calls, in the order the model wrote them.
 fn tool_results(messages: &[ChatMessage]) -> Vec<String> {
     messages.iter().filter_map(|m| if let ChatMessage::Tool { content, .. } = m { content.clone() } else { None }).collect()

@@ -25,7 +25,7 @@ use appv3_providers::ContentBlock;
 use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 pub use paths::WorkspacePaths;
@@ -383,6 +383,63 @@ pub fn resolve_tool_alias(tools: &ToolSet, name: &str, raw_args: &str) -> Option
     fits.then_some(target)
 }
 
+/// A call as it will run, when it is not the call the model made.
+#[derive(Debug, PartialEq)]
+pub struct ToolRewrite {
+    pub name: String,
+    /// The new arguments, when the call's own do not fit the tool.
+    pub arguments: Option<String>,
+}
+
+/// What to run in place of a call to `name`, which `tools` lacks: the tool
+/// [`resolve_tool_alias`] finds, or one of two repairs of a call that has
+/// no such tool.
+///
+/// - `write {path, content}`, with no `write` but a `patch`: a `patch` that
+///   adds the file. An existing file is deleted and added in the same
+///   envelope, which `patch` allows. `workspace` tells whether it exists.
+/// - `web=query`, a tool name and a parameter joined by `=`: the tool before
+///   the `=`, with the arguments as sent.
+///
+/// Like an alias, the rewrite happens before any mode check or hook sees the call.
+pub fn repair_tool_call(tools: &ToolSet, name: &str, raw_args: &str, workspace: Option<&Path>) -> Option<ToolRewrite> {
+    if tools.get(name).is_some() {
+        return None;
+    }
+    if let Some(name) = resolve_tool_alias(tools, name, raw_args) {
+        return Some(ToolRewrite { name, arguments: None });
+    }
+    if name == "write" && tools.get("patch").is_some() {
+        return write_as_patch(raw_args, workspace).map(|arguments| ToolRewrite { name: "patch".into(), arguments: Some(arguments) });
+    }
+    let (tool, _) = name.split_once('=')?;
+    tools.get(tool).map(|_| ToolRewrite { name: tool.into(), arguments: None })
+}
+
+/// The arguments of the `patch` that does what `write {path, content}` asks.
+fn write_as_patch(raw_args: &str, workspace: Option<&Path>) -> Option<String> {
+    let args: Value = serde_json::from_str(raw_args).ok()?;
+    let args = args.as_object().filter(|a| a.len() == 2)?;
+    let (path, content) = (args.get("path")?.as_str()?.trim(), args.get("content")?.as_str()?);
+    if path.is_empty() || path.contains(['\n', '\r']) {
+        return None;
+    }
+    let exists =
+        workspace.is_some_and(|w| WorkspacePaths { workspace_root: w.to_path_buf(), session_id: None, workspace_only: false }.resolve_input(path).is_ok_and(|p| p.exists()));
+    let mut text = String::from("*** Begin Patch\n");
+    if exists {
+        text.push_str(&format!("*** Delete File: {path}\n"));
+    }
+    text.push_str(&format!("*** Add File: {path}\n"));
+    for line in content.lines() {
+        text.push('+');
+        text.push_str(line);
+        text.push('\n');
+    }
+    text.push_str("*** End Patch");
+    Some(serde_json::json!({ "patch_text": text }).to_string())
+}
+
 /// `Tool 'x' not found.`, plus the tool the model most likely meant and the
 /// ones it can call, so the next turn recovers instead of guessing again.
 pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
@@ -601,6 +658,60 @@ mod tests {
         let mut set = ToolSet::new();
         set.add(Arc::new(read::ReadTool));
         assert_eq!(resolve_tool_alias(&set, "bash", r#"{"command": "ls"}"#), None);
+    }
+
+    /// A model that has no `write` tool still calls one with `path` and
+    /// `content`. Its call runs as a `patch` that adds the file.
+    #[tokio::test]
+    async fn a_write_call_runs_as_a_patch_that_adds_the_file() {
+        let set = real_tools();
+        let d = tempfile::tempdir().unwrap();
+        let args = serde_json::json!({"path": "sub/new.txt", "content": "one\n\ntwo\n+three\n"}).to_string();
+
+        let fix = repair_tool_call(&set, "write", &args, Some(d.path())).unwrap();
+
+        assert_eq!(fix.name, "patch");
+        let out = execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
+        assert!(!out.text.starts_with("Error"), "{}", out.text);
+        assert_eq!(std::fs::read_to_string(d.path().join("sub/new.txt")).unwrap(), "one\n\ntwo\n+three\n");
+    }
+
+    /// `write` replaces a file that exists: the envelope deletes it, then adds it.
+    #[tokio::test]
+    async fn a_write_call_over_an_existing_file_replaces_it() {
+        let set = real_tools();
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("a.txt"), "old\nold\n").unwrap();
+        let args = serde_json::json!({"path": "a.txt", "content": "new\n"}).to_string();
+
+        let fix = repair_tool_call(&set, "write", &args, Some(d.path())).unwrap();
+
+        let out = execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
+        assert!(!out.text.starts_with("Error"), "{}", out.text);
+        assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "new\n");
+    }
+
+    #[test]
+    fn a_write_call_is_not_repaired_unless_it_is_exactly_path_and_content() {
+        let d = tempfile::tempdir().unwrap();
+        let set = real_tools();
+        for args in [r#"{"path": "a", "content": "x", "mode": "0644"}"#, r#"{"path": "a"}"#, r#"{"path": "a", "content": 3}"#, r#"{"path": "a\nb", "content": "x"}"#, "not json"] {
+            assert!(repair_tool_call(&set, "write", args, Some(d.path())).is_none(), "{args}");
+        }
+        let ok = r#"{"path": "a", "content": "x"}"#;
+        assert!(repair_tool_call(&named(&["read", "shell"]), "write", ok, Some(d.path())).is_none(), "no patch tool to run it");
+        assert!(repair_tool_call(&named(&["write", "patch"]), "write", ok, Some(d.path())).is_none(), "a real `write` runs as it is");
+    }
+
+    /// `web=query` names the tool, then a parameter: the tool before the `=` runs.
+    #[test]
+    fn a_name_with_an_equals_sign_runs_the_tool_before_it() {
+        let set = named(&["read", "web"]);
+        let fix = repair_tool_call(&set, "web=query", r#"{"query": "rust"}"#, None).unwrap();
+        assert_eq!((fix.name.as_str(), fix.arguments), ("web", None));
+        assert!(repair_tool_call(&set, "teleport=query", "{}", None).is_none());
+        assert!(repair_tool_call(&set, "shell=command", "{}", None).is_none(), "never a tool the agent lacks");
+        assert!(repair_tool_call(&set, "web", "{}", None).is_none());
     }
 
     /// An older session calls the Preview tab's tool by its former name

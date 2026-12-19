@@ -44,6 +44,9 @@ impl OneShotLimits {
             return None;
         }
         state.marks_noted = passed;
+        if elapsed >= limit {
+            return Some(crate::prompts::s("time_over_note").replace("{total}", &minutes(limit)));
+        }
         let pct = (elapsed.as_secs_f64() / limit.as_secs_f64() * 100.0).round() as u64;
         Some(crate::prompts::s("time_left_note").replace("{pct}", &pct.to_string()).replace("{left}", &minutes(limit.saturating_sub(elapsed))).replace("{total}", &minutes(limit)))
     }

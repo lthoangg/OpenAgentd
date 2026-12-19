@@ -805,7 +805,7 @@ async fn a_time_limit_adds_remaining_time_notes_before_model_calls() {
     // 1320 s: past the limit; the last mark, once.
     let third = hidden_notes_sent(&provider, 2);
     assert_eq!(third.len(), 2, "{third:?}");
-    assert!(third[1].contains("110%") && third[1].contains("less than a minute left"), "{}", third[1]);
+    assert!(third[1].contains("over the time limit of 20 minutes") && !third[1].contains("minutes left"), "{}", third[1]);
     assert_eq!(hidden_notes_sent(&provider, 3).len(), 2, "a mark is not sent twice");
 }
 

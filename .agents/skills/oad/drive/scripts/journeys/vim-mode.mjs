@@ -144,7 +144,7 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
   })
 
   await step("the shortcuts sheet lists the mode's keys from the one key table", async () => {
-    await transcript.getByText(/First turn /).click()
+    await transcript.getByText(`Final turn ${run}`).click()
     await page.keyboard.press("ControlOrMeta+/")
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" })
     await expect(sheet.getByRole("heading", { name: "Vim keybindings", exact: true })).toBeVisible()

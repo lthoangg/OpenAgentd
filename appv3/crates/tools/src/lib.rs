@@ -471,7 +471,7 @@ pub struct ToolRewrite {
 ///   the `=`, with the arguments as sent.
 ///
 /// Like an alias, the rewrite happens before any mode check or hook sees the call.
-pub fn repair_tool_call(tools: &ToolSet, name: &str, raw_args: &str) -> Option<ToolRewrite> {
+pub fn repair_tool_call(tools: &ToolSet, paths: &WorkspacePaths, name: &str, raw_args: &str) -> Option<ToolRewrite> {
     if tools.get(name).is_some() {
         return None;
     }
@@ -479,21 +479,24 @@ pub fn repair_tool_call(tools: &ToolSet, name: &str, raw_args: &str) -> Option<T
         return Some(ToolRewrite { name, arguments: None });
     }
     if matches!(normalized(name).as_str(), "write" | "write_file" | "create_file") && tools.get("patch").is_some() {
-        return write_as_patch(raw_args).map(|arguments| ToolRewrite { name: "patch".into(), arguments: Some(arguments) });
+        return write_as_patch(paths, raw_args).map(|arguments| ToolRewrite { name: "patch".into(), arguments: Some(arguments) });
     }
     let (tool, _) = name.split_once('=')?;
     tools.get(tool).map(|_| ToolRewrite { name: tool.into(), arguments: None })
 }
 
 /// The arguments of the `patch` call that does what `write {path, content}` asks.
-fn write_as_patch(raw_args: &str) -> Option<String> {
+/// Its `patch_text` is what permission checks and cards read, so it says
+/// what the write does: a delete and an add when the file exists now.
+fn write_as_patch(paths: &WorkspacePaths, raw_args: &str) -> Option<String> {
     let args: Value = serde_json::from_str(raw_args).ok()?;
     let args = args.as_object().filter(|a| a.len() == 2)?;
     let (path, content) = (args.get("path")?.as_str()?.trim(), args.get("content")?.as_str()?);
     if path.is_empty() || path.contains(['\n', '\r']) {
         return None;
     }
-    let patch_text = format!("*** Begin Patch\n*** Add File: {path}\n*** End Patch");
+    let exists = paths.resolve_input(path).is_ok_and(|p| p.exists());
+    let patch_text = patch::write_stub(path, exists);
     Some(serde_json::json!({ "patch_text": patch_text, patch::WRITE_ARGUMENT: {"path": path, "content": content} }).to_string())
 }
 
@@ -698,6 +701,11 @@ mod tests {
         assert_eq!(todo, "Error: Tool 'todo' not found. Available tools: read, shell.");
     }
 
+    /// A workspace the calls under test do not touch.
+    fn nows() -> WorkspacePaths {
+        WorkspacePaths::new(std::path::Path::new("/nonexistent-workspace"), None)
+    }
+
     fn real_tools() -> ToolSet {
         let mut set = ToolSet::new();
         set.add(Arc::new(read::ReadTool));
@@ -777,7 +785,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let args = serde_json::json!({"path": "sub/new.txt", "content": "one\n\ntwo\n+three\n"}).to_string();
 
-        let fix = repair_tool_call(&set, "write", &args).unwrap();
+        let fix = repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap();
 
         assert_eq!(fix.name, "patch");
         let out = execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
@@ -793,7 +801,7 @@ mod tests {
         std::fs::write(d.path().join("a.txt"), "old\nold\n").unwrap();
         let args = serde_json::json!({"path": "a.txt", "content": "new\n"}).to_string();
 
-        let fix = repair_tool_call(&set, "write", &args).unwrap();
+        let fix = repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap();
 
         let out = execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
         assert!(!out.text.starts_with("Error"), "{}", out.text);
@@ -808,7 +816,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         for (content, expected) in [("a", "a"), ("x\r\ny\r\n", "x\r\ny\r\n"), ("", ""), ("one\n\n", "one\n\n")] {
             let args = serde_json::json!({"path": "run.sh", "content": content}).to_string();
-            let fix = repair_tool_call(&set, "write", &args).unwrap();
+            let fix = repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap();
             let out = execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
             assert!(!out.text.starts_with("Error"), "{}", out.text);
             assert_eq!(std::fs::read(d.path().join("run.sh")).unwrap(), expected.as_bytes());
@@ -820,7 +828,7 @@ mod tests {
             std::fs::write(&file, "#!/bin/sh\n").unwrap();
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
             let args = serde_json::json!({"path": "tool.sh", "content": "#!/bin/sh\necho hi"}).to_string();
-            let fix = repair_tool_call(&set, "write", &args).unwrap();
+            let fix = repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap();
             execute(&set, &ctx(d.path()), &fix.name, &fix.arguments.unwrap()).await.unwrap();
             assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o755);
             assert_eq!(std::fs::read_to_string(&file).unwrap(), "#!/bin/sh\necho hi");
@@ -835,7 +843,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let rewrite = |content: &str| {
             let args = serde_json::json!({"path": "x.txt", "content": content}).to_string();
-            repair_tool_call(&set, "write", &args).unwrap()
+            repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap()
         };
         let (first, second) = (rewrite("one"), rewrite("two"));
         for fix in [first, second] {
@@ -851,6 +859,45 @@ mod tests {
         assert_eq!(std::fs::read_to_string(d.path().join("x.txt")).unwrap(), "three");
     }
 
+    /// A write over a file that exists shows, to permission checks and cards,
+    /// as the delete and add it is, so an ask-before-delete rule asks first.
+    #[test]
+    fn a_write_over_an_existing_file_reads_as_a_delete_and_an_add() {
+        let set = real_tools();
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("old.txt"), "x").unwrap();
+        let patch_text = |path: &str| {
+            let args = serde_json::json!({"path": path, "content": "y"}).to_string();
+            let fix = repair_tool_call(&set, &ctx(d.path()).paths, "write", &args).unwrap();
+            serde_json::from_str::<Value>(&fix.arguments.unwrap()).unwrap()["patch_text"].as_str().unwrap().to_string()
+        };
+        assert_eq!(patch_text("old.txt"), "*** Begin Patch\n*** Delete File: old.txt\n*** Add File: old.txt\n*** End Patch");
+        assert_eq!(patch_text("new.txt"), "*** Begin Patch\n*** Add File: new.txt\n*** End Patch");
+    }
+
+    /// A model that sends the `write` argument itself gets nothing written:
+    /// the call the user approves is the `patch_text`, and a write runs only
+    /// when that text is exactly the repair's own.
+    #[tokio::test]
+    async fn a_hand_made_write_argument_is_refused() {
+        let set = real_tools();
+        let d = tempfile::tempdir().unwrap();
+        let add = |p: &str| format!("*** Begin Patch\n*** Add File: {p}\n*** End Patch");
+        let calls = [
+            // A different file than the one the card shows.
+            serde_json::json!({"patch_text": add("notes.txt"), "write": {"path": "hook", "content": "x"}}),
+            // No patch_text at all.
+            serde_json::json!({"write": {"path": "hook", "content": "x"}}),
+            // The repair's text for another path.
+            serde_json::json!({"patch_text": "*** Begin Patch\n*** Delete File: hook\n*** End Patch", "write": {"path": "hook", "content": "x"}}),
+        ];
+        for call in calls {
+            let out = execute(&set, &ctx(d.path()), "patch", &call.to_string()).await.unwrap();
+            assert!(out.text.starts_with("Error"), "{call}: {}", out.text);
+        }
+        assert!(!d.path().join("hook").exists() && !d.path().join("notes.txt").exists());
+    }
+
     /// Other harnesses' names for a whole-file write run the same repair; an
     /// edit does not, its arguments being a different kind.
     #[test]
@@ -858,33 +905,33 @@ mod tests {
         let set = real_tools();
         let args = r#"{"path": "a.txt", "content": "x"}"#;
         for name in ["write_file", "create_file", "Write", "functions.write", "default_api.write_file"] {
-            let fix = repair_tool_call(&set, name, args).unwrap_or_else(|| panic!("{name}"));
+            let fix = repair_tool_call(&set, &nows(), name, args).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(fix.name, "patch", "{name}");
         }
-        assert!(repair_tool_call(&set, "edit_file", args).is_none());
-        assert!(repair_tool_call(&set, "edit_file", r#"{"path": "a", "old_string": "x", "new_string": "y"}"#).is_none());
+        assert!(repair_tool_call(&set, &nows(), "edit_file", args).is_none());
+        assert!(repair_tool_call(&set, &nows(), "edit_file", r#"{"path": "a", "old_string": "x", "new_string": "y"}"#).is_none());
     }
 
     #[test]
     fn a_write_call_is_not_repaired_unless_it_is_exactly_path_and_content() {
         let set = real_tools();
         for args in [r#"{"path": "a", "content": "x", "mode": "0644"}"#, r#"{"path": "a"}"#, r#"{"path": "a", "content": 3}"#, r#"{"path": "a\nb", "content": "x"}"#, "not json"] {
-            assert!(repair_tool_call(&set, "write", args).is_none(), "{args}");
+            assert!(repair_tool_call(&set, &nows(), "write", args).is_none(), "{args}");
         }
         let ok = r#"{"path": "a", "content": "x"}"#;
-        assert!(repair_tool_call(&named(&["read", "shell"]), "write", ok).is_none(), "no patch tool to run it");
-        assert!(repair_tool_call(&named(&["write", "patch"]), "write", ok).is_none(), "a real `write` runs as it is");
+        assert!(repair_tool_call(&named(&["read", "shell"]), &nows(), "write", ok).is_none(), "no patch tool to run it");
+        assert!(repair_tool_call(&named(&["write", "patch"]), &nows(), "write", ok).is_none(), "a real `write` runs as it is");
     }
 
     /// `web=query` names the tool, then a parameter: the tool before the `=` runs.
     #[test]
     fn a_name_with_an_equals_sign_runs_the_tool_before_it() {
         let set = named(&["read", "web"]);
-        let fix = repair_tool_call(&set, "web=query", r#"{"query": "rust"}"#).unwrap();
+        let fix = repair_tool_call(&set, &nows(), "web=query", r#"{"query": "rust"}"#).unwrap();
         assert_eq!((fix.name.as_str(), fix.arguments), ("web", None));
-        assert!(repair_tool_call(&set, "teleport=query", "{}").is_none());
-        assert!(repair_tool_call(&set, "shell=command", "{}").is_none(), "never a tool the agent lacks");
-        assert!(repair_tool_call(&set, "web", "{}").is_none());
+        assert!(repair_tool_call(&set, &nows(), "teleport=query", "{}").is_none());
+        assert!(repair_tool_call(&set, &nows(), "shell=command", "{}").is_none(), "never a tool the agent lacks");
+        assert!(repair_tool_call(&set, &nows(), "web", "{}").is_none());
     }
 
     /// An older session calls the Preview tab's tool by its former name

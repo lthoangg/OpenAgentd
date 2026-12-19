@@ -288,7 +288,7 @@ impl Agent {
                 let raw = args.to_string();
                 // A plain alias (`Read` for `read`) runs that tool, as a direct
                 // call does, before hooks or plugins see the name.
-                let (name, raw) = match appv3_tools::repair_tool_call(&env.tools, &name, &raw) {
+                let (name, raw) = match appv3_tools::repair_tool_call(&env.tools, &env.base.paths, &name, &raw) {
                     Some(fix) => {
                         tracing::info!(
                             "tool_alias_resolved agent={} from={} to={} id={} nested=true arguments_rewritten={}",

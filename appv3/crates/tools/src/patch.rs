@@ -736,17 +736,29 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
 }
 
 /// The argument of a `patch` call that stands for a whole-file write, set
-/// only by `repair_tool_call`: `{path, content}`. The model's `patch_text`
-/// beside it names the file for permission checks and labels, and is not run.
+/// only by `repair_tool_call`: `{path, content}`. The `patch_text` beside it
+/// is what permission checks, cards and labels read, and is not run; the
+/// write runs only when that text is [`write_stub`] for the same path, so a
+/// model cannot show one file and write another.
 pub const WRITE_ARGUMENT: &str = "write";
+
+/// The `patch_text` of a repaired whole-file write: an add, preceded by a
+/// delete when the file already exists (an overwrite asks like a delete).
+pub fn write_stub(path: &str, exists: bool) -> String {
+    let delete = if exists { format!("*** Delete File: {path}\n") } else { String::new() };
+    format!("*** Begin Patch\n{delete}*** Add File: {path}\n*** End Patch")
+}
 
 pub struct PatchTool;
 
 impl PatchTool {
-    async fn write(&self, ctx: &ToolContext, w: &Value) -> ToolResult {
+    async fn write(&self, ctx: &ToolContext, w: &Value, patch_text: Option<&str>) -> ToolResult {
         let (Some(path), Some(content)) = (w.get("path").and_then(Value::as_str), w.get("content").and_then(Value::as_str)) else {
             return Err(verr("A whole-file write needs a path and content."));
         };
+        if !patch_text.is_some_and(|t| t == write_stub(path, false) || t == write_stub(path, true)) {
+            return Err(verr("The patch_text does not describe this write."));
+        }
         let resolved = ctx.paths.resolve_input(path)?;
         let _guard = appv3_core::acquire_all_locks(&[resolved]).await;
         let (paths, path, content) = (ctx.paths.clone(), path.to_string(), content.to_string());
@@ -766,7 +778,7 @@ impl Tool for PatchTool {
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         // A `write {path, content}` call repaired to run here (`repair_tool_call`).
         if let Some(w) = args.get(WRITE_ARGUMENT) {
-            return self.write(ctx, w).await;
+            return self.write(ctx, w, args.get("patch_text").and_then(Value::as_str)).await;
         }
         let mut a = Args::new("patch", &args);
         let text = match a.raw(&["patch_text", "patch", "text", "content", "diff"]) {

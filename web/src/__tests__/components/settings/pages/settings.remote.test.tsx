@@ -80,12 +80,12 @@ function serveStatus(status: CloudStatus) {
 const FORBIDDEN = { detail: 'Only this computer can change its account.' }
 
 describe('RemoteSettingsPage', () => {
-  it('heads the signed-out section Remote control, once, on the Account devices page', async () => {
+  it('offers the signed-out computer one card: what it is for and Sign in', async () => {
     serveStatus({ state: 'guest', notice: null })
     renderPage()
 
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
-    expect(screen.getAllByRole('heading', { level: 2, name: 'Remote control' })).toHaveLength(1)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Use this computer from anywhere' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Sign in' })).toHaveLength(1)
   })
 
   it('never heads a section "Account": the page is Remote control', async () => {
@@ -110,30 +110,29 @@ describe('RemoteSettingsPage', () => {
     expect(screen.getAllByRole('heading', { name: 'Remote control' })).toHaveLength(1)
   })
 
-  it('offers one Sign in and one sentence, with the other ways folded under one link', async () => {
+  it('offers one Sign in and one sentence, with the roles, recovery code and link under More options', async () => {
     serveStatus({ state: 'guest', notice: null })
     renderPage()
 
-    expect(await screen.findByText('Sign in to reach this computer from your other devices, anywhere.')).toBeTruthy()
-    expect(screen.getByText('Optional. Everything works without an account.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
-    // The roles are one folded line (both on), no jargon.
-    expect(screen.getByText(/Use as: server and client/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Change' }).getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('button', { name: 'Options' })).toBeNull()
+    expect(await screen.findByText(/Sign in to open your sessions on this computer from your phone or another computer/)).toBeTruthy()
+    expect(screen.getByText('Opens your browser')).toBeTruthy()
+    // Nothing else on the path: no roles line, no scan code, no links.
+    expect(screen.queryByText(/Use as/)).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
     expect(document.body.textContent).not.toMatch(/relay|fingerprint|user code/i)
-    const other = screen.getByRole('button', { name: 'Other ways to sign in' })
-    expect(other.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(other)
-    expect(other.getAttribute('aria-expanded')).toBe('true')
+    const more = screen.getByRole('button', { name: 'More options' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(more)
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Use as')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Join with a link' }))
     expect(screen.getByLabelText('Invitation link').getAttribute('type')).toBe('password')
-    expect(screen.getByRole('button', { name: 'Lost your phone? Use your recovery code' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Use a recovery code' })).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('starts sign-in with both roles and shows the code from the response', async () => {
+  it('starts sign-in with both roles, then waits for the browser on step 1 of 3', async () => {
     let sent: unknown = null
     serveStatus({ state: 'guest', notice: null })
     server.use(
@@ -142,7 +141,7 @@ describe('RemoteSettingsPage', () => {
         return HttpResponse.json({
         state: 'signing_in',
         user_code: 'ABCD-EFGH',
-        url: 'https://account.openagentd.dev/device',
+        url: 'https://account.openagentd.dev/device?code=ABCD-EFGH',
         fingerprint: 'k7f2 91ab',
         expires_in: 600,
         })
@@ -152,14 +151,16 @@ describe('RemoteSettingsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByText('ABCD-EFGH')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
     expect(sent).toEqual({ server: true, client: true })
-    expect(screen.getByText('account.openagentd.dev/device')).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Setup steps' }).textContent).toBe('1 Sign in2 Add device3 Done')
+    expect(screen.getByText('1 Sign in').getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText('ABCD-EFGH')).toBeTruthy()
     expect(screen.getByText('k7f2 91ab')).toBeTruthy()
-    expect(screen.queryByText(/waitlist/i)).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    // A browser tab opens the page from a link, so no pop-up is blocked.
     const link = screen.getByRole('link', { name: 'Open page' })
-    expect(link.getAttribute('href')).toBe('https://account.openagentd.dev/device')
+    expect(link.getAttribute('href')).toBe('https://account.openagentd.dev/device?code=ABCD-EFGH')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
@@ -224,8 +225,8 @@ describe('RemoteSettingsPage', () => {
     }))
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign in' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Lost your phone? Use your recovery code' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'More options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }))
     const field = screen.getByLabelText('Recovery code')
     expect(field.getAttribute('type')).toBe('text')
     fireEvent.change(field, { target: { value: 'ABCD-EFGH' } })
@@ -234,12 +235,10 @@ describe('RemoteSettingsPage', () => {
     fireEvent.change(field, { target: { value: ` ${RECOVERY_CODE.toLowerCase()} ` } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(await screen.findByText('Recovering your account')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Recovering your account' })).toBeTruthy()
     expect(sent).toEqual({ code: RECOVERY_CODE.toLowerCase(), server: true, client: true })
-    expect(screen.getByText('Sign in in the browser to finish.')).toBeTruthy()
     expect(screen.getByText('ABCD-EFGH')).toBeTruthy()
-    // No scan code while recovering: the phone is what was lost.
-    expect(screen.queryByRole('img', { name: 'Sign-in QR code' })).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 
   it('says the account is back after a recovery, and that the code stays the same', async () => {
@@ -281,7 +280,7 @@ describe('RemoteSettingsPage', () => {
     server.use(http.post(CANCEL_URL, () => HttpResponse.json({ state: 'guest', notice: null })))
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Lost your phone? Use your recovery code' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'No device to approve with? Use your recovery code' }))
     expect(await screen.findByLabelText('Recovery code')).toBeTruthy()
   })
 
@@ -296,29 +295,7 @@ describe('RemoteSettingsPage', () => {
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 
-  it('starts the signed-out page fresh after a sign-in is cancelled', async () => {
-    serveStatus({ state: 'guest', notice: null })
-    server.use(
-      http.post(LOGIN_URL, () => HttpResponse.json({
-        state: 'signing_in', user_code: 'ABCD-EFGH', url: 'https://account.openagentd.dev/device', fingerprint: 'k7f2 91ab', expires_in: 600,
-      })),
-      http.post(CANCEL_URL, () => HttpResponse.json({ state: 'guest', notice: null })),
-    )
-    renderPage()
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign in' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Join with a link' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-
-    const other = await screen.findByRole('button', { name: 'Other ways to sign in' })
-    expect(other.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(other)
-    expect(screen.queryByLabelText('Invitation link')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Join with a link' })).toBeTruthy()
-  })
-
-  it('joins with a pasted invitation link and shows what to compare on the phone', async () => {
+  it('joins with a pasted invitation link and shows what to check on the inviting device', async () => {
     let sent: unknown = null
     serveStatus({ state: 'guest', notice: null })
     server.use(http.post(JOIN_URL, async ({ request }) => {
@@ -327,7 +304,7 @@ describe('RemoteSettingsPage', () => {
     }))
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign in' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'More options' }))
     fireEvent.click(screen.getByRole('button', { name: 'Join with a link' }))
     const field = await screen.findByLabelText('Invitation link')
     fireEvent.change(field, { target: { value: 'https://example.invalid/x' } })
@@ -337,7 +314,7 @@ describe('RemoteSettingsPage', () => {
     fireEvent.change(field, { target: { value: `  ${INVITE}  ` } })
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
     expect(await screen.findByText('Linux · 9C02 E1B7')).toBeTruthy()
-    expect(screen.getByText(/Then choose Add\./)).toBeTruthy()
+    expect(screen.getByText(/Then choose Add there\./)).toBeTruthy()
     expect(sent).toEqual({ link: INVITE, server: true, client: true })
   })
 
@@ -348,7 +325,7 @@ describe('RemoteSettingsPage', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
 
-  it('signs in with both roles on, and with one turned off under Use as → Change', async () => {
+  it('signs in with both roles on, and with one turned off under More options', async () => {
     const sent: unknown[] = []
     serveStatus({ state: 'guest', notice: null })
     server.use(http.post(LOGIN_URL, async ({ request }) => {
@@ -357,57 +334,32 @@ describe('RemoteSettingsPage', () => {
     }))
     renderPage()
 
-    expect(await screen.findByText(/Use as: server and client/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(sent).toEqual([{ server: true, client: true }]))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }))
     fireEvent.click(screen.getByRole('checkbox', { name: /can open my other computers/ }))
-    expect(screen.getByText(/Use as: server only/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(sent).toEqual([{ server: true, client: true }, { server: true, client: false }]))
   })
 
-  it('leads with the browser way, with no fold to open, and the scan code beside it', async () => {
+  it('shows no scan code while signing in: the browser is the one way', async () => {
     serveStatus({
       state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device?code=BCDF-GHJK', fingerprint: '3F9A 21C4', expires_in: 600, add_link: ADD_LINK,
     })
-    const { container } = renderPage()
-
-    // A first device needs nothing else: the sign-in code, the Device ID and Open page, unfolded.
-    expect(await screen.findByText('Sign in in your browser')).toBeTruthy()
-    expect(screen.getByText('BCDF-GHJK')).toBeTruthy()
-    expect(screen.getByText('3F9A 21C4')).toBeTruthy()
-    expect(screen.getByText(/enter the sign-in code/)).toBeTruthy()
-    expect(screen.getByText(/same Device ID/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open page' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: "Can't use your phone? Sign in in the browser" })).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1)
-    // The scan code comes second, for an account that already has a phone.
-    expect(await screen.findByRole('img', { name: 'Sign-in QR code' })).toBeTruthy()
-    expect(screen.getByText('Already use OpenAgentd on a phone?')).toBeTruthy()
-    expect(screen.queryByText('Scan with your phone')).toBeNull()
-    const browser = container.querySelector('[data-browser-way]')!
-    const scan = container.querySelector('[data-scan-way]')!
-    expect(browser.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('shows no scan code to a server that did not make one', async () => {
-    serveStatus({ state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device', fingerprint: 'f', expires_in: 600 })
     renderPage()
 
-    expect(await screen.findByText('BCDF-GHJK')).toBeTruthy()
-    expect(screen.queryByText('Already use OpenAgentd on a phone?')).toBeNull()
-    expect(screen.queryByRole('button', { name: "Can't use your phone? Sign in in the browser" })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open page' })).toBeTruthy()
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1)
   })
 
   it('asks to tap Add on the phone once it scanned', async () => {
     serveStatus({ state: 'scanned', fingerprint: '3F9A 21C4' })
     renderPage()
 
-    expect(await screen.findByText(/Your phone scanned this computer/)).toBeTruthy()
-    expect(screen.getByText(/Tap Add on your phone/)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Tap Add on your phone' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
 
@@ -444,15 +396,14 @@ describe('RemoteSettingsPage', () => {
     expect(screen.queryByRole('link', { name: 'Open page' })).toBeNull()
   })
 
-  it('shows the join request and the code to compare', async () => {
+  it('asks to approve on a device in the account, with the matching code large', async () => {
     serveStatus({ state: 'joining', fingerprint: 'k7f2 91ab', code: '418207' })
     renderPage()
 
-    // Any device that can add devices approves it: a phone or a computer.
-    expect(await screen.findByText('On a device in your account that can add devices, open Remote control and choose Review. Add this computer there.')).toBeTruthy()
-    expect(screen.queryByText(/On a phone that can add devices/)).toBeNull()
-    expect(screen.getByText(/Matching code/)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Approve on a device in your account' })).toBeTruthy()
+    expect(screen.getByText(/Open OpenAgentd on a computer or phone that can add devices\. It asks to add this computer\. Add it there if it shows this code:/)).toBeTruthy()
     expect(screen.getByText('418 207')).toBeTruthy()
+    expect(screen.getByText('2 Approve').getAttribute('aria-current')).toBe('step')
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
 
@@ -460,8 +411,8 @@ describe('RemoteSettingsPage', () => {
     serveStatus({ state: 'joining', fingerprint: 'k7f2 91ab', code: null })
     renderPage()
 
-    expect(await screen.findByText(/open Remote control and choose Review. Add this computer there/)).toBeTruthy()
-    expect(screen.queryByText(/Matching code/)).toBeNull()
+    expect(await screen.findByText(/It asks to add this computer\. Add it there\./)).toBeTruthy()
+    expect(document.querySelector('[data-matching-code]')).toBeNull()
   })
 
   it.each([
@@ -701,8 +652,9 @@ describe('RemoteSettingsPage', () => {
     expect(await screen.findByText(/Change this computer's Remote control in Settings → Account devices on that computer/)).toBeTruthy()
     expect(screen.getByText('agentd remote login')).toBeTruthy()
     // The status stays; only the actions go.
-    expect(screen.getByText('Sign in to reach this computer from your other devices, anywhere.')).toBeTruthy()
+    expect(screen.getByText(/Sign in to open your sessions on this computer/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More options' })).toBeNull()
     expect(screen.queryByLabelText('Invitation link')).toBeNull()
     expect(screen.queryByText(FORBIDDEN.detail)).toBeNull()
   })
@@ -789,14 +741,20 @@ describe('a computer that creates the account or approves devices', () => {
     }))
     renderPage()
 
-    expect(await screen.findByText('Save your recovery code.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy()
+    expect(screen.getByText('2 Recovery code').getAttribute('aria-current')).toBe('step')
     expect(screen.getByText('AAAA BBBB CCCC')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
     fireEvent.change(screen.getByLabelText('Type group 1'), { target: { value: 'AAAA' } })
     fireEvent.change(screen.getByLabelText('Type group 3'), { target: { value: 'CCCC' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    expect(await screen.findByText('Only this computer can add devices.')).toBeTruthy()
+    // Done, said once, with the next job: adding a phone.
+    expect(await screen.findByText('This computer is in your account.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Add your phone' })).toBeTruthy()
     expect(sent).toEqual({ first: 'AAAA', second: 'CCCC' })
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    await waitFor(() => expect(screen.queryByText('This computer is in your account.')).toBeNull())
+    expect(await screen.findByText('Only this computer can add devices.')).toBeTruthy()
   })
 
   it('shows another device that the account is being set up, without the code', async () => {

@@ -3,12 +3,24 @@
  * code alone does not open the account. A copy is cleared, best effort,
  * two minutes later while the app is visible.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { RecoveryStep } from '@/components/account/RecoveryStep'
+import { recordingInvoke, type TauriCall } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cancelClipboardClear, CLIPBOARD_CLEAR_MS } from '@/lib/clipboard-clear'
 import { useFakeTimers } from '../../fake-timers'
+
+const realPlatform = await import('@/hooks/use-platform')
+const getRealPlatform = realPlatform.getPlatform
+let platform: Pick<ReturnType<typeof getRealPlatform>, 'isTauri' | 'os'> | undefined
+let calls: TauriCall[] = []
+mock.module('@/hooks/use-platform', () => ({
+  ...realPlatform,
+  getPlatform: () => ({ ...getRealPlatform(), ...platform }),
+  usePlatform: () => ({ ...getRealPlatform(), ...platform }),
+}))
+mock.module('@tauri-apps/api/core', recordingInvoke(() => ({ save_workspace_file: () => false }), () => calls))
+const { RecoveryStep } = await import('@/components/account/RecoveryStep')
 
 const CODE = 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG'
 let writes: string[] = []
@@ -18,6 +30,8 @@ const realClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
 const realVisibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState')
 
 beforeEach(() => {
+  platform = undefined
+  calls = []
   writes = []
   failWrites = false
   visibility = 'visible'
@@ -148,6 +162,70 @@ describe('RecoveryStep', () => {
       expect(writes).toEqual([CODE, ''])
     } finally {
       timers.restore()
+    }
+  })
+
+  it.each(['ios', 'android'] as const)('keeps Copy code but not Download in the native %s app', async (os) => {
+    platform = { isTauri: true, os }
+    step()
+
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }))
+    await screen.findByText('Copied. The clipboard is cleared in 2 minutes.')
+    expect(writes).toEqual([CODE])
+  })
+
+  it('does not say the recovery code was downloaded when the desktop Save dialog is cancelled', async () => {
+    platform = { isTauri: true, os: 'macos' }
+    const fetch = globalThis.fetch
+    // Happy DOM cannot fetch browser-local Blob URLs.
+    globalThis.fetch = async (input) => {
+      expect(String(input)).toMatch(/^blob:/)
+      return new Response(CODE)
+    }
+    try {
+      step()
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+
+      await waitFor(() => expect(calls.map((call) => call.command)).toEqual(['save_workspace_file']))
+      expect(await screen.findByText('No file saved. Copy the code or write it down.')).toBeTruthy()
+      expect(screen.queryByText(/Downloaded/)).toBeNull()
+    } finally {
+      globalThis.fetch = fetch
+    }
+  })
+
+  it('downloads the code on a phone browser and says where to keep it', async () => {
+    platform = { isTauri: false, os: 'ios' }
+    const files: { name: string; text: string }[] = []
+    const blobs = new Map<string, Blob>()
+    const realCreate = URL.createObjectURL
+    const realRevoke = URL.revokeObjectURL
+    const realClick = HTMLAnchorElement.prototype.click
+    URL.createObjectURL = (blob: Blob) => {
+      const url = `blob:test/${blobs.size}`
+      blobs.set(url, blob)
+      return url
+    }
+    URL.revokeObjectURL = () => {}
+    const reads: Promise<void>[] = []
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      const blob = blobs.get(this.getAttribute('href') ?? '')
+      if (blob) reads.push(blob.text().then((text) => { files.push({ name: this.download, text }) }))
+    }
+    try {
+      step()
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+      expect(await screen.findByText('Downloaded. Keep the file somewhere safe, such as a password manager.')).toBeTruthy()
+      await Promise.all(reads)
+      expect(files).toHaveLength(1)
+      expect(files[0].name).toBe('openagentd-recovery-code.txt')
+      expect(files[0].text).toContain(CODE)
+      expect(files[0].text).toContain('only way back in')
+    } finally {
+      URL.createObjectURL = realCreate
+      URL.revokeObjectURL = realRevoke
+      HTMLAnchorElement.prototype.click = realClick
     }
   })
 })

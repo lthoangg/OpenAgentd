@@ -116,30 +116,58 @@ describe('computers on the Computers screen', () => {
 })
 
 describe('Account page', () => {
-  it('has no second heading above the QR code (the sheet is titled Remote control)', async () => {
+  it('offers a signed-out phone Sign in, and asks the shell for nothing until it is tapped', async () => {
     shell({ state: 'guest', notice: null, supported: true }, { cloud_sign_in: () => status })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByText(/tap/)).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Remote control' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Use your computers on this phone' })).toBeTruthy()
+    expect(screen.getByText(/Sign in with the account your computer uses/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    // No code of its own for another phone to scan.
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(ran('cloud_sign_in')).toHaveLength(0)
   })
 
-  it('explains the notice that made the phone a guest again, above the new code', async () => {
+  it('explains the notice that made the phone a guest again, above Sign in', async () => {
     shell({ state: 'guest', notice: 'revoked', supported: true }, { cloud_sign_in: () => status })
     render(<PhoneAccountContent />)
 
     expect(await screen.findByText('It was signed out and keeps working on its own. Your local sessions and settings are unchanged.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('says why no code can be shown, with the wait the cloud asked for, and asks for none by itself', async () => {
+  it('says how long to wait when the cloud asked for a wait', async () => {
     shell({ state: 'guest', notice: 'rate_limited', supported: true, retry_after: 45 })
     render(<PhoneAccountContent />)
 
     expect(await screen.findByText('OpenAgentd is getting too many requests from this network. Try again in 45 seconds.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     expect(ran('cloud_sign_in')).toHaveLength(0)
+  })
+
+  it('signs in in the browser, which opens by itself, and waits there on step 1', async () => {
+    shell({ state: 'guest', notice: null, supported: true }, {
+      cloud_sign_in: () => {
+        status = { state: 'signing_in', user_code: 'ABCD-EFGH', url: 'https://account.openagentd.dev/device?code=ABCD-EFGH', fingerprint: 'AA11 BB22', expires_in: 600 }
+        return status
+      },
+    })
+    const opened: string[] = []
+    const realOpen = window.open
+    window.open = ((url: string) => { opened.push(url); return null }) as typeof window.open
+    try {
+      render(<PhoneAccountContent />)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+      expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+      // The page opens once, with the sign-in code in it: nothing to type.
+      await waitFor(() => expect(opened).toEqual(['https://account.openagentd.dev/device?code=ABCD-EFGH']))
+    } finally {
+      window.open = realOpen
+    }
+    expect(screen.getByText('1 Sign in').getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText('AA11 BB22')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open page again' })).toBeTruthy()
   })
 
   it('says the account already has 3 devices waiting', async () => {
@@ -149,21 +177,19 @@ describe('Account page', () => {
     expect(await screen.findByText('3 devices are already waiting to join; wait a few minutes or turn them down on a device that can add devices.')).toBeTruthy()
   })
 
-  it('asks no roles up front, and keeps Google and the recovery code as links', async () => {
+  it('asks no roles, and keeps the recovery code under More options', async () => {
     shell({ state: 'guest', notice: null, supported: true }, { cloud_sign_in: () => status })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'More options' }))
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Lost your phone? Use your recovery code' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Join with a link' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Use a recovery code' })).toBeTruthy()
   })
 
   it('recovers the account with the recovery code', async () => {
     const CODE = Array.from({ length: 13 }, () => 'WXYZ').join('-')
-    const SCAN: PhoneCloudStatus = { state: 'signing_in', user_code: 'ABCD-EFGH', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600, add_link: 'agentd://add?c=ABCDEFGH&d=me&k=test-only' }
     shell({ state: 'guest', notice: null, supported: true }, {
-      cloud_sign_in: () => { status = SCAN; return status },
-      cloud_cancel: () => { status = { state: 'guest', notice: null, supported: true }; return status },
       cloud_recover: () => {
         status = { state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600, recovering: true }
         return status
@@ -171,13 +197,12 @@ describe('Account page', () => {
     })
     render(<PhoneAccountContent />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Lost your phone? Use your recovery code' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'More options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }))
     fireEvent.change(screen.getByLabelText('Recovery code'), { target: { value: CODE } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(await screen.findByText('Recovering your account')).toBeTruthy()
-    // The code on screen stops first: a recovery is its own sign-in.
-    expect(ran('cloud_cancel').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: 'Recovering your account' })).toBeTruthy()
     expect(ran('cloud_recover')[0].args).toEqual({ code: CODE })
     expect(screen.getByText('WXYZ-1234')).toBeTruthy()
   })
@@ -220,38 +245,39 @@ describe('Account page', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('shows the recovery sign-in code, opens the page only for https, and cancels', async () => {
+  it('shows the recovery sign-in code and Device ID, and cancels back to Sign in', async () => {
     shell({ state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600, recovering: true }, {
       cloud_cancel: () => { status = { state: 'guest', notice: null, supported: true }; return status },
       cloud_sign_in: () => status,
     })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByText('account.openagentd.dev/device')).toBeTruthy()
-    expect(screen.getByText('WXYZ-1234')).toBeTruthy()
+    expect(await screen.findByText('WXYZ-1234')).toBeTruthy()
     expect(screen.getByText('AA11 BB22')).toBeTruthy()
-    expect(screen.getByText(/the same Device ID/)).toBeTruthy()
+    expect(screen.getByText(/It should match/)).toBeTruthy()
     expect(screen.queryByText(/waitlist/i)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Open page' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open page again' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 
   it('has no Open page for a url that is not https', async () => {
     shell({ state: 'signing_in', user_code: 'WXYZ-1234', url: 'http://account.example/device', fingerprint: 'f', expires_in: 600, recovering: true })
     render(<PhoneAccountContent />)
     expect(await screen.findByText('WXYZ-1234')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Open page' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open page/ })).toBeNull()
   })
 
-  it('shows the join request and its code', async () => {
+  it('asks to approve this phone on a device in the account, with the matching code', async () => {
     shell({ state: 'joining', fingerprint: 'AA11 BB22', code: '418207' })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByText(/open Remote control and choose Review/)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Approve on a device in your account' })).toBeTruthy()
+    expect(screen.getByText(/It asks to add this phone/)).toBeTruthy()
     expect(screen.getByText('418 207')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'No device to approve with? Use your recovery code' })).toBeTruthy()
   })
 
   it('shows closing and unavailable accounts, never saying deactivated', async () => {
@@ -299,8 +325,9 @@ describe('recovery code', () => {
     })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByText('Save your recovery code.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy()
     expect(screen.getByText(/OpenAgentd can't recover it for you/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
     expect(screen.getByText('AAAAA BBBBB CCCCC DDDDD EEEEE')).toBeTruthy()
     expect(screen.getByText('FFFFF GGGGG')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()
@@ -327,7 +354,7 @@ describe('recovery code', () => {
     })
     render(<PhoneAccountContent />)
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-    expect(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 })
 

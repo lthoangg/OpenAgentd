@@ -61,20 +61,33 @@ primitives in `components/ui/`:
   computers from anywhere are first-run screens, so every word on that path
   is an everyday one. Shared strings live in
   `components/settings/pages/remote-copy.tsx` (`FEATURE_NAME`,
-  `DEVICES_PAGE`, `CODE_TIMED_OUT`, `WRONG_NUMBER`, `JOIN_ENDED`,
-  `CAN_ADD_DEVICES`, `CANT_ADD_DEVICES`, `JOINING_COPY`); the phone shell's
+  `ACCOUNT_DEVICES_PAGE`, `CODE_TIMED_OUT`, `WRONG_NUMBER`, `JOIN_ENDED`,
+  `CAN_ADD_DEVICES`, `CANT_ADD_DEVICES`, the setup's step names); the phone shell's
   own messages in `mobile/src-tauri/src/cloud.rs` match them. The account
   site (account.openagentd.dev) uses the same glossary. Remote control has
   one home per platform: Settings → Account devices on the desktop (under
   the Remote control heading, beside Local servers), the account sheet on
   the phone's Computers screen.
 
+  Setting it up is one flow on every device (`AccountSetup`): **Sign in →
+  Add this device → Done**, with a step bar. Sign in opens the browser on
+  the account page with the sign-in code filled in. The account decides the
+  second step: a new account saves its recovery code (Download, Copy code,
+  then two groups typed back); an account with devices approves this one on
+  a device that can add devices, with the matching code shown large, and
+  "No device to approve with? Use your recovery code" as the one fallback.
+  Done on a computer offers to add a phone with an invitation code in
+  place. Scanning goes one way: the device already in the account shows the
+  code and the new phone scans it (the phone's Sign in sits beside Scan QR
+  code); a new device never shows a code for another phone. The roles, a
+  recovery code and an invitation link wait under More options.
+
   | Instead of | Say |
   |---|---|
   | OpenAgentd Cloud, the cloud | Remote control, or nothing at all |
   | signer, approves devices, Can approve other devices, Let it approve new devices | Can add devices (one wording everywhere) |
   | enrollment, pending, roster, joining | wants to join / adding / added |
-  | fingerprint, key | Device ID, and only under a Details row or on the Sign in with Google step, where the account page shows it too |
+  | fingerprint, key | Device ID, and only under a Details row or on the step that waits for the browser, where the account page shows it too |
   | relay | nothing on the main path (a Details row) |
   | user code, the code (8 letters) | sign-in code |
   | 6-digit code, code to compare | matching code (only on the fallback that compares one) |

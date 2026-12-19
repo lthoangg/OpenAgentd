@@ -4,8 +4,9 @@
  *
  * - A guest sees one "Sign in" row; the offer itself is in the Account
  *   sheet it opens, so it shows once. (Scan QR code stays under the list.)
- * - A sign-in under way (signing in, recovery code, joining, invited) is one
- *   "Finish signing in" row that reopens the Account sheet on that step.
+ * - A sign-in under way (in the browser, the recovery code, approving) is
+ *   one "Finish signing in" row, under it the step's heading, that reopens
+ *   the Account sheet on that step.
  * - A signed-in phone has an "Account" row, and an approver sees each
  *   device that asks to join, with Review.
  *
@@ -18,7 +19,7 @@ import { ChevronRight } from 'lucide-react'
 
 import { pendingLabel, type DeviceRow, type PendingRow, type PhoneCloudStatus } from '@/api/phone-cloud'
 import { ApprovalSheet } from '@/components/phone/ApprovalSheet'
-import { CAN_ADD_DEVICES, FEATURE_NAME, groupCode, noticeCopy } from '@/components/settings/pages/remote-copy'
+import { CAN_ADD_DEVICES, FEATURE_NAME, FINISH_IN_BROWSER, noticeCopy } from '@/components/settings/pages/remote-copy'
 import { kindNoun } from '@/lib/device-words'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
@@ -27,15 +28,15 @@ import { ICON_SIZE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
 import { cn } from '@/lib/utils'
 import { usePhoneCloudPending, usePhoneCloudStatus } from '@/queries/phone-cloud'
 
-/** The short line under "Finish signing in", per step. */
+/** The short line under "Finish signing in": the step's own heading (`AccountSetup`). */
 function unfinishedLine(status: PhoneCloudStatus): string | null {
   switch (status.state) {
-    case 'signing_in': return status.add_link && !status.recovering ? 'Scan its code with your other phone' : `Enter ${status.user_code} on the account page`
+    case 'signing_in': return status.recovering ? 'Recovering your account' : FINISH_IN_BROWSER
     case 'recovery': return 'Save your recovery code'
-    case 'joining': return status.code ? `Check ${groupCode(status.code)} on your other phone` : 'Waiting for your other phone to add this one'
-    case 'invited': return 'Waiting for your other phone to add this one'
-    case 'scanned': return 'Tap Add on your other phone'
-    case 'confirming': return 'Pick the number your other phone shows'
+    case 'joining': return 'Approve on a device in your account'
+    case 'invited': return 'Approve on the device that showed the code'
+    case 'scanned': return 'Tap Add on your phone'
+    case 'confirming': return 'Pick the matching number'
     default: return null
   }
 }

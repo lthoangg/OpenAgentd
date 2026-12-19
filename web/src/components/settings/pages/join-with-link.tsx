@@ -1,6 +1,6 @@
 /**
- * Joining an account with the invitation link a computer shows: an
- * alternative on desktop, and the phone's paste fallback.
+ * Joining an account with the invitation link a computer shows: a
+ * computer's More options on its setup's first step.
  * The link works like a password, so the field hides it and nothing here
  * keeps it after the submit.
  */
@@ -45,18 +45,5 @@ export function JoinWithLink({ onJoin, busy, hint }: { onJoin: (link: string) =>
       )}
       <Button type="submit" variant="primary" size="sm" disabled={busy || !looksRight}>Join</Button>
     </form>
-  )
-}
-
-/** While the inviting device decides: what to compare there. */
-export function InvitedCopy({ label }: { label: string }) {
-  return (
-    <>
-      <p>
-        On the inviting device, check that it shows this device:{' '}
-        <strong className="font-mono text-(--color-text)">{label}</strong>. Then choose Add.
-      </p>
-      <p>Waiting for the inviting device…</p>
-    </>
   )
 }

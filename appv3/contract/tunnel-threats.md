@@ -331,7 +331,11 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   its next return), best effort (a browser may refuse a write without a
   tap; iOS has no expiring pasteboard in this build). A screenshot may sync
   to a photo library (iCloud Photos), so the advice names a password
-  manager first.
+  manager first. Browsers and the desktop app offer a plaintext download.
+  The file can persist or sync from the chosen location after the app closes.
+  The iOS and Android apps do not offer Download: the share flow stages a
+  plaintext file in the app cache before opening the share sheet, which may
+  leave a copy even if the person cancels.
 
 ### 3. Relay sessions
 

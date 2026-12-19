@@ -1,11 +1,13 @@
 /**
  * Remote control on the phone. The account belongs to the phone
  * itself and is driven by the app shell's commands (`api/phone-cloud.ts`),
- * not by a server's `/api/cloud`. A guest sees the QR code their other
- * phone scans (`NewDeviceSignIn`), with Sign in with Google and the
- * recovery code as links under it; nothing here blocks or nags. It is
- * shown in one place, the sheet the Computers screen opens (`AccountSheet`),
- * which Settings → Account devices opens too, and on a new device's first screen.
+ * not by a server's `/api/cloud`. Signed out or on the way in, the setup's
+ * three steps (`AccountSetup`): Sign in in the browser, then what the
+ * account asks (save the recovery code, or approve this phone on a device
+ * already in it), with **Scan QR code** beside Sign in for a computer that
+ * shows its Add a device code. Nothing here blocks or nags. It is shown in
+ * one place, the sheet the Computers screen opens (`AccountSheet`), which
+ * Settings → Account devices opens too, and on a new device's first screen.
  *
  * Signed in: one list of the account's devices (`DeviceRows`), this phone
  * first with Sign out; key and role are under each device's Details. The
@@ -14,10 +16,9 @@
  */
 import { useState, type ReactNode } from 'react'
 
-import { deviceLabel, isServer, pendingLabel, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
+import { isServer, pendingLabel, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
 import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { RecoveredNote } from '@/components/account/RecoverWithCode'
-import { RecoveryStep } from '@/components/account/RecoveryStep'
 import { SignOutDialog } from '@/components/account/SignOutDialog'
 import { AddDeviceSheet } from '@/components/phone/AddDeviceSheet'
 import { ApprovalSheet } from '@/components/phone/ApprovalSheet'
@@ -25,13 +26,12 @@ import {
   Body,
   ClosingCopy,
   FEATURE_NAME,
-  groupCode,
-  JOINING_COPY,
-  SigningInCopy,
+  SETUP_INTRO_PHONE,
   UnavailableCopy,
+  welcomeTitle,
 } from '@/components/settings/pages/remote-copy'
-import { InvitedCopy } from '@/components/settings/pages/join-with-link'
-import { isNewDeviceStep, NewDeviceSignIn } from '@/components/phone/NewDeviceSignIn'
+import { AccountSetup } from '@/components/account/AccountSetup'
+import { setupStep } from '@/components/account/setup-step'
 import { thisDeviceName } from '@/lib/device-words'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
@@ -40,7 +40,6 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { renameAccountComputer, renameAccountDevice, renameHintFor } from '@/lib/computer-rename'
-import { openExternalUrl } from '@/lib/open-external'
 import {
   usePhoneCancel,
   usePhoneCloudDevices,
@@ -48,9 +47,11 @@ import {
   usePhoneCloudStatus,
   usePhoneConfirmRecovery,
   usePhoneMakeApprover,
+  usePhonePickNumber,
   usePhoneRecover,
   usePhoneRecoveredAck,
   usePhoneRemoveDevice,
+  usePhoneSignIn,
   usePhoneSignOut,
 } from '@/queries/phone-cloud'
 
@@ -119,13 +120,20 @@ function PendingSection({ onReview }: { onReview: (row: PendingRow) => void }) {
   )
 }
 
-export function PhoneAccountContent() {
+export function PhoneAccountContent({ onScan, large = false }: {
+  /** Scan QR code beside Sign in: where the screen has the scanner (Computers, the first screen). */
+  onScan?: () => void
+  /** The first screen: the Sign in and Scan buttons stretch to the width. */
+  large?: boolean
+} = {}) {
   const statusQ = usePhoneCloudStatus()
   const status = statusQ.data
+  const signIn = usePhoneSignIn()
   const cancel = usePhoneCancel()
   const signOut = usePhoneSignOut()
   const confirmRecovery = usePhoneConfirmRecovery()
   const recover = usePhoneRecover()
+  const pick = usePhonePickNumber()
   const recoveredAck = usePhoneRecoveredAck()
   const devicesQ = usePhoneCloudDevices(status?.state === 'connected')
   const promote = usePhoneMakeApprover()
@@ -133,96 +141,47 @@ export function PhoneAccountContent() {
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   const [reviewing, setReviewing] = useState<PendingRow | null>(null)
   const [adding, setAdding] = useState(false)
-  const [withCode, setWithCode] = useState(false)
 
-  const busy = cancel.isPending || signOut.isPending || recover.isPending
-  const failure = cancel.error ?? signOut.error ?? recover.error ?? statusQ.error
+  const busy = signIn.isPending || cancel.isPending || signOut.isPending || recover.isPending || pick.isPending
+  const failure = signIn.error ?? cancel.error ?? signOut.error ?? recover.error ?? pick.error ?? statusQ.error
 
   const signOutButton = <Button size="sm" disabled={busy} onClick={() => setConfirmingSignOut(true)}>Sign out</Button>
-  const cancelButton = <Button size="sm" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button>
-  /** From a waiting step: stop it, and open the recovery code. */
-  const useRecoveryCode = () => {
-    cancel.mutate()
-    setWithCode(true)
-  }
   const self = thisDeviceName()
   const thisOne = self === 'phone' ? 'this phone' : `this ${self}`
 
   let content: ReactNode = null
-  // The QR code and its steps stay one element from guest to the number,
-  // so a link the person opened (Google, the recovery code) stays open.
-  if (status && isNewDeviceStep(status)) {
-    content = <NewDeviceSignIn key={withCode ? 'recovery' : 'scan'} status={status} initialView={withCode ? 'recovery' : 'scan'} />
+  const step = status ? setupStep(status) : null
+  // A phone that cannot hold an account says why (Android: too old, or no
+  // secure key store); with no reason, no account UI at all.
+  if (status?.state === 'guest' && !status.supported) {
+    if (status.unsupported) {
+      content = (
+        <PanelSection title={FEATURE_NAME}>
+          <Body><p>{status.unsupported}</p></Body>
+        </PanelSection>
+      )
+    }
+  } else if (status && step) {
+    content = (
+      <AccountSetup
+        status={status}
+        step={step}
+        thisOne={thisOne}
+        // The first screen's large title already says it.
+        intro={{ title: large ? null : welcomeTitle(self), body: SETUP_INTRO_PHONE }}
+        busy={busy}
+        autoOpen
+        large={large}
+        onSignIn={() => signIn.mutate()}
+        onCancel={() => cancel.mutate()}
+        onRecover={(code) => recover.mutate(code)}
+        confirmRecovery={confirmRecovery}
+        onPickNumber={(n) => pick.mutate(n)}
+        onScan={onScan}
+      />
+    )
   }
   switch (status?.state) {
-    case 'guest':
-      // A phone that cannot hold an account says why (Android: too old,
-      // or no secure key store); with no reason, no account UI at all.
-      if (!status.supported && status.unsupported) {
-        content = (
-          <PanelSection title={FEATURE_NAME}>
-            <Body><p>{status.unsupported}</p></Body>
-          </PanelSection>
-        )
-      }
-      break
-    case 'scanned':
-    case 'confirming':
-      // Drawn above, one element for all its steps (see `newDevice`).
-      break
-    case 'invited':
-      content = (
-        <PanelSection title="Joining">
-          <Body>
-            <InvitedCopy label={deviceLabel({ kind: status.kind, fingerprint: status.fingerprint })} />
-            {cancelButton}
-          </Body>
-        </PanelSection>
-      )
-      break
-    case 'signing_in':
-      if (!status.recovering) break
-      content = (
-        <PanelSection title={status.recovering ? 'Recovering your account' : 'Signing in'}>
-          <Body>
-            {status.recovering && <p className="text-(--color-text)">Sign in in the browser to finish.</p>}
-            <SigningInCopy url={status.url} userCode={status.user_code} fingerprint={status.fingerprint} />
-            <div className="flex flex-wrap gap-2">
-              {status.url.startsWith('https://') && (
-                <Button variant="primary" size="sm" onClick={() => { void openExternalUrl(status.url) }}>Open page</Button>
-              )}
-              {cancelButton}
-            </div>
-          </Body>
-        </PanelSection>
-      )
-      break
-    case 'recovery':
-      content = (
-        <RecoveryStep code={status.code} check={status.check} busy={busy} confirm={confirmRecovery} onCancel={() => cancel.mutate()} />
-      )
-      break
-    case 'joining':
-      content = (
-        <PanelSection title="Joining">
-          <Body>
-            <p>{JOINING_COPY(thisOne)}</p>
-            {status.code && (
-              <p>
-                It shows the same matching code:{' '}
-                <strong className="font-mono text-(--color-text)">{groupCode(status.code)}</strong>
-              </p>
-            )}
-            {cancelButton}
-            <p>
-              <Button variant="link" size="inline" disabled={busy} onClick={useRecoveryCode}>
-                Lost your phone? Use your recovery code
-              </Button>
-            </p>
-          </Body>
-        </PanelSection>
-      )
-      break
     case 'connected':
       content = (
         <>

@@ -35,23 +35,23 @@ function anchorDownload(url: string, filename: string): void {
   a.remove()
 }
 
-export async function tauriDownload(url: string, filename: string): Promise<void> {
+/** Hands off a download; false if the shell cancels or fails (failures show a toast). */
+export async function tauriDownload(url: string, filename: string): Promise<boolean> {
   if (getPlatform().isTauri) {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       if (url.startsWith('blob:')) {
         const blob = await fetch(url).then((r) => r.blob())
         const base64 = await blobToBase64(blob)
-        await invoke('save_workspace_file', { request: { base64, filename } })
-      } else {
-        await invoke('save_workspace_file', { request: { url, filename } })
+        return await invoke<boolean>('save_workspace_file', { request: { base64, filename } })
       }
-      return
+      return await invoke<boolean>('save_workspace_file', { request: { url, filename } })
     } catch (e) {
       console.error('[tauri-download] invoke failed:', e)
       useToastStore.getState().push(failureToast("Couldn't download the file", e))
-      return
+      return false
     }
   }
   anchorDownload(url, filename)
+  return true
 }

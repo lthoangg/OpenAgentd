@@ -1,18 +1,20 @@
 /**
  * The recovery code of a new account (spec 4.1), on whichever device creates
- * it: shown once, then two groups typed back. It may be selected, copied and
- * screenshotted (tunnel-threats.md, "Recovery code": the code alone does not
- * open the account); a copy is cleared, best effort, after two minutes.
+ * it: shown once, then two groups typed back. It may be selected, copied,
+ * screenshotted or downloaded outside the mobile shells (tunnel-threats.md,
+ * "Recovery code"); a copy is cleared, best effort, after two minutes.
  */
 import { useState } from 'react'
 
-import { Body } from '@/components/settings/pages/remote-copy'
+import { Body, RECOVERY_FILE_NAME, recoveryFileText } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
 import { ActionRow } from '@/components/ui/action-row'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { PanelSection } from '@/components/ui/panel-section'
+import { usePlatform } from '@/hooks/use-platform'
 import { scheduleClipboardClear } from '@/lib/clipboard-clear'
+import { isMobileApp } from '@/lib/mobile-app'
+import { tauriDownload } from '@/lib/tauri-download'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { failureSentence } from '@/lib/failure-toast'
 
@@ -26,10 +28,6 @@ function lines(code: string): string[] {
   return out
 }
 
-/**
- * The recovery code, once, with Copy code and where to keep it; then two
- * groups typed back.
- */
 export function RecoveryStep({
   code,
   check,
@@ -44,51 +42,66 @@ export function RecoveryStep({
   /** Sends the two groups; its error stays on this step. */
   confirm: { mutate: (groups: { first: string; second: string }) => void; error: Error | null; isPending: boolean }
 }) {
+  const canDownload = !isMobileApp(usePlatform())
   const [step, setStep] = useState<'show' | 'check'>('show')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
-  const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [kept, setKept] = useState<'idle' | 'copied' | 'copy_failed' | 'downloaded' | 'download_failed'>('idle')
   const typing = { autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false, className: 'h-9 font-mono' } as const
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code)
       scheduleClipboardClear()
-      setCopied('copied')
+      setKept('copied')
     } catch {
-      setCopied('failed')
+      setKept('copy_failed')
+    }
+  }
+
+  const download = async () => {
+    const url = URL.createObjectURL(new Blob([recoveryFileText(code)], { type: 'text/plain' }))
+    try {
+      setKept(await tauriDownload(url, RECOVERY_FILE_NAME) ? 'downloaded' : 'download_failed')
+    } catch {
+      setKept('download_failed')
+    } finally {
+      // The browser reads the file when the download starts; then the URL may go.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
     }
   }
 
   if (step === 'show') {
     return (
-      <PanelSection title="Recovery code">
-        <Body>
-          <p className="text-(--color-text)">Save your recovery code.</p>
-          <p>
-            If you lose every device that can add devices, this code is the only way back into your account.
-            OpenAgentd can&apos;t recover it for you.
-          </p>
-          <div
-            data-sensitive=""
-            className="select-text space-y-1 rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-3 font-mono text-sm text-(--color-text)"
-          >
-            {lines(code).map((line) => <div key={line}>{line}</div>)}
-          </div>
-          <p>Keep it in a password manager, take a screenshot, or write it down. It is shown only once.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => { void copy() }}>Copy code</Button>
-            <Button variant="primary" size="sm" onClick={() => setStep('check')}>I saved it</Button>
-            <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>
-          </div>
-          {copied === 'copied' && <p role="status" className="text-(--accent-green-text)">Copied. The clipboard is cleared in 2 minutes.</p>}
-          {copied === 'failed' && <p role="alert" className="text-(--color-error)">Couldn&apos;t copy. Take a screenshot or write it down.</p>}
-        </Body>
-      </PanelSection>
+      <Body>
+        <h2 className="text-sm font-semibold text-(--color-text)">Save your recovery code</h2>
+        <p>
+          If you lose every device that can add devices, this code is the only way back into your account.
+          OpenAgentd can&apos;t recover it for you.
+        </p>
+        <div
+          data-sensitive=""
+          className="select-text space-y-1 rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-3 font-mono text-sm text-(--color-text)"
+        >
+          {lines(code).map((line) => <div key={line}>{line}</div>)}
+        </div>
+        <p>Keep it in a password manager, take a screenshot, or write it down. It is shown only once.</p>
+        <div className="flex flex-wrap gap-2">
+          {canDownload && <Button size="sm" onClick={() => { void download() }}>Download</Button>}
+          <Button size="sm" onClick={() => { void copy() }}>Copy code</Button>
+          <Button variant="primary" size="sm" onClick={() => setStep('check')}>I saved it</Button>
+          <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>
+        </div>
+        {kept === 'copied' && <p role="status" className="text-(--accent-green-text)">Copied. The clipboard is cleared in 2 minutes.</p>}
+        {kept === 'downloaded' && <p role="status" className="text-(--accent-green-text)">Downloaded. Keep the file somewhere safe, such as a password manager.</p>}
+        {kept === 'copy_failed' && <p role="alert" className="text-(--color-error)">Couldn&apos;t copy. Take a screenshot or write it down.</p>}
+        {kept === 'download_failed' && <p role="status">No file saved. Copy the code or write it down.</p>}
+      </Body>
     )
   }
   return (
-    <PanelSection title="Check your recovery code">
+    <div className="space-y-3">
+      <h2 className="text-sm font-semibold text-(--color-text)">Check your recovery code</h2>
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -122,6 +135,6 @@ export function RecoveryStep({
           </Button>
         </ActionRow>
       </form>
-    </PanelSection>
+    </div>
   )
 }

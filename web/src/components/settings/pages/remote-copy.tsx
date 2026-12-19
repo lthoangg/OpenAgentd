@@ -14,10 +14,8 @@
 import type { ReactNode } from 'react'
 
 import type { CloudNotice } from '@/api/cloud'
-import { isAndroidDevice } from '@/lib/device-words'
+import { isAndroidDevice, thisDeviceName } from '@/lib/device-words'
 import { formatCompactDate } from '@/utils/format'
-
-export const GUEST_DESCRIPTION = 'Optional. Everything works without an account.'
 
 /** The one name of the feature, wherever a person reads it (DESIGN.md, "Plain words"). */
 export const FEATURE_NAME = 'Remote control'
@@ -45,9 +43,51 @@ export function cantAddNextStep(approverNames: string[]): string {
   return `Add it from ${names}, or let this one add devices there. Lost them? Use your recovery code.`
 }
 
-/** Where a joining device is approved: any device of the account that can add devices. */
-export const JOINING_COPY = (what: string) =>
-  `On a device in your account that can add devices, open ${FEATURE_NAME} and choose Review. Add ${what} there.`
+/** The recovery code's file (Download on the recovery code step). */
+export const RECOVERY_FILE_NAME = 'openagentd-recovery-code.txt'
+
+/** What the downloaded file says: the code and what it is for, nothing about the account or the device. */
+export function recoveryFileText(code: string): string {
+  return [
+    'OpenAgentd recovery code',
+    '',
+    code,
+    '',
+    'If you lose every device in your OpenAgentd account that can add devices, this code is the only way back in.',
+    'Keep it somewhere safe, such as a password manager. OpenAgentd cannot recover it for you.',
+    '',
+  ].join('\n')
+}
+
+/** The three setup steps (`AccountSetup`), with the second named by what the account asks. */
+export const SETUP_STEP_SIGN_IN = 'Sign in'
+export const SETUP_STEP_SAVE_CODE = 'Recovery code'
+/** Step 2 before the account has said which it asks. */
+export const SETUP_STEP_ADD = 'Add device'
+export const SETUP_STEP_APPROVE = 'Approve'
+export const SETUP_STEP_DONE = 'Done'
+
+/** The signed-out card on a computer, under "Use this computer from anywhere". */
+export const SETUP_INTRO_COMPUTER = 'Sign in to open your sessions on this computer from your phone or another computer. Optional: everything works without an account.'
+/** The signed-out card on a phone, under "Use your computers on this iPhone". */
+export const SETUP_INTRO_PHONE = 'Sign in with the account your computer uses. Optional: everything works without an account.'
+
+/** A phone's setup title, and its first screen's: "Use your computers on this iPad". */
+export function welcomeTitle(self = thisDeviceName()): string {
+  return `Use your computers on ${self === 'phone' ? 'this phone' : `this ${self}`}`
+}
+
+/** Under Sign in: what the button does. */
+export const OPENS_BROWSER = 'Opens your browser'
+/** Step 1, waiting for the browser. */
+export const FINISH_IN_BROWSER = 'Finish signing in in your browser'
+/** The one fallback when no device can approve. */
+export const NO_APPROVER_LINK = 'No device to approve with? Use your recovery code'
+
+/** Step 2 when the account has devices: where to approve this one. */
+export function approveCopy(thisOne: string): string {
+  return `Open OpenAgentd on a computer or phone that can add devices. It asks to add ${thisOne}.`
+}
 
 
 export interface NoticeCopy {
@@ -129,52 +169,12 @@ export function noticeCopy(notice: CloudNotice, retryAfter?: number | null): Not
   return copy
 }
 
-/** `https://account.openagentd.dev/device?x=1` → `account.openagentd.dev/device`. */
-export function displayUrl(url: string): string {
-  try {
-    const { host, pathname } = new URL(url)
-    return host + (pathname === '/' ? '' : pathname)
-  } catch {
-    return url
-  }
-}
-
 /** `418207` → `418 207`. */
 export const groupCode = (code: string) => (code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code)
 
 export function Body({ children }: { children: ReactNode }) {
   return <div className="space-y-3 text-xs leading-relaxed text-(--color-text-2)">{children}</div>
 }
-
-/** What to do on the account page while a sign-in waits: the sign-in code, and the Device ID to check. */
-export function SigningInCopy({ url, userCode, fingerprint }: { url: string; userCode: string; fingerprint: string }) {
-  return (
-    <>
-      <p>
-        Open <strong className="text-(--color-text)">{displayUrl(url)}</strong> and enter the sign-in code{' '}
-        <strong className="font-mono text-(--color-text)">{userCode}</strong>. Check that the
-        page shows the same Device ID:{' '}
-        <strong className="font-mono text-(--color-text)">{fingerprint}</strong>
-      </p>
-    </>
-  )
-}
-
-/** Scan to add, beside the browser way: for an account that already has a phone. */
-export function ScanCodeCopy({ minutes }: { minutes: number }) {
-  return (
-    <>
-      <p className="text-(--color-text)">Already use OpenAgentd on a phone?</p>
-      <p>
-        Scan instead: on Computers, tap <strong className="text-(--color-text)">Scan QR code</strong>.
-      </p>
-      <p>Works for {minutes} minutes. Show it only to your own phone.</p>
-    </>
-  )
-}
-
-export const SCANNED_COPY = 'Your phone scanned this computer. Tap Add on your phone.'
-export const PICK_NUMBER = 'Which matching number is on your phone?'
 
 export function ClosingCopy({ deletesAt }: { deletesAt: number | null }) {
   return (

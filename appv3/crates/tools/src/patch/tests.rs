@@ -287,3 +287,14 @@ async fn a_write_runs_only_under_the_stub_for_the_files_state_now() {
     assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "new");
     assert_eq!(std::fs::read_to_string(t.path().join("new.txt")).unwrap(), "x");
 }
+
+/// The card shows the trimmed path, so a path with spaces around it or a line
+/// break in it is not written.
+#[tokio::test]
+async fn a_write_path_must_be_what_the_card_shows() {
+    let t = tempfile::tempdir().unwrap();
+    for path in [" a.txt", "a.txt ", "a.txt\n", "a\r.txt", "a\n.txt"] {
+        assert!(run_write(t.path(), &write_stub(path, false), path, "x").await.is_err(), "{path:?}");
+    }
+    assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 0);
+}

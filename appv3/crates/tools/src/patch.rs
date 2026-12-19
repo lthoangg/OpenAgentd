@@ -758,6 +758,10 @@ impl PatchTool {
         let (Some(path), Some(content)) = (w.get("path").and_then(Value::as_str), w.get("content").and_then(Value::as_str)) else {
             return Err(verr("A whole-file write needs a path and content."));
         };
+        // The card shows the path trimmed, one line.
+        if path != path.trim() || path.contains(['\n', '\r']) {
+            return Err(verr("The write path must have no surrounding whitespace or line breaks."));
+        }
         let resolved = ctx.paths.resolve_input(path)?;
         let _guard = appv3_core::acquire_all_locks(std::slice::from_ref(&resolved)).await;
         let exists = resolved.exists();

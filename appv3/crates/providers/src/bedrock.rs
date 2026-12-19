@@ -477,6 +477,11 @@ impl LlmProvider for BedrockProvider {
     fn base_kwargs(&self) -> &Kwargs {
         &self.kw
     }
+    /// `delegate` streams every model but Anthropic's through an
+    /// [`OpenAiProvider`], and Anthropic's through ones that make their own ids.
+    fn reports_response_id(&self) -> bool {
+        !is_anthropic_model(&self.model)
+    }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         self.delegate().await?.chat(messages, tools, kwargs).await
     }
@@ -817,5 +822,23 @@ mod tests {
         let heads = seen.lock().unwrap().clone();
         assert!(heads[0].starts_with("post /v1/chat/completions "), "{}", heads[0]);
         assert!(heads[1].starts_with("post /v1/responses "), "{}", heads[1]);
+    }
+
+    /// Only Anthropic's models go to a provider that makes its own ids.
+    #[test]
+    fn bedrock_reports_the_response_id_for_every_model_but_anthropics() {
+        let provider = |model: &str| BedrockProvider {
+            model: model.into(),
+            region: "us-east-1".into(),
+            base: mantle_base("us-east-1"),
+            profile: None,
+            bearer: Some("token".into()),
+            project: None,
+            kw: Kwargs::new(),
+            provider_name: Some("bedrock".into()),
+        };
+        assert!(provider("openai.gpt-oss-120b").reports_response_id());
+        assert!(!provider("anthropic.claude-haiku-4-5").reports_response_id());
+        assert!(!provider("us.anthropic.claude-haiku-4-5-v1:0").reports_response_id());
     }
 }

@@ -568,6 +568,7 @@ impl AgentSession {
         if !workspace.is_empty() {
             meta.insert("workspace".into(), json!(workspace));
         }
+        let one_shot = if is_lead { self.one_shot_limits.lock().unwrap().clone() } else { None };
         let result = agent
             .run(
                 history,
@@ -585,6 +586,8 @@ impl AgentSession {
                     model_id: effective_model.clone(),
                     paths,
                     workspace: if workspace.is_empty() { None } else { Some(workspace.clone()) },
+                    // Only the lead's session holds them: delegates never do.
+                    one_shot,
                 },
             )
             .await;

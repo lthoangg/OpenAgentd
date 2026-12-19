@@ -195,6 +195,7 @@ function ModalSidebar({
 
   return (
     <nav
+      data-settings-nav=""
       aria-label="Settings categories"
       className={cn(
         'hidden h-full w-12 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-1.5 pt-2 pb-4 select-none md:flex',

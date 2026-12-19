@@ -12,10 +12,15 @@ pub fn http(status: &str, headers: &str, body: &str) -> String {
     format!("HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
 }
 
+/// One reply as a stream. The chunk with a finish reason reports 10 prompt
+/// and 5 completion tokens, as a provider does for each call.
 pub fn stream(deltas: &[(Value, Value)]) -> String {
     let mut sse = String::new();
     for (delta, finish) in deltas {
-        let chunk = json!({"id": "c", "object": "chat.completion.chunk", "created": 0, "model": "mock-1", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]});
+        let mut chunk = json!({"id": "c", "object": "chat.completion.chunk", "created": 0, "model": "mock-1", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]});
+        if !finish.is_null() {
+            chunk["usage"] = json!({"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15});
+        }
         sse += &format!("data: {chunk}\n\n");
     }
     http("200 OK", "Content-Type: text/event-stream\r\n", &(sse + "data: [DONE]\n\n"))

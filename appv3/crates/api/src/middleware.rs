@@ -100,7 +100,7 @@ pub async fn tag_peer(mut req: Request, next: Next) -> Response {
     req.extensions_mut().insert(peer);
     let resp = next.run(req).await;
     if let Some(stats) = resp.extensions().get::<Arc<crate::sse::SseStats>>() {
-        stats.label(format!("path={} remote={}", path, peer.remote()));
+        stats.label(format!("path={} remote={}", path, peer.remote()), peer.remote());
     }
     resp
 }

@@ -688,6 +688,11 @@ impl LlmProvider for OpenAiProvider {
     fn base_kwargs(&self) -> &Kwargs {
         &self.base_kwargs
     }
+    /// Chat Completions chunks carry the response's `id` and Responses streams
+    /// the `response.id` of `response.created`, both read as the server sent them.
+    fn reports_response_id(&self) -> bool {
+        true
+    }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);
         let lifted = self.lift_media(messages);

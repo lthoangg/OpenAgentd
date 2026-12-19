@@ -33,7 +33,7 @@ use openagentd_cloud::bridge::{Bridge, Io, Opener};
 use openagentd_cloud::direct::{self, DirectAnswer};
 use openagentd_cloud::flows::Member;
 use openagentd_cloud::keys;
-use openagentd_cloud::link::{DownReason, Link, LinkDeps, LinkError, LinkState, Poke, Route, Target};
+use openagentd_cloud::link::{DownReason, Link, LinkDeps, LinkError, LinkState, Poke, Route, Target, Up};
 use openagentd_cloud::relay::TunnelEnd;
 use serde::Serialize;
 
@@ -293,6 +293,10 @@ impl LinkDeps for HostDeps {
 
     fn on_end(&self, _device_id: &str, end: &TunnelEnd) {
         tracing::info!("cloud_link_session_ended {end}");
+    }
+
+    fn on_up(&self, _device_id: &str, up: &Up) {
+        tracing::info!("cloud_link_up {up}");
     }
 
     fn learned(&self, device_id: &str, answer: DirectAnswer) {

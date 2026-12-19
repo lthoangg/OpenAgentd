@@ -6,12 +6,8 @@
 /* Motion and palette tokens, shared with the tray popup. */
 @import "./styles/tokens.css";
 
-/* A theme's gradient wash (lib/custom-theme.ts), applied automatically when the chosen theme defines one: static, so nothing moves. */
-html[data-theme-wash] [data-chat-shell],
-html[data-theme-wash] [data-stage-panel],
-html[data-theme-wash] [data-sidebar-panel] {
-  background-image: var(--theme-wash);
-}
+/* Static viewport-anchored theme gradient wash across desktop and phone surfaces. */
+@import "./styles/theme-wash.css";
 
 /* ─────────────────────────────────────────────────────────────
  * OpenAgentd — syntax highlighting (@tanstack/highlight)

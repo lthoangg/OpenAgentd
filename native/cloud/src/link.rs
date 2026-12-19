@@ -56,6 +56,56 @@ pub enum Route {
     Direct { addr: SocketAddr },
 }
 
+/// How the direct try went when a link came up (for the logs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectTry {
+    /// No direct address was known for the host.
+    NoAddress,
+    /// Every direct dial failed (refused, timed out, handshake refused).
+    Failed,
+    /// The relay came up while a direct dial was still running.
+    Slower,
+    /// The direct route won.
+    Won,
+}
+
+/// A link came up: on which route, and why (for the logs).
+#[derive(Debug, Clone)]
+pub struct Up {
+    pub route: Route,
+    pub direct: DirectTry,
+    /// How many direct addresses the try had.
+    pub direct_addrs: usize,
+    /// From the start of the try to the route being up.
+    pub took: Duration,
+}
+
+impl std::fmt::Display for Up {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let route = match self.route {
+            Route::Relay => "relay",
+            Route::Direct { .. } => "direct",
+        };
+        let direct = match self.direct {
+            DirectTry::NoAddress => "no_address",
+            DirectTry::Failed => "failed",
+            DirectTry::Slower => "slower",
+            DirectTry::Won => "won",
+        };
+        write!(f, "route={route} direct={direct} direct_addrs={} ms={}", self.direct_addrs, self.took.as_millis())
+    }
+}
+
+/// A running direct dial: the tunnel and the address that answered.
+type DirectDial = JoinHandle<Option<(Tunnel, SocketAddr)>>;
+
+/// When a try started and how many direct addresses it had.
+#[derive(Clone, Copy)]
+struct Attempt {
+    started: tokio::time::Instant,
+    direct_addrs: usize,
+}
+
 /// Where a link is.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LinkState {
@@ -166,6 +216,8 @@ pub trait LinkDeps: Send + Sync + 'static {
     fn on_problem(&self, problem: AccountProblem);
     /// A tunnel ended (for the logs).
     fn on_end(&self, _device_id: &str, _end: &TunnelEnd) {}
+    /// The link came up (for the logs).
+    fn on_up(&self, _device_id: &str, _up: &Up) {}
     /// The host said where it can be reached directly (asked over a
     /// session that just came up). The app keeps it per device id and the
     /// network it is on now.
@@ -336,7 +388,7 @@ struct Task {
 
 /// Gives up a direct try: stops it, and ends the tunnel if it had already
 /// come up (a finished task's tunnel would otherwise run on unclaimed).
-fn discard(p: JoinHandle<Option<(Tunnel, SocketAddr)>>) {
+fn discard(p: DirectDial) {
     p.abort();
     tokio::spawn(async move {
         if let Ok(Some((t, _))) = p.await {
@@ -367,6 +419,7 @@ impl Task {
             };
             self.state.send_replace(LinkState::Connecting);
             let device_id = self.device_id.clone();
+            let attempt = Attempt { started: tokio::time::Instant::now(), direct_addrs: target.direct.len() };
             let mut pending = spawn_direct(&target, &device_id, &self.opts);
             let relay = relay::connect_within(&target.cloud, &target.http1, &device_id, &target.host_box, self.opts.join, self.opts.keepalive, self.opts.waits);
             let Some(raced) = self.unless_closed(race(relay, &mut pending)).await else {
@@ -377,8 +430,15 @@ impl Task {
             };
             drop(target);
             let next = match raced {
-                Raced::Direct(tunnel, addr) => self.hold(tunnel, Route::Direct { addr }, None).await,
-                Raced::Relay(Ok(tunnel)) => self.hold(tunnel, Route::Relay, pending.take()).await,
+                Raced::Direct(tunnel, addr) => self.hold(tunnel, Route::Direct { addr }, DirectTry::Won, attempt, None).await,
+                Raced::Relay(Ok(tunnel)) => {
+                    let direct = match (attempt.direct_addrs, &pending) {
+                        (0, _) => DirectTry::NoAddress,
+                        (_, Some(_)) => DirectTry::Slower,
+                        (_, None) => DirectTry::Failed,
+                    };
+                    self.hold(tunnel, Route::Relay, direct, attempt, pending.take()).await
+                }
                 Raced::Relay(Err(e)) => self.refused(e).await,
             };
             if let Next::Exit = next {
@@ -407,8 +467,8 @@ impl Task {
     /// Keeps a tunnel until it ends; what to do then. On the relay, a
     /// direct try (`pending`, or a new one on a poke or now and then) takes
     /// over when it lands; the relay then drains.
-    async fn hold(&mut self, mut tunnel: Tunnel, mut route: Route, mut pending: Option<JoinHandle<Option<(Tunnel, SocketAddr)>>>) -> Next {
-        self.up(&tunnel, &route);
+    async fn hold(&mut self, mut tunnel: Tunnel, mut route: Route, direct: DirectTry, mut tried: Attempt, mut pending: Option<DirectDial>) -> Next {
+        self.up(&tunnel, &route, direct, tried);
         let mut up_at = tokio::time::Instant::now();
         let mut draining: Option<(Tunnel, tokio::time::Instant)> = None;
         let mut retry_at = tokio::time::Instant::now() + self.opts.direct_retry;
@@ -437,7 +497,7 @@ impl Task {
                             let old = std::mem::replace(&mut tunnel, direct_tunnel);
                             draining = Some((old, tokio::time::Instant::now() + self.opts.drain_within));
                             route = Route::Direct { addr };
-                            self.up(&tunnel, &route);
+                            self.up(&tunnel, &route, DirectTry::Won, tried);
                             up_at = tokio::time::Instant::now();
                         } else {
                             direct_tunnel.end(1000);
@@ -454,7 +514,10 @@ impl Task {
                 }
                 _ = tokio::time::sleep_until(retry_at), if retry_due => {
                     retry_at = tokio::time::Instant::now() + self.opts.direct_retry;
-                    pending = self.try_direct();
+                    if let Some((h, a)) = self.try_direct() {
+                        pending = Some(h);
+                        tried = a;
+                    }
                 }
                 cmd = self.cmds.recv() => match cmd {
                     None | Some(Cmd::Close) => {
@@ -477,7 +540,10 @@ impl Task {
                         tunnel.check(self.opts.check_within);
                         // Back home, or a new network: try the direct route now.
                         if on_relay && pending.is_none() && matches!(why, Poke::Resumed | Poke::NetworkChanged) {
-                            pending = self.try_direct();
+                            if let Some((h, a)) = self.try_direct() {
+                                pending = Some(h);
+                                tried = a;
+                            }
                         }
                     }
                 },
@@ -520,9 +586,10 @@ impl Task {
 
     /// The link is up on `route`: new streams use `tunnel`, and the host is
     /// asked where it can be reached directly.
-    fn up(&self, tunnel: &Tunnel, route: &Route) {
+    fn up(&self, tunnel: &Tunnel, route: &Route, direct: DirectTry, tried: Attempt) {
         *self.session.lock().expect("link session") = Some(tunnel.session.clone());
         self.state.send_replace(LinkState::Up { route: route.clone(), since: SystemTime::now() });
+        self.deps.on_up(&self.device_id, &Up { route: route.clone(), direct, direct_addrs: tried.direct_addrs, took: tried.started.elapsed() });
         let (session, deps, device) = (tunnel.session.clone(), self.deps.clone(), self.device_id.clone());
         tokio::spawn(async move {
             if let Some(answer) = ask_direct(&session).await {
@@ -532,9 +599,10 @@ impl Task {
     }
 
     /// A direct try with what the app has now, if it has addresses.
-    fn try_direct(&self) -> Option<JoinHandle<Option<(Tunnel, SocketAddr)>>> {
+    fn try_direct(&self) -> Option<(DirectDial, Attempt)> {
         let target = self.deps.target(&self.device_id).ok()?;
-        spawn_direct(&target, &self.device_id, &self.opts)
+        let attempt = Attempt { started: tokio::time::Instant::now(), direct_addrs: target.direct.len() };
+        Some((spawn_direct(&target, &self.device_id, &self.opts)?, attempt))
     }
 
     async fn refused(&mut self, e: RelayError) -> Next {
@@ -619,7 +687,7 @@ enum Raced {
 /// Races the relay connect against a direct try: a direct session that
 /// lands first wins (the relay connect is dropped). When the relay lands
 /// first, `pending` keeps going for the caller.
-async fn race(relay: impl std::future::Future<Output = Result<Tunnel, RelayError>>, pending: &mut Option<JoinHandle<Option<(Tunnel, SocketAddr)>>>) -> Raced {
+async fn race(relay: impl std::future::Future<Output = Result<Tunnel, RelayError>>, pending: &mut Option<DirectDial>) -> Raced {
     tokio::pin!(relay);
     loop {
         let direct_try = async {
@@ -643,7 +711,7 @@ async fn race(relay: impl std::future::Future<Output = Result<Tunnel, RelayError
 
 /// Dials every address in `target.direct` at once (spec 5.5); the first
 /// handshake that completes wins. `None` when there is no address.
-fn spawn_direct(target: &Target, device_id: &str, opts: &LinkOptions) -> Option<JoinHandle<Option<(Tunnel, SocketAddr)>>> {
+fn spawn_direct(target: &Target, device_id: &str, opts: &LinkOptions) -> Option<DirectDial> {
     if target.direct.is_empty() {
         return None;
     }

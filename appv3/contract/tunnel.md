@@ -606,7 +606,10 @@ server, byte for byte:
   frame, and compressed sizes leak content.
 - The controller answers CORS preflights (`OPTIONS`) itself.
 - The connector drops SSE comment lines (`: ping`) instead of forwarding
-  them; the controller keeps the event source alive on its side.
+  them; the controller keeps the event source alive on its side. The
+  loopback bridge writes `: ping` to its local client after 15 seconds
+  without bytes on a `200 text/event-stream` response, only between events,
+  and ends that response when the stream to the computer ends.
 - Writes are joined into one message: a sender waits 2 ms after the first
   waiting byte, or until 65,519 bytes wait, whichever comes first.
   Messages smaller than 65,519 bytes are limited to 20 a second with a

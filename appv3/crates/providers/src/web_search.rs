@@ -4,8 +4,8 @@
 //! turned on. That request goes through the same provider object as chat,
 //! so OAuth logins, refresh and pooled credentials work as they do for chat.
 //!
-//! - OpenAI / Codex / xAI: Responses API, `web_search` tool. Codex only
-//!   streams and searches reliably only when the tool is forced.
+//! - OpenAI / Codex / xAI / Grok Build: Responses API, `web_search` tool.
+//!   Codex only streams and searches reliably only when the tool is forced.
 //! - Anthropic (and plugins on the Anthropic base): `web_search_20250305`.
 //! - Gemini / Vertex: `google_search` grounding.
 //! - OpenRouter: the `web` plugin on Chat Completions.
@@ -64,13 +64,22 @@ pub fn finish(answer: String, mut results: Vec<SearchHit>, max: usize) -> Provid
     Ok(WebSearchAnswer { answer, results })
 }
 
-/// Add a page unless its URL is already listed.
+/// Add a page unless its URL is already listed. A missing title, or one that
+/// is only a footnote number (xAI's citations), becomes the page's host.
 fn push_unique(out: &mut Vec<SearchHit>, title: &str, url: &str, snippet: &str) {
     let url = url.trim();
     if url.is_empty() || out.iter().any(|r| r.url == url) {
         return;
     }
-    out.push(SearchHit { title: title.trim().into(), url: url.into(), snippet: snippet.trim().into() });
+    let title = title.trim();
+    let title = if title.chars().all(|c| c.is_ascii_digit()) { host(url) } else { title };
+    out.push(SearchHit { title: title.into(), url: url.into(), snippet: snippet.trim().into() });
+}
+
+fn host(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    host.strip_prefix("www.").unwrap_or(host)
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -213,6 +222,16 @@ mod tests {
         let (answer, r) = parse_responses(&v);
         assert_eq!(answer, "Answer.");
         assert_eq!(urls(&r), ["https://a.example", "https://b.example"]);
+        assert_eq!(r[1].title, "b.example", "an untitled page is named by its host");
+    }
+
+    /// Grok titles a citation with its footnote number.
+    #[test]
+    fn footnote_number_titles_become_the_host() {
+        let v = json!({"output": [{"type": "message", "content": [{"type": "output_text", "text": "Yes [[1]](https://www.crates.io/crates/tokio).", "annotations": [
+            {"type": "url_citation", "url": "https://www.crates.io/crates/tokio", "title": "1"},
+        ]}]}]});
+        assert_eq!(parse_responses(&v).1[0].title, "crates.io");
     }
 
     /// Codex can answer with sources only as Markdown links in its text.

@@ -51,9 +51,10 @@ pub struct StreamTiming {
     pub ttft: Option<Duration>,
     /// From the first to the last chunk carrying output.
     pub generation: Option<Duration>,
-    /// The `id` of the stream that was accepted, when it ran to its end and
-    /// every chunk named the same one. `None` for a stopped stream or chunks
-    /// that disagree, so an id on the span is never the wrong response's.
+    /// The server's `id` of the stream that was accepted, when the provider
+    /// reports it ([`LlmProvider::reports_response_id`]), the stream finished
+    /// and ran to its end, and every chunk named the same one. `None`
+    /// otherwise, so an id on the span is never the wrong response's.
     pub response_id: Option<String>,
 }
 
@@ -849,7 +850,10 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
         (Some((requested, first)), Some(last)) => StreamTiming { ttft: Some(first - requested), generation: Some(last - first), response_id: None },
         _ => StreamTiming::default(),
     };
-    timing.response_id = response_id.filter(|_| ran_to_end && !id_mixed);
+    // Only a stream that finished (a finish reason, then its own end) names a
+    // whole response, and only a provider that reads the id off the server's
+    // reply (not one that makes its own) names the server's.
+    timing.response_id = response_id.filter(|_| ran_to_end && finish.is_some() && !id_mixed && a.provider.reports_response_id());
     Ok((msg, last_usage, timing))
 }
 

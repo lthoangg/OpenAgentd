@@ -424,6 +424,9 @@ impl LlmProvider for RetryingProvider {
     fn support_interrupt(&self) -> bool {
         self.built.get().map(|p| p.support_interrupt()).unwrap_or(true)
     }
+    fn reports_response_id(&self) -> bool {
+        self.built.get().is_some_and(|p| p.reports_response_id())
+    }
     fn base_kwargs(&self) -> &Kwargs {
         self.built.get().map(|p| p.base_kwargs()).unwrap_or(&self.kw)
     }

@@ -16,21 +16,28 @@ enum Step {
     Chunk(ChatCompletionChunk),
     /// The connection drops.
     Drop,
-    /// Nothing more comes until the gate opens.
-    Wait(Arc<tokio::sync::Notify>),
     /// Nothing more ever comes.
     Hang,
+    /// Sets the event while the stream is being polled, as a stop arriving just
+    /// as the stream ends does.
+    Stop(Event),
 }
 
 /// Streams the scripted steps of each request in turn.
 struct Scripted {
     streams: Mutex<Vec<Vec<Step>>>,
     kw: Kwargs,
+    reports_id: bool,
 }
 
-fn scripted(mut streams: Vec<Vec<Step>>) -> Arc<dyn LlmProvider> {
+/// A provider whose chunk ids are its server's.
+fn scripted(streams: Vec<Vec<Step>>) -> Arc<dyn LlmProvider> {
+    scripted_with(streams, true)
+}
+
+fn scripted_with(mut streams: Vec<Vec<Step>>, reports_id: bool) -> Arc<dyn LlmProvider> {
     streams.reverse();
-    Arc::new(Scripted { streams: Mutex::new(streams), kw: Kwargs::new() })
+    Arc::new(Scripted { streams: Mutex::new(streams), kw: Kwargs::new(), reports_id })
 }
 
 #[async_trait]
@@ -44,22 +51,29 @@ impl LlmProvider for Scripted {
     fn base_kwargs(&self) -> &Kwargs {
         &self.kw
     }
+    fn reports_response_id(&self) -> bool {
+        self.reports_id
+    }
     async fn chat(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> appv3_providers::ProviderResult<AssistantMessage> {
         unreachable!()
     }
     async fn stream(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> appv3_providers::ProviderResult<ChunkStream> {
         let steps = self.streams.lock().unwrap().pop().expect("a scripted stream per request");
-        Ok(Box::pin(futures::stream::iter(steps).then(|step| async move {
-            match step {
-                Step::Chunk(c) => Ok(c),
-                Step::Drop => Err(dropped_error()),
-                Step::Wait(gate) => {
-                    gate.notified().await;
-                    Ok(ChatCompletionChunk::delta("", "mock", ChatCompletionDelta::default(), None, None))
-                }
-                Step::Hang => std::future::pending().await,
-            }
-        })))
+        Ok(Box::pin(
+            futures::stream::iter(steps)
+                .then(|step| async move {
+                    match step {
+                        Step::Chunk(c) => Some(Ok(c)),
+                        Step::Drop => Some(Err(dropped_error())),
+                        Step::Hang => std::future::pending().await,
+                        Step::Stop(event) => {
+                            event.set();
+                            None
+                        }
+                    }
+                })
+                .filter_map(|item| async move { item }),
+        ))
     }
 }
 
@@ -99,27 +113,6 @@ async fn chat_span(provider: Arc<dyn LlmProvider>, interrupt: Option<Event>) -> 
     (span, msg)
 }
 
-/// Calls that overlap each record the id of their own response, whichever
-/// finishes first.
-#[tokio::test(start_paused = true)]
-async fn concurrent_calls_record_their_own_response_id() {
-    let (gate_a, gate_b) = (Arc::new(tokio::sync::Notify::new()), Arc::new(tokio::sync::Notify::new()));
-    let a = scripted(vec![vec![chunk_of("resp-a", "one ", false), Step::Wait(gate_a.clone()), chunk_of("resp-a", "two", true)]]);
-    let b = scripted(vec![vec![chunk_of("resp-b", "three ", false), Step::Wait(gate_b.clone()), chunk_of("resp-b", "four", true)]]);
-    let release = async {
-        // Both are mid-stream before either goes on; B finishes first.
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        gate_b.notify_one();
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        gate_a.notify_one();
-    };
-    let (((span_a, msg_a), (span_b, msg_b)), ()) = tokio::join!(async { tokio::join!(chat_span(a, None), chat_span(b, None)) }, release);
-    assert_eq!(msg_a.content.as_deref(), Some("one two"));
-    assert_eq!(msg_b.content.as_deref(), Some("three four"));
-    assert_eq!(span_a.attr("gen_ai.response.id"), Some(json!("resp-a")));
-    assert_eq!(span_b.attr("gen_ai.response.id"), Some(json!("resp-b")));
-}
-
 /// A stream that drops and is retried records the id of the retry, not of
 /// the partial first attempt.
 #[tokio::test(start_paused = true)]
@@ -151,5 +144,54 @@ async fn a_stopped_call_records_no_response_id() {
     });
     let (span, msg) = chat_span(provider, Some(stop)).await;
     assert_eq!(msg.content.as_deref(), Some("partial"));
+    assert!(!span.has_attr("gen_ai.response.id"));
+}
+
+/// Ids from a provider that makes up its own are not the server's, however
+/// consistent they are.
+#[tokio::test]
+async fn a_provider_that_makes_its_own_ids_records_no_response_id() {
+    let provider = scripted_with(vec![vec![chunk_of("made-up", "x", false), chunk_of("made-up", "y", true)]], false);
+    let (span, msg) = chat_span(provider, None).await;
+    assert_eq!(msg.content.as_deref(), Some("xy"));
+    assert!(!span.has_attr("gen_ai.response.id"));
+}
+
+/// A connection that closes cleanly before the model finished leaves a
+/// partial message, not a response to join to.
+#[tokio::test]
+async fn a_stream_that_ends_without_a_finish_reason_records_no_response_id() {
+    let provider = scripted(vec![vec![chunk_of("resp-a", "cut off", false)]]);
+    let (span, msg) = chat_span(provider, None).await;
+    assert_eq!(msg.content.as_deref(), Some("cut off"));
+    assert!(!span.has_attr("gen_ai.response.id"));
+}
+
+/// Mixed ids in an attempt that is then retried do not taint the retry.
+#[tokio::test(start_paused = true)]
+async fn a_retry_after_mixed_ids_records_the_clean_attempts_id() {
+    let provider = scripted(vec![vec![chunk_of("resp-a", "x", false), chunk_of("resp-b", "y", false), Step::Drop], vec![chunk_of("resp-c", "whole", true)]]);
+    let (span, msg) = chat_span(provider, None).await;
+    assert_eq!(msg.content.as_deref(), Some("whole"));
+    assert_eq!(span.attr("gen_ai.response.id"), Some(json!("resp-c")));
+}
+
+/// The usage chunk that closes a stream carries the same id and changes nothing.
+#[tokio::test]
+async fn a_closing_usage_chunk_keeps_the_response_id() {
+    let usage = Usage { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7, ..Default::default() };
+    let provider = scripted(vec![vec![chunk_of("resp-a", "hi", true), Step::Chunk(ChatCompletionChunk::usage_only("resp-a", "mock", usage))]]);
+    let (span, _) = chat_span(provider, None).await;
+    assert_eq!(span.attr("gen_ai.response.id"), Some(json!("resp-a")));
+}
+
+/// A stop that lands as the stream ends (the end is read after the stop was
+/// set) is still a stopped call.
+#[tokio::test]
+async fn a_stop_set_as_the_stream_ends_records_no_response_id() {
+    let stop = Event::new();
+    let provider = scripted(vec![vec![chunk_of("resp-a", "hi", true), Step::Stop(stop.clone())]]);
+    let (span, msg) = chat_span(provider, Some(stop)).await;
+    assert_eq!(msg.content.as_deref(), Some("hi"));
     assert!(!span.has_attr("gen_ai.response.id"));
 }

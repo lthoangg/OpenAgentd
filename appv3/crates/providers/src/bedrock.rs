@@ -477,6 +477,11 @@ impl LlmProvider for BedrockProvider {
     fn base_kwargs(&self) -> &Kwargs {
         &self.kw
     }
+    /// `delegate` streams every model but Anthropic's through an
+    /// [`OpenAiProvider`], and Anthropic's through ones that make their own ids.
+    fn reports_response_id(&self) -> bool {
+        !is_anthropic_model(&self.model)
+    }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         self.delegate().await?.chat(messages, tools, kwargs).await
     }

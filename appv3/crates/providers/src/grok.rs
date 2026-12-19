@@ -321,6 +321,10 @@ impl LlmProvider for GrokProvider {
     fn base_kwargs(&self) -> &Kwargs {
         &self.kw
     }
+    /// It streams through an [`OpenAiProvider`] (`make_inner`).
+    fn reports_response_id(&self) -> bool {
+        true
+    }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         self.current().await?.chat(messages, tools, kwargs).await
     }

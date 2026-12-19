@@ -326,13 +326,18 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("terminal", "shell"),
     ("run_command", "shell"),
     ("exec", "shell"),
+    ("run", "shell"),
     ("edit", "patch"),
     ("write", "patch"),
+    ("write_file", "patch"),
+    ("create_file", "patch"),
+    ("edit_file", "patch"),
     ("apply_patch", "patch"),
     ("str_replace", "patch"),
     ("str_replace_based_edit_tool", "patch"),
     ("ls", "read"),
     ("cat", "read"),
+    ("read_file", "read"),
     ("view", "read"),
     ("find", "shell"),
     ("search", "shell"),
@@ -346,20 +351,83 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("web_fetch", "web"),
 ];
 
-/// The tool of `tools` the model most likely meant by `name`: the same name
-/// in another case or with a harness prefix (`functions.read`), or one of
-/// [`TOOL_ALIASES`]. `None` when `name` is already one of them.
-fn intended_tool(tools: &ToolSet, name: &str) -> Option<String> {
-    let names = tools.names();
-    let norm = |s: &str| s.to_ascii_lowercase().replace('-', "_");
-    let mut wanted = norm(name);
+/// `name` in lower case with `_` for `-` and no harness prefix (`functions.`).
+fn normalized(name: &str) -> String {
+    let mut wanted = name.to_ascii_lowercase().replace('-', "_");
     for prefix in ["functions.", "default_api.", "default_api:", "mcp__", "mcp_", "tools."] {
         if let Some(rest) = wanted.strip_prefix(prefix) {
             wanted = rest.to_string();
         }
     }
+    wanted
+}
+
+/// Edit distance between two names, counted in characters.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (diagonal + usize::from(ca != *cb)).min(row[j] + 1).min(above + 1);
+            diagonal = above;
+        }
+    }
+    row[b.len()]
+}
+
+/// How alike two normalised names read, 0 to 1. One that holds the other
+/// (`shell_exec`, `shell`) counts as at least 0.75.
+fn name_similarity(a: &str, b: &str) -> f64 {
+    let longest = a.chars().count().max(b.chars().count());
+    if longest == 0 {
+        return 1.0;
+    }
+    let spelled = 1.0 - edit_distance(a, b) as f64 / longest as f64;
+    let holds = a.chars().count().min(b.chars().count()) >= 3 && (a.contains(b) || b.contains(a));
+    if holds {
+        spelled.max(0.75)
+    } else {
+        spelled
+    }
+}
+
+/// Least [`name_similarity`] of a suggestion: one letter off a five-letter name.
+const SUGGEST_MIN_SIMILARITY: f64 = 0.7;
+/// Most tools an unknown-tool error suggests.
+const SUGGEST_MOST: usize = 3;
+/// Most tool names it lists.
+const LIST_MOST: usize = 20;
+
+/// The tools of `tools` to suggest for `name`, which it lacks: [`intended_tool`]
+/// first (a synonym, another case or prefix), then the closest spellings.
+/// Only tools the set holds.
+fn suggested_tools(tools: &ToolSet, name: &str) -> Vec<String> {
+    let mut out: Vec<String> = intended_tool(tools, name).into_iter().collect();
+    let wanted = normalized(name);
+    let mut close: Vec<(f64, String)> = tools
+        .names()
+        .into_iter()
+        .filter(|n| !out.contains(n) && n.as_str() != name)
+        .map(|n| (name_similarity(&wanted, &normalized(&n)), n))
+        .filter(|(s, _)| *s >= SUGGEST_MIN_SIMILARITY)
+        .collect();
+    close.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    out.extend(close.into_iter().map(|(_, n)| n));
+    out.truncate(SUGGEST_MOST);
+    out
+}
+
+/// The tool of `tools` the model most likely meant by `name`: the same name
+/// in another case or with a harness prefix (`functions.read`), or one of
+/// [`TOOL_ALIASES`]. `None` when `name` is already one of them.
+fn intended_tool(tools: &ToolSet, name: &str) -> Option<String> {
+    let names = tools.names();
+    let wanted = normalized(name);
     let alias = TOOL_ALIASES.iter().find(|(a, _)| *a == wanted).map(|(_, t)| *t);
-    names.iter().find(|n| norm(n) == wanted).or_else(|| alias.and_then(|a| names.iter().find(|n| *n == a))).filter(|n| n.as_str() != name).cloned()
+    names.iter().find(|n| normalized(n) == wanted).or_else(|| alias.and_then(|a| names.iter().find(|n| *n == a))).filter(|n| n.as_str() != name).cloned()
 }
 
 /// The tool to run for a call to `name`, which `tools` lacks, when the model
@@ -445,11 +513,14 @@ fn write_as_patch(raw_args: &str, workspace: Option<&Path>) -> Option<String> {
 pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
     let names = tools.names();
     let mut msg = format!("Tool '{name}' not found.");
-    if let Some(g) = intended_tool(tools, name) {
-        msg.push_str(&format!(" Did you mean '{g}'?"));
+    let suggested = suggested_tools(tools, name);
+    if !suggested.is_empty() {
+        msg.push_str(&format!(" Did you mean {}?", suggested.iter().map(|g| format!("'{g}'")).collect::<Vec<_>>().join(", ")));
     }
     if !names.is_empty() {
-        msg.push_str(&format!(" Available tools: {}.", names.join(", ")));
+        let more = names.len().saturating_sub(LIST_MOST);
+        let tail = if more > 0 { format!(", and {more} more") } else { String::new() };
+        msg.push_str(&format!(" Available tools: {}{tail}.", names[..names.len() - more].join(", ")));
     }
     msg
 }
@@ -576,6 +647,55 @@ mod tests {
         assert!(run("Read").await.contains("Did you mean 'read'?"));
         assert!(run("load_skill").await.contains("Did you mean 'skill'?"));
         assert_eq!(run("teleport").await, "Error: Tool 'teleport' not found. Available tools: read, shell, patch, schedule, skill.");
+    }
+
+    /// The error for a name that is no tool of the agent suggests the
+    /// closest tools it has, by synonym first, then by spelling.
+    #[test]
+    fn an_unknown_tool_error_suggests_close_names_from_this_agents_tools() {
+        let set = named(&["read", "shell", "patch"]);
+        let msg = |name: &str| unknown_tool_message(&set, name);
+        assert!(msg("shel").contains("Did you mean 'shell'?"), "typo: {}", msg("shel"));
+        assert!(msg("pach").contains("Did you mean 'patch'?"), "typo: {}", msg("pach"));
+        for (said, meant) in [
+            ("write", "patch"),
+            ("create_file", "patch"),
+            ("edit_file", "patch"),
+            ("write_file", "patch"),
+            ("run", "shell"),
+            ("exec", "shell"),
+            ("read_file", "read"),
+            ("cat", "read"),
+        ] {
+            assert!(msg(said).contains(&format!("Did you mean '{meant}'?")), "{said}: {}", msg(said));
+        }
+    }
+
+    #[test]
+    fn an_unknown_tool_with_no_close_name_lists_the_tools_instead() {
+        let msg = unknown_tool_message(&named(&["read", "shell"]), "teleport");
+        assert_eq!(msg, "Tool 'teleport' not found. Available tools: read, shell.");
+    }
+
+    /// A tool the agent lacks is never suggested, however close the name is.
+    #[test]
+    fn an_unknown_tool_error_never_suggests_a_tool_the_agent_lacks() {
+        let set = named(&["read", "skill"]);
+        for said in ["shel", "write", "patch_file", "bash"] {
+            let msg = unknown_tool_message(&set, said);
+            assert!(!msg.contains("shell") && !msg.contains("'patch'"), "{said}: {msg}");
+        }
+    }
+
+    #[test]
+    fn at_most_three_suggestions_and_a_bounded_list() {
+        let set = named(&["shell", "shelf", "shelp", "shelm"]);
+        let msg = unknown_tool_message(&set, "shel");
+        let suggested = msg.split("Did you mean ").nth(1).and_then(|r| r.split('?').next()).unwrap_or_default();
+        assert_eq!(suggested.matches(',').count(), 2, "{msg}");
+        let many: Vec<String> = (0..25).map(|i| format!("tool_{i:02}")).collect();
+        let msg = unknown_tool_message(&named(&many.iter().map(String::as_str).collect::<Vec<_>>()), "teleport");
+        assert!(msg.contains("tool_19") && !msg.contains("tool_20") && msg.contains("and 5 more"), "{msg}");
     }
 
     /// `grep` and `glob` (also other harnesses' names) point at `shell`.

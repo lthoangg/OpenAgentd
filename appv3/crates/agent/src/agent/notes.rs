@@ -42,3 +42,13 @@ pub(super) fn hidden_note(content: &str, markers: &[&str]) -> ChatMessage {
     }
     ChatMessage::User { content: Some(content.to_string()), parts: None, meta: MessageMeta { extra: Some(e), ..MessageMeta::default() } }
 }
+
+/// A user-role message the runtime sent, not a request: a background
+/// command's report, a goal's next step or a restart note. A turn it starts
+/// may end on an empty reply, when the model has nothing to add.
+pub(super) fn is_system_report(m: &ChatMessage) -> bool {
+    let ChatMessage::User { meta, .. } = m else { return false };
+    let Some(extra) = meta.extra.as_ref() else { return false };
+    let set = |k: &str| extra.get(k).is_some_and(|v| !v.is_null());
+    extra.get("from_agent").and_then(Value::as_str) == Some(crate::background_commands::SENDER) || set("goal_turn") || set(crate::restart_resume::NOTE_KEY)
+}

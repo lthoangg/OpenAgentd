@@ -31,7 +31,8 @@ pub struct OneShotLimits {
 impl OneShotLimits {
     /// `None` when neither option is on. The time limit counts from now.
     pub fn new(time_limit: Option<Duration>, final_check: bool) -> Option<Arc<Self>> {
-        (time_limit.is_some() || final_check).then(|| Arc::new(Self { time_limit, started: Instant::now(), state: Mutex::new(State { marks_noted: 0, final_check_pending: final_check }) }))
+        (time_limit.is_some() || final_check)
+            .then(|| Arc::new(Self { time_limit, started: Instant::now(), state: Mutex::new(State { marks_noted: 0, final_check_pending: final_check }) }))
     }
 
     /// The note for the latest mark passed that has none yet, if any.

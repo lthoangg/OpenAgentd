@@ -7,9 +7,11 @@ mod images;
 pub mod limits;
 pub mod notes;
 mod pause;
+mod retry;
 use dispatch::ToolProgress;
 use notes::{dropped_tool_call_note, hidden_note, TRUNCATED_REPLY_NOTICE, TRUNCATED_TOOL_CALL_NOTICE};
 use pause::Pause;
+use retry::RetryBudget;
 
 use crate::checkpointer::Checkpointer;
 use crate::errors::AgentError;
@@ -260,28 +262,6 @@ fn has_payload(a: &AssistantMessage) -> bool {
 
 fn tool_msg(tc: &ToolCall, content: &str) -> ChatMessage {
     ChatMessage::Tool { content: Some(content.to_string()), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: None, meta: MessageMeta::default() }
-}
-
-/// Back-to-back retries of one kind in a run (an empty reply, a tool call
-/// streaming could not assemble). Progress resets it; the turn fails once
-/// [`Self::CAP`] retries in a row are spent.
-#[derive(Default)]
-struct RetryBudget {
-    used: u32,
-}
-
-impl RetryBudget {
-    const CAP: u32 = 3;
-
-    /// Counts one retry; `false` when it is over the cap.
-    fn take(&mut self) -> bool {
-        self.used += 1;
-        self.used <= Self::CAP
-    }
-
-    fn reset(&mut self) {
-        self.used = 0;
-    }
 }
 
 /// The provider and model a run calls. A steer sent with other settings
@@ -798,12 +778,19 @@ impl Agent {
                 tracing::info!("agent_iteration_interrupted agent={} iteration={}", self.name, iteration);
                 break;
             }
+            // The error a thinking-only reply ends the turn with, once its
+            // thinking is saved.
+            let mut give_up: Option<AgentError> = None;
             if !has_payload(&assistant) && !dropped && !truncated && !interrupted() {
                 let aborted = !extra.get("finish_reason").map(crate::util::truthy).unwrap_or(false);
                 let prev_tool = matches!(state.messages.last(), Some(ChatMessage::Tool { .. }));
-                let prev_user = matches!(state.messages.last(), Some(ChatMessage::User { .. }));
+                // A report the runtime sent is not asking for an answer.
+                let prev_user = matches!(state.messages.last(), Some(m @ ChatMessage::User { .. }) if !notes::is_system_report(m));
                 if aborted || prev_tool || after_note || prev_user {
-                    if empty_retries.take() {
+                    // Thinking alone twice: a third try is a billed call that
+                    // will not differ. A disconnect says nothing about the model.
+                    let cap = if thought && !aborted { 1 } else { RetryBudget::CAP };
+                    if empty_retries.take_up_to(cap) {
                         let n = empty_retries.used;
                         tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/{} aborted={}", self.name, iteration, n, RetryBudget::CAP, aborted);
                         // Back off 0.5 s, 1 s, 2 s: an instant retry resends the
@@ -834,11 +821,15 @@ impl Agent {
                     } else {
                         "after the user's message"
                     };
-                    return Err(AgentError::Request {
+                    give_up = Some(AgentError::Request {
                         message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),
                         status: None,
                         provider: active.model.clone(),
                     });
+                    // Nothing to keep: end the turn here.
+                    if !thought {
+                        return Err(give_up.take().unwrap());
+                    }
                 }
             } else if has_payload(&assistant) {
                 empty_retries.reset();
@@ -870,6 +861,10 @@ impl Agent {
             state.messages.push(ChatMessage::Assistant(assistant.clone()));
             after_note = false;
             last_assistant = Some(assistant.clone());
+            if let Some(e) = give_up {
+                Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                return Err(e);
+            }
 
             // ── _handle_finish_reason ──
             let finish = assistant.meta.extra.as_ref().and_then(|e| e.get("finish_reason")).and_then(|v| v.as_str()).map(String::from);

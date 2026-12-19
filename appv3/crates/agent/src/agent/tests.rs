@@ -398,6 +398,22 @@ async fn empty_answers_to_the_users_message_end_the_turn_with_an_error() {
     assert_eq!(provider.calls.lock().unwrap().len(), 4);
 }
 
+/// Thinking alone is retried once: a model that spends its output on
+/// reasoning twice will not answer on a third or fourth try, and each of
+/// those is a billed call.
+#[tokio::test(start_paused = true)]
+async fn a_thinking_only_reply_is_retried_once() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![reasoning_only_stop(), reasoning_only_stop(), MockProvider::text("never asked")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![ChatMessage::user("what is 2+2")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    assert!(err.to_string().contains("empty response 2 times in a row, after the user's message"), "{err}");
+}
+
 #[tokio::test(start_paused = true)]
 async fn stop_during_an_empty_answer_backoff_ends_the_turn() {
     use appv3_providers::mock::MockProvider;

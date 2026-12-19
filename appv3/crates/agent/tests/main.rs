@@ -21,6 +21,7 @@ mod date_note;
 mod delegate_pending_work;
 mod delegated_session_setup;
 mod delegated_work_note;
+mod empty_reply;
 mod force_stop;
 mod gemini_live_steer;
 mod global_note;

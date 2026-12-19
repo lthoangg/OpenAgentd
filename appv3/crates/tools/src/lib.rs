@@ -466,7 +466,9 @@ pub struct ToolRewrite {
 /// - `write {path, content}` (also `write_file`, `create_file`), with no
 ///   such tool but a `patch`: a `patch` call that writes the file as given,
 ///   over an existing one too ([`patch::WRITE_ARGUMENT`]). Whether the file
-///   exists is decided when the call runs.
+///   exists is read when the call is repaired and is what the `patch_text`
+///   says (an add, or a delete and an add); the write runs only if the file
+///   is still in that state, and otherwise asks the model to send it again.
 /// - `web=query`, a tool name and a parameter joined by `=`: the tool before
 ///   the `=`, with the arguments as sent.
 ///

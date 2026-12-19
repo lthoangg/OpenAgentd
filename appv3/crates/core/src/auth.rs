@@ -11,7 +11,8 @@ pub const HANDSHAKE_FILE_ENV: &str = "OPENAGENTD_HANDSHAKE_FILE";
 pub const QS_TOKEN_PARAM: &str = "_token";
 
 /// Server-process variables no child process may inherit: any child holding
-/// the token could call the API with full rights.
+/// the token could call the API with full rights, and an agent's command
+/// holding a web search key could spend the user's paid quota.
 pub const CHILD_ENV_SECRETS: [&str; 6] = [DESKTOP_TOKEN_ENV, ACCESS_KEY_ENV, HANDSHAKE_FILE_ENV, "EXA_API_KEY", "FIRECRAWL_API_KEY", "TREG_API_KEY"];
 
 /// The keyed web search providers' keys among [`CHILD_ENV_SECRETS`]. The

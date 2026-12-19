@@ -49,7 +49,8 @@ pub fn mark_server_set(key: &str) {
 }
 
 /// Variables no shell or terminal child may inherit: the server's auth
-/// variables, every key from [`mark_server_set`], and the server's own mode
+/// variables and keyed web search keys ([`crate::auth::CHILD_ENV_SECRETS`]),
+/// every key from [`mark_server_set`], and the server's own mode
 /// and `OPENAGENTD_*` variables. Its launcher sets those, and a child would
 /// otherwise carry the installed app's `production` mode and paths into the
 /// user's projects and into development builds started from the agent's

@@ -163,6 +163,34 @@ describe('WebSearchSettingsPage', () => {
     expect(await screen.findByText(/Saved key …7f2c/)).toBeTruthy()
   })
 
+  it('the treg row discloses the per-search cap the server sets', async () => {
+    backend()
+    renderPage()
+    const form = (await screen.findByLabelText('treg API key')).closest('form') as HTMLElement
+    expect(within(form).getByText(/capped at \$0\.25/)).toBeTruthy()
+  })
+
+  it('an older server that has no treg key shows only the key rows it knows', async () => {
+    // A server from before treg answers without a treg key entry or source.
+    const older = {
+      order: ['free'],
+      models: {},
+      sources: [
+        { id: 'free', label: 'Free search', kind: 'free', available: true, enabled: true, cooling: null },
+        { id: 'exa', label: 'Exa', kind: 'key', available: false, enabled: false, cooling: null, key: NO_KEY },
+        { id: 'firecrawl', label: 'Firecrawl', kind: 'key', available: false, enabled: false, cooling: null, key: NO_KEY },
+      ],
+      keys: { exa: NO_KEY, firecrawl: NO_KEY },
+      no_search_providers: [],
+    } as unknown as WebSearchSettings
+    server.use(http.get(URL_, () => HttpResponse.json(older)))
+    renderPage()
+    expect(await screen.findByLabelText('Exa API key')).toBeTruthy()
+    expect(screen.getByLabelText('Firecrawl API key')).toBeTruthy()
+    expect(screen.queryByLabelText('treg API key')).toBeNull()
+    expect(screen.queryByText(/capped at/)).toBeNull()
+  })
+
   it('a test that works says what it found, with no dash', () => {
     render(<TestOutcome result={{ ok: true, count: 3, latency_ms: 420, error: null, results: [] }} />)
     expect(screen.getByRole('status').textContent).toBe('✓ Works: 3 results in 0.4 s')

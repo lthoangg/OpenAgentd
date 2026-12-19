@@ -45,7 +45,7 @@ function fakeTreg(port) {
     let body = ""
     req.on("data", (c) => (body += c))
     req.on("end", () => {
-      seen.push({ path: req.url, token: req.headers["x-treg-token"], body })
+      seen.push({ path: req.url, token: req.headers["x-treg-token"], maxCost: req.headers["x-treg-route-max-cost"], body })
       const send = (status, payload) => {
         res.writeHead(status, { "content-type": "application/json" })
         res.end(JSON.stringify(payload))
@@ -309,7 +309,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
     await step("Test on the treg row searches its routed endpoint with the token", async () => {
       await row("treg").getByRole("button", { name: "Test" }).click()
       await expect(row("treg").getByText(/✓ Works: 2 results/)).toBeVisible({ timeout: 20_000 })
-      expect(treg.seen.some((r) => r.path === "/call/treg.web.search" && r.token === TREG_GOOD_KEY)).toBe(true)
+      expect(treg.seen.some((r) => r.path === "/call/treg.web.search" && r.token === TREG_GOOD_KEY && r.maxCost === "0.25")).toBe(true)
     })
 
     await step("the agent's search goes through treg", async () => {
@@ -326,10 +326,14 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
     await step("Settings shows the treg key saved, reachable from anywhere in the page", async () => {
       await openWebSearch()
       await expect(tregForm.getByText(/Saved key …0002/)).toBeVisible()
+      await expect(tregForm.getByText(/capped at \$0\.25/)).toBeVisible()
       await expect(row("treg")).toContainText("one key routed across search providers")
       await tregForm.getByLabel("treg API key").scrollIntoViewIfNeeded()
     })
   } finally {
+    // Leave the shared server as it started: the next journey gets no saved treg key or reordered list.
+    await api("PUT", "/settings/web-search/keys/treg", { api_key: "" }).catch(() => {})
+    await api("PUT", "/settings/web-search", { order: ["free"], models: { anthropic: "" } }).catch(() => {})
     await new Promise((resolve) => treg.server.close(resolve))
     await new Promise((resolve) => exa.server.close(resolve))
   }

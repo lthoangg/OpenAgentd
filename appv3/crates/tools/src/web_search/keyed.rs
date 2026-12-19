@@ -6,7 +6,7 @@
 //! `EXA_BASE_URL`, `FIRECRAWL_API_URL` (Firecrawl's own name, for self-hosted
 //! servers) and `TREG_BASE_URL` point a source elsewhere.
 
-use super::{hit, post_json, Query, SourceError};
+use super::{hit, post_json, post_json_no_redirect, Query, SourceError};
 use appv3_core::credentials;
 use serde_json::{json, Value};
 
@@ -131,14 +131,38 @@ pub(crate) fn parse_firecrawl(v: &Value) -> Vec<Value> {
 /// provider's own fields (`url` or `link`; a `snippet`, `description` or
 /// `content`, or a list under `excerpts`, `highlights` or `snippets`), so each
 /// is read from the names providers give it.
+///
+/// treg routes one search across its providers, billing each attempt (misses
+/// included) with a $1 ceiling by default; every call here sets
+/// [`TREG_MAX_COST_USD`] instead. The request carries the key in
+/// `X-Treg-Token` and refuses redirects, so the token only reaches the
+/// configured base URL. treg returns at most 50 results: a page past the
+/// 50th result is an empty answer, like Exa's 100-result window.
 pub async fn treg(base: &str, key: &str, q: &Query) -> Result<Vec<Value>, SourceError> {
     let (n, skip) = q.window(50);
     if n <= skip {
         return Ok(vec![]);
     }
     let body = json!({"q": q.text, "limit": n});
-    let v = post_json("treg", &format!("{base}/call/treg.web.search"), &[("x-treg-token", key)], &body, 45).await?;
+    let headers = [("x-treg-token", key), ("x-treg-route-max-cost", TREG_MAX_COST_USD)];
+    let v = post_json_no_redirect("treg", &format!("{base}/call/treg.web.search"), &headers, &body, 45, Some(TREG_MAX_COST_USD)).await?;
+    if !has_routed_results(&v) {
+        return Err(SourceError::other("treg sent an unexpected answer"));
+    }
     Ok(parse_treg(&v).into_iter().skip(skip).take(q.max).collect())
+}
+
+/// The most one treg search may cost, in USD: its waterfall tries up to three
+/// providers, each billed, and the provider's documented top price is $0.055 a
+/// call, so three of those fit under this with room to spare. Settings shows
+/// the person the same figure.
+pub(crate) const TREG_MAX_COST_USD: &str = "0.25";
+
+/// Whether a 2xx treg answer holds the routed search's `output.results` list.
+/// A body without it (a proxy page, a malformed or rejected answer that still
+/// said 200) is an error, not an empty search.
+fn has_routed_results(v: &Value) -> bool {
+    v.get("output").and_then(|o| o.get("results")).and_then(Value::as_array).is_some()
 }
 
 /// The first non-empty string among `names`.

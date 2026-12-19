@@ -90,19 +90,52 @@ fn http() -> &'static reqwest::Client {
     C.get_or_init(|| appv3_providers::http::client_builder().build().expect("http client"))
 }
 
+/// A client that never follows a redirect: the request's key header must not
+/// travel to a host the configured base URL did not name.
+fn http_no_redirect() -> &'static reqwest::Client {
+    static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    C.get_or_init(|| appv3_providers::http::client_builder().redirect(reqwest::redirect::Policy::none()).build().expect("http client"))
+}
+
 /// POST a JSON body and read a JSON answer; failures become [`SourceError`]s
 /// that never carry the URL (some proxies take keys in it).
 pub(crate) async fn post_json(name: &str, url: &str, headers: &[(&str, &str)], body: &Value, timeout_s: u64) -> Result<Value, SourceError> {
-    let mut req = http().post(url).timeout(Duration::from_secs(timeout_s)).header("content-type", "application/json").body(body.to_string());
+    post_json_on(http(), name, url, headers, body, timeout_s, None).await
+}
+
+/// [`post_json`] with redirects refused: a 3xx is an error. `ceiling`, when
+/// given, is the USD cap the request set; a 402 naming `route_max_cost` then
+/// reads as that cap rather than an empty account.
+pub(crate) async fn post_json_no_redirect(name: &str, url: &str, headers: &[(&str, &str)], body: &Value, timeout_s: u64, ceiling: Option<&str>) -> Result<Value, SourceError> {
+    post_json_on(http_no_redirect(), name, url, headers, body, timeout_s, ceiling).await
+}
+
+async fn post_json_on(
+    client: &reqwest::Client,
+    name: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &Value,
+    timeout_s: u64,
+    ceiling: Option<&str>,
+) -> Result<Value, SourceError> {
+    let mut req = client.post(url).timeout(Duration::from_secs(timeout_s)).header("content-type", "application/json").body(body.to_string());
     for (k, v) in headers {
         req = req.header(*k, *v);
     }
     let resp = req.send().await.map_err(|e| SourceError::other(format!("{name} could not be reached ({})", if e.is_timeout() { "timed out" } else { "network error" })))?;
     let status = resp.status().as_u16();
+    let text = resp.text().await.map_err(|_| SourceError::other(format!("{name} answer could not be read")))?;
     if !(200..300).contains(&status) {
+        if (300..400).contains(&status) {
+            return Err(SourceError::other(format!("{name} redirected the request (HTTP {status})")));
+        }
+        let refused_over_cap = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("error").and_then(Value::as_str).map(|e| e == "route_max_cost")).unwrap_or(false);
+        if status == 402 && refused_over_cap && ceiling.is_some() {
+            return Err(SourceError::other(format!("{name} would cost more than the ${} ceiling for one search", ceiling.unwrap_or_default())));
+        }
         return Err(http_error(name, status));
     }
-    let text = resp.text().await.map_err(|_| SourceError::other(format!("{name} answer could not be read")))?;
     serde_json::from_str(&text).map_err(|_| SourceError::other(format!("{name} sent an answer that is not JSON")))
 }
 

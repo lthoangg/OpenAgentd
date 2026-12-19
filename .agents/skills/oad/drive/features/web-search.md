@@ -12,7 +12,9 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
   Provider rows ask for "Model for <label>" before they can be on.
 - "Search API keys": key fields for Exa / Firecrawl / treg with Save, Test
   and Remove key. Saving a key adds the service above the free search. treg
-  is one key routed across its own search providers.
+  is one key routed across its own search providers: its row says that
+  each attempt is billed and that one search is capped at $0.25 (treg's
+  own default is $1).
 - "Search with your models": providers not connected yet, and connected ones
   without built-in search.
 - The `web` tool trying the order, with a one-line note naming what

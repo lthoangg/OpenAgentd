@@ -568,7 +568,7 @@ impl AgentSession {
         if !workspace.is_empty() {
             meta.insert("workspace".into(), json!(workspace));
         }
-        let one_shot = self.one_shot_limits.lock().unwrap().clone();
+        let one_shot = if is_lead { self.one_shot_limits.lock().unwrap().clone() } else { None };
         let result = agent
             .run(
                 history,

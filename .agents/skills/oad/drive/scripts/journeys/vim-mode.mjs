@@ -91,6 +91,10 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
   })
 
   await step("a prefix waits for the next key and Esc ends it without moving", async () => {
+    // From the bottom the first g g reveals the window's earlier turns and
+    // holds the view, so a second g g reaches the very first turn.
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
     await page.keyboard.press("g")
     await page.keyboard.press("g")
     await expect.poll(scrollTop).toBe(0)

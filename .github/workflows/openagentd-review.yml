@@ -33,7 +33,7 @@ jobs:
   review:
     if: ${{ github.event.label.name == 'openagentd-review' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: openagentd/review-action@bd27d3c45b2e4ca526ce7b8821f93abbd0328003 # v1.7.2
         with:
@@ -44,3 +44,5 @@ jobs:
           force: true
           settle-seconds: 0
           show-model: false
+          # Reviews that read the base branch's code can pass the default 10m.
+          timeout: 15m

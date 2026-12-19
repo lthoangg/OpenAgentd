@@ -160,6 +160,9 @@ impl Follow {
                     self.reply += &t;
                 }
             }
+            // The publisher's sum of a turn's calls repeats what each call's
+            // event already counted (the web client skips it the same way).
+            "usage" if data.get("metadata").and_then(|m| m.get("turn_total")).and_then(Value::as_bool) == Some(true) => {}
             "usage" => {
                 // One usage event ends each model call. A delegate's calls
                 // are not the lead's: its usage does not end the lead's text.
@@ -278,6 +281,21 @@ mod tests {
         f.on(&mut out, "message", r#"{"agent":"code","text":"lo"}"#).unwrap();
         assert_eq!(String::from_utf8(out).unwrap(), "Hello");
         assert_eq!(f.reply, "Hello");
+    }
+
+    #[test]
+    fn a_turns_own_total_is_not_counted_again() {
+        let mut f = follow(RunOutput::Result);
+        let mut out = Vec::new();
+        for usage in [
+            r#"{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}"#,
+            r#"{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}"#,
+            r#"{"prompt_tokens":20,"completion_tokens":10,"total_tokens":30,"metadata":{"turn_total":true,"agent":"code"}}"#,
+        ] {
+            f.on(&mut out, "usage", usage).unwrap();
+        }
+        let r = f.result("s1");
+        assert_eq!((r["usage"]["prompt_tokens"].as_i64(), r["usage"]["completion_tokens"].as_i64(), r["usage"]["total_tokens"].as_i64()), (Some(20), Some(10), Some(30)));
     }
 
     #[test]

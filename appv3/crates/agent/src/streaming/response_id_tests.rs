@@ -135,7 +135,7 @@ async fn chunks_with_different_ids_record_no_response_id() {
 /// A call stopped mid-stream has no complete response to join to.
 #[tokio::test(start_paused = true)]
 async fn a_stopped_call_records_no_response_id() {
-    let provider = scripted(vec![vec![chunk_of("resp-a", "partial", false), Step::Hang]]);
+    let provider = scripted(vec![vec![chunk_of("resp-a", "partial", true), Step::Hang]]);
     let stop = Event::new();
     let stopper = stop.clone();
     tokio::spawn(async move {

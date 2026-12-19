@@ -823,4 +823,22 @@ mod tests {
         assert!(heads[0].starts_with("post /v1/chat/completions "), "{}", heads[0]);
         assert!(heads[1].starts_with("post /v1/responses "), "{}", heads[1]);
     }
+
+    /// Only Anthropic's models go to a provider that makes its own ids.
+    #[test]
+    fn bedrock_reports_the_response_id_for_every_model_but_anthropics() {
+        let provider = |model: &str| BedrockProvider {
+            model: model.into(),
+            region: "us-east-1".into(),
+            base: mantle_base("us-east-1"),
+            profile: None,
+            bearer: Some("token".into()),
+            project: None,
+            kw: Kwargs::new(),
+            provider_name: Some("bedrock".into()),
+        };
+        assert!(provider("openai.gpt-oss-120b").reports_response_id());
+        assert!(!provider("anthropic.claude-haiku-4-5").reports_response_id());
+        assert!(!provider("us.anthropic.claude-haiku-4-5-v1:0").reports_response_id());
+    }
 }

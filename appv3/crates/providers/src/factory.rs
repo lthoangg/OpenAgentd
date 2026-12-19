@@ -536,4 +536,20 @@ mod tests {
         assert!(e.to_string().starts_with("Unsupported provider 'nope'. Supported providers: anthropic, bedrock"));
         assert!(matches!(build_provider(Some("__PROVIDER_MODEL__"), Kwargs::new()), Err(ProviderError::Unconfigured(_))));
     }
+
+    #[test]
+    fn only_providers_that_read_the_servers_id_report_it() {
+        assert!(openai_provider("sk-test", "gpt-5.6-terra", Kwargs::new()).unwrap().reports_response_id());
+        assert!(!crate::mock::MockProvider::new(vec![]).reports_response_id());
+    }
+
+    /// A stand-in says what the provider it built says, once it has built one.
+    #[tokio::test]
+    async fn a_retrying_provider_passes_the_answer_on_once_built() {
+        let builder: ProviderBuilder = Arc::new(|| Ok(Arc::new(openai_provider("sk-test", "gpt-6-luna", Kwargs::new())?) as Arc<dyn LlmProvider>));
+        let p = RetryingProvider::new(builder, "unconfigured".into());
+        assert!(!p.reports_response_id(), "nothing is built yet");
+        p.provider().await.unwrap();
+        assert!(p.reports_response_id());
+    }
 }

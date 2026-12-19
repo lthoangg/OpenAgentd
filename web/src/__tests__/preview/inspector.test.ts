@@ -243,6 +243,36 @@ describe('preview inspector', () => {
       expect(keys).toHaveLength(0)
     })
 
+    it('forwards Vim mode’s bare keys from the page unless the user is typing', async () => {
+      keys = []
+      sendFromParent({
+        type: 'keymap',
+        keymap: {
+          mac: false,
+          escape: true,
+          chords: [
+            { key: 'g' }, { key: 'g', shift: true }, { key: 'j' }, { key: ' ' },
+            { key: 'w' }, { key: 'h' }, { key: 'i' },
+          ],
+        },
+      })
+      frame.document.body.insertAdjacentHTML('beforeend', '<input id="field"><textarea id="writer"></textarea>')
+      const field = frame.document.getElementById('field') as HTMLElement
+      // The page’s own inputs keep every key, Shift held or not.
+      expect(press(field, { key: 'j' }).defaultPrevented).toBe(false)
+      expect(press(field, { key: 'G', code: 'KeyG', shiftKey: true }).defaultPrevented).toBe(false)
+      expect(press(field, { key: ' ' }).defaultPrevented).toBe(false)
+      expect(press(frame.document.body, { key: 'j' }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: 'G', code: 'KeyG', shiftKey: true }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: ' ' }).defaultPrevented).toBe(true)
+      // IME composition and a page handler that took the key stay with the page.
+      expect(press(frame.document.body, { key: 'k', isComposing: true }).defaultPrevented).toBe(false)
+      frame.document.body.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'w') e.preventDefault() }, { once: true })
+      expect(press(frame.document.body, { key: 'w' }).defaultPrevented).toBe(true)
+      await settle()
+      expect(keys.map((m) => [m.key, m.shiftKey])).toEqual([['j', false], ['G', true], [' ', false]])
+    })
+
     it('forwards unhandled Escape, but Escape leaves inspect mode first', async () => {
       press(frame.document.body, { key: 'Escape' })
       sendFromParent({ type: 'set-mode', mode: 'inspect' })

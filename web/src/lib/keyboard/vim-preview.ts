@@ -3,8 +3,8 @@
  *
  * The page runs on another origin, so only its own script can move it. The
  * tab in front registers here; a tab that is not in front registers nothing.
- * Kept apart from ``vim-mode`` so the preview view does not pull the mode's
- * scroll helpers into its chunk.
+ * Kept apart from the key table so the preview view does not pull the mode's
+ * handlers into its chunk.
  */
 
 export interface VimPreviewTarget {

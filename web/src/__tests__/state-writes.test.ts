@@ -358,6 +358,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     initialValues: ['PAGE_LIVE'],
   },
+  'vim prefix': {
+    file: 'lib/keyboard/vim-prefix-state.ts',
+    // Module state of lib/keyboard/vim-prefix.ts, changed only in its move().
+    fields: ['vimPrefix'],
+    initial: [],
+    initialValues: ['VIM_PREFIX_IDLE'],
+  },
   'history load': {
     file: 'stores/useAgentStore/history-load-state.ts',
     fields: ['historyLoad'],

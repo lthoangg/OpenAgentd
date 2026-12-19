@@ -26,6 +26,16 @@ const SCROLL_UP_KEYS = new Set(['PageUp', 'Home', 'ArrowUp'])
 /** Keys that scroll down; Space is left out, since it also presses a focused fold header. */
 const SCROLL_DOWN_KEYS = new Set(['PageDown', 'End', 'ArrowDown'])
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
+/** Text lines one Vim motion step scrolls; kept local so no new module joins startup. */
+const VIM_SCROLL_LINES = 3
+function scrollTranscriptLines(el: HTMLElement, lines: number): void {
+  const style = getComputedStyle(el)
+  const line = Number.parseFloat(style.lineHeight)
+  const size = Number.parseFloat(style.fontSize)
+  const px = Number.isFinite(line) && line > 0 ? line : Number.isFinite(size) && size > 0 ? size * 1.5 : 16
+  const max = Math.max(0, el.scrollHeight - el.clientHeight)
+  el.scrollTop = Math.max(0, Math.min(el.scrollTop + px * lines, max))
+}
 /** How long a return to a session waits for its anchor block to render. */
 const RESTORE_WAIT_MS = 3000
 /** A fold closing in place moves for ``base`` (``Collapsible``); following resumes once it has landed. */
@@ -463,6 +473,22 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const target = e.target as HTMLElement | null
       if (target && target !== document.body && !el.contains(target)) return
       if (target && (target.isContentEditable || EDITABLE_TAGS.has(target.tagName))) return
+      // Vim mode's j/k/gg/G arrive as bare arrows, Home and End. Move the
+      // transcript itself by three text lines or to its ends so the press
+      // works without a browser default (and in tests); modified arrows
+      // stay with their own handlers.
+      const bare = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
+      if (bare && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        scrollTranscriptLines(el, (e.key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
+        e.preventDefault()
+      } else if (bare && e.key === 'Home') {
+        el.scrollTop = 0
+        lastScrollTopRef.current = el.scrollTop
+        e.preventDefault()
+      } else if (bare && e.key === 'End') {
+        scrollToBottom()
+        e.preventDefault()
+      }
       if (up) detachForUserScrollUp()
       else resumeAtEnd()
     }

@@ -424,6 +424,9 @@ impl LlmProvider for RetryingProvider {
     fn support_interrupt(&self) -> bool {
         self.built.get().map(|p| p.support_interrupt()).unwrap_or(true)
     }
+    fn reports_response_id(&self) -> bool {
+        self.built.get().is_some_and(|p| p.reports_response_id())
+    }
     fn base_kwargs(&self) -> &Kwargs {
         self.built.get().map(|p| p.base_kwargs()).unwrap_or(&self.kw)
     }
@@ -532,5 +535,21 @@ mod tests {
         let e = build_provider(Some("nope:x"), Kwargs::new()).err().unwrap();
         assert!(e.to_string().starts_with("Unsupported provider 'nope'. Supported providers: anthropic, bedrock"));
         assert!(matches!(build_provider(Some("__PROVIDER_MODEL__"), Kwargs::new()), Err(ProviderError::Unconfigured(_))));
+    }
+
+    #[test]
+    fn only_providers_that_read_the_servers_id_report_it() {
+        assert!(openai_provider("sk-test", "gpt-5.6-terra", Kwargs::new()).unwrap().reports_response_id());
+        assert!(!crate::mock::MockProvider::new(vec![]).reports_response_id());
+    }
+
+    /// A stand-in says what the provider it built says, once it has built one.
+    #[tokio::test]
+    async fn a_retrying_provider_passes_the_answer_on_once_built() {
+        let builder: ProviderBuilder = Arc::new(|| Ok(Arc::new(openai_provider("sk-test", "gpt-6-luna", Kwargs::new())?) as Arc<dyn LlmProvider>));
+        let p = RetryingProvider::new(builder, "unconfigured".into());
+        assert!(!p.reports_response_id(), "nothing is built yet");
+        p.provider().await.unwrap();
+        assert!(p.reports_response_id());
     }
 }

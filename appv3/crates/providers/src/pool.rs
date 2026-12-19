@@ -275,6 +275,9 @@ impl LlmProvider for PooledProvider {
     fn support_interrupt(&self) -> bool {
         self.first.get().map(|p| p.support_interrupt()).unwrap_or(true)
     }
+    fn reports_response_id(&self) -> bool {
+        self.first.get().is_some_and(|p| p.reports_response_id())
+    }
     fn base_kwargs(&self) -> &Kwargs {
         self.first.get().map(|p| p.base_kwargs()).unwrap_or(&self.kw)
     }

@@ -414,6 +414,66 @@ async fn a_thinking_only_reply_is_retried_once() {
     assert!(err.to_string().contains("empty response 2 times in a row, after the user's message"), "{err}");
 }
 
+/// A user-role message with these extra keys, as the runtime queues them.
+fn queued_user(text: &str, extra: Value) -> ChatMessage {
+    ChatMessage::User { content: Some(text.into()), parts: None, meta: MessageMeta { extra: extra.as_object().cloned(), ..MessageMeta::default() } }
+}
+
+/// A goal's next step and a restart note are the runtime's, not a request: an
+/// empty reply to one ends the turn without an error, like a command report.
+#[tokio::test(start_paused = true)]
+async fn an_empty_reply_to_a_goal_step_or_a_restart_note_ends_quietly() {
+    use appv3_providers::mock::MockProvider;
+    for extra in [json!({"goal_turn": {"id": "g", "turn": 2}}), json!({"restart_resume": {"continued": true}})] {
+        let provider = Arc::new(MockProvider::new(vec![empty_stop(), MockProvider::text("never asked")]));
+        let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+        let root = tempfile::tempdir().unwrap();
+
+        agent.run(vec![queued_user("Continue.", extra.clone())], run_opts(root.path(), None)).await.unwrap();
+
+        assert_eq!(provider.calls.lock().unwrap().len(), 1, "{extra}");
+    }
+}
+
+/// A task a lead sent to a delegate is a request: an empty reply to it is retried.
+#[tokio::test(start_paused = true)]
+async fn an_empty_reply_to_a_delegated_task_is_retried() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![empty_stop(), MockProvider::text("Done.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![queued_user("Check the logs.", json!({"from_agent": "lead"}))], run_opts(root.path(), None)).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Done.")));
+}
+
+/// A stream that dies after thinking, with no end-of-turn signal, says
+/// nothing about the model: it keeps the whole retry budget.
+#[tokio::test(start_paused = true)]
+async fn thinking_cut_off_by_a_disconnect_keeps_the_full_retry_budget() {
+    use appv3_providers::mock::MockProvider;
+    use appv3_providers::{ChatCompletionChunk, ChatCompletionDelta};
+    let disconnected = || {
+        appv3_providers::mock::MockTurn::Chunks(vec![ChatCompletionChunk::delta(
+            "mock",
+            "mock",
+            ChatCompletionDelta { reasoning_content: Some("Thinking, then the line drops.".into()), ..Default::default() },
+            None,
+            None,
+        )])
+    };
+    let provider = Arc::new(MockProvider::new((0..5).map(|_| disconnected()).collect()));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![ChatMessage::user("what is 2+2")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 4, "the first call and three retries");
+    assert!(err.to_string().contains("empty response 4 times in a row, each time disconnecting"), "{err}");
+}
+
 #[tokio::test(start_paused = true)]
 async fn stop_during_an_empty_answer_backoff_ends_the_turn() {
     use appv3_providers::mock::MockProvider;

@@ -288,13 +288,22 @@ impl Agent {
                 let raw = args.to_string();
                 // A plain alias (`Read` for `read`) runs that tool, as a direct
                 // call does, before hooks or plugins see the name.
-                let name = match appv3_tools::resolve_tool_alias(&env.tools, &name, &raw) {
-                    Some(to) => {
-                        tracing::info!("tool_alias_resolved agent={} from={} to={} id={} nested=true", env.agent.name, name, to, id);
-                        to
+                let (name, raw) = match appv3_tools::repair_tool_call(&env.tools, &env.base.paths, &name, &raw) {
+                    Some(fix) => {
+                        tracing::info!(
+                            "tool_alias_resolved agent={} from={} to={} id={} nested=true arguments_rewritten={}",
+                            env.agent.name,
+                            name,
+                            fix.name,
+                            id,
+                            fix.arguments.is_some()
+                        );
+                        let raw = fix.arguments.unwrap_or(raw);
+                        (fix.name, raw)
                     }
-                    None => name,
+                    None => (name, raw),
                 };
+                let args: Value = serde_json::from_str(&raw).unwrap_or(args);
                 // A tool the run does not hold (removed or made up) is
                 // answered as unknown by `run_tool`, never refused by name.
                 if env.tools.contains(&name) {

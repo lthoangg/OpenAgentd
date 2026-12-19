@@ -199,6 +199,10 @@ fn the_result_output_is_one_json_object() {
     assert_eq!(result["status"], "ok");
     assert_eq!(result["reply"], "Wrote notes.md.");
     assert_eq!(result["files_changed"], json!(["notes.md"]));
+    // Two model calls of 10 + 5 tokens: the turn's own total is not added again.
+    assert_eq!(result["usage"]["total_tokens"], 30, "{result}");
+    assert_eq!(result["usage"]["prompt_tokens"], 20, "{result}");
+    assert_eq!(result["usage"]["completion_tokens"], 10, "{result}");
     assert!(result["session_id"].as_str().is_some_and(|s| s.len() == 36), "{result}");
     assert_eq!(std::fs::read_to_string(&reply_file).unwrap(), "Wrote notes.md.");
     assert_eq!(std::fs::read_to_string(root.path().join("proj/notes.md")).unwrap(), "hello\n");

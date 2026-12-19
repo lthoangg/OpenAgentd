@@ -374,7 +374,7 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
     let (lead_prompt, lead_tools) = first_call("lead-text", false).await;
     let (delegated_prompt, delegated_tools) = first_call("delegated-text", true).await;
     let mut texts = vec![lead_prompt, delegated_prompt];
-    texts.extend([appv3_agent::agent::TRUNCATED_TOOL_CALL_NOTICE, appv3_agent::agent::TRUNCATED_REPLY_NOTICE].map(String::from));
+    texts.extend([appv3_agent::agent::notes::TRUNCATED_TOOL_CALL_NOTICE, appv3_agent::agent::notes::TRUNCATED_REPLY_NOTICE].map(String::from));
     strings(prompts::contract(), &mut texts);
     strings(&Value::Array(lead_tools), &mut texts);
     strings(&Value::Array(delegated_tools), &mut texts);

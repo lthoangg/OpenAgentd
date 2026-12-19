@@ -125,6 +125,8 @@ pub struct AgentSession {
     /// leads to (a background command's report) are unattended too. The
     /// next message clears or sets it.
     one_shot_run: AtomicBool,
+    /// `agentd run`'s time limit and final check, set on the lead's session.
+    one_shot_limits: Mutex<Option<Arc<crate::agent::limits::OneShotLimits>>>,
     /// What the running turn will pause on when it ends, from its run
     /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
@@ -264,6 +266,7 @@ impl AgentSession {
             turn_generation: tokio::sync::watch::channel(0).0,
             config_dirty: AtomicBool::new(false),
             one_shot_run: AtomicBool::new(false),
+            one_shot_limits: Mutex::new(None),
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
             question_track: Mutex::new(Default::default()),
@@ -316,6 +319,11 @@ impl AgentSession {
 
     pub(crate) fn goal_lock(&self) -> &tokio::sync::Mutex<crate::goal::GoalLocal> {
         &self.goal_lock
+    }
+
+    /// Gives this session's turns `agentd run`'s time limit and final check.
+    pub fn set_one_shot_limits(&self, limits: Option<Arc<crate::agent::limits::OneShotLimits>>) {
+        *self.one_shot_limits.lock().unwrap() = limits;
     }
 
     pub fn name(&self) -> String {

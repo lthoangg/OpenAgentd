@@ -249,3 +249,93 @@ fn update_keeps_file_mode() {
     apply_patch(&d, "*** Begin Patch\n*** Update File: run.sh\n@@\n-echo 1\n+echo 2\n*** End Patch").unwrap();
     assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o7777, 0o755);
 }
+
+/// Run `patch` with a `write` argument, as a repaired `write` call does.
+async fn run_write(ws: &Path, patch_text: &str, path: &str, content: &str) -> ToolResult {
+    let ctx = ToolContext {
+        session_id: None,
+        agent_name: "t".into(),
+        tool_call_id: "c".into(),
+        paths: std::sync::Arc::new(dp(ws)),
+        workspace: None,
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    PatchTool.run(&ctx, json!({"patch_text": patch_text, WRITE_ARGUMENT: {"path": path, "content": content}})).await
+}
+
+/// The text the user approved says whether the write replaces a file. A
+/// write whose text says "add" over a file that exists would overwrite it
+/// with no delete ask, so it is refused, and so is a "replace" over a file
+/// that is gone. The error says to send the write again.
+#[tokio::test]
+async fn a_write_runs_only_under_the_stub_for_the_files_state_now() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("old.txt"), "keep").unwrap();
+
+    let err = run_write(t.path(), &write_stub("old.txt", false), "old.txt", "gone").await.unwrap_err().to_string();
+    assert!(err.contains("send the write again"), "{err}");
+    assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "keep");
+
+    let err = run_write(t.path(), &write_stub("new.txt", true), "new.txt", "x").await.unwrap_err().to_string();
+    assert!(err.contains("send the write again"), "{err}");
+    assert!(!t.path().join("new.txt").exists());
+
+    run_write(t.path(), &write_stub("old.txt", true), "old.txt", "new").await.unwrap();
+    run_write(t.path(), &write_stub("new.txt", false), "new.txt", "x").await.unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "new");
+    assert_eq!(std::fs::read_to_string(t.path().join("new.txt")).unwrap(), "x");
+}
+
+/// The card shows the trimmed path, so a path with spaces around it or a line
+/// break in it is not written.
+#[tokio::test]
+async fn a_write_path_must_be_what_the_card_shows() {
+    let t = tempfile::tempdir().unwrap();
+    for path in [" a.txt", "a.txt ", "a.txt\n", "a\r.txt", "a\n.txt"] {
+        assert!(run_write(t.path(), &write_stub(path, false), path, "x").await.is_err(), "{path:?}");
+    }
+    assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 0);
+}
+
+/// The file's state is read under the path lock. A file created while the
+/// write waits for the lock is seen, so an "add" is refused and nothing is
+/// overwritten.
+#[tokio::test]
+async fn a_write_reads_the_files_state_after_taking_the_path_lock() {
+    let t = tempfile::tempdir().unwrap();
+    let held = appv3_core::acquire_all_locks(&[dp(t.path()).resolve_input("a.txt").unwrap()]).await;
+    let ws = t.path().to_path_buf();
+    let write = tokio::spawn(async move { run_write(&ws, &write_stub("a.txt", false), "a.txt", "mine").await });
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    std::fs::write(t.path().join("a.txt"), "theirs").unwrap();
+    drop(held);
+
+    let err = write.await.unwrap().unwrap_err().to_string();
+    assert!(err.contains("send the write again"), "{err}");
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "theirs");
+}
+
+/// `write_file` itself refuses a write meant to add a file when one is there,
+/// and one meant to replace a file when none is, whatever the caller checked.
+#[test]
+fn write_file_refuses_a_file_state_the_write_did_not_expect() {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    std::fs::write(t.path().join("old.txt"), "keep").unwrap();
+
+    let err = write_file(&d, "old.txt", "gone", false).unwrap_err().to_string();
+    assert!(err.contains("already exists"), "{err}");
+    assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "keep");
+
+    let err = write_file(&d, "new.txt", "x", true).unwrap_err().to_string();
+    assert!(err.contains("not found"), "{err}");
+    assert!(!t.path().join("new.txt").exists());
+
+    write_file(&d, "old.txt", "new", true).unwrap();
+    write_file(&d, "new.txt", "x", false).unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "new");
+}

@@ -489,6 +489,7 @@ mod tests {
             model_id: Some("mock:mock".into()),
             paths: Arc::new(appv3_tools::WorkspacePaths::new(std::path::Path::new("/tmp"), None)),
             workspace: Some("/w/app".into()),
+            one_shot: None,
         }
     }
 

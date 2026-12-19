@@ -771,10 +771,13 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
             dropped.push(json!({"index": i, "reason": "missing_name"}));
             continue;
         }
-        if !b.arguments.is_empty() && serde_json::from_str::<Value>(&b.arguments).is_err() {
-            tracing::warn!("drop_partial_tool_call_bad_json agent={} idx={} name={} chars={}", a.agent_name, i, b.name, b.arguments.len());
+        let bad_json = if b.arguments.is_empty() { None } else { serde_json::from_str::<Value>(&b.arguments).err() };
+        if let Some(e) = bad_json {
+            tracing::warn!("drop_partial_tool_call_bad_json agent={} idx={} name={} chars={} error={}", a.agent_name, i, b.name, b.arguments.len(), e);
+            // `error` is serde's message: where the JSON broke (line and
+            // column), never the argument text.
             dropped.push(json!({
-                "index": i, "reason": "bad_json", "name": b.name,
+                "index": i, "reason": "bad_json", "name": b.name, "error": e.to_string(),
                 "arguments_prefix": crate::util::head_chars(&b.arguments, 200),
             }));
             continue;

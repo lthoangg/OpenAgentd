@@ -15,6 +15,9 @@ pub enum Kind {
     Add,
     Update,
     Delete,
+    /// The whole file, byte for byte, replacing any file there. Only
+    /// [`write_file`] makes one; no envelope can say it.
+    Write,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -37,6 +40,11 @@ pub struct FilePatch {
     pub move_to: Option<String>,
     pub contents: Vec<String>,
     pub chunks: Vec<Chunk>,
+    /// The bytes of a [`Kind::Write`].
+    pub exact: String,
+    /// Whether a [`Kind::Write`] must replace a file that is there (true) or
+    /// create one where none is (false).
+    pub replace: bool,
 }
 
 fn verr(s: impl Into<String>) -> ToolError {
@@ -124,7 +132,7 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
         let header = FILE_OPS.iter().find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
         if let Some((kind, path)) = header {
             finish!();
-            patches.push(FilePatch { kind, path, move_to: None, contents: vec![], chunks: vec![] });
+            patches.push(FilePatch { kind, path, move_to: None, contents: vec![], chunks: vec![], exact: String::new(), replace: false });
             continue;
         }
         let Some(cur) = patches.last_mut() else {
@@ -168,7 +176,7 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
                 continue;
             }
             Kind::Delete => return Err(verr("Delete file operations must not include content.")),
-            Kind::Update => {}
+            Kind::Update | Kind::Write => {}
         }
         // Hunk lines with no `@@` above them are one hunk with an empty header.
         let c = chunk.get_or_insert_with(|| Chunk { headerless: true, ..Default::default() });
@@ -541,7 +549,18 @@ pub const MAX_MEMORY_PAGE_BYTES: usize = 256 * 1024;
 
 /// Synchronous apply (caller holds path locks). Returns (result text, changed paths).
 pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, Vec<PathBuf>), ToolError> {
-    let patches = parse_patch(patch_text)?;
+    apply_file_patches(paths, &parse_patch(patch_text)?)
+}
+
+/// Write `content` to `path` exactly as given, with `patch`'s all-or-nothing
+/// writes: `replace` replaces the file there (keeping its mode) and fails when
+/// none is; otherwise it creates the file and fails when one is there.
+/// Caller holds the path lock.
+pub fn write_file(paths: &WorkspacePaths, path: &str, content: &str, replace: bool) -> Result<(String, Vec<PathBuf>), ToolError> {
+    apply_file_patches(paths, &[FilePatch { kind: Kind::Write, path: path.into(), move_to: None, contents: vec![], chunks: vec![], exact: content.into(), replace }])
+}
+
+fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(String, Vec<PathBuf>), ToolError> {
     let mut original: HashMap<PathBuf, Option<Snap>> = HashMap::new();
     let mut virt: HashMap<PathBuf, Option<VFile>> = HashMap::new();
     let mut touched: Vec<PathBuf> = vec![];
@@ -556,7 +575,7 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
             }
             Ok(virt[p].clone())
         };
-    for fp in &patches {
+    for fp in patches {
         let resolved = paths.resolve_input(&fp.path)?;
         let target = match &fp.move_to {
             Some(m) => Some(paths.resolve_input(m)?),
@@ -569,6 +588,19 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
                     return Err(verr(format!("Path already exists: {}", paths.display_path(&resolved))));
                 }
                 virt.insert(resolved.clone(), Some(VFile { content: lines_to_text(&fp.contents).into_bytes(), mode: DEFAULT_FILE_MODE }));
+                metadata.push(json!({"path": fp.path, "hunks": [{"old_start": 1, "new_start": 1}]}));
+                continue;
+            }
+            Kind::Write => {
+                if current.is_some() != fp.replace {
+                    return Err(if fp.replace {
+                        verr(format!("File not found: {}{}", paths.display_path(&resolved), paths.absolute_path_hint(&fp.path)))
+                    } else {
+                        verr(format!("Path already exists: {}", paths.display_path(&resolved)))
+                    });
+                }
+                let mode = current.map_or(DEFAULT_FILE_MODE, |c| c.mode);
+                virt.insert(resolved.clone(), Some(VFile { content: fp.exact.clone().into_bytes(), mode }));
                 metadata.push(json!({"path": fp.path, "hunks": [{"old_start": 1, "new_start": 1}]}));
                 continue;
             }
@@ -714,7 +746,49 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
     Ok((format!("@@ openagentd-diff-meta {meta}\nPatch applied successfully. Updated paths:\n{summary}{notes}"), changed))
 }
 
+/// The argument of a `patch` call that stands for a whole-file write, set
+/// only by `repair_tool_call`: `{path, content}`. The `patch_text` beside it
+/// is what permission checks, cards and labels read, and is not run; the
+/// write runs only when that text is [`write_stub`] for the same path and for
+/// the file's state when it runs (a file that exists needs the delete and add,
+/// so an ask-before-delete rule has asked), so a model cannot show one file
+/// and write another, or overwrite a file under a card that says "add".
+pub const WRITE_ARGUMENT: &str = "write";
+
+/// The `patch_text` of a repaired whole-file write: an add, preceded by a
+/// delete when the file already exists (an overwrite asks like a delete).
+pub fn write_stub(path: &str, exists: bool) -> String {
+    let delete = if exists { format!("*** Delete File: {path}\n") } else { String::new() };
+    format!("*** Begin Patch\n{delete}*** Add File: {path}\n*** End Patch")
+}
+
 pub struct PatchTool;
+
+impl PatchTool {
+    async fn write(&self, ctx: &ToolContext, w: &Value, patch_text: Option<&str>) -> ToolResult {
+        let (Some(path), Some(content)) = (w.get("path").and_then(Value::as_str), w.get("content").and_then(Value::as_str)) else {
+            return Err(verr("A whole-file write needs a path and content."));
+        };
+        // The card shows the path trimmed, one line.
+        if path != path.trim() || path.contains(['\n', '\r']) {
+            return Err(verr("The write path must have no surrounding whitespace or line breaks."));
+        }
+        let resolved = ctx.paths.resolve_input(path)?;
+        let _guard = appv3_core::acquire_all_locks(std::slice::from_ref(&resolved)).await;
+        let exists = resolved.exists();
+        let text = patch_text.unwrap_or_default();
+        if text != write_stub(path, exists) {
+            if text == write_stub(path, !exists) {
+                let now = if exists { "now exists" } else { "no longer exists" };
+                return Err(verr(format!("{path} {now} since this write was approved; send the write again.")));
+            }
+            return Err(verr("The patch_text does not describe this write."));
+        }
+        let (paths, path, content) = (ctx.paths.clone(), path.to_string(), content.to_string());
+        let (out, _changed) = tokio::task::spawn_blocking(move || write_file(&paths, &path, &content, exists)).await.map_err(ToolError::exec)??;
+        Ok(ToolOutput::Text(out))
+    }
+}
 
 #[async_trait]
 impl Tool for PatchTool {
@@ -725,6 +799,10 @@ impl Tool for PatchTool {
         crate::ToolEffect::Edits
     }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
+        // A `write {path, content}` call repaired to run here (`repair_tool_call`).
+        if let Some(w) = args.get(WRITE_ARGUMENT) {
+            return self.write(ctx, w, args.get("patch_text").and_then(Value::as_str)).await;
+        }
         let mut a = Args::new("patch", &args);
         let text = match a.raw(&["patch_text", "patch", "text", "content", "diff"]) {
             None => {

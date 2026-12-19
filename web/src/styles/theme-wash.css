@@ -1,7 +1,8 @@
-/* A theme's gradient wash (lib/custom-theme.ts), on only when the user turns it on:
- * static and anchored to the viewport so the outer stage, panel gaps, sidebar, chat,
- * docked composer bar, right dock, phone views, sticky headers, and Settings share
- * one continuous wash without seams. */
+/* A theme's gradient wash (lib/custom-theme.ts): static and anchored to the
+ * viewport so the outer stage, panel gaps, sidebar, chat, docked composer bar,
+ * right dock, phone views, sticky headers, and Settings share one continuous
+ * wash without seams. Only surfaces that paint their own background belong
+ * here: a see-through one would lay the wash twice over its parent's. */
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage],
 html[data-theme-wash] [data-stage-panel],
@@ -10,7 +11,7 @@ html[data-theme-wash] [data-sidebar-page],
 html[data-theme-wash] [data-review-dock],
 html[data-theme-wash] [data-dock-strip],
 html[data-theme-wash] [data-list-header],
-html[data-theme-wash] [data-focus-region="composer"],
+html[data-theme-wash] [data-composer-dock],
 html[data-theme-wash] header.mobile-safe-header,
 html[data-theme-wash] [data-phone-stack-page],
 html[data-theme-wash] [data-phone-dashboard],

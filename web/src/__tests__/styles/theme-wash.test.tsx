@@ -48,7 +48,7 @@ describe('theme gradient wash', () => {
       'html[data-theme-wash] [data-review-dock]',
       'html[data-theme-wash] [data-dock-strip]',
       'html[data-theme-wash] [data-list-header]',
-      'html[data-theme-wash] [data-focus-region="composer"]',
+      'html[data-theme-wash] [data-composer-dock]',
       'html[data-theme-wash] header.mobile-safe-header',
       'html[data-theme-wash] [data-phone-stack-page]',
       'html[data-theme-wash] [data-phone-dashboard]',
@@ -66,6 +66,8 @@ describe('theme gradient wash', () => {
     for (const sel of required) {
       expect(selectors).toContain(sel)
     }
+    // The inline composer is see-through inside the washed chat shell.
+    expect(selectors).not.toContain('html[data-theme-wash] [data-focus-region="composer"]')
   })
 
   it('places data-settings-page on the rendered SettingsPage surface box in both scroll and fill layouts', () => {
@@ -83,7 +85,7 @@ describe('theme gradient wash', () => {
   })
 
   it('keeps the composer, phone, overlay, editor, and Settings wash markers wired', () => {
-    expect(readSrc('components/composer/Composer.tsx')).toContain('data-focus-region="composer"')
+    expect(readSrc('components/composer/Composer.tsx')).toContain('data-composer-dock=')
     expect(readSrc('components/Sidebar.tsx')).toContain('data-sidebar-page=')
     expect(readSrc('components/phone/PhoneStack.tsx')).toContain('data-phone-stack-page=')
     expect(readSrc('components/phone/ServersScreen.tsx')).toContain('data-servers-screen=')

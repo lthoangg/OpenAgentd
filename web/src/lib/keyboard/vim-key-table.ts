@@ -37,6 +37,32 @@ export interface VimKeyEntry {
 /** The leader's key until a later part reads it from a setting. */
 export const VIM_LEADER_KEY = ' '
 
+/**
+ * Controls whose own Space activation wins over the leader: the order of
+ * Infinitary, which keeps Space for scrolling and pressing controls, and of
+ * Zed, which scopes Vim keys to its editor instead of workspace controls.
+ */
+const SPACE_ACTIVATED = [
+  'button',
+  'summary',
+  'a[href]',
+  '[role="button"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="option"]',
+  '[role="link"]',
+].join(', ')
+
+/** True when Space on this press's target belongs to the control, not the leader. */
+function spaceActivates(event: KeyboardEvent): boolean {
+  return event.key === VIM_LEADER_KEY && event.target instanceof Element && event.target.closest(SPACE_ACTIVATED) !== null
+}
+
 function move(key: VimMotionKey): (event: KeyboardEvent) => void {
   return () => { pressIntoArea(key) }
 }
@@ -155,6 +181,11 @@ export const vimKeyGate = {
   prefixKey(event: KeyboardEvent): boolean {
     const pending = pendingVimPrefix()
     if (pending === null) return false
+    if (spaceActivates(event)) {
+      endVimPrefix()
+      hideVimWriteHint()
+      return false
+    }
     if (isModifierKey(event.key)) return false
     if (event.ctrlKey || event.metaKey || event.altKey) {
       endVimPrefix()
@@ -192,6 +223,7 @@ export const vimKeyGate = {
   bareKey(event: KeyboardEvent): boolean {
     if (!isBarePrintableKey(event)) return false
     hideVimWriteHint()
+    if (spaceActivates(event)) return false
     const entry = singleKeyEntry(event)
     if (entry) entry.handler(event)
     else showVimWriteHint()

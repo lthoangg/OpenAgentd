@@ -1,7 +1,8 @@
 // Vim mode: the switch in Settings → Keyboard shortcuts (desktop only), bare
 // keys that never type and show the quiet i strip, i putting focus in the
-// composer, j/k/gg/G reading the transcript, and the sheet's Vim mode group
-// built from the one key table. A phone never shows the switch.
+// composer, j/k/gg/G reading the transcript, Space leading off controls while
+// a focused button keeps Space, and the sheet's Vim mode group built from the
+// one key table. A phone never shows the switch.
 // Feature notes: ../../features/vim-mode.md
 import { mkdirSync } from "node:fs"
 
@@ -126,6 +127,16 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect(input).toHaveValue("h")
     await page.keyboard.press("Backspace")
     await expect(input).toHaveValue("")
+  })
+
+  await step("Space presses a focused button while the leader still waits off controls", async () => {
+    const jump = page.getByRole("button", { name: /^Jump to latest/ }).first()
+    await expect(jump).toBeVisible()
+    await jump.focus()
+    await expect(jump).toBeFocused()
+    await page.keyboard.press("Space")
+    await expect.poll(fromEnd).toBeLessThanOrEqual(1)
+    await expect(hint).toHaveCount(0)
   })
 
   await step("the shortcuts sheet lists the mode's keys from the one key table", async () => {

@@ -402,6 +402,57 @@ describe('Vim mode — the pending prefix machine', () => {
   })
 })
 
+describe('Vim mode — Space activates focused controls and leads elsewhere', () => {
+  it('leaves Space to native and ARIA controls that Space activates', () => {
+    const button = document.createElement('button')
+    const span = document.createElement('span')
+    button.appendChild(span)
+    const details = document.createElement('details')
+    const summary = document.createElement('summary')
+    details.appendChild(summary)
+    const link = document.createElement('a')
+    link.href = '#here'
+    document.body.append(button, details, link)
+    const controls: Array<[string, HTMLElement]> = [
+      ['button', button],
+      ['button child', span],
+      ['summary', summary],
+      ['link', link],
+    ]
+    for (const role of ['button', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'checkbox', 'radio', 'option', 'link']) {
+      const el = document.createElement('div')
+      el.setAttribute('role', role)
+      el.tabIndex = 0
+      document.body.appendChild(el)
+      controls.push([`role ${role}`, el])
+    }
+    renderMode()
+    for (const [name, target] of controls) {
+      const event = press(target, ' ')
+      expect([name, event.defaultPrevented, pendingVimPrefix()]).toEqual([name, false, null])
+      expect(vimWriteHintElement()).toBeNull()
+    }
+  })
+
+  it('keeps Space as the leader off controls and ends a wait on a control', () => {
+    const transcript = renderTranscript()
+    const button = document.createElement('button')
+    transcript.appendChild(button)
+    renderMode()
+    const leader = actPress(transcript, ' ')
+    expect(leader.defaultPrevented).toBe(true)
+    expect(pendingVimPrefix()).toBe(' ')
+    const onButton = actPress(button, ' ')
+    expect(onButton.defaultPrevented).toBe(false)
+    expect(pendingVimPrefix()).toBeNull()
+    press(transcript, 'g')
+    expect(pendingVimPrefix()).toBe('g')
+    const afterG = actPress(button, ' ')
+    expect(afterG.defaultPrevented).toBe(false)
+    expect(pendingVimPrefix()).toBeNull()
+  })
+})
+
 describe('Vim mode — every printable key in every area', () => {
   it('types nothing in the sidebar, the transcript, a scroll-capture viewer or the page', () => {
     const { row, transcript, viewer } = areas()
@@ -417,7 +468,9 @@ describe('Vim mode — every printable key in every area', () => {
       else (document.activeElement as HTMLElement | null)?.blur?.()
       for (const key of PRINTABLE_KEYS) {
         const event = press(area.target, key, initFor(key))
-        expect([area.name, key, event.defaultPrevented]).toEqual([area.name, key, true])
+        // Space on a focused button belongs to the button, not the leader.
+        const controlSpace = area.name === 'sidebar' && key === ' '
+        expect([area.name, key, event.defaultPrevented]).toEqual([area.name, key, !controlSpace])
         resetVimPrefix()
         hideVimWriteHint()
       }

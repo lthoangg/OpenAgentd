@@ -3,9 +3,9 @@
 An off-by-default reading mode on a device with a fine pointer. With it on,
 bare printable keys never type: they run from one key table, or do nothing and
 show a quiet strip that names i for writing. j k h l and gg G are the arrow,
-Home and End keys pressed into the area in front, and r reloads the preview
-page of the canvas tab in front. Turned on in Settings → Keyboard shortcuts; a
-phone never shows the switch.
+Home and End keys pressed into the area in front, r reloads the preview page
+of the canvas tab in front, and Space waits as the leader off focused controls.
+Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 
 ## Sub-features
 
@@ -34,7 +34,12 @@ phone never shows the switch.
 - **Prefixes without a timeout:** g, w and the leader (Space) open a pending
   wait held by a state machine. No timer ends it: Esc ends it, a matching
   second key runs its entry, and any other key ends it and acts as itself.
-  A held first key keeps waiting.
+  A held first key keeps waiting. Space on a focused control that Space
+  activates (native button, summary, link, checkbox/radio input, or a
+  button/switch/tab/menuitem/checkbox/radio/option/link role) belongs to that
+  control, not the leader, as Infinitary keeps Space for scrolling and pressing
+  controls and Zed scopes Vim keys to its editor; a wait pending on Space ends
+  there and the control acts.
 - **File and diff viewers:** scroll-capture viewers stop counting as typing in
   the mode, so the gate and motions handle keys there.
 - **The shortcuts sheet:** while the mode is on, ⌘/ (Ctrl+/) lists a Vim
@@ -74,3 +79,6 @@ phone never shows the switch.
   does, and a second g g reaches the very first turn.
 - g, w and Space wait with no timeout; Esc ends the wait, and the next key
   otherwise acts as itself.
+- Space on a focused control that Space activates presses it (or scrolls its
+  native default) instead of starting the leader wait; the leader still works
+  on the transcript, the page body and other areas without such a control.

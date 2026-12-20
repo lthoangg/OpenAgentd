@@ -88,7 +88,6 @@ const { useTerminalStore, _resetTerminalStoreForTests } = await import('@/stores
 const REAL_VIEW: string = '../../../components/Terminal/TerminalView.tsx?real'
 const { TerminalView } = (await import(REAL_VIEW)) as typeof import('@/components/Terminal/TerminalView')
 const { onComposerInsert } = await import('@/lib/composer/composer-insert')
-const { TERMINAL_COMMAND_FIELD_KEY } = await import('@/components/Terminal/TerminalCommandField')
 
 const realMatchMedia = window.matchMedia
 /** A phone (narrow, touch) or a desktop window (wide, mouse). */
@@ -123,7 +122,6 @@ beforeEach(() => {
   term.element = undefined
   term.buffer.active.type = 'normal'
   term.scrollLines.mockClear()
-  localStorage.removeItem(TERMINAL_COMMAND_FIELD_KEY)
   term.select.mockClear()
   term.paste.mockClear()
   keyboard(false)
@@ -170,6 +168,13 @@ async function hold(from: { x: number; y: number }, to?: { x: number; y: number 
   await wait(600)
   if (to) touch('pointerMove', to.x, to.y)
   touch('pointerUp', (to ?? from).x, (to ?? from).y)
+}
+
+/** Whether the browser's touchend after the last lift was stopped (no mouse events, no click, no focus). */
+function liftStopped() {
+  const event = new TouchEvent('touchend', { bubbles: true, cancelable: true })
+  screen.getByTestId('terminal-surface').dispatchEvent(event)
+  return event.defaultPrevented
 }
 
 /** Press a control as a finger does: the press, then its click. */
@@ -270,20 +275,20 @@ describe('phone: hold to select', () => {
     expect(term.paste).toHaveBeenCalledWith('one\ntwo\nthree')
   })
 
-  it('⋯ opens Select all, Find, Type in a line field and Clear; the line field row turns the field on', async () => {
+  it('⋯ on the selection bar and ⋯ in the key bar open the same actions: Paste, Find, Select all, Clear', async () => {
     device('phone')
+    clipboard('from the clipboard')
     await openTerminal()
     await hold(cell(10, 4))
     press(screen.getByRole('button', { name: 'More actions' }))
-    for (const name of ['Select all', 'Find', 'Type in a line field', 'Clear']) {
-      expect(await screen.findByRole('button', { name })).toBeInTheDocument()
-    }
-    press(screen.getByRole('button', { name: 'Type in a line field' }))
-    const field = await screen.findByRole('textbox', { name: 'Command' })
-    fireEvent.change(field, { target: { value: 'echo "xin chào"' } })
-    fireEvent.submit(field.closest('form')!)
-    expect(sent).toEqual(['echo "xin chào"', '\r'])
-    expect(localStorage.getItem(TERMINAL_COMMAND_FIELD_KEY)).toBe('on')
+    const names = async () => Array.from((await screen.findByRole('dialog', { name: 'Terminal' })).querySelectorAll('button')).map((b) => b.textContent)
+    expect(await names()).toEqual(['Paste', 'Find', 'Select all', 'Clear'])
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Terminal' })).toBeNull())
+    press(screen.getByRole('button', { name: 'More terminal actions' }))
+    expect(await names()).toEqual(['Paste', 'Find', 'Select all', 'Clear'])
+    await act(async () => press(screen.getByRole('button', { name: 'Paste' })))
+    expect(term.paste).toHaveBeenCalledWith('from the clipboard')
   })
 
   it('a tap after a selection clears it', async () => {
@@ -295,10 +300,20 @@ describe('phone: hold to select', () => {
     touch('pointerUp', 200, 200)
     expect(selection).toBe('')
     expect(screen.queryByRole('toolbar', { name: 'Selection' })).toBeNull()
+    // Only that: the release is stopped, so xterm takes no click and the keyboard stays down.
+    expect(liftStopped()).toBe(true)
+  })
+
+  it('a tap with nothing selected is left to xterm, which brings the keyboard up', async () => {
+    device('phone')
+    await openTerminal()
+    touch('pointerDown', 200, 200)
+    touch('pointerUp', 200, 200)
+    expect(liftStopped()).toBe(false)
   })
 })
 
-describe('phone: key bar and command field', () => {
+describe('phone: key bar', () => {
   it('sends Ctrl+← as a word jump and releases Ctrl', async () => {
     device('phone')
     keyboard(true)

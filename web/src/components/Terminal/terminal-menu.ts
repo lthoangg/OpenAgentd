@@ -5,15 +5,16 @@
  *   (``terminalMenuItems``, ``TerminalContextMenu``).
  * - On touch, a hold selects (``use-terminal-touch.ts``) and a bar floats
  *   over the selection (``touchBarItems``): Copy, Paste, Add to chat, or
- *   on a blank cell Paste and Select all. Its ⋯ opens the rest as a sheet
- *   (``touchMoreItems``): Select all, Find, the line field switch, Clear.
+ *   on a blank cell Paste and Select all. Its ⋯, and the ⋯ key in the key
+ *   bar, open every action as a sheet (``touchMoreItems``): Paste, Find,
+ *   Select all, Clear.
  */
 import type { OS } from '@/hooks/use-platform'
 import { formatChord } from '@/lib/keyboard/chord'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { addToChatShortcutLabel } from './terminal-keys'
 
-export type TerminalMenuAction = 'copy' | 'paste' | 'select-all' | 'find' | 'add-to-chat' | 'clear' | 'line-field'
+export type TerminalMenuAction = 'copy' | 'paste' | 'select-all' | 'find' | 'add-to-chat' | 'clear'
 
 export interface TerminalMenuItem {
   action: TerminalMenuAction
@@ -49,12 +50,12 @@ export function touchBarItems(hasSelection: boolean): TerminalMenuItem[] {
     : [{ action: 'paste', label: 'Paste' }, { action: 'select-all', label: 'Select all' }]
 }
 
-/** The bar's ⋯ sheet. ``lineFieldOn``: the line field shows, so its row turns it off. */
-export function touchMoreItems(lineFieldOn: boolean): TerminalMenuItem[] {
+/** The ⋯ sheet, from the selection bar or the key bar: every action a finger has. */
+export function touchMoreItems(): TerminalMenuItem[] {
   return [
-    { action: 'select-all', label: 'Select all' },
+    { action: 'paste', label: 'Paste' },
     { action: 'find', label: 'Find' },
-    { action: 'line-field', label: lineFieldOn ? 'Type in the terminal' : 'Type in a line field' },
+    { action: 'select-all', label: 'Select all' },
     { action: 'clear', label: 'Clear', separatorBefore: true },
   ]
 }

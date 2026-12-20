@@ -5,7 +5,8 @@
  * scroll), so this hook owns the surface's touches. Four gestures:
  *
  * - tap: left alone; xterm focuses its input and the soft keyboard comes
- *   up. ``onTap`` drops a touch selection first.
+ *   up. A tap that only drops a touch selection (``onTap`` answers true)
+ *   stops there: its release is swallowed, so the keyboard stays as it was.
  * - drag: scroll, with a fling (``terminal-touch-scroll.ts``);
  * - hold and lift: select the word under the finger (``onHold``, then
  *   ``onHoldEnd``); its handles widen it;
@@ -35,8 +36,8 @@ export interface TerminalTouchHandlers {
   /** The held finger started to drag: it steers now, and selects nothing. */
   onSteerStart: () => void
   onHoldEnd: () => void
-  /** A tap: the keyboard comes up as usual. */
-  onTap: () => void
+  /** A tap. True when it dropped a selection, and should do nothing else. */
+  onTap: () => boolean
 }
 
 interface Options extends TerminalTouchHandlers {
@@ -64,8 +65,9 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
     let holdTimer: number | null = null
     let stopMomentum: () => void = () => {}
     let last = { x: 0, y: 0 }
-    // A hold just ended: its touchend is cancelled (below).
-    let holdLifted = false
+    // A hold, or a tap that dropped a selection, just lifted: its touchend
+    // is cancelled (below), so no click reaches xterm.
+    let stopTouchEnd = false
     // Steps the steering finger has sent so far, signed along its axis.
     let steered = 0
 
@@ -116,7 +118,7 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
     const onDown = (event: PointerEvent) => {
       if (event.pointerType === 'mouse') return
       stopMomentum()
-      holdLifted = false
+      stopTouchEnd = false
       // A finger whose lift never reached the surface (a sheet or the webview
       // took it) must not count as a second finger.
       if (event.isPrimary && pointers.size > 0) {
@@ -168,13 +170,16 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
         // press and cancelled the pointer (Chromium does). The release must
         // not also click: that would focus xterm and bring the keyboard up.
         swallowReleaseClick()
-        holdLifted = !cancelled
+        stopTouchEnd = !cancelled
         if (prev.kind === 'held') handlersRef.current.onHoldEnd()
         else handlersRef.current.onSteer(null)
       } else if (cancelled) {
         return
       } else if (prev.kind === 'pressed') {
-        handlersRef.current.onTap()
+        if (handlersRef.current.onTap()) {
+          swallowReleaseClick()
+          stopTouchEnd = true
+        }
       } else if (prev.kind === 'scrolling') {
         stopMomentum = startMomentum(prev.velocity, scroll)
       }
@@ -189,8 +194,8 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
     // the hold made and bring the keyboard up. Cancelling the touchend stops
     // them; the click is swallowed too (swallowReleaseClick).
     const onTouchEnd = (event: TouchEvent) => {
-      if (!holdLifted) return
-      holdLifted = false
+      if (!stopTouchEnd) return
+      stopTouchEnd = false
       if (event.cancelable) event.preventDefault()
     }
 

@@ -9,8 +9,7 @@ describe('touch menus', () => {
   })
 
   it("the bar's ⋯ has the rest, with the line field switch worded for its state", () => {
-    expect(touchMoreItems(false).map((item) => item.label)).toEqual(['Select all', 'Find', 'Type in a line field', 'Clear'])
-    expect(touchMoreItems(true).map((item) => item.label)).toContain('Type in the terminal')
+    expect(touchMoreItems().map((item) => item.label)).toEqual(['Paste', 'Find', 'Select all', 'Clear'])
   })
 })
 

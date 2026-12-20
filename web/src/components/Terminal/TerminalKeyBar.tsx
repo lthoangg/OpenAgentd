@@ -6,9 +6,10 @@
  * keyboard. This bar supplies them, after the accessory row of Termius.
  *
  * One row, the same whether the soft keyboard is up or down, so a key never
- * moves under the thumb: Esc, Tab, Ctrl, ^C, the four arrows, Enter (with the keyboard down it answers a prompt) and, at
- * the right end, the key that shows or hides the keyboard. Every key fits a 390pt phone; nothing hides behind a
- * More. The iOS ``#+=`` page has the symbols a shell needs.
+ * moves under the thumb: Esc, Tab, Ctrl, ^C, the four arrows, Enter (with
+ * the keyboard down it answers a prompt), then under the right thumb ⋯ (every
+ * terminal action, as a sheet) and the key that shows or hides the keyboard.
+ * Every key fits a 390pt phone. The iOS ``#+=`` page has the symbols a shell needs.
  *
  * ``Ctrl`` is a sticky modifier owned by the parent (``TerminalView``):
  * soft-keyboard letters flow through xterm's ``onData``, so the modifier is
@@ -18,7 +19,7 @@
  */
 
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CornerDownLeft, Keyboard, KeyboardOff } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CornerDownLeft, Ellipsis, Keyboard, KeyboardOff } from 'lucide-react'
 
 import { haptic } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,8 @@ interface TerminalKeyBarProps {
   /** The soft keyboard is up: the first key puts it away. */
   keyboardUp: boolean
   onToggleKeyboard: () => void
+  /** Open the terminal's actions (Paste, Find, Select all, Clear). */
+  onMore: () => void
 }
 
 const ARROWS = {
@@ -141,7 +144,7 @@ function RepeatableKey({ label, seq, onSend, children }: { label: string; seq: s
 /** A hairline between the bar's groups. */
 const Divider = () => <span aria-hidden="true" className="mx-px h-5 w-px shrink-0 bg-(--color-border-subtle)" />
 
-export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onToggleKeyboard }: TerminalKeyBarProps) {
+export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onToggleKeyboard, onMore }: TerminalKeyBarProps) {
   const arrow = (key: keyof typeof ARROWS) => {
     const { label, seq, Icon } = ARROWS[key]
     return (
@@ -167,7 +170,10 @@ export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onT
         <CornerDownLeft className="h-4 w-4" aria-hidden="true" />
       </Key>
       <Divider />
-      {/* Last, under the right thumb: it shows or hides the keyboard. */}
+      {/* Last, under the right thumb: the actions, and the keyboard. */}
+      <Key label="More terminal actions" onPress={onMore}>
+        <Ellipsis className="h-4 w-4" aria-hidden="true" />
+      </Key>
       <Key label={keyboardUp ? 'Hide keyboard' : 'Show keyboard'} onPress={onToggleKeyboard}>
         <KeyboardIcon className="h-4 w-4" aria-hidden="true" />
       </Key>

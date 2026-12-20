@@ -44,7 +44,6 @@ import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { getTerminalRuntime, terminalClosedMessage, useTerminalStore } from '@/stores/useTerminalStore'
 import { closedReasonOf, shellErrorOf } from '@/stores/terminal-state'
 import { terminalFontSize } from '@/lib/terminal-font'
-import { readCommandFieldOn, TerminalCommandField, writeCommandFieldOn } from './TerminalCommandField'
 import { TerminalContextMenu } from './TerminalContextMenu'
 import { addToChatShortcutLabel } from './terminal-keys'
 import { TerminalKeyBar } from './TerminalKeyBar'
@@ -82,8 +81,6 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const touchFirst = useTouchFirst()
   const keyboardOpen = useKeyboardOpen()
   const [focusWithin, setFocusWithin] = useState(false)
-  const [commandFieldOn, setCommandFieldOn] = useState(readCommandFieldOn)
-  const commandFieldRef = useRef<HTMLInputElement>(null)
   const { resolved } = useThemePreference()
   const textSize = useDisplayPrefsStore((s) => s.textSize)
   // The one open menu: the touch ⋯ sheet or the pointer menu (terminal-menu-state).
@@ -235,36 +232,15 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     (data: string) => {
       useTerminalStore.getState().sendInput(sessionId, data)
       // A key never brings the keyboard up (only the keyboard key does).
-      // With it up, the keyboard stays on the terminal, or on the command
-      // field while one types there: the key goes to the shell (^C, history
-      // arrows) and the field keeps the keyboard.
-      if (keyboardOpen && document.activeElement !== commandFieldRef.current) getTerminalRuntime(sessionId)?.handle?.term.focus()
+      // With it up, the keyboard stays on the terminal.
+      if (keyboardOpen) getTerminalRuntime(sessionId)?.handle?.term.focus()
     },
     [keyboardOpen, sessionId],
   )
 
-  const submitLine = useCallback((line: string) => {
-    const term = getTerminalRuntime(sessionId)?.handle?.term
-    if (!term) return
-    // xterm's paste, as Run in terminal: bracketed, through the same input path.
-    if (line !== '') term.paste(line)
-    useTerminalStore.getState().sendInput(sessionId, '\r')
-  }, [sessionId])
-
-  const toggleCommandField = useCallback(() => {
-    const next = !commandFieldOn
-    setCommandFieldOn(next)
-    writeCommandFieldOn(next)
-    // The keyboard follows: into the new field, or back to the terminal.
-    if (next) requestAnimationFrame(() => commandFieldRef.current?.focus())
-    else getTerminalRuntime(sessionId)?.handle?.term.focus()
-  }, [commandFieldOn, sessionId])
-
-  /** Bring the soft keyboard up: into the command field when it is on. */
   const showKeyboard = useCallback(() => {
-    if (commandFieldOn && commandFieldRef.current) commandFieldRef.current.focus()
-    else getTerminalRuntime(sessionId)?.handle?.term.focus()
-  }, [commandFieldOn, sessionId])
+    getTerminalRuntime(sessionId)?.handle?.term.focus()
+  }, [sessionId])
 
   const hideKeyboard = useCallback(() => {
     const active = document.activeElement
@@ -330,11 +306,8 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       case 'clear':
         useTerminalStore.getState().clear(sessionId)
         break
-      case 'line-field':
-        toggleCommandField()
-        break
     }
-  }, [addToChat, openFind, sendTouchSelection, sessionId, toggleCommandField, touchMenu, touchSelectAll])
+  }, [addToChat, openFind, sendTouchSelection, sessionId, touchMenu, touchSelectAll])
 
   const search = getTerminalRuntime(sessionId)?.handle?.search
   // A phone always has the key bar; a tablet while its soft keyboard is up
@@ -425,7 +398,6 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
           </div>
         )}
       </div>
-      {showKeyBar && commandFieldOn && <TerminalCommandField onSubmit={submitLine} inputRef={commandFieldRef} />}
       {showKeyBar && (
         <TerminalKeyBar
           onKey={sendKey}
@@ -434,6 +406,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
           // A tablet shows the bar only while its keyboard is up.
           keyboardUp={keyboardOpen || !isMobile}
           onToggleKeyboard={keyboardOpen || !isMobile ? hideKeyboard : showKeyboard}
+          onMore={openMoreActions}
         />
       )}
 
@@ -441,7 +414,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         open={terminalMenu.kind === 'actions'}
         onClose={() => sendMenu({ type: 'close' })}
         title="Terminal"
-        items={touchMoreItems(commandFieldOn).map((item) => ({
+        items={touchMoreItems().map((item) => ({
           id: item.action,
           label: item.label,
           separatorBefore: item.separatorBefore,

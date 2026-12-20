@@ -13,13 +13,15 @@ A shell in the session's workspace, inside the canvas.
   takes the keys at once (no click into it). Exiting the shell closes its tab
   and hides the canvas if that was its last tab, without interrupting typing
   in the chat. Ctrl+D beside Changes leaves Changes open.
-- On a phone: one key bar under the terminal, the same 10 keys with the
-  keyboard up or down (Esc, Tab, Ctrl, ^C, the four arrows, Enter,
-  then the keyboard key at the right end).
+- On a phone: one key bar under the terminal, the same 11 keys with the
+  keyboard up or down (Esc, Tab, Ctrl, ^C, the four arrows, Enter, then ⋯
+  and the keyboard key at the right end). ⋯ opens Paste, Find, Select all
+  and Clear.
 - On a phone: the gestures on the terminal. A drag scrolls. A hold, then
   lift, selects the word under the finger, with handles that widen it and a
   bar over it: Copy, Paste, Add to chat and ⋯ (a hold on blank space: Paste,
-  Select all, ⋯). ⋯ opens Select all, Find, Type in a line field and Clear.
+  Select all, ⋯). ⋯ opens the same sheet as the key bar's ⋯. A tap that
+  clears a selection does nothing else (the keyboard does not come up).
   A hold, then drag, steers the cursor: arrow keys, one per cell sideways
   (one per two rows up or down), with a small pad in the corner showing the
   direction.
@@ -61,7 +63,6 @@ A shell in the session's workspace, inside the canvas.
   lifts it on its own).
 - Wait for a closing sheet to leave before the next touch on the terminal:
   its scrim takes the touch while it slides away.
-- The command line field is not driven (only its ⋯ row is checked).
 - Open Terminal from the palette, not the launcher, to test focus: Chromium
   focuses a clicked button, but macOS WebKit does not, so there the chat
   keeps focus. The palette hands focus back to the chat as it closes, which

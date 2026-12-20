@@ -11,11 +11,13 @@ function renderBar(overrides: Partial<{
   onCtrlToggle: () => void
   keyboardUp: boolean
   onToggleKeyboard: () => void
+  onMore: () => void
 }> = {}) {
   const props = {
     onKey: mock(() => {}),
     onCtrlToggle: mock(() => {}),
     onToggleKeyboard: mock(() => {}),
+    onMore: mock(() => {}),
     ...overrides,
   }
   render(<TerminalKeyBar {...props} ctrlArmed={overrides.ctrlArmed ?? false} keyboardUp={overrides.keyboardUp ?? true} />)
@@ -30,11 +32,11 @@ const keyOrder = () =>
 
 const KEYS_BEFORE_KEYBOARD = [
   'Esc', 'Tab', 'Ctrl', 'Send Ctrl+C (interrupt)',
-  'Arrow left', 'Arrow up', 'Arrow down', 'Arrow right', 'Enter',
+  'Arrow left', 'Arrow up', 'Arrow down', 'Arrow right', 'Enter', 'More terminal actions',
 ]
 
 describe('TerminalKeyBar', () => {
-  it('is one row of 10 keys that never scrolls', () => {
+  it('is one row of 11 keys that never scrolls, ⋯ just before the keyboard key', () => {
     renderBar({ keyboardUp: true })
     expect(keyOrder()).toEqual([...KEYS_BEFORE_KEYBOARD, 'Hide keyboard'])
     expect(screen.getByRole('toolbar').className).not.toContain('overflow-x')
@@ -43,6 +45,13 @@ describe('TerminalKeyBar', () => {
   it('keeps every key in its place with the keyboard down; only the keyboard key at the right end turns to Show', () => {
     renderBar({ keyboardUp: false })
     expect(keyOrder()).toEqual([...KEYS_BEFORE_KEYBOARD, 'Show keyboard'])
+  })
+
+  it('⋯ opens the actions and sends nothing', () => {
+    const { onMore, onKey } = renderBar()
+    fireEvent.click(screen.getByRole('button', { name: 'More terminal actions' }))
+    expect(onMore).toHaveBeenCalledTimes(1)
+    expect(onKey).not.toHaveBeenCalled()
   })
 
   it('sends each key as its bytes', () => {

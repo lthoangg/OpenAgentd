@@ -195,15 +195,18 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   `Ctrl+Tab`, `Mod+Shift+[`/`]`) act on the strip.
 - **The terminal surface has one menu.** Right-click with a pointer opens
   it (`terminal-menu.ts`) with every row and its keys. On touch a hold
-  selects the word under the finger in place (xterm's own selection, so
-  copy runs the desktop's code); a drag before lifting, or either handle
-  after, widens it. A bar over the selection offers Copy, Paste, Add to
-  chat and ⋯ (on blank space: Paste, Select all, ⋯); ⋯ opens Select all,
-  Find, the line field switch and Clear as a sheet. The surface owns its
-  touches (`use-terminal-touch.ts`): tap types, drag scrolls, hold selects;
-  two fingers do nothing. The touch key bar is one row that never changes
-  or scrolls: Esc, Tab, Ctrl, ^C, the arrows, Enter and, at the
-  right end, the keyboard key fit a 390pt phone with the soft keyboard up
-  or down. It shows on a
+  and lift selects the word under the finger in place (xterm's own
+  selection, so copy runs the desktop's code); either handle widens it. A
+  bar over the selection offers Copy, Paste, Add to chat and ⋯ (on blank
+  space: Paste, Select all, ⋯). The surface owns its touches
+  (`use-terminal-touch.ts`): a tap types, but a tap that only clears a
+  selection does nothing else; a drag scrolls; a hold then a drag steers the
+  cursor with arrow keys (one per cell sideways, one per two rows up or
+  down, locked to the first axis), a small pad in the corner lighting the
+  direction; two fingers do nothing. No gesture has a mode. The touch key
+  bar is one row that never changes or scrolls: Esc, Tab, Ctrl, ^C, the
+  arrows, Enter, then under the right thumb ⋯ (Paste, Find, Select all and
+  Clear as a sheet, the same as the selection bar's ⋯) and the keyboard
+  key, fitting a 390pt phone with the soft keyboard up or down. It shows on a
   phone, and on a tablet while the soft keyboard is up for the terminal.
   Terminal text follows Text size.

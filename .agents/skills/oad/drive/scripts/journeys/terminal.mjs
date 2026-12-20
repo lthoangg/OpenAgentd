@@ -141,7 +141,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     }
   }
 
-  const KEYS = ["Esc", "Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter"]
+  const KEYS = ["Esc", "Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter", "More terminal actions"]
   const keyNames = () => keys.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent))
   /** The centre of a column's cell on the screen row whose text is exactly ``text``. */
   async function cellOf(text, col) {
@@ -160,7 +160,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   }
   const selectionBar = page.getByRole("toolbar", { name: "Selection" })
 
-  await step("one key bar of 10 keys, the same with the keyboard down", async () => {
+  await step("one key bar of 11 keys, the same with the keyboard down", async () => {
     await expect.poll(keyNames).toEqual([...KEYS, "Show keyboard"])
     expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
   })
@@ -265,11 +265,19 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await expect(selectionBar.getByRole("button")).toHaveText(["Paste", "Select all", ""])
     await selectionBar.getByRole("button", { name: "More actions" }).click()
     const sheet = page.getByRole("dialog", { name: "Terminal" })
-    await expect(sheet.getByRole("button")).toHaveText(["Select all", "Find", "Type in a line field", "Clear"])
+    await expect(sheet.getByRole("button")).toHaveText(["Paste", "Find", "Select all", "Clear"])
   })
 
   await step("the sheet closes", async () => {
     const sheet = page.getByRole("dialog", { name: "Terminal" })
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+  })
+
+  await step("⋯ in the key bar opens the same actions", async () => {
+    await keys.getByRole("button", { name: "More terminal actions" }).click()
+    const sheet = page.getByRole("dialog", { name: "Terminal" })
+    await expect(sheet.getByRole("button")).toHaveText(["Paste", "Find", "Select all", "Clear"])
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
   })

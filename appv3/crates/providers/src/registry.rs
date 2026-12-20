@@ -556,7 +556,22 @@ pub fn get_model_limits(model_id: Option<&str>) -> ModelLimits {
 }
 
 pub fn get_model_cost(model_id: Option<&str>) -> ModelCost {
-    deepseek_peak_cost(model_id).unwrap_or_else(|| get_model_entry(model_id).map(|v| cost_of(&v)).unwrap_or_default())
+    if let Some(c) = deepseek_peak_cost(model_id) {
+        return c;
+    }
+    if let Some(c) = model_id.and_then(|id| hosted_list_price(&load_model_registry(), &id.to_lowercase())) {
+        return c;
+    }
+    get_model_entry(model_id).map(|v| cost_of(&v)).unwrap_or_default()
+}
+
+/// The list price of the hosted model (`agentd:<served id>`, lowercase): the
+/// same model's models.dev entry, matched by name as a self-hosted model is,
+/// so a session shows what it would cost through a provider's API. Only the
+/// price is taken: the gate, not the match, decides context and thinking.
+fn hosted_list_price(reg: &Arc<Registry>, id: &str) -> Option<ModelCost> {
+    let served = id.strip_prefix(crate::hosted_model::PROVIDER_ID)?.strip_prefix(':')?;
+    self_hosted::entry(reg, id, || self_hosted::cached_match(reg, served)).map(|v| cost_of(&v))
 }
 
 /// The price in effect at `at`: [`get_model_cost`], except that DeepSeek's
@@ -854,5 +869,23 @@ mod tests {
         for m in ["deepseek:deepseek-v9", "openrouter:deepseek/deepseek-v4-flash", "openai:gpt-5"] {
             assert_eq!(get_model_cost_at(Some(m), off), get_model_cost(Some(m)), "{m}");
         }
+    }
+
+    #[test]
+    fn the_hosted_model_costs_the_list_price_of_the_same_model() {
+        let md = json!({
+            "alibaba": {"id": "alibaba", "models": {"qwen4-35b-a3b": {"id": "qwen4-35b-a3b", "cost": {"input": 0.06, "output": 0.36, "cache_read": 0.003}}}},
+            "openrouter": {"id": "openrouter", "models": {"qwen/qwen4-35b-a3b": {"id": "qwen/qwen4-35b-a3b", "cost": {"input": 0.02, "output": 0.15}}}},
+        });
+        let reg = Arc::new(build_registry(Some(&md), &Registry::new()));
+        assert_eq!(hosted_list_price(&reg, "agentd:qwen4-35b-a3b"), Some(cost(0.06, 0.36, 0.003)), "the maker's price");
+        assert_eq!(hosted_list_price(&reg, "agentd:my-finetune"), None, "no match, no price");
+        assert_eq!(hosted_list_price(&reg, "openrouter:qwen/qwen4-35b-a3b"), None, "only the hosted provider");
+
+        // The user's own entry wins field by field; what it leaves out comes from the match.
+        let mut overlay = Registry::new();
+        overlay.insert("agentd:qwen4-35b-a3b".into(), json!({"cost": {"input": 1.0}}));
+        let reg = Arc::new(build_registry(Some(&md), &overlay));
+        assert_eq!(hosted_list_price(&reg, "agentd:qwen4-35b-a3b"), Some(cost(1.0, 0.36, 0.003)), "the user's input price over the maker's");
     }
 }

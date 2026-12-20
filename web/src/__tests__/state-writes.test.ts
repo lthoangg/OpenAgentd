@@ -113,7 +113,7 @@ const ACCOUNT_COMPUTERS_HOST: ReducerHost = {
 const PROVIDER_CARD_HOST: ReducerHost = {
   file: 'components/settings/pages/settings.models/ProviderCard.tsx',
   siblings: {
-    expanded: 'whether the row is open: a toggle',
+    expandedState: 'whether the row is open when no list owns it (`expanded`): a toggle',
     apiKey: 'the key typed: form input',
     keyLabel: "the new key's name: form input",
     baseUrl: "the server's address: form input",

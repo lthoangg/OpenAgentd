@@ -522,24 +522,63 @@ describe('ModelsSettingsPage', () => {
       expect(within(add).queryByRole('button', { name: /Show \d+ more/ })).toBeNull()
     })
 
-    it('filters the providers to add by name, and says when none match', async () => {
+    it('filters every group from one field at the top, and says when none match', async () => {
       useProviders([
         provider('Alpha'),
+        provider('Kite', { is_disconnected: true }),
         ...['Delta', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'].map((id) => provider(id, { is_configured: false, is_saved: false, is_reachable: null })),
       ])
       renderPage()
-      const field = await screen.findByPlaceholderText('Filter 6 providers')
-      fireEvent.change(field, { target: { value: 'kil' } })
-      const add = screen.getByRole('region', { name: /Add a provider/ })
+      const field = await screen.findByPlaceholderText('Filter 8 providers')
+      fireEvent.change(field, { target: { value: 'ki' } })
+      // A group with no match drops out; the others keep only what matches.
+      expect(screen.queryByRole('region', { name: /^Connected/ })).toBeNull()
+      expect(within(screen.getByRole('region', { name: 'Hidden from pickers 1' })).getByRole('button', { name: /Kite/ })).toBeTruthy()
+      const add = screen.getByRole('region', { name: 'Add a provider 1' })
       expect(within(add).getByRole('button', { name: /Kilo/ })).toBeTruthy()
-      expect(within(add).queryByRole('button', { name: /Delta/ })).toBeNull()
-      // The connected list is not filtered.
-      expect(screen.getByRole('button', { name: /Alpha/ })).toBeTruthy()
+
+      fireEvent.change(field, { target: { value: 'alp' } })
+      expect(within(screen.getByRole('region', { name: 'Connected 1' })).getByRole('button', { name: /Alpha/ })).toBeTruthy()
 
       fireEvent.change(field, { target: { value: 'zzz' } })
       expect(screen.getByText('Nothing matches')).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
-      expect(within(add).getByRole('button', { name: /Delta/ })).toBeTruthy()
+      expect(screen.getByRole('button', { name: /Delta/ })).toBeTruthy()
+    })
+
+    it('finds a provider by one of its models, and opens it on those models', async () => {
+      useProviders([
+        provider('Alpha', { cached_models: ['large-4', 'medium-4', 'small-4'] }),
+        provider('Bravo', { cached_models: ['gpt-5'] }),
+      ])
+      renderPage()
+      fireEvent.change(await screen.findByPlaceholderText('Filter 2 providers'), { target: { value: 'large' } })
+      const connected = screen.getByRole('region', { name: 'Connected 1' })
+      const alpha = within(connected).getByRole('button', { name: /^Alpha/ })
+      expect(alpha.textContent).toContain('1 model matches')
+      fireEvent.click(alpha)
+      expect(within(connected).getByText('Alpha:large-4')).toBeTruthy()
+      expect(within(connected).queryByText('Alpha:medium-4')).toBeNull()
+    })
+
+    it('sets an open provider apart as its own card, keeping the rest together', async () => {
+      useProviders([provider('Alpha'), provider('Bravo'), provider('Charlie')])
+      renderPage()
+      const connected = await screen.findByRole('region', { name: 'Connected 3' })
+      const frames = () => Array.from(connected.querySelectorAll('[data-provider-frame]')) as HTMLElement[]
+      expect(frames().filter((f) => f.className.includes('mt-2'))).toHaveLength(0)
+      const bravo = within(connected).getByRole('button', { name: /^Bravo/ })
+      fireEvent.click(bravo)
+      const [a, b, c] = frames()
+      expect(b.getAttribute('data-provider-frame')).toBe('open')
+      // Bravo: rounded on both ends with space above; Charlie starts a new card.
+      expect(a.className).toContain('rounded-b-surface')
+      expect(b.className).toContain('mt-2')
+      expect(b.className).toContain('rounded-t-surface')
+      expect(b.className).toContain('rounded-b-surface')
+      expect(c.className).toContain('mt-2')
+      // The same row element: opening never remounts it, so focus stays.
+      expect(within(connected).getByRole('button', { name: /^Bravo/ })).toBe(bravo)
     })
 
     it('opens a provider to add when Connect is chosen, with its key form', async () => {
@@ -597,14 +636,16 @@ describe('ModelsSettingsPage', () => {
       )
     }
 
-    it('lists hidden ones after the shown connected ones, saying so', async () => {
+    it('lists hidden ones in their own group, with no chip', async () => {
       useMixedProviders()
       renderPage()
-      const connected = await screen.findByRole('region', { name: 'Connected 4' })
-      expect(Array.from(connected.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Alpha', 'Echo', 'Bravo', 'Charlie'])
-      expect(within(connected).getAllByText('Hidden from pickers')).toHaveLength(2)
+      const connected = await screen.findByRole('region', { name: 'Connected 2' })
+      expect(Array.from(connected.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Alpha', 'Echo'])
+      const hidden = screen.getByRole('region', { name: 'Hidden from pickers 2' })
+      expect(Array.from(hidden.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Bravo', 'Charlie'])
+      expect(hidden.querySelectorAll('[data-slot="chip"]')).toHaveLength(0)
+      expect(hidden.querySelectorAll('[data-provider-connect]')).toHaveLength(0)
       expect(screen.getByRole('region', { name: 'Add a provider 1' })).toBeTruthy()
-      expect(screen.queryByText('1 connected')).toBeNull()
     })
   })
 })

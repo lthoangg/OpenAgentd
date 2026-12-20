@@ -12,9 +12,10 @@ Find a setting, change it, and have it stay changed.
   a Back to its list.
 - Search, whose results name a section or a setting inside one.
 - Device settings on the Appearance page: theme and text size.
-- Model providers: providers you have under "Connected N", then "Add a
-  provider N" with a filter, four shown, "Show N more" for the rest, and a
-  Connect button on each (no "Not connected" chip).
+- Model providers: one filter on top (names and model ids), then
+  "Connected N", "Hidden from pickers N", and "Add a provider N" with four
+  shown, "Show N more" for the rest, and a Connect button on each (no "Not
+  connected" chip). An open provider is a card of its own.
 - AWS Bedrock's card: region, profile, API key, and an optional project ID
   with a help line.
 - Tools → Code checks: the "Check code after edits" switch turns language
@@ -39,8 +40,8 @@ Find a setting, change it, and have it stay changed.
 - Tools → Code checks: switch "Check code after edits", list "Languages
   checked" with one listitem per language.
 - A result for a setting is named "<setting>, in <page>" ("…, in Model providers").
-- Model providers: regions "Connected" and "Add a provider", searchbox
-  "Filter N providers", button "Show N more".
+- Model providers: regions "Connected", "Hidden from pickers" and "Add a
+  provider", searchbox "Filter N providers" above them, button "Show N more".
 - A page's row: a button whose name starts with the page's name (the
   sidebar's may carry a count, "Extensions 1 needs sign-in").
 - Theme: `html` gains the class `dark`. Text size: `html` gets

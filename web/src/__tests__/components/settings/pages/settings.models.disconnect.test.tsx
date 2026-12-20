@@ -89,7 +89,7 @@ describe('ProviderCard — hide / show', () => {
     expect(disconnectRequests[0]).toEqual({ disconnected: true })
   })
 
-  it('shows the Hidden from pickers chip after hiding', async () => {
+  it('moves a provider to Hidden from pickers after hiding, with no chip', async () => {
     server.use(
       providersHandler([makeProvider()], true, { once: true }),
       http.put('http://localhost/api/settings/providers/openai/disconnect', () =>
@@ -100,9 +100,10 @@ describe('ProviderCard — hide / show', () => {
 
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Hide from pickers' }))
-    // (the success toast carries the same words, so look at the status chip)
-    await waitFor(() => expect(chipTexts()).toContain('Hidden from pickers'))
-    expect(chipTexts()).not.toContain('Connected')
+    // The group says it; the row carries no chip.
+    expect(await screen.findByRole('region', { name: 'Hidden from pickers 1' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /^Connected/ })).toBeNull()
+    expect(chipTexts()).toEqual([])
   })
 
   it('shows Show in pickers button when provider is hidden', async () => {
@@ -111,7 +112,7 @@ describe('ProviderCard — hide / show', () => {
     )
     renderPage()
     expect(await screen.findByRole('button', { name: 'Show in pickers' })).toBeTruthy()
-    expect(chipTexts()).toContain('Hidden from pickers')
+    expect(chipTexts()).toEqual([])
   })
 
   it('calls PUT /disconnect with disconnected=false on Show in pickers click', async () => {

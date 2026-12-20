@@ -149,12 +149,18 @@ Settings adds its own shell on top:
   narrow or short for the sidebar, keeps the overlay header
   (`OverlayHeader`) with Back and Done; in dark mode it is `bg-page` with
   no bottom line, so it reads as the card's top.
-- **Model providers.** Providers split in two: **Connected** (a key, a
-  sign-in or a running local server, hidden ones included with their chip)
-  first, then **Add a provider**: a filter, the first four, and "Show N
+- **Model providers.** One filter on top searches every provider by name
+  and a connected one by its model ids ("large" finds a provider with a
+  model of that name, its subline says "1 model matches", and opening it
+  shows those models).
+  Below it three groups: **Connected** (a key, a sign-in or a running local
+  server, shown in pickers), **Hidden from pickers** (connected, no chip:
+  the group says it), then **Add a provider**: the first four and "Show N
   more" for the rest. A provider to add shows a Connect button where the
-  status chip would be, never a "Not connected" chip. Phones have the same
-  split.
+  status chip would be, never a "Not connected" chip. An open provider is a
+  card of its own, 8px from the rows around it, so its end is plain. Inside
+  it, Docs is a link after the description, and the models get a filter
+  only from 11 up. Phones have the same groups.
 - **Rows.** A row that opens a page is a `PanelLinkRow`: label, hint, a
   count on the right, then a chevron (the external-link mark for a page
   outside the app). A right-hand chevron always means "opens a page". A row

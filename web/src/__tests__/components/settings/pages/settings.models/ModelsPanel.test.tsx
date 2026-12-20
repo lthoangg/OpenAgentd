@@ -181,15 +181,13 @@ describe('ModelsPanel — stale visible models', () => {
 
   it('counts only visible models that are still in the provider model list', () => {
     renderPanel({ visibleModels: ['gpt-4o', 'gpt-4-turbo'] })
-    expect(screen.getByText('· 2 available')).toBeTruthy()
-    expect(screen.getByText('1 shown in pickers')).toBeTruthy()
+    expect(screen.getByText('· 2 available · 1 shown in pickers')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Only selected (1)' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('treats a provider whose visible models are all stale as all-visible', () => {
     renderPanel({ visibleModels: ['gpt-4-turbo'] })
-    expect(screen.getByText('· 2 available')).toBeTruthy()
-    expect(screen.getByText('All shown in pickers')).toBeTruthy()
+    expect(screen.getByText('· 2 available · all shown in pickers')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'All models' }).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -201,13 +199,24 @@ describe('ModelsPanel — stale visible models', () => {
   })
 })
 
+describe('ModelsPanel — model filter', () => {
+  afterEach(cleanup)
+
+  it('offers a filter only for a long list, or while one is typed', () => {
+    renderPanel({ models: Array.from({ length: 10 }, (_, i) => `m${i}`) })
+    expect(screen.queryByPlaceholderText('Filter models…')).toBeNull()
+    cleanup()
+    renderPanel({ models: Array.from({ length: 11 }, (_, i) => `m${i}`) })
+    expect(screen.getByPlaceholderText('Filter models…')).toBeTruthy()
+  })
+})
+
 describe('ModelsPanel — picker mode', () => {
   afterEach(cleanup)
 
   it('shows the header counts and no per-model toggles while every model is shown', () => {
     renderPanel()
-    expect(screen.getByText('· 2 available')).toBeTruthy()
-    expect(screen.getByText('All shown in pickers')).toBeTruthy()
+    expect(screen.getByText('· 2 available · all shown in pickers')).toBeTruthy()
     expect(screen.getByRole('radiogroup', { name: 'Models shown in pickers' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'All models' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: 'Only selected' }).getAttribute('aria-checked')).toBe('false')

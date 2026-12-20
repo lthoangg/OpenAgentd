@@ -24,6 +24,7 @@ import { CredentialList, ProviderSignInRow } from './CredentialList'
 import { plural } from '@/lib/plural'
 import { NOT_CHECKED, providerCheckStep, verifiedCloudOf, verifiedKeyOf } from './provider-check-state'
 import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } from './provider-save-state'
+import { BaseUrlField, SaveFailure } from './ProviderFormParts'
 
 /** Kind as a person reads it in the row's subline. */
 function kindSubline(kind: ProviderInfo['kind']): string {
@@ -35,53 +36,22 @@ function kindSubline(kind: ProviderInfo['kind']): string {
 /** What a check of the credentials found; Test and the form's one button both ask for one. */
 type CheckResult = { ok: true; count: number } | { ok: false; title: string; message: string }
 
-/** A failed check, inline under the form: why, with Retry and Save anyway. */
-function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message: string; onRetry: () => void; onSaveAnyway: () => void; busy: boolean }) {
-  return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control bg-(--color-error-subtle) px-3 py-2">
-      <p className="min-w-0 flex-1 basis-48 text-xs text-(--color-error)">{message}</p>
-      <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="sm" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
-        <Button type="button" size="sm" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
-      </div>
-    </div>
-  )
-}
-
-/** A local or self-hosted server's address: one field wherever a provider takes one. */
-function BaseUrlField({ id, value, onChange, placeholder, required = false, invalid = false }: {
-  id: string
-  value: string
-  onChange: (value: string) => void
-  placeholder?: string
-  required?: boolean
-  invalid?: boolean
-}) {
-  return (
-    <Field label="Base URL" htmlFor={id}>
-      <Input
-        id={id}
-        type="url"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoComplete="off"
-        className="h-9 font-mono text-xs"
-        spellCheck={false}
-        required={required}
-        aria-invalid={invalid || undefined}
-      />
-    </Field>
-  )
-}
-
 /**
  * One provider as a row in the Providers list: name, what it is, and its
- * state; opening it shows keys, usage and models. `defaultExpanded` is for a
- * standalone render; the list opens rows on demand.
+ * state; opening it shows keys, usage and models. The list owns which rows
+ * are open (`expanded`, `onExpandedChange`); `defaultExpanded` is for a
+ * standalone render. `modelMatches` is the page filter when it finds models
+ * here: the subline counts them and opening the row filters its models.
  */
-export function ProviderCard({ provider, defaultExpanded = true }: { provider: ProviderInfo; defaultExpanded?: boolean }) {
-  const [expanded, setExpanded] = useState(defaultExpanded)
+export function ProviderCard({ provider, defaultExpanded = true, expanded: expandedProp, onExpandedChange, modelMatches }: {
+  provider: ProviderInfo
+  defaultExpanded?: boolean
+  expanded?: boolean
+  onExpandedChange?: (open: boolean) => void
+  modelMatches?: { query: string; count: number }
+}) {
+  const [expandedState, setExpandedState] = useState(defaultExpanded)
+  const expanded = expandedProp ?? expandedState
   const [apiKey, setApiKey] = useState('')
   const [keyLabel, setKeyLabel] = useState('')
   const daemonVar = DAEMON_BASE_URL[provider.id]?.var
@@ -112,6 +82,16 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   const [oauthTarget, setOauthTarget] = useState<{ credentialId?: string; label?: string } | null>(null)
   const [modelsExpanded, setModelsExpanded] = useState(false)
   const [modelSearch, setModelSearch] = useState('')
+  const toggleExpanded = () => {
+    const open = !expanded
+    // Found by a model: open on those models.
+    if (open && modelMatches && modelMatches.count > 0) {
+      setModelSearch(modelMatches.query)
+      setModelsExpanded(true)
+    }
+    setExpandedState(open)
+    onExpandedChange?.(open)
+  }
   const modelsMutation = useProviderModelsMutation()
   const saveMutation = useSaveProviderMutation()
   const addCredentialMutation = useAddProviderCredentialMutation()
@@ -395,18 +375,20 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
     kindSubline(provider.kind),
     credentialCount > 0 ? plural(credentialCount, provider.kind === 'oauth' ? 'account' : 'key') : null,
     provider.env_pinned ? 'from environment' : null,
-    modelCount > 0 ? plural(modelCount, 'model') : null,
+    modelMatches && modelMatches.count > 0
+      ? `${plural(modelMatches.count, 'model')} ${modelMatches.count === 1 ? 'matches' : 'match'}`
+      : modelCount > 0 ? plural(modelCount, 'model') : null,
   ].filter(Boolean).join(' · ')
   // One not set up says what to do (Connect), not what it is not; the
   // whole row is the button, so "Connect" is its label's last word, drawn
-  // as a button, not a control inside one.
+  // as a button, not a control inside one. A hidden one has no chip: its
+  // group ("Hidden from pickers") says so.
+  const yours = provider.is_configured || provider.is_saved
   const status: { label: string; tone: ChipTone; dot: boolean } | null = isConfiguredButUnreachable
     ? { label: 'Unreachable', tone: 'warning', dot: true }
-    : provider.is_disconnected
-      ? { label: 'Hidden from pickers', tone: 'neutral', dot: false }
-      : isConnected
-        ? { label: 'Connected', tone: 'success', dot: true }
-        : null
+    : isConnected && !provider.is_disconnected
+      ? { label: 'Connected', tone: 'success', dot: true }
+      : null
   const bodyId = `provider-${provider.id}-details`
 
   return (
@@ -414,7 +396,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
       <DisclosureButton
         open={expanded}
         controls={bodyId}
-        onClick={() => setExpanded((v) => !v)}
+        onClick={toggleExpanded}
         // A grid inside, so the chip can sit under the subline on phones (giving
         // the subline the full width) and beside the text from md.
         className="min-h-14 items-center px-3 py-2.5 md:px-4"
@@ -428,7 +410,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
           <span className="justify-self-start">
             {status ? (
               <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
-            ) : expanded ? null : (
+            ) : expanded || yours ? null : (
               // Open, the form below has the real Connect; one is enough.
               <span data-provider-connect="" className={buttonVariants({ variant: 'secondary', size: 'xs', className: 'pointer-events-none' })}>Connect</span>
             )}
@@ -440,7 +422,21 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
       <div className="space-y-4 border-t border-(--color-border-subtle) px-3 py-4 md:px-4">
 
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">{provider.description}</p>
+        <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">
+          {provider.description}
+          {provider.docs_url && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="inline text-(--color-text) underline underline-offset-2 hover:text-(--color-accent)"
+                onClick={() => void openExternalUrl(provider.docs_url)}
+              >
+                Docs<span aria-hidden="true"> ↗</span><span className="sr-only"> for {provider.label}</span>
+              </button>
+            </>
+          )}
+        </p>
         <div className="flex shrink-0 items-center gap-1">
           {canTestStored && (
             <Button type="button" size="sm" variant="quiet" onClick={handleListModels} pending={listing}>
@@ -456,16 +452,6 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               pending={disconnectMutation.isPending}
             >
               {provider.is_disconnected ? 'Show in pickers' : 'Hide from pickers'}
-            </Button>
-          )}
-          {provider.docs_url && (
-            <Button
-              type="button"
-              size="sm"
-              variant="quiet"
-              onClick={() => void openExternalUrl(provider.docs_url)}
-            >
-              Docs
             </Button>
           )}
         </div>

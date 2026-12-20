@@ -39,6 +39,9 @@ type IndexedModel = {
  */
 const MODEL_ROWS_SHOWN = 50
 
+/** A short list is read at a glance; a filter shows from this many models up. */
+const MODEL_FILTER_FROM = 11
+
 export function ModelsPanel({
   providerId,
   hostedPrices = false,
@@ -152,12 +155,10 @@ export function ModelsPanel({
           'focus-visible:-outline-offset-2',
         )}
       >
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block truncate text-xs text-(--color-text)">
-            Models <span className="font-normal text-(--color-text-muted) tabular-nums">· {indexed.length} available</span>
-          </span>
-          <span className="block truncate text-xs md:text-meta text-(--color-text-muted) tabular-nums">
-            {allVisible ? 'All shown in pickers' : `${visibleCount} shown in pickers`}
+        <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">
+          Models{' '}
+          <span className="font-normal text-(--color-text-muted) tabular-nums">
+            · {indexed.length} available · {allVisible ? 'all shown in pickers' : `${visibleCount} shown in pickers`}
             {search ? ` · ${visible.length} match` : ''}
           </span>
         </span>
@@ -171,11 +172,13 @@ export function ModelsPanel({
       {/* Expanded body */}
       <Collapsible open={expanded}>
         <div className="space-y-2 px-3 pt-1.5 pb-3 md:px-4">
-          <SearchBar
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter models…"
-          />
+          {(indexed.length >= MODEL_FILTER_FROM || search !== '') && (
+            <SearchBar
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Filter models…"
+            />
+          )}
 
           {/* Phones stack the help text under the control, so it reads as a
               sentence rather than a narrow column beside it. */}

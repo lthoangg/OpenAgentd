@@ -127,23 +127,34 @@ export default async function settings({ page, expect, step, open, phone, api })
   const yours = providers.filter((p) => p.is_configured || p.is_saved)
   const hidden = yours[0]
   try {
-    await step("a provider hidden from pickers moves after the connected ones still shown", async () => {
+    await step("a provider hidden from pickers moves to its own group", async () => {
       expect(yours.length).toBeGreaterThan(1)
       await api("PUT", `/settings/providers/${hidden.id}/disconnect`, { disconnected: true })
       await page.reload()
       await openSettings()
       await pageRow("Model providers").click()
-      const rows = dialog.getByRole("region", { name: /^Connected \d+$/ }).locator("[data-provider]")
-      await expect(rows.last()).toContainText("Hidden from pickers", { timeout: 15_000 })
-      await expect(rows.first()).not.toContainText("Hidden from pickers")
+      const group = dialog.getByRole("region", { name: /^Hidden from pickers \d+$/ })
+      await expect(group.locator(`[data-provider="${hidden.id}"]`)).toBeVisible({ timeout: 15_000 })
+      await expect(dialog.getByRole("region", { name: /^Connected \d+$/ }).locator(`[data-provider="${hidden.id}"]`)).toHaveCount(0)
       await shot("models-hidden")
     })
   } finally {
     if (hidden) await api("PUT", `/settings/providers/${hidden.id}/disconnect`, { disconnected: false })
   }
 
-  await step("Add a provider shows a few, then Show more lists the rest", async () => {
+  await step("the filter on top finds a connected provider by one of its models", async () => {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+    await pageRow("Model providers").click()
+    const filter = dialog.getByRole("searchbox", { name: /^Filter \d+ providers$/ })
+    await filter.fill("stub")
+    const connected = dialog.getByRole("region", { name: /^Connected \d+$/ })
+    await expect(connected.getByRole("button", { name: /model(s)? match/ }).first()).toBeVisible()
+    await expect(dialog.getByRole("region", { name: /^Add a provider \d+$/ })).toHaveCount(0)
+    await filter.fill("")
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+  })
+
+  await step("Add a provider shows a few, then Show more lists the rest", async () => {
     await pageRow("Model providers").click()
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
     const more = add.getByRole("button", { name: /^Show \d+ more$/ })
@@ -157,8 +168,8 @@ export default async function settings({ page, expect, step, open, phone, api })
 
   await step("AWS Bedrock asks for an optional project ID beside its region and profile", async () => {
     await pageRow("Model providers").click()
+    await dialog.getByRole("searchbox", { name: /^Filter \d+ providers$/ }).fill("bedrock")
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
-    await add.getByRole("searchbox", { name: /^Filter \d+ providers$/ }).fill("bedrock")
     await add.getByRole("button", { name: /^AWS Bedrock\b/ }).click()
     const project = dialog.getByRole("textbox", { name: "Bedrock Project ID" })
     await expect(project).toHaveAttribute("placeholder", "proj_…")

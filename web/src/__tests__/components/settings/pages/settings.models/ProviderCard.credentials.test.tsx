@@ -579,7 +579,8 @@ describe('ProviderCard — one frame', () => {
     expect(within(row).getByRole('button', { name: /^Models/ })).toBeDefined()
 
     fireEvent.click(within(row).getByRole('button', { name: /^Models/ }))
-    expect(within(row).getByPlaceholderText('Filter models…')).toBeDefined()
+    // One model needs no filter.
+    expect(within(row).queryByPlaceholderText('Filter models…')).toBeNull()
 
     // A text field keeps its own border (the element, or the box right
     // around it); nothing else draws all four sides.

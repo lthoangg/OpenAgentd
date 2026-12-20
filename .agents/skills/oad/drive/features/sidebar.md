@@ -9,6 +9,12 @@ Find a session again: by its workspace, or by searching for words in it.
 - Session search and its results.
 - A session's menu: rename, and the name the server keeps.
 - A workspace's menu: Create worktree… opens its dialog.
+- Workspace groups as sections: a heading per group (dot, name, count) that
+  folds its workspaces, then "Other" for the rest.
+- Automation runs fold under one row per automation (see
+  [automations](automations.md)); workspaces idle for 14 days fold under
+  "N older workspaces". Neither is driven here: the seed has no runs, and a
+  drive's workspaces are all new.
 
 ## How to get to it (user POV)
 
@@ -32,6 +38,10 @@ Find a session again: by its workspace, or by searching for words in it.
   presses and holds for 0.7 s, which opens a sheet (a `dialog`) with the same
   actions as buttons.
 - Rename edits in place, in the textbox "Session title"; Enter saves.
+- A group's section is a `region` named "<group>, 1 workspace"; its heading
+  is a button named after the group, with `aria-expanded`. The journey makes
+  the group through the API and deletes it after, so later journeys see no
+  headings.
 
 ## Gotchas
 

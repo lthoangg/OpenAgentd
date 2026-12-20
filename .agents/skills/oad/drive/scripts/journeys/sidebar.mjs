@@ -1,8 +1,9 @@
 // Find sessions in the sidebar: listed under their workspace, opened by a
 // click, and found by search. Then act on a row from its menu: rename a
-// session, and start a worktree from the workspace's menu.
+// session, and start a worktree from the workspace's menu. Last, a workspace
+// group lists demo under its own heading, which folds.
 // Feature notes: ../../features/sidebar.md
-export default async function sidebar({ page, expect, step, seedSession, open, phone, run, sessionId, hold }) {
+export default async function sidebar({ page, expect, step, seedSession, open, phone, run, sessionId, hold, api, demo }) {
   const alpha = `Alpha notes ${run}`
   const bravo = `Bravo cleanup ${run}`
   await seedSession(alpha)
@@ -82,5 +83,25 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
       await page.getByRole("menuitem", { name: "Create worktree…" }).click()
     }
     await expect(page.getByRole("dialog", { name: /worktree/i })).toBeVisible()
+  })
+
+  const groupName = `Drive ${run}`
+  await step("a workspace group lists demo under its heading, which folds", async () => {
+    const group = await api("POST", "/agent/workspace/groups", { name: groupName })
+    try {
+      await api("PUT", "/agent/workspace/groups/members", { workspace: demo, group_ids: [group.id] })
+      await open("/")
+      const section = list.getByRole("region", { name: `${groupName}, 1 workspace` })
+      const demoName = phone
+        ? section.getByRole("button", { name: "Actions for demo", exact: true })
+        : section.getByRole("button", { name: "Open workspace demo", exact: true })
+      await expect(demoName).toBeVisible()
+      const heading = section.getByRole("button", { name: new RegExp(`^${groupName}`) })
+      await heading.click()
+      await expect(heading).toHaveAttribute("aria-expanded", "false")
+      await expect(demoName).toBeHidden()
+    } finally {
+      await api("DELETE", `/agent/workspace/groups/${group.id}`)
+    }
   })
 }

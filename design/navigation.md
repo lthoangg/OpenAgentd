@@ -26,12 +26,18 @@ separated by their headers, not by rules. The session list's header leads
 with the **Workspace / Status** switch (a small segmented control, the
 view's name kept as the heading for screen readers) and holds the icon
 buttons (`IconButton`): Search sessions and **View options** (which holds
-the workspace group, Show details, Collapse all, Open workspace… and Reset).
+Show details, Collapse all, Open workspace… and Reset).
 Workspace is the tree; Status is one list grouped Needs you · Running ·
 Recent. The workspace tree shows placeholder rows
 while it first loads and the one load error (`LoadError`, "Couldn't load
 workspaces." and Retry) when it fails; "No workspaces yet" means the tree
 loaded empty.
+With workspace groups, the tree has a section per group: a heading (its
+dot, name, count and fold chevron) over its workspaces, then **Other** for
+the rest; a workspace in several groups sits under the first and shows the
+others' dots. Folded sections are remembered on the device. With no groups
+the tree has no headings. On the phone's page the group heading reads in
+ink at `text-sm`, a step above the workspace headings under it.
 
 ## Workspace rows
 
@@ -45,8 +51,21 @@ state's mark and count beside its name (touch shows it unfolded too).
 Workspaces whose folder is gone leave the list: one muted **N missing
 folders** row after the last workspace, above a hairline, unfolds to them,
 each with its ⚠ and its actions (Locate, Remove). It opens by itself while
-the workspace on screen is one of them. Rows, Show more and that row take
+the workspace on screen is one of them. Workspaces with no session activity
+for 14 days fold the same way under **N older workspaces**, just before it;
+the workspace on screen never does. Rows, Show more and those rows take
 the list row's height, so on touch they follow the session rows' step.
+
+## Automation runs
+
+**Automation runs** fold like agents: each automation shows as one row per
+workspace, its newest run, named after the automation, with a count chip
+(`CountChip`: clock icon, run count, fold chevron) that spins while a run
+works and carries the orange dot while one waits on you. The row opens the
+newest run; the chip unfolds the runs ("Run 6", "Run 5"…, then Show N more)
+on a guide line, remembered on the device. Status lists them the same way;
+a run in Needs you or Running reads "PR triage · Run 6". Search lists every
+run.
 
 ## Agent sessions
 
@@ -108,8 +127,8 @@ Files, which the arrow keys walk as one list. ⌘P opens it on Files
 widens it to every group, and a leading ">" keeps to commands. A page that is
 still loading shows a Loading… row, never "Nothing here yet". The field is
 16px on phones, so iOS does not zoom on focus.
-View options is a context menu: a `menuitemradio` group (Workspace group, in the Workspace view)
-and a `menuitemcheckbox` (Show details); it stays open while choices apply.
+View options is a context menu with a `menuitemcheckbox` (Show details); it
+stays open while choices apply.
 Rows in the Status view and Pinned name their workspace in mono 11px subtle text,
 which gives way first when the row is narrow.
 

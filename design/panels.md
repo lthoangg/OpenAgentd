@@ -220,8 +220,19 @@ Settings adds its own shell on top:
 **Automations** use the same primitives in the overlay and the canvas's
 Automations tab. Spacing there keys off container queries (`@xl:`), not
 the viewport, so the narrow dock stays usable. The task list is full-bleed
-`divide-y` rows on the rail tone; a task's detail reads Status tiles, then
-Runs in, Schedule, Prompt and Dates sections. The schedule is said in
+`divide-y` rows on the rail tone, grouped by workspace under a heading with
+its count (the chat's workspace first, then by name). A row's second line
+says the schedule, then what matters now: "a run waits on you" (with the
+Needs you chip), "running now" (with the Running chip and its spinner),
+"paused", how the last run went, or the next run. A
+task's detail reads, in order: the header (name; schedule · workspace; Run
+now, Edit, ⋯), the failed-run callout, a Status strip (Status, Next run,
+Last run, Runs), **Recent runs** (the newest five, each with its status
+mark and age, opening its session; then Show all N), Does (the prompt),
+**Where and when** (Workspace, Replies go to, Time zone) in one card, and a
+muted "Created … · edited …" line. A task that replies in one session shows
+that session ("Every run replies here") in place of Recent runs, and a task
+that has not run shows neither. The schedule is said in
 words wherever a cron expression has them ("weekdays at 09:00"); the
 expression itself shows in Full detail, or when it has no wording. The form
 is two pages: three questions (What should it do?, When?, Where?) and where

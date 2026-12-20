@@ -75,7 +75,8 @@ export default async function automations({ page, expect, step, newSessionInDemo
   await step("saving the draft updates the same automation and lists it once", async () => {
     await panel.getByRole("button", { name: "Save", exact: true }).click()
     const row = panel.getByRole("button", { name: new RegExp(`^Check the build ${run}`) })
-    await expect(row.locator("[data-schedule-label]")).toHaveText(/^Every day at 09:00 · demo · next /)
+    // The list is grouped by workspace, so the row leaves the workspace to its heading.
+    await expect(row.locator("[data-schedule-label]")).toHaveText(/^Every day at 09:00 · next /)
     const { tasks } = await api("GET", "/scheduler/tasks")
     expect(tasks.filter((t) => t.prompt.startsWith(prompt)).map((t) => t.prompt)).toEqual([`${prompt} today`])
     await shot("list-one")
@@ -102,7 +103,24 @@ export default async function automations({ page, expect, step, newSessionInDemo
   await step("Save returns to detail when the latest draft is stored", async () => {
     await panel.getByRole("button", { name: "Save", exact: true }).click()
     await expect(panel.getByRole("heading", { name: "Does" })).toBeVisible()
+  })
+
+  await step("Run now lists Run 1 under Recent runs, which opens it in the chat", async () => {
     const { tasks } = await api("GET", "/scheduler/tasks")
-    await api("DELETE", `/scheduler/tasks/${tasks.find((t) => t.prompt === prompt).slug}`)
+    const task = tasks.find((t) => t.prompt === prompt)
+    try {
+      await panel.getByRole("button", { name: "Run now", exact: true }).click()
+      const runRow = panel.getByRole("list", { name: `Runs of ${task.name}` }).getByRole("button", { name: /^Run 1, / })
+      await expect(runRow).toBeVisible({ timeout: 15_000 })
+      await shot("detail-runs")
+      await runRow.click()
+      // The run's message opens with the scheduler's "[Scheduled Task: …] Run 1 of task …" line.
+      await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): [Scheduled Task: ${task.name}] Run 1 of task`)).toBeVisible()
+      // The run's session is the automation's, titled by its number.
+      const runs = await api("GET", `/agent/sessions?workspaces=${encodeURIComponent(task.workspace)}&scheduled_task=${encodeURIComponent(task.name)}`)
+      expect(runs.data.map((s) => s.title)).toEqual(["Run 1"])
+    } finally {
+      await api("DELETE", `/scheduler/tasks/${task.slug}`)
+    }
   })
 }

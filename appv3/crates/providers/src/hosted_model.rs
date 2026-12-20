@@ -1,5 +1,6 @@
 //! The hosted model: an OpenAI-compatible endpoint that only signed-in
-//! OpenAgentd accounts may use (provider id [`PROVIDER_ID`]).
+//! OpenAgentd accounts may use (provider id [`PROVIDER_ID`], model keys
+//! `agentd:<id>`, the id being what the endpoint's `GET /models` lists).
 //!
 //! Its credential is a short-lived model token the signed-in device fetches
 //! from OpenAgentd Cloud. This crate does not know the cloud: the server
@@ -15,6 +16,9 @@
 //! - The source refreshes a token before it expires. A 401 from the
 //!   endpoint drops the token, fetches one more and retries once; a second
 //!   401 ends the request with [`UNAVAILABLE`] instead of a retry loop.
+//! - It runs online and receives the prompts, files and tool output of its
+//!   requests, so no provider is built until the user accepted that
+//!   ([`notice_accepted`]), whichever way the model was chosen.
 //! - Chat Completions in the self-hosted dialect, so earlier reasoning goes
 //!   back as `reasoning_content`. The session's cache root goes as
 //!   `prompt_cache_key` (`agent::streaming::routes_by_session`), which keeps
@@ -24,9 +28,16 @@
 //!   with an image link is refused here, before a token is fetched, and the
 //!   endpoint's own `400 unsupported_content` gets the same message
 //!   ([`IMAGE_LINK`]); neither is retried.
+//! - The models and the allowance are read from the endpoint with the same
+//!   token ([`hosted`]); this crate names no model and keeps what it read
+//!   for the account that read it only.
 //! - Every request says it is the app ([`call_headers`]): `User-Agent`,
 //!   the `prompt_cache_key` as `x-openagentd-session`, and one
 //!   `x-openagentd-request` id per call, which the 401 retry keeps.
+
+mod hosted;
+
+pub use hosted::{cached_models, implicit_probe_allowed, refresh_models, usage, HostedError};
 
 use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
 use crate::types::*;
@@ -35,7 +46,7 @@ use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, RwLock};
 
-pub const PROVIDER_ID: &str = "openagentd";
+pub const PROVIDER_ID: &str = "agentd";
 
 /// `on` turns the hosted model on. Off by default.
 pub const FLAG_ENV: &str = "OPENAGENTD_HOSTED_MODEL";
@@ -49,6 +60,8 @@ const PINNED_BASE_URL: &str = "";
 
 pub const UNAVAILABLE: &str = "The hosted model is not available right now.";
 pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the hosted model.";
+pub const NOTICE_NEEDED: &str =
+    "The hosted model runs online and receives your prompts. Read the notice and choose it first, in Settings → Model providers or on the new session screen.";
 pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
 
 /// Whether the hosted model is on (`OPENAGENTD_HOSTED_MODEL=on`).
@@ -90,20 +103,38 @@ impl fmt::Debug for ModelToken {
 pub enum TokenRefusal {
     /// No account on this device, or this device is no longer in it.
     SignedOut,
-    /// The cloud issues none now (turned off, the account locked).
+    /// The account was not given the hosted model ([`ACCESS_REQUIRED`]).
+    NoAccess,
+    /// The cloud issues no model tokens to anyone now ([`OFF`]).
+    Off,
+    /// The cloud issues none to this account now (locked, closing).
     Unavailable,
     /// No answer from the cloud: worth asking again once it is back.
     Unreachable(String),
 }
 
+/// The cloud's code for an account without the hosted model.
+pub const ACCESS_REQUIRED: &str = "model_access_required";
+/// The cloud's code while it issues no model tokens at all.
+pub const OFF: &str = "hosted_model_off";
+
 impl From<TokenRefusal> for ProviderError {
     fn from(r: TokenRefusal) -> Self {
         match r {
             TokenRefusal::SignedOut => ProviderError::Auth(SIGN_IN.into()),
+            TokenRefusal::NoAccess => refused(ACCESS_REQUIRED),
+            TokenRefusal::Off => refused(OFF),
             TokenRefusal::Unavailable => ProviderError::Auth(UNAVAILABLE.into()),
             TokenRefusal::Unreachable(why) => ProviderError::Network(why),
         }
     }
+}
+
+/// A cloud refusal in the shape of the endpoint's own (`403` with
+/// `error.code`), so the agent reads both one way and a model read takes it
+/// as no access.
+fn refused(code: &str) -> ProviderError {
+    ProviderError::Http { status: 403, body: json!({"error": {"code": code}}).to_string(), headers: vec![], message: UNAVAILABLE.into() }
 }
 
 /// Where model tokens come from: the signed-in device.
@@ -113,6 +144,9 @@ pub trait ModelTokens: Send + Sync {
     async fn token(&self) -> Result<ModelToken, TokenRefusal>;
     /// The endpoint refused `used`: do not give it out again.
     fn forget(&self, used: &ModelToken);
+    /// The signed-in account these tokens are for: what the models and
+    /// allowance read with them belong to.
+    fn account(&self) -> Option<String>;
 }
 
 static TOKENS: RwLock<Option<Arc<dyn ModelTokens>>> = RwLock::new(None);
@@ -120,10 +154,35 @@ static TOKENS: RwLock<Option<Arc<dyn ModelTokens>>> = RwLock::new(None);
 /// Sets the token source (the server's cloud module), or removes it.
 pub fn set_model_tokens(tokens: Option<Arc<dyn ModelTokens>>) {
     *TOKENS.write().expect("model tokens lock") = tokens;
+    hosted::forget_all();
+}
+
+/// The account whose tokens this server gives out, if any.
+pub fn account() -> Option<String> {
+    model_tokens()?.account()
+}
+
+/// A short tag of [`account`] that names no one: what a client keys what it
+/// holds about the account by, so another account is never shown it.
+pub fn account_scope() -> Option<String> {
+    use sha2::{Digest, Sha256};
+    account().map(|a| hex::encode(&Sha256::digest(a.as_bytes())[..8]))
 }
 
 fn model_tokens() -> Option<Arc<dyn ModelTokens>> {
     TOKENS.read().expect("model tokens lock").clone()
+}
+
+/// The provider's catalog entry (`catalog::all_providers`): present only
+/// while the hosted model is on. Its kind is `account`: no key, no sign-in
+/// of its own, only the OpenAgentd account this server is signed in to.
+pub fn catalog_entry() -> serde_json::Value {
+    json!({
+        "id": PROVIDER_ID,
+        "label": "OpenAgentd hosted model",
+        "description": "Runs online with your OpenAgentd account. No API key.",
+        "kind": "account",
+    })
 }
 
 /// Whether a message carries an image by link rather than inline.
@@ -152,9 +211,19 @@ fn call_headers(merged: &Kwargs) -> Vec<(String, String)> {
     h
 }
 
-/// The provider for `model`, or why there is none.
+/// Whether the user was told the model runs online and chose it
+/// (`PUT /settings/providers/agentd/hosted-notice`).
+pub fn notice_accepted() -> bool {
+    appv3_core::runtime_settings::provider_ui(PROVIDER_ID).hosted_notice_accepted
+}
+
+/// The provider for `model`, or why there is none. Not before the user
+/// accepted the notice, however the model was chosen.
 pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
     let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
+    if !notice_accepted() {
+        return Err(ProviderError::Unconfigured(NOTICE_NEEDED.into()));
+    }
     Ok(Arc::new(HostedModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: shared_client() }))
 }
 
@@ -188,31 +257,34 @@ impl HostedModelProvider {
         CompletionsHandler::new(&self.model, &self.base_url, headers, CompletionsDialect::Legacy)
     }
 
-    /// Runs `call` with a token; on a 401, once more with a new one.
+    /// Runs `call` with a token ([`with_token`]), after refusing an image link.
     async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, messages: &[ChatMessage], merged: &Kwargs, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
         if has_image_link(messages) {
             return Err(ProviderError::Invalid(IMAGE_LINK.into()));
         }
-        self.send_with_token(&call_headers(merged), call).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
+        let headers = call_headers(merged);
+        with_token(|token| call(self.handler(token, &headers))).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
     }
+}
 
-    async fn send_with_token<T, Fut: Future<Output = ProviderResult<T>>>(&self, headers: &[(String, String)], call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
-        let tokens = model_tokens().ok_or(TokenRefusal::SignedOut)?;
-        let token = tokens.token().await?;
-        match call(self.handler(&token, headers)).await {
-            Err(e) if e.status() == Some(401) => tokens.forget(&token),
-            done => return done,
+/// Runs `call` with a token; on a 401, once more with a new one. A second
+/// 401 is [`UNAVAILABLE`], not another try.
+async fn with_token<T, Fut: Future<Output = ProviderResult<T>>>(call: impl Fn(&ModelToken) -> Fut) -> ProviderResult<T> {
+    let tokens = model_tokens().ok_or(TokenRefusal::SignedOut)?;
+    let token = tokens.token().await?;
+    match call(&token).await {
+        Err(e) if e.status() == Some(401) => tokens.forget(&token),
+        done => return done,
+    }
+    tracing::info!("hosted_model_token_refused retry=1");
+    let token = tokens.token().await?;
+    match call(&token).await {
+        Err(e) if e.status() == Some(401) => {
+            tokens.forget(&token);
+            tracing::warn!("hosted_model_token_refused retry=0");
+            Err(ProviderError::Auth(UNAVAILABLE.into()))
         }
-        tracing::info!("hosted_model_token_refused retry=1");
-        let token = tokens.token().await?;
-        match call(self.handler(&token, headers)).await {
-            Err(e) if e.status() == Some(401) => {
-                tokens.forget(&token);
-                tracing::warn!("hosted_model_token_refused retry=0");
-                Err(ProviderError::Auth(UNAVAILABLE.into()))
-            }
-            done => done,
-        }
+        done => done,
     }
 }
 

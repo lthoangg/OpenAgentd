@@ -10,7 +10,7 @@ import { ProviderUsageError, formatRetryIn, isSnapshotExpired, snapshotUpdatedAt
 import { usageLimitReached, type UsageLimitReached } from '@/lib/run-settings'
 import { useProviderUsageQuery } from '@/queries'
 import { UsagePanel, usagePlan } from './UsagePanel'
-import { useNowMs } from './useNowMs'
+import { useNowMs } from '@/hooks/use-now-ms'
 
 type UsageQuery = ReturnType<typeof useProviderUsageQuery>
 
@@ -24,10 +24,14 @@ export function useRetryCountdown(error: unknown): number {
   return retryAt === null ? 0 : Math.max(0, retryAt - now)
 }
 
-function UsageRefresh({ query, label, cooling, needsSignIn }: { query: UsageQuery; label: string; cooling: boolean; needsSignIn: boolean }) {
+function UsageRefresh({ query, label, cooling, needsSignIn, onRefresh }: { query: UsageQuery; label: string; cooling: boolean; needsSignIn: boolean; onRefresh?: () => void }) {
   const busy = query.isFetching
   const paused = cooling || needsSignIn
   const reason = needsSignIn ? 'Paused until you sign in again' : cooling ? 'Paused until another request is allowed' : null
+  const refresh = () => {
+    void query.refresh()
+    onRefresh?.()
+  }
   // Touch: a glyph beside the ⋯, a pair of quiet icons, rather than one word
   // standing in for every action the ⋯ sheet holds.
   const touch = useTouchFirst()
@@ -40,7 +44,7 @@ function UsageRefresh({ query, label, cooling, needsSignIn }: { query: UsageQuer
         aria-label={`Refresh usage for ${label}`}
         disabled={busy || paused}
         className="touch-hit relative text-(--color-text-muted)"
-        onClick={() => void query.refresh()}
+        onClick={refresh}
       >
         <RefreshCw size={16} className={busy ? 'animate-spin' : undefined} aria-hidden="true" />
       </Button>
@@ -55,7 +59,7 @@ function UsageRefresh({ query, label, cooling, needsSignIn }: { query: UsageQuer
       disabled={paused}
       pending={busy}
       // The one request that asks the daemon to skip its short cache.
-      onClick={() => void query.refresh()}
+      onClick={refresh}
     >
       Refresh
     </Button>
@@ -205,9 +209,12 @@ export function UsageScope({
   emptyText,
   quietUnsupported,
   auto = false,
+  onRefresh,
   children,
 }: Omit<BodyProps, 'query' | 'remainingMs'> & {
   auto?: boolean
+  /** Runs beside the usage read when Refresh is pressed. */
+  onRefresh?: () => void
   children: (parts: { plan: string | null; refresh: ReactNode; body: ReactNode; limit: UsageLimitReached | null }) => ReactNode
 }) {
   const query = useProviderUsageQuery(providerId, auto, credentialId)
@@ -223,7 +230,7 @@ export function UsageScope({
   return children({
     plan,
     limit,
-    refresh: <UsageRefresh query={query} label={label} cooling={cooling} needsSignIn={query.error?.kind === 'credentials'} />,
+    refresh: <UsageRefresh query={query} label={label} cooling={cooling} needsSignIn={query.error?.kind === 'credentials'} onRefresh={onRefresh} />,
     body: (
       <UsageBody
         query={query}
@@ -244,10 +251,12 @@ export function UsageScope({
 /**
  * Provider-wide usage for a provider that is not an OAuth sign-in (API key,
  * local, cloud): the block it always had, headed "Usage", with its own Refresh.
+ * `credentialId`: the hosted model's account scope, so a reading is the
+ * signed-in account's and no other's.
  */
-export function ProviderUsageBlock({ providerId, label }: { providerId: string; label: string }) {
+export function ProviderUsageBlock({ providerId, label, credentialId, onRefresh }: { providerId: string; label: string; credentialId?: string; onRefresh?: () => void }) {
   return (
-    <UsageScope providerId={providerId} providerLabel={label} label={label} title="Usage" quietUnsupported>
+    <UsageScope providerId={providerId} credentialId={credentialId} providerLabel={label} label={label} title="Usage" quietUnsupported onRefresh={onRefresh}>
       {({ refresh, body }) => (
         <div className="space-y-1.5">
           <div className="flex justify-end">{refresh}</div>

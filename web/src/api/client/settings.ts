@@ -296,7 +296,7 @@ export type ProviderInfo = {
   id: string
   label: string
   description: string
-  kind: 'api_key' | 'oauth' | 'local' | 'cloud_creds'
+  kind: 'api_key' | 'oauth' | 'local' | 'cloud_creds' | 'account'
   credentials: Array<{
     name: string
     label: string
@@ -343,6 +343,17 @@ export type ProviderInfo = {
    * provider is then still probed, and an OAuth one is assumed to have it.
    */
   supports_usage?: boolean
+  /**
+   * The OpenAgentd hosted model only (`kind: 'account'`): the user read that it
+   * runs online and chose it. Not offered, and not used, before.
+   */
+  hosted_notice_accepted?: boolean | null
+  /**
+   * The hosted model only: a short tag of the signed-in account that names no
+   * one, or null when signed out. Whatever the client holds about the
+   * account is keyed by it, so another account is never shown it.
+   */
+  hosted_account?: string | null
 }
 
 export type StoredCredentialStatus = 'ready' | 'cooling_down' | 'needs_reconnect' | 'disabled'
@@ -387,7 +398,16 @@ export type ProviderModelsResponse = {
   model_costs?: Record<string, ModelCostInfo>
   /** The provider's own error when it could not be asked. Omitted on success. */
   reason?: string | null
+  /** The hosted model only: why there are no models. */
+  state?: HostedModelsState
 }
+
+/**
+ * What asking the hosted model's endpoint found: ``ready`` (models listed),
+ * ``signed_out``, ``unavailable`` (this account has no access),
+ * ``unreachable`` (try again), ``malformed`` or ``empty``.
+ */
+export type HostedModelsState = 'ready' | 'signed_out' | 'unavailable' | 'unreachable' | 'malformed' | 'empty'
 
 export type ProviderUsageWindow = {
   used_percent: number

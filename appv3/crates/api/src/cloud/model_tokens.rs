@@ -8,7 +8,7 @@ use std::sync::Arc;
 use appv3_providers::hosted_model::{self, ModelToken, ModelTokens, TokenRefusal};
 use openagentd_cloud::account_state::AccountProblem;
 use openagentd_cloud::api::{ApiError, Cloud, Secret};
-use openagentd_cloud::tokens::HOSTED_MODEL_OFF;
+use openagentd_cloud::tokens::{HOSTED_MODEL_OFF, MODEL_ACCESS_REQUIRED};
 
 struct AccountTokens(Cloud);
 
@@ -27,12 +27,19 @@ impl ModelTokens for AccountTokens {
     fn forget(&self, used: &ModelToken) {
         self.0.forget_model_token_if(&Secret::new(used.expose()));
     }
+
+    fn account(&self) -> Option<String> {
+        self.0.account_id.clone()
+    }
 }
 
 /// What a refused token request means for the hosted model.
 fn refusal(e: &ApiError) -> TokenRefusal {
     if e.is(HOSTED_MODEL_OFF) {
-        return TokenRefusal::Unavailable;
+        return TokenRefusal::Off;
+    }
+    if e.is(MODEL_ACCESS_REQUIRED) {
+        return TokenRefusal::NoAccess;
     }
     match e.problem() {
         Some(AccountProblem::Revoked | AccountProblem::Deleted) => TokenRefusal::SignedOut,
@@ -45,6 +52,7 @@ fn refusal(e: &ApiError) -> TokenRefusal {
 
 /// Gives the hosted model tokens from `cloud`'s account, or (`None`) none.
 pub(super) fn publish(cloud: Option<Cloud>) {
+    crate::usage::forget_hosted_usage();
     hosted_model::set_model_tokens(cloud.map(|c| Arc::new(AccountTokens(c)) as Arc<dyn ModelTokens>));
 }
 
@@ -59,7 +67,8 @@ mod tests {
 
     #[test]
     fn refusals_become_the_states_the_hosted_model_shows() {
-        assert_eq!(refusal(&answer(403, "hosted_model_off")), TokenRefusal::Unavailable);
+        assert_eq!(refusal(&answer(403, "hosted_model_off")), TokenRefusal::Off);
+        assert_eq!(refusal(&answer(403, "model_access_required")), TokenRefusal::NoAccess);
         assert_eq!(refusal(&answer(403, "device_revoked")), TokenRefusal::SignedOut);
         assert_eq!(refusal(&answer(410, "account_deleted")), TokenRefusal::SignedOut);
         assert_eq!(refusal(&answer(401, "unauthorized")), TokenRefusal::SignedOut);

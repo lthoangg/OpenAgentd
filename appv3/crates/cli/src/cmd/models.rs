@@ -25,11 +25,11 @@ async fn models_of(entry: &Value, refresh: bool) -> Listed {
     let label = prov::s(entry, "label").to_string();
     let mut problem = None;
     if refresh {
-        let found = prov::filter_agent_model_ids(prov::discover_provider_models(entry, &prov::saved_overrides(entry)).await);
+        let found = prov::agent_models(&id, prov::discover_provider_models(entry, &prov::saved_overrides(entry)).await);
         if found.is_empty() {
             problem = Some("the provider named no model".to_string());
         } else {
-            let _ = rs::set_provider_cached_models(&id, &found);
+            prov::remember_models(&id, &found);
         }
     } else if let Err(why) = prov::list_models_if_none(&id).await {
         problem = Some(why);

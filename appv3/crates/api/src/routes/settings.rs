@@ -3,7 +3,7 @@
 use crate::error::{ApiError, ApiResult};
 use crate::providers::{self as prov, s};
 use crate::schema::Body;
-use crate::usage::{self, UsageError};
+use crate::usage;
 use crate::util::*;
 use crate::AppState;
 use appv3_core::credentials as cred_store;
@@ -28,13 +28,14 @@ pub fn router() -> Router<AppState> {
         .route("/telemetry", get(get_telemetry).put(put_telemetry))
         .route("/usage-count", get(get_usage_count).put(put_usage_count))
         .route("/providers", get(list_providers))
-        .route("/providers/usage-summary", get(usage_summary).put(|b: Bytes| save_provider_named("usage-summary".into(), b)))
+        .route("/providers/usage-summary", get(super::provider_usage::summary).put(|b: Bytes| save_provider_named("usage-summary".into(), b)))
         .route("/providers/{id}/models", post(provider_models))
-        .route("/providers/{id}/usage", get(provider_usage))
-        .route("/providers/{id}/reset", post(provider_reset))
+        .route("/providers/{id}/usage", get(super::provider_usage::usage))
+        .route("/providers/{id}/reset", post(super::provider_usage::reset))
         .route("/providers/{id}/visible-models", put(visible_models))
         .route("/providers/{id}/model-settings", put(model_settings))
         .route("/providers/{id}/disconnect", put(disconnect))
+        .route("/providers/{id}/hosted-notice", put(super::hosted_model::notice))
         .route("/providers/{id}/test", post(test_provider))
         .route("/providers/{id}/credentials", get(list_credentials).post(add_credential))
         .route("/providers/{id}/credentials/order", put(order_credentials))
@@ -320,8 +321,13 @@ fn cost_empty(c: &ModelCost) -> bool {
     c.input.is_none() && c.output.is_none() && c.cache_read.is_none() && c.cache_write.is_none()
 }
 
-/// Per-model cost entries for a provider's models.
+/// Per-model cost entries for a provider's models. None for the hosted
+/// model: the beta is not billed per token, so no per-token price is shown,
+/// though a session's estimated cost still uses its list price.
 fn model_costs(provider: &str, models: &[String]) -> Value {
+    if provider == appv3_providers::hosted_model::PROVIDER_ID {
+        return json!({});
+    }
     let mut out = Map::new();
     for m in models {
         let mut c = get_model_cost(Some(&format!("{provider}:{m}")));
@@ -349,6 +355,7 @@ async fn list_providers() -> ApiResult<Response> {
     for ((entry, is_saved), is_configured) in entries.iter().zip(saved).zip(reach) {
         let id = s(entry, "id");
         let pui = prov::ui(&rt, id);
+        let hosted = prov::hosted(id).then_some(pui.hosted_notice_accepted);
         let (cached, visible) = if !is_saved {
             if !pui.cached_models.is_empty() || !pui.visible_models.is_empty() {
                 let _ = rs::forget_provider_models(id);
@@ -382,6 +389,8 @@ async fn list_providers() -> ApiResult<Response> {
             "supports_multiple_credentials": prov::supports_multiple_credentials(id),
             "supports_credential_usage": prov::supports_credential_usage(id),
             "supports_usage": prov::supports_usage(id),
+            "hosted_notice_accepted": hosted,
+            "hosted_account": hosted.and_then(|_| appv3_providers::hosted_model::account_scope()),
         }));
     }
     let any = out.iter().any(|p| p["is_configured"] == json!(true));
@@ -424,6 +433,9 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
     if rs::provider_is_disconnected(&id) {
         return Err(ApiError::conflict(format!("Provider '{id}' is disconnected. Reconnect it first.")));
     }
+    if prov::hosted(&id) {
+        return super::hosted_model::models(&id, credential_id.as_deref()).await;
+    }
     let typed: std::collections::HashMap<String, String> = build_overrides(entry, &token, &extra).into_iter().collect();
     let discovery = match credential_id.as_deref() {
         // One credential: its own stored values plus what is being tried,
@@ -450,54 +462,12 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
     let found = prov::filter_agent_model_ids(discovery.unwrap_or_default());
     if !found.is_empty() {
         if token.is_empty() && extra.is_empty() && credential_id.is_none() {
-            let _ = rs::set_provider_cached_models(&id, &found);
+            prov::remember_models(&id, &found);
         }
         let costs = model_costs(&id, &found);
         return Ok(json(json!({"provider": id, "models": found, "source": "provider", "model_costs": costs})));
     }
     Ok(json(json!({"provider": id, "models": [], "source": "provider", "model_costs": {}, "reason": reason})))
-}
-
-async fn usage_summary(q: Qs) -> ApiResult<Response> {
-    let force = q.bool("force_refresh", false)?;
-    Ok(json(usage::usage_summary(force).await))
-}
-
-async fn provider_usage(AxPath(id): AxPath<String>, q: Qs) -> ApiResult<Response> {
-    let credential_id = q.opt("credential_id").filter(|c| !c.is_empty());
-    let force = q.bool("force_refresh", false)?;
-    match usage::get_usage(&id, credential_id.as_deref(), force).await {
-        Ok(v) => Ok(json(v)),
-        Err(error) => Err(usage_error(error)),
-    }
-}
-
-fn usage_error(error: UsageError) -> ApiError {
-    match error {
-        UsageError::RateLimited { retry_after, retry_at, last_good } => ApiError::with_detail(
-            429,
-            json!({
-                "code": "usage_rate_limited", "message": "Usage is rate-limited.", "retry_after": retry_after,
-                "retry_at": retry_at, "last_good": last_good,
-            }),
-        )
-        .header("retry-after", &retry_after.unwrap_or(60).to_string()),
-        UsageError::Unsupported(_) => ApiError::with_detail(404, json!({"code":"usage_unsupported", "message":"Usage monitoring is not supported for this provider."})),
-        UsageError::Credentials(_) => ApiError::with_detail(404, json!({"code":"usage_credentials", "message":"Reconnect this account to check usage."})),
-        UsageError::Rejected(_) => ApiError::with_detail(422, json!({"code":"usage_rejected", "message":"Usage is not available for this account."})),
-        UsageError::Unavailable(_) => ApiError::with_detail(502, json!({"code":"usage_unavailable", "message":"Provider usage is unavailable right now."})),
-        UsageError::UnavailableWithData(last_good) => {
-            ApiError::with_detail(502, json!({"code":"usage_unavailable", "message":"Provider usage is unavailable right now.", "last_good":last_good}))
-        }
-    }
-}
-
-async fn provider_reset(AxPath(id): AxPath<String>, q: Qs) -> ApiResult<Response> {
-    let credential_id = q.opt("credential_id").filter(|c| !c.is_empty());
-    match usage::consume_provider_reset(&id, credential_id.as_deref()).await {
-        Ok(v) => Ok(json(v)),
-        Err(error) => Err(usage_error(error)),
-    }
 }
 
 async fn visible_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {

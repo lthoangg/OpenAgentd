@@ -35,6 +35,9 @@ pub const MODEL_TOKEN_MARGIN: Duration = Duration::from_secs(60);
 /// The cloud's answer when it issues no model tokens at all.
 pub const HOSTED_MODEL_OFF: &str = "hosted_model_off";
 
+/// The cloud's answer for an account that was not given the hosted model.
+pub const MODEL_ACCESS_REQUIRED: &str = "model_access_required";
+
 /// Longest model token taken (the endpoint refuses longer ones).
 const MODEL_TOKEN_MAX: usize = 1024;
 

@@ -6,7 +6,10 @@ export async function eagerlyWarmProviderModels(
   providers: ProvidersListBody['providers'],
   queryClient: QueryClient,
 ) {
+  // Not the hosted model: its models are the signed-in account's, read only
+  // into the account-scoped result (`queries/hosted-model`), never here.
   const pending = providers.filter((provider) =>
+    provider.kind !== 'account' &&
     provider.is_configured &&
     !provider.is_disconnected &&
     !queryClient.getQueryData(queryKeys.settings.providerModels(provider.id)),

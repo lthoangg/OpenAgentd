@@ -11,6 +11,9 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { NeedFrame } from '@/components/composer/NeedFrame'
+import { CopyDetailsButton } from '@/components/AgentView/ErrorCard'
+import { useNowMs } from '@/hooks/use-now-ms'
+import { formatResetIn } from '@/lib/time-left'
 
 export function errorOf(value: unknown): Error {
   return value instanceof Error ? value : new Error(typeof value === 'string' ? value : 'Unknown error')
@@ -57,30 +60,56 @@ export function ErrorNotice({ title, description, error, actions, heading: Headi
 
 /**
  * An error that stopped the run, in the composer's place (gallery page 2):
- * said plainly, the raw detail one line below, then today's Retry and
- * Switch model. ⌘↵ retries. Reply in chat brings the composer back, and a
- * new message runs as usual. Errors of a single step stay in the step list.
+ * said plainly, the raw detail one line below, then Retry and Switch model
+ * (and Copy details when `copyText` is given: a hosted refusal shows no raw
+ * detail). ⌘↵ takes the main one. Reply in chat brings the composer
+ * back, and a new message runs as usual. Errors of a single step stay in the
+ * step list.
+ *
+ * `switchFirst`: retrying now meets the same answer (the hosted model
+ * refused), so Switch model leads until `resetsAt` (unix seconds) passes,
+ * counted down live; then Retry leads again.
  */
-export function ComposerError({ message, detail, onRetry, onSwitchModel, onReply }: {
+export function ComposerError({ message, detail, copyText = null, switchFirst = false, resetsAt = null, onRetry, onSwitchModel, onReply }: {
   message: string
   detail: string | null
+  copyText?: string | null
+  switchFirst?: boolean
+  resetsAt?: number | null
   onRetry?: () => void
   onSwitchModel?: () => void
   onReply: () => void
 }) {
+  const resetMs = resetsAt === null ? undefined : resetsAt * 1000
+  const now = useNowMs(resetMs !== undefined, 1000, resetMs)
+  const reset = resetMs !== undefined && now >= resetMs
+  const switchLeads = switchFirst && !reset && Boolean(onSwitchModel)
+  // Provider errors already end with "...so far are kept." (streaming.rs KEPT).
+  const kept = /\bkept\.?\s*$/.test(message) ? null : 'Your work so far is kept'
+  const when = resetMs === undefined ? null : reset ? 'You can retry now' : formatResetIn(resetsAt, now)
+  const hint = when ? [when, kept].filter(Boolean).join('. ') + '.' : kept ?? undefined
   return (
     <NeedFrame
       tone="error"
       caption="The run stopped"
       title={message}
-      // Provider errors already end with "...so far are kept." (streaming.rs KEPT).
-      hint={/\bkept\.?\s*$/.test(message) ? undefined : 'Your work so far is kept'}
-      onYes={onRetry}
+      hint={hint}
+      onYes={switchLeads ? onSwitchModel : onRetry}
       actions={(
         <>
           <Button type="button" size="sm" variant="quiet" onClick={onReply}>Reply in chat</Button>
-          {onSwitchModel && <Button type="button" size="sm" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
-          {onRetry && <Button type="button" size="sm" variant="primary" onClick={onRetry}>Retry</Button>}
+          {copyText && <CopyDetailsButton text={copyText} size="sm" />}
+          {switchLeads ? (
+            <>
+              {onRetry && <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
+              <Button type="button" size="sm" variant="primary" onClick={onSwitchModel}>Switch model</Button>
+            </>
+          ) : (
+            <>
+              {onSwitchModel && <Button type="button" size="sm" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
+              {onRetry && <Button type="button" size="sm" variant="primary" onClick={onRetry}>Retry</Button>}
+            </>
+          )}
         </>
       )}
     >

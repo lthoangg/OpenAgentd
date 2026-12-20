@@ -7,6 +7,7 @@ export function providerKindLabel(kind: ProviderInfo['kind']): string {
   if (kind === 'api_key') return 'API key'
   if (kind === 'oauth') return 'OAuth'
   if (kind === 'local') return 'Local'
+  if (kind === 'account') return 'OpenAgentd account'
   return 'Cloud credentials'
 }
 
@@ -17,6 +18,17 @@ const BUILTIN_CREDENTIAL_USAGE = new Set(['codex', 'copilot', 'grok'])
  * Whether the card manages several keys/accounts as a list. The backend flag
  * wins; without it (older backend) every API-key and OAuth provider did.
  */
+/**
+ * Whether a provider is the user's: configured or saved, except the hosted
+ * model (`kind: 'account'`), where being signed in is not access. It is
+ * connected once its endpoint listed models for the account (which the
+ * server keeps only after the user chose it).
+ */
+export function isConnectedProvider(provider: ProviderInfo): boolean {
+  if (provider.kind === 'account') return provider.is_configured && (provider.cached_models?.length ?? 0) > 0
+  return provider.is_configured || provider.is_saved
+}
+
 export function supportsMultipleCredentials(provider: ProviderInfo): boolean {
   if (provider.kind !== 'api_key' && provider.kind !== 'oauth') return false
   return provider.supports_multiple_credentials ?? true

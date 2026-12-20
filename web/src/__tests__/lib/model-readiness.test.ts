@@ -47,6 +47,14 @@ describe('modelReadiness', () => {
     expect(hidden.status).toBe('needs-provider')
   })
 
+  it('waits for the hosted model notice: signed in is not enough', () => {
+    const free = (overrides: Partial<ProviderInfo>) => [provider('agentd', { kind: 'account', is_configured: true, ...overrides })]
+    expect(modelReadiness(free({ hosted_notice_accepted: false }), 'agentd:any-id').status).toBe('needs-provider')
+    expect(modelReadiness(free({ hosted_notice_accepted: null }), 'agentd:any-id').status).toBe('needs-provider')
+    expect(modelReadiness(free({ is_configured: false, hosted_notice_accepted: true }), 'agentd:any-id').status).toBe('needs-provider')
+    expect(modelReadiness(free({ hosted_notice_accepted: true }), 'agentd:any-id').status).toBe('ready')
+  })
+
   it('is ready when the model provider is connected, including a running local daemon', () => {
     expect(modelReadiness([provider('anthropic', { is_configured: true })], 'anthropic:x')).toEqual({ status: 'ready', model: 'anthropic:x' })
     const local = provider('local', { kind: 'local', is_configured: true })
@@ -73,6 +81,10 @@ describe('detectedProviders', () => {
       'openai:env',
       'local:local',
     ])
+  })
+
+  it('leaves the hosted model to its own offer, with the notice', () => {
+    expect(detectedProviders([provider('agentd', { kind: 'account', is_configured: true, hosted_notice_accepted: true })])).toEqual([])
   })
 
   it('finds nothing on a fresh install', () => {

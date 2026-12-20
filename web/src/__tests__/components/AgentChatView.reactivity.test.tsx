@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { forwardRef, useImperativeHandle, type ReactNode } from 'react'
+import { QueryClient } from '@tanstack/react-query'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useTranscriptFollowStore } from '@/stores/useTranscriptFollowStore'
 import type { ContentBlock } from '@/api/types'
@@ -14,7 +15,8 @@ import { runOf } from '@/stores/useAgentStore/run-state'
 // failure. The real icons render fine and cost nothing measurable.
 mock.module('@tanstack/react-router', () => ({ useNavigate: () => () => Promise.resolve(), useRouter: () => ({ navigate: () => Promise.resolve(), state: { location: { pathname: '/' } } }) }))
 mock.module('@tanstack/react-query', () => ({
-  QueryClient: class {},
+  // The app's own client is built at import (`lib/query-client`), so this one is the real class.
+  QueryClient,
   useQueryClient: () => ({}),
   useQuery: () => ({ data: undefined, isLoading: false }),
   useInfiniteQuery: () => ({ data: undefined, isLoading: false }),

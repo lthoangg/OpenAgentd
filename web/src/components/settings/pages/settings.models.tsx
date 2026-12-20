@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ProviderInfo } from '@/api/client'
 import { useProvidersQuery } from '@/queries'
 import { eagerlyWarmProviderModels } from './settings.models/eagerModels'
+import { isConnectedProvider } from './settings.models/providerUtils'
 import { Search } from 'lucide-react'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Button } from '@/components/ui/button'
@@ -25,10 +26,6 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
  * split again: shown in pickers (Connected) or hidden from them. A saved one
  * that does not answer is still yours ("Unreachable").
  */
-function isYours(p: ProviderInfo): boolean {
-  return p.is_configured || p.is_saved
-}
-
 /** Models of `p` whose id holds `q`: only a connected provider's list counts. */
 export function matchingModelCount(p: ProviderInfo, q: string): number {
   if (!q || !p.is_configured) return 0
@@ -71,9 +68,9 @@ export function ModelsSettingsPage() {
   const q = query.trim().toLowerCase()
   const filtering = q !== ''
   const matching = useMemo(() => providers.filter((p) => matchesQuery(p, q)), [providers, q])
-  const connected = matching.filter((p) => isYours(p) && !p.is_disconnected)
-  const hidden = matching.filter((p) => isYours(p) && p.is_disconnected)
-  const toAdd = matching.filter((p) => !isYours(p))
+  const connected = matching.filter((p) => isConnectedProvider(p) && !p.is_disconnected)
+  const hidden = matching.filter((p) => isConnectedProvider(p) && p.is_disconnected)
+  const toAdd = matching.filter((p) => !isConnectedProvider(p))
   const shownToAdd = filtering || showAll ? toAdd : toAdd.slice(0, ADD_PROVIDERS_SHOWN)
   const more = toAdd.length - shownToAdd.length
   // The only provider on the page opens by itself: there is nothing else to pick.
@@ -83,7 +80,8 @@ export function ModelsSettingsPage() {
   const openPage = (id: string) => useSettingsStore.getState().setSection('models-edit', id)
   const rows = (list: ProviderInfo[]) =>
     list.map((provider) => ({
-      key: provider.id,
+      // A new hosted-model account gets a fresh card, not the last one's state.
+      key: `${provider.id}:${provider.hosted_account ?? ''}`,
       open: isOpen(provider.id),
       node: (
         <ProviderCard

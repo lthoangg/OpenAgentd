@@ -23,13 +23,20 @@ pub fn find(provider_id: &str) -> Option<Value> {
     if let Some(e) = builtin_providers().iter().find(|e| e["id"] == provider_id) {
         return Some(e.clone());
     }
+    if provider_id == crate::hosted_model::PROVIDER_ID && crate::hosted_model::enabled() {
+        return Some(crate::hosted_model::catalog_entry());
+    }
     crate::plugin::provider_plugins().into_iter().find(|p| p.info().id == provider_id).map(|p| crate::plugin::catalog_entry(p.info()))
 }
 
-/// Builtins, then the provider of each running plugin bundle (display order).
+/// Builtins, the hosted model while it is on, then the provider of each running
+/// plugin bundle (display order).
 /// Owned: a bundle's entry comes and goes with its module.
 pub fn all_providers() -> Vec<Value> {
     let mut entries = builtin_providers().clone();
+    if crate::hosted_model::enabled() {
+        entries.push(crate::hosted_model::catalog_entry());
+    }
     for p in crate::plugin::provider_plugins() {
         let info = p.info();
         if entries.iter().any(|e| e["id"] == info.id.as_str()) {

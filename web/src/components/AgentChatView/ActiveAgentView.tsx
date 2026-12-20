@@ -7,6 +7,7 @@ import { memo } from 'react'
 import type { ContentBlock } from '@/api/types'
 import { useAgentStore, isAwaitingRestartOutput } from '@/stores/useAgentStore'
 import { AgentView } from '../AgentView'
+import { useComposerErrorId } from './ComposerNeedSlot'
 import type { OpenSessionHandler } from '../AgentView/UserBubble'
 import type { FileRefOpener } from '../FileRefLink'
 
@@ -42,6 +43,7 @@ export const ActiveAgentView = memo(function ActiveAgentView({
   const activeStatus = activeStream?.status ?? 'idle'
   const activeLastError = activeStream?.lastError ?? null
   const activeAwaitingRestart = useAgentStore(isAwaitingRestartOutput)
+  const composerErrorId = useComposerErrorId()
 
   return (
     <AgentView
@@ -54,6 +56,7 @@ export const ActiveAgentView = memo(function ActiveAgentView({
       lastError={activeLastError}
       // The composer holds the stopping error's actions (ComposerError).
       errorsInComposer
+      composerErrorId={composerErrorId}
       onMentionFileOpen={onMentionFileOpen}
       onOpenSession={onOpenSession}
       fileRefOpener={fileRefOpener}

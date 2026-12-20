@@ -5,16 +5,20 @@
  * again. A plan to approve never takes it: its decision is in the Plan tab,
  * and ``PlanWaitingStrip`` above the composer opens it.
  */
-import { useState } from 'react'
+import { create } from 'zustand'
 import { PinnedQuestion } from '../AskUser'
 import { ApprovalCard } from '../Approval/ApprovalCard'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useOpenApproval } from '@/stores/useApprovalStore'
 import { ComposerError } from '../ErrorNotice'
-import type { ComposerNeed } from '../composer/useComposerNeed'
+import { useComposerNeed, type ComposerNeed } from '../composer/useComposerNeed'
+
+/** The need "Reply in chat" set aside: shared, so the transcript knows when the box is back. */
+const useRepliedTo = create<{ id: string | null; set: (id: string | null) => void }>((set) => ({ id: null, set: (id) => set({ id }) }))
 
 export function useNeedReply(need: ComposerNeed | null) {
-  const [repliedTo, setRepliedTo] = useState<string | null>(null)
+  const repliedTo = useRepliedTo((s) => s.id)
+  const setRepliedTo = useRepliedTo((s) => s.set)
   const shown = need !== null && repliedTo !== need.id ? need : null
   return {
     shown,
@@ -22,6 +26,15 @@ export function useNeedReply(need: ComposerNeed | null) {
     /** The need takes the composer's place again (a cancelled steer). */
     showAgain: () => setRepliedTo(null),
   }
+}
+
+/**
+ * The stopping error the composer shows now, or `undefined`: the transcript
+ * leaves it out until "Reply in chat" gives the box back, then shows it.
+ */
+export function useComposerErrorId(): string | undefined {
+  const shown = useNeedReply(useComposerNeed()).shown
+  return shown?.kind === 'error' ? shown.id : undefined
 }
 
 export function ComposerNeedSlot({ need, onReply, onRetry, onSwitchModel }: {
@@ -36,7 +49,18 @@ export function ComposerNeedSlot({ need, onReply, onRetry, onSwitchModel }: {
     case 'question':
       return <PinnedQuestion onReply={onReply} />
     case 'error':
-      return <ComposerError message={need.message} detail={need.detail} onRetry={onRetry} onSwitchModel={onSwitchModel} onReply={onReply} />
+      return (
+        <ComposerError
+          message={need.message}
+          detail={need.detail}
+          copyText={need.copyText}
+          switchFirst={need.switchFirst}
+          resetsAt={need.resetsAt}
+          onRetry={onRetry}
+          onSwitchModel={onSwitchModel}
+          onReply={onReply}
+        />
+      )
   }
 }
 

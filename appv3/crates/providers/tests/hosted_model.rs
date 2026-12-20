@@ -112,11 +112,15 @@ impl ModelTokens for Tokens {
     fn forget(&self, used: &ModelToken) {
         self.forgotten.lock().unwrap().push(used.expose().to_string());
     }
+    fn account(&self) -> Option<String> {
+        Some("synthetic-account".into())
+    }
 }
 
 /// An isolated home with the hosted model on at `url`, and `tokens` as its source.
 fn hosted_model_at(root: &std::path::Path, url: &str, tokens: Tokens) -> Arc<Tokens> {
     setup(root);
+    appv3_core::runtime_settings::set_hosted_notice_accepted(PROVIDER_ID, true).unwrap();
     std::env::set_var(FLAG_ENV, "on");
     std::env::set_var(BASE_URL_ENV, url);
     let tokens = Arc::new(tokens);
@@ -328,7 +332,7 @@ async fn off_the_provider_is_gone() {
     hosted_model_at(root.path(), &url, Tokens::default());
     std::env::remove_var(FLAG_ENV);
     let e = build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).err().unwrap();
-    assert!(e.to_string().starts_with("Unsupported provider 'openagentd'."), "{e}");
+    assert!(e.to_string().starts_with("Unsupported provider 'agentd'."), "{e}");
     std::env::set_var(FLAG_ENV, "off");
     assert!(build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).is_err());
     // On, with no endpoint in this build and no override: not available.
@@ -339,6 +343,21 @@ async fn off_the_provider_is_gone() {
         other => panic!("{:?}", other.map(|p| p.model().to_string())),
     }
     assert!(seen.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_request_is_built_before_the_notice_is_accepted() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![]).await;
+    hosted_model_at(root.path(), &url, Tokens::default());
+    appv3_core::runtime_settings::set_hosted_notice_accepted(PROVIDER_ID, false).unwrap();
+    match build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()) {
+        Err(ProviderError::Unconfigured(m)) => assert_eq!(m, hosted_model::NOTICE_NEEDED),
+        other => panic!("{:?}", other.map(|p| p.model().to_string())),
+    }
+    appv3_core::runtime_settings::set_hosted_notice_accepted(PROVIDER_ID, true).unwrap();
+    assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
+    assert_eq!(seen.lock().unwrap().len(), 1);
 }
 
 fn with_image(url: &str) -> Vec<ChatMessage> {

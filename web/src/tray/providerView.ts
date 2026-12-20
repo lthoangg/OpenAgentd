@@ -16,11 +16,10 @@ import {
   clampPercent,
   formatAmount,
   formatAgo,
-  formatEndsIn,
-  formatResetIn,
   formatRetry,
   meterTone,
 } from './usage'
+import { formatEndsIn, formatResetIn } from '@/lib/time-left'
 
 export interface MeterRow {
   key: string

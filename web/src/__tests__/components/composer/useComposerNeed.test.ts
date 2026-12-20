@@ -15,11 +15,27 @@ const providerError = { id: 'e1', type: 'provider_status', content: 'rate limit 
 
 describe('runStoppedError', () => {
   it('names the provider error a finished turn ended on, with its raw detail', () => {
-    expect(runStoppedError(state('idle', [{ id: 'u', type: 'user', content: 'go' }, providerError]))).toEqual({
+    expect(runStoppedError(state('idle', [{ id: 'u', type: 'user', content: 'go' }, providerError]))).toMatchObject({
       id: 'e1',
       message: 'The model provider refused the request: rate limit reached.',
       detail: '429 · anthropic',
+      switchFirst: false,
+      resetsAt: null,
     })
+  })
+
+  it('leads a hosted model refusal with another model, with its reset time and no raw code', () => {
+    const capped = {
+      id: 'e2', type: 'provider_status', content: '',
+      extra: { status: 'error', title: 'Hosted model', message: "The hosted model's allowance is used up. Pick another model to keep working now.", code: 'usage_limit_reached', resets_at: 1797783068 },
+    } as unknown as ContentBlock
+    const stopped = runStoppedError(state('idle', [{ id: 'u', type: 'user', content: 'go' }, capped]))
+    expect(stopped).toMatchObject({ id: 'e2', detail: null, switchFirst: true, resetsAt: 1797783068 })
+    expect(stopped?.copyText).toContain('usage_limit_reached')
+    for (const code of ['model_access_required', 'hosted_model_off', 'hosted_model_unavailable']) {
+      const refused = { ...capped, extra: { ...capped.extra, code, resets_at: undefined } } as unknown as ContentBlock
+      expect(runStoppedError(state('idle', [refused]))).toMatchObject({ detail: null, switchFirst: true, resetsAt: null })
+    }
   })
 
   it('takes the run error when no block shows it', () => {

@@ -147,6 +147,11 @@ interface AgentViewProps {
   lastError?: string | null
   /** The stopping error and its Retry / Switch model stand in the composer's place, not here. */
   errorsInComposer?: boolean
+  /**
+   * The stopping error the composer shows now (`useComposerErrorId`): left
+   * out of the transcript until "Reply in chat" gives the box back.
+   */
+  composerErrorId?: string
   /** Optional slot rendered in place of the default Seal empty state. */
   emptyState?: React.ReactNode
   /** Open a mentioned workspace file in the file viewer. */
@@ -177,7 +182,7 @@ export function AgentView({
   isWorking,
   isTurnOpen = isWorking,
   isAwaitingRestart = false,
-  isError, lastError, errorsInComposer = false,
+  isError, lastError, errorsInComposer = false, composerErrorId,
   emptyState,
   onMentionFileOpen,
   onOpenSession,
@@ -264,7 +269,7 @@ export function AgentView({
   // A failed turn offers its way forward on the failure itself: the card for
   // a failure the transcript does not show, else the error the turn ended on.
   const trailingBlocks = lastTurnItem?.kind === 'assistant' ? lastTurnItem.blocks : []
-  const showsLastError = Boolean(isError && lastError) && !errorsInComposer && !trailingBlocks.some(
+  const showsLastError = Boolean(isError && lastError) && composerErrorId === undefined && !trailingBlocks.some(
     (b) => isProviderErrorBlock(b) && (b.extra?.message === lastError || b.content === lastError),
   )
   const endingErrorId = isTurnOpen || showsLastError ? undefined : endingProviderError(trailingBlocks)?.id
@@ -344,7 +349,7 @@ export function AgentView({
   // One renderer for every turn, so a finished turn's memo holds while the
   // live one streams. Inline in the turns' ``.map`` it was a new closure per
   // turn per render, which the React Compiler cannot cache either.
-  const renderTurnBlock = useCallback<AssistantTurnProps['renderBlock']>(({ block, isStreaming }) => (
+  const renderTurnBlock = useCallback<AssistantTurnProps['renderBlock']>(({ block, isStreaming }) => block.id === composerErrorId ? null : (
     <div
       data-block-id={block.id}
     >
@@ -362,7 +367,7 @@ export function AgentView({
         activeRetryBlockId={activeRetryBlockId}
       />
     </div>
-  ), [activeQuotaWaitBlockId, activeRetryBlockId, endingErrorId, errorRetry, errorSwitchModel, latestMCPAppBlockIds, leadSessionId, onMentionFileOpen, onOpenSession, sessionId])
+  ), [activeQuotaWaitBlockId, activeRetryBlockId, composerErrorId, endingErrorId, errorRetry, errorSwitchModel, latestMCPAppBlockIds, leadSessionId, onMentionFileOpen, onOpenSession, sessionId])
 
   // The sessions this one still waits for, at the live end of the transcript,
   // while the turn runs and after it closes. One slot after every turn, so

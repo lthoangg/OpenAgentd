@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { forwardRef, useImperativeHandle } from 'react'
+import { QueryClient } from '@tanstack/react-query'
 import { AgentChatView } from '@/components/AgentChatView'
 import { agentStoreModule, chatAgentState, mockChatViewModules, resolvingSession } from '@/__tests__/helpers/chatview/chat-view-mocks'
 
@@ -19,7 +20,7 @@ mockChatViewModules({
     useNavigate: () => navigateMock,
   }),
   '@tanstack/react-query': () => ({
-    QueryClient: class {},
+    QueryClient,
     useQueryClient: () => ({}),
     useQuery: (options: { queryKey?: readonly unknown[] }) => ({
       data: options?.queryKey?.[0] === 'coding-workspace-tree' ? workspaceTree : undefined,

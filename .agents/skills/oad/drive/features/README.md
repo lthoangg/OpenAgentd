@@ -50,6 +50,7 @@ view; find code paths in the source when you need them.
 | [Phone chat](phone-chat.md) | `phone-chat` | One canvas button, one sheet for model and thinking, plan comments sent from the plan |
 | [Reply actions](reply-actions.md) | `reply-actions` | A held reply opens no app sheet; a sheet a finger opens leaves no focus ring |
 | [Getting started](getting-started.md) | `getting-started` | With no default model the setup card connects the local model and the You're set card follows, with its tips and Done; the palette's Getting started brings it back |
+| [Hosted model on the first-run card](hosted-model.md) | `hosted-model` | Signed out the card offers the existing sign-in; signed in it asks the endpoint and offers Use hosted model with where prompts go only for an account with a model; a silent service says it could not check with Retry; no access shows nothing |
 | [Keyboard shortcuts sheet](keyboard-sheet.md) | `keyboard-sheet` | ⌘/ grouped App, Chat, Canvas, Moving around, Terminal; ⌘J under Moving around |
 | [Shortcut hints on buttons](shortcut-hints.md) | `shortcut-hints` | Hovering a button with a key shows "Name (⌘X)" for the platform (canvas toggle, Send, sidebar buttons); a phone shows none |
 | [Seen on a screen](notify-seen.md) | `notify-seen`, `read-elsewhere` | A session on screen is reported seen when it opens and when its turn's notification arrives; a read on another device clears the Done mark everywhere |

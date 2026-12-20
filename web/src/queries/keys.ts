@@ -171,6 +171,8 @@ export const queryKeys = {
     webSearch: () => ['settings', 'web-search'] as const,
     permissions: () => ['settings', 'permissions'] as const,
     providers: () => ['settings', 'providers'] as const,
+    /** The hosted model's models for one account (`hosted_account`), asked of its endpoint. */
+    hostedModels: (account: string) => ['settings', 'hosted-models', account] as const,
     providerModels: (providerId: string) => ['settings', 'providers', providerId, 'models'] as const,
     /**
      * Without `credentialId`: the credential in use (and, as a prefix, every

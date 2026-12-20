@@ -126,9 +126,9 @@ export function useSaveProviderModelSettingsMutation() {
 }
 
 export function useProviderModelsMutation() {
-  return useMutation<ProviderModelsResponse, Error, { providerId: string; apiKey?: string; extra?: Record<string, string> }>({
-    mutationFn: ({ providerId, apiKey, extra }) =>
-      listProviderModels(providerId, { api_key: apiKey, extra }),
+  return useMutation<ProviderModelsResponse, Error, { providerId: string; apiKey?: string; extra?: Record<string, string>; credentialId?: string }>({
+    mutationFn: ({ providerId, apiKey, extra, credentialId }) =>
+      listProviderModels(providerId, { api_key: apiKey, extra, credential_id: credentialId }),
   })
 }
 

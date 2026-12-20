@@ -17,8 +17,10 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderModelSettingsMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
 import { useToastStore } from '@/stores/useToastStore'
-import { DAEMON_BASE_URL, providerKindLabel, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
+import { DAEMON_BASE_URL, isConnectedProvider, providerKindLabel, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
 import { ProviderUsageBlock } from './ProfileUsage'
+import { HostedAccountPanel } from './HostedAccountPanel'
+import { hostedScopeOf, modelsKeyOf, recheckHostedAccess, recordHostedCheck, type CheckResult } from './hostedCheck'
 import { ModelsPanel } from './ModelsPanel'
 import { OAuthLoginDialog } from './OAuthLoginDialog'
 import { CredentialList, ProviderSignInRow } from './CredentialList'
@@ -37,9 +39,6 @@ function kindSubline(kind: ProviderInfo['kind']): string {
   if (kind === 'local') return 'Self-hosted server'
   return providerKindLabel(kind)
 }
-
-/** What a check of the credentials found; Test and the form's one button both ask for one. */
-type CheckResult = { ok: true; count: number } | { ok: false; title: string; message: string }
 
 /**
  * One provider as a row in the Providers list: name, what it is, and its
@@ -170,10 +169,12 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
     return { [daemon.var]: trimmedBaseUrl }
   }, [daemon, trimmedBaseUrl])
 
-  // Reads what an explicit check put in the cache (here and in eagerModels);
-  // it never fetches on its own.
+  // Reads what an explicit check put in the cache (here and in eagerModels), never
+  // fetching; the hosted model's are the signed-in account's, under its scope.
+  const hostedScope = hostedScopeOf(provider)
+  const justListed = hostedScope === null ? modelsMutation.data : undefined
   const autoModelsQ = useQuery({
-    queryKey: queryKeys.settings.providerModels(provider.id),
+    queryKey: modelsKeyOf(provider, hostedScope),
     queryFn: async () => ({
       provider: provider.id,
       models: provider.cached_models,
@@ -185,21 +186,20 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
   })
   const models = useMemo<string[]>(() => {
     // Models listed by an explicit refresh in this session are known-good.
-    const justListed = modelsMutation.data?.models
-    if (justListed) return justListed
+    if (justListed?.models) return justListed.models
     // Without a live connection there is nothing to show: a cached list from a
     // provider whose credentials stopped working would offer unusable models.
     if (!provider.is_configured) return []
     return autoModelsQ.data?.models ?? provider.cached_models ?? []
-  }, [autoModelsQ.data?.models, modelsMutation.data?.models, provider.cached_models, provider.is_configured])
+  }, [autoModelsQ.data?.models, justListed?.models, provider.cached_models, provider.is_configured])
 
   const modelCosts = useMemo(() => {
     return {
       ...(provider.model_costs ?? {}),
       ...(autoModelsQ.data?.model_costs ?? {}),
-      ...(modelsMutation.data?.model_costs ?? {}),
+      ...(justListed?.model_costs ?? {}),
     }
-  }, [autoModelsQ.data?.model_costs, modelsMutation.data?.model_costs, provider.model_costs])
+  }, [autoModelsQ.data?.model_costs, justListed?.model_costs, provider.model_costs])
 
   /** Asks the provider for its models with the typed (or stored) credentials. */
   const runCheck = async (extraOverride?: Record<string, string>): Promise<CheckResult> => {
@@ -209,8 +209,10 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
         providerId: provider.id,
         apiKey: trimmedKey,
         extra,
+        credentialId: hostedScope || undefined,
       })
-      queryClient.setQueryData(queryKeys.settings.providerModels(provider.id), listed)
+      if (hostedScope !== null) return recordHostedCheck(queryClient, provider, hostedScope, listed)
+      queryClient.setQueryData(modelsKeyOf(provider, hostedScope), listed)
       // Mirror the daemon's own cache write, which only happens when the
       // request carried no candidate credentials (see `list_provider_models`).
       // Without this the card keeps rendering `cached_models` from the last
@@ -368,7 +370,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
   }
 
   const listing = modelsMutation.isPending || autoModelsQ.isFetching
-  const isConnected = provider.is_configured || (provider.kind === 'oauth' && provider.is_saved)
+  const isConnected = provider.kind === 'account' ? isConnectedProvider(provider) : provider.is_configured || (provider.kind === 'oauth' && provider.is_saved)
   const isConfiguredButUnreachable =
     hasReachabilityFailure || (provider.kind !== 'oauth' && (provider.is_reachable === false || (provider.is_saved && !provider.is_configured)))
 
@@ -625,7 +627,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
       {/* API-key, local and cloud providers keep one provider-wide usage block; it mounts only while the details are open. */}
       {provider.kind !== 'oauth' && usageAvailable && (
         <div className="space-y-2 pt-1">
-          <ProviderUsageBlock providerId={provider.id} label={provider.label} />
+          <ProviderUsageBlock providerId={provider.id} label={provider.label} credentialId={hostedScope ?? undefined} onRefresh={hostedScope === null ? undefined : () => recheckHostedAccess(queryClient, provider)} />
         </div>
       )}
 
@@ -755,8 +757,11 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
         </div>
       )}
 
+      {/* ── The hosted model: the OpenAgentd account's, no key ───────── */}
+      {provider.kind === 'account' && <HostedAccountPanel provider={provider} />}
+
       {/* ── Detected providers (local without base URL) ─────────────── */}
-      {provider.kind !== 'api_key' && provider.kind !== 'oauth' && provider.kind !== 'cloud_creds' && !daemon && (
+      {provider.kind !== 'api_key' && provider.kind !== 'oauth' && provider.kind !== 'cloud_creds' && provider.kind !== 'account' && !daemon && (
         <p className="text-meta leading-relaxed text-(--color-text-muted)">
           Detected from local environment or system credentials.
         </p>

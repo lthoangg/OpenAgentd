@@ -11,6 +11,11 @@ import { commitLiveBlocks } from './sse-turn'
 import type { AgentError, StoreSet } from './types'
 import type { ContentBlock } from '@/api/types'
 
+/** When a refusal lifts (unix seconds), as the hosted model's error says; the stop card counts down to it. */
+function resetsAtOf(d: Record<string, unknown> | undefined): number | undefined {
+  return typeof d?.resets_at === 'number' ? d.resets_at : undefined
+}
+
 export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
   const agent = d.agent as string
   const status = d.status as string
@@ -43,6 +48,7 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       const errCode = (meta?.code as string) ?? (d.code as string) ?? undefined
       const errCategory = (meta?.category as AgentError['category']) ?? (d.category as AgentError['category']) ?? undefined
       const errDetails = (meta?.details as string) ?? (d.details as string) ?? undefined
+      const errResetsAt = resetsAtOf(meta) ?? resetsAtOf(d)
 
       setAgentStatus(draft.agentStreams[agent], 'error', lastErr)
       if (draft.leadName && draft.agentStreams[draft.leadName]) {
@@ -91,6 +97,7 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
                 message: lastErr,
                 code: errCode,
                 details: errDetails,
+                resets_at: errResetsAt,
                 category: 'provider',
               },
               timestamp: new Date(),
@@ -136,6 +143,7 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
   const category = d.category as AgentError['category'] | undefined
   const agent = d.agent as string | undefined
   const details = d.details as string | undefined
+  const resetsAt = resetsAtOf(d)
 
   set((draft) => {
     applyFailure(draft, 'stream', {
@@ -177,6 +185,7 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
               message,
               code,
               details,
+              resets_at: resetsAt,
               category: 'provider',
             },
             timestamp: new Date(),

@@ -150,6 +150,9 @@ const KEPT: &str = "Your messages and the files changed so far are kept.";
 /// says what happened in plain words; the transport's text goes to its
 /// details.
 fn final_error(err: &ProviderError, label: &str) -> ModelError {
+    if err.status().and_then(|status| hosted_refusal(label, status, err.body())) == Some(HostedRefusal::Busy) {
+        return AgentError::Unavailable { message: format!("{HOSTED_BUSY_MESSAGE} {KEPT}"), details: err.to_string(), status: Some(429), provider: Some(label.to_string()) }.into();
+    }
     if err.status() == Some(429) {
         return AgentError::RateLimit("The configured LLM provider is rate-limited or quota-exhausted.".into()).into();
     }
@@ -169,12 +172,18 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
     match err {
         ProviderError::Http { status, body, .. } => {
             let status = *status;
+            let hosted = hosted_refusal(label, status, body);
+            if let Some(error) = hosted.as_ref().and_then(hosted_final) {
+                tracing::warn!("llm_provider_hosted_refusal model={label} status={status} refusal={hosted:?}");
+                return Plan::fail(error.into());
+            }
             if !is_retryable_http(status, body) {
                 tracing::warn!("llm_provider_error model={} status={} body={}", label, status, crate::util::head_chars(body, 500));
                 return Plan::fail(classify_http(status, body, label).into());
             }
             let mut rate_limit = None;
-            let retry_after = if status == 429 {
+            // A busy hosted model is a short wait, never a quota wait.
+            let retry_after = if status == 429 && hosted.is_none() {
                 // Every credential is cooling down: wait for the first one to
                 // recover, not necessarily the one that failed.
                 let every_account = every_account();

@@ -6,7 +6,7 @@
 import type { ProviderInfo, ProviderUsageLimit, ProviderUsageResponse, StoredCredential } from '@/api/client'
 import { formatUsageAmount } from '@/lib/usage-format'
 import { windowLabel } from '@/tray/providerView'
-import { formatResetIn } from '@/tray/usage'
+import { formatResetIn } from '@/lib/time-left'
 
 /** `provider:model` split for display; an id without a provider keeps it all as the model. */
 export function splitModelId(id: string): { provider: string; model: string } {

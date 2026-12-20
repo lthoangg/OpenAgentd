@@ -6,6 +6,7 @@
  * each module the file needs to drive itself.
  */
 import { mock } from 'bun:test'
+import { QueryClient } from '@tanstack/react-query'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
 import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
@@ -19,7 +20,8 @@ const CHAT_VIEW_MODULES: Record<string, Factory> = {
     useNavigate: () => mock(() => Promise.resolve()),
   }),
   '@tanstack/react-query': () => ({
-    QueryClient: class {},
+    // The app's own client is built at import (`lib/query-client`), so this one is the real class.
+    QueryClient,
     useQueryClient: () => ({}),
     useQuery: () => ({ data: undefined, isLoading: false }),
     useInfiniteQuery: () => ({ data: undefined, isLoading: false }),

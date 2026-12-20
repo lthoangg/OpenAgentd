@@ -35,6 +35,10 @@ import { cn } from '@/lib/utils'
 import { inlineFailure } from '@/lib/inline-failure'
 import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
+
+// Loaded only when the server has the hosted model.
+const HostedModelOption = lazySurface(() => import('./HostedModelOption'), 'HostedModelOption')
 
 // Opened only to sign in with a subscription.
 const OAuthLoginDialog = lazySurface(
@@ -118,6 +122,10 @@ export function ModelSetupCard({
       move({ type: 'failed', error: inlineFailure(err, `Couldn't use ${shortLabel(provider)}. Try again, or pick another model.`) })
     }
   }
+
+  // The hosted model, when the server has it on: its own offer, with the notice.
+  const hosted = providers.find((provider) => provider.kind === 'account')
+  const openSettings = useSettingsStore((state) => state.openSettings)
 
   const handleConnect = async (event: FormEvent) => {
     event.preventDefault()
@@ -209,6 +217,19 @@ export function ModelSetupCard({
     >
       <h2 className="text-xs font-semibold text-(--color-text)">{title}</h2>
       <p className="mt-0.5 text-xs text-(--color-text-muted)">{subtitle}</p>
+
+      {hosted && (!needsProvider || needsProvider.id === hosted.id) && (
+        <HostedModelOption
+          provider={hosted}
+          fillsDefault={!needsProvider}
+          disabled={pending !== null}
+          onChosen={() => {
+            announce()
+            return invalidateModelSetup(queryClient)
+          }}
+          onSignIn={() => openSettings('account_devices')}
+        />
+      )}
 
       {detected.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1.5" aria-label="Ready to use">

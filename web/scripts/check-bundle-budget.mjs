@@ -250,6 +250,25 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Merged with the Settings half of the same audit (one bar for every pushed
 // page, form sheets, the provider page) and the tap-safe keyboard collapse:
 // 2034366 bytes, 688170 gzip, largest chunk 1021734.
+// The hosted model's offer (`HostedModelOption`, its account calls and cache
+// scope) loads only when the server has it on. What stays in startup is the
+// card's lazy wrapper, the readiness rule and the provider kind: 737 bytes raw
+// and 217 gzip, so the limits rose by that much.
+// Dropping its data when the account changes (`queries/hosted-account`) has to
+// run at startup, with no card open; it shares the usage cache's chunk, which
+// Rolldown then folds into the index chunk (1.0236 MB; the same bytes were
+// already in startup): 2.0195 MB / 682.4 kB. It also takes the hosted model's
+// models out of the held registry and puts back what a cancelled read leaves
+// in error, so the limits rose to 2.0201 MB / 682.7 kB.
+// A stopped run that counts down to the hosted model's reset (`useNowMs`,
+// now in hooks), leads with Switch model while the hosted model refuses, and
+// has Copy details, with the reset time kept on the error block: the stop
+// card takes the composer's place, so it is startup code. With the rename to
+// "hosted model" that added 1.7 kB raw / 0.6 kB gzip (2.0217 MB / 683.2 kB,
+// the index chunk 1.0253 MB), so the limits rose by that much.
+// Sharing "Reply in chat" with the transcript, so the error the stop card
+// shows is said once and comes back to the transcript with the box, added
+// 244 bytes raw / 154 gzip to the index chunk.
 export const LIMITS = { eagerBytes: 2_034_400, eagerGzipBytes: 688_200, largestChunkBytes: 1_021_770 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */

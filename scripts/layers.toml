@@ -67,7 +67,6 @@ oauth-done = 5
 [web.allowed]
 "api -> hooks" = 2
 "api -> lib" = 3
-"components -> tray" = 1
 "hooks -> components" = 2
 "hooks -> oauth-done" = 1
 "lib -> components" = 1

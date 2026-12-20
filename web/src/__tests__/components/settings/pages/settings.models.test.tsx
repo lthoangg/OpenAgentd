@@ -508,6 +508,23 @@ describe('ModelsSettingsPage', () => {
       expect(screen.queryByRole('button', { name: 'Filter by type' })).toBeNull()
     })
 
+    it('lists the hosted model with the connected ones only once it lists models for the account', async () => {
+      const hosted = (cached_models: string[]) => provider('agentd', { kind: 'account', hosted_account: 'scope-a', hosted_notice_accepted: true, cached_models })
+      useProviders([provider('Alpha'), hosted([])])
+      const view = renderPage()
+      // Signed in is not access: no models, so not connected, and no Connected chip.
+      const connected = await screen.findByRole('region', { name: 'Connected 1' })
+      expect(connected.querySelector('[data-provider="agentd"]')).toBeNull()
+      const row = within(screen.getByRole('region', { name: /^Add a provider/ })).getByRole('button', { name: /agentd/ })
+      expect(row.querySelector('[data-slot="chip"]')).toBeNull()
+      view.unmount()
+
+      useProviders([provider('Alpha'), hosted(['model-a'])])
+      renderPage()
+      const withModels = await screen.findByRole('region', { name: 'Connected 2' })
+      expect(withModels.querySelector('[data-provider="agentd"]')).not.toBeNull()
+    })
+
     it('shows a few providers to add, then Show N more', async () => {
       useProviders([
         provider('Alpha'),

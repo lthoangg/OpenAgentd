@@ -20,6 +20,13 @@ pub enum AgentError {
     /// The model's safety classifier declined (`stop_reason: "refusal"`).
     #[error("{message}")]
     Refusal { message: String, provider: Option<String> },
+    /// The hosted model refused the turn for a reason a retry now will not
+    /// fix. `code` is its wire code (`usage_limit_reached`,
+    /// `hosted_model_unavailable`, `model_access_required`,
+    /// `hosted_model_off`); `resets_at` (unix seconds) when the gate gave one,
+    /// for a countdown the client keeps right. The message names no time.
+    #[error("{message}")]
+    Hosted { message: String, code: &'static str, resets_at: Option<i64> },
     #[error("{0}")]
     Unconfigured(String),
     /// Plain `RuntimeError` / generic exception text.
@@ -40,6 +47,7 @@ pub fn error_type(e: &AgentError) -> &'static str {
         AgentError::Request { .. } => "ProviderRequestError",
         AgentError::Unavailable { .. } => "ProviderUnavailableError",
         AgentError::Refusal { .. } => "ModelRefusalError",
+        AgentError::Hosted { .. } => "HostedModelRefusedError",
         AgentError::Unconfigured(_) => "UnconfiguredProviderError",
         AgentError::Other(_) => "RuntimeError",
         AgentError::Cancelled => CANCELLED,
@@ -78,6 +86,7 @@ pub fn format_agent_error(e: &AgentError, agent: Option<&str>) -> Value {
             "provider",
         ),
         AgentError::Refusal { .. } => ("Model Declined to Continue".to_string(), "model_refusal", "provider"),
+        AgentError::Hosted { code, .. } => ("Hosted model".to_string(), *code, "provider"),
         AgentError::Unconfigured(_) => ("Agent Not Configured".to_string(), "agent_not_configured", "provider"),
         AgentError::Other(_) | AgentError::Cancelled => ("Agent Execution Error".to_string(), "agent_execution_failed", "system"),
     };
@@ -86,6 +95,9 @@ pub fn format_agent_error(e: &AgentError, agent: Option<&str>) -> Value {
         if !details.is_empty() {
             v["details"] = json!(details);
         }
+    }
+    if let AgentError::Hosted { resets_at: Some(at), .. } = e {
+        v["resets_at"] = json!(at);
     }
     if let Some(a) = agent.filter(|a| !a.is_empty()) {
         v["agent"] = json!(a);

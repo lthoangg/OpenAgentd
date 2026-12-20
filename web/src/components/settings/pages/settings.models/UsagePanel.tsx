@@ -8,8 +8,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
 import { formatUsageAmount, moneyFormatter } from '@/lib/usage-format'
 import { useResetProviderUsageMutation } from '@/queries/useProvidersQuery'
-import { useNowMs } from './useNowMs'
-import { formatEndsIn, formatResetIn } from '@/tray/usage'
+import { useNowMs } from '@/hooks/use-now-ms'
+import { formatEndsIn, formatResetIn } from '@/lib/time-left'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**

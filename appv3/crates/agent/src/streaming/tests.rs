@@ -916,3 +916,6 @@ async fn requests_cap_history_images_for_every_provider() {
     let ChatMessage::Tool { parts: Some(p), .. } = &messages[2] else { panic!() };
     assert_eq!(p[0], big);
 }
+
+// The hosted model's refusals: what each ends the turn as, and what it retries.
+mod hosted;

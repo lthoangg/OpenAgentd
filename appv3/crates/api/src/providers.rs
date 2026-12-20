@@ -48,7 +48,13 @@ pub fn is_optin_plugin(id: &str) -> bool {
 
 /// Whether this provider exposes a usage reader at any scope.
 pub fn supports_usage(id: &str) -> bool {
-    matches!(id, "openrouter" | "deepseek" | "codex" | "copilot" | "grok") || find_provider_plugin(id).is_some_and(|p| p.has_usage())
+    hosted(id) || matches!(id, "openrouter" | "deepseek" | "codex" | "copilot" | "grok") || find_provider_plugin(id).is_some_and(|p| p.has_usage())
+}
+
+/// The hosted model: its account, models and allowance come from the
+/// OpenAgentd account this server is signed in to, not from saved settings.
+pub fn hosted(id: &str) -> bool {
+    id == appv3_providers::hosted_model::PROVIDER_ID && appv3_providers::hosted_model::enabled()
 }
 
 /// Whether usage can be read for one named credential.
@@ -107,6 +113,8 @@ pub fn provider_is_configured(entry: &Value) -> bool {
     match kind {
         // A local server counts as configured only once its base URL is set.
         "local" => !st.get("LOCALAI_BASE_URL").is_empty(),
+        // Signed in to an OpenAgentd account on this server.
+        "account" => appv3_providers::hosted_model::account().is_some(),
         "oauth" => {
             if id == "copilot" && appv3_providers::copilot::env_github_token().is_some() {
                 return true;
@@ -182,6 +190,23 @@ pub fn is_agent_model_id(id: &str) -> bool {
 
 pub fn filter_agent_model_ids(ids: Vec<String>) -> Vec<String> {
     ids.into_iter().filter(|m| is_agent_model_id(m)).collect()
+}
+
+/// Whether `provider`'s list is its source's own, kept as it answered: the
+/// hosted model's endpoint says which models the account has, so no marker in an
+/// id (`image`, `embed`) says it is not one. Every other provider lists
+/// everything it serves, and its list is cleaned by [`is_agent_model_id`].
+pub fn catalog_is_trusted(provider: &str) -> bool {
+    provider == appv3_providers::hosted_model::PROVIDER_ID
+}
+
+/// `ids`, a listing of `provider`'s models, as the models an agent can use.
+pub fn agent_models(provider: &str, ids: Vec<String>) -> Vec<String> {
+    if catalog_is_trusted(provider) {
+        ids
+    } else {
+        filter_agent_model_ids(ids)
+    }
 }
 
 /// `opencode.access.model_is_accessible`.
@@ -306,6 +331,9 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
         None => overrides,
     };
     let res: anyhow::Result<Vec<String>> = async {
+        if id == appv3_providers::hosted_model::PROVIDER_ID {
+            return Ok(appv3_providers::hosted_model::refresh_models().await?);
+        }
         if id == "openai" {
             return openai_compatible_models("https://api.openai.com/v1", &resolve(overrides, "OPENAI_API_KEY", "", pinned)).await;
         }
@@ -387,7 +415,7 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
         }
     }
     .await;
-    res.map(filter_agent_model_ids)
+    res.map(|ids| agent_models(id, ids))
 }
 
 pub fn daemon_base_url(id: &str) -> String {
@@ -445,7 +473,23 @@ pub async fn provider_is_reachable(entry: &Value) -> bool {
 }
 
 pub fn ui(cfg: &rs::RuntimeSettings, id: &str) -> ProviderUiSettings {
-    cfg.providers.get(id).cloned().unwrap_or_default()
+    let mut ui = cfg.providers.get(id).cloned().unwrap_or_default();
+    if id == appv3_providers::hosted_model::PROVIDER_ID {
+        // The hosted model's models are the signed-in account's, read from the
+        // endpoint and kept in memory (never in the settings file, which
+        // outlives a sign-out), and offered only once the user accepted that
+        // it runs online.
+        ui.cached_models = if ui.hosted_notice_accepted { appv3_providers::hosted_model::cached_models() } else { vec![] };
+    }
+    ui
+}
+
+/// Keeps `provider`'s model list for the pickers. The hosted model's list is
+/// already held for its account in memory ([`ui`]).
+pub fn remember_models(provider: &str, models: &[String]) {
+    if provider != appv3_providers::hosted_model::PROVIDER_ID {
+        let _ = rs::set_provider_cached_models(provider, models);
+    }
 }
 
 /// Fetches and saves `provider`'s model list when it is connected and has
@@ -458,6 +502,9 @@ pub fn ui(cfg: &rs::RuntimeSettings, id: &str) -> ProviderUiSettings {
 pub async fn list_models_if_none(provider: &str) -> Result<(), String> {
     let Some(entry) = find(provider) else { return Ok(()) };
     let pui = ui(&rs::load_runtime_settings().unwrap_or_default(), provider);
+    if hosted(provider) && !(pui.hosted_notice_accepted && appv3_providers::hosted_model::implicit_probe_allowed()) {
+        return Ok(());
+    }
     if pui.is_disconnected || !pui.cached_models.is_empty() || !provider_is_configured(&entry) {
         return Ok(());
     }
@@ -468,7 +515,7 @@ pub async fn list_models_if_none(provider: &str) -> Result<(), String> {
     if found.is_empty() {
         return Err("it named no model".into());
     }
-    let _ = rs::set_provider_cached_models(provider, &found);
+    remember_models(provider, &found);
     Ok(())
 }
 
@@ -500,5 +547,5 @@ pub fn is_registered_model_id(model_id: &str) -> bool {
     if !model_is_accessible(provider, model, configured) {
         return false;
     }
-    is_agent_model_id(model) && pui.cached_models.iter().any(|m| m == model)
+    (catalog_is_trusted(provider) || is_agent_model_id(model)) && pui.cached_models.iter().any(|m| m == model)
 }

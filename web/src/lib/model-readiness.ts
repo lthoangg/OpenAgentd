@@ -28,6 +28,8 @@ export function modelReadiness(
   if (!provider) return { status: 'ready', model }
   // For local providers `is_configured` means "its base URL answered".
   if (!provider.is_configured || provider.is_disconnected) return { status: 'needs-provider', model, provider }
+  // The hosted model also waits for the user to read that it runs online.
+  if (provider.kind === 'account' && !provider.hosted_notice_accepted) return { status: 'needs-provider', model, provider }
   return { status: 'ready', model }
 }
 
@@ -47,6 +49,8 @@ export function detectedProviders(providers: readonly ProviderInfo[] | undefined
   const out: DetectedProvider[] = []
   for (const provider of providers) {
     if (!provider.is_configured || provider.is_disconnected) continue
+    // The hosted model has its own offer, with the notice (HostedModelOption).
+    if (provider.kind === 'account') continue
     if (provider.kind === 'local') {
       out.push({ provider, source: 'local' })
     } else if ((provider.stored_credentials?.length ?? 0) > 0) {

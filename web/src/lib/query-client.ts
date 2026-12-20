@@ -1,5 +1,6 @@
 import { QueryClient, type NetworkMode } from '@tanstack/react-query'
 
+import { watchHostedAccount } from '@/queries/hosted-account'
 import { isDesktopShell } from './desktop-shell'
 
 /**
@@ -16,7 +17,7 @@ function networkMode(): NetworkMode {
 
 export function createQueryClient(): QueryClient {
   const mode = networkMode()
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes
@@ -29,6 +30,8 @@ export function createQueryClient(): QueryClient {
       },
     },
   })
+  watchHostedAccount(client)
+  return client
 }
 
 export const queryClient = createQueryClient()

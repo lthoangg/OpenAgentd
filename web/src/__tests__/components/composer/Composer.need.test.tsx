@@ -1,5 +1,5 @@
 /** A need (question, plan, stopped run) takes the composer's place; the draft waits, hidden. */
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { afterEach, describe, expect, it, jest, mock } from 'bun:test'
 import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
@@ -66,20 +66,58 @@ describe('Composer with a need', () => {
   it('retries a stopped run with ⌘↵, and Reply in chat gives the box back', () => {
     const onRetry = mock(() => {})
     const onReply = mock(() => {})
-    render(<ComposerError message="Rate limit reached." detail="429 · anthropic" onRetry={onRetry} onSwitchModel={() => {}} onReply={onReply} />)
+    render(<ComposerError message="Rate limit reached." detail="429 · anthropic" copyText={null} onRetry={onRetry} onSwitchModel={() => {}} onReply={onReply} />)
     expect(screen.getByText('The run stopped')).toBeTruthy()
     expect(screen.getByText('429 · anthropic')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retry' }).className).toContain('bg-(--color-accent)')
+    // Another provider's card is unchanged: its details stay on the transcript's error card.
+    expect(screen.queryByRole('button', { name: 'Copy details' })).toBeNull()
     fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
     expect(onRetry).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
     expect(onReply).toHaveBeenCalledTimes(1)
   })
 
+  it('leads with Switch model while the hosted model refuses, counts down to its reset, then leads with Retry', () => {
+    jest.useFakeTimers()
+    try {
+      const onRetry = mock(() => {})
+      const onSwitchModel = mock(() => {})
+      const resetsAt = Math.ceil(Date.now() / 1000) + 150
+      render(
+        <ComposerError
+          message="The hosted model's allowance is used up. Pick another model to keep working now."
+          detail={null}
+          copyText="usage_limit_reached"
+          switchFirst
+          resetsAt={resetsAt}
+          onRetry={onRetry}
+          onSwitchModel={onSwitchModel}
+          onReply={() => {}}
+        />,
+      )
+      const primary = (name: string) => screen.getByRole('button', { name }).className.includes('bg-(--color-accent)')
+      expect(screen.getByText(/Resets in 3m/)).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Copy details' })).toBeTruthy()
+      expect([primary('Switch model'), primary('Retry')]).toEqual([true, false])
+      fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
+      expect([onSwitchModel.mock.calls.length, onRetry.mock.calls.length]).toEqual([1, 0])
+
+      act(() => jest.advanceTimersByTime(60_000))
+      expect(screen.getByText(/Resets in 2m/)).toBeTruthy()
+      act(() => jest.advanceTimersByTime(91_000))
+      expect(screen.getByText(/You can retry now/)).toBeTruthy()
+      expect([primary('Switch model'), primary('Retry')]).toEqual([false, true])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('says the work is kept once, whether or not the message already says it', () => {
-    const { unmount } = render(<ComposerError message="It answered with an error 5 times in a row (HTTP 500). Your messages and the files changed so far are kept." detail={null} onReply={() => {}} />)
+    const { unmount } = render(<ComposerError message="It answered with an error 5 times in a row (HTTP 500). Your messages and the files changed so far are kept." detail={null} copyText={null} onReply={() => {}} />)
     expect(screen.queryByText('Your work so far is kept')).toBeNull()
     unmount()
-    render(<ComposerError message="Rate limit reached." detail={null} onReply={() => {}} />)
+    render(<ComposerError message="Rate limit reached." detail={null} copyText={null} onReply={() => {}} />)
     expect(screen.getByText('Your work so far is kept')).toBeTruthy()
   })
 })

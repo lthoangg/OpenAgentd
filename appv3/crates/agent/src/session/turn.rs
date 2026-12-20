@@ -215,8 +215,10 @@ impl AgentSession {
                 for k in ["message", "title", "code", "category"] {
                     data.insert(k.into(), info[k].clone());
                 }
-                if let Some(details) = info.get("details") {
-                    data.insert("details".into(), details.clone());
+                for k in ["details", "resets_at"] {
+                    if let Some(v) = info.get(k) {
+                        data.insert(k.into(), v.clone());
+                    }
                 }
                 let mut with_meta = data.clone();
                 with_meta.insert("metadata".into(), Value::Object(data.clone()));

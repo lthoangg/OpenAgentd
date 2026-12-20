@@ -164,6 +164,32 @@ describe("AgentView — error card actions", () => {
     expect(onSwitchModel).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves the error a turn ended with to the composer while it shows it, and shows it again after Reply in chat", () => {
+    const blocks: ContentBlock[] = [
+      { id: "m1", type: "user", content: "first prompt" },
+      providerError("e1", "An earlier failure"),
+      ...ENDED_IN_ERROR.slice(2),
+    ]
+    const endingId = ENDED_IN_ERROR[ENDED_IN_ERROR.length - 1].id
+    const view = (composerErrorId?: string) => <AgentView blocks={blocks} currentBlocks={[]} isWorking={false} isError lastError="Rate limit exceeded" errorsInComposer composerErrorId={composerErrorId} onRetry={() => {}} />
+    const { rerender } = render(view(endingId))
+    expect(screen.queryByText("Rate limit exceeded")).toBeNull()
+    expect(screen.getByText("An earlier failure")).toBeTruthy()
+    rerender(view(undefined))
+    expect(screen.getByText("Rate limit exceeded")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+  })
+
+  it("shows a failure with no error block once Reply in chat gives the box back", () => {
+    const blocks: ContentBlock[] = [{ id: "m1", type: "user", content: "prompt" }]
+    const view = (composerErrorId?: string) => <AgentView blocks={blocks} currentBlocks={[]} isWorking={false} isError lastError="Connection reset" errorsInComposer composerErrorId={composerErrorId} onRetry={() => {}} />
+    const { rerender } = render(view("last:s1:Connection reset"))
+    expect(screen.queryByText("Connection reset")).toBeNull()
+    rerender(view(undefined))
+    expect(screen.getByText("Connection reset")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+  })
+
   it("leaves an error the agent recovered from without actions", () => {
     const blocks: ContentBlock[] = [
       { id: "m1", type: "user", content: "prompt" },

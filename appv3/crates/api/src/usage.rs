@@ -264,6 +264,7 @@ fn slot(provider_id: &str, credential_id: Option<&str>) -> Result<TokenSlot, Usa
 /// is given, else of the credential in use.
 async fn fetch_provider_usage(provider_id: &str, credential_id: Option<&str>) -> Result<Value, UsageError> {
     match provider_id {
+        appv3_providers::hosted_model::PROVIDER_ID => appv3_providers::hosted_model::usage().await.map_err(hosted_error),
         "openrouter" => openrouter_usage(credential_id).await,
         "deepseek" => deepseek_usage(credential_id).await,
         "codex" => appv3_providers::codex::get_usage_for(&slot("codex", credential_id)?).await.map_err(oauth_err),
@@ -283,6 +284,20 @@ async fn fetch_provider_usage(provider_id: &str, credential_id: Option<&str>) ->
     }
 }
 
+/// Drops the hosted model's allowance of every account: the sign-in changed.
+pub(crate) fn forget_hosted_usage() {
+    cache().invalidate(appv3_providers::hosted_model::PROVIDER_ID, None);
+}
+
+fn hosted_error(e: appv3_providers::hosted_model::HostedError) -> UsageError {
+    use appv3_providers::hosted_model::HostedError as H;
+    match e {
+        H::SignedOut => UsageError::Credentials(e.to_string()),
+        H::NotAvailable => UsageError::Rejected(e.to_string()),
+        H::Unreachable(_) | H::Malformed | H::NoModels => UsageError::Unavailable(e.to_string()),
+    }
+}
+
 fn cache() -> &'static crate::usage_cache::UsageCache {
     static CACHE: std::sync::OnceLock<crate::usage_cache::UsageCache> = std::sync::OnceLock::new();
     CACHE.get_or_init(Default::default)
@@ -291,6 +306,17 @@ fn cache() -> &'static crate::usage_cache::UsageCache {
 fn usage_key(provider: &str, credential_id: Option<&str>) -> Result<crate::usage_cache::Key, UsageError> {
     if !prov::supports_usage(provider) {
         return Err(UsageError::Unsupported(provider.into()));
+    }
+    // The hosted model's allowance is the signed-in account's: cached under its
+    // scope, and never served to, or kept past, another. A client that asks
+    // for an account's scope (`credential_id`) gets nothing once it is gone.
+    if prov::hosted(provider) {
+        let signed_out = || hosted_error(appv3_providers::hosted_model::HostedError::SignedOut);
+        let scope = appv3_providers::hosted_model::account_scope().ok_or_else(signed_out)?;
+        if credential_id.is_some_and(|c| c != scope) {
+            return Err(signed_out());
+        }
+        return Ok(crate::usage_cache::Key { provider: provider.into(), credential: Some(scope) });
     }
     if credential_id.is_some() && !prov::supports_credential_usage(provider) {
         return Err(UsageError::Rejected("This provider does not support per-account usage.".into()));

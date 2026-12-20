@@ -250,6 +250,19 @@ describe("_handleSSEEvent structured error handling", () => {
     expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(false);
   });
 
+  it("keeps the hosted model's reset time on the error block, from the error event and from the status", () => {
+    for (const [event, data] of [
+      ["error", { title: "Hosted model", message: "allowance used up", category: "provider", code: "usage_limit_reached", resets_at: 1797783068 }],
+      ["agent_status", { agent: "lead", status: "error", metadata: { title: "Hosted model", message: "allowance used up", category: "provider", code: "usage_limit_reached", resets_at: 1797783068 } }],
+    ] as const) {
+      useAgentStore.setState({ failureSlots: NO_FAILURES, leadName: "lead", agentStreams: { lead: agentStream({ status: "working" }) } });
+      useAgentStore.getState()._handleSSEEvent(event, { ...data });
+      const stream = useAgentStore.getState().agentStreams.lead;
+      const block = [...stream.blocks, ...stream.currentBlocks].find((b) => b.type === "provider_status");
+      expect(block?.extra).toMatchObject({ code: "usage_limit_reached", resets_at: 1797783068 });
+    }
+  });
+
   it("surfaces agent_status error into store error state when not set", () => {
     useAgentStore.setState({ failureSlots: NO_FAILURES });
 

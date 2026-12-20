@@ -30,7 +30,7 @@ fn span_identity(ctx: &RunContext) -> Vec<(&'static str, Value)> {
 }
 
 pub const DEFAULT_PROMPT_TOKEN_THRESHOLD: i64 = 250_000;
-pub const CONTEXT_RATIO: f64 = 0.9;
+pub const CONTEXT_RATIO: f64 = 0.8;
 pub const DEFAULT_KEEP_LAST_ASSISTANTS: usize = 3;
 pub const CODING_KEEP_LAST_ASSISTANTS: usize = 0;
 pub const DEFAULT_MAX_TOKEN_LENGTH: i64 = 16_000;

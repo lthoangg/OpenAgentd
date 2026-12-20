@@ -29,6 +29,11 @@ describe('addressParts', () => {
 })
 
 describe('addressSuggestions', () => {
+  it("does not offer the server root the tab shows, with or without its slash", () => {
+    const rows = addressSuggestions({ recent: ['http://localhost:5999', 'http://localhost:3000/'], pages: [], query: '', current: 'localhost:5999/' })
+    expect(rows.map((r) => r.value)).toEqual(['http://localhost:3000/'])
+  })
+
   it('lists this session\'s pages, then recent ones, then the workspace\'s in the order given', () => {
     const list = addressSuggestions({
       mentioned: ['http://localhost:3000/admin', 'docs/mockup.html'],

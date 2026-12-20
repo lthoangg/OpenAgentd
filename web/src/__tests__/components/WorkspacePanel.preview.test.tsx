@@ -132,8 +132,8 @@ describe('Review dock preview tabs', () => {
     expect(frame?.isConnected).toBe(true)
   })
 
-  it('opens the last dev server from Open… → Preview and closes its listener with the tab', async () => {
-    localStorage.setItem(`oa-preview-last-url:${WORKSPACE}`, 'http://localhost:3000/app')
+  it('opens the last page from Open… → Preview and closes its listener with the tab', async () => {
+    localStorage.setItem(`oa-preview-recent-urls:${WORKSPACE}`, JSON.stringify(['http://localhost:3000/app']))
     await renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'Open in canvas' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Preview' }))

@@ -123,7 +123,6 @@ export function previewTargetKey(target: PreviewTarget): string {
 }
 
 const PORT_KEY = 'oa-preview-port:'
-const LAST_URL_KEY = 'oa-preview-last-url:'
 const RECENT_URLS_KEY = 'oa-preview-recent-urls:'
 const MAX_RECENT_URLS = 8
 
@@ -145,15 +144,6 @@ function preferredPort(workspace: string, target: PreviewTarget): number | undef
 function rememberPort(workspace: string, target: PreviewTarget, port: number): void {
   const key = target.kind === 'file' ? 'files' : previewTargetKey(target)
   storage()?.setItem(`${PORT_KEY}${workspace}|${key}`, String(port))
-}
-
-export function lastPreviewUrl(workspace: string): string | null {
-  return storage()?.getItem(`${LAST_URL_KEY}${workspace}`) ?? null
-}
-
-function rememberPreviewUrl(workspace: string, url: string): void {
-  storage()?.setItem(`${LAST_URL_KEY}${workspace}`, url)
-  addRecentPreviewUrl(workspace, url)
 }
 
 /**
@@ -204,7 +194,7 @@ export async function openPreview(workspace: string, target: PreviewTarget): Pro
   if (!res.ok) await parseDetailOrThrow(res, 'openPreview')
   const info = (await res.json()) as PreviewInfo
   rememberPort(workspace, target, info.port)
-  if (target.kind === 'url') rememberPreviewUrl(workspace, target.url)
+  if (target.kind === 'url') addRecentPreviewUrl(workspace, target.url)
   else addRecentPreviewFile(workspace, target.path)
   if (previewMode() !== 'relay') return info
   const relay = await openRelay(info)

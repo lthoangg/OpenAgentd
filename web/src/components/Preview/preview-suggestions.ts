@@ -55,7 +55,8 @@ const isUrl = (address: string) => address.includes('://')
 
 /** One key per page: a URL without `http://`, a file as the rooted path a file tab shows. */
 function keyOf(address: string): string {
-  return isUrl(address) ? shortAddress(address) : `/${address.replace(/^\.?\//, '')}`
+  // A server's root is the same page with or without its slash.
+  return isUrl(address) ? shortAddress(address).replace(/([^/])\/$/, '$1') : `/${address.replace(/^\.?\//, '')}`
 }
 
 function suggestion(group: SuggestionGroup, address: string): AddressSuggestion {
@@ -83,7 +84,8 @@ export function addressSuggestions({ mentioned = [], recent, pages, query, curre
   current: string
 }): AddressSuggestion[] {
   const needle = shortAddress(query.trim()).toLowerCase()
-  const seen = new Set([shortAddress(current)])
+  // The tab shows a file as a rooted path and a server address without `http://`.
+  const seen = new Set([current.startsWith('/') ? current : keyOf(current.includes('://') ? current : `http://${current}`)])
   const out: AddressSuggestion[] = []
   const add = (group: SuggestionGroup, addresses: readonly string[]) => {
     let shown = 0

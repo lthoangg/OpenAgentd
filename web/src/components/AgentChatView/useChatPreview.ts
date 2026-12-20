@@ -5,7 +5,7 @@
  * tab's comments and the composer.
  */
 import { useCallback, useEffect, type RefObject } from 'react'
-import { lastPreviewUrl, previewsAvailable, type PreviewTarget } from '@/api/preview'
+import { previewsAvailable, type PreviewTarget } from '@/api/preview'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import type { InputComposerHandle } from '../InputComposer'
@@ -22,7 +22,7 @@ export function useChatPreview({ workspace, isMobile, inputRef, setWorkspacePane
 }) {
   const handleOpenNewPreview = useCallback(() => {
     if (!workspace) return
-    handleOpenPreview({ kind: 'url', url: lastPreviewUrl(workspace) ?? 'http://localhost:5173' })
+    void import('../Preview/preview-mentions').then(({ newPreviewTarget }) => handleOpenPreview(newPreviewTarget(workspace)))
   }, [handleOpenPreview, workspace])
 
   const handleSendPreviewComments = useCallback((feedback: DesignFeedback) => {

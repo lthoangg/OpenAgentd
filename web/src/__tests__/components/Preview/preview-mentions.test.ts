@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ContentBlock } from '@/api/types'
-import { mentionedPages } from '@/components/Preview/preview-mentions'
+import { mentionedPages, newPreviewTarget } from '@/components/Preview/preview-mentions'
+import { useAgentStore } from '@/stores/useAgentStore'
+import type { AgentStream } from '@/stores/useAgentStore/types'
 
 let n = 0
 const text = (content: string, type: ContentBlock['type'] = 'text'): ContentBlock => ({ id: `b${n++}`, type, content })
@@ -39,5 +41,29 @@ describe('mentionedPages', () => {
     expect(mentionedPages(blocks)).toEqual(['a.html', 'b.html'])
     const many = Array.from({ length: 12 }, (_, i) => text(`p${i}.html`))
     expect(mentionedPages(many, 3)).toEqual(['p11.html', 'p10.html', 'p9.html'])
+  })
+})
+
+describe('newPreviewTarget', () => {
+  const WS = '/ws/new-tab'
+  const chat = (content: string) => useAgentStore.setState({
+    _workspace: WS,
+    leadName: 'code',
+    agentStreams: { code: { blocks: [text(content)], currentBlocks: [] } as unknown as AgentStream },
+  })
+
+  it("opens the chat's latest page, else the last one opened, else the usual dev server", () => {
+    localStorage.removeItem(`oa-preview-recent-urls:${WS}`)
+    useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })
+    expect(newPreviewTarget(WS)).toEqual({ kind: 'url', url: 'http://localhost:5173' })
+    localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/app', 'index.html']))
+    expect(newPreviewTarget(WS)).toEqual({ kind: 'url', url: 'http://localhost:3000/app' })
+    try {
+      chat('see docs/site.html')
+      expect(newPreviewTarget(WS)).toEqual({ kind: 'file', path: 'docs/site.html' })
+    } finally {
+      useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })
+      localStorage.removeItem(`oa-preview-recent-urls:${WS}`)
+    }
   })
 })

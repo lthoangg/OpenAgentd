@@ -5,7 +5,7 @@
  * it wrote with `patch`. Read from the transcript on screen, newest first.
  */
 import type { ContentBlock } from '@/api/types'
-import { isLoopbackHost } from '@/api/preview'
+import { type PreviewTarget, isLoopbackHost, recentPreviewUrls } from '@/api/preview'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { MAX_PER_GROUP } from './preview-suggestions'
 import { PREVIEW_TOOL } from './preview-events'
@@ -105,4 +105,17 @@ export function chatMentionedPages(workspace: string): string[] {
   const lead = state.leadName ? state.agentStreams[state.leadName] : undefined
   if (state._workspace !== workspace || !lead) return []
   return mentionedPages([...lead.blocks, ...lead.currentBlocks])
+}
+
+/** Where a dev server most often listens, tried when nothing better is known. */
+const DEFAULT_PREVIEW_URL = 'http://localhost:5173'
+
+/**
+ * What a new Preview tab opens: the page the chat named last, else the page
+ * opened last in this workspace, else the usual dev server address.
+ */
+export function newPreviewTarget(workspace: string): PreviewTarget {
+  const address = chatMentionedPages(workspace)[0] ?? recentPreviewUrls(workspace)[0]
+  if (!address) return { kind: 'url', url: DEFAULT_PREVIEW_URL }
+  return address.includes('://') ? { kind: 'url', url: address } : { kind: 'file', path: address }
 }

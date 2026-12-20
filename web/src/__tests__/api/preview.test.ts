@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
-import { addRecentPreviewFile, addRecentPreviewUrl, closePreview, isLocalBackend, isLoopbackHost, lastPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
+import { addRecentPreviewFile, addRecentPreviewUrl, closePreview, isLocalBackend, isLoopbackHost, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { type AppBackendStatus, noteBackendStatus } from '@/lib/app-backend'
 
 const invokeMock = mock(async (..._args: unknown[]) => ({ port: 61000, origin: 'http://127.0.0.1:61000' }))
@@ -32,7 +32,7 @@ describe('openPreview', () => {
     await openPreview('/ws', { kind: 'url', url: 'http://localhost:5173/other' })
     expect(bodies[0]).toEqual({ workspace: '/ws', url: 'http://localhost:5173/pricing' })
     expect(bodies[1]).toEqual({ workspace: '/ws', url: 'http://localhost:5173/other', preferred_port: 52011 })
-    expect(lastPreviewUrl('/ws')).toBe('http://localhost:5173/other')
+    expect(recentPreviewUrls('/ws')[0]).toBe('http://localhost:5173/other')
   })
 
   it('sends workspace files as a path', async () => {

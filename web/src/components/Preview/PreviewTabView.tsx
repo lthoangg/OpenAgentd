@@ -43,6 +43,7 @@ import { chatMentionedPages } from './preview-mentions'
 import { RECOVERY_IDLE, isCurrentRecovery, previewRecoveryMachine } from './preview-recovery-state'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { PreviewConsole } from './PreviewConsole'
+import { PreviewPagePicker } from './PreviewPagePicker'
 import { IconButton } from '@/components/ui/icon-button'
 import { useElementSize } from './use-element-size'
 import type { DesignFeedback } from '@/lib/design-feedback'
@@ -355,7 +356,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         }
         case 'location':
           setPath(message.path)
-          onPageTitleRef.current?.(tabId, message.title)
+          if (!isPageDown(framePage.current)) onPageTitleRef.current?.(tabId, message.title)
           break
         case 'leaving':
           movePage({ type: 'leaving' })
@@ -936,14 +937,15 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
             {frameCaption(stage, 1)}
           </p>
         )}
-        {pageDown && (
-          // The proxy's own page keeps retrying underneath; this says the same in the app's colours.
-          <div className="absolute inset-0 bg-(--bg-sidebar)">
-            <EmptyState
-              title={downTitle}
-              body="Start the dev server; this tab retries every 2 seconds. Or type a workspace file path, like docs/index.html, in the address bar."
-            />
-          </div>
+        {(pageDown || (error && !ready)) && (
+          // The proxy's own page keeps retrying underneath; this says the same in the app's colours, with pages to open instead.
+          <PreviewPagePicker
+            workspace={workspace}
+            current={displayUrl}
+            title={pageDown ? downTitle : "This page couldn't be opened"}
+            body={pageDown ? 'Start the dev server; this tab retries every 2 seconds.' : 'Check the address, or open another page.'}
+            onPick={submitUrl}
+          />
         )}
         {draft && (
           <PreviewCommentComposer

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { renderWithQuery, renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import type React from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { PreviewTabView } from '@/components/Preview/PreviewTabView'
@@ -479,6 +479,7 @@ describe('PreviewTabView', () => {
   it("names the tab after the page's title as it loads and navigates, not after the server's waiting page", async () => {
     const { frameWindow, onPageTitle } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Waiting for localhost:5173', status: 'down' })
+    fromPage(frameWindow, { type: 'location', path: '/pricing', title: 'Waiting for localhost:5173' })
     expect(onPageTitle).not.toHaveBeenCalled()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'Pricing'))
@@ -497,6 +498,15 @@ describe('PreviewTabView', () => {
     expect([...rest.children].map((c) => c.textContent)).toEqual(['localhost:5173', '/pricing'])
     // The field keeps the whole address for assistive tech.
     expect((screen.getByRole('textbox', { name: 'Preview address' }) as HTMLInputElement).value).toBe('localhost:5173/pricing')
+  })
+
+  it('offers pages to open when nothing runs at the address, and opens the one chosen', async () => {
+    workspacePages = ['docs/site.html']
+    const { frameWindow, onOpenTarget } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Waiting for localhost:5173', status: 'down' })
+    const pages = await screen.findByRole('navigation', { name: 'Pages to open' })
+    fireEvent.click(await within(pages).findByRole('button', { name: 'Open docs/site.html' }))
+    await waitFor(() => expect(onOpenTarget).toHaveBeenCalledWith({ kind: 'file', path: 'docs/site.html' }))
   })
 
   it('a coming back whose listener never answers does not block the next one', async () => {

@@ -48,7 +48,7 @@ import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import type { SessionPlan, WorkspaceFileInfo } from '@/api/types'
-import { type PreviewTarget, lastPreviewUrl, previewsAvailable } from '@/api/preview'
+import { type PreviewTarget, previewsAvailable } from '@/api/preview'
 import {
   type ChangedFileInfo,
 } from './WorkspacePanel/diff-helpers'
@@ -96,8 +96,6 @@ import type { DockRequestSlot } from './WorkspacePanel/dock-requests-state'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
 import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTabView, PlanTabView, SchedulerDockView, TerminalSubPanel, UsageDockView } from './WorkspacePanel/lazy-tab-views'
 
-/** Dev server a new preview tab opens when the workspace has no last URL. */
-const DEFAULT_PREVIEW_URL = 'http://localhost:5173'
 /** Stable empty ref: with no center element the width falls back to the viewport. */
 const NO_CENTER: React.RefObject<HTMLElement | null> = { current: null }
 
@@ -340,7 +338,8 @@ export function WorkspacePanel({
 
   const canPreview = previewsAvailable()
   const openNewPreview = useCallback(() => {
-    openPreviewTab({ kind: 'url', url: lastPreviewUrl(workspace) ?? DEFAULT_PREVIEW_URL })
+    // Loaded on use: it reads the chat, which the startup bundle need not carry.
+    void import('./Preview/preview-mentions').then(({ newPreviewTarget }) => openPreviewTab(newPreviewTarget(workspace)))
   }, [openPreviewTab, workspace])
   const openFilePreview = useCallback((path: string) => {
     openPreviewTab({ kind: 'file', path })

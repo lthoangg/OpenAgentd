@@ -130,6 +130,24 @@ export interface BuildDesignFeedbackArgs {
   device: string
 }
 
+/** Errors put into the composer at most, newest kept, and the length of each. */
+const MAX_CHAT_ERRORS = 20
+const MAX_CHAT_ERROR_CHARS = 1000
+
+/** The composer text that hands a page's console errors to the agent. */
+export function consoleErrorsForChat(errors: readonly string[], address: string): string {
+  const shown = errors.slice(-MAX_CHAT_ERRORS).map((e) => (e.length > MAX_CHAT_ERROR_CHARS ? `${e.slice(0, MAX_CHAT_ERROR_CHARS)}…` : e))
+  const more = errors.length - shown.length
+  const fence = shown.some((e) => e.includes('```')) ? '````' : '```'
+  return [
+    `The page ${address} in the Preview tab logged ${errors.length === 1 ? 'this error' : `these errors${more ? ` (the last ${shown.length} of ${errors.length})` : ''}`}:`,
+    '',
+    `${fence}text`,
+    ...shown,
+    fence,
+  ].join('\n')
+}
+
 /** The design feedback for a batch of comments. */
 export function buildDesignFeedback({ comments, workspace, origin, filePath = null, device }: BuildDesignFeedbackArgs): DesignFeedback {
   const paths = new Set(comments.map((c) => c.element.path))

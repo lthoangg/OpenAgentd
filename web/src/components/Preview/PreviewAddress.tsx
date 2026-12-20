@@ -8,6 +8,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { listWorkspacePages } from '@/api/preview'
+import { chipClass } from '@/components/ui/chip'
 import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { queryKeys } from '@/queries/keys'
 import { cn } from '@/lib/utils'
@@ -23,13 +24,16 @@ const GROUP_TITLE: Record<SuggestionGroup, string> = {
 const PAGES_STALE_MS = 5_000
 const NO_PAGES: string[] = []
 
-export function PreviewAddress({ url, workspace, phone, loading, recent, mentioned, onSubmit, onEdit }: {
+export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0, onShowErrors, recent, mentioned, onSubmit, onEdit }: {
   /** The address the tab shows. */
   url: string
   workspace: string
   phone: boolean
   /** A page is on its way: a sweep runs along the field's bottom edge. */
   loading: boolean
+  /** Errors the page logged: a chip at the field's end says how many and opens the console. */
+  errorCount?: number
+  onShowErrors?: () => void
   /** Reads the workspace's recent addresses; asked each time the field is focused. */
   recent: () => string[]
   /** Reads the addresses the chat on screen named; asked each time the field is focused. */
@@ -68,6 +72,7 @@ export function PreviewAddress({ url, workspace, phone, loading, recent, mention
   )
   const activeIndex = active < suggestions.length ? active : -1
   const parts = addressParts(url)
+  const errorChip = !focused && errorCount > 0 && onShowErrors
 
   const leave = () => {
     setFocused(false)
@@ -89,7 +94,8 @@ export function PreviewAddress({ url, workspace, phone, loading, recent, mention
         if (picked) choose(picked)
         else {
           onSubmit(draft ?? url)
-          setDraft(null)
+          // As in a browser, going to the address leaves the field (and closes a phone's keyboard).
+          leave()
         }
       }}
     >
@@ -136,10 +142,11 @@ export function PreviewAddress({ url, workspace, phone, loading, recent, mention
             : 'h-8 rounded-xs border-(--color-border) bg-(--bg-input) px-2 font-mono text-xs focus:border-(--color-text-subtle) pointer-coarse:h-9',
           // At rest the parts below are drawn in place of the text; the value stays for assistive tech.
           !focused && 'text-transparent',
+          errorChip && (phone ? 'pr-24' : 'pr-20'),
         )}
       />
       {!focused && (
-        <p aria-hidden="true" data-address-at-rest="" className={cn('pointer-events-none absolute inset-0 flex min-w-0 items-center gap-1.5 text-xs', phone ? 'justify-center px-4' : 'px-2')}>
+        <p aria-hidden="true" data-address-at-rest="" className={cn('pointer-events-none absolute inset-0 flex min-w-0 items-center gap-1.5 text-xs', phone ? 'justify-center px-4' : 'px-2', errorChip && (phone ? 'pr-24' : 'pr-20'))}>
           <span className="max-w-full shrink-0 truncate text-(--color-text)">{parts.name}</span>
           {/* The name keeps its width; the rest takes what is left, cut from its start so the end of the path stays. */}
           {parts.rest && (
@@ -148,6 +155,18 @@ export function PreviewAddress({ url, workspace, phone, loading, recent, mention
             </span>
           )}
         </p>
+      )}
+      {errorChip && (
+        <button
+          type="button"
+          data-console-errors=""
+          aria-label={`Open the console: ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
+          onClick={onShowErrors}
+          className={cn(chipClass({ tone: 'error' }), 'touch-hit absolute top-1/2 -translate-y-1/2 cursor-pointer', phone ? 'right-3' : 'right-1.5')}
+        >
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+          {errorCount > 99 ? '99+' : errorCount} {errorCount === 1 ? 'error' : 'errors'}
+        </button>
       )}
       {loading && (
         // Safari's way: a thin sweep along the field's bottom edge.

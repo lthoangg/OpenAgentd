@@ -100,6 +100,7 @@ async function renderView(
   onSendComments = mock((_text: unknown) => {}),
   onOpenTarget = mock((..._args: unknown[]) => {}),
   onPageTitle = mock((..._args: unknown[]) => {}),
+  onSendText?: (...args: unknown[]) => void,
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // happy-dom loads the iframe's page itself (answered by the interceptor
@@ -118,7 +119,7 @@ async function renderView(
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} onPageTitle={onPageTitle} />
+        <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} onPageTitle={onPageTitle} onSendText={onSendText} />
       </QueryClientProvider>,
     )
   })
@@ -385,15 +386,25 @@ describe('PreviewTabView', () => {
   it('counts console errors from the page', async () => {
     const { frameWindow } = await renderView()
     fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }, { level: 'log', message: 'hi', url: '/', ts: 0 }] })
-    const button = await screen.findByRole('button', { name: 'Console (1 errors)' })
+    const button = await screen.findByRole('button', { name: 'Console (1 error)' })
     fireEvent.click(button)
-    // The panel opens on what the badge counted.
+    // The panel opens on what the chip counted.
     expect(screen.getByRole('radio', { name: 'Errors 1' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByText('boom')).toBeTruthy()
     expect(screen.queryByText('hi')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'All 2' }))
     expect(screen.getByText('hi')).toBeTruthy()
     expect(screen.getByText('boom')).toBeTruthy()
+  })
+
+  it("opens the console from the address bar's error chip, and sends the errors with the page's address to the chat", async () => {
+    const onSendText = mock((..._args: unknown[]) => {})
+    const { frameWindow } = await renderView(undefined, undefined, undefined, undefined, onSendText)
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+    fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'TypeError: x is undefined', url: '/', ts: 0 }, { level: 'log', message: 'hi', url: '/', ts: 0 }] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the console: 1 error' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Preview console' })).getByRole('button', { name: 'Send to agent' }))
+    expect(onSendText).toHaveBeenCalledWith('The page http://localhost:5173/pricing in the Preview tab logged this error:\n\n```text\nTypeError: x is undefined\n```')
   })
 
   it('opens the console on All when the page logged no error, and filters to warnings', async () => {
@@ -441,7 +452,7 @@ describe('PreviewTabView', () => {
     fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }] })
     // The same page answering hello keeps its output.
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok', doc: 'a' })
-    expect(await screen.findByRole('button', { name: 'Console (1 errors)' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Console (1 error)' })).toBeTruthy()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok', doc: 'b' })
     expect(await screen.findByRole('button', { name: 'Console' })).toBeTruthy()
   })
@@ -482,9 +493,9 @@ describe('PreviewTabView', () => {
     fromPage(frameWindow, { type: 'location', path: '/pricing', title: 'Waiting for localhost:5173' })
     expect(onPageTitle).not.toHaveBeenCalled()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
-    await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'Pricing'))
+    await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'Pricing', '/pricing'))
     fromPage(frameWindow, { type: 'location', path: '/about', title: 'About us' })
-    await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'About us'))
+    await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'About us', '/about'))
   })
 
   it('leads the address with the host at rest, the path muted after it', async () => {
@@ -547,7 +558,7 @@ describe('PreviewTabView', () => {
     expect(screen.getByRole('button', { name: /^Comment on an element/ }).getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('on a phone, folds Console and Open in your browser into a More menu that counts the errors', async () => {
+  it('on a phone, folds Console and Open in your browser into a More menu', async () => {
     isMobile = true
     const { frameWindow } = await renderView()
     fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }] })
@@ -556,13 +567,12 @@ describe('PreviewTabView', () => {
     expect(screen.queryByRole('button', { name: 'Open in your browser' })).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Preview address' })).toBeTruthy()
 
-    // The number the desktop's badge shows, not a bare dot.
-    const more = screen.getByRole('button', { name: 'More preview actions' })
-    expect(more.querySelector('[data-console-errors]')?.textContent).toBe('1')
-    fireEvent.click(more)
+    // The address bar's chip counts them; the menu lists the console with its count.
+    expect(screen.getByRole('button', { name: 'Open the console: 1 error' }).textContent).toBe('1 error')
+    fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
     expect(screen.queryByRole('menuitem', { name: /^Comment/ })).toBeNull()
     expect(screen.getByRole('menuitem', { name: 'Open in your browser' })).toBeTruthy()
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Console (1 errors)' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Console (1 error)' }))
     expect(screen.getByText('boom')).toBeTruthy()
 
     // Open, the row says what a tap does now.

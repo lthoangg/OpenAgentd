@@ -33,6 +33,13 @@ export function useChatPreview({ workspace, isMobile, inputRef, setWorkspacePane
     inputRef.current?.focus()
   }, [inputRef, isMobile, setWorkspacePanel])
 
+  // The Preview console's errors, as a paragraph of the draft (not sent).
+  const handleSendPreviewText = useCallback((text: string) => {
+    inputRef.current?.appendValue(text, { paragraph: true })
+    if (isMobile) setWorkspacePanel(null)
+    inputRef.current?.focus()
+  }, [inputRef, isMobile, setWorkspacePanel])
+
   // A feedback chip's x sends its comments back to their Preview tab's list,
   // opening that tab on desktop (it picks them up whenever it next mounts).
   const handleDesignFeedbackRemoved = useCallback((feedback: DesignFeedback) => {
@@ -54,5 +61,5 @@ export function useChatPreview({ workspace, isMobile, inputRef, setWorkspacePane
   }, [handleOpenPreview])
   usePreviewToolAutoOpen({ enabled: !isMobile && Boolean(workspace) && previewsAvailable(), onOpen: handleOpenPreview, workspace })
 
-  return { handleOpenNewPreview, handleSendPreviewComments, handleDesignFeedbackRemoved }
+  return { handleOpenNewPreview, handleSendPreviewComments, handleSendPreviewText, handleDesignFeedbackRemoved }
 }

@@ -279,13 +279,18 @@ export function useDockTabs({
     })
   }, [])
 
-  /** The page in the Preview tab named itself (its ``<title>``); an empty title goes back to its address. */
-  const retitlePreviewTab = useCallback((tabId: string, pageTitle: string) => {
+  /**
+   * The page in the Preview tab named itself (its ``<title>``). Without one
+   * the tab says its address: the file at ``path`` for a file tab, which may
+   * have moved on from the file it opened.
+   */
+  const retitlePreviewTab = useCallback((tabId: string, pageTitle: string, path?: string) => {
     setState((current) => {
       const title = pageTitle.trim()
       const tabs = current.tabs.map((tab) => {
         if (tab.id !== tabId || tab.type !== 'preview') return tab
-        const next = title ? { ...tab, title, fromPage: true } : { ...tab, title: previewTabTitle(tab.target), fromPage: false }
+        const address = tab.target.kind === 'file' && path && path !== '/' ? basename(path.split(/[?#]/)[0]) : previewTabTitle(tab.target)
+        const next = title ? { ...tab, title, fromPage: true } : { ...tab, title: address, fromPage: false }
         return next.title === tab.title && next.fromPage === Boolean(tab.fromPage) ? tab : next
       })
       return tabs.some((tab, i) => tab !== current.tabs[i]) ? { ...current, tabs } : current

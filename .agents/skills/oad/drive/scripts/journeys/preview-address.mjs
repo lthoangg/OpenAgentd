@@ -3,7 +3,7 @@
 // included. Feature notes: ../../features/preview-address.md
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 
-export default async function previewAddress({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo }) {
+export default async function previewAddress({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo, phone }) {
   // A plan folder like `.agents/plans/`: gitignored and over 500 files, which
   // the workspace file listing leaves out whole.
   const plans = `.agents/plans/big-${run}`
@@ -15,6 +15,8 @@ export default async function previewAddress({ page, expect, step, newSessionInD
   const mentioned = `docs/notes-${run}.html`
   mkdirSync(`${demo}/docs`, { recursive: true })
   writeFileSync(`${demo}/${mentioned}`, `<!doctype html><html><body><h1>Notes ${run}</h1></body></html>\n`)
+  const broken = `docs/broken-${run}.html`
+  writeFileSync(`${demo}/${broken}`, `<!doctype html><html><body><h1>Broken ${run}</h1><script>setTimeout(() => console.error("boom ${run}"), 300)</script></body></html>\n`)
 
   let panel
   await step("the user names a page in the chat and opens Preview, which shows that page", async () => {
@@ -81,5 +83,28 @@ export default async function previewAddress({ page, expect, step, newSessionInD
   await step("choosing one opens it", async () => {
     await pages().getByRole("button", { name: `Open ${mentioned}` }).click()
     await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
+  })
+
+  await step("a page that logs an error shows a chip in the address bar", async () => {
+    await address().click()
+    await address().fill(broken)
+    await address().press("Enter")
+    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Broken ${run}` })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "Open the console: 1 error" })).toBeVisible()
+    // Without a <title>, the tab names the file it shows now.
+    await expect(page.getByRole("button", { name: `Preview broken-${run}.html`, exact: true })).toBeVisible()
+  })
+
+  await step("the chip opens the console; Send to agent puts the error into the message box", async () => {
+    await panel.getByRole("button", { name: "Open the console: 1 error" }).click()
+    const console = page.getByRole("region", { name: "Preview console" })
+    await expect(console.getByText(`boom ${run}`)).toBeVisible()
+    await console.getByRole("button", { name: "Send to agent" }).click()
+    const input = page.getByRole("textbox", { name: "Message input" })
+    await expect(input).toBeVisible()
+    await expect(input).toContainText(`boom ${run}`)
+    await expect(input).toContainText(broken)
+    // A phone goes back to the chat, where the text now is.
+    if (phone) await expect(panel).toBeHidden()
   })
 }

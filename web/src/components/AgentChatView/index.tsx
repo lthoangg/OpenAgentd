@@ -364,6 +364,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const {
     handleOpenNewPreview,
     handleSendPreviewComments,
+    handleSendPreviewText,
     handleDesignFeedbackRemoved,
   } = useChatPreview({ workspace, isMobile, inputRef, setWorkspacePanel, handleOpenPreview })
 
@@ -740,6 +741,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               launcherFocusKey={dockLauncherFocusKey}
               onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}
+              onSendPreviewText={handleSendPreviewText}
               // Reply in chat from a plan beside the Dashboard opens its session first.
               onSendPlanComments={dashboard && sessionIdState ? (handoff) => { void navigate({ to: '/$sessionId', params: { sessionId: sessionIdState } }).then(() => handleSendPlanComments(handoff)) } : handleSendPlanComments}
               onPostPlanComments={handlePostPlanComments}

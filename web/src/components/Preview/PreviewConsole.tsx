@@ -1,7 +1,8 @@
 /**
  * The Preview tab's console panel: what the page logged, filtered to
  * errors, warnings or everything. It opens on Errors when there are any,
- * since the toolbar's badge counts those.
+ * since the address bar's chip counts those. **Send to agent** puts the
+ * errors, with the page's address, into the composer.
  */
 import { useLayoutEffect, useRef, useState } from 'react'
 import { SquareTerminal } from 'lucide-react'
@@ -23,8 +24,10 @@ const EMPTY_TITLE: Record<ConsoleFilter, string> = {
 /** Within this many pixels of the end, the list counts as showing the newest line. */
 const FOLLOW_SLACK_PX = 24
 
-export function PreviewConsole({ entries, onClear, onClose }: {
+export function PreviewConsole({ entries, onSend, onClear, onClose }: {
   entries: readonly PreviewConsoleEntry[]
+  /** Hand the errors to the composer; absent where there is no chat to take them. */
+  onSend?: () => void
   onClear: () => void
   onClose: () => void
 }) {
@@ -58,6 +61,11 @@ export function PreviewConsole({ entries, onClear, onClose }: {
           ]}
         />
         <span className="min-w-0 flex-1" />
+        {onSend && (
+          <Button type="button" variant="secondary" size="xs" className="pointer-coarse:h-9" onClick={onSend} disabled={!errors.length}>
+            Send to agent
+          </Button>
+        )}
         <Button type="button" variant="quiet" size="xs" className="pointer-coarse:h-9" onClick={onClear} disabled={!entries.length}>
           Clear
         </Button>

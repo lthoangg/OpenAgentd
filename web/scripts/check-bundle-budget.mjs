@@ -222,7 +222,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // of keys with Ctrl/Alt lock, pinch for text size; the line field gone) added
 // 0.1 kB raw / 0.1 kB gzip to startup (2023459 bytes, 684319 gzip): the
 // terminal's touch and key code that the startup chunk already carried.
-export const LIMITS = { eagerBytes: 2_023_470, eagerGzipBytes: 684_330, largestChunkBytes: 1_020_570 }
+// The Preview console's Send to agent added 0.1 kB raw / 0.1 kB gzip to
+// startup (2023590 bytes, 684419 gzip): the chat's handler that puts the
+// errors into the composer and returns a phone to the chat, and its props
+// through the canvas. The console itself stays in the lazy Preview chunk.
+export const LIMITS = { eagerBytes: 2_023_600, eagerGzipBytes: 684_430, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

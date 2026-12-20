@@ -53,7 +53,7 @@ import { frameKeymap, useFrameKeys } from '@/lib/keyboard/frames'
 import { NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD } from '@/lib/app-shortcuts'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
-import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, feedbackMatchesTarget, resolveSourceFile, restoreComments } from './preview-comments'
+import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, consoleErrorsForChat, feedbackMatchesTarget, resolveSourceFile, restoreComments } from './preview-comments'
 import {
   NO_PAGE,
   type PreviewPageEvent,
@@ -103,9 +103,11 @@ export interface PreviewTabViewProps {
   /** Tells the dock which preview listener backs this tab. */
   onPreviewId?: (tabId: string, previewId: string) => void
   /** The page reported its ``<title>`` (empty when it has none). */
-  onPageTitle?: (tabId: string, title: string) => void
+  onPageTitle?: (tabId: string, title: string, path: string) => void
   /** Hands the design comments to the composer as a design feedback chip. */
   onSendComments?: (feedback: DesignFeedback) => void
+  /** Hands text (the console's errors) to the composer. */
+  onSendText?: (text: string) => void
   /** A URL on another origin was entered: open (or focus) its own tab. */
   onOpenTarget?: (target: PreviewTarget) => void
   /** The tab is the one showing; background tabs ignore shortcuts. */
@@ -141,7 +143,7 @@ const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHOR
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
 const PHONE_TOOL_CLASS = 'size-11! rounded-full! [&_svg]:size-5!'
 
-export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onPageTitle, onSendComments, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
+export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onPageTitle, onSendComments, onSendText, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
   const reach = previewMode()
   const available = reach !== 'unavailable'
   const { os } = usePlatform()
@@ -342,7 +344,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           movePage({ type: 'ready', down: message.status === 'down', at: performance.now() })
           setPath(message.path)
           // The server's "nothing running" page is not the page's own name.
-          if (message.status !== 'down') onPageTitleRef.current?.(tabId, message.title)
+          if (message.status !== 'down') onPageTitleRef.current?.(tabId, message.title, message.path)
           if (message.doc && message.doc !== docRef.current) {
             // A new page, as in a browser's console without "Preserve log".
             if (docRef.current !== null) setConsoleEntries([])
@@ -356,7 +358,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         }
         case 'location':
           setPath(message.path)
-          if (!isPageDown(framePage.current)) onPageTitleRef.current?.(tabId, message.title)
+          if (!isPageDown(framePage.current)) onPageTitleRef.current?.(tabId, message.title, message.path)
           break
         case 'leaving':
           movePage({ type: 'leaving' })
@@ -701,7 +703,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const designDisabled = !ready || pageDown
   const targetHost = targetOrigin ? targetOrigin.replace(/^[a-z]+:\/\//i, '') : null
   const downTitle = `Nothing is running on ${targetHost ?? 'this address'} yet`
-  const consoleLabel = errorCount ? `Console (${errorCount} errors)` : 'Console'
+  const consoleLabel = errorCount ? `Console (${errorCount} ${errorCount === 1 ? 'error' : 'errors'})` : 'Console'
   const designLabel = designDisabled
     ? 'Comment (unavailable on this page)'
     : phone
@@ -772,6 +774,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           workspace={workspace}
           phone={phone}
           loading={loading && !pageDown}
+          errorCount={errorCount}
+          onShowErrors={() => setConsoleOpen(true)}
           recent={() => recentPreviewUrls(workspace)}
           mentioned={() => chatMentionedPages(workspace)}
           onSubmit={submitUrl}
@@ -827,17 +831,9 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
             align="end"
             dense
             trigger={
-              <span className="relative flex items-center">
-                <MoreHorizontal size={14} aria-hidden="true" />
-                {errorCount > 0 && (
-                  <span data-console-errors="" aria-hidden="true" className="absolute -top-2 -right-2.5 min-w-4 rounded-full bg-(--color-error) px-1 text-center text-meta leading-4 font-semibold text-(--color-text-on-accent)">
-                    {errorCount > 99 ? '99+' : errorCount}
-                  </span>
-                )}
-              </span>
+              <MoreHorizontal size={14} aria-hidden="true" />
             }
-            // overflow-visible: the trigger's label truncates, which would cut the error count.
-            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>span]:overflow-visible [&>svg]:hidden')}
+            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>svg]:hidden')}
             panelClassName="w-56"
           >
             {[
@@ -853,14 +849,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         )}
         {!phone && (
         <IconButton className={phoneTool} label={consoleLabel} onClick={() => setConsoleOpen((o) => !o)} pressed={consoleOpen}>
-          <span className="relative">
-            <SquareTerminal size={14} aria-hidden="true" />
-            {errorCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-3.5 rounded-full bg-(--color-error) px-0.5 text-center text-meta leading-3.5 font-semibold text-(--color-text-on-accent)">
-                {errorCount > 99 ? '99+' : errorCount}
-              </span>
-            )}
-          </span>
+          <SquareTerminal size={14} aria-hidden="true" />
         </IconButton>
         )}
         {!phone && (
@@ -959,7 +948,12 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         )}
       </div>
       {consoleOpen && (
-        <PreviewConsole entries={consoleEntries} onClear={() => setConsoleEntries([])} onClose={() => setConsoleOpen(false)} />
+        <PreviewConsole
+          entries={consoleEntries}
+          onSend={onSendText && (() => onSendText(consoleErrorsForChat(consoleEntries.filter((e) => e.level === 'error').map((e) => e.message), target.kind === 'file' ? path.replace(/^\//, '') : displayUrl)))}
+          onClear={() => setConsoleEntries([])}
+          onClose={() => setConsoleOpen(false)}
+        />
       )}
       {comments.length > 0 && (
         <PreviewCommentList

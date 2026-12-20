@@ -122,6 +122,7 @@ export function WorkspacePanel({
   onFileSelect,
   onAddComment,
   onSendPreviewComments,
+  onSendPreviewText,
   onSendPlanComments,
   onPostPlanComments,
   chatWorkspace = false,
@@ -182,6 +183,8 @@ export function WorkspacePanel({
   onAddComment?: (path: string, startLine: number, endLine: number) => void
   /** Adds a preview's design comments to the composer as a chip. */
   onSendPreviewComments?: (feedback: DesignFeedback) => void
+  /** Adds text from a preview (its console errors) to the composer. */
+  onSendPreviewText?: (text: string) => void
   /** Moves the plan review's comments to the composer as a chip (Plan tab: Reply in chat). */
   onSendPlanComments?: (handoff: PlanCommentsHandoff) => void
   /** A phone's Send in the Plan tab: posts the comments without leaving it. */
@@ -653,6 +656,7 @@ export function WorkspacePanel({
             onPreviewId={handlePreviewId}
             onPageTitle={retitlePreviewTab}
             onSendComments={onSendPreviewComments}
+            onSendText={onSendPreviewText}
             onOpenTarget={openPreviewTarget}
             onRequestClose={closeTab}
           />

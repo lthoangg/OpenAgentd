@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
+import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, breatheDurationCss, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
 import { applyTheme } from '@/lib/theme'
 
 /** The class change reaches the theme through a MutationObserver. */
@@ -68,14 +68,42 @@ describe('custom theme', () => {
     expect(root.style.getPropertyValue('--theme-wash')).toBe('')
   })
 
+  it('keeps breathing off by default and applies duration live when opted in', async () => {
+    applyTheme('dark')
+    setCustomTheme(harbor)
+    await settle()
+    expect(root.dataset.themeBreathe).toBeUndefined()
+    expect(root.style.getPropertyValue('--theme-breathe-duration')).toBe('')
+
+    setCustomTheme({ ...harbor, breathe: true, breatheSpeed: 2 })
+    await settle()
+    expect(root.dataset.themeBreathe).toBe('')
+    expect(root.style.getPropertyValue('--theme-breathe-duration')).toBe('7.00s')
+    expect(breatheDurationCss(0.25)).toBe('56.00s')
+    expect(breatheDurationCss(3)).toBe('4.67s')
+
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, breathe: true, breatheSpeed: 99 }))
+    expect(readCustomTheme().breatheSpeed).toBe(3)
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, breathe: true, breatheSpeed: 0.01 }))
+    expect(readCustomTheme().breatheSpeed).toBe(0.25)
+
+    applyTheme('light')
+    await settle()
+    expect(root.dataset.themeBreathe).toBeUndefined()
+    expect(root.style.getPropertyValue('--theme-breathe-duration')).toBe('')
+  })
+
   it('drops legacy top-level wash flags from stored choices and still applies the theme wash', () => {
     for (const legacyWash of [false, true]) {
       localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, wash: legacyWash }))
       const choice = readCustomTheme()
-      expect(Object.keys(choice).sort()).toEqual(['dark', 'light'])
+      expect(Object.keys(choice).sort()).toEqual(['breathe', 'breatheSpeed', 'dark', 'light'])
       expect('wash' in choice).toBe(false)
+      expect(choice.breathe).toBe(false)
+      expect(choice.breatheSpeed).toBe(1)
       applyCustomTheme('dark', choice)
       expect(root.dataset.themeWash).toBe('')
+      expect(root.dataset.themeBreathe).toBeUndefined()
       expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))
     }
   })

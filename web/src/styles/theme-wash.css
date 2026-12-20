@@ -1,8 +1,9 @@
-/* A theme's gradient wash (lib/custom-theme.ts): static and anchored to the
- * viewport so the outer stage, panel gaps, sidebar, chat, docked composer bar,
- * right dock, phone views, sticky headers, and Settings share one continuous
- * wash without seams. Only surfaces that paint their own background belong
- * here: a see-through one would lay the wash twice over its parent's. */
+/* A theme's gradient wash (lib/custom-theme.ts): static by default and anchored
+ * to the viewport so the outer stage, panel gaps, sidebar, chat, docked composer
+ * bar, right dock, phone views, sticky headers, and Settings share one continuous
+ * wash without seams. Only surfaces that paint their own background belong here:
+ * a see-through one would lay the wash twice over its parent's. Opt-in Breathing
+ * aurora (`data-theme-breathe`) gently drifts the wash when reduced motion is off. */
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage],
 html[data-theme-wash] [data-stage-panel],
@@ -28,4 +29,39 @@ html[data-theme-wash] [data-memory-editor="phone"],
 html[data-theme-wash] [data-agents-editor="phone"] {
   background-image: var(--theme-wash);
   background-attachment: fixed;
+}
+
+@keyframes oa-theme-breathe {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  100% { background-position: 0% 0%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-wash][data-theme-breathe] [data-chat-shell],
+  html[data-theme-wash][data-theme-breathe] [data-stage],
+  html[data-theme-wash][data-theme-breathe] [data-stage-panel],
+  html[data-theme-wash][data-theme-breathe] [data-sidebar-panel],
+  html[data-theme-wash][data-theme-breathe] [data-sidebar-page],
+  html[data-theme-wash][data-theme-breathe] [data-review-dock],
+  html[data-theme-wash][data-theme-breathe] [data-dock-strip],
+  html[data-theme-wash][data-theme-breathe] [data-list-header],
+  html[data-theme-wash][data-theme-breathe] [data-composer-dock],
+  html[data-theme-wash][data-theme-breathe] header.mobile-safe-header,
+  html[data-theme-wash][data-theme-breathe] [data-phone-stack-page],
+  html[data-theme-wash][data-theme-breathe] [data-phone-shell-skeleton],
+  html[data-theme-wash][data-theme-breathe] [data-phone-dashboard],
+  html[data-theme-wash][data-theme-breathe] [data-servers-screen],
+  html[data-theme-wash][data-theme-breathe] [data-computers-actions],
+  html[data-theme-wash][data-theme-breathe] [data-overlay-variant]:has(> [data-settings-modal]),
+  html[data-theme-wash][data-theme-breathe] [data-settings-nav],
+  html[data-theme-wash][data-theme-breathe] [data-settings-modal] [data-slot="overlay-header"],
+  html[data-theme-wash][data-theme-breathe] [data-settings-modal] [data-editor-kind],
+  html[data-theme-wash][data-theme-breathe] [data-settings-modal] main,
+  html[data-theme-wash][data-theme-breathe] [data-settings-page],
+  html[data-theme-wash][data-theme-breathe] [data-memory-editor="phone"],
+  html[data-theme-wash][data-theme-breathe] [data-agents-editor="phone"] {
+    background-size: 220% 220%;
+    animation: oa-theme-breathe var(--theme-breathe-duration, 14s) ease-in-out infinite;
+  }
 }

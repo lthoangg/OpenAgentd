@@ -29,12 +29,14 @@ function washRule(): { selectors: string[]; body: string } {
 }
 
 describe('theme gradient wash', () => {
-  it('imports styles/theme-wash.css from index.css and anchors the static wash to the viewport', () => {
+  it('imports styles/theme-wash.css from index.css, anchors the wash to the viewport, and guards breathing behind reduced motion', () => {
     expect(indexCss).toContain('@import "./styles/theme-wash.css"')
     const { body } = washRule()
     expect(body).toMatch(/background-image:\s*var\(--theme-wash\)/)
     expect(body).toMatch(/background-attachment:\s*fixed/)
-    expect(css).not.toContain('@keyframes')
+    expect(css).toContain('@keyframes oa-theme-breathe')
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*html\[data-theme-wash\]\[data-theme-breathe\]/)
+    expect(css).toContain('var(--theme-breathe-duration, 14s)')
   })
 
   it('lists every surface the wash covers', () => {

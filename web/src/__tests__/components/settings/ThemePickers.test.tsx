@@ -133,4 +133,30 @@ describe('ThemePickers', () => {
     await user.click(screen.getByRole('option', { name: /Paper/ }))
     expect(readCustomTheme().light).toBeNull()
   })
+
+  it('toggles Breathing aurora and reveals the Breathing speed slider when enabled', async () => {
+    const user = userEvent.setup()
+    render(<ThemePickers />)
+
+    expect(screen.queryByRole('switch', { name: 'Breathing aurora' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }))
+    await user.click(screen.getByRole('option', { name: /Solarized/ }))
+
+    const toggle = screen.getByRole('switch', { name: 'Breathing aurora' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByRole('slider', { name: 'Breathing speed' })).toBeNull()
+
+    await user.click(toggle)
+    expect(readCustomTheme().breathe).toBe(true)
+
+    const speedSlider = screen.getByRole('slider', { name: 'Breathing speed' })
+    expect(speedSlider).toHaveValue('100')
+    fireEvent.change(speedSlider, { target: { value: '200' } })
+    expect(readCustomTheme().breatheSpeed).toBe(2)
+
+    await user.click(toggle)
+    expect(readCustomTheme().breathe).toBe(false)
+    expect(screen.queryByRole('slider', { name: 'Breathing speed' })).toBeNull()
+  })
 })

@@ -60,6 +60,13 @@
             root.style.setProperty('--theme-wash', 'linear-gradient(135deg, ' + parts.join(', ') + ')');
             set_.push('--theme-wash');
             root.dataset.themeWash = '';
+            if (custom && custom.breathe === true) {
+              var rawSpeed = typeof custom.breatheSpeed === 'number' && isFinite(custom.breatheSpeed) ? custom.breatheSpeed : 1;
+              var speed = Math.max(0.25, Math.min(3.0, rawSpeed));
+              root.style.setProperty('--theme-breathe-duration', (14 / speed).toFixed(2) + 's');
+              set_.push('--theme-breathe-duration');
+              root.dataset.themeBreathe = '';
+            }
           }
         }
         // So the app can take them off again (custom-theme.ts).

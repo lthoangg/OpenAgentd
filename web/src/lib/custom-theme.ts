@@ -26,16 +26,32 @@ export interface CustomThemeSet {
 export interface CustomThemeChoice {
   light: CustomThemeSet | null
   dark: CustomThemeSet | null
+  /** Gently drift the gradient wash over time (opt-in; off under reduced motion). */
+  breathe?: boolean
+  /** Speed multiplier for Breathing aurora (0.25 to 3.0, default 1 = 100%). */
+  breatheSpeed?: number
 }
 
-const NONE: CustomThemeChoice = { light: null, dark: null }
+const NONE: CustomThemeChoice = { light: null, dark: null, breathe: false, breatheSpeed: 1 }
 const TOKEN = /^--[a-z0-9-]{1,60}$/
 const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
+}
 
 export function readCustomTheme(): CustomThemeChoice {
   try {
     const raw = JSON.parse(localStorage.getItem(CUSTOM_THEME_KEY) ?? 'null') as CustomThemeChoice | null
-    return raw && typeof raw === 'object' ? { light: raw.light ?? null, dark: raw.dark ?? null } : NONE
+    return raw && typeof raw === 'object'
+      ? {
+          light: raw.light ?? null,
+          dark: raw.dark ?? null,
+          breathe: raw.breathe === true,
+          breatheSpeed: clampNumber(raw.breatheSpeed, 0.25, 3.0, 1),
+        }
+      : NONE
   } catch {
     return NONE
   }
@@ -49,6 +65,12 @@ export function washCss(wash: NonNullable<CustomThemeSet['wash']>): string {
   const alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength))
   const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
   return `linear-gradient(135deg, ${stops.join(', ')})`
+}
+
+/** Cycle duration for Breathing aurora derived from speed multiplier (0.25 to 3.0). */
+export function breatheDurationCss(speed = 1): string {
+  const clamped = clampNumber(speed, 0.25, 3.0, 1)
+  return `${(14 / clamped).toFixed(2)}s`
 }
 
 /** Puts the chosen set for `resolved` on the page, and takes the other one off. */
@@ -68,8 +90,16 @@ export function applyCustomTheme(resolved: 'light' | 'dark', choice: CustomTheme
     root.style.setProperty('--theme-wash', washCss(set.wash))
     applied.push('--theme-wash')
     root.dataset.themeWash = ''
+    if (choice.breathe) {
+      root.style.setProperty('--theme-breathe-duration', breatheDurationCss(choice.breatheSpeed))
+      applied.push('--theme-breathe-duration')
+      root.dataset.themeBreathe = ''
+    } else {
+      delete root.dataset.themeBreathe
+    }
   } else {
     delete root.dataset.themeWash
+    delete root.dataset.themeBreathe
   }
 }
 

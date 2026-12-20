@@ -12,6 +12,7 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { buttonVariants } from '@/components/ui/button'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
+import { Switch } from '@/components/ui/switch'
 import { readCustomTheme, setCustomTheme, type CustomThemeChoice } from '@/lib/custom-theme'
 import { useThemesQuery } from '@/queries/useThemesQuery'
 import { themeSet, themesFor, type ThemeMode } from '@/components/theme/theme-sets'
@@ -202,10 +203,42 @@ export function ThemePickers() {
       </PanelRow>
     )
   }
+  const hasWash = Boolean(choice.light?.wash || choice.dark?.wash)
+  const breatheOn = choice.breathe === true
+  const breatheSpeedPct = Math.round((choice.breatheSpeed ?? 1) * 100)
   return (
     <>
       {picker('light', 'Light theme')}
       {picker('dark', 'Dark theme')}
+      {hasWash && (
+        <PanelRow label="Breathing aurora" description="Gently drift the gradient wash over time. Off under reduced motion.">
+          <Switch
+            aria-label="Breathing aurora"
+            checked={breatheOn}
+            onCheckedChange={(on) => update({ ...choice, breathe: on })}
+          />
+        </PanelRow>
+      )}
+      {hasWash && breatheOn && (
+        <PanelRow label="Breathing speed" description="Control how fast the gradient drifts (25% to 300%).">
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              aria-label="Breathing speed"
+              aria-valuetext={`${breatheSpeedPct}%`}
+              min={25}
+              max={300}
+              step={5}
+              value={breatheSpeedPct}
+              onChange={(event) => update({ ...choice, breatheSpeed: Number(event.target.value) / 100 })}
+              className="h-1.5 w-28 cursor-pointer accent-(--color-accent) pointer-coarse:h-9 sm:w-32"
+            />
+            <span className="w-10 text-right font-mono text-xs tabular-nums text-(--color-text-muted)">
+              {breatheSpeedPct}%
+            </span>
+          </div>
+        </PanelRow>
+      )}
     </>
   )
 }

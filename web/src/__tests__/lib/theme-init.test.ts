@@ -28,8 +28,10 @@ beforeEach(() => {
   delete document.documentElement.dataset.textSize
   delete document.documentElement.dataset.themeTokens
   delete document.documentElement.dataset.themeWash
+  delete document.documentElement.dataset.themeBreathe
   document.documentElement.style.removeProperty('--bg-page')
   document.documentElement.style.removeProperty('--theme-wash')
+  document.documentElement.style.removeProperty('--theme-breathe-duration')
   delete window.__OAD_APP_ID__
   delete window.__OAD_WINDOW_ID__
 })
@@ -42,8 +44,10 @@ afterEach(() => {
   delete window.__OAD_DESKTOP_FONT__
   delete document.documentElement.dataset.themeTokens
   delete document.documentElement.dataset.themeWash
+  delete document.documentElement.dataset.themeBreathe
   document.documentElement.style.removeProperty('--bg-page')
   document.documentElement.style.removeProperty('--theme-wash')
+  document.documentElement.style.removeProperty('--theme-breathe-duration')
   document.documentElement.style.removeProperty('--font-desktop')
 })
 
@@ -160,6 +164,28 @@ describe('theme-init pre-paint script', () => {
       'linear-gradient(135deg, rgba(66, 133, 244, 0.180), rgba(52, 168, 83, 0.180))',
     )
     expect(document.documentElement.dataset.themeTokens?.split(' ')).toContain('--theme-wash')
+  })
+
+  it('applies saved breathing state and clamped speed before paint on reload', () => {
+    localStorage.setItem('oa-theme', 'dark')
+    localStorage.setItem('oa.customTheme.v1', JSON.stringify({
+      light: null,
+      dark: {
+        id: 'plugin.harbor.night',
+        name: 'Harbor night',
+        tokens: { '--bg-page': '#0D1522' },
+        wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1 },
+      },
+      breathe: true,
+      breatheSpeed: 2,
+    }))
+
+    runThemeInit()
+
+    expect(document.documentElement.dataset.themeWash).toBe('')
+    expect(document.documentElement.dataset.themeBreathe).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--theme-breathe-duration')).toBe('7.00s')
+    expect(document.documentElement.dataset.themeTokens?.split(' ')).toContain('--theme-breathe-duration')
   })
 
   it('ignores malformed wash stops and leaves data-theme-wash unset when wash is null', () => {

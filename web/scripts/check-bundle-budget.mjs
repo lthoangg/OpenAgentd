@@ -206,7 +206,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // startup, so they stay eager. With the theme wash it measures 2017772 bytes
 // (index chunk 1015672, 682207 gzip on CI) on Bun 1.4.0; the limits leave a
 // few bytes of slack for Bun 1.4.4, which measures 2 bytes more.
-export const LIMITS = { eagerBytes: 2_017_777, eagerGzipBytes: 682_215, largestChunkBytes: 1_015_674 }
+// Folding automation runs in the sidebar added 5.3 kB raw / 1.6 kB gzip
+// (2023088 bytes, 683809 gzip, the index chunk 1020565): the run-count chip,
+// the runs fold and its query, the "Task · Run N" title and the event
+// handling that re-reads a folded list. They are the sidebar and its feed
+// on the first screen, as the agent fold above, so the limits rose by that much.
+export const LIMITS = { eagerBytes: 2_023_093, eagerGzipBytes: 683_815, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

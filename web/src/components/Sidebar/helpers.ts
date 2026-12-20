@@ -206,3 +206,19 @@ export function groupSessionsByStatus(
   ]
   return groups.filter((group) => group.sessions.length > 0)
 }
+
+/**
+ * A session's title where the row does not say what it belongs to: an
+ * automation's run is titled "Run 6", so outside its automation's fold it
+ * reads "PR triage · Run 6".
+ */
+export function sessionListTitle(session: Pick<SessionResponse, 'title' | 'scheduled_task_name'>): string {
+  const title = session.title || 'Untitled'
+  const task = session.scheduled_task_name
+  return task && /^Run( \d+)?$/.test(title) ? `${task} · ${title}` : title
+}
+
+/** The sidebar's fold key of an automation's runs, beside lead session ids in ``unfoldedLeads``. */
+export function automationFoldKey(workspace: string, name: string): string {
+  return `automation:${workspace}:${name}`
+}

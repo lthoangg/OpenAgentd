@@ -483,6 +483,10 @@ export async function listSessions(
     topLevel?: boolean
     /** The agents this session started, oldest first, in one page. */
     parent?: string
+    /** Show an automation's runs as one row, its newest run (ignored with `query`). */
+    foldRuns?: boolean
+    /** Only the runs of the automation of this name (with `workspace`), newest first. */
+    scheduledTask?: string
   },
   signal?: AbortSignal,
 ): Promise<SessionPageResponse> {
@@ -497,6 +501,8 @@ export async function listSessions(
   if (filters?.pinned !== undefined) params.set('pinned', filters.pinned ? 'true' : 'false')
   if (filters?.topLevel) params.set('top_level', 'true')
   if (filters?.parent) params.set('parent', filters.parent)
+  if (filters?.foldRuns) params.set('fold_runs', 'true')
+  if (filters?.scheduledTask) params.set('scheduled_task', filters.scheduledTask)
   const res = await fetch(`${apiBaseUrl()}/agent/sessions?${params}`, { signal })
   if (!res.ok) await parseDetailOrThrow(res, 'listSessions')
   return res.json()

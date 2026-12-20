@@ -112,6 +112,12 @@ export interface SessionResponse {
    */
   agents?: { count: number; running?: boolean; needs_you?: boolean }
   /**
+   * On a list that folds automation runs (``fold_runs``), the row that
+   * stands for an automation's runs (its newest run): the automation's
+   * name, how many runs it has, and whether one works or waits on the user.
+   */
+  automation?: { name: string; runs: number; running?: boolean; needs_you?: boolean }
+  /**
    * What the session is doing (see ``SessionActivity``). Read it through
    * ``sessionActivity``, which falls back to the flags on older servers.
    */

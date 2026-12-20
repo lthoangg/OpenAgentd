@@ -5,6 +5,8 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { Collapsible } from '@/components/ui/collapsible'
 import { useLeadAgentsQuery } from '@/queries/lead-agents'
+import { useAutomationRunsQuery } from '@/queries/automation-runs'
+import { automationFoldKey } from './helpers'
 import { workspaceLabel } from '@/utils/workspace'
 import { SessionRow, SessionRowsSkeleton, ShowMoreRow } from './SessionRow'
 import { TREE_INDENT_PX } from './tree-indent'
@@ -47,19 +49,24 @@ export function useUnfoldOpenAgentLeads(currentSessionId: string | undefined): v
 
 type RowProps = ComponentProps<typeof SessionRow>
 
-type LeadRowProps = Omit<RowProps, 'agentsOpen' | 'onAgentsToggle' | 'isCurrent' | 'isEditing'> & {
+type LeadRowProps = Omit<RowProps, 'agentsOpen' | 'onAgentsToggle' | 'runsOpen' | 'onRunsToggle' | 'isCurrent' | 'isEditing'> & {
   currentSessionId?: string
   editingSessionId?: string | null
 }
 
 /**
  * A session row and, when it started agents with `team`, their rows folded
- * under it. Unfolded leads are remembered on this device.
+ * under it; when it stands for an automation's runs (its ``automation``
+ * summary), the runs folded under it the same way. Unfolded leads and
+ * automations are remembered on this device.
  */
 export function LeadSessionRow(props: LeadRowProps) {
   const { currentSessionId, editingSessionId = null, ...row } = props
   const { session } = row
+  const automation = session.automation ?? null
+  const runsKey = automation ? automationFoldKey(session.workspace || row.path, automation.name) : null
   const open = useSidebarViewStore((state) => state.unfoldedLeads.includes(session.id))
+  const runsOpen = useSidebarViewStore((state) => runsKey !== null && state.unfoldedLeads.includes(runsKey))
   const toggle = useSidebarViewStore((state) => state.toggleLeadUnfolded)
   return (
     <>
@@ -69,9 +76,52 @@ export function LeadSessionRow(props: LeadRowProps) {
         isEditing={session.id === editingSessionId}
         agentsOpen={open}
         onAgentsToggle={toggle}
+        runsOpen={runsOpen}
+        onRunsToggle={automation ? toggle : undefined}
       />
       {(session.agents?.count ?? 0) > 0 && <LeadAgentFold {...props} open={open} />}
+      {automation && automation.runs > 1 && (
+        <AutomationRunsFold {...props} workspace={session.workspace || row.path} name={automation.name} count={automation.runs} open={runsOpen} />
+      )}
     </>
+  )
+}
+
+/**
+ * An automation's runs, folded under the row that stands for them: one tree
+ * indent on a guide line, newest first, each titled "Run N", then Show more
+ * while the server has more. Read once the fold opens.
+ */
+function AutomationRunsFold({ open, workspace, name, count, ...props }: LeadRowProps & { open: boolean; workspace: string; name: string; count: number }) {
+  // The lead row's session is replaced by each run's.
+  const { session: _lead, currentSessionId, editingSessionId, ...row } = props
+  const runs = useAutomationRunsQuery(workspace, name, open)
+  const all = runs.data?.pages.flatMap((page) => page.data) ?? []
+  return (
+    <Collapsible open={open} motion="input">
+      <div
+        data-automation-runs={name}
+        className="space-y-px border-l border-(--color-border-subtle) pl-1"
+        style={{ marginLeft: TREE_INDENT_PX }}
+      >
+        {runs.isLoading && <SessionRowsSkeleton rows={Math.min(count, 3)} />}
+        {all.map((run) => (
+          <SessionRow
+            key={run.id}
+            {...row}
+            session={run}
+            path={run.workspace || row.path}
+            checkoutName={null}
+            runRow
+            isCurrent={run.id === currentSessionId}
+            isEditing={run.id === editingSessionId}
+          />
+        ))}
+        {runs.hasNextPage && (
+          <ShowMoreRow loading={runs.isFetchingNextPage} count={Math.max(count - all.length, 0)} onLoadMore={() => { void runs.fetchNextPage() }} />
+        )}
+      </div>
+    </Collapsible>
   )
 }
 

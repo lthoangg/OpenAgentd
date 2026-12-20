@@ -1,12 +1,12 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import type React from 'react'
-import { Bot, Loader2, MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Bot, Loader2, MoreHorizontal, Pin, PinOff, Timer, Trash2 } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { formatRelativeDate } from '@/utils/format'
 import { workspaceLabel } from '@/utils/workspace'
 import { useCompactRelative } from '@/hooks/useCompactRelative'
-import { sessionActivityTime } from './helpers'
+import { automationFoldKey, sessionActivityTime, sessionListTitle } from './helpers'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { InlineTitleInput } from '@/components/ui/inline-title-input'
 import { AnimatedTitle, useTitleWash } from '@/components/ui/animated-title'
@@ -81,6 +81,9 @@ function SessionRowView({
   agentRow = false,
   agentsOpen = false,
   onAgentsToggle,
+  runRow = false,
+  runsOpen = false,
+  onRunsToggle,
 }: {
   session: SessionResponse
   isCurrent: boolean
@@ -111,6 +114,16 @@ function SessionRowView({
   agentsOpen?: boolean
   /** Fold or unfold the session's agents; omit to leave the row without its agents chip. */
   onAgentsToggle?: (sessionId: string) => void
+  /** A run's row in its automation's fold: its title ("Run 6") is enough. */
+  runRow?: boolean
+  /** The automation's runs are unfolded under this row. */
+  runsOpen?: boolean
+  /**
+   * Fold or unfold the runs of the automation this row stands for (its
+   * ``automation`` summary, on a list that folds runs), by
+   * ``automationFoldKey``; omit to show the row as a plain session.
+   */
+  onRunsToggle?: (foldKey: string) => void
 }) {
   const unread = useUnreadStore((state) => state.ids.includes(session.id))
   const failed = useUnreadStore((state) => state.failed.includes(session.id))
@@ -169,7 +182,12 @@ function SessionRowView({
   // An agent's title starts with its handle (`agent#2: Map the flow`); the
   // row shows the handle at the end instead, so the task leads.
   const handlePrefix = agentRow && session.agent_name ? `${session.agent_name}: ` : null
-  const rowTitle = handlePrefix && sessionTitle.startsWith(handlePrefix) ? sessionTitle.slice(handlePrefix.length) : sessionTitle
+  // The row that stands for an automation's runs is named after the
+  // automation; a run elsewhere says which automation it is from.
+  const automation = onRunsToggle && session.automation ? session.automation : null
+  const listTitle = automation ? automation.name : runRow ? sessionTitle : sessionListTitle(session)
+  const rowTitle = handlePrefix && sessionTitle.startsWith(handlePrefix) ? sessionTitle.slice(handlePrefix.length) : listTitle
+  const runsChip = automation && automation.runs > 1 ? automation : null
   return (
     // data-flip-id: the list slides this row when it moves.
     <div className="space-y-px" data-flip-id={session.id}>
@@ -199,7 +217,7 @@ function SessionRowView({
         // A ``title``, drawn by the app's title layer: a long session list
         // mounted a full tooltip component per row.
         <LongPressButton
-                title={[sessionTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(' · ')}
+                title={[automation ? `${automation.name} · ${sessionTitle}` : rowTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(' · ')}
                 enabled={mobileLongPressActions}
                 onLongPress={() => onSessionLongPress(session)}
                 type="button"
@@ -307,6 +325,27 @@ function SessionRowView({
             onClick={(e) => {
               e.stopPropagation()
               onAgentsToggle?.(session.id)
+            }}
+            className="shrink-0"
+          />
+        )}
+        {/* An automation's runs fold under the row that stands for them,
+            as agents do under their lead. */}
+        {runsChip && automation && !isEditing && (
+          <CountChip
+            icon={Timer}
+            count={runsChip.runs}
+            active={runsOpen}
+            expanded={runsOpen}
+            mark={runsChip.needs_you
+              ? <span data-runs-needs-you className="size-1.5 shrink-0 rounded-full bg-(--accent-orange-text)" aria-hidden="true" />
+              : runsChip.running ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : undefined}
+            aria-expanded={runsOpen}
+            aria-label={`${runsOpen ? 'Fold' : 'Show'} ${runsChip.runs} runs of ${automation.name}${runsChip.needs_you ? ', one needs you' : runsChip.running ? ', running' : ''}`}
+            title={runsOpen ? 'Fold runs' : 'Show runs'}
+            onClick={(e) => {
+              e.stopPropagation()
+              onRunsToggle?.(automationFoldKey(session.workspace ?? path, automation.name))
             }}
             className="shrink-0"
           />

@@ -840,4 +840,16 @@ describe('bumpSessionActivity', () => {
     // An agent folds under its lead's row.
     expect(ids(client, workspace)).toEqual([['s1']])
   })
+
+  it("never lifts an automation's run into a list beside the row that stands for its runs", () => {
+    const client = new QueryClient()
+    const workspace = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const run = { ...makeSession('run-2', 'Run 2'), workspace: '/repo', scheduled_task_name: 'Nightly' }
+    seedInfinite(client, [[run]], queryKeys.session.sessions.runs('/repo', 'Nightly'))
+    seedInfinite(client, [[{ ...makeSession('run-5', 'Run 5'), workspace: '/repo', scheduled_task_name: 'Nightly', automation: { name: 'Nightly', runs: 5 } }]], workspace)
+
+    bumpSessionActivity(client, 'run-2', AT)
+
+    expect(ids(client, workspace)).toEqual([['run-5']])
+  })
 })

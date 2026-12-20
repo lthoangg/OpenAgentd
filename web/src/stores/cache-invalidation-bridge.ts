@@ -242,6 +242,9 @@ function listShouldHold(queryKey: readonly unknown[], session: SessionResponse):
   if (session.pinned_at) return false
   // Agent sessions fold under their lead's row (`top_level` lists).
   if (session.parent_session_id) return false
+  // An automation's runs fold under one row (`fold_runs` lists): a run is
+  // never lifted in beside it; the caller reads the list again instead.
+  if (session.scheduled_task_name) return false
   if (kind === 'everywhere') return true
   if (!session.workspace) return false
   if (kind === 'workspace') return scope === session.workspace

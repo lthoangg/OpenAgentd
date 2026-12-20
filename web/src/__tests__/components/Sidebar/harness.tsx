@@ -5,6 +5,7 @@
  * sets what the backend answers through ``fx`` and calls
  * ``resetSidebarHarness`` / ``cleanupSidebarHarness`` around each case.
  */
+import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { mock } from 'bun:test'
 import type React from 'react'
 import { act, cleanup, render, screen } from '@testing-library/react'
@@ -187,58 +188,8 @@ mock.module('@/lib/app-backend', () => ({
   getAppBackendStatus: mock(async () => fx.appBackendStatus),
 }))
 
-const Icon = () => null
-mock.module('lucide-react', () => ({
-  SlidersHorizontal: Icon, Activity: Icon, PanelLeft: Icon,
-  AlertCircle: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
-  AppWindow: Icon,
-  ArrowLeft: Icon,
-  ArrowUpRight: Icon,
-  LayoutDashboard: Icon,
-  Bot: Icon,
-  Check: Icon,
-  ChevronDown: Icon,
-  ChevronLeft: Icon,
-  ChevronRight: Icon,
-  ChevronsDownUp: Icon,
-  Clock: Icon,
-  Command: Icon,
-  CornerLeftUp: Icon,
-  Copy: Icon,
-  Download: Icon,
-  ExternalLink: Icon, WrapText: Icon,
-  FileText: Icon,
-  CircleHelp: Icon,
-  Folder: Icon,
-  FolderPlus: Icon,
-  FolderSearch: Icon,
-  GitBranch: Icon,
-  GitCompare: Icon,
-  Globe: Icon,
-  HelpCircle: Icon,
-  Home: Icon,
-  Link: Icon,
-  ListFilter: Icon,
-  Loader2: Icon,
-  MessageCircle: Icon,
-  Monitor: Icon,
-  Moon: Icon,
-  MoreHorizontal: Icon,
-  Pin: Icon,
-  PinOff: Icon,
-  Plus: Icon,
-  Search: Icon,
-  Share: Icon,
-  SquarePen: Icon,
-  Sun: Icon,
-  Settings: Icon,
-  Settings2: Icon,
-  Pencil: Icon,
-  Target: Icon,
-  Trash2: Icon,
-  TriangleAlert: Icon,
-  X: Icon,
-}))
+// Every icon, read from the package, so a new icon in a sidebar component needs no change here.
+mock.module('lucide-react', iconStubs)
 
 
 mock.module('@/components/HealthDot', () => ({

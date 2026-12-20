@@ -67,8 +67,8 @@ export function useWorkspaceSessionsQuery(
         pageParam,
         WORKSPACE_SESSION_PAGE_SIZE,
         single !== null
-          ? { workspace: single, sort, pinned: false, topLevel: true }
-          : { workspaces: paths, sort, pinned: false, topLevel: true },
+          ? { workspace: single, sort, pinned: false, topLevel: true, foldRuns: true }
+          : { workspaces: paths, sort, pinned: false, topLevel: true, foldRuns: true },
         signal,
       ),
     initialPageParam: null as string | null,
@@ -92,7 +92,7 @@ export function useAllSessionsQuery(enabled = true) {
   const sort = SORT
   return useInfiniteQuery({
     queryKey: queryKeys.session.sessions.everywhere(sort),
-    queryFn: ({ pageParam, signal }) => listSessions(pageParam, SESSION_PAGE_SIZE, { sort, pinned: false, topLevel: true }, signal),
+    queryFn: ({ pageParam, signal }) => listSessions(pageParam, SESSION_PAGE_SIZE, { sort, pinned: false, topLevel: true, foldRuns: true }, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage: SessionPageResponse) =>
       lastPage.has_more ? lastPage.next_cursor : undefined,

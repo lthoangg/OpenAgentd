@@ -58,6 +58,8 @@ export const queryKeys = {
       pinned: () => ['session', 'sessions', 'pinned'] as const,
       /** The agents one session started with `team`, oldest first (one page). */
       agents: (leadId: string) => ['session', 'sessions', 'agents', leadId] as const,
+      /** One automation's runs in one workspace, newest first. */
+      runs: (workspace: string, name: string) => ['session', 'sessions', 'runs', workspace, name] as const,
       /** Whether any chat exists at all (one row): the new chat's starters. */
       /** One workspace's sessions for the palette's Switch Workspace/Session…, pinned included. */
       palette: (workspace: string) => ['session', 'sessions', 'palette', workspace] as const,

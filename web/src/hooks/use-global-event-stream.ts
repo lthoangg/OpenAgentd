@@ -8,6 +8,7 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { sendDesktopNotification } from '@/lib/desktop-notifications'
 import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
+import { cachedRunOf, holdsRunOf, type CachedRunPages } from '@/lib/automation-run-cache'
 import { bumpSessionActivity, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import { SESSION_ACTIVITIES } from '@/api/types'
 import type { SessionActivity, SessionGoalResponse, SessionNow, SessionPageResponse } from '@/api/types'
@@ -203,6 +204,17 @@ function markSessionRunning(
   }
   if (!patched && !bumped) {
     queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
+    return
+  }
+  // An automation's runs fold under one row, whose summary (count, running,
+  // waiting) the server computes: read again the lists that hold a run of it.
+  const run = cachedRunOf(queryClient, sessionId)
+  if (run) {
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.session.sessions.all(),
+      predicate: (query) => holdsRunOf(query.state.data as CachedRunPages, run.workspace, run.name),
+    })
+    queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
     return
   }
   queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })

@@ -358,3 +358,57 @@ describe('WorkspaceSessionList — the open session', () => {
     expect(screen.queryByText('No sessions yet')).toBeNull()
   })
 })
+
+/** A run of automation `task` in `/test/workspace`, titled as the scheduler titles it. */
+const runRow = (id: string, task: string, n: number, extra: Partial<SessionResponse> = {}): SessionResponse =>
+  session(id, `Run ${n}`, { scheduled_task_name: task, ...extra })
+
+describe('WorkspaceSessionList — automation runs', () => {
+  beforeEach(() => {
+    useSidebarViewStore.setState({ unfoldedLeads: [] })
+    useAgentStore.setState({ sessionId: null, parentSessionId: null })
+  })
+
+  it('shows an automation as one row named after it, and folds its runs under its chip', () => {
+    const client = testQueryClient()
+    seedPage(client, [
+      runRow('r-3', 'Nightly tests', 3, { automation: { name: 'Nightly tests', runs: 3, needs_you: true } }),
+      session('mine', 'Fix the thing'),
+    ])
+    client.setQueryData(queryKeys.session.sessions.runs('/test/workspace', 'Nightly tests'), {
+      pages: [{ data: [runRow('r-3', 'Nightly tests', 3), runRow('r-2', 'Nightly tests', 2), runRow('r-1', 'Nightly tests', 1)], has_more: false, next_cursor: null }],
+      pageParams: [null],
+    })
+    const handleSelect = mock(() => {})
+    renderList({ onSessionSelect: handleSelect }, client)
+
+    expect(screen.getByText('Nightly tests')).toBeTruthy()
+    expect(screen.queryByText('Run 3')).toBeNull()
+    const chip = screen.getByRole('button', { name: 'Show 3 runs of Nightly tests, one needs you' })
+    expect(chip.querySelector('[data-runs-needs-you]')).not.toBeNull()
+
+    fireEvent.click(chip)
+    expect(screen.getByRole('button', { name: 'Fold 3 runs of Nightly tests, one needs you' }).getAttribute('aria-expanded')).toBe('true')
+    const fold = screen.getByText('Run 1').closest('[data-automation-runs="Nightly tests"]') as HTMLElement
+    expect(fold).not.toBeNull()
+    // Newest first, each by its number alone: the row above names the automation.
+    expect(Array.from(fold.querySelectorAll('[data-session-row]')).map((row) => row.textContent?.match(/Run \d/)?.[0])).toEqual(['Run 3', 'Run 2', 'Run 1'])
+    expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['automation:/test/workspace:Nightly tests'])
+
+    fireEvent.click(screen.getByText('Run 2'))
+    expect(handleSelect.mock.calls[0][0]).toMatchObject({ id: 'r-2' })
+  })
+
+  it('has no chip for an automation with one run, and names a run outside its fold', () => {
+    const client = testQueryClient()
+    seedPage(client, [
+      runRow('only', 'Weekly digest', 1, { automation: { name: 'Weekly digest', runs: 1 } }),
+      // A run in a list that does not fold (an older server): it says whose run it is.
+      runRow('loose', 'PR triage', 4),
+    ])
+    renderList({}, client)
+    expect(screen.getByText('Weekly digest')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /runs of Weekly digest/ })).toBeNull()
+    expect(screen.getByText('PR triage · Run 4')).toBeTruthy()
+  })
+})

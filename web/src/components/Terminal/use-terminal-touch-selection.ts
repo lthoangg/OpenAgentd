@@ -67,10 +67,8 @@ export function useTerminalTouchSelection(sessionId: string): TerminalTouchSelec
       const range: CellRange | null = word ? { start: { col: word.start, row: cell.row }, end: { col: word.end, row: cell.row } } : null
       send({ type: 'hold', word: range, at: { x, y } })
     },
-    onHoldMove: (x, y) => {
-      const t = term()
-      if (t) send({ type: 'drag', cell: cellAt(cellGrid(t), x, y) })
-    },
+    // The held finger steers the cursor instead: the word it selected goes.
+    onSteerStart: () => send({ type: 'clear' }),
     onHoldEnd: () => send({ type: 'release' }),
     onTap: () => send({ type: 'clear' }),
   }), [term])

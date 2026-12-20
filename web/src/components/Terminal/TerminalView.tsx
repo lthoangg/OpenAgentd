@@ -21,7 +21,8 @@
  * `data-swipe-ignore` opts the surface out of mobile edge-swipe so
  * the terminal owns its touches. xterm.js 6 handles none, so
  * `useTerminalTouch` does: a tap brings the keyboard up, a drag scrolls, a
- * hold selects the word under the finger and a drag widens it. The
+ * hold selects the word under the finger, and a hold then drag steers the
+ * cursor with arrow keys (`TerminalSteerPad` shows the direction). The
  * selection is xterm's own (`use-terminal-touch-selection.ts`), with handles
  * and a bar of actions over it (`TerminalTouchSelection`), so Copy runs the
  * same code as a mouse selection on desktop.
@@ -47,11 +48,13 @@ import { readCommandFieldOn, TerminalCommandField, writeCommandFieldOn } from '.
 import { TerminalContextMenu } from './TerminalContextMenu'
 import { addToChatShortcutLabel } from './terminal-keys'
 import { TerminalKeyBar } from './TerminalKeyBar'
+import { TerminalSteerPad } from './TerminalSteerPad'
 import { TerminalTouchSelection } from './TerminalTouchSelection'
 import { addTerminalSelectionToChat, copyTerminalSelection, pasteIntoTerminal } from './terminal-actions'
 import { touchMoreItems, type TerminalMenuAction } from './terminal-menu'
 import { MENU_CLOSED, terminalMenuStep } from './terminal-menu-state'
 import { stickyModifierTransform, type StickyModifiers } from './terminal-modifiers'
+import type { SteerDirection } from './terminal-touch-steer'
 import { useTerminalAutoFocus } from './use-terminal-autofocus'
 import { useTerminalTouch } from './use-terminal-touch'
 import { useTerminalTouchSelection } from './use-terminal-touch-selection'
@@ -276,7 +279,9 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   // (a mouse never counts): a hold selects, its bar's ⋯ opens the sheet.
   const touchMenu = isMobile || touchFirst
   const { touchSelection, send: sendTouchSelection, handlers: touchHandlers, selectAll: touchSelectAll } = useTerminalTouchSelection(sessionId)
-  useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, ...touchHandlers })
+  // The direction a held finger steering the cursor last sent.
+  const [steering, setSteering] = useState<SteerDirection | null>(null)
+  useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, onSteer: setSteering, ...touchHandlers })
   // The sheet takes over from the bar: the selection it was over ends.
   const openMoreActions = useCallback(() => {
     sendTouchSelection({ type: 'clear' })
@@ -371,6 +376,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             onMore={openMoreActions}
           />
         )}
+        {touchMenu && steering && <TerminalSteerPad direction={steering} />}
         {((find && search) || (!touchMenu && !find && hasSelection)) && (
           <div className={cn('absolute z-20 flex flex-col items-end gap-1', isMobile ? 'inset-x-1 top-1' : 'right-4 top-2')}>
             {find && search && (

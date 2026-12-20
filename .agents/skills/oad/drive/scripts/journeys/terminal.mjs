@@ -125,18 +125,20 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   const rowsText = () => rows.innerText()
   const count = async (text) => (await rowsText()).split(text).length - 1
   // Fingers on the terminal, through the browser's touch input: each frame is
-  // the touch points at that moment (none: lifted), then a pause in ms.
+  // the touch points at that moment (none: lifted), then a pause in ms. One
+  // CDP session for the journey, so a finger put down in one call can move or
+  // lift in the next (a new session refuses a touch it did not start).
   const box = async () => (await panel.locator(".xterm-screen").boundingBox())
+  let cdp = null
+  let down = false
   async function fingers(frames) {
-    const cdp = await page.context().newCDPSession(page)
-    let down = false
+    cdp ??= await page.context().newCDPSession(page)
     for (const [points, wait = 0] of frames) {
       const type = points.length === 0 ? "touchEnd" : down ? "touchMove" : "touchStart"
       await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) })
       down = points.length > 0
       if (wait) await page.waitForTimeout(wait)
     }
-    await cdp.detach()
   }
 
   const KEYS = ["Esc", "Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter"]
@@ -203,7 +205,35 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`word-42-${run}`)
   })
 
-  await step("hold, then drag to the next line: the selection spans both", async () => {
+  await step("hold, then drag left: the pad in the corner shows the way (finger still down)", async () => {
+    const input = panel.getByRole("textbox", { name: "Terminal input" })
+    await input.focus()
+    await page.keyboard.type(`echo ${run}-abcdefghijklmnop`)
+    await input.blur()
+    const [x0] = await cellOf(`word-42-${run}`, 0)
+    const [x1] = await cellOf(`word-42-${run}`, 1)
+    const cellW = x1 - x0
+    const b = await box()
+    const from = [b.x + b.width / 2, b.y + b.height / 2]
+    const frames = [[[from], 800]]
+    for (let i = 1; i <= 6; i++) frames.push([[[from[0] - i * cellW - 1, from[1] + 2]], 40])
+    await fingers(frames)
+    await expect(page.getByTestId("terminal-steer-pad")).toHaveAttribute("data-direction", "left")
+  })
+
+  await step("lift: the pad goes, and a key typed now lands inside the word", async () => {
+    const input = panel.getByRole("textbox", { name: "Terminal input" })
+    await fingers([[[]]])
+    await expect(page.getByTestId("terminal-steer-pad")).toHaveCount(0)
+    await expect(selectionBar).toHaveCount(0)
+    // Typed at the cursor: inside the word, not at its end.
+    await input.focus()
+    await page.keyboard.type("Q")
+    await page.keyboard.press("Enter")
+    await expect(rows).toContainText(new RegExp(`${run}-[a-p]+Q[a-p]+`))
+  })
+
+  await step("a selection's end handle drags it across to the next line", async () => {
     await panel.getByRole("textbox", { name: "Terminal input" }).focus()
     await page.keyboard.type(`printf 'one-%s-${run}\\ntwo-%s-${run}\\n' 1 2`)
     await page.keyboard.press("Enter")
@@ -211,8 +241,13 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await panel.getByRole("textbox", { name: "Terminal input" }).blur()
     const from = await cellOf(`one-1-${run}`, 0)
     const to = await cellOf(`two-2-${run}`, `two-2-${run}`.length - 1)
-    await fingers([[[from], 800], [[[from[0], from[1] + 6]], 50], [[to], 100], [[]]])
-    await expect(page.getByTestId("selection-handle-end")).toBeVisible()
+    await fingers([[[from], 800], [[]]])
+    const handle = await page.getByTestId("selection-handle-end").boundingBox()
+    const knob = [handle.x + handle.width / 2, handle.y + handle.height / 2]
+    // The finger sits on the knob, below the row it marks.
+    const rowH = (await box()).height / (await rows.locator(":scope > div").count())
+    await fingers([[[knob], 50], [[[to[0], to[1] + rowH * 0.6]], 100], [[]]])
+    await expect(selectionBar.getByRole("button", { name: "Add to chat" })).toBeVisible()
   })
 
   await step("Add to chat puts exactly those two lines in the composer", async () => {

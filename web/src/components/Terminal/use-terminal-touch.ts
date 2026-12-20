@@ -2,14 +2,17 @@
  * useTerminalTouch — every finger on the terminal surface, on touch screens.
  *
  * xterm.js 6 handles no touch at all (xtermjs/xterm.js#5489: a drag does not
- * scroll), so this hook owns the surface's touches. Three gestures:
+ * scroll), so this hook owns the surface's touches. Four gestures:
  *
  * - tap: left alone; xterm focuses its input and the soft keyboard comes
  *   up. ``onTap`` drops a touch selection first.
  * - drag: scroll, with a fling (``terminal-touch-scroll.ts``);
- * - hold: select the word under the finger (``onHold``), then drag to widen
- *   it (``onHoldMove``); near the top or bottom edge the scrollback scrolls
- *   by itself. ``onHoldEnd`` when the finger lifts.
+ * - hold and lift: select the word under the finger (``onHold``, then
+ *   ``onHoldEnd``); its handles widen it;
+ * - hold then drag: steer the cursor. The drag drops the word
+ *   (``onSteerStart``) and its travel goes to the shell as arrow keys
+ *   (``terminal-touch-steer.ts``), each with a tick; ``onSteer`` names the
+ *   last direction for the pad on screen, ``null`` when the finger lifts.
  *
  * A second finger ends the gesture. The gesture is one machine
  * (``terminal-touch-state.ts``) held in a ref, so a finger's moves never
@@ -19,16 +22,18 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
 import { LONG_PRESS_MS, swallowReleaseClick } from '@/hooks/use-long-press'
-import { mediumHapticFeedback } from '@/lib/haptics'
-import { getTerminalRuntime } from '@/stores/useTerminalStore'
+import { haptic, mediumHapticFeedback } from '@/lib/haptics'
+import { getTerminalRuntime, useTerminalStore } from '@/stores/useTerminalStore'
 import { TOUCH_IDLE, terminalTouchMachine, type TouchGesture, type TouchGestureEvent } from './terminal-touch-state'
 import { cellHeight, lineAccumulator, scrollTerminal, startMomentum } from './terminal-touch-scroll'
+import { cellGrid } from './terminal-touch-select'
+import { arrowKey, steerDirection, steerSteps, type SteerDirection } from './terminal-touch-steer'
 
 export interface TerminalTouchHandlers {
   /** A hold came to rest at this client point. */
   onHold: (x: number, y: number) => void
-  /** The holding finger moved (or the output scrolled under it). */
-  onHoldMove: (x: number, y: number) => void
+  /** The held finger started to drag: it steers now, and selects nothing. */
+  onSteerStart: () => void
   onHoldEnd: () => void
   /** A tap: the keyboard comes up as usual. */
   onTap: () => void
@@ -38,15 +43,13 @@ interface Options extends TerminalTouchHandlers {
   enabled: boolean
   sessionId: string
   surfaceRef: RefObject<HTMLElement | null>
+  /** The direction a steering finger last sent, ``null`` when it lifts. */
+  onSteer: (direction: SteerDirection | null) => void
 }
-
-/** While selecting, a finger this close (px) to the top or bottom edge scrolls. */
-const EDGE_PX = 32
-const EDGE_SCROLL_MS = 80
 
 export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }: Options): void {
   const touchGesture = useRef<TouchGesture>(TOUCH_IDLE)
-  const handlersRef = useRef<TerminalTouchHandlers>(handlers)
+  const handlersRef = useRef<Omit<Options, 'enabled' | 'sessionId' | 'surfaceRef'>>(handlers)
   useEffect(() => {
     handlersRef.current = handlers
   })
@@ -59,11 +62,12 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
 
     const pointers = new Set<number>()
     let holdTimer: number | null = null
-    let edgeTimer: number | null = null
     let stopMomentum: () => void = () => {}
     let last = { x: 0, y: 0 }
     // A hold just ended: its touchend is cancelled (below).
     let holdLifted = false
+    // Steps the steering finger has sent so far, signed along its axis.
+    let steered = 0
 
     const term = () => getTerminalRuntime(sessionId)?.handle?.term
     const lines = lineAccumulator(() => {
@@ -73,6 +77,22 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
     const scroll = (px: number) => {
       const t = term()
       if (t) scrollTerminal(t, lines(px), last)
+    }
+    // Send the arrows the finger's travel owes since the last move, one key
+    // per call so an armed Ctrl or Alt applies to the first one only.
+    const steer = (gesture: Extract<TouchGesture, { kind: 'steering' }>) => {
+      const t = term()
+      if (!t) return
+      const grid = cellGrid(t)
+      const steps = steerSteps(gesture.axis, last.x - gesture.x0, last.y - gesture.y0, { width: grid.cellWidth, height: grid.cellHeight })
+      const owed = steps - steered
+      if (owed === 0) return
+      steered = steps
+      const direction = steerDirection(gesture.axis, owed)
+      const key = arrowKey(direction, t.modes.applicationCursorKeysMode)
+      for (let i = 0; i < Math.abs(owed); i++) useTerminalStore.getState().sendInput(sessionId, key)
+      haptic('tick')
+      handlersRef.current.onSteer(direction)
     }
 
     const move = (event: TouchGestureEvent): [TouchGesture, TouchGesture] => {
@@ -85,30 +105,12 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
       if (holdTimer !== null) window.clearTimeout(holdTimer)
       holdTimer = null
     }
-    const stopEdge = () => {
-      if (edgeTimer !== null) window.clearTimeout(edgeTimer)
-      edgeTimer = null
-    }
-    // Selecting near an edge: the scrollback moves (1–3 lines a tick, by how
-    // deep into the edge the finger is) and the selection follows the finger.
-    const edgeScroll = () => {
-      edgeTimer = null
-      const t = term()
-      if (touchGesture.current.kind !== 'selecting' || !t || t.buffer.active.type !== 'normal') return
-      const rect = surface.getBoundingClientRect()
-      const depth = last.y < rect.top + EDGE_PX ? last.y - (rect.top + EDGE_PX) : last.y > rect.bottom - EDGE_PX ? last.y - (rect.bottom - EDGE_PX) : 0
-      if (depth === 0) return
-      const step = Math.min(3, 1 + Math.floor(Math.abs(depth) / (EDGE_PX / 2)))
-      t.scrollLines(Math.sign(depth) * step)
-      handlersRef.current.onHoldMove(last.x, last.y)
-      edgeTimer = window.setTimeout(edgeScroll, EDGE_SCROLL_MS)
-    }
 
     const endGesture = () => {
       clearHold()
-      stopEdge()
       const [prev] = move({ type: 'cancel' })
-      if (prev.kind === 'held' || prev.kind === 'selecting') handlersRef.current.onHoldEnd()
+      if (prev.kind === 'held') handlersRef.current.onHoldEnd()
+      if (prev.kind === 'steering') handlersRef.current.onSteer(null)
     }
 
     const onDown = (event: PointerEvent) => {
@@ -146,9 +148,12 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
       if (next.kind === 'scrolling') {
         clearHold()
         if (prev.kind === 'scrolling') scroll(next.y - prev.y)
-      } else if (next.kind === 'selecting') {
-        handlersRef.current.onHoldMove(last.x, last.y)
-        if (edgeTimer === null) edgeTimer = window.setTimeout(edgeScroll, EDGE_SCROLL_MS)
+      } else if (next.kind === 'steering') {
+        if (prev.kind === 'held') {
+          steered = 0
+          handlersRef.current.onSteerStart()
+        }
+        steer(next)
       }
     }
 
@@ -156,16 +161,16 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
       if (!pointers.delete(event.pointerId)) return
       if (pointers.size > 0) return
       clearHold()
-      stopEdge()
       const cancelled = event.type === 'pointercancel'
       const [prev] = move(cancelled ? { type: 'cancel' } : { type: 'up' })
-      if (prev.kind === 'held' || prev.kind === 'selecting') {
+      if (prev.kind === 'held' || prev.kind === 'steering') {
         // The hold was ours even when the browser took it for its own long
         // press and cancelled the pointer (Chromium does). The release must
         // not also click: that would focus xterm and bring the keyboard up.
         swallowReleaseClick()
         holdLifted = !cancelled
-        handlersRef.current.onHoldEnd()
+        if (prev.kind === 'held') handlersRef.current.onHoldEnd()
+        else handlersRef.current.onSteer(null)
       } else if (cancelled) {
         return
       } else if (prev.kind === 'pressed') {
@@ -202,7 +207,6 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
       surface.removeEventListener('touchend', onTouchEnd)
       typed?.dispose()
       clearHold()
-      stopEdge()
       stopMomentum()
       if (touchGesture.current.kind !== 'idle') move({ type: 'cancel' })
     }

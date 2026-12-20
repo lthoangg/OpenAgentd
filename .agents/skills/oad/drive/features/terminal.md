@@ -16,10 +16,13 @@ A shell in the session's workspace, inside the canvas.
 - On a phone: one key bar under the terminal, the same 10 keys with the
   keyboard up or down (Esc, Tab, Ctrl, ^C, the four arrows, Enter,
   then the keyboard key at the right end).
-- On a phone: three gestures on the terminal. A drag scrolls; a hold selects
-  the word under the finger, a drag before lifting widens it, and a bar over
-  it offers Copy, Paste, Add to chat and ⋯ (a hold on blank space: Paste,
+- On a phone: the gestures on the terminal. A drag scrolls. A hold, then
+  lift, selects the word under the finger, with handles that widen it and a
+  bar over it: Copy, Paste, Add to chat and ⋯ (a hold on blank space: Paste,
   Select all, ⋯). ⋯ opens Select all, Find, Type in a line field and Clear.
+  A hold, then drag, steers the cursor: arrow keys, one per cell sideways
+  (one per two rows up or down), with a small pad in the corner showing the
+  direction.
 
 ## How to get to it (user POV)
 
@@ -52,6 +55,10 @@ A shell in the session's workspace, inside the canvas.
   text is exactly the printed value), so each step prints a value of its own.
   Copy is read back with `navigator.clipboard.readText()` after granting the
   clipboard permissions.
+- Steering is checked by what it does: a letter typed after a drag left
+  lands inside the word, not at its end. The drag's cell width comes from a
+  printed row, and the pad is read before the finger lifts (`fingers([[[]]])`
+  lifts it on its own).
 - Wait for a closing sheet to leave before the next touch on the terminal:
   its scrim takes the touch while it slides away.
 - The command line field is not driven (only its ⋯ row is checked).

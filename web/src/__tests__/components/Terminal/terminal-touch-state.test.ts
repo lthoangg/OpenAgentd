@@ -18,11 +18,14 @@ describe('terminal touch machine', () => {
     expect(run([down, { type: 'hold' }, { type: 'up' }]).kind).toBe('idle')
   })
 
-  it('a held finger that moves past the tolerance is selecting until it lifts', () => {
+  it('a held finger that moves past the tolerance steers, locked to its first axis, until it lifts', () => {
     expect(run([down, { type: 'hold' }, { type: 'move', x: 104, y: 103, t: 700 }]).kind).toBe('held')
-    const selecting = run([down, { type: 'hold' }, { type: 'move', x: 100, y: 150, t: 700 }])
-    expect(selecting.kind).toBe('selecting')
-    expect(run([{ type: 'move', x: 300, y: 10, t: 800 }, { type: 'up' }], selecting)).toBe(TOUCH_IDLE)
+    const steering = run([down, { type: 'hold' }, { type: 'move', x: 130, y: 104, t: 700 }])
+    expect(steering).toEqual({ kind: 'steering', x0: 100, y0: 100, axis: 'x' })
+    // A later move along the other axis keeps the first one.
+    expect(run([{ type: 'move', x: 130, y: 300, t: 800 }], steering)).toEqual(steering)
+    expect(run([down, { type: 'hold' }, { type: 'move', x: 100, y: 150, t: 700 }])).toMatchObject({ kind: 'steering', axis: 'y' })
+    expect(run([{ type: 'move', x: 300, y: 10, t: 800 }, { type: 'up' }], steering)).toBe(TOUCH_IDLE)
   })
 
   it('scrolling keeps a smoothed velocity in px per ms', () => {

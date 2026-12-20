@@ -203,10 +203,33 @@ describe('phone: hold to select', () => {
     expect(screen.queryByRole('toolbar', { name: 'Selection' })).toBeNull()
   })
 
-  it('a hold then a drag widens the selection across lines; Add to chat gets exactly those', async () => {
+  it('a hold then a drag steers the cursor: arrow keys per cell, the pad shows the way, nothing stays selected', async () => {
     device('phone')
     await openTerminal()
-    await hold(cell(0, 2), cell(23, 3))
+    touch('pointerDown', cell(5, 1).x, cell(5, 1).y)
+    await wait(600)
+    touch('pointerMove', cell(8, 1).x, cell(8, 1).y)
+    expect(sent.filter((data) => data === '\x1b[C')).toHaveLength(3)
+    expect(screen.getByTestId('terminal-steer-pad').getAttribute('data-direction')).toBe('right')
+    // Back to a cell and a bit right of the start: the arrows it owes, the other way.
+    touch('pointerMove', cell(6, 1).x + 3, cell(6, 1).y)
+    expect(sent.filter((data) => data === '\x1b[D')).toHaveLength(2)
+    expect(screen.getByTestId('terminal-steer-pad').getAttribute('data-direction')).toBe('left')
+    touch('pointerUp', cell(6, 1).x + 3, cell(6, 1).y)
+    expect(screen.queryByTestId('terminal-steer-pad')).toBeNull()
+    expect(selection).toBe('')
+    expect(screen.queryByRole('toolbar', { name: 'Selection' })).toBeNull()
+  })
+
+  it('a selection widened by its handle across lines goes to the chat exactly', async () => {
+    device('phone')
+    await openTerminal()
+    await hold(cell(0, 2))
+    const end = screen.getByTestId('selection-handle-end')
+    const target = cell(23, 3)
+    fireEvent.pointerDown(end, { pointerType: 'touch', pointerId: 7, clientX: target.x, clientY: target.y + 10 })
+    fireEvent.pointerMove(end, { pointerType: 'touch', pointerId: 7, clientX: target.x, clientY: target.y + 10 })
+    fireEvent.pointerUp(end, { pointerType: 'touch', pointerId: 7 })
     expect(selection).toBe('test b ... FAILED\nassertion failed: x == 1')
     const inserted: string[] = []
     const off = onComposerInsert((block) => inserted.push(block))

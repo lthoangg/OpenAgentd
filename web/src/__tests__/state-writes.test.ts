@@ -545,6 +545,7 @@ export const MACHINES: Record<string, MachineEntry> = {
         commandFieldOn: 'whether the command field shows under the key bar: a saved toggle',
         find: 'the find bar while it shows, with its first query: an inline bar beside any menu',
         hasSelection: "whether the terminal has a selection: xterm's state, mirrored",
+        steering: 'the direction a held finger steering the cursor last sent: the pad it draws, beside any menu',
       },
     },
   },

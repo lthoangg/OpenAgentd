@@ -963,3 +963,40 @@ async fn refuses_unstamped_foreign_schema() {
     let err = create_pool(&path).await.unwrap_err().to_string();
     assert!(err.contains("alembic_version"), "{err}");
 }
+
+// An automation's runs fold to its newest run per workspace and task, and
+// paging and the count past a page see the same rows; one task's runs list
+// on their own.
+#[tokio::test]
+async fn automation_runs_fold_to_their_newest_run() {
+    let (_d, pool) = fresh().await;
+    let run = |ws: &str, task: &str| NewSession { workspace: ws.into(), scheduled_task_name: Some(task.into()), ..Default::default() };
+    let mut made = vec![];
+    for s in [
+        run("/w/api", "nightly"),
+        NewSession { workspace: "/w/api".into(), ..Default::default() },
+        run("/w/api", "nightly"),
+        run("/w/api", "triage"),
+        run("/w/web", "nightly"),
+        run("/w/api", "nightly"),
+    ] {
+        made.push(create_session(&pool, s).await.unwrap().id);
+    }
+    let ids = |rows: Vec<appv3_db::ChatSession>| rows.into_iter().map(|s| s.id).collect::<Vec<_>>();
+    for sort in [SessionSort::Created, SessionSort::Activity] {
+        let folded = SessionListFilter { sort, fold_runs: true, ..Default::default() };
+        let (first, cursor, more) = list_sessions_page(&pool, None, 2, &folded).await.unwrap();
+        assert_eq!((ids(first), more), (vec![made[5].clone(), made[4].clone()], true), "{sort:?}");
+        assert_eq!(count_sessions_before(&pool, &cursor.clone().unwrap(), &folded).await.unwrap(), 2, "{sort:?}");
+        let (rest, _, _) = list_sessions_page(&pool, cursor.as_deref(), 10, &folded).await.unwrap();
+        assert_eq!(ids(rest), vec![made[3].clone(), made[1].clone()], "{sort:?}");
+    }
+    let api = ["/w/api".to_string()];
+    let one = SessionListFilter { workspaces: &api, scheduled_task: Some("nightly"), ..Default::default() };
+    assert_eq!(ids(list_sessions_page(&pool, None, 10, &one).await.unwrap().0), vec![made[5].clone(), made[2].clone(), made[0].clone()]);
+    let mut run_ids = task_run_ids(&pool, "/w/api", "nightly").await.unwrap();
+    run_ids.sort();
+    let mut want = vec![made[0].clone(), made[2].clone(), made[5].clone()];
+    want.sort();
+    assert_eq!(run_ids, want);
+}

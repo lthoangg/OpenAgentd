@@ -88,6 +88,31 @@ pub struct SessionListFilter<'a> {
     /// Leave out the sessions an agent started with `team`, as the agents' own
     /// session lists do; the sidebar lists them like any other.
     pub top_level_only: bool,
+    /// An automation's runs (sessions with `scheduled_task_name`) show as
+    /// their newest run alone, per workspace and task: the sidebar folds the
+    /// rest under it.
+    pub fold_runs: bool,
+    /// Only the runs of the automation of this name (with `workspaces`).
+    pub scheduled_task: Option<&'a str>,
+}
+
+/// The clauses of `filter` past [`push_session_filters`], for a list in
+/// `col` order: agents left out, runs folded or one task's runs.
+fn push_list_filters(sql: &mut String, binds: &mut Vec<String>, filter: &SessionListFilter<'_>) {
+    if filter.top_level_only {
+        sql.push_str(" AND parent_session_id IS NULL");
+    }
+    if let Some(name) = filter.scheduled_task {
+        sql.push_str(" AND scheduled_task_name = ?");
+        binds.push(name.to_string());
+    }
+    if filter.fold_runs {
+        let col = filter.sort.column();
+        sql.push_str(&format!(
+            " AND (scheduled_task_name IS NULL OR NOT EXISTS (SELECT 1 FROM chat_sessions n WHERE n.scheduled_task_name = chat_sessions.scheduled_task_name \
+             AND n.workspace = chat_sessions.workspace AND (n.{col}, n.id) > (chat_sessions.{col}, chat_sessions.id)))"
+        ));
+    }
 }
 
 fn push_session_filters(sql: &mut String, binds: &mut Vec<String>, workspaces: &[String], title_query: Option<&str>, pinned: Option<bool>) {
@@ -124,9 +149,7 @@ fn page_sql(before: Option<&str>, filter: &SessionListFilter<'_>) -> Result<(Str
     let mut sql = String::from("SELECT * FROM chat_sessions WHERE 1 = 1");
     let mut binds: Vec<String> = Vec::new();
     push_session_filters(&mut sql, &mut binds, filter.workspaces, filter.title_query, filter.pinned);
-    if filter.top_level_only {
-        sql.push_str(" AND parent_session_id IS NULL");
-    }
+    push_list_filters(&mut sql, &mut binds, filter);
     if let Some(cursor) = before.filter(|c| !c.is_empty()) {
         push_before_cursor(&mut sql, &mut binds, col, cursor)?;
     }
@@ -168,9 +191,7 @@ pub async fn count_sessions_before(pool: &DbPool, cursor: &str, filter: &Session
     let mut sql = String::from("SELECT COUNT(*) FROM chat_sessions WHERE 1 = 1");
     let mut binds: Vec<String> = Vec::new();
     push_session_filters(&mut sql, &mut binds, filter.workspaces, filter.title_query, filter.pinned);
-    if filter.top_level_only {
-        sql.push_str(" AND parent_session_id IS NULL");
-    }
+    push_list_filters(&mut sql, &mut binds, filter);
     push_before_cursor(&mut sql, &mut binds, filter.sort.column(), cursor)?;
     let mut q = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(&*sql));
     for b in &binds {
@@ -204,6 +225,12 @@ pub async fn set_session_pinned(pool: &DbPool, id: &str, pinned: bool) -> Result
         sqlx::query("UPDATE chat_sessions SET pinned_at = NULL WHERE id = ?").bind(&sid).execute(pool).await?;
     }
     get_session(pool, &sid).await
+}
+
+/// Ids of the runs of automation `name` in `workspace`: what its folded row
+/// counts, and whose states it shows.
+pub async fn task_run_ids(pool: &DbPool, workspace: &str, name: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar("SELECT id FROM chat_sessions WHERE workspace = ? AND scheduled_task_name = ?").bind(workspace).bind(name).fetch_all(pool).await?)
 }
 
 /// Direct children of the given sessions, oldest first.

@@ -56,3 +56,45 @@ async fn agents_fold_under_their_lead() {
     assert_eq!(lead_row(&v)["agents"]["needs_you"], json!(true), "{v}");
     appv3_agent::store().mark_done(&id(&first));
 }
+
+/// An automation's runs fold to its newest run with `fold_runs=true`, which
+/// carries an `automation` summary; `scheduled_task=<name>` lists the runs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn automation_runs_fold_to_their_newest_run() {
+    let root = tempfile::tempdir().unwrap();
+    local_app::isolated_home(root.path(), &[]);
+    let pool = local_app::migrated_pool().await;
+    let app = create_app(AppState { pool: pool.clone() }, Policy::from_env());
+    let ws = "/r/runs-fold";
+    let new = |task: Option<&str>, title: &str| appv3_db::NewSession {
+        workspace: ws.into(),
+        scheduled_task_name: task.map(String::from),
+        title: Some(title.into()),
+        ..Default::default()
+    };
+    let run1 = appv3_db::create_session(&pool, new(Some("Nightly"), "Run 1")).await.unwrap();
+    let mine = appv3_db::create_session(&pool, new(None, "Mine")).await.unwrap();
+    let run2 = appv3_db::create_session(&pool, new(Some("Nightly"), "Run 2")).await.unwrap();
+    let id = |s: &appv3_db::ChatSession| appv3_db::codec::api_uuid(&s.id);
+    let ids = |v: &Value| v["data"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+
+    let (_, v) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}&top_level=true&fold_runs=true"), None).await;
+    assert_eq!(ids(&v), vec![id(&run2), id(&mine)]);
+    assert_eq!(v["data"][0]["automation"], json!({"name": "Nightly", "runs": 2, "running": false, "needs_you": false}));
+    assert!(v["data"][1].get("automation").is_none(), "{v}");
+
+    // An older run waiting on the user shows on the folded row.
+    appv3_db::create_pending_question(&pool, &run1.id, "t1", &[json!({"question": "Which?"})]).await.unwrap();
+    let (_, v) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}&top_level=true&fold_runs=true"), None).await;
+    assert_eq!(v["data"][0]["automation"]["needs_you"], json!(true), "{v}");
+
+    // A search and an older client see every run.
+    let (_, v) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}&fold_runs=true&q=run"), None).await;
+    assert_eq!(ids(&v), vec![id(&run2), id(&run1)]);
+    let (_, v) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}"), None).await;
+    assert_eq!(v["data"].as_array().unwrap().len(), 3);
+
+    // One automation's runs, newest first.
+    let (_, v) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}&scheduled_task=Nightly"), None).await;
+    assert_eq!(ids(&v), vec![id(&run2), id(&run1)]);
+}

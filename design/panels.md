@@ -252,10 +252,22 @@ long-press menu already offer them.
 Refresh, the address, the size, Rotate (a fixed size only), Console, Comment
 and Open in browser. On a phone the bar is at the bottom with the address
 as a pill above the tools; Console and Open in browser share "⋯", and
-Comment keeps a button of its own.
+Comment keeps a button of its own, a speech bubble with the word (icon only
+when Rotate shares the row). While the page is read downward a phone's bar
+shrinks to one line naming the page (and its errors); scrolling up or a tap
+brings the tools back. It stays whole while commenting or with the console
+open.
 
-- **Address.** At rest it shows the address without `http://` (`https://`
-  stays); focused, the whole address, selected, over three groups of eight
+- **The tab** says the page's `<title>`; without one, the file it shows or
+  the server's host. A new tab opens the page the chat named last, else the
+  last page opened here, else `localhost:5173`.
+- **Nothing to show.** When nothing answers at the address, or the page
+  could not be opened, the tab says why and lists up to six pages to open
+  instead (the address field's groups, in order).
+
+- **Address.** At rest it leads with what names the page, a file's name or
+  a server's host, the folder or path muted after it and cut from its start;
+  going to an address leaves the field, as in a browser. Focused, the whole address, selected, over three groups of eight
   rows at most: **Mentioned in this session** (HTML files and local addresses
   from the messages, the `preview` calls and the files `patch` wrote,
   newest first), **Recent** (addresses and files, per workspace, on this
@@ -274,12 +286,16 @@ Comment keeps a button of its own.
   phone the list is one row ("3 comments ▴") that opens, with Clear inside,
   and Send to agent returns to the chat, where the comments are.
 - **Console.** Errors, Warnings and All, each with its count; it opens on
-  Errors when there are any (the badge counts those), keeps the newest line
-  in view until the list is scrolled up, and closes from its own ×. A phone's
-  "⋯" carries the same count, and its row reads **Hide console** while open.
+  Errors when there are any, keeps the newest line in view until the list is
+  scrolled up, and closes from its own ×. A "N errors" chip at the end of
+  the address opens it (no badge on a button). **Send to agent** puts the
+  last 20 errors and the page's address into the composer as a paragraph,
+  unsent, and returns a phone to the chat. A phone's "⋯" row reads **Hide
+  console** while open.
 - **Size.** A fixed size draws a caption under the page, "390 × 844 · 62%"
-  (the scale is left out at 100%); in Responsive the size shows for a moment
-  while the panel is resized. A phone's size button takes the pressed fill
+  (the scale is left out at 100%); in Responsive the size button says the
+  page's size for a moment while the panel is resized (not on a phone),
+  never over the page. A phone's size button takes the pressed fill
   while a fixed size is chosen.
 - **A public site** (desktop app on a Mac) is a tab of its own with the
   same bar, plus the agent's access to the site (a picker beside the size:

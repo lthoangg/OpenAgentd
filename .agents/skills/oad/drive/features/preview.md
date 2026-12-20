@@ -26,7 +26,8 @@ app keeps loaded while no tab shows it.
   `preview` with those arguments. `drive:script` runs page actions in one
   call (`tools.preview({ action: "snapshot" })`).
 - The Preview tab's page is the iframe titled `Preview page of <file>`; its close
-  button is `Close Preview <file>`.
+  button is `Close Preview <file>` while the page has no `<title>` (the tab
+  takes the title when it has one).
 - The background agent turn is started through `POST /agent/chat` with the
   first session's id: the user is on another session, so nothing on screen
   can start it. Its result is read from `/agent/<session>/tool-results/<id>`.

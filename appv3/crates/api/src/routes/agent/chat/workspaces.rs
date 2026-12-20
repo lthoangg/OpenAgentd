@@ -165,6 +165,8 @@ pub(super) async fn workspace_tree(State(st): State<AppState>) -> ApiResult<Resp
     }
     let rows = db::list_visible_coding_workspaces(&st.pool).await?;
     let former = db::list_former_checkouts(&st.pool).await?;
+    let activity = db::last_activity_by_workspace(&st.pool).await.map_err(ApiError::internal)?;
+    let added: std::collections::HashMap<String, String> = rows.iter().map(|r| (r.path.clone(), r.created_at.clone())).collect();
     // Workspace groups: each repository's tags plus the groups themselves.
     let memberships = db::list_group_memberships(&st.pool).await.map_err(ApiError::internal)?;
     let group_ids = |path: &str| -> Vec<String> { memberships.iter().filter(|(_, p)| p == path).map(|(g, _)| db::codec::api_uuid(g)).collect() };
@@ -252,6 +254,13 @@ pub(super) async fn workspace_tree(State(st): State<AppState>) -> ApiResult<Resp
         let Some((_, slot)) = repos.iter_mut().find(|(p, _)| p == source) else { continue };
         let name = row.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| basename(&row.path));
         slot.get_mut("former_checkouts").unwrap().as_array_mut().unwrap().push(json!({"path": row.path, "name": name}));
+    }
+    // A repository's last activity: the newest session in any of its
+    // checkouts, else when it was added. The sidebar folds idle ones.
+    for (source, slot) in repos.iter_mut() {
+        let checkouts = ["worktrees", "former_checkouts"].iter().flat_map(|k| slot[*k].as_array().into_iter().flatten()).filter_map(|c| c["path"].as_str());
+        let last = std::iter::once(source.as_str()).chain(checkouts).filter_map(|p| activity.get(p)).max().or_else(|| added.get(source.as_str())).map(|at| db::codec::api_dt(at));
+        slot.insert("last_activity_at".into(), json!(last));
     }
     Ok(json(json!({
         "repositories": repos.into_iter().map(|(_, m)| Value::Object(m)).collect::<Vec<_>>(),

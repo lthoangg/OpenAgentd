@@ -215,7 +215,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // (2023325 bytes, 684201 gzip): the task's run state in the shared task
 // types and summary, which the Sessions screen's Automations row reads at
 // startup. The list and detail stay in the lazy SchedulerPanel chunks.
-export const LIMITS = { eagerBytes: 2_023_330, eagerGzipBytes: 684_210, largestChunkBytes: 1_020_570 }
+// Workspace group sections and the "N older workspaces" fold left startup
+// 0.2 kB smaller raw but 29 bytes larger gzip (2023143 bytes, 684230 gzip):
+// the sidebar's tree on the first screen, so the gzip limit rose by that much.
+export const LIMITS = { eagerBytes: 2_023_330, eagerGzipBytes: 684_240, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

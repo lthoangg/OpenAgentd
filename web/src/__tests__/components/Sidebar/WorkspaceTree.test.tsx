@@ -231,6 +231,44 @@ describe('Sidebar workspace tree', () => {
     expect(screen.getByLabelText('Actions for gone-b')).toBeTruthy()
   })
 
+  it('folds workspaces idle for 14 days into one row, never the open one', async () => {
+    const user = userEvent.setup()
+    seedSessions()
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    globalThis.fetch = mock(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/api/agent/workspace/tree')) {
+        return new Response(JSON.stringify({
+          repositories: [
+            { path: '/repo/project', name: 'project', worktrees: [], last_activity_at: daysAgo(30) },
+            { path: '/repo/fresh', name: 'fresh', worktrees: [], last_activity_at: daysAgo(2) },
+            { path: '/repo/old-a', name: 'old-a', worktrees: [], last_activity_at: daysAgo(15) },
+            { path: '/repo/old-b', name: 'old-b', worktrees: [], last_activity_at: daysAgo(40) },
+            { path: '/repo/unknown', name: 'unknown', worktrees: [] },
+          ],
+        }))
+      }
+      if (url.startsWith('/api/agent/workspace/worktrees')) return new Response(JSON.stringify([]))
+      return new Response(null, { status: 404 })
+    }) as typeof fetch
+
+    await renderSidebarWithProps({ workspace: '/repo/project' })
+
+    const fold = await waitFor(() => screen.getByRole('button', { name: '2 older workspaces' }))
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByLabelText('Open workspace old-a')).toBeNull()
+    // The open workspace, a recent one and one with no date stay in the list.
+    for (const name of ['project', 'fresh', 'unknown']) {
+      const row = screen.getByLabelText(`Open workspace ${name}`)
+      expect(row.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+
+    await user.click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Open workspace old-a')).toBeTruthy()
+    expect(screen.getByLabelText('Open workspace old-b')).toBeTruthy()
+  })
+
   it('marks a folded workspace whose session waits on you, and drops the mark when unfolded', async () => {
     const user = userEvent.setup()
     seedSessions(codingSession('session-q', 'Asks a question', { needs_input: true }, '2026-05-12T00:00:00Z'))

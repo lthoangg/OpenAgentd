@@ -1000,3 +1000,21 @@ async fn automation_runs_fold_to_their_newest_run() {
     want.sort();
     assert_eq!(run_ids, want);
 }
+
+// A folder's last activity is its newest message, or its newest session's
+// creation when that has no message.
+#[tokio::test]
+async fn last_activity_is_the_newest_per_workspace() {
+    let (_d, pool) = fresh().await;
+    let mut made = vec![];
+    for ws in ["/w/api", "/w/api", "/w/web"] {
+        made.push(create_session(&pool, NewSession { workspace: ws.into(), ..Default::default() }).await.unwrap().id);
+    }
+    for (id, at) in [(&made[0], Some("2026-01-02 00:00:00.000000")), (&made[1], Some("2026-01-01 00:00:00.000000")), (&made[2], None)] {
+        sqlx::query("UPDATE chat_sessions SET last_message_at = ?, created_at = '2025-06-01 00:00:00.000000' WHERE id = ?").bind(at).bind(id).execute(&pool).await.unwrap();
+    }
+    let at = last_activity_by_workspace(&pool).await.unwrap();
+    assert_eq!(at.len(), 2);
+    assert!(at["/w/api"].starts_with("2026-01-02 00:00:00"), "{at:?}");
+    assert!(at["/w/web"].starts_with("2025-06-01 00:00:00"), "{at:?}");
+}

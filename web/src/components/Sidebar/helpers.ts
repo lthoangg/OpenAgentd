@@ -184,6 +184,15 @@ export function sessionActivityTime(session: SessionResponse): string | null {
   return session.last_message_at ?? session.updated_at ?? session.created_at
 }
 
+/** Days without activity after which a workspace folds under "N older workspaces". */
+export const OLDER_WORKSPACE_DAYS = 14
+
+/** Whether a workspace last active at ``at`` has been idle long enough to fold; no date reads as recent. */
+export function isOlderWorkspace(at: string | null | undefined, now: number): boolean {
+  const time = at ? Date.parse(at) : Number.NaN
+  return !Number.isNaN(time) && now - time >= OLDER_WORKSPACE_DAYS * 86_400_000
+}
+
 /**
  * Needs you · Running · Recent. ``active`` is every session running or
  * waiting (one page, any age); ``recent`` the paged list, which may repeat

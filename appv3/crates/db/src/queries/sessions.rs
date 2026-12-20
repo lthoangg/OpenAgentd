@@ -233,6 +233,17 @@ pub async fn task_run_ids(pool: &DbPool, workspace: &str, name: &str) -> Result<
     Ok(sqlx::query_scalar("SELECT id FROM chat_sessions WHERE workspace = ? AND scheduled_task_name = ?").bind(workspace).bind(name).fetch_all(pool).await?)
 }
 
+/// Each folder's last session activity (its newest message, or its newest
+/// session's creation), in the stored form, which sorts as time: the sidebar folds workspaces idle
+/// for a while.
+pub async fn last_activity_by_workspace(pool: &DbPool) -> Result<std::collections::HashMap<String, String>> {
+    let rows: Vec<(String, String)> =
+        sqlx::query_as("SELECT workspace, MAX(COALESCE(last_message_at, created_at)) FROM chat_sessions WHERE workspace IS NOT NULL AND workspace != '' GROUP BY workspace")
+            .fetch_all(pool)
+            .await?;
+    Ok(rows.into_iter().collect())
+}
+
 /// Direct children of the given sessions, oldest first.
 pub async fn list_child_sessions(pool: &DbPool, parent_ids: &[String]) -> Result<Vec<ChatSession>> {
     if parent_ids.is_empty() {

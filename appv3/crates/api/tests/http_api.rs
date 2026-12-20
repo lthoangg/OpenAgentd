@@ -501,6 +501,9 @@ async fn http_api_end_to_end() {
     let (st, v) = c.json("GET", "/api/agent/workspace/tree", None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(v["repositories"].as_array().unwrap().iter().any(|r| r["path"] == json!(sid_ws)), "{v}");
+    // Each repository says when its sessions were last active.
+    let repo = v["repositories"].as_array().unwrap().iter().find(|r| r["path"] == json!(sid_ws)).unwrap();
+    assert!(repo["last_activity_at"].as_str().is_some_and(|at| at.ends_with('Z')), "{v}");
 
     // Workspace groups: tags on repositories, a worktree
     // tagging its repository, Chat refused, and the tree carrying them.

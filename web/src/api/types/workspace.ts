@@ -55,6 +55,11 @@ export interface CodingWorkspaceTreeRepository {
    * reads as "may be".
    */
   git?: boolean
+  /**
+   * When a session in any of its checkouts was last active, else when it was
+   * added. Absent on an older server, which reads as "recent".
+   */
+  last_activity_at?: string | null
 }
 
 /**

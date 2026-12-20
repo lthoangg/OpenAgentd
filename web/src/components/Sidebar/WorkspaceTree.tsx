@@ -17,6 +17,8 @@
  * Workspaces whose folder is gone leave the list for one "N missing
  * folders" row at its end (a card on the page), which unfolds to them; it
  * opens by itself while the workspace on screen is one of them.
+ * Workspaces idle for two weeks fold the same way under "N older
+ * workspaces", before it; the workspace on screen is never among them.
  */
 import { Fragment, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ReactNode } from 'react'
@@ -38,7 +40,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CountChip } from './CountChip'
 import { groupColor } from './groupColor'
-import { checkoutCountLabel, orderWorkspacePaths, repositoryCheckouts, sessionActivityTime, sourceWorkspacePaths } from './helpers'
+import { checkoutCountLabel, isOlderWorkspace, orderWorkspacePaths, repositoryCheckouts, sessionActivityTime, sourceWorkspacePaths } from './helpers'
 import { isRemoving, type Removals } from './worktree-removal-state'
 import { MissingBadge } from './MissingBadge'
 import { SessionStatusMark } from './SessionStatusMark'
@@ -162,7 +164,15 @@ export function WorkspaceTree({
   // none anywhere, it says what to do instead of a bare heading.
   const noChatsOnPhone = isMobile && noChats && sourceWorkspaces.length > 0
   const isMissing = (path: string) => Boolean(workspaceByPath.get(path)?.missing)
+  const now = Date.now()
+  const isOlder = (path: string) =>
+    !isChatPath(path) && path !== activeWorkspace && path !== activeWorktreeSource
+    && isOlderWorkspace(workspaceByPath.get(path)?.last_activity_at, now)
   const presentWorkspaces = sourceWorkspaces.filter((path) => !isMissing(path))
+  const olderWorkspaces = presentWorkspaces.filter(isOlder)
+  const listedWorkspaces = presentWorkspaces.filter((path) => !isOlder(path))
+  const [olderOpen, setOlderOpen] = useState(false)
+  const olderLabel = `${olderWorkspaces.length} older workspace${olderWorkspaces.length === 1 ? '' : 's'}`
   const missingWorkspaces = sourceWorkspaces.filter(isMissing)
   const activeIsMissing = missingWorkspaces.some((path) => path === activeWorkspace || path === activeWorktreeSource)
   // Folded until opened; null follows the workspace on screen.
@@ -170,7 +180,7 @@ export function WorkspaceTree({
   const missingOpen = missingChoice ?? activeIsMissing
   const missingLabel = `${missingWorkspaces.length} missing folder${missingWorkspaces.length === 1 ? '' : 's'}`
 
-  const renderWorkspace = (path: string, inMissing = false, sectionGroup: string | null = null) => {
+  const renderWorkspace = (path: string, inFold = false, sectionGroup: string | null = null) => {
         // Chat is pinned and not a repository: no worktrees, no rename, no
         // removal — only the expand toggle and "New session" apply.
         const sourceIsChat = isChatPath(path)
@@ -220,7 +230,7 @@ export function WorkspaceTree({
 
         if (page) {
           return (
-            <div key={path} className="relative mt-1" data-sidebar-workspace-group="" data-hide-when-empty={inMissing ? undefined : ''}>
+            <div key={path} className="relative mt-1" data-sidebar-workspace-group="" data-hide-when-empty={inFold ? undefined : ''}>
               {/* The group's heading: the name is the way to its actions
                   (New session here, worktrees, Hide), a tap or a hold, as rows
                   on a phone have no ⋯. Lined up with the other headings. */}
@@ -275,7 +285,7 @@ export function WorkspaceTree({
         }
 
         return (
-          <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile && !inMissing ? '' : undefined}>
+          <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile && !inFold ? '' : undefined}>
             <div className={cn('group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control', listRowSurface())}>
               {/* The chevron folds; the name opens. Keyboard users fold with
                   ←/→ on the name, so the chevron is not a Tab stop. Its
@@ -480,7 +490,7 @@ export function WorkspaceTree({
         />
       )}
 
-      {!noChatsOnPhone && workspaceSections(presentWorkspaces, workspaceGroups, workspaceByPath, isChatPath).map((section) =>
+      {!noChatsOnPhone && workspaceSections(listedWorkspaces, workspaceGroups, workspaceByPath, isChatPath).map((section) =>
         section.group === undefined ? (
           <Fragment key={section.key}>{section.paths.map((path) => renderWorkspace(path))}</Fragment>
         ) : (
@@ -498,25 +508,24 @@ export function WorkspaceTree({
         ),
       )}
 
+      {!noChatsOnPhone && olderWorkspaces.length > 0 && (
+        <FoldedWorkspaces id="sidebar-older-workspaces" label={olderLabel} open={olderOpen} onToggle={() => setOlderOpen(!olderOpen)} page={page} divider>
+          {olderWorkspaces.map((path) => renderWorkspace(path, true))}
+        </FoldedWorkspaces>
+      )}
+
       {!noChatsOnPhone && missingWorkspaces.length > 0 && (
-        <div data-sidebar-missing-folders="" className={page ? 'mt-3' : 'mt-1'}>
-          {!page && <div aria-hidden="true" className="mx-3 mb-1 border-t border-(--color-border-subtle)" />}
-          <div className={page ? 'mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-1.5'}>
-            <button
-              type="button"
-              onClick={() => setMissingOpen(!missingOpen)}
-              aria-expanded={missingOpen}
-              aria-controls="sidebar-missing-folders"
-              className={cn('flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control pl-1.5 pr-1.5 text-left text-xs text-(--color-text-muted)', listRowSurface())}
-            >
-              <FoldChevron open={missingOpen} />
-              <span className="min-w-0 flex-1 truncate">{missingLabel}</span>
-            </button>
-          </div>
-          <Collapsible open={missingOpen}>
-            <div id="sidebar-missing-folders">{missingWorkspaces.map((path) => renderWorkspace(path, true))}</div>
-          </Collapsible>
-        </div>
+        <FoldedWorkspaces
+          id="sidebar-missing-folders"
+          label={missingLabel}
+          open={missingOpen}
+          onToggle={() => setMissingOpen(!missingOpen)}
+          page={page}
+          divider={olderWorkspaces.length === 0}
+          data-sidebar-missing-folders=""
+        >
+          {missingWorkspaces.map((path) => renderWorkspace(path, true))}
+        </FoldedWorkspaces>
       )}
 
       {noChatsOnPhone && (page ? (
@@ -680,5 +689,41 @@ function WorkspaceGroupSection({ name, dot, count, open, onToggle, page, childre
       </button>
       <Collapsible open={open}>{children}</Collapsible>
     </section>
+  )
+}
+
+/**
+ * One muted row at the list's end ("N older workspaces", "N missing
+ * folders", a card on the page) that unfolds to the workspaces it holds.
+ * ``divider`` draws the rule above it in the sidebar, once for the folds.
+ */
+function FoldedWorkspaces({ id, label, open, onToggle, page, divider, children, ...data }: {
+  id: string
+  label: string
+  open: boolean
+  onToggle: () => void
+  page: boolean
+  divider: boolean
+  children: ReactNode
+} & { [key: `data-${string}`]: string }) {
+  return (
+    <div className={page ? 'mt-3' : 'mt-1'} {...data}>
+      {!page && divider && <div aria-hidden="true" className="mx-3 mb-1 border-t border-(--color-border-subtle)" />}
+      <div className={page ? 'mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-1.5'}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={id}
+          className={cn('flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control pl-1.5 pr-1.5 text-left text-xs text-(--color-text-muted)', listRowSurface())}
+        >
+          <FoldChevron open={open} />
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+        </button>
+      </div>
+      <Collapsible open={open}>
+        <div id={id}>{children}</div>
+      </Collapsible>
+    </div>
   )
 }

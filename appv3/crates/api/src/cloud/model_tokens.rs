@@ -44,8 +44,10 @@ fn refusal(e: &ApiError) -> TokenRefusal {
     match e.problem() {
         Some(AccountProblem::Revoked | AccountProblem::Deleted) => TokenRefusal::SignedOut,
         Some(_) => TokenRefusal::Unavailable,
-        None if e.status == 0 && e.is("network") => TokenRefusal::Unreachable(e.to_string()),
         None if e.status == 401 => TokenRefusal::SignedOut,
+        // Offline, rate limited or a 5xx: Cloud asks for a retry, so it is
+        // not an answer about access.
+        None if e.is_transient() => TokenRefusal::Unreachable(e.to_string()),
         None => TokenRefusal::Unavailable,
     }
 }
@@ -74,8 +76,11 @@ mod tests {
         assert_eq!(refusal(&answer(401, "unauthorized")), TokenRefusal::SignedOut);
         assert_eq!(refusal(&answer(403, "account_closing")), TokenRefusal::Unavailable);
         assert_eq!(refusal(&answer(403, "account_unavailable")), TokenRefusal::Unavailable);
-        assert_eq!(refusal(&answer(429, "rate_limited")), TokenRefusal::Unavailable);
-        assert_eq!(refusal(&answer(503, "unknown")), TokenRefusal::Unavailable);
+        // Cloud asks for a retry with backoff (rate limited, or a D1 read failed):
+        // the turn retries and Settings says it cannot check, not "no access".
+        assert!(matches!(refusal(&answer(429, "rate_limited")), TokenRefusal::Unreachable(_)));
+        assert!(matches!(refusal(&answer(503, "temporarily_unavailable")), TokenRefusal::Unreachable(_)));
+        assert_eq!(refusal(&answer(400, "bad_request")), TokenRefusal::Unavailable);
         let offline = ApiError { status: 0, code: "network".into(), body: None, retry_after: None };
         assert!(matches!(refusal(&offline), TokenRefusal::Unreachable(_)));
     }

@@ -2,16 +2,16 @@
 
 The canvas (redesign Phase 4) has one Preview tab, local only: a page the
 agent or the user opens replaces the one it shows. An .html file opens as a
-file tab, rendered with its scripts running (through the workspace's local
-preview listener), with Source beside it. A plan chat gets a Plan tab once a
+file tab with its source and **Open in Preview**; pages render only in the
+Preview tab (a link to an .html page in the chat opens it there directly). A plan chat gets a Plan tab once a
 plan exists and a Result tab once it has a goal.
 
 ## Sub-features
 
 - A second `preview` open shows its page in the same Preview tab; the first
   page's tab and frame are gone.
-- Find file → an .html file: Rendered is checked, the page's button works;
-  Source shows the text.
+- Find file → an .html file: the tab shows its text, no Rendered view;
+  Open in Preview shows the page there, and its button works.
 - No Plan or Result tab before a plan; approving a plan with keep going
   brings both; Result shows the Done when lines and the outcome.
 
@@ -25,7 +25,7 @@ plan exists and a Result tab once it has a goal.
 
 - `STAGE_SHOTS=<folder>` also saves each checked screen in dark and light
   as `<folder>/<step>/<name>-<width>-<theme>.png`.
-- The rendered page is the iframe titled `Rendered <path>`.
+- The rendered page is the Preview tab's iframe, `Preview page of <path>`.
 
 ## Gotchas
 

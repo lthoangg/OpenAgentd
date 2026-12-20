@@ -470,7 +470,7 @@ export function WorkspacePanel({
             workspace={workspace}
             file={resolveFileTabInfo(tab.file, filesByPath.get(tab.file.path), changedPaths.get(tab.file.path))}
             onAddComment={onAddComment ? handleAddComment : undefined}
-            renderHtml={canPreview && !chatWorkspace}
+            onOpenPreview={canPreview && !chatWorkspace ? openFilePreview : undefined}
             onOpenFile={openChangedFile}
             isListed={isListedFile}
             listingTruncated={files.data?.truncated === true}

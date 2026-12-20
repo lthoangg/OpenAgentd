@@ -226,7 +226,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // startup (2023590 bytes, 684419 gzip): the chat's handler that puts the
 // errors into the composer and returns a phone to the chat, and its props
 // through the canvas. The console itself stays in the lazy Preview chunk.
-export const LIMITS = { eagerBytes: 2_023_600, eagerGzipBytes: 684_430, largestChunkBytes: 1_020_570 }
+// Dropping the .html file tab's rendered view (pages render in the Preview
+// tab) moved the theme preference modules out of the index chunk into two
+// small startup chunks of their own, which costs 1.1 kB raw / 1.0 kB gzip of
+// chunk wrapping (2024678 bytes, 685436 gzip); the code itself is 0.15 kB
+// more (Open in Preview, and chat links to a page opening it there).
+export const LIMITS = { eagerBytes: 2_024_690, eagerGzipBytes: 685_450, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

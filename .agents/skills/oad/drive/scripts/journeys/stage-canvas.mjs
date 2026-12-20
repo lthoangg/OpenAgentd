@@ -1,6 +1,6 @@
 // Stage canvas (redesign Phase 4): one Preview tab where a new page replaces
-// the one shown; an .html file opens as a file tab, rendered with its
-// scripts on, with Source beside it; a plan chat gets Plan and Result tabs.
+// the one shown; an .html file opens as a file tab with its source, and
+// Open in Preview shows it rendered there; a plan chat gets Plan and Result tabs.
 // Each step's screen is also saved in both themes for the redesign review.
 // Feature notes: ../../features/stage-canvas.md
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -48,7 +48,7 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
     })
   }
 
-  await step("the user opens the .html file: a file tab shows it rendered, scripts on", async () => {
+  await step("the user opens the .html file: a file tab shows its source, not the page", async () => {
     if (!(await canvas.isVisible())) await page.getByRole("button", { name: "Canvas", exact: true }).click()
     const plus = canvas.getByRole("button", { name: "Open in canvas", exact: true })
     const launcherFind = canvas.getByRole("button", { name: /^Find file…/ })
@@ -61,18 +61,19 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
     }
     await page.getByRole("textbox", { name: "Find file" }).fill(b)
     await page.getByRole("dialog", { name: "Command palette" }).getByRole("button", { name: b, exact: true }).click()
-    await expect(page.getByRole("radio", { name: "Rendered" })).toBeChecked()
-    const rendered = page.frameLocator(`iframe[title="Rendered ${b}"]`)
-    await rendered.getByRole("button", { name: `Press ${run}` }).click()
-    await expect(rendered.getByRole("heading", { name: `Clicked ${run}` })).toBeVisible()
-    await shot("4.3", "html-rendered")
+    await expect(canvas.getByText(`Page B ${run}`).first()).toBeVisible()
+    await expect(page.getByRole("radio", { name: "Rendered" })).toHaveCount(0)
+    // The Preview tab stays mounted behind it with its own page; no frame shows this file.
+    await expect(page.locator(`iframe[title="Preview page of ${b}"]:visible`)).toHaveCount(0)
+    await shot("4.3", "html-source")
   })
 
-  await step("Source shows the file's text", async () => {
-    await page.getByRole("radio", { name: "Source" }).click()
-    await expect(page.locator(`iframe[title="Rendered ${b}"]`)).toHaveCount(0)
-    await expect(page.getByText(`Page B ${run}`).first()).toBeVisible()
-    await shot("4.3", "html-source")
+  await step("Open in Preview shows the page rendered, its scripts on", async () => {
+    await canvas.getByRole("button", { name: "Open in Preview" }).click()
+    const rendered = page.frameLocator(`iframe[title="Preview page of ${b}"]`)
+    await rendered.getByRole("button", { name: `Press ${run}` }).click()
+    await expect(rendered.getByRole("heading", { name: `Clicked ${run}` })).toBeVisible()
+    await shot("4.3", "html-preview")
   })
 
   if (phone) return

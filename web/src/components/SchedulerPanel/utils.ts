@@ -137,19 +137,23 @@ export function nextRunLabel(task: Pick<ScheduledTaskResponse, 'next_fire_at'>, 
  * expression with no words reads "Custom schedule": a row never shows one.
  */
 export function automationSummary(
-  task: Pick<ScheduledTaskResponse, 'schedule_type' | 'at_datetime' | 'every_seconds' | 'cron_expression' | 'timezone' | 'workspace' | 'status' | 'enabled' | 'last_run_at' | 'last_error' | 'next_fire_at'>,
+  task: Pick<ScheduledTaskResponse, 'schedule_type' | 'at_datetime' | 'every_seconds' | 'cron_expression' | 'timezone' | 'workspace' | 'status' | 'enabled' | 'last_run_at' | 'last_error' | 'next_fire_at' | 'runs'>,
   now = Date.now(),
+  /** Leave out the workspace: the heading over the row names it. */
+  { workspace = true }: { workspace?: boolean } = {},
 ): string {
   const label = formatScheduleLabel(task)
   const schedule = isCronLabel(label) ? 'Custom schedule' : sentenceCase(label)
   const parts = [schedule]
-  if (task.workspace) parts.push(workspaceLabel(task.workspace))
+  if (workspace && task.workspace) parts.push(workspaceLabel(task.workspace))
   parts.push(automationResult(task, now))
   return parts.join(' · ')
 }
 
-function automationResult(task: Pick<ScheduledTaskResponse, 'status' | 'enabled' | 'last_run_at' | 'last_error' | 'next_fire_at'>, now: number): string {
-  if (task.status === 'running') return 'running now'
+function automationResult(task: Pick<ScheduledTaskResponse, 'status' | 'enabled' | 'last_run_at' | 'last_error' | 'next_fire_at' | 'runs'>, now: number): string {
+  // What needs the user, then what is happening, before how it last went.
+  if (task.runs?.needs_you) return 'a run waits on you'
+  if (task.status === 'running' || task.runs?.running) return 'running now'
   if (task.status === 'paused' || (task.status === 'pending' && !task.enabled)) return 'paused'
   const last = task.last_run_at ? new Date(task.last_run_at).getTime() : Number.NaN
   if (Number.isFinite(last)) {

@@ -33,6 +33,7 @@ mod plugin_host;
 mod plugin_marketplace;
 mod plugin_ui;
 mod provider_credentials;
+mod scheduler_runs;
 mod session_activity_list;
 mod session_agents_list;
 mod terminal_ws;

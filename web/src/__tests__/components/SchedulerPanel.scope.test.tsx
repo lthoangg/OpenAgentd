@@ -23,10 +23,9 @@ describe('SchedulerPanel — workspace scope', () => {
       expect(screen.getAllByText('App reminder').length).toBeGreaterThan(0)
       expect(screen.getAllByText('Api reminder').length).toBeGreaterThan(0)
     })
-    // Each list row names its workspace
-    const rows = screen.getAllByRole('button', { name: /reminder/ }).filter((row) => row.getAttribute('aria-current') !== null || row.textContent?.includes('Every 1 h'))
-    const workspaces = (name: string) => rows.find((row) => row.textContent?.includes(name))?.textContent ?? ''
-    expect(workspaces('App reminder')).toContain('app')
-    expect(workspaces('Api reminder')).toContain('api')
+    // Grouped under each workspace's name, by name; a row need not repeat it.
+    const groups = Array.from(document.querySelectorAll('[data-automation-group]')) as HTMLElement[]
+    expect(groups.map((g) => g.querySelector('h3')?.textContent)).toEqual(['api 1', 'app 1'])
+    expect(groups[1].textContent).toContain('App reminder')
   })
 })

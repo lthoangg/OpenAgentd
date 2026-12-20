@@ -4,8 +4,9 @@ use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::scheduler::{local_timezone, scheduler, SchedulerError, TaskCreate, TaskUpdate};
+use appv3_agent::session_activity::{Snapshot, TurnRunning};
 use appv3_db::api::scheduled_task_response;
-use axum::extract::Path as AxPath;
+use axum::extract::{Path as AxPath, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
@@ -105,9 +106,22 @@ fn create_body(b: &Value) -> ApiResult<TaskCreate> {
     Ok(body)
 }
 
-async fn list() -> ApiResult<Response> {
+/// Every task, each with `runs`: whether one of its run sessions works or
+/// waits on the user now, so the list can say so without a request per task.
+async fn list(State(st): State<AppState>) -> ApiResult<Response> {
     let tasks = scheduler().list_tasks().await?;
-    Ok(json(json!({"tasks": tasks.iter().map(scheduled_task_response).collect::<Vec<_>>()})))
+    let snapshot = Snapshot::read(&st.pool).await?;
+    let mut rows = Vec::with_capacity(tasks.len());
+    for t in &tasks {
+        let runs = appv3_db::task_run_ids(&st.pool, &t.workspace, &t.name).await?;
+        let mut row = scheduled_task_response(t);
+        row["runs"] = json!({
+            "running": runs.iter().any(|id| snapshot.turn(id) != TurnRunning::None),
+            "needs_you": runs.iter().any(|id| snapshot.needs_input(id) || snapshot.plan_in_review(id)),
+        });
+        rows.push(row);
+    }
+    Ok(json(json!({"tasks": rows})))
 }
 
 async fn get_task(AxPath(slug): AxPath<String>) -> ApiResult<Response> {

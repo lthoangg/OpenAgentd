@@ -71,3 +71,22 @@ describe('TaskListPane', () => {
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })
 })
+
+describe('TaskListPane — groups and live state', () => {
+  it("groups by workspace with the chat's first, and marks a run that waits or works", () => {
+    renderPane({
+      contextWorkspace: '/repo/web',
+      tasks: [
+        { ...TASK, id: 'a', name: 'PR triage', workspace: '/repo/api', runs: { needs_you: true } },
+        { ...TASK, id: 'b', name: 'Nightly tests', workspace: '/repo/api', runs: { running: true } },
+        { ...TASK, id: 'c', name: 'Deploy watch', workspace: '/repo/web' },
+      ],
+    })
+    const groups = Array.from(document.querySelectorAll('[data-automation-group]')) as HTMLElement[]
+    expect(groups.map((g) => g.querySelector('h3')?.textContent)).toEqual(['web 1', 'api 2'])
+    expect(screen.getByText('Needs you').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('warning')
+    expect(screen.getByText('Running').closest('[data-slot="chip"]')).not.toBeNull()
+    // The heading names the workspace; the row's line does not repeat it.
+    expect(screen.getByText(/a run waits on you/).textContent).not.toContain('api')
+  })
+})

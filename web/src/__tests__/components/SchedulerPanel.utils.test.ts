@@ -173,6 +173,11 @@ describe('automationSummary', () => {
     expect(automationSummary(task, NOW)).toBe('Every day at 02:00 · storefront · not run yet')
   })
 
+  it('says first that a run waits on the user or works, and leaves the workspace to a heading', () => {
+    expect(automationSummary({ ...task, last_run_at: ago(60_000), runs: { needs_you: true, running: true } }, NOW)).toBe('Every day at 02:00 · storefront · a run waits on you')
+    expect(automationSummary({ ...task, runs: { running: true } }, NOW, { workspace: false })).toBe('Every day at 02:00 · running now')
+  })
+
   it('never shows a cron line, and leaves out a missing project', () => {
     expect(automationSummary({ ...task, cron_expression: '0 9 1 6 *', workspace: '' }, NOW)).toBe('Custom schedule · not run yet')
   })

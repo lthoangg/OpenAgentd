@@ -14,6 +14,7 @@ import { ROW_ACTION, listRowSurface } from '@/components/ui/list-row'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { automationSummary, TASK_LONG_PRESS_MOVE_TOLERANCE, TASK_LONG_PRESS_MS } from './utils'
 import { Switch } from '@/components/ui/switch'
+import { Chip } from '@/components/ui/chip'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { useTaskActions } from './useTaskActions'
 import { TaskActionsMenu, taskActionsMenuPoint } from './TaskActionsMenu'
@@ -23,11 +24,14 @@ export function TaskListItem({
   isSelected,
   onSelect,
   onDeleted,
+  showWorkspace = true,
 }: {
   task: ScheduledTaskResponse
   isSelected: boolean
   onSelect: () => void
   onDeleted: () => void
+  /** Name the workspace in the row's line; off under a heading that names it. */
+  showWorkspace?: boolean
 }) {
   const pauseMutation = usePauseScheduledTaskMutation()
   const resumeMutation = useResumeScheduledTaskMutation()
@@ -103,11 +107,20 @@ export function TaskListItem({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          {/* The name alone: the slug is the detail's (Full detail), never the row's. */}
-          <p className={cn('truncate', TEXT.label)}>{task.name}</p>
+          {/* The name, then what needs the user or is happening now: a run
+              waiting on them, or one at work. The slug is the detail's
+              (Full detail), never the row's. */}
+          <p className="flex min-w-0 items-center gap-1.5">
+            <span className={cn('truncate', TEXT.label)}>{task.name}</span>
+            {task.runs?.needs_you
+              ? <Chip tone="warning" dot className="shrink-0">Needs you</Chip>
+              : task.runs?.running || task.status === 'running'
+                ? <Chip spinner className="shrink-0">Running</Chip>
+                : null}
+          </p>
 
           {/* One line, in words (gallery page 8): when, where, how the last run went. */}
-          <p data-schedule-label="" className={cn('mt-1 truncate', TEXT.hint)}>{automationSummary(task)}</p>
+          <p data-schedule-label="" className={cn('mt-1 truncate', TEXT.hint)}>{automationSummary(task, Date.now(), { workspace: showWorkspace })}</p>
 
           {task.last_error && (
             <p className="mt-1 truncate text-meta text-(--color-error)" title={task.last_error}>

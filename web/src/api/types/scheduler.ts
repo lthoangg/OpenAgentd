@@ -21,6 +21,11 @@ export interface ScheduledTaskResponse {
   next_fire_at: string | null
   created_at: string
   updated_at: string
+  /**
+   * Whether one of its run sessions works or waits on the user now (the
+   * list only; absent on an older server).
+   */
+  runs?: { running?: boolean; needs_you?: boolean }
 }
 
 export interface ScheduledTaskCreate {

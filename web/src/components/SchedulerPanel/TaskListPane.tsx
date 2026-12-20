@@ -11,6 +11,7 @@ import { LoadError } from '@/components/ui/load-error'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ScheduledTaskResponse } from '@/api/types'
+import { workspaceLabel } from '@/utils/workspace'
 import { TaskListItem } from './TaskListItem'
 import { useSchedulerChrome } from './chrome'
 import { TEXT } from '@/components/ui/panel-tokens'
@@ -38,6 +39,23 @@ export interface TaskListPaneProps {
   onCreate?: () => void
   /** Debounce key; distinct per host so two mounted lists never share one. */
   searchKey?: string
+  /** The chat's workspace: its automations are listed first. */
+  contextWorkspace?: string | null
+}
+
+/**
+ * Tasks by workspace, each group under its name: the chat's workspace
+ * first, then by name. Tasks keep their order within a group.
+ */
+export function groupTasksByWorkspace(tasks: readonly ScheduledTaskResponse[], contextWorkspace: string | null = null) {
+  const groups = new Map<string, ScheduledTaskResponse[]>()
+  for (const task of tasks) {
+    const key = task.workspace ?? ''
+    groups.set(key, [...(groups.get(key) ?? []), task])
+  }
+  return [...groups.entries()]
+    .map(([workspace, items]) => ({ workspace, label: workspace ? workspaceLabel(workspace) : 'No workspace', tasks: items }))
+    .sort((a, b) => Number(b.workspace === contextWorkspace) - Number(a.workspace === contextWorkspace) || a.label.localeCompare(b.label))
 }
 
 export function TaskListPane({
@@ -51,6 +69,7 @@ export function TaskListPane({
   onDeleted,
   onCreate,
   searchKey = 'scheduler-task-search',
+  contextWorkspace = null,
 }: TaskListPaneProps) {
   const chrome = useSchedulerChrome()
   const [searchQuery, setSearchQuery] = useState('')
@@ -110,17 +129,27 @@ export function TaskListPane({
             action={!searching && onCreate ? <Button size="sm" onClick={onCreate}>New</Button> : undefined}
           />
         ) : (
-          <div className="divide-y divide-(--color-border-subtle) border-b border-(--color-border-subtle)">
-            {filteredTasks.map((task) => (
-              <TaskListItem
-                key={task.id}
-                task={task}
-                isSelected={selectedTaskId === task.id}
-                onSelect={() => onSelect(task.id)}
-                onDeleted={() => onDeleted(task.id)}
-              />
-            ))}
-          </div>
+          // One group per workspace, its name above its rows, so a row's
+          // line need not repeat it.
+          groupTasksByWorkspace(filteredTasks, contextWorkspace).map((group, index) => (
+            <section key={group.workspace} aria-labelledby={`${searchKey}-group-${index}`} data-automation-group={group.workspace}>
+              <h3 id={`${searchKey}-group-${index}`} className={cn('px-4 pt-4 pb-1.5 select-none', TEXT.hint, 'font-semibold')}>
+                {group.label} <span className="font-normal tabular-nums">{group.tasks.length}</span>
+              </h3>
+              <div className="divide-y divide-(--color-border-subtle) border-y border-(--color-border-subtle)">
+                {group.tasks.map((task) => (
+                  <TaskListItem
+                    key={task.id}
+                    task={task}
+                    isSelected={selectedTaskId === task.id}
+                    onSelect={() => onSelect(task.id)}
+                    onDeleted={() => onDeleted(task.id)}
+                    showWorkspace={false}
+                  />
+                ))}
+              </div>
+            </section>
+          ))
         )}
         {!isLoading && !isError && filteredTasks.length > 0 && !searchQuery && (
           <p className={cn('px-4 py-4', TEXT.hint)}>{ASK_IN_CHAT_HINT}</p>

@@ -211,7 +211,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // the runs fold and its query, the "Task · Run N" title and the event
 // handling that re-reads a folded list. They are the sidebar and its feed
 // on the first screen, as the agent fold above, so the limits rose by that much.
-export const LIMITS = { eagerBytes: 2_023_093, eagerGzipBytes: 683_815, largestChunkBytes: 1_020_570 }
+// The Automations rework added 0.2 kB raw / 0.4 kB gzip to startup
+// (2023325 bytes, 684201 gzip): the task's run state in the shared task
+// types and summary, which the Sessions screen's Automations row reads at
+// startup. The list and detail stay in the lazy SchedulerPanel chunks.
+export const LIMITS = { eagerBytes: 2_023_330, eagerGzipBytes: 684_210, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

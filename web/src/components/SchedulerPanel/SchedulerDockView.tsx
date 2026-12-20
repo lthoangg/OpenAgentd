@@ -8,6 +8,7 @@
  * workspace.
  */
 import { useEffect } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { CanvasToolbar } from '@/components/ui/toolbar'
 import { useScheduledTasksQuery } from '@/queries'
@@ -28,6 +29,9 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
   const { refetch } = tasksQuery
   const { guard, provide } = useSchedulerDraftGuard()
   const computer = useComputerName().name
+  const navigate = useNavigate()
+  // A run opens in the chat beside the canvas.
+  const openSession = (sessionId: string) => void navigate({ to: '/$sessionId', params: { sessionId } })
 
   // Same freshness rule as the overlay: opening the view re-reads the list.
   useEffect(() => {
@@ -48,7 +52,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
         {/* Each pane crossfades in at `fast` when it replaces another (design/motion.md); the detail fades itself. */}
         {view.kind === 'detail' && selectedTask ? (
           <div key={`detail-${selectedTask.id}`} data-pane="detail" className="flex min-h-0 flex-1 flex-col">
-            <TaskDetailView task={selectedTask} onClose={guardedBackToList} closeMode="back" />
+            <TaskDetailView task={selectedTask} onClose={guardedBackToList} closeMode="back" onOpenSession={openSession} />
           </div>
         ) : view.kind === 'create' ? (
           <div key="create" data-pane="create" className="oa-fade-in-fast flex min-h-0 flex-1 flex-col">
@@ -95,6 +99,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
                   if (selectedTaskId === id) backToList()
                 }}
                 searchKey="scheduler-dock-task-search"
+                contextWorkspace={contextWorkspace}
               />
             </div>
           </div>

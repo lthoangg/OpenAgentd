@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import {
   useScheduledTasksQuery,
 } from '@/queries'
@@ -32,6 +33,12 @@ export function SchedulerPanel({
   // `guard`; a successful submit (`onSuccess`) does not.
   const { guard, provide } = useSchedulerDraftGuard()
   const close = () => guard(onClose)
+  const navigate = useNavigate()
+  // A run opens in the chat: the overlay closes over it.
+  const openSession = (sessionId: string) => guard(() => {
+    onClose()
+    void navigate({ to: '/$sessionId', params: { sessionId } })
+  })
 
   // The list, a task, or the New form (scheduler-view-state). A phone shows
   // one of them; a desktop shows the list beside a task or the form.
@@ -143,6 +150,7 @@ export function SchedulerPanel({
               onSelect={handleSelectTask}
               onDeleted={handleTaskDeleted}
               retrying={tasksQuery.isFetching}
+              contextWorkspace={contextWorkspace}
               // A phone's header has New. The desktop overlay hides its New
               // beside an empty list and shows the form: go to its first field.
               onCreate={isMobile ? undefined : () => detailRef.current?.querySelector<HTMLElement>('#task-prompt')?.focus()}
@@ -161,6 +169,7 @@ export function SchedulerPanel({
                 task={selectedTask}
                 onClose={() => guard(handleCloseDetail)}
                 hostTitled={isMobile}
+                onOpenSession={openSession}
               />
             ) : (
               <CreateTaskForm

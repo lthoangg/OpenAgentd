@@ -224,7 +224,6 @@ export function Sidebar({
   const {
     workspaceTree,
     workspaceByPath,
-    workspaceGroups,
     chatWorkspace,
     isChatPath,
     worktreeSourceByDirectory,
@@ -623,7 +622,6 @@ export function Sidebar({
       {searchOpen && !isPage && (
         <SidebarSectionHeader
           groupBy={groupBy}
-          workspaceGroups={workspaceGroups}
           searchOpen={searchOpen}
           searchButtonRef={searchButtonRef}
           onToggleSearch={closeSessionSearch}
@@ -671,7 +669,6 @@ export function Sidebar({
 
       <SidebarSectionHeader
         groupBy={groupBy}
-        workspaceGroups={workspaceGroups}
         searchOpen={searchOpen}
         searchButtonRef={searchButtonRef}
         onToggleSearch={openSessionSearch}

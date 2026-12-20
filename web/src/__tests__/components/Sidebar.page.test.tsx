@@ -157,7 +157,7 @@ beforeEach(() => {
   deleteSessionMutate.mockClear()
   setSessionPinnedMutate.mockClear()
   useUnreadStore.setState({ ids: [], failed: [] })
-  useSidebarViewStore.setState({ groupBy: 'project', showDetails: true, pinnedCollapsed: false, collapsedGroups: [], groupFilter: null })
+  useSidebarViewStore.setState({ groupBy: 'project', showDetails: true, pinnedCollapsed: false, collapsedGroups: [] })
   useUIStore.setState({ uiOverlay: { kind: 'none' }, overlayRequest: { kind: 'none' } })
   useToastStore.setState({ toasts: [] })
   globalThis.fetch = mock(async (input: unknown) => {

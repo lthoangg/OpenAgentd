@@ -298,7 +298,7 @@ export function resetSidebarHarness() {
   fx.groupIdsByRepo = {}
   fx.plainFolders = new Set()
   fx.setGroupsRequests = []
-  useSidebarViewStore.setState({ groupFilter: null })
+  useSidebarViewStore.setState({ collapsedGroups: [] })
   fx.workspaceHasNextPage = false
   fx.workspaceIsFetchingNextPage = false
   fx.workspaceQueryArgs = []

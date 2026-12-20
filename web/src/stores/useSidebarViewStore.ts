@@ -5,8 +5,8 @@
  * (``project``) or one flat list across workspaces grouped by status. A
  * value stored by a build that had more views (``date``, ``none``) reads as
  * the workspace tree. Sessions are always in recent-activity order.
- * ``groupFilter`` narrows the Project view to one workspace group's
- * repositories (Chat always stays).
+ * A ``groupFilter`` an older build stored is dropped: workspace groups are
+ * sections of the Workspace view, folded with ``collapsedGroups``.
  */
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -25,10 +25,8 @@ interface SidebarViewPrefs {
   showDetails: boolean
   /** The Pinned section is folded. */
   pinnedCollapsed: boolean
-  /** Folded groups of the flat views, by group id. */
+  /** Folded groups: the flat views' by group id, the Workspace view's workspace groups by ``workspaceGroupFoldKey``. */
   collapsedGroups: readonly string[]
-  /** Workspace group id the Project view shows, or null for every workspace. */
-  groupFilter: string | null
   /** Lead sessions whose agents are unfolded under them, newest first. */
   unfoldedLeads: readonly string[]
 }
@@ -38,17 +36,15 @@ interface SidebarViewState extends SidebarViewPrefs {
   setShowDetails: (showDetails: boolean) => void
   setPinnedCollapsed: (collapsed: boolean) => void
   toggleGroupCollapsed: (group: string) => void
-  setGroupFilter: (groupId: string | null) => void
   /** Fold or unfold a lead session's agents. */
   toggleLeadUnfolded: (leadId: string) => void
   /** Back to the default view (folding state is kept). */
   reset: () => void
 }
 
-export const SIDEBAR_VIEW_DEFAULTS: Pick<SidebarViewPrefs, 'groupBy' | 'showDetails' | 'groupFilter'> = {
+export const SIDEBAR_VIEW_DEFAULTS: Pick<SidebarViewPrefs, 'groupBy' | 'showDetails'> = {
   groupBy: 'project',
   showDetails: true,
-  groupFilter: null,
 }
 
 function isGroupBy(value: unknown): value is SidebarGroupBy {
@@ -74,7 +70,6 @@ export const useSidebarViewStore = create<SidebarViewState>()(
             ? state.collapsedGroups.filter((g) => g !== group)
             : [...state.collapsedGroups, group],
         })),
-      setGroupFilter: (groupFilter) => set({ groupFilter }),
       toggleLeadUnfolded: (leadId) =>
         set((state) => ({
           unfoldedLeads: state.unfoldedLeads.includes(leadId)
@@ -86,12 +81,11 @@ export const useSidebarViewStore = create<SidebarViewState>()(
     {
       name: SIDEBAR_VIEW_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ groupBy, showDetails, pinnedCollapsed, collapsedGroups, groupFilter, unfoldedLeads }) => ({
+      partialize: ({ groupBy, showDetails, pinnedCollapsed, collapsedGroups, unfoldedLeads }) => ({
         groupBy,
         showDetails,
         pinnedCollapsed,
         collapsedGroups,
-        groupFilter,
         unfoldedLeads,
       }),
       // Stored without a schema: a value from another build reads as the
@@ -104,7 +98,6 @@ export const useSidebarViewStore = create<SidebarViewState>()(
           showDetails: typeof p.showDetails === 'boolean' ? p.showDetails : SIDEBAR_VIEW_DEFAULTS.showDetails,
           pinnedCollapsed: typeof p.pinnedCollapsed === 'boolean' ? p.pinnedCollapsed : false,
           collapsedGroups: Array.isArray(p.collapsedGroups) ? p.collapsedGroups.filter((g): g is string => typeof g === 'string') : [],
-          groupFilter: typeof p.groupFilter === 'string' && p.groupFilter ? p.groupFilter : null,
           unfoldedLeads: Array.isArray(p.unfoldedLeads) ? p.unfoldedLeads.filter((id): id is string => typeof id === 'string').slice(0, UNFOLDED_LEADS_KEPT) : [],
         }
       },

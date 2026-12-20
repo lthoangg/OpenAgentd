@@ -273,24 +273,27 @@ describe('Sidebar workspace tree', () => {
     expect(screen.getAllByText('Worktree session').length).toBeGreaterThan(0)
   })
 
-  it('marks grouped repositories and narrows the tree to one group', async () => {
+  it('lists each workspace group as a section that folds, then Other', async () => {
     const user = userEvent.setup()
     seedSessions(codingSession('session-1', 'Feature'), codingSession('session-2', 'Other', { workspace: '/repo/other' }))
-    fx.workspaceGroupsData = [{ id: 'g-acme', name: 'acme', brief: 'project = app' }]
-    fx.groupIdsByRepo = { '/repo/project': ['g-acme'] }
+    fx.workspaceGroupsData = [{ id: 'g-acme', name: 'acme', brief: 'project = app' }, { id: 'g-ops', name: 'ops', brief: null }]
+    fx.groupIdsByRepo = { '/repo/project': ['g-acme', 'g-ops'] }
 
     await renderSidebarForSessions('session-1')
 
-    expect(screen.getByRole('img', { name: 'Groups: acme' })).toBeTruthy()
-    expect(screen.getByLabelText('Open workspace other')).toBeTruthy()
+    const acme = screen.getByRole('region', { name: 'acme, 1 workspace' })
+    expect(within(acme).getByLabelText('Open workspace project')).toBeTruthy()
+    // Under its first group; the row's dots name only the others.
+    expect(within(acme).getByRole('img', { name: 'Groups: ops' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /^ops,/ })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Other, 1 workspace' })).getByLabelText('Open workspace other')).toBeTruthy()
 
-    await act(async () => { useSidebarViewStore.getState().setGroupFilter('g-acme') })
-    expect(screen.queryByLabelText('Open workspace other')).toBeNull()
-    expect(screen.getByLabelText('Open workspace project')).toBeTruthy()
-
-    await user.click(screen.getByRole('button', { name: 'Show all workspaces' }))
-    expect(useSidebarViewStore.getState().groupFilter).toBeNull()
-    expect(screen.getByLabelText('Open workspace other')).toBeTruthy()
+    const heading = within(acme).getByRole('button', { name: /^acme/ })
+    expect(heading.getAttribute('aria-expanded')).toBe('true')
+    await user.click(heading)
+    expect(heading.getAttribute('aria-expanded')).toBe('false')
+    expect(useSidebarViewStore.getState().collapsedGroups).toContain('workspace-group:g-acme')
+    await user.click(heading)
   })
 
   it('pins the chat workspace and keeps repository actions off it', async () => {

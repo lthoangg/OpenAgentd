@@ -5,7 +5,9 @@
  * The workspace tree: Chat, then each repository as a row (the chevron
  * folds, the name opens its latest session, the worktree chip picks a
  * checkout, + and ⋯ act on it) over the sessions of its checkouts. Also the
- * tree's load error, empty state, loading rows and workspace-group filter.
+ * tree's load error, empty state and loading rows. With workspace groups,
+ * each group is a foldable section of its workspaces (a workspace in
+ * several sits under the first), then "Other" for the rest.
  *
  * On the phone's Chats screen (``page``) a workspace is a group instead, as
  * iOS lists group: its name as a small heading (a tap or a hold opens its
@@ -16,10 +18,10 @@
  * folders" row at its end (a card on the page), which unfolds to them; it
  * opens by itself while the workspace on screen is one of them.
  */
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { Fragment, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
-import type { SessionResponse } from '@/api/types'
+import type { SessionResponse, WorkspaceGroup } from '@/api/types'
 import { needsYouSessions, runningSessions, sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { cn } from '@/lib/utils'
@@ -131,12 +133,12 @@ export function WorkspaceTree({
     workspaceByPath,
     workspaceGroups,
     groupsOf,
-    activeGroupFilter,
     chatWorkspace,
     isChatPath,
     visibleWorkspaces,
   } = tree
-  const setGroupFilter = useSidebarViewStore((s) => s.setGroupFilter)
+  const collapsedGroups = useSidebarViewStore((s) => s.collapsedGroups)
+  const toggleGroupCollapsed = useSidebarViewStore((s) => s.toggleGroupCollapsed)
   // The page lists a chat that waits or runs under Needs you or Running; its
   // workspace's short list leaves it out.
   const activeSessions = useActiveSessionsQuery().data
@@ -150,8 +152,7 @@ export function WorkspaceTree({
     ...(chatWorkspace ? [chatWorkspace.path] : []),
     ...orderWorkspacePaths(
       sourceWorkspacePaths(workspaceTree, removedWorktreePaths)
-        .filter((path) => !isChatPath(path))
-        .filter((path) => !activeGroupFilter || (workspaceByPath.get(path)?.group_ids ?? []).includes(activeGroupFilter.id)),
+        .filter((path) => !isChatPath(path)),
       workspaceByPath,
       workspaceGroups.map((group) => group.id),
       sessionsByWorkspace,
@@ -169,12 +170,13 @@ export function WorkspaceTree({
   const missingOpen = missingChoice ?? activeIsMissing
   const missingLabel = `${missingWorkspaces.length} missing folder${missingWorkspaces.length === 1 ? '' : 's'}`
 
-  const renderWorkspace = (path: string, inMissing = false) => {
+  const renderWorkspace = (path: string, inMissing = false, sectionGroup: string | null = null) => {
         // Chat is pinned and not a repository: no worktrees, no rename, no
         // removal — only the expand toggle and "New session" apply.
         const sourceIsChat = isChatPath(path)
         const sourceLabel = sourceIsChat ? (chatWorkspace?.name ?? path) : workspaceLabel(path)
-        const sourceGroups = sourceIsChat ? NO_GROUPS : groupsOf(path)
+        // The section's heading names its group: the row's dots name the others.
+        const sourceGroups = sourceIsChat ? NO_GROUPS : groupsOf(path).filter((group) => group.id !== sectionGroup)
         const checkouts = repositoryCheckouts(path, workspaceByPath.get(path), removedWorktreePaths, checkoutFilter[path])
         const { worktrees, selectedWorktree } = checkouts
         const allCheckoutPaths = [path, ...worktrees.map((item) => item.path)]
@@ -478,20 +480,23 @@ export function WorkspaceTree({
         />
       )}
 
-      {activeGroupFilter && (
-        // The group filter, named above the list, with a one-step way back.
-        <FilterStrip
-          className="mx-1.5"
-          data-sidebar-group-filter=""
-          dot={groupColor(activeGroupFilter)}
-          prefix="Group: "
-          name={activeGroupFilter.name}
-          showAllLabel="Show all workspaces"
-          onShowAll={() => setGroupFilter(null)}
-        />
+      {!noChatsOnPhone && workspaceSections(presentWorkspaces, workspaceGroups, workspaceByPath, isChatPath).map((section) =>
+        section.group === undefined ? (
+          <Fragment key={section.key}>{section.paths.map((path) => renderWorkspace(path))}</Fragment>
+        ) : (
+          <WorkspaceGroupSection
+            key={section.key}
+            name={section.name}
+            dot={section.group ? groupColor(section.group) : undefined}
+            count={section.paths.length}
+            open={!collapsedGroups.includes(section.key)}
+            onToggle={() => toggleGroupCollapsed(section.key)}
+            page={page}
+          >
+            {section.paths.map((path) => renderWorkspace(path, false, section.group?.id ?? null))}
+          </WorkspaceGroupSection>
+        ),
       )}
-
-      {!noChatsOnPhone && presentWorkspaces.map((path) => renderWorkspace(path))}
 
       {!noChatsOnPhone && missingWorkspaces.length > 0 && (
         <div data-sidebar-missing-folders="" className={page ? 'mt-3' : 'mt-1'}>
@@ -602,5 +607,78 @@ function FilterStrip({ name, prefix, dot, showAllLabel, onShowAll, className, ..
         Show all
       </button>
     </div>
+  )
+}
+
+/** The fold key of a workspace group's section (``collapsedGroups``); ``null`` for "Other". */
+export function workspaceGroupFoldKey(groupId: string | null): string {
+  return `workspace-group:${groupId ?? 'other'}`
+}
+
+type WorkspaceSection =
+  | { key: string; group: undefined; name: null; paths: string[] }
+  | { key: string; group: WorkspaceGroup | null; name: string; paths: string[] }
+
+/**
+ * The tree's sections: Chat on its own, then one per workspace group in the
+ * groups' order (a workspace in several sits under the first), then "Other"
+ * for the rest. Without groups, one section with no heading. Empty sections
+ * are left out.
+ */
+export function workspaceSections(
+  paths: readonly string[],
+  groups: readonly WorkspaceGroup[],
+  byPath: ReadonlyMap<string, { group_ids?: string[] }>,
+  isChatPath: (path: string) => boolean,
+): WorkspaceSection[] {
+  if (groups.length === 0) return [{ key: 'all', group: undefined, name: null, paths: [...paths] }]
+  const chat = paths.filter(isChatPath)
+  const rest = paths.filter((path) => !isChatPath(path))
+  const firstGroup = (path: string) => groups.find((group) => (byPath.get(path)?.group_ids ?? []).includes(group.id)) ?? null
+  const sections: WorkspaceSection[] = chat.length ? [{ key: 'chat', group: undefined, name: null, paths: chat }] : []
+  for (const group of groups) {
+    const members = rest.filter((path) => firstGroup(path)?.id === group.id)
+    if (members.length) sections.push({ key: workspaceGroupFoldKey(group.id), group, name: group.name, paths: members })
+  }
+  const other = rest.filter((path) => firstGroup(path) === null)
+  if (other.length) sections.push({ key: workspaceGroupFoldKey(null), group: null, name: 'Other', paths: other })
+  return sections
+}
+
+/**
+ * A workspace group's section: a heading with its dot, name and count that
+ * folds the workspaces under it (remembered on the device). On the phone's
+ * page the heading sits above the group cards, at the page's heading step.
+ */
+function WorkspaceGroupSection({ name, dot, count, open, onToggle, page, children }: {
+  name: string
+  dot?: string
+  count: number
+  open: boolean
+  onToggle: () => void
+  page: boolean
+  children: ReactNode
+}) {
+  return (
+    <section aria-label={`${name}, ${count} ${count === 1 ? 'workspace' : 'workspaces'}`} data-workspace-group-section={name} className={page ? 'mt-4' : 'mt-2'}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={cn(
+          'mx-1.5 flex h-(--spacing-list-row) w-[calc(100%-0.75rem)] items-center gap-1.5 rounded-control px-1.5 text-left font-semibold',
+          // On the page a workspace is itself a heading (muted), so its
+          // group reads a step above it, in ink.
+          page ? 'text-sm text-(--color-text)' : 'text-meta text-(--color-text-muted)',
+          listRowSurface(),
+        )}
+      >
+        <FoldChevron open={open} />
+        {dot && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: dot }} aria-hidden="true" />}
+        <span className="min-w-0 truncate">{name}</span>
+        <span className="font-normal tabular-nums">{count}</span>
+      </button>
+      <Collapsible open={open}>{children}</Collapsible>
+    </section>
   )
 }

@@ -1,7 +1,6 @@
 import { useState, type Ref } from 'react'
 import { ListFilter, Search } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
-import type { WorkspaceGroup } from '@/api/types'
 import { SIDEBAR_GROUP_BY, useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SidebarViewMenu } from './SidebarViewMenu'
@@ -21,7 +20,6 @@ import { SidebarHeading } from './SidebarHeading'
  */
 export function SidebarSectionHeader({
   groupBy,
-  workspaceGroups,
   searchOpen,
   searchButtonRef,
   onToggleSearch,
@@ -33,8 +31,6 @@ export function SidebarSectionHeader({
   hold = false,
 }: {
   groupBy: SidebarGroupBy
-  /** Workspace groups for the View options filter (Workspace view). */
-  workspaceGroups?: readonly WorkspaceGroup[]
   searchOpen: boolean
   searchButtonRef?: Ref<HTMLButtonElement>
   onToggleSearch: () => void
@@ -99,7 +95,6 @@ export function SidebarSectionHeader({
       {viewMenuAt && (
         <SidebarViewMenu
           at={viewMenuAt}
-          workspaceGroups={workspaceGroups}
           onCollapseAll={project ? onCollapseAll : undefined}
           onOpenFolder={onOpenFolder}
           onDismiss={() => setViewMenuAt(null)}

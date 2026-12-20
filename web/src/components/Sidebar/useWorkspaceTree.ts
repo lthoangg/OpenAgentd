@@ -13,7 +13,6 @@ import { getCodingWorkspaceTree } from '@/api/client'
 import type { CodingWorkspaceTreeRepository, WorkspaceGroup } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
 import { isChatWorkspacePath, useChatWorkspace } from '@/queries/useChatWorkspace'
-import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { WORKSPACES_KEY } from '@/utils/workspace'
 import { buildWorktreeSourceByDirectory } from './helpers'
 
@@ -25,7 +24,6 @@ export type WorkspaceTreeState = ReturnType<typeof useWorkspaceTree>
 
 export function useWorkspaceTree() {
   const queryClient = useQueryClient()
-  const groupFilter = useSidebarViewStore((s) => s.groupFilter)
   const {
     data: workspaceTreeData,
     isPending,
@@ -57,8 +55,6 @@ export function useWorkspaceTree() {
     const ids = workspaceByPath.get(path)?.group_ids ?? []
     return workspaceGroups.filter((g) => ids.includes(g.id))
   }
-  // A filter for a group that no longer exists shows everything.
-  const activeGroupFilter = workspaceGroups.find((g) => g.id === groupFilter) ?? null
   // The chat workspace is a pinned, non-repository row: the backend never
   // stores it in ``coding_workspaces``, so it is prepended here.
   const chatWorkspace = useChatWorkspace()
@@ -102,7 +98,6 @@ export function useWorkspaceTree() {
     workspaceByPath,
     workspaceGroups,
     groupsOf,
-    activeGroupFilter,
     chatWorkspace,
     isChatPath,
     visibleWorkspaces,

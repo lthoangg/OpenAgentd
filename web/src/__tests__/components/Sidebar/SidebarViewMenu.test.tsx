@@ -12,19 +12,18 @@ beforeEach(() => {
   useSidebarViewStore.setState({ ...SIDEBAR_VIEW_DEFAULTS })
 })
 
-function renderHeader(groupBy: SidebarGroupBy = 'project', workspaceGroups: Array<{ id: string; name: string; brief: string | null }> = []) {
+function renderHeader(groupBy: SidebarGroupBy = 'project') {
   useSidebarViewStore.setState({ groupBy })
-  render(<Header workspaceGroups={workspaceGroups} />)
+  render(<Header />)
 }
 
 /** The header as the sidebar mounts it: its view comes from the store. */
-function Header({ workspaceGroups }: { workspaceGroups: Array<{ id: string; name: string; brief: string | null }> }) {
+function Header() {
   const groupBy = useSidebarViewStore((s) => s.groupBy)
   const [searchOpen] = useState(false)
   return (
     <SidebarSectionHeader
       groupBy={groupBy}
-      workspaceGroups={workspaceGroups}
       searchOpen={searchOpen}
       onToggleSearch={() => {}}
       onCollapseAll={() => {}}
@@ -66,20 +65,9 @@ describe('SidebarSectionHeader', () => {
 })
 
 describe('SidebarViewMenu', () => {
-  it('narrows the Project view to one workspace group', async () => {
+  it('offers no workspace group filter: groups are sections of the tree', async () => {
     const user = userEvent.setup()
-    renderHeader('project', [{ id: 'g-acme', name: 'acme', brief: null }])
-    await user.click(screen.getByRole('button', { name: 'View options' }))
-    const filter = within(screen.getByRole('menu', { name: 'View options' })).getByRole('group', { name: 'Workspace group' })
-    expect(within(filter).getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual(['All workspaces', 'acme'])
-    await user.click(within(filter).getByRole('menuitemradio', { name: 'acme' }))
-    expect(useSidebarViewStore.getState().groupFilter).toBe('g-acme')
-    expect(within(filter).getByRole('menuitemradio', { name: 'acme' }).getAttribute('aria-checked')).toBe('true')
-  })
-
-  it('offers no group filter without groups or outside Project view', async () => {
-    const user = userEvent.setup()
-    renderHeader('status', [{ id: 'g-acme', name: 'acme', brief: null }])
+    renderHeader('project')
     await user.click(screen.getByRole('button', { name: 'View options' }))
     expect(within(screen.getByRole('menu', { name: 'View options' })).queryByRole('group', { name: 'Workspace group' })).toBeNull()
   })

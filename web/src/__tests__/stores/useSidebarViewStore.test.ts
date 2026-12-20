@@ -21,7 +21,7 @@ describe('useSidebarViewStore', () => {
     state.setShowDetails(false)
     state.toggleGroupCollapsed('today')
 
-    expect(stored()).toEqual({ groupBy: 'status', showDetails: false, pinnedCollapsed: false, collapsedGroups: ['today'], groupFilter: null, unfoldedLeads: [] })
+    expect(stored()).toEqual({ groupBy: 'status', showDetails: false, pinnedCollapsed: false, collapsedGroups: ['today'], unfoldedLeads: [] })
     useSidebarViewStore.getState().toggleGroupCollapsed('today')
     expect(useSidebarViewStore.getState().collapsedGroups).toEqual([])
   })
@@ -34,13 +34,6 @@ describe('useSidebarViewStore', () => {
     useSidebarViewStore.getState().toggleLeadUnfolded('lead-1')
     expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['lead-2'])
     useSidebarViewStore.getState().toggleLeadUnfolded('lead-2')
-  })
-
-  it('remembers the workspace group filter, and reset clears it', () => {
-    useSidebarViewStore.getState().setGroupFilter('g-1')
-    expect(stored().groupFilter).toBe('g-1')
-    useSidebarViewStore.getState().reset()
-    expect(useSidebarViewStore.getState().groupFilter).toBeNull()
   })
 
   it('resets the view to the defaults but keeps folded sections', () => {
@@ -67,7 +60,8 @@ describe('useSidebarViewStore', () => {
     expect([state.groupBy, state.showDetails]).toEqual(['project', true])
     expect('sortBy' in state).toBe(false)
     expect(state.collapsedGroups).toEqual(['older'])
-    expect(state.groupFilter).toBeNull()
+    // An older build's group filter is dropped: groups are sections now.
+    expect('groupFilter' in state).toBe(false)
   })
 
   it('reads the Date and None views an earlier build stored as Workspace', async () => {

@@ -27,7 +27,7 @@ mod lock;
 use lock::{hold_shared, migration_lock, wait_for_sole_use};
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000044";
+pub const ALEMBIC_HEAD: &str = "00000045";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -130,7 +130,11 @@ pub const ALEMBIC_HEAD: &str = "00000044";
 /// - 00000044: plan reviews older builds left open as held questions
 ///   (`payload.kind` `plan_review`) expire, their call told to submit again,
 ///   and the unread `chat_sessions.interaction_mode` column goes.
-pub const MIGRATIONS: [(&str, &str); 23] = [
+/// - 00000045: the sessions of scheduled runs older builds left unmarked
+///   (titled `[Scheduled Task: <name>]` and the run's header) take the task's
+///   name in `scheduled_task_name` and the title "Run N", so session lists
+///   fold them under their task (`agent::scheduler`).
+pub const MIGRATIONS: [(&str, &str); 24] = [
     ("00000022", include_str!("../resources/migrations/00000022.sql")),
     ("00000023", include_str!("../resources/migrations/00000023.sql")),
     ("00000024", include_str!("../resources/migrations/00000024.sql")),
@@ -154,6 +158,7 @@ pub const MIGRATIONS: [(&str, &str); 23] = [
     ("00000042", include_str!("../resources/migrations/00000042.sql")),
     ("00000043", include_str!("../resources/migrations/00000043.sql")),
     ("00000044", include_str!("../resources/migrations/00000044.sql")),
+    ("00000045", include_str!("../resources/migrations/00000045.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -847,5 +852,43 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
         let revs: Vec<(String, i64)> = sqlx::query_as("SELECT id, history_revision FROM chat_sessions ORDER BY id").fetch_all(&mut conn).await.unwrap();
         assert_eq!(revs, [("a".to_string(), 1), ("b".to_string(), 0)]);
         assert!(!column_names(&mut conn, "chat_sessions").await.unwrap().iter().any(|c| c == "interaction_mode"));
+    }
+
+    /// 00000045 marks the runs an older build left unmarked with their
+    /// task's name and titles them "Run N"; a task's own "auto" session (already
+    /// marked) and other sessions keep their titles.
+    #[tokio::test]
+    async fn old_scheduled_runs_are_marked_and_titled() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        for (rev, sql) in MIGRATIONS.iter().take_while(|(r, _)| *r <= "00000044") {
+            apply(&mut conn, rev, sql).await.unwrap();
+        }
+        let now = "2026-01-01 00:00:00.000000";
+        for (id, title, mark) in [
+            ("a", "[Scheduled Task: Nightly tests]\nRun 6 of task slug 'nightly-tests', due 2026-12-20 02:00 UTC.", "NULL"),
+            ("b", "[Scheduled Task: PR triage]\nRun 12 of 30 of task slug 'pr-triage', started", "NULL"),
+            ("c", "[Scheduled Task: Cut off]", "NULL"),
+            ("d", "[Scheduled Task: Auto one]\nRun 3 of task slug 'auto-one'.", "'Auto one'"),
+            ("e", "Fix the [Scheduled Task: x] parser", "NULL"),
+        ] {
+            exec(
+                &mut conn,
+                &format!(
+                    "INSERT INTO chat_sessions (id, created_at, updated_at, workspace, title, scheduled_task_name) VALUES ('{id}', '{now}', '{now}', '/w', '{}', {mark})",
+                    title.replace('\'', "''")
+                ),
+            )
+            .await
+            .unwrap();
+        }
+        assert_eq!(upgrade(&mut conn).await.unwrap(), SchemaState::Upgraded("00000044".into()));
+        let rows: Vec<(String, Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT id, title, scheduled_task_name FROM chat_sessions ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        let rows: Vec<(&str, Option<&str>, Option<&str>)> = rows.iter().map(|r| (r.0.as_str(), r.1.as_deref(), r.2.as_deref())).collect();
+        assert_eq!(rows[0], ("a", Some("Run 6"), Some("Nightly tests")));
+        assert_eq!(rows[1], ("b", Some("Run 12"), Some("PR triage")));
+        assert_eq!(rows[2], ("c", Some("Run"), Some("Cut off")));
+        assert_eq!(rows[3], ("d", Some("[Scheduled Task: Auto one]\nRun 3 of task slug 'auto-one'."), Some("Auto one")));
+        assert_eq!(rows[4], ("e", Some("Fix the [Scheduled Task: x] parser"), None));
     }
 }

@@ -338,3 +338,31 @@ fn a_slug_must_be_made_of_its_allowed_characters_throughout() {
         assert!(!slug_ok(bad), "{bad:?}");
     }
 }
+
+/// A task an older build saved with the path as typed (a symlink) moves to
+/// the resolved path at start, and so do its runs; other sessions stay.
+#[cfg(unix)]
+#[tokio::test]
+async fn start_moves_a_symlinked_task_and_its_runs_to_the_resolved_path() {
+    let (s, dir) = own_scheduler().await;
+    let real = dir.path().join("real");
+    std::fs::create_dir_all(&real).unwrap();
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let typed = link.display().to_string();
+    let resolved = crate::manager::validate_workspace(&real.display().to_string(), true).unwrap();
+    let mut t = hourly_task(&s, "nightly").await;
+    t.workspace = typed.clone();
+    t.enabled = false;
+    t.status = "paused".into();
+    let from = db::get_task(&s.pool, &t.id).await.unwrap().unwrap().status;
+    db::save_task(&s.pool, &t, &from).await.unwrap().unwrap();
+    let run = db::create_session(&s.pool, db::NewSession { scheduled_task_name: Some("nightly".into()), workspace: typed.clone(), ..Default::default() }).await.unwrap();
+    let other = db::create_session(&s.pool, db::NewSession { workspace: typed.clone(), ..Default::default() }).await.unwrap();
+
+    s.start().await.unwrap();
+
+    assert_eq!(db::get_task(&s.pool, &t.id).await.unwrap().unwrap().workspace, resolved);
+    assert_eq!(db::get_session(&s.pool, &run.id).await.unwrap().unwrap().workspace, resolved);
+    assert_eq!(db::get_session(&s.pool, &other.id).await.unwrap().unwrap().workspace, typed);
+}

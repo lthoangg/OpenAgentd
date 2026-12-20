@@ -169,3 +169,68 @@ async fn scheduled_runs_keep_every_tool_and_refuse_the_ones_that_wait_on_a_perso
     user_turn(&ws, &auto_sid, "my message in its session").await;
     assert_eq!(tool_names(&calls_with(&mock, "my message in its session")[0]), mine);
 }
+
+/// A task without a session of its own starts a new session each run: it is
+/// marked as the task's and titled "Run N" from its first turn, so session
+/// lists can fold it. A task created through a symlinked path stores the
+/// resolved one, so its runs list under the workspace the app shows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_run_is_marked_titled_and_filed_under_the_resolved_workspace() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    setup_roots(root);
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    let mock = Arc::new(MockProvider::new(vec![MockProvider::text("Done.")]));
+    let provider: Arc<dyn LlmProvider> = mock.clone();
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
+    manager::init(pool.clone(), factory);
+    scheduler::init(pool.clone());
+    let real = root.join("project");
+    std::fs::create_dir_all(&real).unwrap();
+    let link = root.join("link");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(&real, &link).unwrap();
+    let ws = manager::validate_workspace(&real.display().to_string(), true).unwrap();
+
+    let mut body = task("nightly", &link.display().to_string(), "");
+    body.session_id = None;
+    let t = scheduler::scheduler().create(body).await.unwrap();
+    assert_eq!(t.workspace, ws, "the task keeps the path as typed");
+
+    scheduler::scheduler().trigger(&t.slug).await.unwrap();
+    let run = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let rows: Vec<(String, Option<String>, String)> =
+                sqlx::query_as("SELECT id, title, workspace FROM chat_sessions WHERE scheduled_task_name = 'nightly'").fetch_all(&pool).await.unwrap();
+            if let Some(row) = rows.into_iter().next() {
+                return (appv3_db::codec::api_uuid(&row.0), row.1, row.2);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the run's session is marked");
+    // The row is marked before the run's turn is dispatched.
+    let live = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Some(live) = manager::find_live_session(&ws, Some(&run.0)) {
+                return live;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the run is live");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while mock.calls.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the run called the model");
+    tokio::time::timeout(Duration::from_secs(10), live.wait_turn_finished()).await.unwrap();
+    let row = appv3_db::get_session(&pool, &run.0).await.unwrap().unwrap();
+    assert_eq!((row.title.as_deref(), row.workspace.as_str()), (Some("Run 1"), ws.as_str()), "the first turn kept the run's title");
+}

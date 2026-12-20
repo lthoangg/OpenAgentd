@@ -17,6 +17,13 @@ pub async fn get_task(pool: &DbPool, id: &str) -> Result<Option<ScheduledTask>> 
     Ok(sqlx::query_as::<_, ScheduledTask>("SELECT * FROM scheduled_task WHERE id = ?").bind(db_id(id)).fetch_optional(pool).await?)
 }
 
+/// Move task `name`'s run sessions filed under workspace `from` to `to`
+/// (the task's workspace, resolved). Returns how many moved.
+pub async fn move_task_runs(pool: &DbPool, name: &str, from: &str, to: &str) -> Result<u64> {
+    let done = sqlx::query("UPDATE chat_sessions SET workspace = ? WHERE scheduled_task_name = ? AND workspace = ?").bind(to).bind(name).bind(from).execute(pool).await?;
+    Ok(done.rows_affected())
+}
+
 pub async fn has_enabled_tasks(pool: &DbPool) -> Result<bool> {
     let found: Option<i64> = sqlx::query_scalar("SELECT 1 FROM scheduled_task WHERE enabled = 1 LIMIT 1").fetch_optional(pool).await?;
     Ok(found.is_some())

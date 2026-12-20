@@ -333,11 +333,14 @@ fn nf(t: &ScheduledTask, after: Option<DateTime<Utc>>) -> Option<String> {
     next_fire(&t.schedule_type, t.cron_expression.as_deref(), t.every_seconds, dt(&t.at_datetime), &t.timezone, after, t.run_count).map(|d| codec::dt_db(&d))
 }
 
-fn validate_target(workspace: &str) -> Result<(), SchedulerError> {
+/// The task's workspace as the rest of the app keys it (symlinks resolved,
+/// so `/tmp/x` on macOS is stored as `/private/tmp/x`): its runs then list
+/// under the workspace the sidebar shows.
+fn validate_target(workspace: &str) -> Result<String, SchedulerError> {
     if workspace.is_empty() {
         return Err(SchedulerError::InvalidTarget("workspace is required".into()));
     }
-    crate::manager::validate_workspace(workspace, true).map(|_| ()).map_err(SchedulerError::InvalidTarget)
+    crate::manager::validate_workspace(workspace, true).map_err(SchedulerError::InvalidTarget)
 }
 
 async fn validate_session_compat(pool: &DbPool, session_id: Option<&str>, workspace: &str) -> Result<(), SchedulerError> {
@@ -355,18 +358,40 @@ async fn validate_session_compat(pool: &DbPool, session_id: Option<&str>, worksp
     Ok(())
 }
 
-/// Mark `sid` as the scheduled session of task `name` (`session_id: "auto"`),
-/// creating its row if the session has none yet.
-async fn mark_scheduler_owned(pool: &DbPool, sid: &str, name: &str, workspace: &str) -> anyhow::Result<()> {
+/// The title of a run's own session: the task's name sits on the folded
+/// row above it in the sidebar, so the run needs only its number.
+fn run_title(run: i64) -> String {
+    format!("Run {run}")
+}
+
+/// Mark `sid` as a session of task `name`, creating its row if the session
+/// has none yet: the task's `session_id: "auto"` session, or a run's own
+/// new session (`title` set, so the run reads "Run N" from its first turn).
+async fn mark_scheduler_owned(pool: &DbPool, sid: &str, name: &str, agent: &crate::session::AgentSession, title: Option<String>) -> anyhow::Result<()> {
     let mark = Some(name.to_string());
     match db::get_session(pool, sid).await? {
-        Some(row) if row.scheduled_task_name == mark => {}
-        Some(_) => {
-            db::update_session(pool, sid, db::SessionUpdate { scheduled_task_name: Some(mark), ..Default::default() }).await?;
+        // Starting the run's agent may already have made an untitled row.
+        Some(row) => {
+            let untitled = row.title.as_deref().is_none_or(str::is_empty);
+            let upd =
+                db::SessionUpdate { scheduled_task_name: (row.scheduled_task_name != mark).then_some(mark), title: title.filter(|_| untitled).map(Some), ..Default::default() };
+            db::update_session(pool, sid, upd).await?;
         }
         None => {
             let id = uuid::Uuid::parse_str(sid)?;
-            db::create_session(pool, db::NewSession { id: Some(id), scheduled_task_name: mark, workspace: workspace.into(), ..Default::default() }).await?;
+            db::create_session(
+                pool,
+                db::NewSession {
+                    id: Some(id),
+                    scheduled_task_name: mark,
+                    title,
+                    agent_name: Some(agent.name()),
+                    model: agent.agent().model_id.clone(),
+                    workspace: agent.workspace(),
+                    ..Default::default()
+                },
+            )
+            .await?;
         }
     }
     Ok(())
@@ -404,6 +429,7 @@ impl TaskScheduler {
     }
 
     pub async fn start(self: &Arc<Self>) -> anyhow::Result<()> {
+        self.repair_workspace_paths().await;
         let tasks: Vec<ScheduledTask> = db::list_tasks(&self.pool).await?.into_iter().filter(|t| t.enabled).collect();
         let now = Utc::now();
         for t in &tasks {
@@ -426,6 +452,28 @@ impl TaskScheduler {
         }
         tracing::info!("scheduler_started tasks={}", tasks.len());
         Ok(())
+    }
+
+    /// Tasks saved before workspaces were stored resolved keep the path as
+    /// typed (`/tmp/x`), and their runs were filed under it, where no
+    /// workspace list finds them. Move both to the resolved path once.
+    async fn repair_workspace_paths(&self) {
+        let Ok(tasks) = db::list_tasks(&self.pool).await else { return };
+        for mut t in tasks {
+            let Ok(resolved) = crate::manager::validate_workspace(&t.workspace, true) else { continue };
+            if resolved == t.workspace {
+                continue;
+            }
+            let old = std::mem::replace(&mut t.workspace, resolved);
+            let status = t.status.clone();
+            match self.persist(&t, &status).await {
+                Ok(_) => {
+                    let moved = db::move_task_runs(&self.pool, &t.name, &old, &t.workspace).await.unwrap_or(0);
+                    tracing::info!("scheduler_workspace_resolved task_slug={} runs_moved={moved}", t.slug);
+                }
+                Err(e) => tracing::warn!("scheduler_workspace_resolve_failed task_slug={} error={e}", t.slug),
+            }
+        }
     }
 
     async fn fire_overdue_and_restart(self: Arc<Self>, task: ScheduledTask, v: u64) {
@@ -471,8 +519,8 @@ impl TaskScheduler {
 
     /// `create`.
     pub async fn create(self: &Arc<Self>, body: TaskCreate) -> Result<ScheduledTask, SchedulerError> {
-        validate_target(&body.workspace)?;
-        validate_session_compat(&self.pool, body.session_id.as_deref(), &body.workspace).await?;
+        let workspace = validate_target(&body.workspace)?;
+        validate_session_compat(&self.pool, body.session_id.as_deref(), &workspace).await?;
         let now = codec::now_db();
         let t = ScheduledTask {
             id: String::new(),
@@ -492,7 +540,7 @@ impl TaskScheduler {
             next_fire_at: None,
             created_at: now.clone(),
             updated_at: now,
-            workspace: body.workspace,
+            workspace,
             max_runs: body.max_runs,
             slug: body.slug.unwrap_or_default(),
         };
@@ -504,10 +552,12 @@ impl TaskScheduler {
         let Some(mut task) = self.get_task(slug).await? else {
             return Err(SchedulerError::NotFound(slug.to_string()));
         };
-        let new_ws = body.workspace.clone().unwrap_or_else(|| task.workspace.clone());
+        let new_ws = match body.workspace.as_deref() {
+            Some(ws) => validate_target(ws)?,
+            None => task.workspace.clone(),
+        };
         let new_sid = body.session_id.clone().or_else(|| task.session_id.clone());
         if body.workspace.is_some() {
-            validate_target(&new_ws)?;
             task.workspace = new_ws.clone();
         }
         if body.workspace.is_some() || body.session_id.is_some() {
@@ -795,11 +845,15 @@ impl TaskScheduler {
                 return Ok(FireOutcome::Skipped(SkipReason::ActiveTurn));
             }
             // Only a session the scheduler owns is marked as the task's, from
-            // its first turn. A task running in the user's own session leaves
-            // it unmarked. (The mark records ownership; tools never depend on
-            // it, since `origin: "scheduler"` makes the turn unattended.)
-            if let (Some("auto"), Some(sid)) = (task.session_id.as_deref(), resolved_sid.as_deref()) {
-                mark_scheduler_owned(&self.pool, sid, &task.name, &agent.workspace()).await.map_err(|e| e.to_string())?;
+            // its first turn: a run's own new session, or the task's "auto"
+            // one. A task running in the user's own session leaves it
+            // unmarked. (The mark records ownership and folds the runs under
+            // the task in session lists; tools never depend on it, since
+            // `origin: "scheduler"` makes the turn unattended.)
+            let owned = fresh || task.session_id.as_deref() == Some("auto");
+            if let (true, Some(sid)) = (owned, resolved_sid.as_deref()) {
+                let title = fresh.then(|| run_title(before.run_count + 1));
+                mark_scheduler_owned(&self.pool, sid, &task.name, &agent, title).await.map_err(|e| e.to_string())?;
             }
             dispatch_attempted = true;
             match dispatch_user_message(

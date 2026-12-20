@@ -319,7 +319,9 @@ impl Tool for ScheduleTaskTool {
         if !errs.is_empty() {
             return Err(crate::tools::invalid_args("schedule", &errs));
         }
+        // Tasks store their workspace resolved; compare with the same form.
         let ws = ctx.workspace.clone().unwrap_or_default();
+        let ws = if ws.is_empty() { ws } else { crate::manager::validate_workspace(&ws, false).unwrap_or(ws) };
         let s = scheduler();
         let in_scope = |t: &ScheduledTask| t.workspace == ws;
         let exec = appv3_tools::ToolError::exec;

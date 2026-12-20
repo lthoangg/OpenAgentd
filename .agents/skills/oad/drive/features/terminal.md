@@ -16,7 +16,9 @@ A shell in the session's workspace, inside the canvas.
 - On a phone: one key bar under the terminal, the same with the keyboard up
   or down: two pages that swipe sideways (Esc, Tab, Ctrl, ^C, the four
   arrows, Enter; then Alt, ⇧Tab, `| / ~ -`, Home, End), then ⋯ and the
-  keyboard key at the right end. ⋯ opens Paste, Find, Select all and Clear.
+  keyboard key at the right end. ⋯ opens Paste, Find, Select all, Larger
+  and Smaller text, Text size from Settings (once a size was picked) and
+  Clear.
   A quick second tap on Ctrl or Alt locks it.
 - On a phone: the gestures on the terminal. A drag scrolls. A hold, then
   lift, selects the word under the finger, with handles that widen it and a
@@ -25,7 +27,8 @@ A shell in the session's workspace, inside the canvas.
   clears a selection does nothing else (the keyboard does not come up).
   A hold, then drag, steers the cursor: arrow keys, one per cell sideways
   (one per two rows up or down), with a small pad in the corner showing the
-  direction.
+  direction. Two fingers pinching set the text size, with a "Text size N"
+  label.
 
 ## How to get to it (user POV)
 

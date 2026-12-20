@@ -300,7 +300,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await expect(selectionBar.getByRole("button")).toHaveText(["Paste", "Select all", ""])
     await selectionBar.getByRole("button", { name: "More actions" }).click()
     const sheet = page.getByRole("dialog", { name: "Terminal" })
-    await expect(sheet.getByRole("button")).toHaveText(["Paste", "Find", "Select all", "Clear"])
+    await expect(sheet.getByRole("button")).toHaveText(["Paste", "Find", "Select all", "Larger text", "Smaller text", "Clear"])
   })
 
   await step("the sheet closes", async () => {
@@ -312,9 +312,30 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   await step("⋯ in the key bar opens the same actions", async () => {
     await keys.getByRole("button", { name: "More terminal actions" }).click()
     const sheet = page.getByRole("dialog", { name: "Terminal" })
-    await expect(sheet.getByRole("button")).toHaveText(["Paste", "Find", "Select all", "Clear"])
+    await expect(sheet.getByRole("button")).toHaveText(["Paste", "Find", "Select all", "Larger text", "Smaller text", "Clear"])
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
+  })
+
+  await step("two fingers spread apart: the text grows, and a label says its size", async () => {
+    const before = await rows.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    const b = await box()
+    const y = b.y + b.height / 2
+    const cx = b.x + b.width / 2
+    const frames = [[[[cx - 50, y]], 16], [[[cx - 50, y], [cx + 50, y]], 50]]
+    for (let d = 60; d <= 100; d += 10) frames.push([[[cx - d, y], [cx + d, y]], 30])
+    await fingers(frames)
+    await expect(page.getByRole("status").filter({ hasText: /^Text size \d+$/ })).toBeVisible()
+    await fingers([[[]]])
+    await expect.poll(() => rows.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(before)
+  })
+
+  await step("⋯ → Text size from Settings puts it back", async () => {
+    await keys.getByRole("button", { name: "More terminal actions" }).click()
+    const sheet = page.getByRole("dialog", { name: "Terminal" })
+    await sheet.getByRole("button", { name: "Text size from Settings" }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.getByRole("status").filter({ hasText: "Text size 13" })).toBeVisible()
   })
 
   await step("keyboard up: the same row, its last key now hides the keyboard", async () => {

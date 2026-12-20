@@ -218,7 +218,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Workspace group sections and the "N older workspaces" fold left startup
 // 0.2 kB smaller raw but 29 bytes larger gzip (2023143 bytes, 684230 gzip):
 // the sidebar's tree on the first screen, so the gzip limit rose by that much.
-export const LIMITS = { eagerBytes: 2_023_330, eagerGzipBytes: 684_240, largestChunkBytes: 1_020_570 }
+// The phone terminal rework (steering the cursor, the ⋯ key, a second page
+// of keys with Ctrl/Alt lock, pinch for text size; the line field gone) added
+// 0.1 kB raw / 0.1 kB gzip to startup (2023459 bytes, 684319 gzip): the
+// terminal's touch and key code that the startup chunk already carried.
+export const LIMITS = { eagerBytes: 2_023_470, eagerGzipBytes: 684_330, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

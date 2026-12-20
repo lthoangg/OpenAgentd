@@ -9,7 +9,9 @@ describe('touch menus', () => {
   })
 
   it("the bar's ⋯ has the rest, with the line field switch worded for its state", () => {
-    expect(touchMoreItems().map((item) => item.label)).toEqual(['Paste', 'Find', 'Select all', 'Clear'])
+    expect(touchMoreItems(false).map((item) => item.label)).toEqual(['Paste', 'Find', 'Select all', 'Larger text', 'Smaller text', 'Clear'])
+    expect(touchMoreItems(true).map((item) => item.label)).toContain('Text size from Settings')
+    expect(touchMoreItems(false).filter((item) => item.keepOpen).map((item) => item.action)).toEqual(['text-larger', 'text-smaller'])
   })
 })
 

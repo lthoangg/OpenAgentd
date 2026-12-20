@@ -15,7 +15,10 @@
  *   (``terminal-touch-steer.ts``), each with a tick; ``onSteer`` names the
  *   last direction for the pad on screen, ``null`` when the finger lifts.
  *
- * A second finger ends the gesture. The gesture is one machine
+ * - pinch: two fingers set the terminal's text size (``onPinchStart``, then
+ *   ``onPinch`` with the scale since the fingers went down, ``onPinchEnd``).
+ *
+ * A second finger ends a one-finger gesture and starts the pinch. The gesture is one machine
  * (``terminal-touch-state.ts``) held in a ref, so a finger's moves never
  * re-render the view. The surface needs ``touch-action: none`` so the
  * webview does not scroll or zoom under it.
@@ -46,6 +49,10 @@ interface Options extends TerminalTouchHandlers {
   surfaceRef: RefObject<HTMLElement | null>
   /** The direction a steering finger last sent, ``null`` when it lifts. */
   onSteer: (direction: SteerDirection | null) => void
+  onPinchStart: () => void
+  /** Two fingers' distance over their distance when the second came down. */
+  onPinch: (scale: number) => void
+  onPinchEnd: () => void
 }
 
 export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }: Options): void {
@@ -61,7 +68,14 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
     const surface = surfaceRef.current
     if (!enabled || !surface) return
 
-    const pointers = new Set<number>()
+    // Each finger down on the surface, where it is now.
+    const pointers = new Map<number, { x: number; y: number }>()
+    // Two fingers' distance when the pinch began.
+    let pinchFrom: number | null = null
+    const spread = () => {
+      const [a, b] = [...pointers.values()]
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    }
     let holdTimer: number | null = null
     let stopMomentum: () => void = () => {}
     let last = { x: 0, y: 0 }
@@ -124,12 +138,18 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
       if (event.isPrimary && pointers.size > 0) {
         pointers.clear()
         endGesture()
+        if (pinchFrom !== null) {
+          pinchFrom = null
+          handlersRef.current.onPinchEnd()
+        }
       }
-      pointers.add(event.pointerId)
-      if (pointers.size > 1) {
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (pointers.size === 2) {
         endGesture()
-        return
+        pinchFrom = spread()
+        handlersRef.current.onPinchStart()
       }
+      if (pointers.size > 1) return
       last = { x: event.clientX, y: event.clientY }
       move({ type: 'down', x: event.clientX, y: event.clientY, t: event.timeStamp })
       clearHold()
@@ -143,7 +163,13 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
     }
 
     const onMove = (event: PointerEvent) => {
-      if (!pointers.has(event.pointerId) || pointers.size > 1) return
+      if (!pointers.has(event.pointerId)) return
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (pinchFrom !== null) {
+        if (pointers.size === 2 && pinchFrom > 0) handlersRef.current.onPinch(spread() / pinchFrom)
+        return
+      }
+      if (pointers.size > 1) return
       if (touchGesture.current.kind === 'idle') return
       last = { x: event.clientX, y: event.clientY }
       const [prev, next] = move({ type: 'move', x: event.clientX, y: event.clientY, t: event.timeStamp })
@@ -161,6 +187,12 @@ export function useTerminalTouch({ enabled, sessionId, surfaceRef, ...handlers }
 
     const onEnd = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return
+      // The pinch ends with its first lift; the other finger then does nothing.
+      if (pinchFrom !== null) {
+        pinchFrom = null
+        handlersRef.current.onPinchEnd()
+        return
+      }
       if (pointers.size > 0) return
       clearHold()
       const cancelled = event.type === 'pointercancel'

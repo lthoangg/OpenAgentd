@@ -40,10 +40,8 @@ import { useThemePreference } from '@/hooks/useThemePreference'
 import { copyText } from '@/lib/copy-text'
 import { lazySurface } from '@/lib/lazy-surface'
 import { cn } from '@/lib/utils'
-import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { getTerminalRuntime, terminalClosedMessage, useTerminalStore } from '@/stores/useTerminalStore'
 import { closedReasonOf, shellErrorOf } from '@/stores/terminal-state'
-import { terminalFontSize } from '@/lib/terminal-font'
 import { TerminalContextMenu } from './TerminalContextMenu'
 import { addToChatShortcutLabel } from './terminal-keys'
 import { TerminalKeyBar } from './TerminalKeyBar'
@@ -57,6 +55,7 @@ import type { SteerDirection } from './terminal-touch-steer'
 import { useTerminalAutoFocus } from './use-terminal-autofocus'
 import { useTerminalTouch } from './use-terminal-touch'
 import { useTerminalTouchSelection } from './use-terminal-touch-selection'
+import { useTerminalTextSize } from './use-terminal-text-size'
 
 // Opened on demand (⌘F), so it stays out of the startup bundle.
 const TerminalFindBar = lazySurface(() => import('./TerminalFindBar'), 'TerminalFindBar')
@@ -88,7 +87,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const keyboardOpen = useKeyboardOpen()
   const [focusWithin, setFocusWithin] = useState(false)
   const { resolved } = useThemePreference()
-  const textSize = useDisplayPrefsStore((s) => s.textSize)
+  const textSize = useTerminalTextSize()
   // The one open menu: the touch ⋯ sheet or the pointer menu (terminal-menu-state).
   const [terminalMenu, sendMenu] = useReducer(terminalMenuStep, MENU_CLOSED)
   // The find bar while it shows: the query it opened on, and a count that
@@ -113,11 +112,6 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   useEffect(() => {
     useTerminalStore.getState().syncTheme(resolved)
   }, [resolved])
-
-  // The terminal reads at the app's Text size, live.
-  useEffect(() => {
-    useTerminalStore.getState().syncFontSize(terminalFontSize(textSize))
-  }, [textSize])
 
   // Sticky Ctrl and Alt (terminal-modifiers.ts): the next key is sent with
   // them, then a one-key modifier releases and a locked one stays.
@@ -271,7 +265,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const { touchSelection, send: sendTouchSelection, handlers: touchHandlers, selectAll: touchSelectAll } = useTerminalTouchSelection(sessionId)
   // The direction a held finger steering the cursor last sent.
   const [steering, setSteering] = useState<SteerDirection | null>(null)
-  useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, onSteer: setSteering, ...touchHandlers })
+  useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, onSteer: setSteering, ...touchHandlers, ...textSize.pinch })
   // The sheet takes over from the bar: the selection it was over ends.
   const openMoreActions = useCallback(() => {
     sendTouchSelection({ type: 'clear' })
@@ -320,8 +314,17 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       case 'clear':
         useTerminalStore.getState().clear(sessionId)
         break
+      case 'text-larger':
+        textSize.pick(textSize.size + 1)
+        break
+      case 'text-smaller':
+        textSize.pick(textSize.size - 1)
+        break
+      case 'text-reset':
+        textSize.pick(null)
+        break
     }
-  }, [addToChat, openFind, sendTouchSelection, sessionId, touchMenu, touchSelectAll])
+  }, [addToChat, openFind, sendTouchSelection, sessionId, textSize, touchMenu, touchSelectAll])
 
   const search = getTerminalRuntime(sessionId)?.handle?.search
   // A phone always has the key bar; a tablet while its soft keyboard is up
@@ -364,6 +367,11 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
           />
         )}
         {touchMenu && steering && <TerminalSteerPad direction={steering} />}
+        {textSize.shown !== null && (
+          <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-control bg-(--bg-card) px-3 py-1.5 text-xs text-(--color-text) shadow-(--shadow-depth)">
+            Text size {textSize.shown}
+          </div>
+        )}
         {((find && search) || (!touchMenu && !find && hasSelection)) && (
           <div className={cn('absolute z-20 flex flex-col items-end gap-1', isMobile ? 'inset-x-1 top-1' : 'right-4 top-2')}>
             {find && search && (
@@ -428,10 +436,11 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         open={terminalMenu.kind === 'actions'}
         onClose={() => sendMenu({ type: 'close' })}
         title="Terminal"
-        items={touchMoreItems().map((item) => ({
+        items={touchMoreItems(textSize.picked).map((item) => ({
           id: item.action,
           label: item.label,
           separatorBefore: item.separatorBefore,
+          keepOpen: item.keepOpen,
           run: () => runMenuAction(item.action),
         }))}
       />

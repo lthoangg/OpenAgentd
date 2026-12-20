@@ -8,7 +8,7 @@
 import '@testing-library/jest-dom'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const fn = (impl: (...args: never[]) => unknown) => mock(impl as unknown as (...args: unknown[]) => unknown)
 
@@ -123,6 +123,7 @@ beforeEach(() => {
   term.buffer.active.type = 'normal'
   term.scrollLines.mockClear()
   term.select.mockClear()
+  localStorage.removeItem('oad:terminal-font-size')
   term.paste.mockClear()
   keyboard(false)
 })
@@ -282,11 +283,11 @@ describe('phone: hold to select', () => {
     await hold(cell(10, 4))
     press(screen.getByRole('button', { name: 'More actions' }))
     const names = async () => Array.from((await screen.findByRole('dialog', { name: 'Terminal' })).querySelectorAll('button')).map((b) => b.textContent)
-    expect(await names()).toEqual(['Paste', 'Find', 'Select all', 'Clear'])
+    expect(await names()).toEqual(['Paste', 'Find', 'Select all', 'Larger text', 'Smaller text', 'Clear'])
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Terminal' })).toBeNull())
     press(screen.getByRole('button', { name: 'More terminal actions' }))
-    expect(await names()).toEqual(['Paste', 'Find', 'Select all', 'Clear'])
+    expect(await names()).toEqual(['Paste', 'Find', 'Select all', 'Larger text', 'Smaller text', 'Clear'])
     await act(async () => press(screen.getByRole('button', { name: 'Paste' })))
     expect(term.paste).toHaveBeenCalledWith('from the clipboard')
   })
@@ -418,17 +419,47 @@ describe('phone: touch gestures on the terminal', () => {
     expect(term.scrollLines.mock.calls.length).toBe(typedAt)
   })
 
-  it('two fingers do nothing: no scroll, no size change, no key', async () => {
+  it('a pinch sets the terminal text size on this device, 10–20px, with a label while it changes; nothing else', async () => {
     device('phone')
     await openTerminal()
     touch('pointerDown', 100, 100, 1)
     touch('pointerDown', 200, 100, 2)
-    touch('pointerMove', 260, 160, 2)
-    touch('pointerUp', 260, 160, 2)
+    // 100px apart, then 130: 13px × 1.3 ≈ 17.
+    touch('pointerMove', 230, 100, 2)
+    expect(term.options.fontSize).toBe(17)
+    expect(screen.getByText('Text size 17')).toBeInTheDocument()
+    // Far apart: held at 20.
+    touch('pointerMove', 400, 100, 2)
+    expect(term.options.fontSize).toBe(20)
+    touch('pointerUp', 400, 100, 2)
     touch('pointerUp', 100, 100, 1)
-    expect(term.options.fontSize).toBe(13)
+    expect(localStorage.getItem('oad:terminal-font-size')).toBe('20')
     expect(term.scrollLines).not.toHaveBeenCalled()
     expect(sent).toEqual([])
+    // A pinch in from there, past the floor: 10.
+    touch('pointerDown', 100, 100, 1)
+    touch('pointerDown', 300, 100, 2)
+    touch('pointerMove', 110, 100, 2)
+    touch('pointerUp', 110, 100, 2)
+    touch('pointerUp', 100, 100, 1)
+    expect(term.options.fontSize).toBe(10)
+  })
+
+  it('⋯ has Larger and Smaller text, which stay open, and Text size from Settings once one was picked', async () => {
+    device('phone')
+    await openTerminal()
+    press(screen.getByRole('button', { name: 'More terminal actions' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Terminal' })
+    expect(within(sheet).queryByRole('button', { name: 'Text size from Settings' })).toBeNull()
+    press(within(sheet).getByRole('button', { name: /^Larger text/ }))
+    press(within(sheet).getByRole('button', { name: /^Larger text/ }))
+    expect(term.options.fontSize).toBe(15)
+    press(within(sheet).getByRole('button', { name: /^Smaller text/ }))
+    expect(term.options.fontSize).toBe(14)
+    expect(localStorage.getItem('oad:terminal-font-size')).toBe('14')
+    press(within(sheet).getByRole('button', { name: 'Text size from Settings' }))
+    await waitFor(() => expect(term.options.fontSize).toBe(13))
+    expect(localStorage.getItem('oad:terminal-font-size')).toBeNull()
   })
 
   it('a double tap sends nothing', async () => {

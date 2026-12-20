@@ -1,6 +1,8 @@
 /**
  * terminal-font — the terminal's font stack (fixed) and size (the app's
- * Text size setting, so the terminal reads at the size the app does).
+ * Text size setting, so the terminal reads at the size the app does, unless
+ * a pinch or the terminal's own Larger/Smaller text picked one on this
+ * device).
  *
  * Browsers and webviews do not expose the OS's installed font list (it is a
  * fingerprinting vector), so the stack guesses: the most common Nerd Font
@@ -50,4 +52,33 @@ const TERMINAL_FONT_SIZES: Record<TextSize, number> = { compact: 12, default: 13
 
 export function terminalFontSize(size: TextSize): number {
   return TERMINAL_FONT_SIZES[size]
+}
+
+/** The terminal's own text size range (px), for a pinch and Larger/Smaller text. */
+export const TERMINAL_FONT_MIN = 10
+export const TERMINAL_FONT_MAX = 20
+
+const OVERRIDE_KEY = 'oad:terminal-font-size'
+
+export function clampTerminalFont(px: number): number {
+  return Math.min(TERMINAL_FONT_MAX, Math.max(TERMINAL_FONT_MIN, Math.round(px)))
+}
+
+/** The size picked on this device, or ``null`` to follow Text size. */
+export function readTerminalFontOverride(): number | null {
+  try {
+    const raw = Number(localStorage.getItem(OVERRIDE_KEY))
+    return raw ? clampTerminalFont(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export function writeTerminalFontOverride(px: number | null): void {
+  try {
+    if (px === null) localStorage.removeItem(OVERRIDE_KEY)
+    else localStorage.setItem(OVERRIDE_KEY, String(px))
+  } catch {
+    // Storage unavailable (private mode): the size lasts this visit.
+  }
 }

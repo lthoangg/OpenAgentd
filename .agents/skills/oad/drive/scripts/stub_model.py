@@ -80,7 +80,7 @@ message:
 - a ``<workspace>…</workspace>`` note never counts (nor its
   ``<workspace_files>`` and ``<project_instructions>``, the
   ``<openagentd_memory>`` note, the ``<available_skills>`` and ``<agents>``
-  lists or the ``<current_date>``): the
+  lists, the ``<current_date>`` or the ``<attribution>`` note): the
   backend sends them as hidden notes merged into the user message after
   them, and the stub answers what the user wrote
 - a request without ``stream``: the title request's own ``<message>`` text,
@@ -134,7 +134,7 @@ COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
 # The hidden notes naming the session's workspace, holding its project's
 # AGENTS.md and its memory, the installed skills and the date. They go out merged into the next user message, so
 # the stub drops them and answers what the user wrote.
-WORKSPACE_NOTE = re.compile(r"<(workspace|workspace_files|project_instructions|openagentd_memory|available_skills|agents|current_date)\b[^>]*>.*?</\1>\s*", re.S)
+WORKSPACE_NOTE = re.compile(r"<(workspace|workspace_files|project_instructions|openagentd_memory|available_skills|agents|current_date|attribution)\b[^>]*>.*?</\1>\s*", re.S)
 # A Markdown image in a tool result, which the reply after it repeats.
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
 # How much of a user message a reply echoes (`--reply-chars`).

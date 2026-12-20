@@ -178,6 +178,12 @@ def test_the_memory_note_merged_into_a_prompt_is_not_echoed(protocol: str) -> No
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_attribution_note_merged_into_a_prompt_is_not_echoed(protocol: str) -> None:
+    prompt = "<attribution>\ngit commit: `--trailer 'Co-authored-by: X'`\n</attribution>\n\nHello there"
+    assert stub.plan(protocol, user_turn(protocol, prompt)) == ("text", f"Stub reply ({protocol}): Hello there")
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_the_memory_directive_becomes_a_memory_call_with_its_arguments(protocol: str) -> None:
     prompt = 'drive:memory {"page": "user.md", "text": "- Shell: fish"}'
     body = user_turn(protocol, prompt)

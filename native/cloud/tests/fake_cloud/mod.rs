@@ -90,8 +90,8 @@ pub struct Inner {
     pub model_tokens: Vec<String>,
     /// The life of the model tokens issued, in seconds (`None`: 900).
     pub model_token_life: Option<u64>,
-    /// The cloud issues no model tokens (`403 free_model_off`).
-    pub free_model_off: bool,
+    /// The cloud issues no model tokens (`403 hosted_model_off`).
+    pub hosted_model_off: bool,
     /// Every header value of every signed request, in order.
     pub signed_headers: Vec<String>,
     /// The body of each relay token request, in order.
@@ -831,8 +831,8 @@ async fn model_token(State(f): State<Fake>, method: Method, uri: Uri, headers: H
     if serde_json::from_slice::<Value>(&body).ok() != Some(json!({})) {
         return err(400, "invalid_request");
     }
-    if s.free_model_off {
-        return (StatusCode::FORBIDDEN, h, Json(json!({ "error": "free_model_off" }))).into_response();
+    if s.hosted_model_off {
+        return (StatusCode::FORBIDDEN, h, Json(json!({ "error": "hosted_model_off" }))).into_response();
     }
     let token = format!("oadm1.{}.{}", rand_id(24), rand_id(24));
     s.model_tokens.push(token.clone());

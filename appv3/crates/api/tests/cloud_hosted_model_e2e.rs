@@ -1,7 +1,7 @@
-//! The free model on a signed-in server, end to end against the fake cloud
+//! The hosted model on a signed-in server, end to end against the fake cloud
 //! of `native/cloud/tests/fake_cloud` and a fake model endpoint:
 //!
-//! 1. with the cloud refusing (`free_model_off`) nothing reaches the endpoint;
+//! 1. with the cloud refusing (`hosted_model_off`) nothing reaches the endpoint;
 //! 2. a request carries the account's model token, reused while fresh;
 //! 3. a 401 drops that token, and the retry carries a new one;
 //! 4. signed out, no token and no request;
@@ -12,7 +12,7 @@ use crate::cloud_host;
 use std::sync::{Arc, Mutex};
 
 use appv3_providers::factory::build_provider;
-use appv3_providers::free_model::{self, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
+use appv3_providers::hosted_model::{self, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
 use appv3_providers::{ChatMessage, Kwargs, LlmProvider, ProviderError};
 use cloud_host::{local, wait_for, Logs, Server};
 use futures::StreamExt;
@@ -68,7 +68,7 @@ async fn endpoint(refuse: Arc<Mutex<u32>>) -> (String, Seen) {
 }
 
 async fn ask() -> Result<String, ProviderError> {
-    let p: Arc<dyn LlmProvider> = build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new())?;
+    let p: Arc<dyn LlmProvider> = build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new())?;
     let mut s = p.stream(&[ChatMessage::user("hi")], None, &Kwargs::new()).await?;
     let mut out = String::new();
     while let Some(c) = s.next().await {
@@ -93,7 +93,7 @@ async fn a_signed_in_server_uses_its_accounts_model_token_and_only_while_signed_
     let (url, seen) = endpoint(refuse.clone()).await;
     std::env::set_var(FLAG_ENV, "on");
     std::env::set_var(BASE_URL_ENV, &url);
-    assert_eq!(auth_message(ask().await), free_model::SIGN_IN, "a guest server has no token");
+    assert_eq!(auth_message(ask().await), hosted_model::SIGN_IN, "a guest server has no token");
 
     // This server creates the account.
     let account = fake.new_account();
@@ -110,10 +110,10 @@ async fn a_signed_in_server_uses_its_accounts_model_token_and_only_while_signed_
     wait_for(&app, "connected", |v| v["state"] == "connected").await;
 
     // 1. The cloud issues no model tokens: nothing reaches the endpoint.
-    fake.0.lock().unwrap().free_model_off = true;
-    assert_eq!(auth_message(ask().await), free_model::UNAVAILABLE);
+    fake.0.lock().unwrap().hosted_model_off = true;
+    assert_eq!(auth_message(ask().await), hosted_model::UNAVAILABLE);
     assert!(seen.lock().unwrap().is_empty());
-    fake.0.lock().unwrap().free_model_off = false;
+    fake.0.lock().unwrap().hosted_model_off = false;
 
     // 2. The account's token, reused while fresh.
     assert_eq!(ask().await.unwrap(), "hello");
@@ -132,13 +132,13 @@ async fn a_signed_in_server_uses_its_accounts_model_token_and_only_while_signed_
     // 4. Signed out: no token, no request.
     let (s, _) = local(&app, "POST", "/api/cloud/logout", None).await;
     assert!(s.is_success());
-    assert_eq!(auth_message(ask().await), free_model::SIGN_IN);
+    assert_eq!(auth_message(ask().await), hosted_model::SIGN_IN);
     assert_eq!(seen.lock().unwrap().len(), 4);
     assert_eq!(fake.0.lock().unwrap().model_tokens.len(), 2);
 
     // 5. No token in the logs.
     let text = logs.text();
-    assert!(text.contains("free_model_token_refused"), "the capture works");
+    assert!(text.contains("hosted_model_token_refused"), "the capture works");
     for t in &issued {
         assert!(!text.contains(t.as_str()), "a model token was logged");
     }

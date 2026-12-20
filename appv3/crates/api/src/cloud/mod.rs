@@ -572,7 +572,7 @@ pub async fn sign_out() -> Status {
 /// recovered with its recovery code, which the person has yet to see.
 fn spawn_run(identity: Identity, recovered: bool) {
     let fingerprint = fingerprint_of(&identity);
-    // The free model's tokens, from the moment the status says connected.
+    // The hosted model's tokens, from the moment the status says connected.
     if let (Ok(keys), Some(account)) = (identity.keys(), identity.account_id.clone()) {
         model_tokens::publish(Some(Cloud::new(http(), Endpoints::current(), keys, Some(account))));
     }

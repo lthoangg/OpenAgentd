@@ -1,4 +1,4 @@
-//! The free model: an OpenAI-compatible endpoint that only signed-in
+//! The hosted model: an OpenAI-compatible endpoint that only signed-in
 //! OpenAgentd accounts may use (provider id [`PROVIDER_ID`]).
 //!
 //! Its credential is a short-lived model token the signed-in device fetches
@@ -7,10 +7,10 @@
 //! never reads saved keys, so no other provider's key is sent on it, and
 //! the token goes only to the endpoint below.
 //!
-//! - Off unless `OPENAGENTD_FREE_MODEL=on` ([`enabled`]): off, the id is
+//! - Off unless `OPENAGENTD_HOSTED_MODEL=on` ([`enabled`]): off, the id is
 //!   not built, and no plugin may take it.
 //! - The endpoint is pinned in the build ([`PINNED_BASE_URL`]); debug
-//!   builds may point it elsewhere with `OPENAGENTD_FREE_MODEL_URL`. It
+//!   builds may point it elsewhere with `OPENAGENTD_HOSTED_MODEL_URL`. It
 //!   never comes from the cloud, so the cloud cannot send prompts elsewhere.
 //! - The source refreshes a token before it expires. A 401 from the
 //!   endpoint drops the token, fetches one more and retries once; a second
@@ -37,21 +37,21 @@ use std::sync::{Arc, RwLock};
 
 pub const PROVIDER_ID: &str = "openagentd";
 
-/// `on` turns the free model on. Off by default.
-pub const FLAG_ENV: &str = "OPENAGENTD_FREE_MODEL";
+/// `on` turns the hosted model on. Off by default.
+pub const FLAG_ENV: &str = "OPENAGENTD_HOSTED_MODEL";
 
 /// Points a debug build at another endpoint (a local gate).
-pub const BASE_URL_ENV: &str = "OPENAGENTD_FREE_MODEL_URL";
+pub const BASE_URL_ENV: &str = "OPENAGENTD_HOSTED_MODEL_URL";
 
 /// The endpoint release builds use. Empty until it is public: a build
-/// without one has no free model.
+/// without one has no hosted model.
 const PINNED_BASE_URL: &str = "";
 
-pub const UNAVAILABLE: &str = "The free model is not available right now.";
-pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the free model.";
+pub const UNAVAILABLE: &str = "The hosted model is not available right now.";
+pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the hosted model.";
 pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
 
-/// Whether the free model is on (`OPENAGENTD_FREE_MODEL=on`).
+/// Whether the hosted model is on (`OPENAGENTD_HOSTED_MODEL=on`).
 pub fn enabled() -> bool {
     std::env::var(FLAG_ENV).is_ok_and(|v| v.trim().eq_ignore_ascii_case("on"))
 }
@@ -155,10 +155,10 @@ fn call_headers(merged: &Kwargs) -> Vec<(String, String)> {
 /// The provider for `model`, or why there is none.
 pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
     let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
-    Ok(Arc::new(FreeModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: shared_client() }))
+    Ok(Arc::new(HostedModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: shared_client() }))
 }
 
-pub struct FreeModelProvider {
+pub struct HostedModelProvider {
     model: String,
     provider_name: String,
     base_url: String,
@@ -166,7 +166,7 @@ pub struct FreeModelProvider {
     client: reqwest::Client,
 }
 
-impl FreeModelProvider {
+impl HostedModelProvider {
     /// The call's kwargs, with the session's id as `prompt_cache_key` when
     /// the caller gave no cache root: Chat Completions has no other field
     /// that keeps a session on one server.
@@ -203,12 +203,12 @@ impl FreeModelProvider {
             Err(e) if e.status() == Some(401) => tokens.forget(&token),
             done => return done,
         }
-        tracing::info!("free_model_token_refused retry=1");
+        tracing::info!("hosted_model_token_refused retry=1");
         let token = tokens.token().await?;
         match call(self.handler(&token, headers)).await {
             Err(e) if e.status() == Some(401) => {
                 tokens.forget(&token);
-                tracing::warn!("free_model_token_refused retry=0");
+                tracing::warn!("hosted_model_token_refused retry=0");
                 Err(ProviderError::Auth(UNAVAILABLE.into()))
             }
             done => done,
@@ -217,7 +217,7 @@ impl FreeModelProvider {
 }
 
 #[async_trait::async_trait]
-impl LlmProvider for FreeModelProvider {
+impl LlmProvider for HostedModelProvider {
     fn model(&self) -> &str {
         &self.model
     }

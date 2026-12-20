@@ -10,7 +10,7 @@ use std::sync::Mutex;
 fn session_routed_providers_get_the_session_id() {
     assert!(routes_by_session(Some("codex")));
     assert!(routes_by_session(Some("grok")));
-    assert!(routes_by_session(Some(appv3_providers::free_model::PROVIDER_ID)), "the free model routes by the session's cache root");
+    assert!(routes_by_session(Some(appv3_providers::hosted_model::PROVIDER_ID)), "the hosted model routes by the session's cache root");
     assert!(!routes_by_session(Some("openai")));
     assert!(!routes_by_session(None));
 }

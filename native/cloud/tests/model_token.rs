@@ -10,7 +10,7 @@ use fake_cloud::accounts::account;
 use fake_cloud::Fake;
 use openagentd_cloud::account_state::AccountProblem;
 use openagentd_cloud::api::Secret;
-use openagentd_cloud::tokens::FREE_MODEL_OFF;
+use openagentd_cloud::tokens::HOSTED_MODEL_OFF;
 use serde_json::json;
 
 #[tokio::test]
@@ -73,12 +73,12 @@ async fn refusals_are_states_and_are_not_asked_again() {
     let (mut phone, server) = account(&fake, &base).await;
     let account_id = server.cloud.account_id.clone().unwrap();
 
-    fake.0.lock().unwrap().free_model_off = true;
+    fake.0.lock().unwrap().hosted_model_off = true;
     let before = fake.0.lock().unwrap().signed_requests;
     let e = server.cloud.model_token().await.unwrap_err();
-    assert_eq!((e.status, e.code.as_str(), e.is_transient()), (403, FREE_MODEL_OFF, false));
+    assert_eq!((e.status, e.code.as_str(), e.is_transient()), (403, HOSTED_MODEL_OFF, false));
     assert_eq!(fake.0.lock().unwrap().signed_requests - before, 1, "a refusal is not retried");
-    fake.0.lock().unwrap().free_model_off = false;
+    fake.0.lock().unwrap().hosted_model_off = false;
 
     fake.set_problem(&account_id, Some((403, json!({"error": "account_closing"}))));
     let e = server.cloud.model_token().await.unwrap_err();

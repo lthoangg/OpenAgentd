@@ -1,12 +1,12 @@
 #![allow(dead_code)] // `common`'s other helpers are unused in this binary.
 
-//! The free model against a fake endpoint: the model token is its only
+//! The hosted model against a fake endpoint: the model token is its only
 //! credential and goes nowhere else, the session's cache key rides along,
 //! a 401 costs one new token and one retry, and a refusal sends nothing.
 //! Synthetic tokens and keys only.
 
 use appv3_providers::factory::build_provider;
-use appv3_providers::free_model::{self, ModelToken, ModelTokens, TokenRefusal, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
+use appv3_providers::hosted_model::{self, ModelToken, ModelTokens, TokenRefusal, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
 use appv3_providers::openai::{CompletionsDialect, OpenAiProvider};
 use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, LlmProvider, ProviderError};
 use futures::StreamExt;
@@ -114,18 +114,18 @@ impl ModelTokens for Tokens {
     }
 }
 
-/// An isolated home with the free model on at `url`, and `tokens` as its source.
-fn free_model_at(root: &std::path::Path, url: &str, tokens: Tokens) -> Arc<Tokens> {
+/// An isolated home with the hosted model on at `url`, and `tokens` as its source.
+fn hosted_model_at(root: &std::path::Path, url: &str, tokens: Tokens) -> Arc<Tokens> {
     setup(root);
     std::env::set_var(FLAG_ENV, "on");
     std::env::set_var(BASE_URL_ENV, url);
     let tokens = Arc::new(tokens);
-    free_model::set_model_tokens(Some(tokens.clone()));
+    hosted_model::set_model_tokens(Some(tokens.clone()));
     tokens
 }
 
 fn free() -> Arc<dyn LlmProvider> {
-    build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()).unwrap()
+    build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).unwrap()
 }
 
 async fn ask(p: &Arc<dyn LlmProvider>, kwargs: &Kwargs) -> Result<String, ProviderError> {
@@ -150,7 +150,7 @@ fn cache_key(root: &str) -> Kwargs {
 async fn every_request_carries_the_token_and_cache_key_and_no_saved_key() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![]).await;
-    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    let tokens = hosted_model_at(root.path(), &url, Tokens::default());
     // Keys saved for other providers, exported and stored.
     std::env::set_var("OPENAI_API_KEY", "sk-saved-openai-synthetic");
     std::env::set_var("LOCALAI_API_KEY", "saved-local-synthetic");
@@ -166,7 +166,7 @@ async fn every_request_carries_the_token_and_cache_key_and_no_saved_key() {
         assert!(s.head.starts_with("POST /v1/chat/completions "), "{}", s.head);
         assert_eq!(s.bearer(), format!("oadm1.synthetic.{}", i + 1));
         let body = s.json();
-        assert_eq!((body["model"].clone(), body["prompt_cache_key"].clone()), (json!("free-model"), json!("root-session")));
+        assert_eq!((body["model"].clone(), body["prompt_cache_key"].clone()), (json!("hosted-model"), json!("root-session")));
         assert_eq!(s.header("user-agent"), Some(format!("openagentd/{}", appv3_core::VERSION)));
         assert_eq!(s.header("x-openagentd-session").as_deref(), body["prompt_cache_key"].as_str(), "the session header is the cache key");
         assert_eq!(body["messages"][1]["reasoning_content"], "earlier thought", "earlier reasoning goes back");
@@ -181,7 +181,7 @@ async fn every_request_carries_the_token_and_cache_key_and_no_saved_key() {
 async fn a_call_with_only_the_session_id_keys_the_cache_by_it() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![]).await;
-    free_model_at(root.path(), &url, Tokens::default());
+    hosted_model_at(root.path(), &url, Tokens::default());
     let id = uuid::Uuid::now_v7();
     // A lead session's turn, a summary or a goal check: the id, no cache root.
     let lead = Kwargs::from_iter([("session_id".to_string(), json!(id.simple().to_string()))]);
@@ -200,7 +200,7 @@ async fn a_call_with_only_the_session_id_keys_the_cache_by_it() {
 async fn a_401_costs_one_new_token_and_one_retry() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![401]).await;
-    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    let tokens = hosted_model_at(root.path(), &url, Tokens::default());
     assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
     let seen = seen.lock().unwrap().clone();
     let bearers: Vec<String> = seen.iter().map(Seen::bearer).collect();
@@ -224,7 +224,7 @@ async fn other_providers_send_no_openagentd_headers() {
     }
     let seen = seen.lock().unwrap().clone();
     assert_eq!(seen.len(), 2);
-    assert_eq!(seen[0].json()["prompt_cache_key"], "root-session", "the same kwargs as the free model's calls");
+    assert_eq!(seen[0].json()["prompt_cache_key"], "root-session", "the same kwargs as the hosted model's calls");
     for s in &seen {
         assert!(!s.head.to_lowercase().contains("x-openagentd-"), "{}", s.head);
         assert_ne!(s.header("user-agent"), Some(format!("openagentd/{}", appv3_core::VERSION)));
@@ -235,9 +235,9 @@ async fn other_providers_send_no_openagentd_headers() {
 async fn a_second_401_is_an_error_not_a_loop() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![401, 401]).await;
-    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    let tokens = hosted_model_at(root.path(), &url, Tokens::default());
     match ask(&free(), &Kwargs::new()).await {
-        Err(ProviderError::Auth(m)) => assert_eq!(m, free_model::UNAVAILABLE),
+        Err(ProviderError::Auth(m)) => assert_eq!(m, hosted_model::UNAVAILABLE),
         other => panic!("{other:?}"),
     }
     assert_eq!(seen.lock().unwrap().len(), 2);
@@ -253,14 +253,14 @@ async fn a_second_401_is_an_error_not_a_loop() {
 async fn a_refused_token_sends_no_model_request() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![]).await;
-    free_model_at(root.path(), &url, Tokens { refuse: Some(TokenRefusal::SignedOut), ..Default::default() });
-    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == free_model::SIGN_IN));
-    free_model::set_model_tokens(Some(Arc::new(Tokens { refuse: Some(TokenRefusal::Unavailable), ..Default::default() })));
-    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == free_model::UNAVAILABLE));
-    free_model::set_model_tokens(Some(Arc::new(Tokens { refuse: Some(TokenRefusal::Unreachable("cloud unreachable".into())), ..Default::default() })));
+    hosted_model_at(root.path(), &url, Tokens { refuse: Some(TokenRefusal::SignedOut), ..Default::default() });
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == hosted_model::SIGN_IN));
+    hosted_model::set_model_tokens(Some(Arc::new(Tokens { refuse: Some(TokenRefusal::Unavailable), ..Default::default() })));
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == hosted_model::UNAVAILABLE));
+    hosted_model::set_model_tokens(Some(Arc::new(Tokens { refuse: Some(TokenRefusal::Unreachable("cloud unreachable".into())), ..Default::default() })));
     assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Network(_))), "an unreachable cloud is waited out like an offline network");
-    free_model::set_model_tokens(None);
-    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == free_model::SIGN_IN), "no account on this server");
+    hosted_model::set_model_tokens(None);
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == hosted_model::SIGN_IN), "no account on this server");
     assert!(seen.lock().unwrap().is_empty());
 }
 
@@ -298,7 +298,7 @@ async fn the_token_goes_to_no_other_host_and_never_to_disk_or_a_log() {
     tracing::subscriber::set_global_default(tracing_subscriber::fmt().with_max_level(tracing::Level::TRACE).with_writer(move || writer.clone()).finish()).unwrap();
     let root = tempfile::tempdir().unwrap();
     let (url, _) = endpoint(vec![401, 401, 401]).await;
-    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    let tokens = hosted_model_at(root.path(), &url, Tokens::default());
     // A refused token, a retry, an error, then a success.
     assert!(ask(&free(), &Kwargs::new()).await.is_err());
     assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
@@ -313,7 +313,7 @@ async fn the_token_goes_to_no_other_host_and_never_to_disk_or_a_log() {
     let other = other_seen.lock().unwrap().clone();
     assert_eq!(other.len(), 1);
     let logged = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    assert!(logged.contains("free_model_token_refused"), "the capture works");
+    assert!(logged.contains("hosted_model_token_refused"), "the capture works");
     for t in &issued {
         assert!(other.iter().all(|s| !s.head.contains(t.as_str()) && !s.body.contains(t.as_str())), "{t} went to another host");
         assert!(!logged.contains(t.as_str()), "{t} was logged");
@@ -325,17 +325,17 @@ async fn the_token_goes_to_no_other_host_and_never_to_disk_or_a_log() {
 async fn off_the_provider_is_gone() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![]).await;
-    free_model_at(root.path(), &url, Tokens::default());
+    hosted_model_at(root.path(), &url, Tokens::default());
     std::env::remove_var(FLAG_ENV);
-    let e = build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()).err().unwrap();
+    let e = build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).err().unwrap();
     assert!(e.to_string().starts_with("Unsupported provider 'openagentd'."), "{e}");
     std::env::set_var(FLAG_ENV, "off");
-    assert!(build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()).is_err());
+    assert!(build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).is_err());
     // On, with no endpoint in this build and no override: not available.
     std::env::set_var(FLAG_ENV, "on");
     std::env::remove_var(BASE_URL_ENV);
-    match build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()) {
-        Err(ProviderError::Unconfigured(m)) => assert_eq!(m, free_model::UNAVAILABLE),
+    match build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()) {
+        Err(ProviderError::Unconfigured(m)) => assert_eq!(m, hosted_model::UNAVAILABLE),
         other => panic!("{:?}", other.map(|p| p.model().to_string())),
     }
     assert!(seen.lock().unwrap().is_empty());
@@ -358,11 +358,11 @@ async fn ask_with(p: &Arc<dyn LlmProvider>, messages: &[ChatMessage]) -> Result<
 async fn an_image_link_is_refused_with_a_clear_error_and_never_retried() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![200, 400]).await;
-    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    let tokens = hosted_model_at(root.path(), &url, Tokens::default());
     let p = free();
     // A link is refused here: no token, no request.
     match ask_with(&p, &with_image("https://example.com/cat.png")).await {
-        Err(ProviderError::Invalid(m)) => assert_eq!(m, free_model::IMAGE_LINK),
+        Err(ProviderError::Invalid(m)) => assert_eq!(m, hosted_model::IMAGE_LINK),
         other => panic!("{other:?}"),
     }
     assert!(tokens.issued.lock().unwrap().is_empty() && seen.lock().unwrap().is_empty());
@@ -371,7 +371,7 @@ async fn an_image_link_is_refused_with_a_clear_error_and_never_retried() {
     assert!(seen.lock().unwrap()[0].body.contains("data:image/png;base64,iVBORw0KGgo="));
     // The endpoint's own refusal gets the same message, after one request.
     match ask_with(&p, &[ChatMessage::user("hi")]).await {
-        Err(ProviderError::Invalid(m)) => assert_eq!(m, free_model::IMAGE_LINK),
+        Err(ProviderError::Invalid(m)) => assert_eq!(m, hosted_model::IMAGE_LINK),
         other => panic!("{other:?}"),
     }
     assert_eq!(seen.lock().unwrap().len(), 2);

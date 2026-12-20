@@ -21,8 +21,8 @@ pub struct RelayToken {
 /// A relay token is reused until this long before it expires.
 pub const RELAY_TOKEN_MARGIN: Duration = Duration::from_secs(60);
 
-/// A model token (`POST /v1/model/token`): the free model's credential.
-/// Opaque to this client; it goes only to the free model's endpoint.
+/// A model token (`POST /v1/model/token`): the hosted model's credential.
+/// Opaque to this client; it goes only to the hosted model's endpoint.
 #[derive(Debug, Clone)]
 pub struct ModelToken {
     pub token: Secret,
@@ -33,7 +33,7 @@ pub struct ModelToken {
 pub const MODEL_TOKEN_MARGIN: Duration = Duration::from_secs(60);
 
 /// The cloud's answer when it issues no model tokens at all.
-pub const FREE_MODEL_OFF: &str = "free_model_off";
+pub const HOSTED_MODEL_OFF: &str = "hosted_model_off";
 
 /// Longest model token taken (the endpoint refuses longer ones).
 const MODEL_TOKEN_MAX: usize = 1024;
@@ -143,10 +143,10 @@ impl Cloud {
 
     // ---- Model tokens ---------------------------------------------------
 
-    /// The model token for the free model: the one in use until
+    /// The model token for the hosted model: the one in use until
     /// [`MODEL_TOKEN_MARGIN`] before it expires, else a new one, so a
     /// request never starts with a token about to lapse. Requests that ask
-    /// together share one fetch. `403 free_model_off` and the account
+    /// together share one fetch. `403 hosted_model_off` and the account
     /// errors come back as they are: states, not reasons to ask again.
     pub async fn model_token(&self) -> ApiResult<ModelToken> {
         self.model_tokens.get_or_fetch(MODEL_TOKEN_MARGIN, |t| t.expires_in, self.fetch_model_token()).await

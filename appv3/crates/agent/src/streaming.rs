@@ -614,10 +614,10 @@ pub async fn fit_request_images(messages: Vec<ChatMessage>, label: &str) -> Vec<
 /// `stream_and_assemble`.
 /// Providers that route or cache by conversation and need the session id
 /// as the `session_id` kwarg (Codex `session-id`, Grok Build `x-grok-conv-id`)
-/// or its cache root as `prompt_cache_key` (the free model keeps a session
+/// or its cache root as `prompt_cache_key` (the hosted model keeps a session
 /// on one server by it).
 pub fn routes_by_session(provider_name: Option<&str>) -> bool {
-    matches!(provider_name, Some("codex" | "grok" | appv3_providers::free_model::PROVIDER_ID))
+    matches!(provider_name, Some("codex" | "grok" | appv3_providers::hosted_model::PROVIDER_ID))
 }
 
 pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage, Option<Usage>, StreamTiming), ModelError> {

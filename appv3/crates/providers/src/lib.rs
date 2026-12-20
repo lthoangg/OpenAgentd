@@ -10,7 +10,7 @@ pub mod copilot;
 pub mod credentials_migration;
 pub mod creds;
 pub mod factory;
-pub mod free_model;
+pub mod hosted_model;
 pub mod google;
 pub mod grok;
 pub mod http;

@@ -10,11 +10,11 @@ pub fn builtin_providers() -> &'static Vec<Value> {
     C.get_or_init(|| serde_json::from_str(CATALOG_JSON).expect("provider catalog json"))
 }
 
-/// Whether `id` is a built-in provider's id (the free model's included, on or off), ignoring ASCII case: a
+/// Whether `id` is a built-in provider's id (the hosted model's included, on or off), ignoring ASCII case: a
 /// plugin bundle may not take it. Ids that differ in case only are one id to the file system
 /// (`provider-plugins/<id>` is the same folder on a case-insensitive one), so they are one here.
 pub(crate) fn is_builtin_id(id: &str) -> bool {
-    id.eq_ignore_ascii_case(crate::free_model::PROVIDER_ID) || builtin_providers().iter().any(|e| e["id"].as_str().is_some_and(|b| b.eq_ignore_ascii_case(id)))
+    id.eq_ignore_ascii_case(crate::hosted_model::PROVIDER_ID) || builtin_providers().iter().any(|e| e["id"].as_str().is_some_and(|b| b.eq_ignore_ascii_case(id)))
 }
 
 /// The catalog entry of `provider_id`: a builtin or the provider of a running

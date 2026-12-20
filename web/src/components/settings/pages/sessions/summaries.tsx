@@ -87,7 +87,7 @@ export function useSummariesPart(): SettingsPart {
           label="Summarize when a session reaches"
           htmlFor="context-threshold"
           inline
-          description={`Empty means 90% of what the model can hold.${threshold !== null && Number.isFinite(threshold) && threshold > 0 ? ` Now ${threshold.toLocaleString('en-US')} tokens.` : ''}`}
+          description={`Empty means 80% of what the model can hold.${threshold !== null && Number.isFinite(threshold) && threshold > 0 ? ` Now ${threshold.toLocaleString('en-US')} tokens.` : ''}`}
           error={thresholdError}
         >
           <Input

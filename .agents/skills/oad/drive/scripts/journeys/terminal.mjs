@@ -141,7 +141,9 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     }
   }
 
-  const KEYS = ["Esc", "Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter", "More terminal actions"]
+  const PAGE_1 = ["Esc", "Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter"]
+  const PAGE_2 = ["Alt", "Shift+Tab", "|", "/", "~", "-", "Home", "End"]
+  const KEYS = [...PAGE_1, ...PAGE_2, "More terminal actions"]
   const keyNames = () => keys.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent))
   /** The centre of a column's cell on the screen row whose text is exactly ``text``. */
   async function cellOf(text, col) {
@@ -160,9 +162,10 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   }
   const selectionBar = page.getByRole("toolbar", { name: "Selection" })
 
-  await step("one key bar of 11 keys, the same with the keyboard down", async () => {
+  await step("one key bar: two pages of keys, then ⋯ and the keyboard key, the same with the keyboard down", async () => {
     await expect.poll(keyNames).toEqual([...KEYS, "Show keyboard"])
     expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
+    await expect(keys.getByRole("group", { name: "Keys, page 1 of 2" })).toBeInViewport()
   })
 
   await step("↑ then Enter from the bar runs the last command again", async () => {
@@ -170,6 +173,38 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await keys.getByRole("button", { name: "Arrow up" }).click()
     await keys.getByRole("button", { name: "Enter" }).click()
     await expect.poll(() => count("drive-42")).toBeGreaterThan(before)
+  })
+
+  await step("a quick second tap locks Ctrl, drawn with a bar under it", async () => {
+    const ctrl = keys.getByRole("button", { name: /^Ctrl/ })
+    await ctrl.click()
+    await ctrl.click()
+    await expect(ctrl).toHaveAccessibleName("Ctrl, locked")
+  })
+
+  await step("a tap turns the locked Ctrl off", async () => {
+    const ctrl = keys.getByRole("button", { name: /^Ctrl/ })
+    await ctrl.click()
+    await expect(ctrl).toHaveAccessibleName("Ctrl")
+    await expect(ctrl).toHaveAttribute("aria-pressed", "false")
+  })
+
+  await step("swipe the keys left: page 2's | key pipes a command", async () => {
+    const input = panel.getByRole("textbox", { name: "Terminal input" })
+    const page2 = keys.getByRole("group", { name: "Keys, page 2 of 2" })
+    const strip = await keys.getByRole("group", { name: "Keys, page 1 of 2" }).boundingBox()
+    const y = strip.y + strip.height / 2
+    const frames = [[[[strip.x + strip.width - 20, y]], 16]]
+    for (let x = strip.x + strip.width - 40; x > strip.x + 20; x -= 30) frames.push([[[x, y]], 16])
+    frames.push([[]])
+    await fingers(frames)
+    await expect(page2).toBeInViewport({ ratio: 0.9 })
+    await input.focus()
+    await page.keyboard.type(`echo pipe-${run} `)
+    await page2.getByRole("button", { name: "|", exact: true }).click()
+    await page.keyboard.type(" tr a-z A-Z")
+    await page.keyboard.press("Enter")
+    await expect(rows).toContainText(`PIPE-${run.toUpperCase()}`)
   })
 
   await step("a drag down scrolls back through the output", async () => {

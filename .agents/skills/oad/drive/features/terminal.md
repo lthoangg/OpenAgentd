@@ -13,10 +13,11 @@ A shell in the session's workspace, inside the canvas.
   takes the keys at once (no click into it). Exiting the shell closes its tab
   and hides the canvas if that was its last tab, without interrupting typing
   in the chat. Ctrl+D beside Changes leaves Changes open.
-- On a phone: one key bar under the terminal, the same 11 keys with the
-  keyboard up or down (Esc, Tab, Ctrl, ^C, the four arrows, Enter, then ⋯
-  and the keyboard key at the right end). ⋯ opens Paste, Find, Select all
-  and Clear.
+- On a phone: one key bar under the terminal, the same with the keyboard up
+  or down: two pages that swipe sideways (Esc, Tab, Ctrl, ^C, the four
+  arrows, Enter; then Alt, ⇧Tab, `| / ~ -`, Home, End), then ⋯ and the
+  keyboard key at the right end. ⋯ opens Paste, Find, Select all and Clear.
+  A quick second tap on Ctrl or Alt locks it.
 - On a phone: the gestures on the terminal. A drag scrolls. A hold, then
   lift, selects the word under the finger, with handles that widen it and a
   bar over it: Copy, Paste, Add to chat and ⋯ (a hold on blank space: Paste,
@@ -43,6 +44,8 @@ A shell in the session's workspace, inside the canvas.
 - Gestures go through CDP `Input.dispatchTouchEvent` (the journey's
   `fingers` helper): each frame is the touch points at that moment, then a
   pause. Coordinates come from `.xterm-screen`'s box.
+- The key pages are groups "Keys, page 1 of 2" and "Keys, page 2 of 2";
+  a swipe on page 1 scrolls page 2 into view (`toBeInViewport`).
 - The soft keyboard is the visible viewport shrinking: the journey focuses
   the terminal and calls `page.setViewportSize` 300px shorter, which is what
   `useMobileViewportGuards` reads as the keyboard coming up.

@@ -1,7 +1,8 @@
 /**
  * Sticky Ctrl and Alt for touch: the key bar arms a modifier, and the next
  * key (from the soft keyboard or the bar itself) is sent with it, the way a
- * terminal sends a real chord.
+ * terminal sends a real chord. A second tap soon after locks it, so it
+ * applies to every key until tapped again (``pressModifier``).
  *
  * - A character: Ctrl makes it a control code (a–z → 0x01–0x1a, plus
  *   [ \ ] ^ _ ? @); Alt puts ESC before it (Meta-sends-Escape, what readline
@@ -17,6 +18,24 @@
 export interface StickyModifiers {
   ctrl: boolean
   alt: boolean
+}
+
+/** A modifier key on the bar: off, armed for the next key, or locked on. */
+export type ModifierState = 'off' | 'once' | 'locked'
+
+/** How soon (ms) a second tap must follow to lock rather than disarm. */
+const LOCK_WITHIN_MS = 350
+
+/** The state after a tap, ``sinceLast`` ms after this modifier's last tap. */
+export function pressModifier(state: ModifierState, sinceLast: number): ModifierState {
+  if (state === 'off') return 'once'
+  if (state === 'once' && sinceLast < LOCK_WITHIN_MS) return 'locked'
+  return 'off'
+}
+
+/** The state after a key went out with it: a one-key modifier releases. */
+export function afterKey(state: ModifierState): ModifierState {
+  return state === 'once' ? 'off' : state
 }
 
 const ESC = '\x1b'

@@ -68,6 +68,15 @@ A `WARN` line names a process outside the run holding a connection to the
 drive's ports (a Preview tab, a browser left open): the backend counts it as
 a page loader, so the preview journey waits on it. Close it or pick other ports.
 
+The default sandbox and ports are shared by every checkout on the machine:
+another session's `up` from its own worktree replaces yours, and `doctor`
+then passes against that worktree's code. When a run shows UI you did not
+expect, check the web server's folder
+(`lsof -a -p $(cat /tmp/oad-drive/web.pid) -d cwd`). While other sessions
+drive too, use your own `DRIVE_DIR` and ports
+(`DRIVE_DIR=/tmp/oad-drive-x API_PORT=8781 WEB_PORT=5181 MODEL_PORT=8782`)
+on every `up`, `run` and `down`.
+
 ## Drive
 
 ```bash

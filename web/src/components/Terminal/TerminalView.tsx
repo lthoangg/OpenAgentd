@@ -52,7 +52,7 @@ import { TerminalTouchSelection } from './TerminalTouchSelection'
 import { addTerminalSelectionToChat, copyTerminalSelection, pasteIntoTerminal } from './terminal-actions'
 import { touchMoreItems, type TerminalMenuAction } from './terminal-menu'
 import { MENU_CLOSED, terminalMenuStep } from './terminal-menu-state'
-import { stickyModifierTransform, type StickyModifiers } from './terminal-modifiers'
+import { afterKey, pressModifier, stickyModifierTransform, type ModifierState } from './terminal-modifiers'
 import type { SteerDirection } from './terminal-touch-steer'
 import { useTerminalAutoFocus } from './use-terminal-autofocus'
 import { useTerminalTouch } from './use-terminal-touch'
@@ -66,6 +66,10 @@ interface TerminalViewProps {
   sessionId: string
 }
 
+/** The key bar's Ctrl and Alt: off, armed for one key, or locked. */
+type ModifierLocks = { ctrl: ModifierState; alt: ModifierState }
+const NO_MODIFIERS: ModifierLocks = { ctrl: 'off', alt: 'off' }
+
 export function TerminalView({ sessionId }: TerminalViewProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -75,8 +79,10 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   // Read on every render (each store change re-renders): a reconnect after an
   // idle close builds a new xterm, and the attach effect keys on which one.
   const handle = getTerminalRuntime(sessionId)?.handle ?? null
-  const [modifiers, setModifiersState] = useState<StickyModifiers>({ ctrl: false, alt: false })
-  const modifiersRef = useRef<StickyModifiers>({ ctrl: false, alt: false })
+  const [modifiers, setModifiersState] = useState<ModifierLocks>(NO_MODIFIERS)
+  const modifiersRef = useRef<ModifierLocks>(NO_MODIFIERS)
+  // When each modifier was last tapped: a quick second tap locks it.
+  const modifierTappedAt = useRef<Record<keyof ModifierLocks, number>>({ ctrl: -Infinity, alt: -Infinity })
   const isMobile = useIsMobile()
   const touchFirst = useTouchFirst()
   const keyboardOpen = useKeyboardOpen()
@@ -91,10 +97,17 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const [hasSelection, setHasSelection] = useState(false)
   const workspace = meta?.contextKey ?? null
 
-  const setModifiers = useCallback((next: StickyModifiers) => {
+  const setModifiers = useCallback((next: ModifierLocks) => {
     modifiersRef.current = next
     setModifiersState(next)
   }, [])
+
+  const tapModifier = useCallback((name: keyof ModifierLocks) => {
+    const now = performance.now()
+    const since = now - modifierTappedAt.current[name]
+    modifierTappedAt.current[name] = now
+    setModifiers({ ...modifiersRef.current, [name]: pressModifier(modifiersRef.current[name], since) })
+  }, [setModifiers])
 
   // Keep every live terminal's palette in sync with the app theme.
   useEffect(() => {
@@ -106,13 +119,14 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     useTerminalStore.getState().syncFontSize(terminalFontSize(textSize))
   }, [textSize])
 
-  // Sticky Ctrl (terminal-modifiers.ts): the next key is sent with it, then
-  // it releases. Registered on the store so it applies to keystrokes
-  // from xterm's own onData wiring and to the key bar's keys alike.
+  // Sticky Ctrl and Alt (terminal-modifiers.ts): the next key is sent with
+  // them, then a one-key modifier releases and a locked one stays.
+  // Registered on the store so it applies to keystrokes from xterm's own
+  // onData wiring and to the key bar's keys alike.
   useEffect(() => {
     useTerminalStore.getState().setInputTransform(sessionId, stickyModifierTransform(
-      () => modifiersRef.current,
-      () => setModifiers({ ctrl: false, alt: false }),
+      () => ({ ctrl: modifiersRef.current.ctrl !== 'off', alt: modifiersRef.current.alt !== 'off' }),
+      () => setModifiers({ ctrl: afterKey(modifiersRef.current.ctrl), alt: afterKey(modifiersRef.current.alt) }),
     ))
     return () => {
       useTerminalStore.getState().setInputTransform(sessionId, (d) => d)
@@ -401,8 +415,8 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       {showKeyBar && (
         <TerminalKeyBar
           onKey={sendKey}
-          ctrlArmed={modifiers.ctrl}
-          onCtrlToggle={() => setModifiers({ ...modifiersRef.current, ctrl: !modifiersRef.current.ctrl })}
+          modifiers={modifiers}
+          onModifier={tapModifier}
           // A tablet shows the bar only while its keyboard is up.
           keyboardUp={keyboardOpen || !isMobile}
           onToggleKeyboard={keyboardOpen || !isMobile ? hideKeyboard : showKeyboard}

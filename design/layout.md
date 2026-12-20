@@ -204,9 +204,15 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   cursor with arrow keys (one per cell sideways, one per two rows up or
   down, locked to the first axis), a small pad in the corner lighting the
   direction; two fingers do nothing. No gesture has a mode. The touch key
-  bar is one row that never changes or scrolls: Esc, Tab, Ctrl, ^C, the
-  arrows, Enter, then under the right thumb ⋯ (Paste, Find, Select all and
-  Clear as a sheet, the same as the selection bar's ⋯) and the keyboard
-  key, fitting a 390pt phone with the soft keyboard up or down. It shows on a
+  bar is one row, the same with the soft keyboard up or down: two pages of
+  44px keys that swipe sideways (two dots under them; the page is
+  remembered on the device), Esc, Tab, Ctrl, ^C, the arrows and Enter, then
+  Alt, ⇧Tab, `| / ~ -`, Home and End; under the right thumb, on both pages,
+  ⋯ (Paste, Find, Select all and Clear as a sheet, the same as the
+  selection bar's ⋯) and the keyboard key. Keys use words, not icons, except
+  the arrows, Enter, ⋯ and the keyboard. An arrow sends on lift or repeats
+  while held, so a swipe that starts on it sends nothing. Ctrl and Alt arm
+  for one key; a quick second tap locks them (a bar under the word) until
+  tapped again. It shows on a
   phone, and on a tablet while the soft keyboard is up for the terminal.
   Terminal text follows Text size.

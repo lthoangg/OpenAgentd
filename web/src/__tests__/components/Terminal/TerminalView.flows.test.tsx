@@ -325,6 +325,24 @@ describe('phone: key bar', () => {
     expect(screen.getByRole('button', { name: 'Ctrl' })).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('a quick second tap locks Ctrl for every key until it is tapped again', async () => {
+    device('phone')
+    keyboard(true)
+    await openTerminal()
+    const ctrl = () => screen.getByRole('button', { name: /^Ctrl/ })
+    fireEvent.click(ctrl())
+    fireEvent.click(ctrl())
+    expect(ctrl().getAttribute('aria-label')).toBe('Ctrl, locked')
+    act(() => typed('c'))
+    act(() => typed('d'))
+    expect(sent).toEqual(['\x03', '\x04'])
+    expect(ctrl()).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(ctrl())
+    expect(ctrl()).toHaveAttribute('aria-pressed', 'false')
+    act(() => typed('c'))
+    expect(sent.at(-1)).toBe('c')
+  })
+
   it("with the keyboard down, answers a prompt (↓ then Enter), and no key brings the keyboard up", async () => {
     device('phone')
     await openTerminal()

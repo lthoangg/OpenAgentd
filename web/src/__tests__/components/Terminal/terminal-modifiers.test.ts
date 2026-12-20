@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { applyModifiers, stickyModifierTransform, type StickyModifiers } from '@/components/Terminal/terminal-modifiers'
+import { afterKey, applyModifiers, pressModifier, stickyModifierTransform, type StickyModifiers } from '@/components/Terminal/terminal-modifiers'
 
 const CTRL = { ctrl: true, alt: false }
 const ALT = { ctrl: false, alt: true }
@@ -67,5 +67,20 @@ describe('stickyModifierTransform', () => {
     expect(armed()).toEqual(ALT)
     expect(transform('f')).toBe('\x1bf')
     expect(armed()).toEqual({ ctrl: false, alt: false })
+  })
+})
+
+describe('Ctrl and Alt presses', () => {
+  it('a tap arms for one key, a second tap soon after locks, a tap on a locked key turns it off', () => {
+    expect(pressModifier('off', Infinity)).toBe('once')
+    expect(pressModifier('once', 200)).toBe('locked')
+    expect(pressModifier('once', 2000)).toBe('off')
+    expect(pressModifier('locked', 100)).toBe('off')
+  })
+
+  it('a key sent releases a one-key modifier and keeps a locked one', () => {
+    expect(afterKey('once')).toBe('off')
+    expect(afterKey('locked')).toBe('locked')
+    expect(afterKey('off')).toBe('off')
   })
 })

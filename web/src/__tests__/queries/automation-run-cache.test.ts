@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
-import { cachedRunOf, holdsRunOf } from '@/lib/automation-run-cache'
+import { cachedRunOf, holdsRunOf } from '@/queries/automation-run-cache'
 import { queryKeys } from '@/queries/keys'
 
 type Row = { id: string; workspace?: string; scheduled_task_name?: string }

@@ -5,7 +5,7 @@
  * talks to the review dock through postMessage and never touches the app:
  * the page runs on its own loopback origin.
  *
- * Page -> dock:  ready, location, select, console, mode, shortcut (Alt+C, Cmd/Ctrl+W)
+ * Page -> dock:  ready, location, select, console, mode, shortcut (Alt+C, Cmd/Ctrl+W), scroll
  * Dock -> page:  hello, set-mode, pins, show-pin, reload, navigate, history
  *
  * Every message carries { ns: 'openagentd-preview', v: 1 }. Messages are
@@ -851,6 +851,28 @@
 
   w.addEventListener('scroll', renderPins, { capture: true, passive: true });
   w.addEventListener('resize', renderPins);
+
+  // ── Reading direction ─────────────────────────────────────────────────
+  // A phone's toolbar shrinks while the page is read downward and comes
+  // back on the way up, as Safari's does. Only a change of direction is
+  // sent, after a deliberate move (SCROLL_STEP_PX); near the top counts as up.
+  var SCROLL_STEP_PX = 24;
+  var scrollMarks = new WeakMap();
+  var scrollDir = 'up';
+  w.addEventListener('scroll', function (event) {
+    var box = event.target === doc ? doc.scrollingElement || doc.documentElement : event.target;
+    if (!box || typeof box.scrollTop !== 'number') return;
+    var top = box.scrollTop;
+    var mark = scrollMarks.get(box);
+    if (mark === undefined) mark = 0;
+    var dir = top <= SCROLL_STEP_PX ? 'up' : null;
+    if (!dir && Math.abs(top - mark) < SCROLL_STEP_PX) return;
+    if (!dir) dir = top > mark ? 'down' : 'up';
+    scrollMarks.set(box, top);
+    if (dir === scrollDir) return;
+    scrollDir = dir;
+    post({ type: 'scroll', dir: dir });
+  }, { capture: true, passive: true });
 
   // ── Navigation ────────────────────────────────────────────────────────
 

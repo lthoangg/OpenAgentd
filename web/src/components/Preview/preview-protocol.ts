@@ -57,6 +57,8 @@ export type PageMessage =
   | { type: 'location'; path: string; title: string }
   /** The page started to navigate away (``beforeunload``). */
   | { type: 'leaving' }
+  /** The page's reading direction changed: scrolled down, or back up (or to its top). */
+  | { type: 'scroll'; dir: 'up' | 'down' }
   | { type: 'select'; element: ElementDescriptor }
   | { type: 'console'; entries: PreviewConsoleEntry[] }
   | { type: 'mode'; mode: InspectMode }
@@ -153,6 +155,8 @@ function parsePageData(data: unknown): PageMessage | null {
       return { type: 'location', path: str(data.path, '/'), title: str(data.title) }
     case 'leaving':
       return { type: 'leaving' }
+    case 'scroll':
+      return data.dir === 'up' || data.dir === 'down' ? { type: 'scroll', dir: data.dir } : null
     case 'select': {
       const element = parseElement(data.element)
       return element ? { type: 'select', element } : null

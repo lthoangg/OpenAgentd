@@ -20,6 +20,8 @@ describe('parsePageMessage', () => {
   it("reads the page's document id on ready, and the page starting to leave", () => {
     expect(parsePageMessage(event(msg({ type: 'ready', path: '/', title: '', status: 'ok', doc: 'd1' })), ORIGIN, frame)).toEqual({ type: 'ready', path: '/', title: '', status: 'ok', doc: 'd1' })
     expect(parsePageMessage(event(msg({ type: 'leaving' })), ORIGIN, frame)).toEqual({ type: 'leaving' })
+    expect(parsePageMessage(event(msg({ type: 'scroll', dir: 'down' })), ORIGIN, frame)).toEqual({ type: 'scroll', dir: 'down' })
+    expect(parsePageMessage(event(msg({ type: 'scroll', dir: 'sideways' })), ORIGIN, frame)).toBeNull()
   })
 
   it('ignores other origins, other windows, and foreign payloads', () => {

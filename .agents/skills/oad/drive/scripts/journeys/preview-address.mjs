@@ -15,6 +15,8 @@ export default async function previewAddress({ page, expect, step, newSessionInD
   const mentioned = `docs/notes-${run}.html`
   mkdirSync(`${demo}/docs`, { recursive: true })
   writeFileSync(`${demo}/${mentioned}`, `<!doctype html><html><body><h1>Notes ${run}</h1></body></html>\n`)
+  const long = `docs/long-${run}.html`
+  writeFileSync(`${demo}/${long}`, `<!doctype html><html><head><title>Long read ${run}</title></head><body><h1>Long ${run}</h1>${"<p>Line of text to read.</p>".repeat(200)}</body></html>\n`)
   const broken = `docs/broken-${run}.html`
   writeFileSync(`${demo}/${broken}`, `<!doctype html><html><body><h1>Broken ${run}</h1><script>setTimeout(() => console.error("boom ${run}"), 300)</script></body></html>\n`)
 
@@ -119,4 +121,27 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     // A phone goes back to the chat, where the text now is.
     if (phone) await expect(panel).toBeHidden()
   })
+
+  if (phone) {
+    await step("on a phone, reading a long page down shrinks the bar to one line", async () => {
+      await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
+      // The bar stays whole while the console is open: close it to read.
+      await page.getByRole("button", { name: "Close console" }).click()
+      await address().click()
+      await address().fill(long)
+      await address().press("Enter")
+      const frame = page.frameLocator("iframe[title^='Preview page of']")
+      await expect(frame.getByRole("heading", { name: `Long ${run}` })).toBeVisible()
+      await frame.locator("body").hover()
+      await page.mouse.wheel(0, 800)
+      await expect(panel.getByRole("button", { name: /^Show the preview tools: long-/ })).toBeVisible()
+      await expect(address()).toHaveCount(0)
+    })
+
+    await step("a tap on the line brings the tools back", async () => {
+      await panel.getByRole("button", { name: /^Show the preview tools: long-/ }).click()
+      await expect(address()).toBeVisible()
+      await expect(panel.getByRole("button", { name: "Comment on an element" })).toHaveText("Comment")
+    })
+  }
 }

@@ -1,4 +1,4 @@
-// size-ceiling: 984 — split the toolbar from the frame and its messages
+// size-ceiling: 862 — split the page messages and coming back from the frame before adding
 /**
  * PreviewTabView — the review dock's built-in web preview.
  *
@@ -14,37 +14,23 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  ArrowLeft,
-  ArrowRight,
-  ExternalLink,
-  MoreHorizontal,
-  MousePointerClick,
-  RefreshCw,
-  RotateCw,
-  Smartphone,
-  SquareTerminal,
-} from 'lucide-react'
 import { useToastStore } from '@/stores/useToastStore'
 import { type PreviewInfo, type PreviewTarget, addRecentPreviewFile, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { Chip } from '@/components/ui/chip'
-import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
 import { cn } from '@/lib/utils'
 import { usePlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { WORKSPACE_TREE_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
-import { DEVICE_PRESETS, type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
-import { PreviewAddress } from './PreviewAddress'
+import { type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { chatMentionedPages } from './preview-mentions'
 import { RECOVERY_IDLE, isCurrentRecovery, previewRecoveryMachine } from './preview-recovery-state'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { PreviewConsole } from './PreviewConsole'
 import { PreviewPagePicker } from './PreviewPagePicker'
-import { IconButton } from '@/components/ui/icon-button'
+import { PreviewToolbar } from './PreviewToolbar'
 import { useElementSize } from './use-element-size'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { useShortcut } from '@/lib/keyboard/hooks'
@@ -140,9 +126,6 @@ const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 /** Chords the page forwards besides the app's own: Comment and ⌃Tab between tabs. */
 const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD]
 
-/** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
-const PHONE_TOOL_CLASS = 'size-11! rounded-full! [&_svg]:size-5!'
-
 export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onPageTitle, onSendComments, onSendText, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
   const reach = previewMode()
   const available = reach !== 'unavailable'
@@ -189,6 +172,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   }, [target.device, target.orientation, navKey])
   const [consoleEntries, setConsoleEntries] = useState<PreviewConsoleEntry[]>([])
   const [consoleOpen, setConsoleOpen] = useState(false)
+  // The page scrolled down: a phone's bar shrinks to one line until it scrolls up or is tapped.
+  const [slim, setSlim] = useState(false)
   const [comments, setComments] = useState<PreviewComment[]>([])
   const [draft, setDraft] = useState<{ element: ElementDescriptor; anchor: ComposerAnchor } | null>(null)
   // The agent's latest command in this page, shown briefly in the toolbar.
@@ -342,6 +327,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       switch (message.type) {
         case 'ready': {
           movePage({ type: 'ready', down: message.status === 'down', at: performance.now() })
+          setSlim(false)
           setPath(message.path)
           // The server's "nothing running" page is not the page's own name.
           if (message.status !== 'down') onPageTitleRef.current?.(tabId, message.title, message.path)
@@ -362,6 +348,9 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           break
         case 'leaving':
           movePage({ type: 'leaving' })
+          break
+        case 'scroll':
+          setSlim(message.dir === 'down')
           break
         case 'select': {
           if (modeRef.current !== 'inspect') break
@@ -741,146 +730,48 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     )
   }
 
-  // A phone's bottom bar: thumb-sized 44px round tools with 20px glyphs.
-  const phoneTool = phone ? PHONE_TOOL_CLASS : undefined
-
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col overflow-clip">
       {/* A phone's bar is last on screen (order-last); the line sits just above it. */}
       {phone && commentingLine}
-      {/* 40px (44px on touch): the address field is 32px (36px on touch), taller than the 28px tool buttons. */}
       {/* A phone puts the bar at the bottom, in thumb reach, as Safari does (mockup J7). */}
-      <div
-        data-preview-toolbar={phone ? 'bottom' : 'top'}
-        className={cn(
-          // @container: the size label and the agent's name give way by the panel's width, not the window's.
-          '@container flex min-h-10 shrink-0 items-center gap-0.5 border-(--color-border-subtle) bg-(--bg-page) px-1 py-1',
-          // Safari's bottom bar: the address as a full-width pill on top, the
-          // tools spread under it in thumb reach.
-          phone ? 'order-last flex-wrap justify-around gap-y-1 border-t px-2 pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]' : 'border-b',
-        )}
-      >
-        <IconButton className={phoneTool} label="Back" onClick={() => post({ type: 'history', dir: -1 })} disabled={!ready || pageDown} disabledReason={navReason('back')}>
-          <ArrowLeft size={14} aria-hidden="true" />
-        </IconButton>
-        <IconButton className={phoneTool} label="Forward" onClick={() => post({ type: 'history', dir: 1 })} disabled={!ready || pageDown} disabledReason={navReason('forward')}>
-          <ArrowRight size={14} aria-hidden="true" />
-        </IconButton>
-        <IconButton className={phoneTool} label="Refresh" onClick={() => void reload()}>
-          <RefreshCw size={14} aria-hidden="true" />
-        </IconButton>
-        <PreviewAddress
-          url={displayUrl}
-          workspace={workspace}
-          phone={phone}
-          loading={loading && !pageDown}
-          errorCount={errorCount}
-          onShowErrors={() => setConsoleOpen(true)}
-          recent={() => recentPreviewUrls(workspace)}
-          mentioned={() => chatMentionedPages(workspace)}
-          onSubmit={submitUrl}
-          onEdit={() => setAddressError(null)}
-        />
-        {agentAction && (
-          <Chip role="status" title={`The agent is using this page (${agentAction})`}>
-            Agent
-            <span className="sr-only"> is using this page: {agentAction}</span>
-          </Chip>
-        )}
-        <Dropdown
-          aria-label="Device size"
-          value={deviceId}
-          onValueChange={(value) => setDeviceId(devicePreset(value).id)}
-          align="end"
-          dense
-          // rounded-md: a 28px control's corner, not the form trigger's.
-          // dense: 28px on touch too, so it fits the 32px toolbar.
-          // A phone's button is plain like the tools beside it, and takes the
-          // pressed keycap fill while a fixed size is chosen: the page is then
-          // not at the phone's own width.
-          className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !size && 'bg-transparent! text-(--color-text-muted)!') : 'h-7 shrink-0 gap-1 rounded-md px-1.5 text-meta'}
-          trigger={null}
-          // The icon always; the size's name once the panel has room for it.
-          renderValue={() => (
-            <span className="flex items-center gap-1">
-              <Smartphone size={12} aria-hidden="true" />
-              {/* Never over the page: the size shows here, in the button, while the panel resizes. */}
-              {!size && resized ? (
-                <span role="status" className="font-mono tabular-nums">{frameCaption(stage, 1)}</span>
-              ) : (
-                <span className="hidden @lg:inline">{preset.label}</span>
-              )}
-            </span>
-          )}
-        >
-          {DEVICE_PRESETS.map((p) => (
-            <DropdownItem key={p.id} value={p.id}>
-              {p.width ? `${p.label} · ${p.width}×${p.height}` : p.label}
-            </DropdownItem>
-          ))}
-        </Dropdown>
-        {phone && size && (
-          <IconButton className={phoneTool} label={rotated ? 'Rotate back' : 'Rotate'} onClick={() => setRotated((r) => !r)}>
-            <RotateCw size={14} aria-hidden="true" />
-          </IconButton>
-        )}
-        {phone && (
-          <IconButton className={phoneTool} label={designLabel} onClick={() => toggleDesignRef.current()} disabled={designDisabled} pressed={mode === 'inspect'}>
-            <MousePointerClick size={14} aria-hidden="true" />
-          </IconButton>
-        )}
-        {phone ? (
-          // Phones: the rarer tools share one menu, so the address keeps room.
-          <Dropdown
-            aria-label="More preview actions"
-            align="end"
-            dense
-            trigger={
-              <MoreHorizontal size={14} aria-hidden="true" />
-            }
-            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>svg]:hidden')}
-            panelClassName="w-56"
-          >
-            {[
-              <DropdownItem key="console" onSelect={() => setConsoleOpen((o) => !o)}>{consoleOpen ? 'Hide console' : consoleLabel}</DropdownItem>,
-              <DropdownItem key="open" disabled={openDisabled} onSelect={() => pageUrl && void openExternalUrl(pageUrl)}>{openLabel}</DropdownItem>,
-            ].filter(Boolean)}
-          </Dropdown>
-        ) : null}
-        {!phone && size && (
-          <IconButton className={phoneTool} label="Rotate" onClick={() => setRotated((r) => !r)} pressed={rotated}>
-            <RotateCw size={14} aria-hidden="true" />
-          </IconButton>
-        )}
-        {!phone && (
-        <IconButton className={phoneTool} label={consoleLabel} onClick={() => setConsoleOpen((o) => !o)} pressed={consoleOpen}>
-          <SquareTerminal size={14} aria-hidden="true" />
-        </IconButton>
-        )}
-        {!phone && (
-        <IconButton
-          className={phoneTool}
-          label={designLabel}
-          onClick={() => toggleDesignRef.current()}
-          disabled={designDisabled}
-          pressed={mode === 'inspect'}
-        >
-          <MousePointerClick size={14} aria-hidden="true" />
-        </IconButton>
-        )}
-        {/* A relayed page lives on this app's relay, which another browser cannot use. */}
-        {!phone && (
-        <IconButton
-          className={phoneTool}
-          label={openLabel}
-          onClick={() => pageUrl && void openExternalUrl(pageUrl)}
-          disabled={openDisabled}
-          disabledReason={reach === 'relay' ? undefined : 'No page loaded yet'}
-        >
-          <ExternalLink size={14} aria-hidden="true" />
-        </IconButton>
-        )}
-      </div>
+      <PreviewToolbar
+        phone={phone}
+        workspace={workspace}
+        url={displayUrl}
+        loading={loading && !pageDown}
+        canNavigate={ready && !pageDown}
+        navReason={navReason}
+        onHistory={(dir) => post({ type: 'history', dir })}
+        onReload={() => void reload()}
+        errorCount={errorCount}
+        onShowErrors={() => setConsoleOpen(true)}
+        recent={() => recentPreviewUrls(workspace)}
+        mentioned={() => chatMentionedPages(workspace)}
+        onSubmit={submitUrl}
+        onEdit={() => setAddressError(null)}
+        agentAction={agentAction}
+        deviceId={deviceId}
+        onDevice={setDeviceId}
+        fixedSize={Boolean(size)}
+        // A phone's panel resizes with its keyboard, not to try a width: no caption there.
+        resizingCaption={!phone && !size && resized ? frameCaption(stage, 1) : null}
+        rotated={rotated}
+        onRotate={() => setRotated((r) => !r)}
+        commentLabel={designLabel}
+        commentDisabled={designDisabled}
+        commenting={mode === 'inspect'}
+        onComment={() => toggleDesignRef.current()}
+        consoleOpen={consoleOpen}
+        consoleLabel={consoleLabel}
+        onToggleConsole={() => setConsoleOpen((o) => !o)}
+        openLabel={openLabel}
+        openDisabled={openDisabled}
+        openDisabledReason={reach === 'relay' ? undefined : 'No page loaded yet'}
+        onOpen={() => pageUrl && void openExternalUrl(pageUrl)}
+        slim={slim && mode !== 'inspect' && !consoleOpen}
+        onExpand={() => setSlim(false)}
+      />
       {!phone && commentingLine}
       {(error || addressError || scriptMissing) && (
         <div role={error || addressError ? 'alert' : 'status'} className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-meta', error || addressError ? 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)' : 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-muted)')}>

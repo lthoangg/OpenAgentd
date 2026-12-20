@@ -96,6 +96,26 @@ describe('preview inspector', () => {
     expect(received.some((m) => m.type === 'leaving')).toBe(true)
   })
 
+  it('says when the page is read downward and when it goes back up, once per change', async () => {
+    const box = frame.document.querySelector('main') as HTMLElement
+    const scrollTo = async (top: number) => {
+      Object.defineProperty(box, 'scrollTop', { value: top, configurable: true })
+      box.dispatchEvent(new frame.Event('scroll'))
+      await settle()
+    }
+    const dirs = () => received.filter((m) => m.type === 'scroll').map((m) => m.dir)
+    await scrollTo(10)
+    expect(dirs()).toEqual([])
+    await scrollTo(200)
+    await scrollTo(400)
+    expect(dirs()).toEqual(['down'])
+    // A small move back is not a change of direction; a deliberate one is.
+    await scrollTo(390)
+    expect(dirs()).toEqual(['down'])
+    await scrollTo(300)
+    expect(dirs()).toEqual(['down', 'up'])
+  })
+
   it('stops the page from rubber-banding past its edges, at zero specificity', () => {
     const css = Array.from(frame.document.documentElement.querySelectorAll('style')).map((s) => s.textContent).join('')
     expect(css).toContain(':where(html,body){overscroll-behavior:none}')

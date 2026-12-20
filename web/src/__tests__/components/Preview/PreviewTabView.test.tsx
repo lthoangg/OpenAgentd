@@ -581,6 +581,22 @@ describe('PreviewTabView', () => {
     expect(screen.queryByText('boom')).toBeNull()
   })
 
+  it("on a phone, shrinks the bar to one line while the page scrolls down, back on scroll up or a tap", async () => {
+    isMobile = true
+    const { frameWindow } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+    fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }] })
+    fromPage(frameWindow, { type: 'scroll', dir: 'down' })
+    const slim = await screen.findByRole('button', { name: 'Show the preview tools: localhost:5173, 1 error' })
+    expect(screen.queryByRole('textbox', { name: 'Preview address' })).toBeNull()
+    fromPage(frameWindow, { type: 'scroll', dir: 'up' })
+    await screen.findByRole('textbox', { name: 'Preview address' })
+    fromPage(frameWindow, { type: 'scroll', dir: 'down' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Show the preview tools/ }))
+    expect(screen.getByRole('textbox', { name: 'Preview address' })).toBeTruthy()
+    expect(slim.isConnected).toBe(false)
+  })
+
   it('on a phone, Comment is a button on the bar, and a line says commenting is on', async () => {
     isMobile = true
     const { frameWindow } = await renderView()
@@ -590,7 +606,9 @@ describe('PreviewTabView', () => {
       if (button.disabled) throw new Error('not ready')
       return button
     })
-    expect(comment.className).toMatch(/(^|\s)size-11!(\s|$)/)
+    // 44px, and it says what it does in words.
+    expect(comment.className).toMatch(/(^|\s)h-11!(\s|$)/)
+    expect(comment.textContent).toBe('Comment')
     fireEvent.click(comment)
     expect(screen.getByRole('button', { name: 'Stop commenting' }).getAttribute('aria-pressed')).toBe('true')
     const line = screen.getByText('Tap an element to comment').closest('[role="status"]') as HTMLElement

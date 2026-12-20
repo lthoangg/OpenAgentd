@@ -99,6 +99,7 @@ async function renderView(
   target: PreviewTarget = { kind: 'url', url: 'http://localhost:5173/pricing' },
   onSendComments = mock((_text: unknown) => {}),
   onOpenTarget = mock((..._args: unknown[]) => {}),
+  onPageTitle = mock((..._args: unknown[]) => {}),
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // happy-dom loads the iframe's page itself (answered by the interceptor
@@ -117,7 +118,7 @@ async function renderView(
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} />
+        <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} onPageTitle={onPageTitle} />
       </QueryClientProvider>,
     )
   })
@@ -130,7 +131,7 @@ async function renderView(
   const frameWindow = iframe.contentWindow as Window
   const commands: Record<string, unknown>[] = []
   frameWindow.postMessage = ((data: Record<string, unknown>) => commands.push(data)) as typeof frameWindow.postMessage
-  return { iframe, frameWindow, commands, onSendComments, onOpenTarget }
+  return { iframe, frameWindow, commands, onSendComments, onOpenTarget, onPageTitle }
 }
 
 // A loaded page has 0.8 s to answer before it counts as having no script.
@@ -473,6 +474,29 @@ describe('PreviewTabView', () => {
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect(screen.queryByText('Nothing is running on localhost:5173 yet')).toBeNull())
     expect((screen.getByRole('button', { name: /^Comment on an element/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("names the tab after the page's title as it loads and navigates, not after the server's waiting page", async () => {
+    const { frameWindow, onPageTitle } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Waiting for localhost:5173', status: 'down' })
+    expect(onPageTitle).not.toHaveBeenCalled()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+    await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'Pricing'))
+    fromPage(frameWindow, { type: 'location', path: '/about', title: 'About us' })
+    await waitFor(() => expect(onPageTitle).toHaveBeenLastCalledWith('preview:1', 'About us'))
+  })
+
+  it('leads the address with the host at rest, the path muted after it', async () => {
+    const { frameWindow } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+    const rest = await waitFor(() => {
+      const el = document.querySelector('[data-address-at-rest]')
+      if (!el) throw new Error('no address')
+      return el
+    })
+    expect([...rest.children].map((c) => c.textContent)).toEqual(['localhost:5173', '/pricing'])
+    // The field keeps the whole address for assistive tech.
+    expect((screen.getByRole('textbox', { name: 'Preview address' }) as HTMLInputElement).value).toBe('localhost:5173/pricing')
   })
 
   it('a coming back whose listener never answers does not block the next one', async () => {

@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import type { GitCommit, WorkspaceFileInfo } from '@/api/types'
-import type { PreviewTarget } from '@/api/preview'
+import { type PreviewTarget, previewTargetKey } from '@/api/preview'
 import { appShortcut, useAppShortcut, useShortcuts } from '@/lib/keyboard/hooks'
 import { DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, dockTabStepKeys } from '@/lib/app-shortcuts'
 import { getPlatform } from '@/hooks/use-platform'
@@ -271,8 +271,24 @@ export function useDockTabs({
     setState((current) => {
       const existing = current.tabs.find((item) => item.id === id)
       if (existing && options?.focusOnly) return activateTab(current, id)
-      const navKey = existing?.type === 'preview' ? existing.navKey + 1 : 0
-      return openStripTab(current, { id, type: 'preview', title: previewTabTitle(target), target, navKey })
+      const shown = existing?.type === 'preview' ? existing : null
+      const navKey = shown ? shown.navKey + 1 : 0
+      // The same page asked for again keeps the title it reported.
+      const same = shown?.fromPage && previewTargetKey(shown.target) === previewTargetKey(target)
+      return openStripTab(current, same ? { ...shown, target, navKey } : { id, type: 'preview', title: previewTabTitle(target), target, navKey })
+    })
+  }, [])
+
+  /** The page in the Preview tab named itself (its ``<title>``); an empty title goes back to its address. */
+  const retitlePreviewTab = useCallback((tabId: string, pageTitle: string) => {
+    setState((current) => {
+      const title = pageTitle.trim()
+      const tabs = current.tabs.map((tab) => {
+        if (tab.id !== tabId || tab.type !== 'preview') return tab
+        const next = title ? { ...tab, title, fromPage: true } : { ...tab, title: previewTabTitle(tab.target), fromPage: false }
+        return next.title === tab.title && next.fromPage === Boolean(tab.fromPage) ? tab : next
+      })
+      return tabs.some((tab, i) => tab !== current.tabs[i]) ? { ...current, tabs } : current
     })
   }, [])
 
@@ -559,6 +575,7 @@ export function useDockTabs({
     openDiffTab,
     openCommitTab,
     openPreviewTab,
+    retitlePreviewTab,
     openGitTab,
     openHistoryTab,
     openTerminal,

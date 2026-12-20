@@ -67,7 +67,7 @@ import { copyText } from '@/lib/copy-text'
 const STRIP_ICON = 14
 
 /** File, diff and commit tabs name a path or a sha: mono. Views and terminals are words. */
-const namesAPath = (tab: DockTab) => !isViewTab(tab) && tab.type !== 'terminal'
+const namesAPath = (tab: DockTab) => !isViewTab(tab) && tab.type !== 'terminal' && !(tab.type === 'preview' && tab.fromPage)
 
 /** Which ends of the strip cut tabs off. */
 type Clipped = 'none' | 'start' | 'end' | 'both'

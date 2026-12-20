@@ -1,6 +1,7 @@
 /**
- * The Preview tab's address field. At rest it shows the address without
- * `http://`; focused, it shows the whole address and suggests the pages
+ * The Preview tab's address field. At rest it leads with what names the page
+ * (a file's name, a server's host), the folder or path muted after it;
+ * focused, it shows the whole address and suggests the pages
  * this chat mentioned, the ones opened here lately, and the workspace's
  * HTML pages (`preview-suggestions`).
  */
@@ -10,7 +11,7 @@ import { listWorkspacePages } from '@/api/preview'
 import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { queryKeys } from '@/queries/keys'
 import { cn } from '@/lib/utils'
-import { type AddressSuggestion, type SuggestionGroup, addressSuggestions, shortAddress } from './preview-suggestions'
+import { type AddressSuggestion, type SuggestionGroup, addressParts, addressSuggestions, shortAddress } from './preview-suggestions'
 
 const GROUP_TITLE: Record<SuggestionGroup, string> = {
   mentioned: 'Mentioned in this session',
@@ -66,6 +67,7 @@ export function PreviewAddress({ url, workspace, phone, loading, recent, mention
     [focused, mentionedUrls, recentUrls, pages, draft, url],
   )
   const activeIndex = active < suggestions.length ? active : -1
+  const parts = addressParts(url)
 
   const leave = () => {
     setFocused(false)
@@ -132,8 +134,21 @@ export function PreviewAddress({ url, workspace, phone, loading, recent, mention
           phone
             ? 'h-10 rounded-full border-transparent bg-(--bg-key) px-4 text-center text-xs focus:border-(--color-text-subtle) focus:text-left'
             : 'h-8 rounded-xs border-(--color-border) bg-(--bg-input) px-2 font-mono text-xs focus:border-(--color-text-subtle) pointer-coarse:h-9',
+          // At rest the parts below are drawn in place of the text; the value stays for assistive tech.
+          !focused && 'text-transparent',
         )}
       />
+      {!focused && (
+        <p aria-hidden="true" data-address-at-rest="" className={cn('pointer-events-none absolute inset-0 flex min-w-0 items-center gap-1.5 text-xs', phone ? 'justify-center px-4' : 'px-2')}>
+          <span className="max-w-full shrink-0 truncate text-(--color-text)">{parts.name}</span>
+          {/* The name keeps its width; the rest takes what is left, cut from its start so the end of the path stays. */}
+          {parts.rest && (
+            <span dir="rtl" className="min-w-0 shrink-[100] truncate text-left text-(--color-text-muted)">
+              <bdi>{parts.rest}</bdi>
+            </span>
+          )}
+        </p>
+      )}
       {loading && (
         // Safari's way: a thin sweep along the field's bottom edge.
         <div role="progressbar" aria-label="Loading page" className={cn('pointer-events-none absolute bottom-px h-0.5 overflow-hidden rounded-full', phone ? 'inset-x-4' : 'inset-x-px')}>

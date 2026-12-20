@@ -52,8 +52,9 @@ export type DockTab =
    * The one Preview tab (``BROWSER_TAB_ID``): a local dev server or a
    * workspace file. A new page replaces the one it shows; ``navKey`` grows
    * each time it is asked to show a page, so a new path navigates it.
+   * ``fromPage``: ``title`` is the page's own ``<title>``, not its address.
    */
-  | { id: string; type: 'preview'; title: string; target: PreviewTarget; navKey: number }
+  | { id: string; type: 'preview'; title: string; target: PreviewTarget; navKey: number; fromPage?: boolean }
   | { id: string; type: 'terminal'; title: string; termId: string }
   /** A file attached to a sent message, shown from its upload URL. */
   | { id: string; type: 'attachment'; title: string; item: FileLightboxItem }

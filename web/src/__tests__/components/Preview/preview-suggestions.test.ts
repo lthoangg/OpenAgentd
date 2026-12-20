@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { addressSuggestions, shortAddress } from '@/components/Preview/preview-suggestions'
+import { addressParts, addressSuggestions, shortAddress } from '@/components/Preview/preview-suggestions'
 
 // As the server sends them: most recently changed first.
 const pages = ['.agents/plans/a-plan/mockup.html', 'index.html', 'site/pricing.html']
@@ -10,6 +10,21 @@ describe('shortAddress', () => {
     expect(shortAddress('http://localhost:5173/pricing')).toBe('localhost:5173/pricing')
     expect(shortAddress('https://localhost:8443/')).toBe('https://localhost:8443/')
     expect(shortAddress('/docs/index.html')).toBe('/docs/index.html')
+  })
+})
+
+describe('addressParts', () => {
+  it("leads with a file's name, then its folder", () => {
+    expect(addressParts('/docs/site/index.html')).toEqual({ name: 'index.html', rest: 'docs/site/' })
+    expect(addressParts('/index.html')).toEqual({ name: 'index.html', rest: '' })
+    expect(addressParts('/')).toEqual({ name: '/', rest: '' })
+  })
+
+  it("leads with a server's host, then its path", () => {
+    expect(addressParts('http://localhost:5173/app/settings')).toEqual({ name: 'localhost:5173', rest: '/app/settings' })
+    expect(addressParts('http://localhost:5173/')).toEqual({ name: 'localhost:5173', rest: '' })
+    expect(addressParts('https://localhost:8443/a')).toEqual({ name: 'https://localhost:8443', rest: '/a' })
+    expect(addressParts('localhost:3000')).toEqual({ name: 'localhost:3000', rest: '' })
   })
 })
 

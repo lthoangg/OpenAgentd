@@ -11,7 +11,7 @@ export default async function previewAddress({ page, expect, step, newSessionInD
   appendFileSync(`${demo}/.gitignore`, ".agents/plans/\n")
   for (let i = 0; i < 600; i++) writeFileSync(`${demo}/${plans}/notes/${i}.md`, "x\n")
   const mockup = `${plans}/mockup-${run}.html`
-  writeFileSync(`${demo}/${mockup}`, `<!doctype html><html><body><h1>Mockup ${run}</h1></body></html>\n`)
+  writeFileSync(`${demo}/${mockup}`, `<!doctype html><html><head><title>Mockup page ${run}</title></head><body><h1>Mockup ${run}</h1></body></html>\n`)
   const mentioned = `docs/notes-${run}.html`
   mkdirSync(`${demo}/docs`, { recursive: true })
   writeFileSync(`${demo}/${mentioned}`, `<!doctype html><html><body><h1>Notes ${run}</h1></body></html>\n`)
@@ -39,6 +39,12 @@ export default async function previewAddress({ page, expect, step, newSessionInD
   await step("choosing the mockup opens it", async () => {
     await list().getByRole("option", { name: mockup }).click()
     await expect(page.frameLocator(`iframe[title="Preview page of ${mockup}"]`).getByRole("heading", { name: `Mockup ${run}` })).toBeVisible()
+  })
+
+  await step("the tab says the page's title; the address leads with the file name", async () => {
+    await expect(page.getByRole("button", { name: `Preview Mockup page ${run}`, exact: true })).toBeVisible()
+    await expect(panel.locator("[data-address-at-rest] > span").first()).toHaveText(`mockup-${run}.html`)
+    await expect(panel.locator("[data-address-at-rest] > span").nth(1)).toHaveText(`${plans}/`)
   })
 
   await step("typing narrows the list; the chat's page opens in the same tab", async () => {

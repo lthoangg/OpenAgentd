@@ -242,6 +242,7 @@ export function WorkspacePanel({
     openDiffTab,
     openCommitTab,
     openPreviewTab,
+    retitlePreviewTab,
     openGitTab,
     openHistoryTab,
     openTerminal,
@@ -651,6 +652,7 @@ export function WorkspacePanel({
             tabs={visibleTabs}
             activeTabId={activeTabId}
             onPreviewId={handlePreviewId}
+            onPageTitle={retitlePreviewTab}
             onSendComments={onSendPreviewComments}
             onOpenTarget={openPreviewTarget}
             onRequestClose={closeTab}

@@ -30,6 +30,27 @@ export function shortAddress(url: string): string {
   return url.replace(/^http:\/\//i, '')
 }
 
+/**
+ * The address field at rest: what names the page first, the rest muted after
+ * it. A file leads with its name and then its folder; a server address leads
+ * with its host and then the path, whose end is the part kept when it is cut.
+ */
+export function addressParts(url: string): { name: string; rest: string } {
+  const short = shortAddress(url)
+  const scheme = /^[a-z][a-z\d+.-]*:\/\//i.exec(short)?.[0] ?? ''
+  const body = short.slice(scheme.length)
+  // A file tab shows a rooted path; a server address starts with its host.
+  if (!scheme && body.startsWith('/')) {
+    const path = body.slice(1)
+    const cut = path.lastIndexOf('/')
+    return cut < 0 ? { name: path || '/', rest: '' } : { name: path.slice(cut + 1) || path, rest: path.slice(0, cut + 1) }
+  }
+  const slash = body.indexOf('/')
+  if (slash < 0) return { name: short, rest: '' }
+  const path = body.slice(slash)
+  return { name: scheme + body.slice(0, slash), rest: path === '/' ? '' : path }
+}
+
 const isUrl = (address: string) => address.includes('://')
 
 /** One key per page: a URL without `http://`, a file as the rooted path a file tab shows. */

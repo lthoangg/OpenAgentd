@@ -101,6 +101,8 @@ export interface PreviewTabViewProps {
   navKey: number
   /** Tells the dock which preview listener backs this tab. */
   onPreviewId?: (tabId: string, previewId: string) => void
+  /** The page reported its ``<title>`` (empty when it has none). */
+  onPageTitle?: (tabId: string, title: string) => void
   /** Hands the design comments to the composer as a design feedback chip. */
   onSendComments?: (feedback: DesignFeedback) => void
   /** A URL on another origin was entered: open (or focus) its own tab. */
@@ -138,7 +140,7 @@ const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHOR
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
 const PHONE_TOOL_CLASS = 'size-11! rounded-full! [&_svg]:size-5!'
 
-export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onSendComments, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
+export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onPageTitle, onSendComments, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
   const reach = previewMode()
   const available = reach !== 'unavailable'
   const { os } = usePlatform()
@@ -234,6 +236,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   targetRef.current = target
   const onPreviewIdRef = useRef(onPreviewId)
   onPreviewIdRef.current = onPreviewId
+  const onPageTitleRef = useRef(onPageTitle)
+  onPageTitleRef.current = onPageTitle
   const onRequestCloseRef = useRef(onRequestClose)
   onRequestCloseRef.current = onRequestClose
   // The origin the frame was last loaded from: a relay that restarted on
@@ -336,6 +340,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         case 'ready': {
           movePage({ type: 'ready', down: message.status === 'down', at: performance.now() })
           setPath(message.path)
+          // The server's "nothing running" page is not the page's own name.
+          if (message.status !== 'down') onPageTitleRef.current?.(tabId, message.title)
           if (message.doc && message.doc !== docRef.current) {
             // A new page, as in a browser's console without "Preserve log".
             if (docRef.current !== null) setConsoleEntries([])
@@ -349,6 +355,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         }
         case 'location':
           setPath(message.path)
+          onPageTitleRef.current?.(tabId, message.title)
           break
         case 'leaving':
           movePage({ type: 'leaving' })

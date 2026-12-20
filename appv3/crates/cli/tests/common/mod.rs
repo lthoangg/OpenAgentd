@@ -59,7 +59,7 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
 /// keychain: reading the keychain costs every `agentd` process 0.1 to 3 s,
 /// and these tests only reach local plain-HTTP servers. The roots stay real
 /// (`rustls-native-certs` honours `SSL_CERT_FILE`), so HTTPS would still work.
-pub fn quick_tls_roots(cmd: &mut Command) {
+fn quick_tls_roots(cmd: &mut Command) {
     const BUNDLE: &str = "/etc/ssl/cert.pem";
     if cfg!(target_os = "macos") && Path::new(BUNDLE).is_file() {
         cmd.env("SSL_CERT_FILE", BUNDLE);

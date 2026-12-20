@@ -3,7 +3,7 @@
 //! POST, and the server coming back after the binary was swapped.
 #![cfg(unix)]
 
-use crate::common;
+use crate::common::{free_port, sandbox};
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -11,34 +11,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-const DIRS: [(&str, &str); 6] = [
-    ("OPENAGENTD_DATA_DIR", "data"),
-    ("OPENAGENTD_CONFIG_DIR", "config"),
-    ("OPENAGENTD_STATE_DIR", "state"),
-    ("OPENAGENTD_CACHE_DIR", "cache"),
-    ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ("HOME", "home"),
-];
-
 fn command(bin: &Path, root: &Path, releases: &str) -> Command {
     let mut cmd = Command::new(bin);
     cmd.current_dir(root).stdin(Stdio::null());
-    for (k, d) in DIRS {
-        cmd.env(k, root.join(d));
-    }
-    cmd.env("OPENAGENTD_ENV", "production")
-        .env("NO_COLOR", "1")
-        .env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
-        .env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false")
-        .env("OPENAGENTD_RELEASES_URL", releases)
+    sandbox(&mut cmd, root);
+    cmd.env("OPENAGENTD_RELEASES_URL", releases)
         // The upgrade's stage two waits 1.5 s for the API's answer to go out;
         // a local client has it at once.
         .env("OPENAGENTD_UPGRADE_GRACE_MS", "100")
-        .env("PATH", path_without_brew());
-    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_HANDSHAKE_FILE", "OPENAGENTD_UPGRADE_STAGE"] {
-        cmd.env_remove(k);
-    }
-    common::quick_tls_roots(&mut cmd);
+        .env("PATH", path_without_brew())
+        .env_remove("OPENAGENTD_UPGRADE_STAGE");
     cmd
 }
 
@@ -49,8 +31,6 @@ fn path_without_brew() -> std::ffi::OsString {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::join_paths(std::env::split_paths(&path).filter(|dir| !dir.join("brew").is_file())).unwrap()
 }
-
-use common::free_port;
 
 /// One `Connection: close` request → (status, body); `None` while nothing answers.
 fn http(port: u16, method: &str, path: &str, token: Option<&str>) -> Option<(u16, serde_json::Value)> {

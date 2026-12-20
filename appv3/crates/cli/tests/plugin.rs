@@ -6,6 +6,7 @@
 //! The plugin fixtures live in the `plugins` crate and are shared with its
 //! tests.
 
+use crate::common::{free_port, sandbox_cli};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -15,10 +16,6 @@ use std::sync::{Arc, Mutex};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("plugins").join("tests").join("fixtures").join(name)
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -57,7 +54,6 @@ struct Sandbox {
 impl Sandbox {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(root.path().join("home")).unwrap();
         let sb = Sandbox { root };
         sb.point_at(free_port(), None);
         sb
@@ -86,41 +82,10 @@ impl Sandbox {
     fn command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
         cmd.args(args).current_dir(self.root.path()).stdin(Stdio::null());
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-            ("HOME", "home"),
-            ("USERPROFILE", "home"),
-            ("XDG_CONFIG_HOME", "home/.config"),
-        ] {
-            cmd.env(k, self.path(d));
-        }
+        sandbox_cli(&mut cmd, self.root.path());
         // A pinned install would count itself at openagentd.dev: never from a test.
-        cmd.env("OPENAGENTD_ENV", "production").env("NO_COLOR", "1").env("GIT_CONFIG_NOSYSTEM", "1").env("OPENAGENTD_MARKETPLACE", "off");
-        for k in [
-            "OPENAGENTD_DESKTOP_TOKEN",
-            "OPENAGENTD_ACCESS_KEY",
-            "OPENAGENTD_HANDSHAKE_FILE",
-            "OPENAGENTD_PLUGINS_DIRS",
-            "DATABASE_URL",
-            "OPENAGENTD_DATABASE_URL",
-            "AGENTS_DIR",
-            "OPENAGENTD_AGENTS_DIR",
-            "SKILLS_DIR",
-            "OPENAGENTD_SKILLS_DIR",
-            "APP_ENV",
-            "RUST_LOG",
-            "LOG_LEVEL",
-            "OPENAGENTD_LOG_LEVEL",
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "GIT_INDEX_FILE",
-            "OPENAGENTD_MARKETPLACE_URL",
-            "OPENAGENTD_GALLERY",
-        ] {
+        cmd.env("XDG_CONFIG_HOME", self.path("home/.config")).env("GIT_CONFIG_NOSYSTEM", "1").env("OPENAGENTD_MARKETPLACE", "off");
+        for k in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "OPENAGENTD_MARKETPLACE_URL", "OPENAGENTD_GALLERY"] {
             cmd.env_remove(k);
         }
         cmd

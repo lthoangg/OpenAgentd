@@ -89,7 +89,7 @@ const AGENT_ACTIVITY_MS = 4000
 const LOADING_CAP_MS = 20_000
 /** Room under a framed page for the line that says its size. */
 const FRAME_CAPTION_PX = 20
-/** How long a Responsive page's size stays on screen after the panel was resized. */
+/** How long the size button says a Responsive page's size after the panel was resized. */
 const RESIZE_CAPTION_MS = 1200
 /** How long Undo stays on offer after comments were removed, as for a deleted session. */
 const COMMENT_UNDO_MS = 10_000
@@ -216,7 +216,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const scale = fitScale(size, { width: stage.width - 16, height: stage.height - 16 - FRAME_CAPTION_PX })
   const scaleRef = useRef(scale)
   scaleRef.current = scale
-  // In Responsive the page is as wide as the panel: say its size for a moment while that changes.
+  // In Responsive the page is as wide as the panel: the size button says its size for a moment while that changes.
   const [resized, setResized] = useState(false)
   const measuredRef = useRef(false)
   useEffect(() => {
@@ -804,7 +804,12 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           renderValue={() => (
             <span className="flex items-center gap-1">
               <Smartphone size={12} aria-hidden="true" />
-              <span className="hidden @lg:inline">{preset.label}</span>
+              {/* Never over the page: the size shows here, in the button, while the panel resizes. */}
+              {!size && resized ? (
+                <span role="status" className="font-mono tabular-nums">{frameCaption(stage, 1)}</span>
+              ) : (
+                <span className="hidden @lg:inline">{preset.label}</span>
+              )}
             </span>
           )}
         >
@@ -921,11 +926,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
             </p>
           )}
         </div>
-        {!size && resized && !pageDown && (
-          <p role="status" className="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-(--bg-card) px-2 py-0.5 font-mono text-meta text-(--color-text-2) shadow-(--shadow-depth)">
-            {frameCaption(stage, 1)}
-          </p>
-        )}
         {(pageDown || (error && !ready)) && (
           // The proxy's own page keeps retrying underneath; this says the same in the app's colours, with pages to open instead.
           <PreviewPagePicker

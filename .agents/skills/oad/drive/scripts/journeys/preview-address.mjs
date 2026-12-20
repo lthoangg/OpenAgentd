@@ -48,6 +48,18 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     await expect(panel.locator("[data-address-at-rest] > span").nth(1)).toHaveText(`${plans}/`)
   })
 
+  if (!phone) {
+    await step("resizing the canvas shows the page's size in the size button, not over the page", async () => {
+      const handle = page.getByRole("separator", { name: "Resize canvas" })
+      const box = await handle.boundingBox()
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(box.x - 60, box.y + box.height / 2, { steps: 5 })
+      await page.mouse.up()
+      await expect(panel.getByRole("button", { name: "Device size" }).getByRole("status")).toHaveText(/^\d+ × \d+$/)
+    })
+  }
+
   await step("typing narrows the list; the chat's page opens in the same tab", async () => {
     await address().click()
     await address().fill(`notes-${run}`)

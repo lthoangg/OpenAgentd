@@ -202,10 +202,32 @@ export function ThemePickers() {
       </PanelRow>
     )
   }
+  const hasWash = Boolean(choice.light?.wash || choice.dark?.wash)
+  const washIntensityPct = Math.round((choice.washIntensity ?? 1) * 100)
   return (
     <>
       {picker('light', 'Light theme')}
       {picker('dark', 'Dark theme')}
+      {hasWash && (
+        <PanelRow label="Wash intensity" description="Adjust gradient wash strength live (25% to 200%).">
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              aria-label="Wash intensity"
+              aria-valuetext={`${washIntensityPct}%`}
+              min={25}
+              max={200}
+              step={5}
+              value={washIntensityPct}
+              onChange={(event) => update({ ...choice, washIntensity: Number(event.target.value) / 100 })}
+              className="h-1.5 w-28 cursor-pointer accent-(--color-accent) pointer-coarse:h-9 sm:w-32"
+            />
+            <span className="w-10 text-right font-mono text-xs tabular-nums text-(--color-text-muted)">
+              {washIntensityPct}%
+            </span>
+          </div>
+        </PanelRow>
+      )}
     </>
   )
 }

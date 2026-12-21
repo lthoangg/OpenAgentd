@@ -119,6 +119,23 @@ describe('Vim mode — the preview page in front', () => {
     expect(preview.scrolls).toEqual([])
   })
 
+  it('scrolls the dock preview page on j and k from a focused control in the dock', () => {
+    const dock = document.createElement('div')
+    dock.setAttribute('data-focus-region', 'dock')
+    const button = document.createElement('button')
+    dock.appendChild(button)
+    document.body.appendChild(dock)
+    const seen: string[] = []
+    button.addEventListener('keydown', (event) => { if (event.key.length > 1) seen.push(event.key) })
+    const preview = previewTarget()
+    renderMode(true)
+    button.focus()
+    press(button, 'j')
+    press(button, 'k')
+    expect(preview.scrolls).toEqual([3, -3])
+    expect(seen).toEqual([])
+  })
+
   it('sends Home and End to a focused control in the dock, not the preview page', () => {
     const dock = document.createElement('div')
     dock.setAttribute('data-focus-region', 'dock')

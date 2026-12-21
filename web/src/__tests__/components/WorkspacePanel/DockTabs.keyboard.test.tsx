@@ -368,6 +368,21 @@ describe('dock tab keys', () => {
     }
   })
 
+  it('leaves Home and End native in the tab strip with Vim mode off', async () => {
+    await renderDock()
+    await pick('Terminal 2')
+    const second = tab('Terminal 2')
+    act(() => second.focus())
+    const home = await pressKey('Home', second)
+    expect(home.defaultPrevented).toBe(false)
+    expect(isActive('Terminal 2')).toBe(true)
+    expect(document.activeElement).toBe(second)
+    const end = await pressKey('End', second)
+    expect(end.defaultPrevented).toBe(false)
+    expect(isActive('Terminal 2')).toBe(true)
+    expect(document.activeElement).toBe(second)
+  })
+
   it('keeps g g and G on a one-tab strip', async () => {
     await renderDock({ terminals: 0 })
     const dispose = installVim()

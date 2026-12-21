@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { APP_SHORTCUTS, type AppShortcutName } from '@/lib/app-shortcuts'
 import { formatChord } from '@/lib/keyboard/chord'
 import { shortcutHelp } from '@/lib/keyboard/help'
+import { VIM_KEY_TABLE } from '@/lib/keyboard/vim-key-table'
 
 const find = (os: 'macos' | 'windows' | 'ios', label: string, desktopApp = false) =>
   shortcutHelp(os, { desktopApp }).flatMap((group) => group.entries).find((entry) => entry.label === label)
@@ -157,9 +158,13 @@ describe('shortcutHelp — Vim mode', () => {
     // It sits after Moving around, before Terminal.
     expect(on.map((group) => group.title).indexOf('Vim keybindings')).toBe(on.map((group) => group.title).indexOf('Moving around') + 1)
     const entries = on.find((group) => group.title === 'Vim keybindings')?.entries ?? []
-    expect(entries).toEqual([
-      { label: 'Scroll the area in front three lines', keys: ['j', 'k'] },
-      { label: 'Reload the preview page', keys: ['r'] },
-    ])
+    // The sheet lists the one key table, Space drawn by name.
+    expect(entries).toEqual(VIM_KEY_TABLE.map((entry) => ({
+      label: entry.label,
+      keys: entry.keys.map((key) => (key === ' ' ? 'Space' : key)),
+    })))
+    expect(entries).toContainEqual({ label: 'Write a message', keys: ['i'] })
+    expect(entries).toContainEqual({ label: 'Go to the first item', keys: ['g', 'g'] })
+    expect(entries).toContainEqual({ label: 'Leader key', keys: ['Space'] })
   })
 })

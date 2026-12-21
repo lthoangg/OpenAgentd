@@ -18,10 +18,12 @@ import type { InputComposerHandle } from '@/components/InputComposer'
 import { composerRef } from '@/__tests__/helpers/chatview/composer-handle'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
+import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
 import { requestComposerInsert } from '@/lib/composer/composer-insert'
 import { composerDrafts } from '@/lib/composer-drafts'
 import { noteShellResume, watchShellResume } from '@/lib/shell-resume'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { createDefaultAgentStream } from '@/stores/useAgentStore/defaults'
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
@@ -89,11 +91,13 @@ beforeEach(() => {
     sessionRun: runOf(true),
     _abortController: null,
   })
+  useDisplayPrefsStore.setState({ vimMode: false })
 })
 
 afterEach(() => {
   cleanup()
   _resetKeyboardForTests()
+  useDisplayPrefsStore.setState({ vimMode: false })
 })
 
 describe('useSessionBootstrap type-to-focus', () => {
@@ -121,6 +125,40 @@ describe('useSessionBootstrap type-to-focus', () => {
     )
     type(screen.getByRole('button', { name: 'Cancel' }), 'h')
     expect(insertText).not.toHaveBeenCalled()
+  })
+
+  it('leaves every printable key outside a field without a draft while Vim mode is on', () => {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const insertText = mock((_text: unknown) => {})
+    const focus = mock(() => {})
+    render(<Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composerRef({ insertText, focus })} />)
+    const area = document.createElement('div')
+    area.setAttribute('data-focus-region', 'transcript')
+    document.body.appendChild(area)
+    try {
+      for (const key of ['h', 'j', 'k', 'r', 'x', 'G', '7', '?', ' ']) type(area, key)
+    } finally {
+      area.remove()
+    }
+    expect(insertText).not.toHaveBeenCalled()
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('puts focus in the composer when i is pressed in Vim mode', () => {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const focus = mock(() => {})
+    render(<Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composerRef({ focus })} />)
+    const dispose = installVimModeBindings()
+    const area = document.createElement('div')
+    area.setAttribute('data-focus-region', 'transcript')
+    document.body.appendChild(area)
+    try {
+      type(area, 'i')
+    } finally {
+      dispose()
+      area.remove()
+    }
+    expect(focus).toHaveBeenCalledTimes(1)
   })
 })
 

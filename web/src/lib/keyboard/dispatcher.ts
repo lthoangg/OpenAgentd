@@ -47,6 +47,31 @@ export interface ShortcutOptions {
 /** Return ``false`` to leave the key to the next match. */
 export type ShortcutHandler = (event: KeyboardEvent) => void | boolean
 
+/**
+ * Vim mode's bare-key gate, registered only while the mode is on.
+ * ``prefixKey`` sees each key before shortcuts to run or end a pending
+ * prefix; ``bareKey`` consumes a bare printable key outside text fields.
+ */
+export interface BareKeyGate {
+  /** True when the key was consumed as part of a pending prefix (Esc, repeat or a full pair). */
+  prefixKey: (event: KeyboardEvent) => boolean
+  /** A focused widget already handled the key: end any wait without running the table. */
+  abandonPrefix: (event: KeyboardEvent) => void
+  /** Consume a bare printable key outside a text field; true when the gate took it. */
+  bareKey: (event: KeyboardEvent) => boolean
+}
+
+let bareKeyGate: BareKeyGate | null = null
+
+/** Install the mode's gate; returns the cleanup that takes it out. */
+export function registerBareKeyGate(gate: BareKeyGate): () => void {
+  installKeyboard()
+  bareKeyGate = gate
+  return () => {
+    if (bareKeyGate === gate) bareKeyGate = null
+  }
+}
+
 interface Binding {
   seq: number
   chord: KeyChord
@@ -121,12 +146,29 @@ function currentOs() {
 }
 
 function dispatchKey(event: KeyboardEvent): void {
-  if (event.defaultPrevented || isImeComposing(event)) return
+  if (isImeComposing(event)) return
+  const gate = bareKeyGate
+  // With Vim mode on, a file or diff viewer is not a text field for the gate.
+  const editable = isEditableTarget(event.target, !gate)
+  if (event.defaultPrevented) {
+    // The focused widget ran first and took this key; it still ends a wait.
+    if (gate && !editable) gate.abandonPrefix(event)
+    return
+  }
   const os = currentOs()
   const stack = layerStack()
   const top = stack.at(-1) ?? null
   const blocking = [...stack].reverse().find((layer) => layer.kind !== 'transient') ?? null
-  const editable = isEditableTarget(event.target)
+  // A pending Vim prefix sees the next bare key before shortcuts only when
+  // no layer blocks the app; a blocking layer's key or a modifier chord ends
+  // the wait and acts as itself (Esc then closes the layer).
+  if (gate && !editable) {
+    if (blocking) gate.abandonPrefix(event)
+    else if (gate.prefixKey(event)) {
+      event.preventDefault()
+      return
+    }
+  }
 
   const matches = bindings
     .filter((binding) => {
@@ -163,6 +205,13 @@ function dispatchKey(event: KeyboardEvent): void {
 
   const app = free.filter((binding) => !binding.options().within)
   if (!blocking) {
+    // The mode's gate is the last stop before app shortcuts: at this point
+    // the focused widget's handlers and region keys ran, and a bare key
+    // outside a text field runs from the table or is swallowed.
+    if (gate && !editable && gate.bareKey(event)) {
+      event.preventDefault()
+      return
+    }
     // The menus open before the key: a toggle that just closed one is no matter.
     const open = stack.filter((layer) => layer.kind === 'transient')
     if (run(app, event)) for (const layer of open) layer.close()
@@ -184,5 +233,6 @@ function dispatchKey(event: KeyboardEvent): void {
 
 export function _resetKeyboardForTests(): void {
   bindings = []
+  bareKeyGate = null
   _resetLayersForTests()
 }

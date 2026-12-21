@@ -49,7 +49,7 @@ import type { DesignFeedback } from '@/lib/design-feedback'
 import { useShortcut } from '@/lib/keyboard/hooks'
 import { formatChord } from '@/lib/keyboard/chord'
 import { frameKeymap, useFrameKeys } from '@/lib/keyboard/frames'
-import { VIM_MODE_CHORDS } from '@/lib/keyboard/vim-keys'
+import { vimForwardedChords } from '@/lib/keyboard/vim-key-table'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useVimPreviewTarget } from './use-vim-preview-target'
 import { NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD } from '@/lib/app-shortcuts'
@@ -140,7 +140,7 @@ const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHOR
 
 /** The page's forwarder list: the app's chords, plus Vim mode's while it is on. */
 function pageKeymap(os: Parameters<typeof frameKeymap>[0], vimMode: boolean) {
-  return frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...VIM_MODE_CHORDS] : PAGE_EXTRA_CHORDS)
+  return frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS)
 }
 
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */

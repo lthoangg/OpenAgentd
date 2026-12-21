@@ -1,30 +1,38 @@
 /**
- * Registers Vim mode's three keys while the mode is on.
+ * Installs Vim mode's key gate while the mode is on.
  *
- * Loaded only once this device turns the mode on (``routes/__root``), so a
- * device that never uses it keeps the mode's code out of the startup bundle.
- * Returns the cleanup that takes the keys back.
+ * Loaded only once this device turns the mode on (``routes/__root``);
+ * the key table, its handlers and the quiet hint stay out of the startup
+ * bundle. The gate looks a bare key up in the table and runs its handler,
+ * or swallows it and shows the quiet ``i`` hint. A pending prefix is ended
+ * by Escape or any other key, and by a pointer press or focus moving into
+ * a text field.
  */
-import { registerShortcut } from './dispatcher'
-import {
-  VIM_RELOAD_PREVIEW_CHORD,
-  VIM_SCROLL_DOWN_CHORD,
-  VIM_SCROLL_LINES,
-  VIM_SCROLL_UP_CHORD,
-} from './vim-keys'
-import { reloadPreviewSurface, scrollReadingSurface } from './vim-mode'
+import { isEditableTarget } from './is-editable-target'
+import { registerBareKeyGate } from './dispatcher'
+import { hideVimWriteHint } from './vim-hint'
+import { vimKeyGate } from './vim-key-table'
+import { endVimPrefix, resetVimPrefix } from './vim-prefix'
 
 export function installVimModeBindings(): () => void {
-  const stop = [
-    registerShortcut(VIM_SCROLL_DOWN_CHORD, () => {
-      scrollReadingSurface(VIM_SCROLL_LINES)
-    }),
-    registerShortcut(VIM_SCROLL_UP_CHORD, () => {
-      scrollReadingSurface(-VIM_SCROLL_LINES)
-    }),
-    registerShortcut(VIM_RELOAD_PREVIEW_CHORD, () => {
-      reloadPreviewSurface()
-    }),
-  ]
-  return () => stop.forEach((off) => off())
+  resetVimPrefix()
+  const unregister = registerBareKeyGate(vimKeyGate)
+  const leave = () => {
+    endVimPrefix()
+    hideVimWriteHint()
+  }
+  const onFocusIn = (event: FocusEvent) => {
+    if (isEditableTarget(event.target)) leave()
+  }
+  window.addEventListener('pointerdown', leave, true)
+  document.addEventListener('focusin', onFocusIn)
+  window.addEventListener('blur', leave)
+  return () => {
+    unregister()
+    resetVimPrefix()
+    hideVimWriteHint()
+    window.removeEventListener('pointerdown', leave, true)
+    document.removeEventListener('focusin', onFocusIn)
+    window.removeEventListener('blur', leave)
+  }
 }

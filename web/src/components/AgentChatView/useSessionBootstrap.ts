@@ -382,11 +382,12 @@ export function useSessionBootstrap({
     if (isMobile || paletteOpen || !workspace || isSessionLoading) return
 
     const handler = (e: KeyboardEvent) => {
+      // Vim mode's key gate owns every bare key: it runs the table entry or
+      // swallows the key, so no bare key may start a draft.
+      if (useDisplayPrefsStore.getState().vimMode) return
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key.length !== 1 || e.key.trim().length === 0) return
       if (isEditableTarget(e.target)) return
-      // A key Vim mode owns scrolls or reloads instead of starting a draft.
-      if (!e.shiftKey && e.key.length === 1 && 'jkr'.includes(e.key) && useDisplayPrefsStore.getState().vimMode) return
       // A dialog, overlay or lightbox is open: the letter is not for the chat.
       if (topBlockingLayer()) return
       e.preventDefault()

@@ -396,13 +396,12 @@ describe('PreviewTabView', () => {
       return (last.keymap as { chords: Forwarded[] }).chords
     }
     const bare = (key: string) => (chord: Forwarded) => chord.key === key && !chord.mod && !chord.ctrl && !chord.shift && !chord.alt
-    expect(latest().some(bare('j'))).toBe(true)
-    expect(latest().some(bare('k'))).toBe(true)
-    expect(latest().some(bare('r'))).toBe(true)
+    for (const key of ['g', 'h', 'j', 'k', 'l', 'w', 'r', 'i', ' ']) expect([key, latest().some(bare(key))]).toEqual([key, true])
+    expect(latest().some((chord) => chord.key === 'g' && chord.shift === true && !chord.mod && !chord.ctrl && !chord.alt)).toBe(true)
     // Turning the mode off sends the page a keymap without them (⌘J keeps mod).
     act(() => useDisplayPrefsStore.setState({ vimMode: false }))
     await waitFor(() => expect(latest().some(bare('j'))).toBe(false))
-    expect(latest().some(bare('r'))).toBe(false)
+    for (const key of ['g', 'h', 'k', 'l', 'w', 'r', 'i', ' ']) expect([key, latest().some(bare(key))]).toEqual([key, false])
   })
 
   it('counts console errors from the page', async () => {

@@ -184,7 +184,9 @@ describe('useAutoFollowScroll — folds', () => {
     relayout(2700)
     scrollEvent(el)
 
-    act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })) })
+    const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true })
+    Object.defineProperty(end, 'isTrusted', { value: true })
+    act(() => { document.body.dispatchEvent(end) })
 
     expect(hook!.isFollowing()).toBe(true)
   })

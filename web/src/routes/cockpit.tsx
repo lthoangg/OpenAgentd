@@ -146,7 +146,7 @@ function AgentLayoutBase() {
   // Servers is the phone's bottom level: Android Back there leaves the app
   // rather than walking back through the chats it has shown. On Sessions,
   // Back goes down to Servers (the stack over Servers registers it).
-  useBackHandler(atServers, moveAppToBackground)
+  useBackHandler(atServers, moveAppToBackground, { root: true })
   // The banner, the server chip or a scanned link asked for Servers.
   const serversRequest = useServersScreenStore((state) => state.request)
   useEffect(() => {

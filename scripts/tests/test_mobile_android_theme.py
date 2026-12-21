@@ -98,3 +98,48 @@ def test_android_theme_patch_skips_without_a_generated_project(tmp_path: Path):
 def test_android_theme_patch_is_executable():
     # mobile/Makefile runs it as ./scripts/patch-android-theme.sh.
     assert os.access(SCRIPT, os.X_OK)
+
+
+# The activity line `cargo tauri android init` generates.
+MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:name=".MainActivity">
+        </activity>
+    </application>
+</manifest>
+"""
+
+
+def _manifest(mobile: Path) -> Path:
+    return _res(mobile).parent / "AndroidManifest.xml"
+
+
+def test_a_new_font_size_or_display_size_keeps_the_activity(tmp_path: Path):
+    # Recreating the activity for them left the keyboard over the composer.
+    mobile = _project(tmp_path)
+    _manifest(mobile).write_text(MANIFEST)
+
+    _run(mobile)
+    _run(mobile)
+
+    changes = re.search(r'android:configChanges="([^"]*)"', _manifest(mobile).read_text())
+    assert changes, _manifest(mobile).read_text()
+    kinds = changes.group(1).split("|")
+    assert kinds.count("fontScale") == 1
+    assert kinds.count("density") == 1
+    assert "uiMode" in kinds and "orientation" in kinds
+
+
+def test_the_app_opts_in_to_predictive_back_once(tmp_path: Path):
+    # Without it Android 13-15 send the shell only the final Back press.
+    mobile = _project(tmp_path)
+    _manifest(mobile).write_text(MANIFEST)
+
+    _run(mobile)
+    _run(mobile)
+
+    text = _manifest(mobile).read_text()
+    assert text.count('android:enableOnBackInvokedCallback="true"') == 1
+    assert re.search(r'<application\s+android:enableOnBackInvokedCallback="true"', text), text

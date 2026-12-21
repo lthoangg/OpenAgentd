@@ -254,7 +254,7 @@ describe('Review panel on a phone — dragged closed by the edge swipe', () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const client = queryClient()
     function Chat() {
-      const handlers = useCanvasEdgeBack({ open: true, close: onClose })
+      const { handlers } = useCanvasEdgeBack({ open: true, close: onClose })
       return (
         <QueryClientProvider client={client}>
           <WorkspacePanel workspace={WORKSPACE} open mobile onRequestClose={onClose} phoneBackHandlers={handlers} />

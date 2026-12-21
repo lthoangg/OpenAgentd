@@ -51,6 +51,7 @@ function installVisualViewport(height: number, offsetTop = 0): FakeVV {
 beforeEach(() => {
   platform = { isTauri: true, os: 'ios', isMacOverlay: false }
   Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true, writable: true })
+  Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true, writable: true })
   Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true, writable: true })
 })
 
@@ -311,6 +312,60 @@ describe('useMobileViewportGuards', () => {
     vv.emit('resize')
     expect(root.style.getPropertyValue('--app-vh')).toBe(full)
     expect(root.style.getPropertyValue('--app-vt')).toBe('0px')
+  })
+
+  function rotate(vv: FakeVV, width: number, height: number) {
+    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
+    Object.defineProperty(window, 'innerHeight', { value: height, configurable: true, writable: true })
+    vv.height = height
+    vv.emit('resize')
+  }
+
+  it('takes a rotated screen as the new full height, not as a keyboard', () => {
+    const vv = installVisualViewport(800, 0)
+    renderHook(() => useMobileViewportGuards())
+    const root = document.documentElement
+
+    rotate(vv, 800, 360)
+    expect(root.style.getPropertyValue('--app-vh')).toBe('360px')
+    expect(root.hasAttribute('data-keyboard-open')).toBe(false)
+
+    // The keyboard in landscape is still a keyboard.
+    vv.height = 180
+    vv.emit('resize')
+    expect(root.hasAttribute('data-keyboard-open')).toBe(true)
+
+    vv.height = 360
+    vv.emit('resize')
+    rotate(vv, 400, 800)
+    expect(root.style.getPropertyValue('--app-vh')).toBe('800px')
+    expect(root.hasAttribute('data-keyboard-open')).toBe(false)
+  })
+
+  it('follows a rotation right after the keyboard went away', () => {
+    const vv = installVisualViewport(460, 0)
+    renderHook(() => useMobileViewportGuards())
+    const root = document.documentElement
+    dismissKeyboard()
+
+    rotate(vv, 800, 360)
+    expect(root.style.getPropertyValue('--app-vh')).toBe('360px')
+    expect(root.hasAttribute('data-vp-anim')).toBe(false)
+  })
+
+  it('keeps the landscape height when focus leaves after a sheet closes', () => {
+    const vv = installVisualViewport(800, 0)
+    renderHook(() => useMobileViewportGuards())
+    const root = document.documentElement
+    rotate(vv, 800, 360)
+    const field = document.body.appendChild(document.createElement('input'))
+    field.focus()
+    vv.height = 180
+    vv.emit('resize')
+
+    field.blur()
+    field.remove()
+    expect(root.style.getPropertyValue('--app-vh')).toBe('360px')
   })
 
   it('does nothing on a non-touch desktop platform', () => {

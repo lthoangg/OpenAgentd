@@ -12,6 +12,10 @@ import android.os.Build
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.FileProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -59,6 +63,14 @@ class ThemeArgs {
     lateinit var preference: String
 }
 
+@InvokeArg
+class BackStateArgs {
+    /** The page has something of its own to go back to (a page, a sheet). */
+    var inApp: Boolean = false
+    /** The page is on its first screen: Back leaves the app, never the history. */
+    var atRoot: Boolean = false
+}
+
 @TauriPlugin
 class ShellPlugin(private val activity: Activity) : Plugin(activity) {
     companion object {
@@ -102,6 +114,68 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
     /** Account push taps (`AccountNotifications`) the page has not read yet. */
     private val accountTaps = mutableListOf<String>()
 
+    /**
+     * Every Back. Added in [load], after Tauri's `AppPlugin` callback, so it
+     * runs first and Tauri's never does: Tauri's finishes the activity at the
+     * end of the history, and tearing the WebView down that way crashes the
+     * process (a destroyed mutex in the Rust side), losing the app's state.
+     *
+     * While the page has something of its own to go back to ([setBackState]),
+     * the gesture reaches the page (`openagentd:back` events,
+     * `web/src/lib/back-button.ts`), which moves its top page with it, as
+     * Android's predictive back does; the progress events need
+     * `enableOnBackInvokedCallback` in the manifest
+     * (`mobile/scripts/patch-android-theme.sh`). Otherwise Back goes back in
+     * the WebView's history, or sends the app to the background as Android
+     * does on a first screen.
+     */
+    private val backCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            if (backInApp) sendBack("start", 0f)
+        }
+        override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+            if (backInApp) sendBack("progress", backEvent.progress)
+        }
+        override fun handleOnBackCancelled() {
+            if (backInApp) sendBack("cancel", 0f)
+        }
+        override fun handleOnBackPressed() {
+            val view = webView
+            when {
+                backInApp -> sendBack("commit", 1f)
+                !backAtRoot && view?.canGoBack() == true -> view.goBack()
+                else -> host.moveTaskToBack(true)
+            }
+        }
+    }
+
+    /** The page's last [setBackState]. */
+    private var backInApp = false
+    private var backAtRoot = false
+
+    /**
+     * The activity the WebView lives in now. The plugin outlives an activity
+     * Android recreates (a new navigation mode), so [activity] can be the
+     * destroyed one.
+     */
+    private val host: Activity
+        get() {
+            var context = webView?.context
+            while (context is android.content.ContextWrapper) {
+                if (context is Activity) return context
+                context = context.baseContext
+            }
+            return activity
+        }
+
+    private fun sendBack(phase: String, progress: Float) {
+        val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+        webView?.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('openagentd:back',{detail:{phase:'$phase',progress:$p}}))",
+            null,
+        )
+    }
+
     /** Queues the account tap `intent` carries, if this app posted it. */
     private fun queueAccountTap(intent: Intent?): Boolean {
         val tap = intent?.getStringExtra(AccountNotifications.TAP_EXTRA) ?: return false
@@ -132,44 +206,118 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         super.load(webView)
-        this.webView = webView
         launchNotification = activity.intent
             ?.takeIf { it.action == Intent.ACTION_MAIN }
             ?.getIntExtra(NOTIFICATION_ID_EXTRA, Int.MIN_VALUE)
             ?.takeIf { it != Int.MIN_VALUE }
         queueAccountTap(activity.intent)
+        attach(webView)
         applyFontScale(activity.resources.configuration.fontScale)
-        fitAboveKeyboard(webView)
-        // Tauri applies the config's single (light) backgroundColor right
-        // after this hook. Repaint once it has, in the theme the page will
-        // paint, so a dark launch shows dark paper until the page does.
-        val dark = isDark(themePrefs.getString("preference", null))
-        webView.post { webView.setBackgroundColor(paper(dark)) }
     }
 
     /**
-     * Keep the WebView above the soft keyboard. The activity draws edge to
-     * edge (`enableEdgeToEdge`, target SDK 35+), so Android no longer resizes
-     * the window for the keyboard (`adjustResize` stops applying), and a
-     * WebView that does not inset itself for it (System WebView 124 does not)
-     * left the keyboard over the composer: the page's visual viewport never
-     * shrank, so the web never saw the keyboard (`data-keyboard-open`, the
-     * composer's swipe down to put it away).
-     *
-     * The WebView's parent takes the keyboard's height as bottom padding, so
-     * the page is laid out above it and its viewport shrinks as on iOS. The
-     * WebView then gets the insets without the keyboard, so a WebView that
-     * does handle it never counts it twice.
+     * Fit, paint and take Back for [webView]. Tauri calls [load] once per
+     * plugin, but Android recreates the activity, with a fresh WebView, for
+     * changes the manifest cannot opt out of (a new navigation mode). Without
+     * this the plugin kept the destroyed WebView: the new page sat under the
+     * system bars and Back finished the activity, which crashes (see
+     * [backCallback]). [onResume] calls it again for the new WebView. The
+     * back state is the page's to set ([setBackState]): the new page sends
+     * its own as it starts, possibly before this runs.
      */
-    private fun fitAboveKeyboard(webView: WebView) {
-        val parent = webView.parent as? android.view.View ?: return
-        ViewCompat.setOnApplyWindowInsetsListener(parent) { view, insets ->
-            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            if (view.paddingBottom != keyboard) {
-                view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, keyboard)
+    private fun attach(webView: WebView) {
+        this.webView = webView
+        fitInsideSystemBars(webView)
+        backCallback.remove()
+        (host as? ComponentActivity)?.let { it.onBackPressedDispatcher.addCallback(it, backCallback) }
+        // Tauri applies the config's single (light) backgroundColor right
+        // after this hook. Repaint once it has, in the theme the page will
+        // paint, so a dark launch shows dark paper until the page does. A
+        // recreated activity may attach the WebView only after this hook, so
+        // the bars are fitted again then.
+        val dark = isDark(themePrefs.getString("preference", null))
+        webView.post {
+            fitInsideSystemBars(webView)
+            paint(dark)
+        }
+    }
+
+    override fun onResume(activity: AppCompatActivity) {
+        super.onResume(activity)
+        val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        val found = findWebView(content)
+        if (found != null) {
+            if (found !== webView) rebind(found, activity)
+            return
+        }
+        // A recreated activity gets its WebView from wry (`setContentView`)
+        // only after it resumes. Attach the moment it is added, before its
+        // first layout and insets: a WebView that saw the bars itself keeps
+        // them as a safe area, and the page then counts the top bar twice.
+        content.setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: android.view.View, child: android.view.View) {
+                val added = findWebView(child) ?: return
+                content.setOnHierarchyChangeListener(null)
+                rebind(added, activity)
             }
+            override fun onChildViewRemoved(parent: android.view.View, child: android.view.View) {}
+        })
+    }
+
+    private fun rebind(webView: WebView, activity: Activity) {
+        attach(webView)
+        applyFontScale(activity.resources.configuration.fontScale)
+    }
+
+    private fun findWebView(view: android.view.View): WebView? {
+        if (view is WebView) return view
+        val group = view as? android.view.ViewGroup ?: return null
+        for (i in 0 until group.childCount) findWebView(group.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /**
+     * The WebView, the bands around it (system bars, cutout) and the bar
+     * icons in the theme's paper. Android's own scrim behind a 3-button
+     * navigation bar is turned off: it follows the system's theme, not the
+     * app's, so it showed as a seam and, with the two themes opposite, left
+     * the buttons too faint to see.
+     */
+    private fun paint(dark: Boolean) {
+        webView?.setBackgroundColor(paper(dark))
+        (webView?.parent as? android.view.View)?.setBackgroundColor(paper(dark))
+        val window = host.window
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+
+    /**
+     * Keep the WebView inside the system bars, the display cutout and the
+     * soft keyboard. The activity draws edge to edge (`enableEdgeToEdge`,
+     * target SDK 35+), so Android no longer resizes the window for the
+     * keyboard, and a WebView that does not report these insets to the page
+     * (System WebView 124 reports none: `env(safe-area-inset-*)` is 0) left
+     * the composer under the keyboard and the gesture bar, and the header
+     * under the status bar and, in landscape, the cutout.
+     *
+     * The WebView's parent takes them as padding (painted paper, [paint]), so
+     * the page is laid out inside them and its viewport shrinks for the
+     * keyboard as on iOS. The WebView then gets the insets without them, so a
+     * WebView that does report them never counts them twice.
+     */
+    private fun fitInsideSystemBars(webView: WebView) {
+        val parent = webView.parent as? android.view.View ?: return
+        val bars = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        ViewCompat.setOnApplyWindowInsetsListener(parent) { view, insets ->
+            val edges = insets.getInsets(bars)
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            view.setPadding(edges.left, edges.top, edges.right, maxOf(edges.bottom, keyboard))
             WindowInsetsCompat.Builder(insets)
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .setInsets(bars, Insets.NONE)
                 .build()
         }
         ViewCompat.requestApplyInsets(parent)
@@ -187,10 +335,10 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
      * (`--oa-text-scale`) applied before the zoom. So the result is system
      * scale x Text size, each counted once.
      *
-     * The manifest does not list `fontScale` in `configChanges`, so changing
-     * the system font size recreates the activity and [load] reads the new
-     * value; [onConfigurationChanged] covers a manifest that starts handling
-     * it.
+     * The manifest lists `fontScale` in `configChanges`
+     * (`mobile/scripts/patch-android-theme.sh`): recreating the activity for
+     * a new font size left the keyboard over the composer, so
+     * [onConfigurationChanged] applies it in place.
      */
     private fun applyFontScale(fontScale: Float) {
         val view = webView ?: return
@@ -219,9 +367,21 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         applyFontScale(newConfig.fontScale)
     }
 
-    override fun onDestroy() {
-        webView = null
-        super.onDestroy()
+    override fun onDestroy(activity: AppCompatActivity) {
+        val old = findWebView(activity.window.decorView)
+        if (old != null && old === webView) webView = null
+        // wry builds a new WebView for a recreated activity and never
+        // destroys the old one, which kept its page and open streams. After
+        // a few recreations they held all six connections Chromium allows
+        // per host and the live page could not reach the server. A finishing
+        // activity is left to wry's own teardown.
+        if (old != null && !activity.isFinishing) {
+            old.stopLoading()
+            old.loadUrl("about:blank")
+            (old.parent as? android.view.ViewGroup)?.removeView(old)
+            old.destroy()
+        }
+        super.onDestroy(activity)
     }
 
     /** Share a file from the app cache directory through the system chooser. */
@@ -381,8 +541,28 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
      */
     @Command
     fun moveTaskToBack(invoke: Invoke) {
-        activity.runOnUiThread {
-            activity.moveTaskToBack(true)
+        host.runOnUiThread {
+            host.moveTaskToBack(true)
+            invoke.resolve()
+        }
+    }
+
+    /**
+     * What Back does next ([backCallback]): the page's own, or, on the first
+     * screen, leave the app rather than walk back through the chats shown
+     * before.
+     */
+    @Command
+    fun setBackState(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(BackStateArgs::class.java)
+        } catch (ex: Exception) {
+            invoke.reject(ex.message ?: "Invalid back state")
+            return
+        }
+        host.runOnUiThread {
+            backInApp = args.inApp
+            backAtRoot = args.atRoot
             invoke.resolve()
         }
     }
@@ -442,13 +622,8 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
             return
         }
         themePrefs.edit().putString("preference", preference).apply()
-        activity.runOnUiThread {
-            val dark = isDark(preference)
-            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
-            }
-            webView?.setBackgroundColor(paper(dark))
+        host.runOnUiThread {
+            paint(isDark(preference))
             invoke.resolve()
         }
     }

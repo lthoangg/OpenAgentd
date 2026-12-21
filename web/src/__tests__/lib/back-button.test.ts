@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 let platformOs = 'android'
 let isTauri = true
 const invokeCalls: string[] = []
-let backListener: ((payload: { canGoBack: boolean }) => void) | null = null
-let unregisterCalls = 0
+const backStates: unknown[] = []
 
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri, os: platformOs, isMacOverlay: false, isFullscreen: false }),
@@ -12,16 +11,10 @@ mock.module('@/hooks/use-platform', () => ({
 }))
 
 mock.module('@tauri-apps/api/core', () => ({
-  invoke: (command: string) => {
+  invoke: (command: string, args?: unknown) => {
     invokeCalls.push(command)
+    if (command === 'app_set_back_state') backStates.push(args)
     return Promise.resolve(null)
-  },
-}))
-
-mock.module('@tauri-apps/api/app', () => ({
-  onBackButtonPress: (handler: (payload: { canGoBack: boolean }) => void) => {
-    backListener = handler
-    return Promise.resolve({ unregister: () => { unregisterCalls += 1; return Promise.resolve() } })
   },
 }))
 
@@ -39,8 +32,7 @@ beforeEach(() => {
   platformOs = 'android'
   isTauri = true
   invokeCalls.length = 0
-  backListener = null
-  unregisterCalls = 0
+  backStates.length = 0
   historyBacks = 0
   window.history.back = () => { historyBacks += 1 }
   _resetLayersForTests()
@@ -103,18 +95,98 @@ describe('handleBackPress', () => {
   })
 })
 
+function shellBack(phase: string, progress = 0) {
+  window.dispatchEvent(new CustomEvent('openagentd:back', { detail: { phase, progress } }))
+}
+
+function recordingGesture() {
+  const calls: string[] = []
+  return { calls, gesture: { set: (p: number) => calls.push(`set ${p.toFixed(2)}`), settle: (g: number) => calls.push(`settle ${g}`) } }
+}
+
 describe('installAndroidBackButton', () => {
-  it('takes over Back inside the Android shell', async () => {
-    const stop = installAndroidBackButton()
-    await flush()
+  let stop = () => {}
+  afterEach(() => stop())
 
-    expect(backListener).not.toBeNull()
-    backListener?.({ canGoBack: true })
-    expect(historyBacks).toBe(1)
-
-    stop()
+  it('tells the shell what Back does next: its own, Android\'s, or leave at the first screen', async () => {
+    stop = installAndroidBackButton()
     await flush()
-    expect(unregisterCalls).toBe(1)
+    expect(backStates.at(-1)).toEqual({ inApp: false, atRoot: false })
+
+    const stopRoot = registerBackHandler(() => {}, { root: true })
+    await flush()
+    expect(backStates.at(-1)).toEqual({ inApp: false, atRoot: true })
+
+    const stopPage = registerBackHandler(() => {})
+    await flush()
+    expect(backStates.at(-1)).toEqual({ inApp: true, atRoot: false })
+
+    stopPage()
+    const id = pushLayer({ kind: 'dialog', close: () => {} })
+    await flush()
+    expect(backStates.at(-1)).toEqual({ inApp: true, atRoot: false })
+
+    removeLayer(id)
+    await flush()
+    expect(backStates.at(-1)).toEqual({ inApp: false, atRoot: true })
+    stopRoot()
+  })
+
+  it('sends a state once, however many changes came before it', async () => {
+    stop = installAndroidBackButton()
+    await flush()
+    const a = registerBackHandler(() => {})
+    const b = registerBackHandler(() => {})
+    b()
+    a()
+    await flush()
+    expect(backStates).toEqual([{ inApp: false, atRoot: false }])
+  })
+
+  it('moves the top page with the back gesture and closes it on commit', async () => {
+    stop = installAndroidBackButton()
+    await flush()
+    const { calls, gesture } = recordingGesture()
+    const closed: string[] = []
+    registerBackHandler(() => closed.push('page'), { gesture })
+
+    shellBack('start')
+    shellBack('progress', 0.5)
+    shellBack('cancel')
+    expect(calls).toEqual(['set 0.80', 'settle 1'])
+
+    shellBack('start')
+    shellBack('progress', 1)
+    shellBack('commit', 1)
+    expect(closed).toEqual(['page'])
+  })
+
+  it('springs the page back when its close asked first and it stayed', async () => {
+    stop = installAndroidBackButton()
+    await flush()
+    const { calls, gesture } = recordingGesture()
+    registerBackHandler(() => {}, { gesture })
+
+    shellBack('start')
+    shellBack('progress', 0.5)
+    shellBack('commit', 1)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(calls).toEqual(['set 0.80', 'settle 1'])
+  })
+
+  it('moves nothing under a sheet: the sheet closes on commit', async () => {
+    stop = installAndroidBackButton()
+    await flush()
+    const { calls, gesture } = recordingGesture()
+    registerBackHandler(() => {}, { gesture })
+    const closed: string[] = []
+    pushLayer({ kind: 'dialog', close: () => closed.push('sheet') })
+
+    shellBack('start')
+    shellBack('progress', 0.5)
+    shellBack('commit', 1)
+    expect(calls).toEqual([])
+    expect(closed).toEqual(['sheet'])
   })
 
   it('leaves Back alone on iOS, desktop, and in browsers', async () => {
@@ -125,6 +197,6 @@ describe('installAndroidBackButton', () => {
     installAndroidBackButton()
     await flush()
 
-    expect(backListener).toBeNull()
+    expect(invokeCalls).toEqual([])
   })
 })

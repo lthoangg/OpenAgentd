@@ -236,7 +236,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // tap elsewhere, Back closing a search first) added 1.6 kB raw / 0.43 kB gzip
 // (2026308 bytes, 685863 gzip): the phone stack and the chat's gestures run on
 // the first screen, so the limits rose by that much.
-export const LIMITS = { eagerBytes: 2_026_330, eagerGzipBytes: 685_890, largestChunkBytes: 1_020_570 }
+// Android Back through the shell (the page says what Back does next and its
+// top page follows the predictive back gesture; the Android-only half loads
+// lazily) and the viewport's re-measure on rotation added 1.1 kB raw /
+// 0.41 kB gzip (2027460 bytes, 686273 gzip) to the first screen.
+export const LIMITS = { eagerBytes: 2_027_490, eagerGzipBytes: 686_300, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

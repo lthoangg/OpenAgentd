@@ -145,7 +145,12 @@ export function useMobileViewportGuards() {
     //              scroll content (AgentView) just gets a shorter scrollport —
     //              no expensive content reflow.
     //   --app-vt → visual viewport offsetTop, for the rare scrolled/zoomed case.
-    const baselineLayoutHeight = window.innerHeight
+    // The shell's height with no keyboard. A keyboard never changes the
+    // width, so a new width (a rotation, a split screen) is a new screen:
+    // measure again, and drop a dismiss in progress, which measured the old
+    // one. Otherwise it only grows: the keyboard only ever takes height.
+    let baselineLayoutHeight = window.innerHeight
+    let baselineWidth = window.innerWidth
     let riseTimer: ReturnType<typeof setTimeout> | null = null
     // When the keyboard last went away (focus left a field with it up).
     let dismissedAt = -Infinity
@@ -156,6 +161,14 @@ export function useMobileViewportGuards() {
       if (vv && vv.scale > 1.01) return
       const height = vv ? vv.height : window.innerHeight
       const top = vv ? vv.offsetTop : 0
+      if (window.innerWidth !== baselineWidth) {
+        baselineWidth = window.innerWidth
+        baselineLayoutHeight = Math.max(window.innerHeight, height + top)
+        dismissedAt = -Infinity
+        root.removeAttribute('data-vp-anim')
+      } else {
+        baselineLayoutHeight = Math.max(baselineLayoutHeight, height + top)
+      }
       // Mid-dismiss (``data-vp-anim``): the shell is already gliding to full
       // height. The keyboard's retract frames report shorter heights and a
       // passing offsetTop; following them would yank the eased shell back
@@ -215,6 +228,7 @@ export function useMobileViewportGuards() {
       vv.addEventListener('scroll', applyViewport)
     }
     window.addEventListener('orientationchange', applyViewport)
+    window.addEventListener('resize', applyViewport)
 
     // ── Zoom / rubber-band guards (unchanged behaviour) ─────────────────────
     const preventGestureZoom = (event: Event) => {
@@ -300,6 +314,7 @@ export function useMobileViewportGuards() {
         vv.removeEventListener('scroll', applyViewport)
       }
       window.removeEventListener('orientationchange', applyViewport)
+      window.removeEventListener('resize', applyViewport)
       window.removeEventListener('scroll', preventWindowScroll)
       document.removeEventListener('gesturestart', preventGestureZoom)
       document.removeEventListener('gesturechange', preventGestureZoom)

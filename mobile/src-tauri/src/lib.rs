@@ -279,6 +279,25 @@ async fn app_move_to_background(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// What Android Back does next (`web/src/lib/back-button.ts`): the page's
+/// own Back while `in_app`, Android's (and its back-to-home animation)
+/// otherwise. A no-op on iOS.
+#[tauri::command]
+async fn app_set_back_state(app: AppHandle, in_app: bool, at_root: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_openagentd_android::AndroidShellExt;
+        tauri::async_runtime::spawn_blocking(move || app.android_shell().set_back_state(in_app, at_root))
+            .await
+            .map_err(|e| format!("Back state task failed: {e}"))?
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, in_app, at_root);
+        Ok(())
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct AppBackendStatus {
     base_url: String,
@@ -769,6 +788,7 @@ pub fn run() {
             preview_relay_open,
             preview_relay_close,
             app_move_to_background,
+            app_set_back_state,
             theme::set_app_theme,
             cloud::cloud_status,
             cloud::cloud_sign_in,

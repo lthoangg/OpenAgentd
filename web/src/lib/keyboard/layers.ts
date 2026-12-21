@@ -51,6 +51,17 @@ export interface KeyLayer extends LayerInit {
 
 let stack: KeyLayer[] = []
 let nextId = 1
+const watchers = new Set<() => void>()
+
+/** Call ``watch`` after every push or removal of a layer. */
+export function onLayersChange(watch: () => void): () => void {
+  watchers.add(watch)
+  return () => { watchers.delete(watch) }
+}
+
+function changed(): void {
+  for (const watch of watchers) watch()
+}
 
 /** Whether one layer opened inside the other. */
 function nested(a: LayerInit, b: LayerInit): boolean {
@@ -63,11 +74,14 @@ export function pushLayer(init: LayerInit): number {
   const displaced = stack.filter((layer) => layer.kind === 'transient' && !nested(layer, init))
   stack = [...stack, { ...init, id }]
   for (const layer of displaced) layer.close()
+  changed()
   return id
 }
 
 export function removeLayer(id: number): void {
+  const before = stack.length
   stack = stack.filter((layer) => layer.id !== id)
+  if (stack.length !== before) changed()
 }
 
 export function layerStack(): readonly KeyLayer[] {

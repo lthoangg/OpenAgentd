@@ -3,7 +3,9 @@
 # the app's paper tones, so launch hands off to the app with no flash in
 # either appearance. The tones match index.html's pre-paint CSS and the iOS
 # launch screen (patch-launch-screen.sh): #FBF9F5 in light mode, #15110D in
-# dark mode. Android picks values-night/ in dark mode.
+# dark mode. Android picks values-night/ in dark mode. It also keeps the
+# activity alive through font and display size changes (configChanges) and
+# opts in to the predictive back gesture (enableOnBackInvokedCallback).
 #
 # `cargo tauri android init` regenerates `src-tauri/gen/android/` from a
 # template, so this must be re-applied after every `android-init` (see
@@ -53,4 +55,28 @@ for variant, tone in TONES.items():
         "</resources>\n"
     )
     print(f"patch-android-theme: {themes} now paints {tone[3:]} behind the app and its splash screen")
+
+# A new system font size or display size recreated the activity, which left
+# the keyboard over the composer: the shell applies both in place instead
+# (ShellPlugin.onConfigurationChanged).
+manifest = res.parent / "AndroidManifest.xml"
+if manifest.exists():
+    text = manifest.read_text()
+    match = re.search(r'android:configChanges="([^"]*)"', text)
+    if not match:
+        print(f"patch-android-theme: {manifest} has no configChanges to patch — check manually", file=sys.stderr)
+    else:
+        kinds = match.group(1).split("|")
+        kinds += [kind for kind in ("fontScale", "density") if kind not in kinds]
+        manifest.write_text(text.replace(match.group(0), f'android:configChanges="{"|".join(kinds)}"', 1))
+        print(f"patch-android-theme: {manifest} keeps the activity for font and display size changes")
+    # Without it Android 13-15 send the shell's Back callback only the
+    # final press, so a page cannot follow the gesture (ShellPlugin.backCallback).
+    text = manifest.read_text()
+    if "android:enableOnBackInvokedCallback" not in text:
+        if "<application" not in text:
+            print(f"patch-android-theme: {manifest} has no <application> to patch — check manually", file=sys.stderr)
+        else:
+            manifest.write_text(text.replace("<application", '<application\n        android:enableOnBackInvokedCallback="true"', 1))
+            print(f"patch-android-theme: {manifest} opts in to predictive back")
 PY

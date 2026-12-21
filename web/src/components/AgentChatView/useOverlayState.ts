@@ -729,14 +729,15 @@ export function useOverlayState({
     close: closeAllDrawers,
   })
   // ...and goes back to the chat by the left-edge swipe, as a stacked page.
-  const canvasBackHandlers = useCanvasEdgeBack({ open: Boolean(phoneStack) && workspacePanel !== null, close: () => setWorkspacePanel(null) })
+  const canvasPage = Boolean(phoneStack) && workspacePanel !== null
+  const { handlers: canvasBackHandlers, driver: canvasGesture } = useCanvasEdgeBack({ open: canvasPage, close: () => setWorkspacePanel(null) })
 
   // Android Back closes an open drawer before it navigates (drawers are not
   // keyboard layers); the canvas asks first over unsaved input.
   useBackHandler(isMobile && (activeDrawer !== null || fileViewer !== null), () => {
     if (fileViewer !== null || mobileSidebarOpen) closeAllDrawers()
     else requestCanvasClose(closeAllDrawers)
-  })
+  }, { gesture: canvasPage && fileViewer === null && !mobileSidebarOpen ? canvasGesture : undefined })
 
   return {
     mobileSidebarOpen,

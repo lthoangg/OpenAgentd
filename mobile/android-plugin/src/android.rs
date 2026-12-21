@@ -134,6 +134,17 @@ impl<R: Runtime> AndroidShell<R> {
             .map_err(|e| format!("Move to background: {e}"))
     }
 
+    /// Tell the activity what Back does next: `in_app` while the page has
+    /// something of its own to go back to, `at_root` on its first screen
+    /// (`ShellPlugin.setBackState`). Blocks on the JNI call; call it off the
+    /// async runtime.
+    pub fn set_back_state(&self, in_app: bool, at_root: bool) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("setBackState", BackStatePayload { in_app, at_root })
+            .map(|_| ())
+            .map_err(|e| format!("Set back state: {e}"))
+    }
+
     /// The id of the app's notification whose tap started the app, once
     /// (the notification plugin reports that tap before the page listens),
     /// and the account push taps queued since the last call. Blocks on the
@@ -229,6 +240,13 @@ impl<R: Runtime> AndroidShell<R> {
 #[serde(rename_all = "camelCase")]
 struct ThemePayload<'a> {
     preference: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackStatePayload {
+    in_app: bool,
+    at_root: bool,
 }
 
 pub trait AndroidShellExt<R: Runtime> {

@@ -101,7 +101,7 @@ export function PhoneStack({ root, page, pushed, onBack, backEnabled = true, onF
     spring.settle(pushed ? 1 : 0)
   }, [spring, pushed, backDrag])
 
-  useBackHandler(pushed && backEnabled, onBack)
+  useBackHandler(pushed && backEnabled, onBack, { gesture: spring })
 
   // One soft tap for a push, whether a tap or a swipe made it.
   const wasPushed = useRef(pushed)

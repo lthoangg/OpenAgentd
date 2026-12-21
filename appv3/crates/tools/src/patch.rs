@@ -311,11 +311,26 @@ fn sample(old: &[String]) -> String {
 
 fn miss_error(path: &str, content: &[String], old: &[String]) -> ToolError {
     let mut hint = String::new();
-    if let Some(first) = old.iter().map(|l| l.trim()).find(|l| !l.is_empty()) {
+    if let Some((k, first)) = old.iter().map(|l| l.trim()).enumerate().find(|(_, l)| !l.is_empty()) {
         let cands: Vec<usize> = content.iter().enumerate().filter(|(_, l)| l.contains(first)).map(|(i, _)| i + 1).collect();
         if !cands.is_empty() {
             let s = cands.iter().take(3).map(|i| format!("line {i}")).collect::<Vec<_>>().join(", ");
             hint = format!("\nNote: Similar text found at {s} in {path}, but surrounding context differed.");
+            // The file's current lines where the block most likely starts:
+            // the candidate whose lines agree with the most block lines.
+            let agree = |start: usize| (0..old.len()).filter(|n| content.get(start + n).is_some_and(|l| l.trim() == old[*n].trim())).count();
+            let mut best = (cands[0] - 1).saturating_sub(k);
+            for c in &cands[1..] {
+                let start = (c - 1).saturating_sub(k);
+                if agree(start) > agree(best) {
+                    best = start;
+                }
+            }
+            // Long lines are cut as the read tool cuts them.
+            let cap = crate::read::MAX_LINE_CHARS;
+            let shown = |l: &String| if l.chars().count() > cap { format!("{}… (line truncated to {cap} chars)", l.chars().take(cap).collect::<String>()) } else { l.clone() };
+            let window = content[best..content.len().min(best + 8)].iter().map(|l| format!("  | {}", shown(l))).collect::<Vec<_>>().join("\n");
+            hint.push_str(&format!("\nCurrent lines of {path} from line {}:\n{window}", best + 1));
         }
     }
     verr(format!(

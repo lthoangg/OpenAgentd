@@ -486,3 +486,25 @@ fn a_hunk_above_the_cursor_is_refused_when_unsure() {
         assert!(e.starts_with("Could not find patch context"), "{hunks:?}: {e}");
     }
 }
+
+/// A miss shows the file's current lines where the block most likely
+/// belongs, so the model can copy them instead of reading the file again.
+#[test]
+fn a_miss_shows_the_current_lines_near_the_block() {
+    let e = apply_hunks("fn a() {\n    one();\n    two();\n}\n", "@@\n fn a() {\n-    uno();\n+    x();").unwrap_err().to_string();
+    assert!(e.contains("\nCurrent lines of f.txt from line 1:\n  | fn a() {\n  |     one();\n  |     two();\n  | }\n"), "{e}");
+    // Of two places, the one that shares more lines with the block.
+    let e = apply_hunks("fn a() {\n  x\n}\nfn a() {\n  y\n}\n", "@@\n fn a() {\n-  y\n+  w\n }\n extra").unwrap_err().to_string();
+    assert!(e.contains("Current lines of f.txt from line 4:\n  | fn a() {\n  |   y\n  | }\n"), "{e}");
+    // At most 8 lines.
+    let long: String = (1..=12).map(|i| format!("l{i}\n")).collect();
+    let e = apply_hunks(&long, "@@\n l3\n-gone\n+x").unwrap_err().to_string();
+    assert!(e.contains("from line 3:\n  | l3\n") && e.contains("  | l10\n") && !e.contains("  | l11"), "{e}");
+    // Nothing like the block in the file: no window.
+    let e = apply_hunks("a\nb\n", "@@\n-zzz\n+y").unwrap_err().to_string();
+    assert!(!e.contains("Current lines"), "{e}");
+    // A long line is cut as the read tool cuts it.
+    let wide = format!("k\n{}\n", "x".repeat(5_000));
+    let e = apply_hunks(&wide, "@@\n k\n-gone\n+y").unwrap_err().to_string();
+    assert!(e.contains("… (line truncated to 2000 chars)") && e.len() < 3_000, "{}", e.len());
+}

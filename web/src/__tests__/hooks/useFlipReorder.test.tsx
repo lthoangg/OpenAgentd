@@ -105,9 +105,7 @@ describe('useFlipReorder', () => {
     const observers: ResizeObserverCallback[] = []
     const original = globalThis.ResizeObserver
     globalThis.ResizeObserver = class {
-      private readonly callback: ResizeObserverCallback
       constructor(callback: ResizeObserverCallback) {
-        this.callback = callback
         observers.push(callback)
       }
       observe() {}

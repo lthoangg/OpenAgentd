@@ -11,6 +11,7 @@ import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
 import { OPEN_DELAY_MS, Tooltip, TooltipContent, TooltipTrigger, _resetTooltipTimingForTests } from '@/components/ui/tooltip'
 import { getPlatform } from '@/hooks/use-platform'
 import { formatChord } from '@/lib/keyboard/chord'
+import { useFakeTimers } from '../../fake-timers'
 
 const desktopMedia = ((query: string) => ({
   matches: false, media: query, onchange: null,
@@ -18,6 +19,7 @@ const desktopMedia = ((query: string) => ({
 })) as typeof window.matchMedia
 
 let originalMatchMedia: typeof window.matchMedia
+let timers: ReturnType<typeof useFakeTimers> | null = null
 beforeEach(() => {
   originalMatchMedia = window.matchMedia
   window.matchMedia = desktopMedia
@@ -25,6 +27,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  timers?.restore()
+  timers = null
   window.matchMedia = originalMatchMedia
 })
 
@@ -38,13 +42,15 @@ describe('TitleTooltipLayer', () => {
   it('shows a hovered title as the app tooltip after the native delay', async () => {
     renderWith(<button type="button" title="Pin session">Pin</button>)
     const button = screen.getByRole('button', { name: 'Pin' })
+    // Stepped, not slept: under the parallel run a real timer can lag past the delay.
+    timers = useFakeTimers()
 
     fireEvent.pointerOver(button, { pointerType: 'mouse' })
     // The browser's own tooltip never gets the chance to show.
     expect(button.hasAttribute('title')).toBe(false)
-    await wait(OPEN_DELAY_MS - 150)
+    act(() => timers!.tick(OPEN_DELAY_MS - 1))
     expect(screen.queryByRole('tooltip')).toBeNull()
-    await wait(200)
+    act(() => timers!.tick(1))
     expect(screen.getByRole('tooltip').textContent).toBe('Pin session')
   })
 

@@ -58,7 +58,7 @@ if (happyDOM) {
 
 beforeEach(() => {
   localStorage.clear()
-  useDisplayPrefsStore.setState({ vimMode: false })
+  useDisplayPrefsStore.setState({ vimMode: false, vimLeader: ' ' })
   useToastStore.setState({ toasts: [] })
   isMobile = false
   previewBodies = []
@@ -402,6 +402,29 @@ describe('PreviewTabView', () => {
     act(() => useDisplayPrefsStore.setState({ vimMode: false }))
     await waitFor(() => expect(latest().some(bare('j'))).toBe(false))
     for (const key of ['g', 'h', 'k', 'l', 'w', 'r', 'i', ' ']) expect([key, latest().some(bare(key))]).toEqual([key, false])
+  })
+
+  it('resends the page keymap when the Vim leader key changes', async () => {
+    useDisplayPrefsStore.setState({ vimMode: true, vimLeader: ' ' })
+    const { frameWindow, commands } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+    type Forwarded = { key: string; mod?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean }
+    const latest = () => {
+      const keymaps = commands.filter((c) => c.type === 'keymap')
+      const last = keymaps[keymaps.length - 1]
+      if (!last) throw new Error('no keymap sent yet')
+      return (last.keymap as { chords: Forwarded[] }).chords
+    }
+    const bare = (key: string) => (chord: Forwarded) => chord.key === key && !chord.mod && !chord.ctrl && !chord.shift && !chord.alt
+    await waitFor(() => expect(latest().some(bare(' '))).toBe(true))
+    // A leader recorded comma reaches an open preview page: it stops forwarding
+    // Space and forwards the comma instead.
+    act(() => useDisplayPrefsStore.setState({ vimLeader: ',' }))
+    await waitFor(() => {
+      const chords = latest()
+      expect(chords.some(bare(','))).toBe(true)
+      expect(chords.some(bare(' '))).toBe(false)
+    })
   })
 
   it('counts console errors from the page', async () => {

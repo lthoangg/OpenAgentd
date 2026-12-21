@@ -210,6 +210,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const osRef = useRef(os)
   osRef.current = os
   const vimMode = useDisplayPrefsStore((s) => s.vimMode)
+  const vimLeader = useDisplayPrefsStore((s) => s.vimLeader)
   const vimModeRef = useRef(vimMode)
   vimModeRef.current = vimMode
   // The tab's Refresh, for Vim mode's r when the page is not answering.
@@ -529,7 +530,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
 
   useEffect(() => {
     if (pageAnswers(framePage.current)) post({ type: 'keymap', keymap: pageKeymap(osRef.current, vimMode) })
-  }, [vimMode, post])
+  }, [vimMode, vimLeader, post])
 
   useEffect(() => {
     post({ type: 'set-mode', mode })

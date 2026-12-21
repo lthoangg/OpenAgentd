@@ -44,6 +44,8 @@ export interface VimKeyEntry {
   group: VimKeyGroup
   /** The characters pressed in order, e.g. ``['g', 'g']``. */
   keys: readonly string[]
+  /** A group key: pressing it in the leader opens its next level instead of running. */
+  opensLevel?: true
   handler: (event: KeyboardEvent) => void
 }
 
@@ -99,9 +101,7 @@ function reloadPreview(): void {
 }
 
 function startPrefix(first: string): (event: KeyboardEvent) => void {
-  const handler = () => { beginVimPrefix(first) }
-  PREFIX_OPENERS.add(handler)
-  return handler
+  return () => { beginVimPrefix(first) }
 }
 
 /** The leader reads the device setting at press time, so a newly recorded leader takes over at once. */
@@ -109,28 +109,15 @@ function startLeaderPrefix(): void {
   beginVimPrefix(vimLeaderKey())
 }
 
-/**
- * Functions that open a prefix wait rather than run a command. A prefix with
- * no continuation in the table yet (w today) is still a group key in the
- * leader, so its next level opens empty and Backspace goes back up.
- */
-const PREFIX_OPENERS = new WeakSet<object>()
-
-/** True when a single-key entry opens a wait or a next level instead of running immediately. */
-export function entryOpensLevel(entry: VimKeyEntry): boolean {
-  if (entry.keys.length !== 1 || entry.id === 'leader') return false
-  return PREFIX_OPENERS.has(entry.handler) || hasLongerEntry(entry.keys)
-}
-
 export const VIM_KEY_TABLE: readonly VimKeyEntry[] = [
-  { id: 'prefix-g', label: 'Go to…', group: 'Moving', keys: ['g'], handler: startPrefix('g') },
+  { id: 'prefix-g', label: 'Go to…', group: 'Moving', keys: ['g'], opensLevel: true, handler: startPrefix('g') },
   { id: 'move-first', label: 'Go to the first item', group: 'Moving', keys: ['g', 'g'], handler: move('Home') },
   { id: 'move-last', label: 'Go to the last item', group: 'Moving', keys: ['G'], handler: move('End') },
   { id: 'move-left', label: 'Move left', group: 'Moving', keys: ['h'], handler: move('ArrowLeft') },
   { id: 'move-down', label: 'Move down', group: 'Moving', keys: ['j'], handler: move('ArrowDown') },
   { id: 'move-up', label: 'Move up', group: 'Moving', keys: ['k'], handler: move('ArrowUp') },
   { id: 'move-right', label: 'Move right', group: 'Moving', keys: ['l'], handler: move('ArrowRight') },
-  { id: 'prefix-w', label: 'Move to another area…', group: 'Moving', keys: ['w'], handler: startPrefix('w') },
+  { id: 'prefix-w', label: 'Move to another area…', group: 'Moving', keys: ['w'], opensLevel: true, handler: startPrefix('w') },
   { id: 'leader', label: 'Leader key', group: 'Moving', get keys() { return [vimLeaderKey()] }, handler: startLeaderPrefix },
   { id: 'reload-preview', label: 'Reload the preview page', group: 'Reading', keys: ['r'], handler: reloadPreview },
   { id: 'write', label: 'Write a message', group: 'Writing', keys: ['i'], handler: focusComposer },
@@ -180,20 +167,6 @@ export function keyMatches(key: string, event: KeyboardEvent): boolean {
 /** The single-key entry the press matches, if any. */
 export function singleKeyEntry(event: KeyboardEvent): VimKeyEntry | undefined {
   return VIM_KEY_TABLE.find((entry) => entry.keys.length === 1 && keyMatches(entry.keys[0], event))
-}
-
-/** The two-key entry a pending prefix plus this press completes, if any. */
-export function sequenceEntry(first: string, event: KeyboardEvent): VimKeyEntry | undefined {
-  return VIM_KEY_TABLE.find(
-    (entry) => entry.keys.length === 2 && entry.keys[0] === first && keyMatches(entry.keys[1], event),
-  )
-}
-
-/** True when a longer entry starts with ``keys``: a group key opens its next level. */
-export function hasLongerEntry(keys: readonly string[]): boolean {
-  return VIM_KEY_TABLE.some(
-    (entry) => entry.keys.length > keys.length && keys.every((key, index) => entry.keys[index] === key),
-  )
 }
 
 /** Entries longer than ``prefix`` whose next key this press types. */
@@ -280,7 +253,7 @@ export const vimKeyGate = {
         endVimPrefix()
         return false
       }
-      if (entryOpensLevel(entry)) {
+      if (entry.opensLevel === true) {
         openVimPrefix(entry.keys[0])
         return true
       }

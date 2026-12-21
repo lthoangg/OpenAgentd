@@ -4,29 +4,22 @@
  * waits, read from the one key table so a key another part adds appears with
  * no second edit and a key the app does not have is never listed.
  *
- * The leader opens the top level (every single-key entry); an entry that
- * opens longer entries is a group key whose next level lists the keys after
- * it. The strip takes no pointer (``pointer-events-none``) and no focus (no
+ * The leader opens the top level (every first key); a group key opens its
+ * next level listing the keys after it. The strip takes no pointer
+ * (``pointer-events-none``) and no focus (no
  * tabindex and no controls inside), has no timer, and is removed whenever
  * no prefix waits, including when the wait ends or the mode is disposed.
  * Styled with the app's card surface, hairline and keycap tokens
  * (DESIGN.md → Rulebook, DESIGN.md → Fewer borders).
  */
 import { hideVimWriteHint } from './vim-hint'
-import {
-  VIM_KEY_TABLE,
-  entryOpensLevel,
-  vimKeyLabel,
-  vimLeaderKey,
-} from './vim-key-table'
+import { VIM_KEY_TABLE, vimKeyLabel, vimLeaderKey } from './vim-key-table'
 import { pendingVimPrefix, pendingVimPrefixPath, subscribeVimPrefix } from './vim-prefix'
 
-export interface VimNextKeyRow {
+interface VimNextKeyRow {
   /** The key to press next, as typed (the leader key included). */
   key: string
   label: string
-  /** True when pressing it opens another level instead of running an entry. */
-  group: boolean
 }
 
 const STRIP_ATTR = 'data-vim-next-keys'
@@ -40,21 +33,6 @@ const KEY_CLASS =
 const sameSequence = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, index) => key === b[index])
 
-function topLevelRows(): VimNextKeyRow[] {
-  const seen = new Set<string>()
-  const rows: VimNextKeyRow[] = []
-  for (const entry of VIM_KEY_TABLE) {
-    const key = entry.keys[0]
-    if (seen.has(key)) continue
-    seen.add(key)
-    const single = VIM_KEY_TABLE.find((other) => other.keys.length === 1 && other.keys[0] === key)
-    if (single) rows.push({ key, label: single.label, group: entryOpensLevel(single) })
-    // A longer entry whose opener has no single-key row still exists in the table.
-    else rows.push({ key, label: 'More keys…', group: true })
-  }
-  return rows
-}
-
 function rowsAfterPrefix(prefix: readonly string[]): VimNextKeyRow[] {
   const seen = new Set<string>()
   const rows: VimNextKeyRow[] = []
@@ -66,23 +44,21 @@ function rowsAfterPrefix(prefix: readonly string[]): VimNextKeyRow[] {
     seen.add(key)
     const sequence = [...prefix, key]
     const complete = VIM_KEY_TABLE.find((other) => other.keys.length === sequence.length && sameSequence(other.keys, sequence))
-    rows.push(complete ? { key, label: complete.label, group: false } : { key, label: 'More keys…', group: true })
+    rows.push(complete ? { key, label: complete.label } : { key, label: 'More keys…' })
   }
   return rows
 }
 
 /** The rows the strip shows for the current pending prefix, or null when idle. */
-export function vimNextKeyRows(): VimNextKeyRow[] | null {
+function vimNextKeyRows(): VimNextKeyRow[] | null {
   const first = pendingVimPrefix()
   if (first === null) return null
   const path = pendingVimPrefixPath()
-  const leader = vimLeaderKey()
-  if (first === leader && path.length === 0) return topLevelRows()
-  const prefix = first === leader ? path : [first, ...path]
+  const prefix = first === vimLeaderKey() ? path : [first, ...path]
   return rowsAfterPrefix(prefix)
 }
 
-export function vimNextKeysElement(): HTMLElement | null {
+function vimNextKeysElement(): HTMLElement | null {
   return typeof document === 'undefined' ? null : document.querySelector<HTMLElement>(`[${STRIP_ATTR}]`)
 }
 
@@ -100,7 +76,7 @@ function renderRow(row: VimNextKeyRow): HTMLElement {
 }
 
 /** Draw the strip for the current prefix, or remove it when no key may follow. */
-export function renderVimNextKeys(): void {
+function renderVimNextKeys(): void {
   if (typeof document === 'undefined') return
   const rows = vimNextKeyRows()
   const existing = vimNextKeysElement()
@@ -122,7 +98,7 @@ export function renderVimNextKeys(): void {
   strip.replaceChildren(...rows.map(renderRow))
 }
 
-export function hideVimNextKeys(): void {
+function hideVimNextKeys(): void {
   vimNextKeysElement()?.remove()
 }
 

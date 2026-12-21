@@ -16,9 +16,9 @@ import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
 import { hideVimWriteHint, vimWriteHintElement } from '@/lib/keyboard/vim-hint'
 import {
   VIM_KEY_TABLE,
+  entriesExtending,
   isModifierKey,
   keyMatches,
-  sequenceEntry,
   singleKeyEntry,
   vimForwardedChords,
   vimKeyLabel,
@@ -174,15 +174,15 @@ afterEach(() => {
 
 describe('Vim mode — the one key table', () => {
   it('has every mode key once, with its label, group, keys and handler', () => {
-    const expected: Record<string, { label: string; group: string; keys: string[] }> = {
-      'prefix-g': { label: 'Go to…', group: 'Moving', keys: ['g'] },
+    const expected: Record<string, { label: string; group: string; keys: string[]; opensLevel?: true }> = {
+      'prefix-g': { label: 'Go to…', group: 'Moving', keys: ['g'], opensLevel: true },
       'move-first': { label: 'Go to the first item', group: 'Moving', keys: ['g', 'g'] },
       'move-last': { label: 'Go to the last item', group: 'Moving', keys: ['G'] },
       'move-left': { label: 'Move left', group: 'Moving', keys: ['h'] },
       'move-down': { label: 'Move down', group: 'Moving', keys: ['j'] },
       'move-up': { label: 'Move up', group: 'Moving', keys: ['k'] },
       'move-right': { label: 'Move right', group: 'Moving', keys: ['l'] },
-      'prefix-w': { label: 'Move to another area…', group: 'Moving', keys: ['w'] },
+      'prefix-w': { label: 'Move to another area…', group: 'Moving', keys: ['w'], opensLevel: true },
       'leader': { label: 'Leader key', group: 'Moving', keys: [' '] },
       'reload-preview': { label: 'Reload the preview page', group: 'Reading', keys: ['r'] },
       'write': { label: 'Write a message', group: 'Writing', keys: ['i'] },
@@ -190,8 +190,8 @@ describe('Vim mode — the one key table', () => {
     expect(VIM_KEY_TABLE.map((entry) => entry.id).sort()).toEqual(Object.keys(expected).sort())
     for (const entry of VIM_KEY_TABLE) {
       const want = expected[entry.id]
-      expect(Object.keys(entry).sort()).toEqual(['group', 'handler', 'id', 'keys', 'label'])
-      expect([entry.id, entry.label, entry.group, entry.keys]).toEqual([entry.id, want.label, want.group, want.keys])
+      expect(Object.keys(entry).sort()).toEqual(['group', 'handler', 'id', 'keys', 'label', ...(want.opensLevel ? ['opensLevel'] : [])].sort())
+      expect([entry.id, entry.label, entry.group, entry.keys, entry.opensLevel]).toEqual([entry.id, want.label, want.group, want.keys, want.opensLevel])
       expect(typeof entry.handler).toBe('function')
     }
   })
@@ -230,7 +230,7 @@ describe('Vim mode — the one key table', () => {
     expect(singleKeyEntry(event({ key: 'п', code: 'KeyG' }))?.id).toBe('prefix-g')
     expect(singleKeyEntry(event({ key: 'П', code: 'KeyG', shiftKey: true }))?.id).toBe('move-last')
     expect(keyMatches('G', event({ key: 'п', code: 'KeyG', shiftKey: true }))).toBe(true)
-    expect(sequenceEntry('g', event({ key: 'п', code: 'KeyG' }))?.id).toBe('move-first')
+    expect(entriesExtending(['g'], event({ key: 'п', code: 'KeyG' }))[0]?.id).toBe('move-first')
     expect(isModifierKey('Shift')).toBe(true)
     expect(isModifierKey('j')).toBe(false)
   })

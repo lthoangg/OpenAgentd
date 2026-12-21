@@ -123,7 +123,8 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
 
   await step("the open provider is rows in one frame: keys, then its models", async () => {
     await models.click()
-    await expect(settings.getByRole("searchbox", { name: "Filter models…" })).toBeVisible()
+    // The filter box only shows from 11 models, and the stub lists fewer.
+    await expect(models).toHaveAttribute("aria-expanded", "true")
     expect(await framed()).toEqual([])
     await keys.scrollIntoViewIfNeeded()
   })

@@ -3,7 +3,7 @@
 //! tries in order when that finds nothing (line numbers copied from a
 //! read, a uniform indentation shift, blank lines added or dropped).
 
-use super::{Chunk, Op};
+use super::{Chunk, Op, Written};
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -119,4 +119,28 @@ pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> 
         after_del = *op == Op::Del;
     }
     Some((start, end, out))
+}
+
+/// A hunk whose text is above the cursor, from a patch that lists hunks out
+/// of file order: the old side (or its raw form) matched exactly or without
+/// trailing whitespace, once in the whole file, clear of every range this
+/// section already wrote. Returns the start and the old and new lines.
+pub(super) fn find_above_cursor(lines: &[String], c: &Chunk, written: &[Written]) -> Option<(usize, Vec<String>, Vec<String>)> {
+    let find = |old: &[String]| {
+        let exact = find_matches(lines, old, false);
+        if exact.is_empty() {
+            find_matches(lines, old, true)
+        } else {
+            exact
+        }
+    };
+    let (mut starts, mut old, mut new) = (find(&c.old), &c.old, &c.new);
+    if starts.is_empty() && c.raw_old != c.old {
+        (starts, old, new) = (find(&c.raw_old), &c.raw_old, &c.raw_new);
+    }
+    let [s] = starts[..] else { return None };
+    if written.iter().any(|w| s < w.end && w.start < s + old.len()) {
+        return None;
+    }
+    Some((s, old.clone(), new.clone()))
 }

@@ -449,3 +449,40 @@ fn blank_line_tolerance_refuses_what_it_cannot_place() {
         assert!(e.starts_with("Could not find patch context"), "{hunks:?}: {e}");
     }
 }
+
+/// A hunk whose text sits above an earlier hunk of the same file applies,
+/// and later hunks keep searching below the earlier ones.
+#[test]
+fn a_hunk_above_an_earlier_hunk_applies() {
+    let (out, rules) = apply_hunks("a\nb\nc\nd\n", "@@\n-c\n+C\n@@\n-a\n+A").unwrap();
+    assert_eq!(out, "A\nb\nC\nd\n");
+    assert_eq!(rules, ["exact", "above_cursor"]);
+    // The upper hunk removes a line, so the cursor moves up with it: the
+    // third hunk finds the `m` just below the first hunk, not the one at
+    // the top.
+    let (out, rules) = apply_hunks("m\na1\na2\nb\nm\n", "@@\n-b\n+B\n@@\n-a1\n-a2\n+A\n@@\n-m\n+M").unwrap();
+    assert_eq!(out, "m\nA\nB\nM\n");
+    assert_eq!(rules, ["exact", "above_cursor", "exact"]);
+    // The diff view's line numbers stay in patch order and count the lines
+    // the upper hunk added.
+    let chunks = parse_patch("*** Begin Patch\n*** Update File: f.txt\n@@\n-c\n+C\n@@\n-a\n+A1\n+A2\n*** End Patch").unwrap().remove(0).chunks;
+    let (out, hunks, _) = apply_chunks("a\nb\nc\n", &chunks, "f.txt").unwrap();
+    assert_eq!(out, "A1\nA2\nb\nC\n");
+    assert_eq!(hunks, [json!({"old_start": 3, "new_start": 4}), json!({"old_start": 1, "new_start": 1})]);
+}
+
+/// Searching above the cursor never guesses: it refuses a range an earlier
+/// hunk wrote, two matches, a match that needs blank-line tolerance, and an
+/// anchored hunk.
+#[test]
+fn a_hunk_above_the_cursor_is_refused_when_unsure() {
+    for (file, hunks) in [
+        ("a\nb\nc\nd\n", "@@\n b\n-c\n+c2\n@@\n-a\n-b\n+X"),
+        ("a\nx\na\nb\n", "@@\n-b\n+B\n@@\n-a\n+A"),
+        ("a\n\nb\nc\n", "@@\n-c\n+C\n@@\n a\n-b\n+B"),
+        ("a\nc\nk\n", "@@\n-c\n+C\n@@ k\n-a\n+A"),
+    ] {
+        let e = apply_hunks(file, hunks).unwrap_err().to_string();
+        assert!(e.starts_with("Could not find patch context"), "{hunks:?}: {e}");
+    }
+}

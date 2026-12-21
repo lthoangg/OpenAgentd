@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 mod matching;
-use matching::{adjust_indent, find_blank_tolerant, find_indent_tolerant, find_matches, strip_line_numbers};
+use matching::{adjust_indent, find_above_cursor, find_blank_tolerant, find_indent_tolerant, find_matches, strip_line_numbers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -343,6 +343,18 @@ fn rule_counts(rules: &[&str]) -> String {
     counts.iter().map(|(r, n)| format!("{r}:{n}")).collect::<Vec<_>>().join(",")
 }
 
+/// Lines an applied hunk wrote, in current-line coordinates, and how many
+/// lines it added (negative when it removed lines).
+struct Written {
+    start: usize,
+    end: usize,
+    delta: i64,
+}
+
+fn shift(at: usize, d: i64) -> usize {
+    (at as i64 + d) as usize
+}
+
 /// The new text, the hunk line numbers for the diff view, and the rule that
 /// placed each hunk.
 pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(String, Vec<Value>, Vec<&'static str>), ToolError> {
@@ -353,9 +365,8 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
     if trailing && lines.last().map(|l| l.is_empty()).unwrap_or(false) {
         lines.pop();
     }
-    let mut delta: i64 = 0;
     let mut cursor = 0usize;
-    let mut hunks = vec![];
+    let mut written: Vec<Written> = vec![];
     let mut rules = vec![];
     for c in chunks {
         let (mut old, mut new) = (c.old.clone(), c.new.clone());
@@ -438,15 +449,24 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                     new = adjust_indent(&old, &c.old, &new);
                 }
             }
-            if starts.is_empty() {
-                let Some((s, end, out)) = find_blank_tolerant(&lines, c, scope_start) else {
-                    return Err(miss_error(path, &lines, &c.old));
-                };
+            let blank = if starts.is_empty() { find_blank_tolerant(&lines, c, scope_start) } else { None };
+            if blank.is_none() && starts.is_empty() && c.scope_anchor.is_none() {
+                if let Some((s, o, n)) = find_above_cursor(&lines, c, &written) {
+                    rule = "above_cursor";
+                    starts = vec![s];
+                    old = o;
+                    new = n;
+                }
+            }
+            if let Some((s, end, out)) = blank {
                 rules.push("blank_lines");
                 start = s;
                 old = lines[s..end].to_vec();
                 actual_new = out;
             } else {
+                if starts.is_empty() {
+                    return Err(miss_error(path, &lines, &c.old));
+                }
                 if starts.len() > 1 {
                     return Err(ambiguous_error(path, &starts, &c.old));
                 }
@@ -462,13 +482,33 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 actual_new = an;
             }
         }
-        let new_start = start as i64 + 1;
-        hunks.push(json!({"old_start": new_start - delta, "new_start": new_start}));
-        delta += actual_new.len() as i64 - old.len() as i64;
-        let n = actual_new.len();
-        lines.splice(start..start + old.len(), actual_new);
-        cursor = start + n;
+        let (end, n) = (start + old.len(), actual_new.len());
+        let d = n as i64 - old.len() as i64;
+        lines.splice(start..end, actual_new);
+        // Ranges below the splice move with it; an insert (an empty splice)
+        // moves only those strictly below it.
+        for w in &mut written {
+            if w.start >= end.max(start + 1) {
+                (w.start, w.end) = (shift(w.start, d), shift(w.end, d));
+            }
+        }
+        written.push(Written { start, end: start + n, delta: d });
+        // A hunk applied above the cursor moves it by its line change, so
+        // later hunks still search below the earlier ones.
+        cursor = if cursor >= end { shift(cursor, d) } else { cursor.max(start + n) };
     }
+    // Diff-view line numbers in patch order, from where each hunk's lines
+    // ended up. A hunk is above another when it starts earlier, or at the
+    // same line and came first in the patch.
+    let hunks = written
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let above: i64 = written.iter().enumerate().filter(|(j, o)| o.start < w.start || (o.start == w.start && *j < i)).map(|(_, o)| o.delta).sum();
+            let new_start = w.start as i64 + 1;
+            json!({"old_start": new_start - above, "new_start": new_start})
+        })
+        .collect();
     let mut next = lines.join("\n");
     if trailing && !lines.is_empty() {
         next.push('\n');

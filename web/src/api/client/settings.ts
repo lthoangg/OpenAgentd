@@ -442,6 +442,10 @@ export type ProviderUsageLimit = {
   reset_credits_available?: number | null
   period_start_at?: number | null
   period_end_at?: number | null
+  /** A one-time allowance in tokens (the hosted model's); its period starts at the first request. */
+  tokens?: { total: number; used: number; left: number } | null
+  /** The allowance's length in days, for before its period starts. */
+  days?: number | null
 }
 
 export type ProviderUsageResponse = {

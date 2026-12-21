@@ -52,7 +52,19 @@ export default async function hostedModel(ctx) {
     state.usageCalls.push(scope)
     if (scope === null || scope !== scopeNow()) return route.fulfill({ status: 404, json: { detail: "usage_credentials" } })
     const window = { used_percent: used[scope], window_minutes: 300, resets_at: Math.floor(Date.now() / 1000) + 2 * 3600 }
-    return route.fulfill({ json: { provider: fixture.id, limits: [{ limit_id: "hosted", limit_name: "Hosted model", primary: window }], updated_at: Math.floor(Date.now() / 1000) } })
+    // A one-time allowance after the windows: A's is 12 days in, B's not started.
+    const now = Math.floor(Date.now() / 1000)
+    const started = scope === account.A
+    const month = {
+      limit_id: "beta-2026-12",
+      limit_name: "Free month",
+      primary: { used_percent: started ? 38 : 0, window_minutes: null, resets_at: null },
+      tokens: started ? { total: 100_000_000, used: 38_000_000, left: 62_000_000 } : { total: 100_000_000, used: 0, left: 100_000_000 },
+      days: 30,
+      period_start_at: started ? now - 12 * 86_400 : null,
+      period_end_at: started ? now + 18 * 86_400 + 60 : null,
+    }
+    return route.fulfill({ json: { provider: fixture.id, limits: [{ limit_id: "hosted", limit_name: "Hosted model", primary: window }, month], updated_at: now } })
   })
   await page.route(/\/api\/settings\/default-model$/, (route) => {
     state.calls.push("POST /settings/default-model")
@@ -158,6 +170,8 @@ export default async function hostedModel(ctx) {
       await refreshUsage().click()
       await expect(dialog.getByText("20% used")).toBeVisible()
       await expect(dialog.getByText(/resets in/i).first()).toBeVisible()
+      await expect(dialog.getByText("62M of 100M tokens left")).toBeVisible()
+      await expect(dialog.getByText("Ends in 18d")).toBeVisible()
       expect(state.usageCalls).toEqual([account.A])
     })
 
@@ -194,6 +208,7 @@ export default async function hostedModel(ctx) {
       await expect(dialog.getByText("20% used")).toHaveCount(0)
       await refreshUsage().click()
       await expect(dialog.getByText("60% used")).toBeVisible()
+      await expect(dialog.getByText("30 days from your first request")).toBeVisible()
       expect(state.usageCalls).toEqual([account.A, account.B])
     })
 

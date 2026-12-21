@@ -437,6 +437,8 @@ fn normalize_usage(v: &Value) -> Result<Value, String> {
             reset_credits_available: int(l.get("reset_credits_available")),
             period_start_at: int(l.get("period_start_at")),
             period_end_at: int(l.get("period_end_at")),
+            // An allowance in tokens is the hosted model's alone.
+            ..Default::default()
         })
         .collect();
     Ok(usage_response(o.get("provider").and_then(|p| p.as_str()).unwrap_or(""), limits))

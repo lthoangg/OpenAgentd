@@ -97,6 +97,8 @@ const limitSchema = z.object({
   reset_credits_available: num,
   period_start_at: num,
   period_end_at: num,
+  tokens: z.catch(z.nullish(z.object({ total: z.number(), used: z.number(), left: z.number() })), undefined),
+  days: num,
 })
 
 const MAX_LIMITS = 50

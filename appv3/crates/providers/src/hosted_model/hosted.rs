@@ -19,7 +19,7 @@
 
 use super::{base_url, with_token, ModelToken, PROVIDER_ID, SIGN_IN, UNAVAILABLE};
 use crate::openai::shared_client;
-use crate::plugin::{usage_response, UsageLimit, UsageWindow};
+use crate::plugin::{usage_response, UsageLimit, UsageTokens, UsageWindow};
 use crate::types::ProviderError;
 use serde_json::Value;
 use std::sync::Mutex;
@@ -212,13 +212,24 @@ pub async fn usage() -> Result<Value, HostedError> {
 
 fn parse_limit(v: &Value) -> Option<UsageLimit> {
     let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(String::from);
+    let int = |k: &str| v.get(k).and_then(Value::as_i64);
     Some(UsageLimit {
         limit_id: Some(text("limit_id")?),
         limit_name: text("limit_name"),
         primary: Some(parse_window(v.get("primary")?)?),
         secondary: v.get("secondary").and_then(parse_window),
+        tokens: v.get("tokens").and_then(parse_tokens),
+        days: int("days").filter(|d| *d > 0),
+        period_start_at: int("period_start_at"),
+        period_end_at: int("period_end_at"),
         ..Default::default()
     })
+}
+
+/// An allowance's whole token counts: a total above zero, nothing negative.
+fn parse_tokens(v: &Value) -> Option<UsageTokens> {
+    let count = |k: &str| v.get(k)?.as_i64().filter(|n| *n >= 0);
+    Some(UsageTokens { total: count("total").filter(|n| *n > 0)?, used: count("used")?, left: count("left")? })
 }
 
 /// A window needs a percent used; its length and reset are shown only when
@@ -235,6 +246,32 @@ fn parse_window(v: &Value) -> Option<UsageWindow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An allowance keeps its tokens, its length and its period, as the gate
+    /// gave them; tokens that are not whole, non-negative counts are dropped,
+    /// and the limit still shows by its share used.
+    #[test]
+    fn an_allowance_keeps_its_tokens_days_and_period() {
+        let month = serde_json::json!({
+            "limit_id": "beta-2026-12", "limit_name": "Free month",
+            "primary": {"used_percent": 38.0, "window_minutes": null, "resets_at": null},
+            "tokens": {"total": 100_000_000, "used": 38_000_000, "left": 62_000_000},
+            "days": 30, "period_start_at": 1_767_000_000, "period_end_at": 1_769_592_000,
+        });
+        let limit = parse_limit(&month).unwrap();
+        let tokens = limit.tokens.unwrap();
+        assert_eq!((tokens.total, tokens.used, tokens.left), (100_000_000, 38_000_000, 62_000_000));
+        assert_eq!((limit.days, limit.period_start_at, limit.period_end_at), (Some(30), Some(1_767_000_000), Some(1_769_592_000)));
+        for bad in [serde_json::json!({"total": 0, "used": 0, "left": 0}), serde_json::json!({"total": 10, "used": -1, "left": 11}), serde_json::json!("lots")] {
+            let mut odd = month.clone();
+            odd["tokens"] = bad;
+            let limit = parse_limit(&odd).unwrap();
+            assert!(limit.tokens.is_none() && limit.primary.is_some());
+        }
+        let windows = serde_json::json!({"limit_id": "hosted", "primary": {"used_percent": 1.0, "window_minutes": 300}});
+        let limit = parse_limit(&windows).unwrap();
+        assert!(limit.tokens.is_none() && limit.days.is_none() && limit.period_end_at.is_none());
+    }
 
     #[test]
     fn a_failed_read_holds_back_implicit_probes_for_that_account_for_a_minute() {

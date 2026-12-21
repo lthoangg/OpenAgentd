@@ -57,6 +57,28 @@ describe('UsagePanel', () => {
     expect(screen.getByText('42% used')).toBeTruthy()
   })
 
+  it('says the tokens left in an allowance and when it ends, or how long it runs before the first request', () => {
+    const nowS = Math.floor(Date.now() / 1000)
+    const month = {
+      limit_id: 'beta-2026-12',
+      limit_name: 'Free month',
+      primary: { used_percent: 38, window_minutes: null, resets_at: null },
+      tokens: { total: 100_000_000, used: 38_000_000, left: 62_000_000 },
+      days: 30,
+      period_start_at: nowS - 12 * 86_400,
+      period_end_at: nowS + 18 * 86_400 + 60,
+    }
+    renderWithQuery(<UsagePanel limits={[makeLimit(month)]} />)
+    expect(screen.getByText('Free month')).toBeTruthy()
+    expect(screen.getByText('38% used')).toBeTruthy()
+    expect(screen.getByText('62M of 100M tokens left')).toBeTruthy()
+    expect(screen.getByText('Ends in 18d')).toBeTruthy()
+    cleanup()
+    renderWithQuery(<UsagePanel limits={[makeLimit({ ...month, tokens: { total: 100_000_000, used: 0, left: 100_000_000 }, period_start_at: null, period_end_at: null })]} />)
+    expect(screen.getByText('100M of 100M tokens left')).toBeTruthy()
+    expect(screen.getByText('30 days from your first request')).toBeTruthy()
+  })
+
   it('renders both primary and secondary windows for the same limit', () => {
     renderWithQuery(
       <UsagePanel

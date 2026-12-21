@@ -220,6 +220,13 @@ pub struct UsageWindow {
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
+pub struct UsageTokens {
+    pub total: i64,
+    pub used: i64,
+    pub left: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
 pub struct UsageLimit {
     pub limit_id: Option<String>,
     pub limit_name: Option<String>,
@@ -232,6 +239,10 @@ pub struct UsageLimit {
     pub reset_credits_available: Option<i64>,
     pub period_start_at: Option<i64>,
     pub period_end_at: Option<i64>,
+    /// A one-time allowance in tokens (the hosted model's).
+    pub tokens: Option<UsageTokens>,
+    /// The allowance's length in days; its period starts at the first request.
+    pub days: Option<i64>,
 }
 
 pub fn usage_response(provider: &str, limits: Vec<UsageLimit>) -> Value {

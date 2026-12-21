@@ -10,6 +10,7 @@ import { formatUsageAmount, moneyFormatter } from '@/lib/usage-format'
 import { useResetProviderUsageMutation } from '@/queries/useProvidersQuery'
 import { useNowMs } from '@/hooks/use-now-ms'
 import { formatEndsIn, formatResetIn } from '@/lib/time-left'
+import { allowanceEndText, tokensLeftText } from '@/lib/allowance-text'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**
@@ -133,10 +134,13 @@ function UsageRow({
   label,
   window,
   now,
+  notes = [],
 }: {
   label: string
   window: NonNullable<ProviderUsageLimit['primary']>
   now: number
+  /** Lines under the bar in place of the reset (an allowance's tokens left and end). */
+  notes?: string[]
 }) {
   const percent = Math.max(0, Math.min(100, window.used_percent))
   const reset = formatResetIn(window.resets_at, now)
@@ -167,7 +171,8 @@ function UsageRow({
           aria-label={label}
         />
       </div>
-      {reset && <Meta>{reset}</Meta>}
+      {notes.length === 0 && reset && <Meta>{reset}</Meta>}
+      {notes.map((note) => <Meta key={note}>{note}</Meta>)}
     </div>
   )
 }
@@ -331,9 +336,12 @@ function LimitSections({ limit, providerId, providerLabel, now }: { limit: Provi
       (!hasSpendFigures || hasBalance) &&
       ((!limit.primary && !limit.secondary) || hasBalance),
   )
+  const allowance = limit.tokens
+    ? [tokensLeftText(limit.tokens), allowanceEndText(limit.period_end_at, limit.days, now)].filter((note): note is string => note !== null)
+    : []
   return (
     <>
-      {limit.primary && <UsageRow label={quotaLabel(base, limit.primary.window_minutes, { generic })} window={limit.primary} now={now} />}
+      {limit.primary && <UsageRow label={quotaLabel(base, limit.primary.window_minutes, { generic })} window={limit.primary} now={now} notes={allowance} />}
       {limit.secondary && <UsageRow label={quotaLabel(base, limit.secondary.window_minutes, { generic })} window={limit.secondary} now={now} />}
       {spend && hasSpendFigures && <SpendRow label={spendLabel} spend={spend} now={now} />}
       {shouldRenderCredits && limit.credits && (

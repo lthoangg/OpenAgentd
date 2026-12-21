@@ -21,9 +21,11 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 - Every other way in (sign in with a subscription, paste a key, a detected
   model) is unchanged.
 - **Settings → Model providers:** signed in, the hosted model's card shows the
-  account's allowance and when it resets, read only when **Refresh** is
-  pressed. Signing out takes the reading away at once; another account
-  starts with none and gets its own allowance.
+  account's windows and when they reset, then its one-time allowance ("62M of
+  100M tokens left", "Ends in 18d", or "30 days from your first request"
+  before it starts), read only when **Refresh** is pressed. Signing out takes
+  the reading away at once; another account starts with none and gets its
+  own allowance.
 - **Connected only with access:** the card is under Connected once the
   endpoint listed models for the account (after **Use hosted model**); signed
   in without access it is one of the providers to add, with no Connected chip,
@@ -32,8 +34,8 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 - **A stopped run** says why once, in the composer's place; **Reply in chat**
   gives the box back and the transcript then says it. Another provider's card
   has no Copy details (the transcript's error has its own). The hosted
-  model's own refusals (access ended, off for now,
-  allowance used up, high usage) lead with **Switch model**, show no raw code
+  model's own refusals (access ended, off for now, a window used up, the
+  allowance ended, high usage) lead with **Switch model**, show no raw code
   but offer **Copy details**, and count down to the reset live; once it passes
   the card says **You can retry now** and **Retry** leads.
 

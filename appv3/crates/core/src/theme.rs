@@ -5,8 +5,11 @@
 //! ```json
 //! {"schema_version": 1, "name": "Harbor",
 //!  "light": {"--bg-page": "#F6F8FB"}, "dark": {"--bg-page": "#0D1522"},
-//!  "effects": {"wash": {"stops": [[66,133,244], [52,168,83]], "strength": 0.4}}}
+//!  "effects": {"wash": {"stops": [[66,133,244], [52,168,83]], "strength": 0.4, "drift": true}}}
 //! ```
+//!
+//! `drift` (optional, only `true` counts) moves the wash slowly; an app older
+//! than the field drops it and draws the wash still.
 //!
 //! Only the tokens in [`TOKENS`] are public: internal CSS can change any
 //! time. An unknown token or a value that is not a hex/rgb()/rgba() colour
@@ -123,7 +126,13 @@ fn wash(effects: Option<&Value>, warnings: &mut Vec<String>) -> Option<Value> {
     match stops {
         Some(stops) if (2..=4).contains(&stops.len()) => {
             let strength = w.get("strength").and_then(Value::as_f64).unwrap_or(0.4).clamp(0.05, 1.0);
-            Some(json!({"stops": stops, "strength": strength}))
+            let mut out = json!({"stops": stops, "strength": strength});
+            match w.get("drift") {
+                Some(Value::Bool(true)) => out["drift"] = json!(true),
+                None | Some(Value::Bool(false)) => {}
+                Some(_) => warnings.push("effects.wash.drift must be true or false; ignored".into()),
+            }
+            Some(out)
         }
         _ => {
             warnings.push("effects.wash needs 2 to 4 stops of [r, g, b]; ignored".into());
@@ -206,6 +215,24 @@ mod tests {
         assert_eq!(t["dark"], json!({"--bg-page": "#0D1522"}));
         assert_eq!(t["wash"]["strength"], json!(1.0));
         assert_eq!(warnings.len(), 2, "{warnings:?}");
+    }
+
+    #[test]
+    fn a_wash_drifts_only_when_the_file_says_true() {
+        let theme =
+            |drift: &str| parse(&format!(r##"{{"name": "H", "dark": {{"--bg-page": "#0D1522"}}, "effects": {{"wash": {{"stops": [[1,2,3],[4,5,6]]{drift}}}}}}}"##)).unwrap();
+        let (t, warnings) = theme(r#", "drift": true"#);
+        assert_eq!(t["wash"]["drift"], json!(true));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        for still in ["", r#", "drift": false"#] {
+            let (t, warnings) = theme(still);
+            assert!(t["wash"].get("drift").is_none(), "{still}");
+            assert!(warnings.is_empty(), "{warnings:?}");
+        }
+        let (t, warnings) = theme(r#", "drift": "yes""#);
+        assert!(t["wash"].get("drift").is_none());
+        assert_eq!(t["wash"]["stops"], json!([[1, 2, 3], [4, 5, 6]]), "the rest of the wash is kept");
+        assert!(warnings[0].contains("effects.wash.drift"), "{warnings:?}");
     }
 
     #[test]

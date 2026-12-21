@@ -354,7 +354,7 @@ async fn themes_come_from_the_user_folder_and_plugins_checked_against_the_token_
     );
     write(
         &dir.join("dev.openagentd/themes/harbor.json"),
-        &json!({ "schema_version": 1, "name": "Harbor", "light": { "--bg-page": "#F6F8FB", "--made-up": "#000" }, "dark": { "--bg-page": "#0D1522" }, "effects": { "wash": { "stops": [[66, 133, 244], [52, 168, 83]] } } }).to_string(),
+        &json!({ "schema_version": 1, "name": "Harbor", "light": { "--bg-page": "#F6F8FB", "--made-up": "#000" }, "dark": { "--bg-page": "#0D1522" }, "effects": { "wash": { "stops": [[66, 133, 244], [52, 168, 83]], "drift": true } } }).to_string(),
     );
     let user = appv3_core::settings().config_dir.join("themes");
     std::fs::create_dir_all(&user).unwrap();
@@ -371,6 +371,7 @@ async fn themes_come_from_the_user_folder_and_plugins_checked_against_the_token_
     assert_eq!(harbor["light"], json!({ "--bg-page": "#F6F8FB" }));
     assert_eq!(harbor["dark"], json!({ "--bg-page": "#0D1522" }));
     assert_eq!(harbor["wash"]["stops"], json!([[66, 133, 244], [52, 168, 83]]));
+    assert_eq!(harbor["wash"]["drift"], json!(true));
     assert!(harbor["warnings"][0].as_str().unwrap().contains("--made-up"));
     assert!(themes.iter().all(|t| t["id"] != "plugin.harbor-themes.outside"), "a path outside dev.openagentd/ is refused");
     std::fs::remove_dir_all(&user).unwrap();

@@ -71,11 +71,11 @@ describe('UsagePanel', () => {
     renderWithQuery(<UsagePanel limits={[makeLimit(month)]} />)
     expect(screen.getByText('Free month')).toBeTruthy()
     expect(screen.getByText('38% used')).toBeTruthy()
-    expect(screen.getByText('62M of 100M tokens left')).toBeTruthy()
+    expect(screen.getByText('About 62M of 100M tokens left')).toBeTruthy()
     expect(screen.getByText('Ends in 18d')).toBeTruthy()
     cleanup()
     renderWithQuery(<UsagePanel limits={[makeLimit({ ...month, tokens: { total: 100_000_000, used: 0, left: 100_000_000 }, period_start_at: null, period_end_at: null })]} />)
-    expect(screen.getByText('100M of 100M tokens left')).toBeTruthy()
+    expect(screen.getByText('About 100M of 100M tokens left')).toBeTruthy()
     expect(screen.getByText('30 days from your first request')).toBeTruthy()
   })
 

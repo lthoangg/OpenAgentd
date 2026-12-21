@@ -21,8 +21,8 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 - Every other way in (sign in with a subscription, paste a key, a detected
   model) is unchanged.
 - **Settings → Model providers:** signed in, the hosted model's card shows the
-  account's windows and when they reset, then its one-time allowance ("62M of
-  100M tokens left", "Ends in 18d", or "30 days from your first request"
+  account's windows and when they reset, then its one-time allowance ("About
+  62M of 100M tokens left", "Ends in 18d", or "30 days from your first request"
   before it starts), read only when **Refresh** is pressed. Signing out takes
   the reading away at once; another account starts with none and gets its
   own allowance.

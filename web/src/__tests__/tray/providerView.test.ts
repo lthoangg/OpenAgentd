@@ -123,14 +123,14 @@ describe('providerView', () => {
     })
 
     const [row] = providerView(month({}), NOW).rows
-    expect(row).toMatchObject({ kind: 'meter', label: 'Free month', percent: 38, detail: '62M of 100M tokens left', reset: 'Ends in 18d', nowLine: 40 })
+    expect(row).toMatchObject({ kind: 'meter', label: 'Free month', percent: 38, detail: 'About 62M of 100M tokens left', reset: 'Ends in 18d', nowLine: 40 })
     const [unused] = providerView(month({
       primary: { used_percent: 0, window_minutes: null, resets_at: null },
       tokens: { total: 100_000_000, used: 0, left: 100_000_000 },
       period_start_at: null,
       period_end_at: null,
     }), NOW).rows
-    expect(unused).toMatchObject({ detail: '100M of 100M tokens left', reset: '30 days from your first request', nowLine: null })
+    expect(unused).toMatchObject({ detail: 'About 100M of 100M tokens left', reset: '30 days from your first request', nowLine: null })
   })
 
   it('reads a limit the provider reports as reached as reached, whatever its percent', () => {

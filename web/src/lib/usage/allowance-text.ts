@@ -1,7 +1,8 @@
 /**
  * An allowance's words, the same in the tray and in Settings: the tokens left
- * ("62M of 100M tokens left") and when it ends ("Ends in 18d"), or, before
- * the first request starts its period, how long it runs from then.
+ * ("About 62M of 100M tokens left": a running request can finish past the
+ * total, so the count is approximate) and when it ends ("Ends in 18d"), or,
+ * before the first request starts its period, how long it runs from then.
  */
 import { formatEndsIn } from '@/lib/usage/time-left'
 
@@ -14,7 +15,7 @@ export interface UsageTokens {
 const COUNT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
 export function tokensLeftText(tokens: UsageTokens): string {
-  return `${COUNT.format(tokens.left)} of ${COUNT.format(tokens.total)} tokens left`
+  return `About ${COUNT.format(tokens.left)} of ${COUNT.format(tokens.total)} tokens left`
 }
 
 export function allowanceEndText(periodEndAt: number | null | undefined, days: number | null | undefined, now: number): string | null {

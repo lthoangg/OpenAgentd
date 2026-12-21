@@ -170,7 +170,7 @@ export default async function hostedModel(ctx) {
       await refreshUsage().click()
       await expect(dialog.getByText("20% used")).toBeVisible()
       await expect(dialog.getByText(/resets in/i).first()).toBeVisible()
-      await expect(dialog.getByText("62M of 100M tokens left")).toBeVisible()
+      await expect(dialog.getByText("About 62M of 100M tokens left")).toBeVisible()
       await expect(dialog.getByText("Ends in 18d")).toBeVisible()
       expect(state.usageCalls).toEqual([account.A])
     })

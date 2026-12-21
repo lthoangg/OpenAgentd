@@ -1001,6 +1001,24 @@ async fn automation_runs_fold_to_their_newest_run() {
     assert_eq!(run_ids, want);
 }
 
+// A pinned run leaves the unpinned list: the automation's row there is its
+// newest unpinned run, and the pinned list holds the pinned one.
+#[tokio::test]
+async fn a_pinned_newest_run_leaves_its_automation_in_the_unpinned_list() {
+    let (_d, pool) = fresh().await;
+    let mut made = vec![];
+    for _ in 0..3 {
+        made.push(create_session(&pool, NewSession { workspace: "/w/api".into(), scheduled_task_name: Some("nightly".into()), ..Default::default() }).await.unwrap().id);
+    }
+    set_session_pinned(&pool, &made[2], true).await.unwrap();
+    set_session_pinned(&pool, &made[0], true).await.unwrap();
+    let ids = |rows: Vec<appv3_db::ChatSession>| rows.into_iter().map(|s| s.id).collect::<Vec<_>>();
+    let unpinned = SessionListFilter { pinned: Some(false), fold_runs: true, ..Default::default() };
+    assert_eq!(ids(list_sessions_page(&pool, None, 10, &unpinned).await.unwrap().0), vec![made[1].clone()]);
+    let pinned = SessionListFilter { pinned: Some(true), fold_runs: true, ..Default::default() };
+    assert_eq!(ids(list_sessions_page(&pool, None, 10, &pinned).await.unwrap().0), vec![made[2].clone()]);
+}
+
 // A folder's last activity is its newest message, or its newest session's
 // creation when that has no message.
 #[tokio::test]

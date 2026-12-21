@@ -108,9 +108,16 @@ fn push_list_filters(sql: &mut String, binds: &mut Vec<String>, filter: &Session
     }
     if filter.fold_runs {
         let col = filter.sort.column();
+        // The newest run among those the list keeps: a pinned run leaves the
+        // unpinned list, so it must not hide the runs that stay in it.
+        let pinned = match filter.pinned {
+            Some(true) => " AND n.pinned_at IS NOT NULL",
+            Some(false) => " AND n.pinned_at IS NULL",
+            None => "",
+        };
         sql.push_str(&format!(
             " AND (scheduled_task_name IS NULL OR NOT EXISTS (SELECT 1 FROM chat_sessions n WHERE n.scheduled_task_name = chat_sessions.scheduled_task_name \
-             AND n.workspace = chat_sessions.workspace AND (n.{col}, n.id) > (chat_sessions.{col}, chat_sessions.id)))"
+             AND n.workspace = chat_sessions.workspace{pinned} AND (n.{col}, n.id) > (chat_sessions.{col}, chat_sessions.id)))"
         ));
     }
 }

@@ -245,4 +245,40 @@ describe('RunAccountMenu', () => {
     expect(list.textContent).toContain('Accountmoves on at a limit')
     expect(screen.getByRole('radio', { name: /Work/ }).className).toContain('min-h-(--phone-control)')
   })
+
+  describe('with one account', () => {
+    /** A one-account OpenAI run whose usage is already in the cache. */
+    function renderOne(limits: ProviderUsageResponse['limits'], touch = false) {
+      const accounts = [credential('work', 'Work', { in_use: true })]
+      const providerInfo = { id: 'openai', label: 'OpenAI', stored_credentials: accounts, supports_credential_usage: true } as ProviderInfo
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      client.setQueryData(queryKeys.settings.providerUsage('openai', 'work'), { provider: 'openai', limits } satisfies ProviderUsageResponse)
+      render(
+        <QueryClientProvider client={client}>
+          <RunAccountMenu settings={settings({ accounts, providerInfo, inUseAccount: accounts[0], model: 'openai:gpt-5', provider: 'openai' })} onDone={() => {}} onStep={() => {}} touch={touch} />
+        </QueryClientProvider>,
+      )
+      return document.querySelector('[data-account-list]') as HTMLElement
+    }
+
+    it('spells out its limits and reset times instead of moving on to another account', () => {
+      const now = Date.now() / 1000
+      const list = renderOne([{ primary: { used_percent: 12, window_minutes: 300, resets_at: now + 2 * 3600 }, secondary: { used_percent: 64, window_minutes: 10_080 } }])
+      expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('true')
+      expect(list.textContent).toMatch(/5-hour limit 12% used, resets in [12]h/)
+      expect(list.textContent).toContain('Weekly limit 64% used')
+      expect(list.textContent).not.toContain('moves to the next one')
+    })
+
+    it('shows the same on the phone, where there is no tooltip, without "moves on at a limit"', () => {
+      const list = renderOne([{ primary: { used_percent: 30, window_minutes: 300 } }], true)
+      expect(list.textContent).toContain('5-hour limit 30% used')
+      expect(list.textContent).not.toContain('moves on at a limit')
+    })
+
+    it('has no note when the provider reports no usage', () => {
+      const list = renderOne([])
+      expect(list.querySelector('p')).toBeNull()
+    })
+  })
 })

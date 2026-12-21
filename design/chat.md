@@ -173,7 +173,9 @@ stacked chip (below) is 36px: its two lines need it.
   own menu right above it, kept inside the window: the model (⌘.,
   `/model`), the thinking level (⌘⇧., `/think`) and the account
   (`/account`). The level menu shows only when the model has levels and the
-  account menu only when the provider has accounts to choose from. The
+  account menu only when the provider has a stored account; with one, it
+  shows that account's limits and reset times in place of the note about
+  moving on at a limit. The
   **model menu** is a search over the models grouped under their provider;
   the **thinking menu** lists the levels by their whole name (Auto first
   while the agent sets none, the agent's level marked default), a digit

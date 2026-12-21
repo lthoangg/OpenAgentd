@@ -31,7 +31,7 @@ export interface RunSettings {
   /** The list is still the placeholder built from the providers list: its rows carry no levels. */
   modelsLoading: boolean
   providerInfo: ProviderInfo | undefined
-  /** The accounts to choose from, or `null` when the provider has one. */
+  /** The provider's enabled accounts (one is enough), or `null` when it has none to show. */
   accounts: StoredCredential[] | null
   /** The account the session is locked to (it starts there); `null` when it has none. */
   credentialId: string | null

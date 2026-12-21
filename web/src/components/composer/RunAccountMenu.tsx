@@ -4,7 +4,9 @@
  * account hits a limit. The check is the session's choice (its lock, or the
  * account in use without one); "in use" marks the account it moved to when
  * that differs. A signed-out account offers Reconnect (Settings → Model
- * providers).
+ * providers). With one account there is nowhere to move on to, so the note
+ * spells out its limits and reset times instead: the way to read them on a
+ * phone, which has no tooltip.
  *
  * ↑/↓ move, Enter or a click picks and closes; ←/→ and Tab move to the
  * neighbouring run menu (``onStep``). In the phone sheet (``touch``) it is a
@@ -39,6 +41,14 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
   const usage = provider?.supports_credential_usage === true
   const providerId = provider?.id ?? settings.provider
   const providerLabel = provider?.label ?? settings.provider
+  const only = accounts.length === 1 ? accounts[0] : null
+  // The same query as the row's, so no second request goes out.
+  const onlyUsage = useProviderUsageQuery(providerId, usage && only !== null && (only.status === 'ready' || only.status === 'cooling_down'), only?.id)
+  const note = movedTo && locked
+    ? `Back on ${locked.label} when its limit resets.`
+    : only
+      ? (usage ? quotaSegments(onlyUsage.data)?.detail ?? null : null)
+      : touch ? null : 'Starts on the checked account and moves to the next one when it hits a limit.'
 
   const pick = (id: string) => {
     selectionHapticFeedback()
@@ -92,7 +102,7 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
   return (
     <div data-run-picker="" data-run-menu="account" data-account-list="" className="flex min-w-0 flex-col" onKeyDown={onKeyDown}>
       <div aria-hidden="true" className={cn(MENU_GROUP_HEADING_CLASS, 'flex gap-2')}>
-        {touch ? <><span>Account</span><span className="ml-auto">moves on at a limit</span></> : <span>{providerLabel} accounts</span>}
+        {touch ? <><span>Account</span>{!only && <span className="ml-auto">moves on at a limit</span>}</> : <span>{providerLabel} accounts</span>}
       </div>
       <div ref={listRef} id="run-picker-accounts" role="radiogroup" aria-label={`${providerLabel} account`} className="flex flex-col">
         {accounts.map((account) => (
@@ -114,13 +124,7 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
           </button>
         ))}
       </div>
-      {(movedTo && locked) || !touch ? (
-        <p className="px-2 pt-0.5 pb-1 text-meta text-(--color-text-muted)">
-          {movedTo && locked
-            ? `Back on ${locked.label} when its limit resets.`
-            : 'Starts on the checked account and moves to the next one when it hits a limit.'}
-        </p>
-      ) : null}
+      {note ? <p className="px-2 pt-0.5 pb-1 text-meta text-(--color-text-muted)">{note}</p> : null}
       {/* Beside the radios, not inside one: a radio holds no second control. */}
       {signedOut.map((account) => (
         <Button key={account.id} type="button" size="xs" variant="quiet" className="mt-0.5 ml-1 self-start" onClick={reconnect}>

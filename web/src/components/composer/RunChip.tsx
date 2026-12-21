@@ -97,7 +97,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
   const { model } = modelId ? splitModelId(modelId) : { model: 'No model' }
   const menus = runMenus(settings)
   const level = settings.thinkingLevel ? thinkingLevelLabel(settings.thinkingLevel) : null
-  // With several accounts the chip always names the one in use.
+  // With a stored account the chip always names the one in use.
   const account = settings.inUseAccount?.label ?? null
   const sessionSettingsShortcut = shortcut('sessionSettings')
   const thinkingShortcut = shortcut('runThinking')

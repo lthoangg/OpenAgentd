@@ -59,8 +59,12 @@ describe('accountChoices', () => {
     expect(accountChoices(provider({}))?.map((c) => c.id)).toEqual(['a', 'b'])
   })
 
-  it('offers no choice for one account, an environment key, or a single-key provider', () => {
-    expect(accountChoices(provider({ stored_credentials: [credential('a')] }))).toBeNull()
+  it('lists a single account too, so the menu can show its limits and reset times', () => {
+    expect(accountChoices(provider({ stored_credentials: [credential('a')] }))?.map((c) => c.id)).toEqual(['a'])
+  })
+
+  it('offers nothing with no enabled account, an environment key, or a single-key provider', () => {
+    expect(accountChoices(provider({ stored_credentials: [credential('a', { disabled: true })] }))).toBeNull()
     expect(accountChoices(provider({ env_pinned: true }))).toBeNull()
     expect(accountChoices(provider({ supports_multiple_credentials: false }))).toBeNull()
   })

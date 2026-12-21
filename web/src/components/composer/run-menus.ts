@@ -1,7 +1,7 @@
 /**
  * The run chip's menus, in the order the chip shows them and the arrow keys
  * step through them: the model always, its thinking levels when it has any,
- * and the provider's accounts when there is a choice. A menu asked for that
+ * and the provider's accounts when it has any. A menu asked for that
  * the run does not have opens as the model menu.
  */
 import { pickableThinkingLevels } from '@/lib/thinking-levels'
@@ -13,7 +13,7 @@ export function runLevels(settings: RunSettings): string[] {
   return pickableThinkingLevels(settings.models.find((m) => m.id === settings.model), !settings.modelsLoading)
 }
 
-/** Whether the provider that runs has accounts to choose from. */
+/** Whether the provider that runs has stored accounts to show. */
 function runShowsAccounts(settings: RunSettings): boolean {
   return settings.accounts !== null && settings.providerInfo !== undefined
 }

@@ -62,14 +62,15 @@ export function effectiveRun(session: RunChoice, agent: RunChoice): RunChoice & 
 }
 
 /**
- * The accounts a session can be pinned to, in the order they are tried; `null`
- * when there is nothing to choose (one account, a single-key provider, or a
- * key exported in the server's environment, which overrides the stored ones).
+ * The accounts a session can be pinned to, in the order they are tried. One
+ * is enough: the account menu then shows its limits and reset times. `null`
+ * when there is none (no enabled account, a single-key provider, or a key
+ * exported in the server's environment, which overrides the stored ones).
  */
 export function accountChoices(provider: ProviderInfo | undefined): StoredCredential[] | null {
   if (!provider || provider.env_pinned || provider.supports_multiple_credentials === false) return null
   const enabled = (provider.stored_credentials ?? []).filter((c) => !c.disabled)
-  return enabled.length >= 2 ? enabled : null
+  return enabled.length > 0 ? enabled : null
 }
 
 /** An account a request can go to now. */

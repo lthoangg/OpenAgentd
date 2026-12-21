@@ -20,6 +20,11 @@ cooldown ends. The limited row then turns ready again by itself.
   opens the models and photographs the page in the light and the dark theme.
 - Picking a cooling account in the picker locks the session to it and tries
   it again at once.
+- A provider with one key or account still has the account menu: one row,
+  checked, and no note about moving on. A provider that reports usage shows
+  that account's limits and reset times as the note instead (unit-tested in
+  `RunAccountMenu.test.tsx`; 9Router reports none, so the journey does not
+  cover it).
 - A signed-in account whose usage shows a window at 100% (or a reached spend
   cap) reads "Usage limit reached · resets in …" in Settings, once its Refresh
   has read it (opening Settings reads no usage), instead of

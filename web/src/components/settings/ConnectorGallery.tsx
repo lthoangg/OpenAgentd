@@ -18,7 +18,7 @@ import { ApiValidationError, cancelMcpSignIn, type GalleryEntry } from '@/api/cl
 import { ConnectorIcon } from '@/components/ConnectorIcon'
 import { McpSignInWaiting } from '@/components/settings/McpSignInWaiting'
 import { SettingsListSkeleton, SettingsLoadError } from '@/components/settings/SettingsPage'
-import { TEXT } from '@/components/settings/tokens'
+import { PINNED_FILTER, TEXT } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -34,6 +34,9 @@ import { queryKeys } from '@/queries/keys'
 import { useConnectorGalleryQuery, useEnableGalleryConnectorMutation, useUpdateGalleryConnectorMutation } from '@/queries/useMcpQuery'
 import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
+
+/** How long a failed sign-in's toast stays (an error toast otherwise waits to be closed). */
+const SIGN_IN_FAILURE_MS = 8_000
 
 /** Connectors to add shown before "Show N more" while the filter is empty. */
 export const GALLERY_SHOWN = 4
@@ -120,7 +123,9 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
       await signInToMcpServer(name, { popup })
       added()
     } catch (err) {
-      fail(`Couldn't sign in to ${entry.name}`, `${errorMessage(err)} It is added: open it under Added to sign in.`)
+      // It can fail minutes after the tap, so it does not wait to be closed: the
+      // row under Added still says it needs sign-in.
+      push({ tone: 'error', title: `Couldn't sign in to ${entry.name}`, description: `${errorMessage(err)} It is added: open it under Added to sign in.` }, SIGN_IN_FAILURE_MS)
     } finally {
       setSigningIn(null)
       onAdded()
@@ -216,7 +221,8 @@ export function ConnectorGallery() {
 
   return (
     <section aria-labelledby="connectors-add" className="space-y-2 md:space-y-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {/* On a phone the heading and its filter stay pinned while the list scrolls (design/phone.md). */}
+      <div data-pinned-filter={isPhone ? '' : undefined} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2', isPhone && PINNED_FILTER)}>
         <h2 id="connectors-add" className={cn('min-w-0 flex-1 select-none', TEXT.title)}>
           Add a connector <span className="font-normal tabular-nums text-(--color-text-muted)">{toAdd.length}</span>
         </h2>

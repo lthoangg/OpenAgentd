@@ -114,6 +114,27 @@ describe('ExtensionsSettingsPage', () => {
     expect(screen.getByRole('button', { name: /^echo/ })).toHaveTextContent('Waiting for your approval')
   })
 
+  // A row holds one control: on a phone it is the way to the connector's
+  // page, which has its own On/Off; a desktop keeps the switch beside it.
+  it('drops the on/off switch from a connector row on a phone, and keeps it on a desktop', async () => {
+    const withConfig = (client: QueryClient) => client.setQueryData(queryKeys.mcp.list(), {
+      servers: [server({ name: 'github', config: { transport: 'http', url: 'https://x.test', enabled: true } as unknown as ServerStatus['config'] })],
+    })
+    renderPage('connectors', withConfig)
+    expect(screen.getByRole('switch', { name: /github/ })).toBeInTheDocument()
+    cleanup()
+    const { fakeMatchMedia } = await import('@/__tests__/helpers/comp-nz/module-stubs')
+    const real = window.matchMedia
+    window.matchMedia = fakeMatchMedia((query) => query.includes('pointer: coarse') || query.includes('max-width'))
+    try {
+      renderPage('connectors', withConfig)
+      expect(screen.queryByRole('switch', { name: /github/ })).toBeNull()
+      expect(screen.getByRole('button', { name: /^github/ })).toBeInTheDocument()
+    } finally {
+      window.matchMedia = real
+    }
+  })
+
   it("opens a connector's editor from its row", () => {
     const { onOpen } = renderPage('connectors')
     fireEvent.click(screen.getByRole('button', { name: /^GitHub/ }))

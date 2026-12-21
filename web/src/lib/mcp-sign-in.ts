@@ -49,6 +49,15 @@ class SignInCancelled extends Error {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/**
+ * A failed sign-in in words: the server says "TimeoutError: Timed out
+ * waiting for OAuth callback.", which reads as a crash in a toast.
+ */
+function signInFailure(name: string, error: string): string {
+  if (/timed? ?out/i.test(error)) return `The sign-in to ${name} took too long and stopped. Try again.`
+  return error.replace(/^[A-Z]\w*Error:\s*/, '')
+}
+
 /** Wait for the server to finish `name`'s sign-in. */
 export async function waitForSignIn(name: string, opts: { signal?: AbortSignal; pollMs?: number; timeoutMs?: number } = {}): Promise<ServerStatus> {
   const deadline = Date.now() + (opts.timeoutMs ?? SIGN_IN_TIMEOUT_MS)
@@ -56,7 +65,7 @@ export async function waitForSignIn(name: string, opts: { signal?: AbortSignal; 
     if (opts.signal?.aborted) throw new SignInCancelled()
     const s = await getMcpSignInStatus(name)
     if (s.status === 'done') return s.server
-    if (s.status === 'failed') throw new Error(s.error)
+    if (s.status === 'failed') throw new Error(signInFailure(name, s.error))
     if (s.status === 'none') throw new Error(`The sign-in to ${name} is no longer running. Try again.`)
     await sleep(opts.pollMs ?? SIGN_IN_POLL_MS)
   }

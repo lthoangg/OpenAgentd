@@ -125,6 +125,18 @@ describe('signInToMcpServer', () => {
     expect(popup.closed).toBe(true)
   })
 
+  // The server's own words ("TimeoutError: Timed out waiting for OAuth
+  // callback.") reached a toast on the phone as they were.
+  it('says a sign-in that ran out of time in words, without the error class', async () => {
+    server.use(http.get('http://localhost/api/mcp/servers/x/oauth/status', () => HttpResponse.json({ status: 'failed', error: 'TimeoutError: Timed out waiting for OAuth callback.' })))
+    await expect(waitForSignIn('x', { pollMs: 1 })).rejects.toThrow('The sign-in to x took too long and stopped. Try again.')
+  })
+
+  it('drops the error class from any other failure', async () => {
+    server.use(http.get('http://localhost/api/mcp/servers/x/oauth/status', () => HttpResponse.json({ status: 'failed', error: 'TransportError: connection refused' })))
+    await expect(waitForSignIn('x', { pollMs: 1 })).rejects.toThrow(/^connection refused$/)
+  })
+
   it('reports a failed sign-in', async () => {
     server.use(http.get('http://localhost/api/mcp/servers/x/oauth/status', () => HttpResponse.json({ status: 'failed', error: 'Registration failed: 400' })))
     await expect(waitForSignIn('x', { pollMs: 1 })).rejects.toThrow('Registration failed')

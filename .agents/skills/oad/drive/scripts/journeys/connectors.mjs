@@ -4,7 +4,7 @@
 // sign in again from its editor, delete a hand-added server, and see the
 // page a relayed sign-in returns to.
 // Feature notes: ../../features/connectors.md
-export default async function connectors({ page, expect, step, open, api, newSessionInDemo, send, run, history, sessionId }) {
+export default async function connectors({ page, expect, step, open, api, phone, newSessionInDemo, send, run, history, sessionId }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const added = dialog.getByRole("region", { name: /^Added\b/ })
   const toAdd = dialog.getByRole("region", { name: /^Add a connector\b/ })
@@ -72,7 +72,21 @@ export default async function connectors({ page, expect, step, open, api, newSes
       expect(servers.find((s) => s.name === "huggingface").state).toBe("ready")
     })
 
-    await step("its switch turns it off and back on", async () => {
+    // A phone's row holds one control, the way to the connector's page, whose
+    // On/Off and Save turn it off and on.
+    if (phone) await step("on a phone, its page turns it off and back on; the row has no switch", async () => {
+      await expect(row("Hugging Face").getByRole("switch")).toHaveCount(0)
+      await row("Hugging Face").getByRole("button", { name: /^Hugging Face\b/ }).click()
+      const status = dialog.getByRole("radiogroup", { name: "Connector status" })
+      await status.getByRole("radio", { name: "Off" }).click()
+      await dialog.getByRole("button", { name: "Save", exact: true }).click()
+      await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "huggingface").enabled).toBe(false)
+      await status.getByRole("radio", { name: "On" }).click()
+      await dialog.getByRole("button", { name: "Save", exact: true }).click()
+      await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "huggingface").state, { timeout: 30_000 }).toBe("ready")
+    })
+
+    if (!phone) await step("its switch turns it off and back on", async () => {
       await row("Hugging Face").getByRole("switch", { name: "Turn off Hugging Face" }).click()
       await expect(row("Hugging Face").getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
       await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "huggingface").enabled).toBe(false)

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { PanelLinkRow } from '@/components/ui/link-row'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { SectionCard } from '@/components/ui/section-card'
 import { useDraftInNewChat } from '@/hooks/useDraftInNewChat'
 import { useMcpServersQuery, useSkillFilesQuery } from '@/queries'
@@ -133,6 +134,7 @@ export function ExtensionsSettingsPage({
   const mcpQ = useMcpServersQuery({ workspace })
   const fix = useFixInChat()
   const setConnector = useUpdateMcpServerMutation()
+  const isPhone = useIsPhone()
   const push = useToastStore((st) => st.push)
   const failed = (title: string, on: boolean) => (err: unknown) =>
     push({ tone: 'error', title: `Couldn't turn ${on ? 'on' : 'off'} ${title}`, description: `${errorMessage(err)} Try again.` })
@@ -175,7 +177,7 @@ export function ExtensionsSettingsPage({
             <PanelLinkRow
               className="min-w-0 flex-1 pr-0"
               label={row.title}
-              labelClassName={cn(row.kind === 'skills' && 'font-mono', row.off && 'text-(--color-text-muted)')}
+              labelClassName={cn(row.off && 'text-(--color-text-muted)')}
               hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
               onClick={row.open}
             />
@@ -184,7 +186,8 @@ export function ExtensionsSettingsPage({
                 Fix
               </Button>
             )}
-            {row.toggle && (
+            {/* One control per row on a phone: the › to its page, which has On/Off. */}
+            {row.toggle && !isPhone && (
               <Switch
                 aria-label={`${row.toggle.on ? 'Turn off' : 'Turn on'} ${row.title}`}
                 checked={row.toggle.on}

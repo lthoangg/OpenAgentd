@@ -138,7 +138,8 @@ stack underneath.
   button is one tap away. A half-written editor asks before Back leaves it.
 - **The composer takes a vertical swipe**: up on the box raises the soft
   keyboard (focus is given on `touchend`, the gesture iOS needs), down puts
-  it away, as dragging the transcript does. A message that can still
+  it away. Scrolling the transcript keeps the keyboard, so you can read back
+  and type; a tap on its plain text puts it away. A message that can still
   scroll keeps the swipe, and the tray and suggestion menus above the box
   are left alone. The box lets the browser pan it sideways only
   (`touch-action: pan-x pinch-zoom`, the field too while it has nothing to

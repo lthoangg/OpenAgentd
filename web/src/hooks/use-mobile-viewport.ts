@@ -8,7 +8,7 @@ import { dismissKeyboard } from '@/lib/soft-keyboard'
 export { dismissKeyboard }
 
 /** Vertical travel (px) that turns a touch into a scroll (no longer a tap). */
-const DRAG_DISMISS_PX = 12
+const TAP_SLOP_PX = 12
 /** ms the iOS keyboard takes to rise; the shell rides up with it (index.css, data-vp-rise). */
 const KEYBOARD_RISE_MS = 280
 /** ms after a dismiss during which the retracting keyboard's frames are held off. */
@@ -21,11 +21,10 @@ const INTERACTIVE = `${EDITABLE}, button, a[href], label, summary, [role="button
 
 /**
  * Dismiss the soft keyboard from a scrolling surface while the keyboard is
- * up: a tap on its plain content, or a drag down (back through the history),
- * as messaging apps do (design/phone.md). A drag up, toward the newest
- * message, keeps the keyboard so the reader can type while following the
- * reply. Touches that start in a text field keep the keyboard (an inline
- * answer box inside the transcript), and taps on controls are left to the control.
+ * up, on a tap on its plain content (design/phone.md). A scroll either way
+ * keeps it, so the reader can read back through the history and type.
+ * Touches that start in a text field keep the keyboard (an inline answer box
+ * inside the transcript), and taps on controls are left to the control.
  */
 export function useDismissKeyboardOnTouch(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -44,13 +43,12 @@ export function useDismissKeyboardOnTouch(ref: RefObject<HTMLElement | null>) {
       startY = event.touches[0]?.clientY ?? null
       moved = false
     }
-    // Past the slop it is a scroll, not a tap; a scroll down puts the keyboard away.
+    // Past the slop it is a scroll, not a tap: the keyboard stays.
     const onMove = (event: TouchEvent) => {
       if (startY === null || moved) return
       const y = event.touches[0]?.clientY
-      if (y === undefined || Math.abs(y - startY) < DRAG_DISMISS_PX) return
+      if (y === undefined || Math.abs(y - startY) < TAP_SLOP_PX) return
       moved = true
-      if (y > startY && keyboardUp()) dismissKeyboard()
     }
     const onEnd = (event: TouchEvent) => {
       const tapped = startY !== null && !moved

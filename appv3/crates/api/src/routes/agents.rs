@@ -212,7 +212,7 @@ async fn get_registry() -> ApiResult<Response> {
             }
         }
     }
-    models.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    models.sort_by(|a, b| model_order(&a.0, &a.1).cmp(&model_order(&b.0, &b.1)));
     let models: Vec<Value> = models.into_iter().map(|(_, _, v)| v).collect();
     Ok(json(json!({"tools": tools, "skills": skills, "providers": providers, "models": models})))
 }
@@ -232,8 +232,23 @@ async fn get_settings() -> ApiResult<Response> {
     let a = blocking(appv3_agent::profiles::default::default_settings).await;
     Ok(json(settings_json(&a)))
 }
+/// The pickers' order: the hosted model's models first, then each provider's
+/// by name.
+fn model_order<'a>(provider: &'a str, model: &'a str) -> (bool, &'a str, &'a str) {
+    (provider != appv3_providers::hosted_model::PROVIDER_ID, provider, model)
+}
+
 #[cfg(test)]
 mod tests {
+    use super::model_order;
+
+    #[test]
+    fn the_hosted_models_come_first_then_each_provider_by_name() {
+        let mut ids = vec![("anthropic", "b"), ("agentd", "z"), ("zai", "a"), ("agentd", "a"), ("anthropic", "a")];
+        ids.sort_by(|a, b| model_order(a.0, a.1).cmp(&model_order(b.0, b.1)));
+        assert_eq!(ids, [("agentd", "a"), ("agentd", "z"), ("anthropic", "a"), ("anthropic", "b"), ("zai", "a")]);
+    }
+
     use super::*;
 
     #[test]

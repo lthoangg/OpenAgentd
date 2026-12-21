@@ -170,7 +170,7 @@ pub async fn refresh_models() -> Result<Vec<String>, HostedError> {
         Ok(models) => {
             *held = Some((account, models.clone()));
             drop(held);
-            remember_context_lengths(&listed);
+            remember_served_entries(&listed);
         }
         Err(HostedError::Unreachable(_)) => {}
         Err(_) => *held = None,
@@ -178,24 +178,34 @@ pub async fn refresh_models() -> Result<Vec<String>, HostedError> {
     found
 }
 
-/// The context length each listed model reports, by lowercased id.
-static LIMITS: Mutex<Option<serde_json::Map<String, Value>>> = Mutex::new(None);
+/// What each listed model reports about itself, as registry fields, by lowercased id.
+static SERVED: Mutex<Option<serde_json::Map<String, Value>>> = Mutex::new(None);
 
-/// `max_model_len` of each model in a `/models` answer, when a positive whole number.
-fn context_lengths(list: &Value) -> serde_json::Map<String, Value> {
+/// Registry fields from a `/models` answer: `max_model_len` (a positive
+/// whole number) becomes the context limit, and `thinking_levels` (plain
+/// strings) the levels the pickers offer. A model with neither is left out.
+fn served_entries(list: &Value) -> serde_json::Map<String, Value> {
     let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
     items
         .filter_map(|m| {
-            let n = m.get("max_model_len")?.as_i64().filter(|n| *n > 0)?;
-            Some((m.get("id")?.as_str()?.trim().to_lowercase(), Value::from(n)))
+            let id = m.get("id")?.as_str()?.trim().to_lowercase();
+            let mut entry = serde_json::Map::new();
+            if let Some(n) = m.get("max_model_len").and_then(Value::as_i64).filter(|n| *n > 0) {
+                entry.insert("limits".into(), serde_json::json!({"context_length": n}));
+            }
+            let levels: Vec<&str> = m.get("thinking_levels").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+            if !levels.is_empty() {
+                entry.insert("thinking".into(), serde_json::json!({"levels": levels}));
+            }
+            (!entry.is_empty()).then(|| (id, Value::Object(entry)))
         })
         .collect()
 }
 
-/// Keep a fresh list's lengths, and rebuild the registry when they changed.
-fn remember_context_lengths(list: &Value) {
-    let next = context_lengths(list);
-    let mut held = LIMITS.lock().expect("limits lock");
+/// Keep a fresh list's entries, and rebuild the registry when they changed.
+fn remember_served_entries(list: &Value) {
+    let next = served_entries(list);
+    let mut held = SERVED.lock().expect("served lock");
     if held.as_ref() != Some(&next) {
         *held = Some(next);
         drop(held);
@@ -203,13 +213,13 @@ fn remember_context_lengths(list: &Value) {
     }
 }
 
-fn overlay_of(lengths: &serde_json::Map<String, Value>) -> crate::registry::Registry {
-    lengths.iter().map(|(id, n)| (format!("{PROVIDER_ID}:{id}"), serde_json::json!({"limits": {"context_length": n}}))).collect()
+fn overlay_of(entries: &serde_json::Map<String, Value>) -> crate::registry::Registry {
+    entries.iter().map(|(id, entry)| (format!("{PROVIDER_ID}:{id}"), entry.clone())).collect()
 }
 
-/// The served context lengths as registry entries (`agentd:<id>: {limits: …}`).
+/// The served models' own fields as registry entries (`agentd:<id>: {limits, thinking}`).
 pub fn model_registry_overlay() -> crate::registry::Registry {
-    LIMITS.lock().expect("limits lock").as_ref().map(overlay_of).unwrap_or_default()
+    SERVED.lock().expect("served lock").as_ref().map(overlay_of).unwrap_or_default()
 }
 
 /// The ids of `{"object":"list","data":[{"id":…}]}`, each once, in order.
@@ -297,9 +307,23 @@ mod tests {
             {"id": "no-length"},
             {"id": "bad", "max_model_len": -1},
         ]});
-        let overlay = overlay_of(&context_lengths(&list));
+        let overlay = overlay_of(&served_entries(&list));
         assert_eq!(overlay["agentd:qwen4-35b-a3b"]["limits"]["context_length"], 524_288);
         assert_eq!(overlay.len(), 1);
+    }
+
+    /// The levels a served model lists become the levels the pickers offer;
+    /// a model that lists none keeps no levels, so no picker shows.
+    #[test]
+    fn listed_thinking_levels_become_the_models_levels() {
+        let list = serde_json::json!({"data": [
+            {"id": "Qwen4-35B-A3B", "max_model_len": 524_288, "thinking_levels": ["none", "low", "high", 7]},
+            {"id": "plain", "max_model_len": 1000},
+        ]});
+        let overlay = overlay_of(&served_entries(&list));
+        assert_eq!(overlay["agentd:qwen4-35b-a3b"]["thinking"]["levels"], serde_json::json!(["none", "low", "high"]));
+        assert_eq!(overlay["agentd:qwen4-35b-a3b"]["limits"]["context_length"], 524_288);
+        assert!(overlay["agentd:plain"].get("thinking").is_none());
     }
 
     /// An allowance keeps its tokens, its length and its period, as the gate

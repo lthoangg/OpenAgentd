@@ -232,16 +232,15 @@
   --oa-phone-control: 44px;
   --oa-phone-header: 2.75rem;
 }
-/* A narrow phone (iPhone 13 mini, SE: 375pt) shows every step one notch
- * smaller: the same sizes read large on the small screen (on-device report). */
+/* A narrow phone (iPhone 13 mini, SE: 375pt) shows the text one notch
+ * smaller: the same sizes read large on the small screen (on-device report).
+ * Rows and controls keep their step's size: 40px is the touch floor. */
 @media (max-width: 389px) {
   :root {
     --oa-phone-body: 0.875rem;
     --oa-phone-subhead: 0.75rem;
     --oa-phone-meta: 0.6875rem;
     --oa-phone-title: 1.625rem;
-    --oa-phone-row: 2.25rem;
-    --oa-phone-control: 36px;
     --oa-phone-header: 2.5rem;
   }
   :root[data-text-size="compact"] {
@@ -250,8 +249,6 @@
     /* The floor: text that does a job is never under 11px (design-lint). */
     --oa-phone-meta: 0.6875rem;
     --oa-phone-title: 1.5rem;
-    --oa-phone-row: 2.125rem;
-    --oa-phone-control: 34px;
     --oa-phone-header: 2.5rem;
   }
   :root[data-text-size="large"] {
@@ -259,8 +256,6 @@
     --oa-phone-subhead: 0.8125rem;
     --oa-phone-meta: 0.75rem;
     --oa-phone-title: 1.75rem;
-    --oa-phone-row: 2.5rem;
-    --oa-phone-control: 40px;
     --oa-phone-header: 2.75rem;
   }
 }
@@ -1161,20 +1156,30 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 /* ─────────────────────────────────────────────────────────────
  * Skip link — visible on first Tab press
  * ───────────────────────────────────────────────────────────── */
+/* A pulled-down list (PullToRefresh) overhangs its scroller: no scrollbar while it does. */
+[data-pull-to-refresh][data-pulled] {
+  scrollbar-width: none;
+}
+[data-pull-to-refresh][data-pulled]::-webkit-scrollbar {
+  display: none;
+}
+
+/* Out of sight by its own height (and its 2px ring), not a fixed offset: a
+   larger text size makes it taller, and its bottom edge showed as a strip. */
 .skip-link {
   position: absolute;
-  top: -40px;
+  top: 0;
   left: 0;
   padding: 8px 16px;
   background: var(--bg-send);
   color: var(--color-text-on-accent);
   z-index: 100;
-  translate: 0 0;
+  translate: 0 calc(-100% - 4px);
   transition: translate var(--motion-fast) var(--ease-out);
 }
 /* In from the window corner, so the outline shows on every side. */
 .skip-link:focus-visible {
-  translate: 8px 48px;
+  translate: 8px 8px;
 }
 
 /* ─────────────────────────────────────────────────────────────

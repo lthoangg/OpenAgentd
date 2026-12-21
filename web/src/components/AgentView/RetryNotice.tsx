@@ -62,15 +62,15 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
         <span>
           {'Stopped retrying '}
           {modelName}
-          {typeof maxAttempts === 'number' && <>{' after '}<span className="font-mono tabular-nums">{maxAttempts}</span>{maxAttempts === 1 ? ' attempt' : ' attempts'}</>}
+          {typeof maxAttempts === 'number' && <>{' after '}<span className="font-mono phone:font-sans tabular-nums">{maxAttempts}</span>{maxAttempts === 1 ? ' attempt' : ' attempts'}</>}
         </span>
       ) : (
         <span>
           {'Retrying '}
           {modelName}
           {' · attempt '}
-          <span className="font-mono tabular-nums">{progress}</span>
-          {typeof delay === 'number' && <>{' · in '}<span className="font-mono tabular-nums">{formatMetaDuration(delay * 1000)}</span></>}
+          <span className="font-mono phone:font-sans tabular-nums">{progress}</span>
+          {typeof delay === 'number' && <>{' · in '}<span className="font-mono phone:font-sans tabular-nums">{formatMetaDuration(delay * 1000)}</span></>}
         </span>
       )}
       {error && <Chip tone="warning" mono>{error}</Chip>}

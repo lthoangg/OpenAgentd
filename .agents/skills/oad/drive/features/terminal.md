@@ -29,6 +29,8 @@ A shell in the session's workspace, inside the canvas.
   (one per two rows up or down), with a small pad in the corner showing the
   direction. Two fingers pinching set the text size, with a "Text size N"
   label.
+- A new terminal's first line is its prompt: the shell starts at the view's
+  width, so no stray "%" line (zsh's partial-line mark, wrapped) sits above it.
 
 ## How to get to it (user POV)
 

@@ -22,7 +22,8 @@ import { cn } from '@/lib/utils'
  * baseline stays the model's. Clip, not hidden: find-in-page cannot
  * scroll the hidden line into view.
  */
-export const MODEL_LINE_CLASS = 'min-w-0 max-w-full h-[1lh] flex-row-reverse flex-wrap justify-end overflow-y-clip font-mono'
+// A phone sets a model name in the UI font: its code type is for code, paths and commands (DESIGN.md → Type).
+export const MODEL_LINE_CLASS = 'min-w-0 max-w-full h-[1lh] flex-row-reverse flex-wrap justify-end overflow-y-clip font-mono phone:font-sans'
 /** The `provider:` part: whole or not at all. */
 export const PROVIDER_PART_CLASS = 'shrink-0 whitespace-nowrap'
 /** The model part never shrinks (any share of the overflow, even a fraction

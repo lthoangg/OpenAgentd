@@ -141,6 +141,17 @@ describe('PullToRefresh', () => {
     expect(contentEl().style.translate).toBe('')
   })
 
+  // The pulled content overhangs the scroller; its scrollbar would show the
+  // full height for as long as the finger holds it down.
+  it('hides the scrollbar while the content is pulled down, and brings it back after', () => {
+    render(view())
+    touch('touchStart', scrollerEl(), 100)
+    touch('touchMove', scrollerEl(), 100 + SHORT)
+    expect(scrollerEl().hasAttribute('data-pulled')).toBe(true)
+    touch('touchEnd', scrollerEl(), 100 + SHORT)
+    expect(scrollerEl().hasAttribute('data-pulled')).toBe(false)
+  })
+
   it('fades the indicator in and turns the spinner with the pull', () => {
     render(view())
     expect(indicatorEl().style.opacity).toBe('0')

@@ -167,7 +167,7 @@ function SentFromChip({ source, onOpenSession }: { source: SentFrom; onOpenSessi
     <>
       <span className="shrink-0">From</span>
       {/* Either part truncates, so a long workspace name stays in the chip. */}
-      <span className="min-w-0 max-w-[60%] shrink-0 truncate font-mono font-semibold text-(--color-text)">{source.workspaceName}</span>
+      <span className="min-w-0 max-w-[60%] shrink-0 truncate font-mono phone:font-sans font-semibold text-(--color-text)">{source.workspaceName}</span>
       {source.sessionTitle && <span className="min-w-0 truncate">· {source.sessionTitle}</span>}
     </>
   )
@@ -201,7 +201,7 @@ function SkillChip({ name }: { name: string }) {
   return (
     <span className={SOURCE_CHIP_CLASS} title={`Ran the ${name} skill: it was loaded for the agent with this message`} data-skill-run="">
       <span className="shrink-0">Skill</span>
-      <span className="min-w-0 truncate font-mono font-semibold text-(--color-text)">{name.replace('/', ':')}</span>
+      <span className="min-w-0 truncate font-mono phone:font-sans font-semibold text-(--color-text)">{name.replace('/', ':')}</span>
     </span>
   )
 }
@@ -638,7 +638,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 <span
                   data-prompt-model
                   title={thinkingLevel ? `${modelId} · thinking ${thinkingLevel}` : modelId}
-                  className="mr-1 flex min-w-0 font-mono text-meta text-(--color-text-subtle)"
+                  className="mr-1 flex min-w-0 font-mono phone:font-sans text-meta text-(--color-text-subtle)"
                 >
                   <ModelName id={modelId} tooltip={false} />
                   {thinkingLevel && <span className="shrink-0 whitespace-pre">{` · ${thinkingLevel}`}</span>}

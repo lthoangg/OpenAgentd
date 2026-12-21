@@ -35,6 +35,15 @@ describe('phone scale', () => {
     expect(css).toMatch(new RegExp(`@custom-variant phone \\{\\s*@media ${PHONE.replace(/[()]/g, '\\$&')} \\{\\s*@slot;\\s*\\}\\s*\\}`))
   })
 
+  // D3: an iPhone SE or mini (375pt) takes the text a notch smaller, never
+  // the rows and controls, which stay at the touch floor of their step.
+  it('keeps rows and controls full size on a 375pt phone, shrinking only the text', () => {
+    const narrow = block('(max-width: 389px)')
+    expect(narrow).toMatch(/--oa-phone-body:/)
+    expect(narrow).not.toMatch(/--oa-phone-row:/)
+    expect(narrow).not.toMatch(/--oa-phone-control:/)
+  })
+
   it('reads the phone steps for UI text and session, second lines and code, and times', () => {
     expect(phone).toMatch(/--text-xs:\s*var\(--oa-phone-body\);/)
     expect(phone).toMatch(/--text-sm:\s*var\(--oa-phone-body\);/)

@@ -154,9 +154,9 @@ export function SessionCard({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
-            {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
+            {time && <span className="shrink-0 font-mono phone:font-sans text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
-          <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-meta">
+          <span className="flex min-w-0 items-baseline gap-1.5 font-mono phone:font-sans text-meta">
             {session.handle && <span className={cn('text-(--color-text-subtle)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
             <span className={cn('min-w-0 truncate', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
           </span>
@@ -177,9 +177,9 @@ export function SessionCard({
           <div className="flex min-w-0 items-center gap-2">
             <StatusRing state={session.state} size="sm" />
             <span className="min-w-0 flex-1 truncate text-xs font-semibold text-(--color-text)">{session.title}</span>
-            {session.handle && <span className="shrink-0 font-mono text-meta text-(--color-text-subtle)">{session.handle}</span>}
+            {session.handle && <span className="shrink-0 font-mono phone:font-sans text-meta text-(--color-text-subtle)">{session.handle}</span>}
           </div>
-          <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 font-mono text-meta', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
+          <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 font-mono phone:font-sans text-meta', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
           {session.now?.tail && (
             <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-1.5 font-mono text-meta text-(--color-text-2)">{session.now.tail}</pre>
           )}

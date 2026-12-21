@@ -53,7 +53,15 @@ describe('keyboard focus ring', () => {
   })
 
   it('brings the skip link in from the window corner so its whole ring shows', () => {
-    expect(css).toMatch(/\.skip-link:focus-visible\s*\{\s*translate: 8px 48px;\s*\}/)
+    expect(css).toMatch(/\.skip-link:focus-visible\s*\{\s*translate: 8px 8px;\s*\}/)
+  })
+
+  // A fixed offset hid a 40px link only: with larger text it grew taller and
+  // its bottom edge showed as a strip across the top of the window.
+  it('hides the skip link by its own height, at any text size', () => {
+    const rule = /\.skip-link\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(rule).toMatch(/top:\s*0;/)
+    expect(rule).toMatch(/translate:\s*0 calc\(-100% - 4px\);/)
   })
 
   it('rings the transcript inside its column when F6 lands on it', () => {

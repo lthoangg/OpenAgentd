@@ -37,7 +37,7 @@ export function ProviderSetupNotice({
   const title = named ? `Connect ${named.label} to keep chatting` : 'Connect a model to start chatting'
   // A model reads `provider:model` in mono wherever it appears.
   const message = setupMessage ?? (named ? (
-    <>This session runs <span className="font-mono">{named.model}</span>, but {named.label} is not connected. Connect it, or choose another model.</>
+    <>This session runs <span className="font-mono phone:font-sans">{named.model}</span>, but {named.label} is not connected. Connect it, or choose another model.</>
   ) : DEFAULT_MESSAGE)
 
   return (

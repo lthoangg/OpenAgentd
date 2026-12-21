@@ -41,8 +41,10 @@ const ITEM_SIZE: Record<SegmentedSize, string> = {
   // The corner is the track's minus its padding, so the curves stay concentric.
   sm: 'rounded-md px-2 text-xs pointer-coarse:min-w-9 [&_svg:not([class*=size-])]:size-3',
   // On touch the track is 36px (the phone's control step on a phone): the
-  // segment is that less the 3px padding above and below.
-  default: 'rounded-[calc(var(--radius-control)-3px)] px-2.5 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-h-[calc(var(--phone-control)-6px)] [&_svg:not([class*=size-])]:size-3.5',
+  // segment is that less the 3px padding above and below. On a phone its
+  // touch area takes the padding back (``before``), so it is the step's full
+  // 40px tall.
+  default: 'rounded-[calc(var(--radius-control)-3px)] px-2.5 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-h-[calc(var(--phone-control)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-3.5',
 }
 
 /** The room around the thumb: its edge and shadow show in it. */

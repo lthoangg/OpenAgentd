@@ -90,7 +90,11 @@ interface Gesture {
  * turns with it, so the pull itself reads as winding it up.
  */
 function paint(content: HTMLElement | null, indicator: HTMLElement | null, spinner: HTMLElement | null, p: number): void {
-  if (content) content.style.translate = p === 0 ? '' : `0 ${p}px`
+  if (content) {
+    content.style.translate = p === 0 ? '' : `0 ${p}px`
+    // The moved content overhangs the scroller: no scrollbar while it does (index.css).
+    content.parentElement?.toggleAttribute('data-pulled', p !== 0)
+  }
   if (indicator) {
     indicator.style.translate = `0 ${p / 2 - HOLD / 2}px`
     indicator.style.opacity = String(Math.min(1, p / HOLD))

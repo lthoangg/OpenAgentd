@@ -7,7 +7,7 @@ import { LIST_ROW_GEOMETRY, listRowSurface, listRowText } from '@/components/ui/
 
 /** The workspace a row outside the tree belongs to, in its meta slot. */
 export function WorkspaceName({ name }: { name: string }) {
-  return <span className="max-w-[40%] shrink-0 truncate font-mono text-meta text-(--color-text-muted)">{name}</span>
+  return <span className="max-w-[40%] shrink-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{name}</span>
 }
 
 /**

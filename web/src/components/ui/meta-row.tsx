@@ -17,7 +17,7 @@ const META_ROW_GRID =
 
 /** Right-aligned meta column: tabular mono numbers, muted. */
 const META_COL =
-  'flex min-w-24 items-center justify-end gap-1.5 font-mono text-meta tabular-nums whitespace-nowrap text-(--color-text-muted)'
+  'flex min-w-24 items-center justify-end gap-1.5 font-mono phone:font-sans text-meta tabular-nums whitespace-nowrap text-(--color-text-muted)'
 
 type MetaRowProps = (
   | ({ as?: 'div' } & ComponentPropsWithRef<'div'>)

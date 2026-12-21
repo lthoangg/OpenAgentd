@@ -577,6 +577,22 @@ describe('first connect size', () => {
     expect(connectCalls[0].size).toEqual({ rows: 41, cols: 133 })
   })
 
+  // The first terminal loads xterm and its view's code before the view can
+  // fit it: 150 ms was too short, the shell started at 80 columns, and zsh's
+  // partial-line mark wrapped into a stray "%" line above the first prompt.
+  it('waits for a view that takes a while to mount, so the shell starts at its width', async () => {
+    fitSize.rows = 40
+    fitSize.cols = 54
+    const id = open()
+    await tick()
+    timers.tick(600)
+    await tick()
+    expect(connectCalls).toHaveLength(0)
+    useTerminalStore.getState().setAttached(id, true)
+    await tick()
+    expect(connectCalls[0].size).toEqual({ rows: 40, cols: 54 })
+  })
+
   it('does not wait forever for a terminal nobody shows', async () => {
     open()
     await tick()

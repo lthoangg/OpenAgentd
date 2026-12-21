@@ -249,7 +249,7 @@ function SessionRowView({
                   sessionId={session.id}
                   className={`flex-1 ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
                 />
-                {handle && <span data-agent-handle className="max-w-[40%] shrink-0 truncate pl-1 font-mono text-meta text-(--color-text-muted)">{handle}</span>}
+                {handle && <span data-agent-handle className="max-w-[40%] shrink-0 truncate pl-1 font-mono phone:font-sans text-meta text-(--color-text-muted)">{handle}</span>}
                 {checkoutName && <span className="sr-only">{`, in worktree ${checkoutName}`}</span>}
                 {contextLabel && <span className="sr-only">{`, in ${contextLabel}`}</span>}
                 {sentFromName && <span className="sr-only">{`, sent from ${sentFromName}`}</span>}
@@ -293,7 +293,7 @@ function SessionRowView({
                 e,
               )
             }}
-            className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-md font-mono text-meta text-(--color-text-muted) hover:text-(--color-text)"
+            className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-md font-mono phone:font-sans text-meta text-(--color-text-muted) hover:text-(--color-text)"
             aria-label={`Open the session that sent this, in ${sentFromName}`}
             title={`Sent from ${sentFrom.title ? `"${sentFrom.title}" in ` : ''}${sentFromName}`}
           >
@@ -486,7 +486,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
     >
       <span className="size-3 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">New session</span>
-      {label && <span className="max-w-[40%] shrink-0 truncate font-mono text-meta text-(--color-text-muted)">{label}</span>}
+      {label && <span className="max-w-[40%] shrink-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{label}</span>}
     </div>
   )
 }

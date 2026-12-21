@@ -221,7 +221,7 @@ export function QuotaWaitNotice({ wait, sessionId, persist }: { wait: QuotaWait;
             {wait.pinned ? 'Waiting for the pinned account' : 'Waiting for quota reset'}
             {countdown !== undefined && (
               <span className="font-normal text-(--color-text-muted)" aria-live="polite">
-                {' · resumes in '}<span className="font-mono tabular-nums">{countdown}</span>
+                {' · resumes in '}<span className="font-mono phone:font-sans tabular-nums">{countdown}</span>
               </span>
             )}
           </>

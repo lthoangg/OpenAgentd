@@ -69,7 +69,7 @@ function DetailRow({ label, children }: { label: ReactNode; children: ReactNode 
   return (
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-(--color-text-muted)">{label}</dt>
-      <dd className="min-w-0 truncate text-right font-mono tabular-nums">{children}</dd>
+      <dd className="min-w-0 truncate text-right font-mono phone:font-sans tabular-nums">{children}</dd>
     </div>
   )
 }
@@ -220,7 +220,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
             onClick={() => setDetailsOpen(true)}
-            className="relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted)"
+            className="relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-control px-1 text-meta tabular-nums text-(--color-text-muted)"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </button>

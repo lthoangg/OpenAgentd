@@ -6,8 +6,15 @@
  */
 import type { TerminalSocket, TerminalTarget } from '@/api/terminal'
 
-/** How long a new terminal waits for its view's first fit before connecting anyway. */
-export const TERMINAL_FIRST_FIT_WAIT_MS = 150
+/**
+ * How long a new terminal waits for its view's first fit before connecting
+ * anyway. The first terminal loads xterm and its view's code first, which
+ * took longer than 150 ms: the shell started at 80 columns, and zsh's
+ * partial-line mark wrapped into a stray "%" line above the first prompt in
+ * a narrower view. A terminal nobody shows (a restored background tab) only
+ * connects that much later.
+ */
+export const TERMINAL_FIRST_FIT_WAIT_MS = 1500
 
 /**
  * The least this file needs of a terminal's xterm. The store fills in the full

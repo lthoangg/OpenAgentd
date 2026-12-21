@@ -89,11 +89,18 @@ function renderTabs(terminalOpenKey = 0, options?: Partial<Parameters<typeof use
 const terminalTabs = (visible: ReadonlyArray<{ type: string; termId?: string }>) =>
   visible.filter((t) => t.type === 'terminal').map((t) => useTerminalStore.getState().sessions[t.termId!]?.backendId)
 
+/** The tab's view mounts and fits the new terminal, which then connects (no wait for a view that never comes). */
+async function viewMounts() {
+  await waitFor(() => expect(sessions()[0]?.handleReady).toBe(true))
+  act(() => useTerminalStore.getState().setAttached(sessions()[0].id, true))
+  await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+}
+
 describe('shell exit in the dock', () => {
   it('removes the last terminal on exit and hides the canvas', async () => {
     const onCloseDock = mock(() => {})
     const { result } = renderTabs(1, { onCloseDock })
-    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    await viewMounts()
     act(() => callbacks.onExit?.())
     expect(result.current.visibleTabs).toEqual([])
     expect(sessions()).toEqual([])
@@ -103,7 +110,7 @@ describe('shell exit in the dock', () => {
   it('keeps the canvas open on Changes when the shell exits beside it', async () => {
     const onCloseDock = mock(() => {})
     const { result } = renderTabs(1, { onCloseDock })
-    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    await viewMounts()
     act(() => {
       result.current.openGitTab()
       result.current.activate(terminalTabId(sessions()[0].id))
@@ -121,7 +128,7 @@ describe('shell exit in the dock', () => {
       ({ noGit }) => useDockTabs({ workspace: WS, noGit, terminalOpenKey: 1, viewRequest: null, onCloseDock }),
       { initialProps: { noGit: false } },
     )
-    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    await viewMounts()
     act(() => result.current.openGitTab())
     expect(result.current.visibleTabs.map((tab) => tab.type)).toContain('review')
     rerender({ noGit: true })
@@ -135,7 +142,7 @@ describe('shell exit in the dock', () => {
   it('keeps the tab when another window takes the shell', async () => {
     const onCloseDock = mock(() => {})
     const { result } = renderTabs(1, { onCloseDock })
-    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    await viewMounts()
     act(() => callbacks.onClose?.(4409))
     expect(sessions()[0].shellState).toEqual({ kind: 'exited', reason: 'elsewhere' })
     expect(result.current.activeTab?.type).toBe('terminal')
@@ -145,7 +152,7 @@ describe('shell exit in the dock', () => {
   it('leaves the ended shell in the phone canvas for reconnect', async () => {
     const onCloseDock = mock(() => {})
     const { result } = renderTabs(1, { onCloseDock, phone: true })
-    await waitFor(() => expect(sessions()[0]?.shellState.kind).toBe('connected'))
+    await viewMounts()
     act(() => callbacks.onExit?.())
     expect(sessions()[0].shellState).toEqual({ kind: 'exited', reason: 'exit' })
     expect(result.current.activeTab?.type).toBe('terminal')

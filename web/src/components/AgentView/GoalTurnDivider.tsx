@@ -28,7 +28,7 @@ export function GoalTurnDivider({ info }: { info: GoalTurnInfo }) {
   const label = (
     <span data-goal-turn-label>
       {'Goal · turn '}
-      <span className="font-mono tabular-nums">{`${turn}/${maxTurns}`}</span>
+      <span className="font-mono phone:font-sans tabular-nums">{`${turn}/${maxTurns}`}</span>
       {reason.short && ` · ${reason.short}`}
       {last && <span className="text-(--accent-orange-text)">{' · last'}</span>}
     </span>

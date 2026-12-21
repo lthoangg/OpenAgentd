@@ -75,6 +75,9 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await open(`/${id}`)
     panel = await openInReviewPanel("Terminal", (p) => p.getByRole("textbox", { name: "Terminal input" }))
     await expect(panel.locator(".xterm-rows")).toBeVisible()
+    // The shell starts at the view's width: no stray "%" line (zsh's
+    // partial-line mark, wrapped) above its first prompt.
+    await expect(panel.locator(".xterm-rows > div").first()).not.toHaveText(/^\s*%\s*$/)
   })
 
   await step("a command prints its result", async () => {

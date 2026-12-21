@@ -199,3 +199,15 @@ describe('SegmentedControl', () => {
     })
   })
 })
+
+describe('touch area on a phone', () => {
+  // The track is the phone's control step (40px); a segment is 6px less, sitting
+  // in the track's padding. Its touch area takes the padding back, so the whole
+  // track height picks it.
+  test('each segment reaches over the track padding above and below', () => {
+    render(<SegmentedControl label="View" options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]} value="a" onChange={() => {}} />)
+    const segment = screen.getByRole('radio', { name: 'Beta' })
+    expect(segment.className).toContain('phone:before:absolute')
+    expect(segment.className).toContain('phone:before:-inset-y-0.75')
+  })
+})

@@ -13,7 +13,7 @@ import { DISPLAY_PREFS_STORAGE_KEY, TEXT_SIZES, applyTextSize, useDisplayPrefsSt
 const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
 
 afterEach(() => {
-  useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', textSize: 'default' })
+  useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', textSize: 'default', vimLeader: ' ' })
   localStorage.removeItem(DISPLAY_PREFS_STORAGE_KEY)
   delete document.documentElement.dataset.textSize
 })
@@ -28,7 +28,7 @@ describe('text size', () => {
     useDisplayPrefsStore.getState().setTextSize('large')
 
     expect(document.documentElement.dataset.textSize).toBe('large')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'large', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0, vimMode: false })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'large', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0, vimMode: false, vimLeader: ' ' })
   })
 
   it('reads an unknown stored size as Default', async () => {

@@ -47,7 +47,7 @@ afterEach(() => {
   cleanup()
   globalThis.fetch = REAL_FETCH
   window.matchMedia = REAL_MATCH_MEDIA
-  useDisplayPrefsStore.setState({ vimMode: false })
+  useDisplayPrefsStore.setState({ vimMode: false, vimLeader: ' ' })
 })
 
 function renderPage() {
@@ -110,10 +110,40 @@ describe('KeyboardSettingsPage', () => {
     expect(JSON.parse(localStorage.getItem('oa.display.v1') ?? '{}').state.vimMode).toBe(true)
   })
 
+  it('offers the leader key beside the Vim switch and records one key with the recorder', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query === '(pointer: fine)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    renderPage()
+    const leader = () => screen.queryByRole('button', { name: /leader key/i })
+    expect(leader()).toBeNull()
+    const toggle = await screen.findByRole('switch', { name: 'Vim keybindings' })
+    fireEvent.click(toggle)
+    expect(screen.getByText('Leader key')).toBeInTheDocument()
+    expect(screen.getByText('Space')).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Change the leader key' })
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByRole('status')).toHaveTextContent('Press the new key for the leader, or Escape to cancel.')
+    // A key the mode already uses is refused and the recorder keeps listening.
+    fireEvent.keyDown(button, { key: 'j', code: 'KeyJ' })
+    expect(useDisplayPrefsStore.getState().vimLeader).toBe(' ')
+    expect(screen.getByRole('status')).toHaveTextContent('already used')
+    fireEvent.keyDown(button, { key: ',', code: 'Comma' })
+    expect(useDisplayPrefsStore.getState().vimLeader).toBe(',')
+    expect(JSON.parse(localStorage.getItem('oa.display.v1') ?? '{}').state.vimLeader).toBe(',')
+    expect(screen.getByRole('status')).toHaveTextContent('Leader key: ,')
+    expect(button).toHaveTextContent('Change')
+    // Escape cancels a recording without changing the leader.
+    fireEvent.click(button)
+    fireEvent.keyDown(button, { key: 'Escape', code: 'Escape' })
+    expect(useDisplayPrefsStore.getState().vimLeader).toBe(',')
+    expect(button).toHaveTextContent('Change')
+  })
+
   it('shows no Vim mode switch on a touch screen', async () => {
     window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     renderPage()
     await screen.findAllByRole('button', { name: /^Change the shortcut for / })
     expect(screen.queryByRole('switch', { name: 'Vim keybindings' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /leader key/i })).toBeNull()
   })
 })

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { DISPLAY_PREFS_STORAGE_KEY, KEY_HINT_VIEWS, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 afterEach(() => {
-  useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', detailSeeded: true })
+  useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', detailSeeded: true, vimLeader: ' ' })
   localStorage.removeItem(DISPLAY_PREFS_STORAGE_KEY)
 })
 
@@ -69,7 +69,7 @@ describe('useDisplayPrefsStore — transcript style', () => {
     useDisplayPrefsStore.getState().setTranscriptStyle('reader')
 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0, vimMode: false })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0, vimMode: false, vimLeader: ' ' })
   })
 
   it('reads a stored style it does not know as Full, what that install showed', async () => {
@@ -91,7 +91,7 @@ describe('useDisplayPrefsStore — removed new session composer setting', () => 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
 
     useDisplayPrefsStore.getState().setTranscriptStyle('detailed')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0, vimMode: false })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0, vimMode: false, vimLeader: ' ' })
   })
 })
 
@@ -143,7 +143,7 @@ describe('useDisplayPrefsStore — key hint views', () => {
 })
 
 describe('useDisplayPrefsStore — Vim mode', () => {
-  afterEach(() => { useDisplayPrefsStore.setState({ vimMode: false }) })
+  afterEach(() => { useDisplayPrefsStore.setState({ vimMode: false, vimLeader: ' ' }) })
 
   it('is off on a device that never turned it on, and remembers the switch', () => {
     expect(useDisplayPrefsStore.getState().vimMode).toBe(false)
@@ -155,5 +155,25 @@ describe('useDisplayPrefsStore — Vim mode', () => {
     expect((await launch({ vimMode: 'yes' })).vimMode).toBe(false)
     expect((await launch({ vimMode: false })).vimMode).toBe(false)
     expect((await launch({ vimMode: true })).vimMode).toBe(true)
+  })
+})
+
+describe('useDisplayPrefsStore — Vim leader', () => {
+  afterEach(() => { useDisplayPrefsStore.setState({ vimLeader: ' ' }) })
+
+  it('defaults the leader to Space and remembers the key it recorded', () => {
+    expect(useDisplayPrefsStore.getState().vimLeader).toBe(' ')
+    useDisplayPrefsStore.getState().setVimLeader(',')
+    expect(useDisplayPrefsStore.getState().vimLeader).toBe(',')
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state.vimLeader).toBe(',')
+  })
+
+  it('reads anything but one printable stored key as Space', async () => {
+    expect((await launch({ vimLeader: 'gg' })).vimLeader).toBe(' ')
+    expect((await launch({ vimLeader: '' })).vimLeader).toBe(' ')
+    expect((await launch({ vimLeader: 7 })).vimLeader).toBe(' ')
+    expect((await launch({ vimLeader: '\n' })).vimLeader).toBe(' ')
+    expect((await launch({ vimLeader: ',' })).vimLeader).toBe(',')
+    expect((await launch({ vimLeader: ' ' })).vimLeader).toBe(' ')
   })
 })

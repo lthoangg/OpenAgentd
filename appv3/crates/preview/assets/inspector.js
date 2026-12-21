@@ -5,7 +5,7 @@
  * talks to the review dock through postMessage and never touches the app:
  * the page runs on its own loopback origin.
  *
- * Page -> dock:  ready, location, select, console, mode, shortcut (Alt+C, Cmd/Ctrl+W)
+ * Page -> dock:  ready, location, select, console, mode, shortcut (Alt+C, Cmd/Ctrl+W), end
  * Dock -> page:  hello, set-mode, pins, show-pin, reload, scroll, navigate, history
  *
  * Every message carries { ns: 'openagentd-preview', v: 1 }. Messages are
@@ -704,16 +704,23 @@
   // Key presses in the page never reach the dock. Once the dock sends its
   // keymap (the app's shortcuts), chords the page left alone are forwarded
   // after the page's own handlers, plus unhandled Escape; the dock replays
-  // them as if pressed in the app. Before that (an older dock), only the
-  // fixed Cmd/Ctrl+W and Alt+C below are forwarded.
+  // them as if pressed in the app. A keymap marked `vim` also reports `end`
+  // when a key was not forwarded, so the dock ends its pending prefix wait.
+  // Before that (an older dock), only the fixed Cmd/Ctrl+W and Alt+C below
+  // are forwarded.
   var KEYS_NS = 'openagentd-keys';
   var keymap = null;
+
+  function isModifierKey(key) {
+    return key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta' || key === 'AltGraph';
+  }
 
   function setKeymap(value) {
     if (!value || typeof value !== 'object' || !Array.isArray(value.chords)) return;
     keymap = {
       mac: value.mac === true,
       escape: value.escape === true,
+      vim: value.vim === true,
       chords: value.chords.filter(function (c) { return c && typeof c.key === 'string'; }).slice(0, 64),
     };
   }
@@ -741,15 +748,20 @@
   }
 
   function onKeyForward(event) {
-    if (!keymap || event.defaultPrevented || event.isComposing) return;
-    var escape = keymap.escape && event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-    if (!escape && !keymapHit(event)) return;
-    event.preventDefault();
-    try {
-      w.parent.postMessage({ ns: KEYS_NS, v: 1, type: 'key', key: event.key, code: event.code, metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey }, '*');
-    } catch (_) {
-      /* the dock went away */
+    if (!keymap || event.isComposing) return;
+    if (!event.defaultPrevented) {
+      var escape = keymap.escape && event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+      if (escape || keymapHit(event)) {
+        event.preventDefault();
+        try {
+          w.parent.postMessage({ ns: KEYS_NS, v: 1, type: 'key', key: event.key, code: event.code, metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey }, '*');
+        } catch (_) {
+          /* the dock went away */
+        }
+        return;
+      }
     }
+    if (keymap.vim && !isModifierKey(event.key)) post({ type: 'end' });
   }
 
   // Cmd+W (macOS) / Ctrl+W: without forwarding, the desktop app's

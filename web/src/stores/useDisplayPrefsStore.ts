@@ -33,6 +33,10 @@
  * It is on a device with a fine pointer only; a phone never shows the switch,
  * so a touch install keeps it off.
  *
+ * ``vimLeader``: the key that opens the next-keys strip and waits for the next
+ * key, one printable character, Space by default (``lib/keyboard/vim-next-keys``).
+ * Stored beside the switch on the same device.
+ *
  * Only known keys are read: a terminal text size older builds stored is
  * dropped, and the terminal follows Text size.
  */
@@ -56,6 +60,14 @@ const DEFAULT_PREVIEW_OPEN: PreviewOpen = 'panel'
 const DEFAULT_DIFF_LAYOUT: DiffLayout = 'unified'
 /** New-session screens that show the line of keys before it stops. */
 export const KEY_HINT_VIEWS = 5
+
+/** The Vim mode leader until this device records another key: Space. */
+export const DEFAULT_VIM_LEADER = ' '
+
+/** True for one printable character a leader key may be. */
+export function isVimLeaderKey(value: unknown): value is string {
+  return typeof value === 'string' && value.length === 1 && value >= ' ' && value !== '\u007f'
+}
 
 export const TRANSCRIPT_STYLES: readonly { value: TranscriptStyle; label: string }[] = [
   { value: 'reader', label: 'Simple' },
@@ -100,6 +112,8 @@ interface DisplayPrefsState {
   setDiffLayout: (layout: DiffLayout) => void
   vimMode: boolean
   setVimMode: (enabled: boolean) => void
+  vimLeader: string
+  setVimLeader: (key: string) => void
   keyHintViews: number
   /** A new-session screen showed the line of keys. */
   countKeyHintView: () => void
@@ -147,6 +161,10 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
       setDiffLayout: (layout) => set({ diffLayout: layout }),
       vimMode: false,
       setVimMode: (enabled) => set({ vimMode: enabled }),
+      vimLeader: DEFAULT_VIM_LEADER,
+      setVimLeader: (key) => {
+        if (isVimLeaderKey(key)) set({ vimLeader: key })
+      },
       keyHintViews: 0,
       countKeyHintView: () => set({ keyHintViews: Math.min(get().keyHintViews + 1, KEY_HINT_VIEWS) }),
       endKeyHints: () => set({ keyHintViews: KEY_HINT_VIEWS }),
@@ -154,12 +172,12 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
     {
       name: DISPLAY_PREFS_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews, vimMode }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews, vimMode }),
+      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews, vimMode, vimLeader }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews, vimMode, vimLeader }),
       // Stored without a schema: an unknown value from another build reads
       // as the default rather than as a transcript that renders nothing.
       // Only known keys are kept, which drops v3.18.0's `newSessionComposer`.
       merge: (persisted, current) => {
-        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; keyHintViews?: unknown; vimMode?: unknown } | undefined
+        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; keyHintViews?: unknown; vimMode?: unknown; vimLeader?: unknown } | undefined
         const style = stored?.transcriptStyle
         const size = stored?.textSize
         // Nothing stored: a new install, or one that never changed a display
@@ -180,6 +198,7 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
           // Off unless this device stored it on: an install that never had the
           // mode keeps typing exactly as before.
           vimMode: stored?.vimMode === true,
+          vimLeader: isVimLeaderKey(stored?.vimLeader) ? stored.vimLeader : DEFAULT_VIM_LEADER,
         }
       },
     },

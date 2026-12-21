@@ -50,6 +50,8 @@ import { useShortcut } from '@/lib/keyboard/hooks'
 import { formatChord } from '@/lib/keyboard/chord'
 import { frameKeymap, useFrameKeys } from '@/lib/keyboard/frames'
 import { vimForwardedChords } from '@/lib/keyboard/vim-key-table'
+import { hideVimWriteHint } from '@/lib/keyboard/vim-hint'
+import { endVimPrefix } from '@/lib/keyboard/vim-prefix'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useVimPreviewTarget } from './use-vim-preview-target'
 import { NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD } from '@/lib/app-shortcuts'
@@ -140,7 +142,7 @@ const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHOR
 
 /** The page's forwarder list: the app's chords, plus Vim mode's while it is on. */
 function pageKeymap(os: Parameters<typeof frameKeymap>[0], vimMode: boolean) {
-  return frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS)
+  return { ...frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS), ...(vimMode ? { vim: true } : {}) }
 }
 
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
@@ -210,6 +212,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const osRef = useRef(os)
   osRef.current = os
   const vimMode = useDisplayPrefsStore((s) => s.vimMode)
+  const vimLeader = useDisplayPrefsStore((s) => s.vimLeader)
   const vimModeRef = useRef(vimMode)
   vimModeRef.current = vimMode
   // The tab's Refresh, for Vim mode's r when the page is not answering.
@@ -392,6 +395,9 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           if (message.name === 'close-tab') onRequestCloseRef.current?.(tabId)
           else toggleDesignRef.current()
           break
+        case 'end':
+          if (activeRef.current) { endVimPrefix(); hideVimWriteHint() }
+          break
         case 'relay-error':
           // The relay's page, in place of the previewed one. Say why here;
           // Retry (or the app coming back) opens the preview again.
@@ -529,7 +535,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
 
   useEffect(() => {
     if (pageAnswers(framePage.current)) post({ type: 'keymap', keymap: pageKeymap(osRef.current, vimMode) })
-  }, [vimMode, post])
+  }, [vimMode, vimLeader, post])
 
   useEffect(() => {
     post({ type: 'set-mode', mode })

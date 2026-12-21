@@ -277,6 +277,33 @@ describe('preview inspector', () => {
       expect(keys.map((m) => [m.key, m.shiftKey])).toEqual([['j', false], ['G', true], [' ', false]])
     })
 
+    it('forwards Backspace and posts end for keys it does not forward in Vim mode', async () => {
+      keys = []
+      sendFromParent({
+        type: 'keymap',
+        keymap: { mac: false, escape: true, vim: true, chords: [{ key: 'j' }, { key: 'Backspace' }] },
+      })
+      const ends = () => received.filter((m) => m.type === 'end')
+      frame.document.body.insertAdjacentHTML('beforeend', '<input id="field">')
+      const field = frame.document.getElementById('field') as HTMLElement
+      expect(press(frame.document.body, { key: 'Backspace' }).defaultPrevented).toBe(true)
+      expect(press(field, { key: 'Backspace' }).defaultPrevented).toBe(false)
+      expect(press(frame.document.body, { key: 'x' }).defaultPrevented).toBe(false)
+      frame.document.body.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'w') e.preventDefault() }, { once: true })
+      expect(press(frame.document.body, { key: 'w' }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: 'j' }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: 'Shift', shiftKey: true }).defaultPrevented).toBe(false)
+      await settle()
+      expect(keys.map((m) => m.key)).toEqual(['Backspace', 'j'])
+      expect(ends()).toHaveLength(3)
+    })
+
+    it('leaves unlisted keys alone when Vim mode is off', async () => {
+      press(frame.document.body, { key: 'x' })
+      await settle()
+      expect(received.some((m) => m.type === 'end')).toBe(false)
+    })
+
     it('forwards unhandled Escape, but Escape leaves inspect mode first', async () => {
       press(frame.document.body, { key: 'Escape' })
       sendFromParent({ type: 'set-mode', mode: 'inspect' })

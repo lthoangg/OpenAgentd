@@ -228,6 +228,12 @@ async fn the_models_and_the_allowance_belong_to_the_signed_in_account() {
     let providers = || async { the_provider(&local(&app, "GET", "/api/settings/providers", None).await.1) };
     let models = || async { local(&app, "POST", "/api/settings/providers/agentd/models", Some(json!({}))).await.1 };
     let usage = || async { local(&app, "GET", "/api/settings/providers/agentd/usage?force_refresh=true", None).await };
+    // The tray's summary: the providers listed, and the hosted model's item.
+    let summary = || async {
+        let (st, v) = local(&app, "GET", "/api/settings/providers/usage-summary?force_refresh=true", None).await;
+        assert!(st.is_success(), "{v}");
+        v["items"].as_array().unwrap().iter().find(|i| i["provider"] == PROVIDER_ID).cloned()
+    };
 
     // Signed out: listed, not connected, nothing to read.
     let p = providers().await;
@@ -251,9 +257,12 @@ async fn the_models_and_the_allowance_belong_to_the_signed_in_account() {
     let p = providers().await;
     assert_eq!((p["is_configured"].clone(), p["cached_models"].clone(), p["hosted_notice_accepted"].clone()), (json!(true), json!([]), json!(false)));
     assert!(matches!(ask().await, Err(ProviderError::Unconfigured(m)) if m == hosted_model::NOTICE_NEEDED));
+    assert_eq!(summary().await, None, "the tray shows the hosted model only once it is offered");
     accept_notice(&app).await;
     let p = providers().await;
     assert_eq!((p["cached_models"].clone(), p["hosted_notice_accepted"].clone()), (json!(["fixture-a", "fixture-b"]), json!(true)));
+    let item = summary().await.expect("the tray lists the hosted model once it is offered");
+    assert_eq!((item["status"].clone(), item["usage"]["limits"][0]["primary"]["used_percent"].clone()), (json!("ok"), json!(12.5)));
 
     // Nothing of the account is saved: the ids are in memory only.
     assert!(!written(temp.path(), "fixture-"), "a model id reached the disk");
@@ -276,6 +285,7 @@ async fn the_models_and_the_allowance_belong_to_the_signed_in_account() {
     assert_eq!((p["is_configured"].clone(), p["cached_models"].clone()), (json!(false), json!([])));
     assert_eq!(models().await["state"], "signed_out");
     assert_eq!(usage().await.0, 404, "A's allowance is not served without A");
+    assert_eq!(summary().await, None, "the tray shows no hosted model while signed out");
 
     // Account B signs in: nothing of A's, and its own allowance, read with its own token.
     let b = fake.new_account();

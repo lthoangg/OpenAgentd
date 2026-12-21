@@ -125,7 +125,8 @@ export function TaskListItem({
               checked={task.status !== 'paused'}
               onCheckedChange={togglePaused}
               disabled={pauseMutation.isPending || resumeMutation.isPending}
-              aria-label={`${task.name} on`}
+              // A name that holds in both states ("X on" was wrong once off).
+              aria-label={`Run ${task.name} on schedule`}
             />
           </span>
           <Tooltip>

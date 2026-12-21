@@ -15,8 +15,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { queryKeys } from '@/queries'
 
+const navigations: unknown[] = []
 mock.module('@tanstack/react-router', () => ({
-  useNavigate: () => () => {},
+  useNavigate: () => (args: unknown) => { navigations.push(args) },
 }))
 
 let platform: { isTauri: boolean; os: string } = { isTauri: true, os: 'macos' }
@@ -311,6 +312,28 @@ describe('AboutSettingsPage — getting started', () => {
     } finally {
       window.removeEventListener(APP_EVENTS.newSession, onNewSession)
       useGettingStartedStore.getState().close()
+    }
+  })
+
+  // On a phone Settings sits over Sessions, where the chat's new-session
+  // handler has no workspace and did nothing: Show again pushed no intro.
+  it('on a phone, opens a new session in the Chat workspace itself', async () => {
+    const { useGettingStartedStore } = await import('@/stores/useGettingStartedStore')
+    const { fakeMatchMedia } = await import('@/__tests__/helpers/comp-nz/module-stubs')
+    const real = window.matchMedia
+    window.matchMedia = fakeMatchMedia((query) => query.includes('pointer: coarse') || query.includes('max-width'))
+    navigations.length = 0
+    try {
+      const { setChatWorkspaceEntry } = await import('@/utils/workspace')
+      setChatWorkspaceEntry({ path: '/home/chat', name: 'Chat' })
+      renderHub({ status: 'ok', version: '1.2.3' })
+      fireEvent.click(screen.getByRole('button', { name: 'Show again' }))
+      expect(useGettingStartedStore.getState()).toMatchObject({ offered: true, profile: true })
+      expect(navigations).toEqual([{ to: '/', search: { workspace: '/home/chat' }, replace: false }])
+    } finally {
+      window.matchMedia = real
+      useGettingStartedStore.getState().close()
+      ;(await import('@/utils/workspace')).setChatWorkspaceEntry(null)
     }
   })
 })

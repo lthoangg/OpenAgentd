@@ -5,6 +5,7 @@
  * version and its update sit on its row in Settings → Local servers.
  */
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 
 import { PRIVACY_URL } from '@/components/AiDataConsent'
@@ -32,6 +33,9 @@ import { Switch } from '@/components/ui/switch'
 import { dispatchAppEvent, APP_EVENTS } from '@/lib/app-events'
 import { failureToast } from '@/lib/failure-toast'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
+import { useIsPhone } from '@/hooks/use-is-phone'
+import { startNewSession } from '@/lib/new-session'
+import { getChatWorkspaceEntry, loadLastWorkspace } from '@/utils/workspace'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
@@ -112,7 +116,7 @@ function VersionSection({ client, server }: { client?: string; server?: string }
   return (
     <PanelSection title="Version" flush>
       <PanelRow label={clientLabel()} description="The app on this device.">
-        <span className="font-mono text-sm text-(--color-text)">{client ? `v${client}` : 'unknown'}</span>
+        <span className="text-sm tabular-nums text-(--color-text)">{client ? `v${client}` : 'unknown'}</span>
       </PanelRow>
       {skew ? (
         <p
@@ -354,11 +358,17 @@ function UsageCountSection() {
 
 /** The intro again: the question and the tips, on a new session. */
 function GettingStartedSection() {
+  const phone = useIsPhone()
+  const navigate = useNavigate()
   const show = () => {
     useGettingStartedStore.getState().offer()
     useSettingsStore.getState().closeSettings()
+    const workspace = loadLastWorkspace()?.path ?? getChatWorkspaceEntry()?.path
+    // A phone's Settings sits over Sessions, where the chat's handler has no
+    // workspace and changes nothing on screen: push the new draft from here.
+    if (phone && workspace) startNewSession({ navigate, workspace })
     // An event, not the key: Settings still blocks keys until it unmounts.
-    dispatchAppEvent(APP_EVENTS.newSession)
+    else dispatchAppEvent(APP_EVENTS.newSession)
   }
   return (
     <PanelSection title="Getting started" flush>

@@ -3,10 +3,13 @@
  * "technical but legible"). Industry terms stay (p95, TTFT, tok/s, stdio,
  * exit code); a dotted underline says a definition is one hover away, and
  * the definition is also the accessible description. Touch shows no
- * tooltip, so surfaces that matter on phones also spell the term out once.
+ * tooltip, so on a touch screen a tap opens the definition in a small
+ * popover instead (a dotted word that did nothing on tap read as broken).
  */
 import type { ReactNode } from 'react'
 
+import { useTouchFirst } from '@/hooks/use-touch-first'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -40,15 +43,25 @@ function resolve(definition: TermProps['definition']): ReactNode {
 }
 
 export function Term({ children, definition, className }: TermProps) {
+  const touch = useTouchFirst()
+  const termClass = cn('cursor-help underline decoration-(--color-text-subtle) decoration-dotted underline-offset-2', className)
+  if (touch) {
+    return (
+      <Popover>
+        {/* A span, not a button: a term often sits inside a row that is a button. */}
+        <PopoverTrigger render={<span role="button" tabIndex={0} data-slot="term" className={termClass}>{children}</span>} />
+        <PopoverContent side="top" className="max-w-64 px-3 py-2 text-meta leading-relaxed text-(--color-text)">
+          {resolve(definition)}
+        </PopoverContent>
+      </Popover>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger
         tabIndex={0}
         data-slot="term"
-        className={cn(
-          'cursor-help underline decoration-(--color-text-subtle) decoration-dotted underline-offset-2',
-          className,
-        )}
+        className={termClass}
       >
         {children}
       </TooltipTrigger>

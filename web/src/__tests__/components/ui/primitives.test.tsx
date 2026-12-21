@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import userEvent from '@testing-library/user-event'
 
 import { Chip } from '@/components/ui/chip'
@@ -24,6 +25,20 @@ describe('Term', () => {
     const term = screen.getByText('TTFT')
     expect(term.getAttribute('aria-describedby')).toBeTruthy()
     expect(TERMS.ttft).toContain('first streamed token')
+  })
+
+  // Touch has no hover, so the dotted underline must answer a tap.
+  it('opens its definition on a tap on a touch screen', () => {
+    const real = window.matchMedia
+    window.matchMedia = fakeMatchMedia((query) => query.includes('pointer: coarse'))
+    try {
+      render(<Term definition="ttft">TTFT</Term>)
+      expect(screen.queryByText(TERMS.ttft)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'TTFT' }))
+      expect(screen.getByText(TERMS.ttft)).toBeTruthy()
+    } finally {
+      window.matchMedia = real
+    }
   })
 })
 

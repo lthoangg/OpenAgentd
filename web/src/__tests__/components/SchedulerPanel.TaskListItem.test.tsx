@@ -130,11 +130,12 @@ describe('TaskListItem', () => {
     expect(screen.queryByRole('menuitem', { name: 'Pause' })).toBeNull()
   })
 
+  // The switch's name stays true in both states; its checked state says on or off.
   it('switches a task off and on from its row, without opening it', async () => {
     const requests = recordRequests()
     const onSelect = mock(() => {})
     const { rerender } = renderItem(scheduledTask, { onSelect })
-    const on = screen.getByRole('switch', { name: 'Daily standup on' })
+    const on = screen.getByRole('switch', { name: 'Run Daily standup on schedule' })
     expect(on).toBeChecked()
     fireEvent.click(on)
     await waitFor(() => expect(requests).toEqual([{ url: '/api/scheduler/tasks/daily-standup/pause', method: 'POST' }]))
@@ -145,7 +146,7 @@ describe('TaskListItem', () => {
         <TaskListItem task={{ ...scheduledTask, status: 'paused' }} isSelected={false} onSelect={onSelect} onDeleted={() => {}} />
       </QueryClientProvider>,
     )
-    const off = screen.getByRole('switch', { name: 'Daily standup on' })
+    const off = screen.getByRole('switch', { name: 'Run Daily standup on schedule' })
     expect(off).not.toBeChecked()
     fireEvent.click(off)
     await waitFor(() => expect(requests.at(-1)).toEqual({ url: '/api/scheduler/tasks/daily-standup/resume', method: 'POST' }))

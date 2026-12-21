@@ -222,6 +222,22 @@ const ALERT_BUTTONS = [
 const ALERT_FOOTER_ROW = 'flex-row [&>[data-slot=button]]:flex-1 [&>[data-slot=button]:not(:first-child)]:border-l'
 /** Three or more stack with the first (Cancel) at the bottom, hairlines between. */
 const ALERT_FOOTER_STACK = 'flex-col-reverse [&>[data-slot=button]:not(:first-child)]:border-b'
+/**
+ * The longest label that fits half of the 270pt card on one line ("Delete
+ * session"); a longer one stacks the two actions, as iOS does.
+ */
+const ALERT_ROW_LABEL_MAX = 14
+
+/** The words of a button's children (a spinner beside its label adds none). */
+function labelText(node: ReactNode): string {
+  return Children.toArray(node).map((part) => (typeof part === 'string' || typeof part === 'number' ? String(part) : '')).join('')
+}
+
+/** Whether every action's label is short enough to share the row. */
+function labelsFitRow(children: ReactNode): boolean {
+  return Children.toArray(children).every((child) =>
+    !isValidElement<{ children?: ReactNode }>(child) || labelText(child.props.children).length <= ALERT_ROW_LABEL_MAX)
+}
 
 /** A confirm by its shape: a header and a footer, nothing else. */
 function isConfirmLayout(children: ReactNode): boolean {
@@ -350,7 +366,7 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
         data-button-style="alert"
         className={cn(
           'flex border-t border-(--color-border-subtle)',
-          actions > 2 ? ALERT_FOOTER_STACK : ALERT_FOOTER_ROW,
+          actions > 2 || !labelsFitRow(children) ? ALERT_FOOTER_STACK : ALERT_FOOTER_ROW,
           ALERT_BUTTONS,
           className,
         )}

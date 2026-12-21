@@ -40,7 +40,7 @@ describe('TaskListItem on a phone', () => {
     const label = document.querySelector('[data-schedule-label]')!
     expect(label.textContent).toMatch(/^Every /)
     expect(label.className).not.toContain('font-mono')
-    expect(screen.getByRole('switch', { name: 'Standup on' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Run Standup on schedule' })).not.toBeChecked()
   })
 
   it('opens the action sheet on a hold, and the release opens nothing under it', () => {

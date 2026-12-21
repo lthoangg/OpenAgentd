@@ -105,6 +105,17 @@ describe('ConfirmDialog on a phone: an alert', () => {
     expect(footer().className).toContain('[&>[data-slot=button]:not(:first-child)]:border-l')
   })
 
+  // iOS stacks an alert's two actions when a label would not fit half of the
+  // 270pt card; side by side, "Remove computer" wrapped to two lines.
+  it('stacks the two actions, Cancel at the bottom, when a label is too long for half the card', () => {
+    setPlatform('MacIntel')
+    phone()
+    confirm({ confirmLabel: 'Delete automation' })
+    expect(classes(footer())).toContain('flex-col-reverse')
+    expect(classes(footer())).not.toContain('flex-row')
+    expect(Array.from(footer().querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Cancel', 'Delete automation'])
+  })
+
   it('sets the destructive action in red text on the card, never a fill, and Cancel in regular weight', () => {
     setPlatform('MacIntel')
     phone()

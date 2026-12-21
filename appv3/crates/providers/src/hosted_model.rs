@@ -37,7 +37,7 @@
 
 mod hosted;
 
-pub use hosted::{cached_models, implicit_probe_allowed, refresh_models, usage, HostedError};
+pub use hosted::{cached_models, implicit_probe_allowed, model_registry_overlay, refresh_models, usage, HostedError};
 
 use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
 use crate::types::*;

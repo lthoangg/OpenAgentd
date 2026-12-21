@@ -396,6 +396,7 @@ pub fn load_model_registry() -> Arc<Registry> {
     let mut provider_overlay: Registry = crate::codex::model_registry_overlay(crate::codex::cached_catalog().as_ref()).into_iter().collect();
     provider_overlay.extend(crate::grok::model_registry_overlay(crate::grok::cached_catalog().as_ref()));
     provider_overlay.extend(self_hosted::reported_overlay());
+    provider_overlay.extend(crate::hosted_model::model_registry_overlay());
     let (reg, matchable) = build_registry_parts(read_models_dev().as_ref(), &provider_overlay, &load_overlay());
     let reg = Arc::new(reg);
     self_hosted::set_matchable(&reg, matchable);

@@ -1,7 +1,8 @@
 // Settings → Appearance: a theme from a plugin and one from the themes
 // folder; the dark theme shows only in dark mode, the user's mode decides,
 // a theme's gradient wash comes with it (only Moss, which has none, shows
-// none), and a reload keeps it all from the first frame.
+// none), Harbor's wash drifts because its file says so (still under Reduce
+// motion), and a reload keeps it all from the first frame.
 // Feature notes: ../../features/themes.md
 import { mkdirSync, writeFileSync } from "node:fs"
 
@@ -17,7 +18,7 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     schema_version: 1,
     name: "Harbor night",
     dark: { "--bg-page": "#0D1522", "--bg-stage": "#0A101A", "--color-text": "#E6EDF7" },
-    effects: { wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1 } },
+    effects: { wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1, drift: true } },
   }))
   mkdirSync(`${sandbox}/config/themes`, { recursive: true })
   writeFileSync(`${sandbox}/config/themes/moss.json`, JSON.stringify({ name: "Moss", light: { "--bg-page": "#F1F4EC" }, dark: { "--bg-page": "#10140F" } }))
@@ -75,6 +76,27 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await expect(page.getByRole("switch", { name: "Gradient wash" })).toHaveCount(0)
   })
 
+  // The stage and Settings' nav are washed surfaces; read their drift in one frame.
+  const drift = () => page.evaluate(() => [...document.querySelectorAll("[data-stage], [data-settings-nav], [data-phone-stack-page], [data-sidebar-page]")]
+    .map((el) => el.getAnimations().find((a) => a.animationName === "oa-wash-drift"))
+    .map((a) => (a ? Math.round(Number(a.currentTime) / 100) : null)))
+  await step("Harbor's wash drifts because its file says so, every panel in step; Reduce motion stills it", async () => {
+    await expect.poll(() => page.evaluate(() => "themeDrift" in document.documentElement.dataset)).toBe(true)
+    // Journeys run with Reduce motion on (journeys.mjs); drift needs it off.
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    // A panel opened mid-cycle (Settings) shares the phase of the ones behind it.
+    await expect.poll(async () => {
+      const phases = (await drift()).filter((p) => p !== null)
+      return phases.length > 0 && phases.every((p) => p === phases[0])
+    }).toBe(true)
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await expect.poll(async () => (await drift()).every((p) => p === null)).toBe(true)
+    // Moss (light) has no wash, so nothing drifts.
+    await mode("Light").click()
+    await expect.poll(() => page.evaluate(() => "themeDrift" in document.documentElement.dataset)).toBe(false)
+    await mode("Dark").click()
+  })
+
   await step("the wash lies once behind a new chat: its composer adds no second layer", async () => {
     if (phone) {
       await page.getByRole("button", { name: "Done" }).click()
@@ -118,6 +140,7 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await page.reload()
     await expect.poll(bgPage).toBe("#0d1522")
     await expect.poll(washed).toBe(true)
+    await expect.poll(() => page.evaluate(() => "themeDrift" in document.documentElement.dataset)).toBe(true)
   })
 
   await step("Paper puts the app's own colours back", async () => {

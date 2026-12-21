@@ -173,7 +173,9 @@ Declare them in `plugin.json`, next to `permissions`:
 - **Themes** restyle the app: `"themes": [{ "id": "night", "path":
   "themes/night.json" }]`, a file in `dev.openagentd/` shaped
   `{ "schema_version": 1, "name": "Night", "light": { "--bg-page": "#…" },
-  "dark": { … }, "effects": { "wash": { "stops": [[r, g, b], …] } } }`.
+  "dark": { … }, "effects": { "wash": { "stops": [[r, g, b], …] } } }`;
+  `"drift": true` in `wash` moves the gradient slowly (still under Reduce
+  motion, and in OpenAgentd releases before it).
   `light` and `dark` hold the app's colour tokens (unknown ones are ignored
   with a warning, missing ones keep Paper's); the user picks a light and a
   dark theme in Settings → Appearance and their mode chooses between them.

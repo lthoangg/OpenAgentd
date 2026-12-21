@@ -13,7 +13,9 @@ folder's `themes/*.json`. The pick is kept on this device.
   and Enter or a click choose.
 - The colours change at once, and only for the mode in use.
 - Gradient wash: applies with a picked theme that has one, with no switch;
-  a still gradient behind the app (nothing moves).
+  a still gradient behind the app, unless the theme's wash says
+  `"drift": true`: then it moves slowly (one 20s cycle), every panel in
+  step, and stays still under Reduce motion.
 - A reload keeps the theme and its wash from the first frame
   (`public/theme-init.js`).
 - After a plugin update its new colours apply; a removed theme falls back to

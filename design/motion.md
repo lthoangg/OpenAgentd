@@ -15,6 +15,7 @@ the way.
 | `slow` | 400ms | Full-screen overlays, route changes |
 | `glacial` | 800ms | Ambient/looping, and the one-time reveal of text the agent wrote (an automated session title) |
 | `linger` | 2000ms | Attention washes: a tint that holds, then drains (the sidebar row of a freshly titled session) |
+| `drift` | 20000ms | One cycle of a theme's drifting gradient wash (a theme file's `effects.wash.drift`), slow enough not to draw the eye |
 
 Easings: `ease-out` `cubic-bezier(.16,1,.3,1)` for entrances, `ease-in-out`
 `cubic-bezier(.4,0,.2,1)` for state changes, `ease-spring-soft`

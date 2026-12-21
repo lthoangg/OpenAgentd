@@ -175,6 +175,25 @@ export default async function hostedModel(ctx) {
       expect(state.usageCalls).toEqual([account.A])
     })
 
+    await step("the composer names the OpenAgentd account beside the model, and /account shows its tokens left", async () => {
+      await page.keyboard.press("Escape")
+      setDefaultModel("agentd:any-id-the-endpoint-uses")
+      await newSessionInDemo()
+      if (phone) await expect(page.getByRole("button", { name: /^Model .*Change/ })).toHaveAccessibleName(/account OpenAgentd account\./)
+      else await expect(page.getByRole("button", { name: /^Account .*Change$/ })).toHaveAccessibleName("Account OpenAgentd account. Change")
+      await send("/account")
+      const row = page.getByRole("radiogroup", { name: "Hosted fixture account" }).getByRole("radio", { name: /OpenAgentd account/ })
+      await expect(row).toContainText("62M of 100M left")
+      await expect(row).toContainText("5h 20%")
+      expect(state.usageCalls.every((scope) => scope === account.A)).toBe(true)
+      await page.keyboard.press("Escape")
+      setDefaultModel(null)
+      // Back where the next step starts: Settings → Model providers.
+      await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      await openProviders()
+    })
+
     await step("signing out of the account takes its reading away at once", async () => {
       await toList()
       await dialog.getByRole("button", { name: /^Account devices(?![\w])/ }).first().click()

@@ -15,6 +15,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { GitCommit, WorkspaceFileInfo } from '@/api/types'
 import type { PreviewTarget } from '@/api/preview'
 import { appShortcut, useAppShortcut, useShortcuts } from '@/lib/keyboard/hooks'
+import { clearVimCanvasTabActions, setVimCanvasTabActions } from '@/lib/keyboard/vim-canvas-tabs'
 import { DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, dockTabStepKeys } from '@/lib/app-shortcuts'
 import { getPlatform } from '@/hooks/use-platform'
 import { takeTerminalShowRequest, useTerminalStore } from '@/stores/useTerminalStore'
@@ -519,6 +520,9 @@ export function useDockTabs({
     activate(id)
     if (follow) focusTab?.(id)
   }
+  const activateSlot = (slot: number) => {
+    activateByKey(slot === DOCK_TAB_SHORTCUTS.length ? visibleTabs.at(-1)?.id : visibleTabs[slot - 1]?.id)
+  }
   const stepTab = (delta: number) => {
     if (visibleTabs.length === 0) return
     const index = Math.max(0, visibleTabs.findIndex((tab) => tab.id === activeTabId))
@@ -526,14 +530,26 @@ export function useDockTabs({
   }
   const stepKeys = dockTabStepKeys(getPlatform().os)
   useShortcuts([
-    ...DOCK_TAB_SHORTCUTS.map((name, i) => appShortcut(name, () => {
-      activateByKey(i === DOCK_TAB_SHORTCUTS.length - 1 ? visibleTabs.at(-1)?.id : visibleTabs[i]?.id)
-    })),
+    ...DOCK_TAB_SHORTCUTS.map((name, i) => appShortcut(name, () => activateSlot(i + 1))),
     { chord: NEXT_DOCK_TAB_CHORD, handler: () => stepTab(1), options: { allowInEditable: true } },
     { chord: PREV_DOCK_TAB_CHORD, handler: () => stepTab(-1), options: { allowInEditable: true } },
     { chord: stepKeys.next, handler: () => stepTab(1), options: { allowInEditable: true } },
     { chord: stepKeys.prev, handler: () => stepTab(-1), options: { allowInEditable: true } },
   ], { enabled: open && visibleTabs.length > 0 })
+  // Vim mode's gt/gT and g1-g9 call these same actions, only while the dock
+  // is open with tabs so a closed or empty dock answers them as its chords do.
+  const vimTabActions = useRef({ stepTab, activateSlot })
+  vimTabActions.current = { stepTab, activateSlot }
+  const canvasTabsAnswer = open && visibleTabs.length > 0
+  useEffect(() => {
+    if (!canvasTabsAnswer) return undefined
+    const actions = {
+      stepTabs: (delta: 1 | -1) => vimTabActions.current.stepTab(delta),
+      openTab: (slot: number) => vimTabActions.current.activateSlot(slot),
+    }
+    setVimCanvasTabActions(actions)
+    return () => clearVimCanvasTabActions(actions)
+  }, [canvasTabsAnswer])
 
   return {
     state,

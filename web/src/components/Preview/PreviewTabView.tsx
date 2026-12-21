@@ -529,6 +529,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   useVimPreviewTarget({
     active: active && available,
     scrollByLines: (lines) => { if (pageAnswers(framePage.current)) post({ type: 'scroll', lines }) },
+    scrollToEdge: (to) => { if (pageAnswers(framePage.current)) post({ type: 'scroll', to }) },
     reload: () => { if (pageAnswers(framePage.current)) post({ type: 'reload' }); else void reloadRef.current() },
   })
 

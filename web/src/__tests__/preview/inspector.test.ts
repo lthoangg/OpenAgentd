@@ -122,6 +122,16 @@ describe('preview inspector', () => {
     expect(lines).toEqual([60, -60])
   })
 
+  it('scrolls to the top or bottom when the dock asks for an edge', () => {
+    const calls: number[] = []
+    frame.scrollTo = ((_x: number, y: number) => { calls.push(y) }) as typeof frame.scrollTo
+    Object.defineProperty(frame.document.documentElement, 'scrollHeight', { configurable: true, value: 4200 })
+    // The next two messages are the edge asks: g g and G in Vim mode.
+    sendFromParent({ type: 'scroll', to: 'top' })
+    sendFromParent({ type: 'scroll', to: 'bottom' })
+    expect(calls).toEqual([0, 4200])
+  })
+
   it('builds short, stable selectors', () => {
     const doc = frame.document
     const buttons = doc.querySelectorAll('button')

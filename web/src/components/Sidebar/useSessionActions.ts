@@ -7,13 +7,14 @@
  * that can undo it. One list of actions feeds the row's ⋯ menu, right-click
  * and the phone's long-press sheet.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import type { SessionResponse } from '@/api/types'
 import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
 import { sessionWorking } from '@/lib/active-sessions'
+import { clearVimSessionActions, setVimSessionActions } from '@/lib/keyboard/vim-sessions'
 import { queryKeys } from '@/queries/keys'
 import {
   useDeleteSessionMutation,
@@ -108,6 +109,27 @@ export function useSessionActions({
       onMobileClose,
     })
   }
+
+  // Vim mode's H and L step the sidebar's top-level sessions in recent
+  // activity order, calling the same row open action as a click.
+  const stepSession = (delta: 1 | -1) => {
+    const sessions = workspaceSessions.filter((session) => !session.parent_session_id)
+    if (sessions.length === 0) return
+    const current = sessions.findIndex((session) => session.id === currentSessionId)
+    const nextIndex = current < 0
+      ? (delta === 1 ? 0 : sessions.length - 1)
+      : (current + delta + sessions.length) % sessions.length
+    const next = sessions[nextIndex]
+    if (!next || next.id === currentSessionId) return
+    handleSessionSelect(next, next.workspace ?? '')
+  }
+  const stepSessionRef = useRef(stepSession)
+  stepSessionRef.current = stepSession
+  useEffect(() => {
+    const actions = { stepSessions: (delta: 1 | -1) => stepSessionRef.current(delta) }
+    setVimSessionActions(actions)
+    return () => clearVimSessionActions(actions)
+  }, [])
 
   // From a row's key (an event) or its swipe action (none).
   const handleSessionDelete = (e: React.SyntheticEvent | null, session: SessionResponse) => {

@@ -1546,7 +1546,9 @@
         w.location.reload();
         break;
       case 'scroll':
-        dockScroll(data.lines);
+        if (data.to === 'top') w.scrollTo(0, 0);
+        else if (data.to === 'bottom') w.scrollTo(0, doc.documentElement ? doc.documentElement.scrollHeight : 0);
+        else dockScroll(data.lines);
         break;
       case 'navigate':
         if (typeof data.path === 'string' && data.path.charAt(0) === '/' && data.path.charAt(1) !== '/') w.location.assign(data.path);

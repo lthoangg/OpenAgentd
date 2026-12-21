@@ -211,6 +211,212 @@ describe('dock tab keys', () => {
     }
   })
 
+  /** Install the Vim gate; call the returned cleanup in a finally. */
+  function installVim() {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const dispose = installVimModeBindings()
+    return () => {
+      dispose()
+      useDisplayPrefsStore.setState({ vimMode: false })
+    }
+  }
+
+  /** Press a sequence of bare Vim keys on the focused element (or ``target``). */
+  async function pressVim(keys: string[], target?: EventTarget) {
+    for (const key of keys) {
+      const on = target ?? document.activeElement ?? document.body
+      await pressKey(key, on, /^[A-Z]$/.test(key) ? { shiftKey: true } : {})
+    }
+  }
+
+  it('takes gt and gT as the next and previous canvas tab, like the tab step chords', async () => {
+    await renderDock()
+    const dispose = installVim()
+    try {
+      // From outside the dock the tab changes and focus stays put.
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      outside.focus()
+      await pressVim(['g', 't'])
+      expect(isActive('Terminal 1')).toBe(true)
+      expect(document.activeElement).toBe(outside)
+      await pressVim(['g', 'T'])
+      expect(isActive('Changes')).toBe(true)
+      outside.remove()
+      // From the strip focus moves with the new tab, wrapping both ways.
+      act(() => tab('Changes').focus())
+      await pressVim(['g', 't'])
+      expect(isActive('Terminal 1')).toBe(true)
+      expect(document.activeElement).toBe(tab('Terminal 1'))
+      await pressVim(['g', 'T'])
+      expect(isActive('Changes')).toBe(true)
+      expect(document.activeElement).toBe(tab('Changes'))
+      await pressVim(['g', 'T'])
+      expect(isActive('Terminal 3')).toBe(true)
+      expect(document.activeElement).toBe(tab('Terminal 3'))
+      await pressVim(['g', 't'])
+      expect(isActive('Changes')).toBe(true)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('does nothing for gt or gT while the dock is closed or with one tab', async () => {
+    await renderDock({ open: false })
+    let dispose = installVim()
+    try {
+      await pressVim(['g', 't'], document.body)
+      await pressVim(['g', 'T'], document.body)
+      expect(screen.getByRole('button', { name: 'Changes', hidden: true }).getAttribute('aria-current')).toBe('true')
+    } finally {
+      dispose()
+    }
+    cleanup()
+    await renderDock({ terminals: 0 })
+    dispose = installVim()
+    try {
+      const only = tab('Changes')
+      act(() => only.focus())
+      await pressVim(['g', 't'], only)
+      await pressVim(['g', 'T'], only)
+      expect(isActive('Changes')).toBe(true)
+      expect(document.activeElement).toBe(only)
+    } finally {
+      dispose()
+    }
+  })
+
+  // Each digit key calls the dock tab shortcut action: 1–8 pick that
+  // position of the strip, 9 picks the last tab (see DOCK_TAB_SHORTCUTS).
+  for (let slot = 1; slot <= 8; slot += 1) {
+    it(`opens canvas tab ${slot} with g${slot}, like the dock tab shortcut`, async () => {
+      await renderDock({ terminals: 9 })
+      const dispose = installVim()
+      try {
+        await pick('Terminal 9')
+        act(() => tab('Terminal 9').focus())
+        await pressVim(['g', String(slot)], tab('Terminal 9'))
+        const expected = slot === 1 ? 'Changes' : `Terminal ${slot - 1}`
+        expect(isActive(expected)).toBe(true)
+        expect(document.activeElement).toBe(tab(expected))
+      } finally {
+        dispose()
+      }
+    })
+  }
+
+  it('opens the last canvas tab with g9, like the dock tab shortcut for 9', async () => {
+    await renderDock({ terminals: 9 })
+    const dispose = installVim()
+    try {
+      await pick('Changes')
+      act(() => tab('Changes').focus())
+      await pressVim(['g', '9'], tab('Changes'))
+      expect(isActive('Terminal 9')).toBe(true)
+      expect(document.activeElement).toBe(tab('Terminal 9'))
+    } finally {
+      dispose()
+    }
+  })
+
+  it('does nothing for a digit past the end of the strip and keeps focus outside the dock', async () => {
+    await renderDock({ terminals: 2 })
+    const dispose = installVim()
+    try {
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      outside.focus()
+      await pick('Changes')
+      outside.focus()
+      await pressVim(['g', '5'], outside)
+      expect(isActive('Changes')).toBe(true)
+      outside.remove()
+      act(() => tab('Changes').focus())
+      await pressVim(['g', '2'], tab('Changes'))
+      expect(isActive('Terminal 1')).toBe(true)
+      expect(document.activeElement).toBe(tab('Terminal 1'))
+    } finally {
+      dispose()
+    }
+  })
+
+  it('does nothing for g1–g9 while the dock is closed', async () => {
+    await renderDock({ open: false })
+    const dispose = installVim()
+    try {
+      await pressVim(['g', '1'], document.body)
+      await pressVim(['g', '9'], document.body)
+      expect(screen.getByRole('button', { name: 'Changes', hidden: true }).getAttribute('aria-current')).toBe('true')
+    } finally {
+      dispose()
+    }
+  })
+
+  it('goes to the first and last canvas tab with g g and G in the tab strip', async () => {
+    await renderDock()
+    const dispose = installVim()
+    try {
+      act(() => tab('Terminal 2').focus())
+      await pressVim(['g', 'g'], tab('Terminal 2'))
+      expect(isActive('Changes')).toBe(true)
+      expect(document.activeElement).toBe(tab('Changes'))
+      await pressVim(['G'], tab('Changes'))
+      expect(isActive('Terminal 3')).toBe(true)
+      expect(document.activeElement).toBe(tab('Terminal 3'))
+    } finally {
+      dispose()
+    }
+  })
+
+  it('keeps g g and G on a one-tab strip', async () => {
+    await renderDock({ terminals: 0 })
+    const dispose = installVim()
+    try {
+      const only = tab('Changes')
+      act(() => only.focus())
+      await pressVim(['g', 'g'], only)
+      expect(isActive('Changes')).toBe(true)
+      expect(document.activeElement).toBe(only)
+      await pressVim(['G'], only)
+      expect(isActive('Changes')).toBe(true)
+      expect(document.activeElement).toBe(only)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('keeps Vim movement keys and digits as typing in a terminal tab rename field', async () => {
+    await renderDock({ terminals: 2 })
+    await pick('Terminal 1')
+    await pressKey('F2', tab('Terminal 1'))
+    const field = await screen.findByRole('textbox', { name: 'Terminal name' })
+    act(() => field.focus())
+    const dispose = installVim()
+    try {
+      for (const [key, init] of [['g', {}], ['t', {}], ['g', {}], ['2', {}], ['H', { shiftKey: true }], ['L', { shiftKey: true }]] as Array<[string, KeyboardEventInit]>) {
+        const event = await pressKey(key, field, init)
+        expect([key, event.defaultPrevented]).toEqual([key, false])
+      }
+      expect(screen.getByRole('button', { name: 'Terminal 2' }).getAttribute('aria-current')).toBeNull()
+      expect(document.activeElement).toBe(field)
+      expect(field.isConnected).toBe(true)
+    } finally {
+      dispose()
+    }
+  })
+
+  it('leaves gt, gT, g1 and g9 as typed keys with Vim mode off', async () => {
+    await renderDock({ terminals: 4 })
+    await pick('Terminal 3')
+    await pressKey('g', tab('Terminal 3'))
+    await pressKey('t', tab('Terminal 3'))
+    await pressKey('g', tab('Terminal 3'))
+    await pressKey('T', tab('Terminal 3'), { shiftKey: true })
+    await pressKey('g', tab('Terminal 3'))
+    await pressKey('1', tab('Terminal 3'))
+    expect(isActive('Terminal 3')).toBe(true)
+  })
+
   it('keeps Left and Right in a terminal tab’s rename field, without switching tabs or committing the name', async () => {
     await renderDock({ terminals: 2 })
     await pick('Terminal 1')

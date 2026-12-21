@@ -120,6 +120,31 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect.poll(fromEnd).toBeLessThan(before)
   })
 
+  await step("Ctrl+d, Ctrl+u and z do nothing, and PageUp and PageDown stay native", async () => {
+    await transcript.getByText(`Final turn ${run}`).click()
+    await expect(input).not.toBeFocused()
+    await page.keyboard.press("Shift+G")
+    await expect.poll(fromEnd).toBeLessThanOrEqual(1)
+    const atEnd = await scrollTop()
+    await page.keyboard.press("Control+d")
+    await page.keyboard.press("Control+u")
+    expect(await scrollTop()).toBe(atEnd)
+    await page.keyboard.press("z")
+    expect(await scrollTop()).toBe(atEnd)
+    await expect(input).toHaveValue("")
+    await expect(hint).toBeVisible()
+    const prevented = await page.evaluate(() => {
+      const target = document.activeElement ?? document.body
+      const keys = [["d", true], ["u", true], ["PageUp", false], ["PageDown", false]]
+      return keys.map(([key, ctrlKey]) => {
+        const event = new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true })
+        target.dispatchEvent(event)
+        return event.defaultPrevented
+      })
+    })
+    expect(prevented).toEqual([false, false, false, false])
+  })
+
   await step("gg goes to the top and G to the bottom of the transcript", async () => {
     // The transcript draws a window of turns, and Home draws earlier ones as it
     // reaches the edge; the second gg reaches the very first turn, as Home does.
@@ -134,6 +159,7 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
   })
 
   await step("a prefix opens the next-keys strip, Backspace goes up a level and Esc ends it", async () => {
+    const gKeys = ["g", "t", "T", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
     // From the bottom the first g g reveals the window's earlier turns and
     // holds the view, so a second g g reaches the very first turn.
     await page.keyboard.press("g")
@@ -143,7 +169,7 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect.poll(scrollTop).toBe(0)
     await page.keyboard.press("g")
     await expect(nextKeys).toBeVisible()
-    await expect.poll(stripRows).toEqual(["g"])
+    await expect.poll(stripRows).toEqual(gKeys)
     await expect(nextKeys.getByText("Go to the first item", { exact: true })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(nextKeys).toHaveCount(0)
@@ -160,7 +186,7 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await shot("leader-strip")
     // A group key opens its next level; Backspace goes back up to the top.
     await page.keyboard.press("g")
-    await expect.poll(stripRows).toEqual(["g"])
+    await expect.poll(stripRows).toEqual(gKeys)
     await expect(nextKeys.getByText("Go to the first item", { exact: true })).toBeVisible()
     await page.keyboard.press("Backspace")
     await expect.poll(stripRows).toEqual(topRows)
@@ -217,6 +243,9 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect(sheet.getByRole("heading", { name: "Vim keybindings", exact: true })).toBeVisible()
     await expect(sheet.getByText("Go to the first item", { exact: true })).toBeVisible()
     await expect(sheet.getByText("Go to the last item", { exact: true })).toBeVisible()
+    await expect(sheet.getByText("Go to the previous session", { exact: true })).toBeVisible()
+    await expect(sheet.getByText("Go to the next canvas tab", { exact: true })).toBeVisible()
+    await expect(sheet.getByText("Open the last canvas tab", { exact: true })).toBeVisible()
     await expect(sheet.getByText("Write a message", { exact: true })).toBeVisible()
     await expect(sheet.getByText("Leader key", { exact: true })).toBeVisible()
     await expect(sheet.getByText("Scroll the area in front three lines")).toHaveCount(0)
@@ -302,6 +331,24 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     expect(sidebarOneId).not.toBe(sidebarTwoId)
   })
 
+  await step("H and L step sessions through the session switcher from the transcript", async () => {
+    await open(`/${sidebarTwoId}`)
+    const reading = page.getByLabel("Transcript").getByText(`Stub reply (chat): ${sidebarTwo}`)
+    await expect(reading).toBeVisible()
+    await reading.click()
+    await expect(input).not.toBeFocused()
+    const startId = sessionId()
+    await page.keyboard.press("Shift+H")
+    await expect.poll(() => sessionId()).not.toBe(startId)
+    // Opening a session may put focus back in the composer; return to the
+    // reading area before pressing the opposite key.
+    await page.getByLabel("Transcript", { exact: true }).click({ position: { x: 20, y: 20 } })
+    await expect(input).not.toBeFocused()
+    await page.keyboard.press("Shift+L")
+    await expect.poll(() => sessionId()).toBe(startId)
+    await expect(input).toHaveValue("")
+  })
+
   let viewerId = ""
   await step("file and diff viewers scroll on j and k, and g g and G reach their ends", async () => {
     // A fresh chat keeps the citation reply on the first screen, as viewers.mjs does.
@@ -381,6 +428,11 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect.poll(frameScroll).toBeGreaterThan(start)
     await page.keyboard.press("k")
     await expect.poll(frameScroll).toBe(start)
+    await page.keyboard.press("Shift+G")
+    await expect.poll(frameScroll).toBeGreaterThan(1000)
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
+    await expect.poll(frameScroll).toBe(0)
     // x has no table entry: it is swallowed and offers i, never typing.
     await page.keyboard.press("x")
     await expect(hint).toBeVisible()
@@ -402,6 +454,46 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await page.keyboard.press("j")
     await expect(frame.getByText(`Claimed j ${run}`, { exact: true })).toBeVisible()
     expect(await frameScroll()).toBe(beforeClaim)
+  })
+
+  await step("the canvas tab strip takes gt and gT, g1 to g9, and g g and G", async () => {
+    const canvas = page.getByRole("complementary", { name: "Canvas" })
+    const tabs = canvas.locator("[data-dock-tab]")
+    const tabCount = await tabs.count()
+    expect(tabCount).toBeGreaterThanOrEqual(3)
+    const active = () => canvas.locator('button[aria-current="true"]').first()
+    const activeId = () => active().getAttribute("data-dock-tab")
+    await active().focus()
+    await expect(active()).toBeFocused()
+    const before = await activeId()
+    await page.keyboard.press("g")
+    await page.keyboard.press("t")
+    await expect.poll(activeId).not.toBe(before)
+    await expect(active()).toBeFocused()
+    await page.keyboard.press("g")
+    await page.keyboard.press("Shift+T")
+    await expect.poll(activeId).toBe(before)
+    await expect(active()).toBeFocused()
+    for (let slot = 1; slot <= Math.min(tabCount, 8); slot++) {
+      await page.keyboard.press("g")
+      await page.keyboard.press(String(slot))
+      const expectedId = await tabs.nth(slot - 1).getAttribute("data-dock-tab")
+      await expect.poll(activeId).toBe(expectedId)
+      await expect(tabs.nth(slot - 1)).toBeFocused()
+    }
+    await page.keyboard.press("g")
+    await page.keyboard.press("9")
+    const lastId = await tabs.nth(tabCount - 1).getAttribute("data-dock-tab")
+    await expect.poll(activeId).toBe(lastId)
+    await expect(tabs.nth(tabCount - 1)).toBeFocused()
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
+    const firstId = await tabs.nth(0).getAttribute("data-dock-tab")
+    await expect.poll(activeId).toBe(firstId)
+    await expect(tabs.nth(0)).toBeFocused()
+    await page.keyboard.press("Shift+G")
+    await expect.poll(activeId).toBe(lastId)
+    await expect(tabs.nth(tabCount - 1)).toBeFocused()
   })
 
   await step("the terminal keeps every key for its shell and F6 still leaves it", async () => {

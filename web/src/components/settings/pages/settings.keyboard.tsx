@@ -80,7 +80,7 @@ function VimModeSetting({ recording, onToggleLeaderRecording, onLeaderKeyDown, o
         <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
           <div className="min-w-0 flex-1">
             <p className={TEXT.label}>Use Vim keybindings</p>
-            <p className={TEXT.hint}>Bare keys never type: j, k, h and l move in the area in front, g g and G go to its first and last, r reloads the preview page, i starts a message, and the leader opens the next-keys strip. Stored on this device.</p>
+            <p className={TEXT.hint}>Bare keys never type: j, k, h and l move in the area in front, g g and G go to its first and last, H and L step sessions, g t, g T and g 1 to g 9 pick canvas tabs, r reloads the preview page, i starts a message, and the leader opens the next-keys strip. Stored on this device.</p>
           </div>
           <Switch aria-label="Vim keybindings" checked={vimMode} onCheckedChange={setVimMode} />
         </li>

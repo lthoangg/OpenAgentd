@@ -39,13 +39,15 @@ function dockPreview() {
 
 function previewTarget() {
   const scrolls: number[] = []
+  const edges: string[] = []
   let reloaded = 0
-  const target: VimPreviewTarget = {
-    scrollByLines: (lines) => scrolls.push(lines),
+  const target = {
+    scrollByLines: (lines: number) => scrolls.push(lines),
+    scrollToEdge: (edge: 'top' | 'bottom') => edges.push(edge),
     reload: () => { reloaded += 1 },
-  }
+  } as VimPreviewTarget & { scrollToEdge: (edge: 'top' | 'bottom') => void }
   setVimPreviewTarget(target)
-  return { scrolls, reloaded: () => reloaded }
+  return { scrolls, edges, reloaded: () => reloaded }
 }
 
 function renderMode(on: boolean) {
@@ -104,6 +106,35 @@ describe('Vim mode — the preview page in front', () => {
     press(frame, 'r')
     expect(preview.scrolls).toEqual([3, -3])
     expect(preview.reloaded()).toBe(1)
+  })
+
+  it('asks the dock preview page to go to its top on g g and its bottom on G', () => {
+    const { frame } = dockPreview()
+    const preview = previewTarget()
+    renderMode(true)
+    press(frame, 'g')
+    press(frame, 'g')
+    press(frame, 'G', { shiftKey: true })
+    expect(preview.edges).toEqual(['top', 'bottom'])
+    expect(preview.scrolls).toEqual([])
+  })
+
+  it('sends Home and End to a focused control in the dock, not the preview page', () => {
+    const dock = document.createElement('div')
+    dock.setAttribute('data-focus-region', 'dock')
+    const button = document.createElement('button')
+    dock.appendChild(button)
+    document.body.appendChild(dock)
+    const seen: string[] = []
+    button.addEventListener('keydown', (event) => { if (event.key.length > 1) seen.push(event.key) })
+    const preview = previewTarget()
+    renderMode(true)
+    button.focus()
+    press(button, 'g')
+    press(button, 'g')
+    press(button, 'G', { shiftKey: true })
+    expect(seen).toEqual(['Home', 'End'])
+    expect(preview.edges).toEqual([])
   })
 
   it('keeps the mode keys out while a dialog is open', () => {

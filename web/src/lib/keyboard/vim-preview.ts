@@ -11,6 +11,8 @@
 export interface VimPreviewTarget {
   /** Ask the page to scroll by ``lines`` text lines (negative up). */
   scrollByLines: (lines: number) => void
+  /** Ask the page to scroll to its top or bottom edge (Vim gg and G). */
+  scrollToEdge: (edge: 'top' | 'bottom') => void
   /** Reload the page through the preview's own reload command. */
   reload: () => void
 }

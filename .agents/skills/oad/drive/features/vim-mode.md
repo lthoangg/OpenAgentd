@@ -3,7 +3,9 @@
 An off-by-default reading mode on a device with a fine pointer. With it on,
 bare printable keys never type: they run from one key table, or do nothing and
 show a quiet strip that names i for writing. j k h l and gg G are the arrow,
-Home and End keys pressed into the area in front, r reloads the preview page
+Home and End keys pressed into the area in front, H and L step to the previous
+and next session, gt and gT step to the previous and next canvas tab, g1 to g9
+pick the canvas tab at that position (g9 the last), r reloads the preview page
 of the canvas tab in front, and the leader (Space by default, or the recorded
 leader key) opens a quiet next-keys strip at the bottom of the window.
 Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
@@ -35,13 +37,25 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   scrolling views (Plan, Result, Changes, Commit, Command, Attachment,
   History) scroll three computed text lines per step, clamped at either end.
   The transcript scrolls the same three text lines and scrolling up stops
-  following and shows Jump to latest. G is Shift+g; g g goes to the top.
+  following and shows Jump to latest. G is Shift+g; g g goes to the first row,
+  first tab or top of the scrolling area in front; G goes to its last row,
+  last tab or bottom.
+- **Stepping sessions with H and L:** H goes to the previous session and L to
+  the next top-level session in the sidebar's recent-activity order, wrapping
+  at both ends. Both call the same open action as a sidebar row (the session
+  switcher's `applySessionSelection`); one session or none does nothing, and
+  focus stays where it was unless the opened session takes it.
+- **Picking canvas tabs with g t, g T and g 1–g 9:** gt goes to the next canvas
+  tab and gT to the previous one, wrapping like the dock tab step chords; g1
+  through g8 open the tab at that position and g9 opens the last tab, like the
+  dock tab shortcuts. Focus follows only when it was already in the dock; a
+  closed dock, one-tab strip or missing position does nothing.
 - **Reloading with r:** r reloads the preview page of the canvas tab in front
   through the preview's own reload command; the page forwards bare keys it
   left unhandled while the mode is on, and the host replays them on the frame
-  through the key gate, so j and k scroll the page and a page that handles its
-  own key keeps it. Fields in the page keep their keys, and a focused control
-  keeps Space.
+  through the key gate, so j and k scroll the page three lines, g g goes to its
+  top and G to its bottom, and a page that handles its own key keeps it. Fields
+  in the page keep their keys, and a focused control keeps Space.
 - **Prefixes without a timeout:** g, w and the leader open a pending
   wait held by a state machine. No timer ends it: Esc ends it, a matching
   second key runs its entry, and any other key ends it and acts as itself.
@@ -56,7 +70,8 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   of the window lists the keys that may follow it, read from the key table so
   a key another part adds appears with no second edit and a key the app does
   not have is never listed. The leader opens the top level (every key the
-  mode has); a group key such as g opens its next level (g g today); Esc ends the wait
+  mode has); a group key such as g opens its next level (g g, g t, g T and
+  g 1–g 9); Esc ends the wait
   from any level; Backspace goes up one level and closes it at the top; a key the strip does not list ends it and
   acts as itself. The strip takes no pointer and no focus, has no timer, and is
   absent whenever no prefix waits. A prefix with no continuation in the table
@@ -79,7 +94,8 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 
 - **Desktop:** Settings → Keyboard shortcuts, turn on Vim mode, close Settings,
   then press j, k, h, l, g g or G with the cursor over the transcript, the
-  sidebar, a viewer, a tab strip or a preview page; r reloads the preview; i
+  sidebar, a viewer, a tab strip or a preview page; H and L step sessions,
+  gt and gT step canvas tabs and g1 to g9 pick one; r reloads the preview; i
   starts a message; the leader (Space by default) opens the next-keys strip,
   where g opens its level, Backspace goes back and Esc closes it.
 - **Menu:** the Keyboard Shortcuts sheet (⌘/) names the mode's keys while it
@@ -105,7 +121,8 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   carries `data-scroll-capture="true"`; the diff tab, the dock's other
   scrolling views and the PDF page list carry `data-scroll-view=""`; read
   the scroller's `scrollTop`.
-- Canvas tab strip: the active tab is the canvas's `button[aria-current="true"]`.
+- Canvas tab strip: the active tab is the canvas's `button[aria-current="true"]`;
+  every tab button carries `data-dock-tab` with its id, in strip order.
 - Preview page: `iframe[title="Preview page of <file>"]`; focus the body for
   j/k, a page field for keeping keys, a page element with its own key handler
   for keeping the page's key.
@@ -115,11 +132,13 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 
 ## Gotchas
 
-- Shift+g is G (go to the last item); other shifted letters are unbound and
-  swallowed with the write strip instead of typing.
+- Shift+g is G (go to the last item), Shift+H and Shift+L step sessions and
+  Shift+T goes to the previous canvas tab; other shifted letters are unbound
+  and swallowed with the write strip instead of typing.
 - Modifier chords (Cmd, Ctrl, Alt) are never touched; the mode only owns bare
   keys.
-- A press in a field, the terminal or an input inside a dialog keeps typing behavior; other keys while a dialog is open do not move the app behind it.
+- A press in a field, the terminal or an input inside a dialog keeps typing behavior; other keys while a dialog is open do not move the app behind it. A focused control in the dock keeps its own Home and End instead of scrolling the preview page.
+- Ctrl+d, Ctrl+u and z are not bound: PageUp and PageDown stay native and no area draws a cursor line.
 - The preview page's own handler on a key runs first; the mode only forwards
   keys the page left alone, and never from a field in the page (shadow DOM
   fields included).

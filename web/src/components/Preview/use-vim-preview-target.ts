@@ -15,17 +15,20 @@ export interface VimPreviewRegistration {
   active: boolean
   /** Ask the page to scroll by text lines (negative up). */
   scrollByLines: (lines: number) => void
+  /** Ask the page to scroll to its top or bottom edge. */
+  scrollToEdge: (edge: 'top' | 'bottom') => void
   reload: () => void
 }
 
-export function useVimPreviewTarget({ active, scrollByLines, reload }: VimPreviewRegistration): void {
+export function useVimPreviewTarget({ active, scrollByLines, scrollToEdge, reload }: VimPreviewRegistration): void {
   // The command functions change every render; the registration does not.
-  const latest = useRef({ scrollByLines, reload })
-  latest.current = { scrollByLines, reload }
+  const latest = useRef({ scrollByLines, scrollToEdge, reload })
+  latest.current = { scrollByLines, scrollToEdge, reload }
   useEffect(() => {
     if (!active) return undefined
     const target = {
       scrollByLines: (lines: number) => latest.current.scrollByLines(lines),
+      scrollToEdge: (edge: 'top' | 'bottom') => latest.current.scrollToEdge(edge),
       reload: () => latest.current.reload(),
     }
     setVimPreviewTarget(target)

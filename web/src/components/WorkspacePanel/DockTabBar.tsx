@@ -354,19 +354,24 @@ export function DockTabBar({
   const overflowing = view.clipped !== 'none'
   const viewCount = tabs.filter(isViewTab).length
   // ←/→ on a focused tab steps to the previous/next tab and takes focus with
-  // it (wrap-around, like ⌃Tab); Vim mode's h/l are those arrows. ⌥⇧←/→ moves
-  // the focused tab one place; focus stays on it.
+  // it (wrap-around, like ⌃Tab); Home/End go to the first/last tab; Vim
+  // mode's h/l and gg/G are those keys. ⌥⇧←/→ moves the focused tab one
+  // place; focus stays on it.
   const handleStripKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     // A field inside a tab (the terminal's rename field) keeps its own keys.
     if (isEditableTarget(event.target)) return
     const target = event.target as Element
     const id = target.closest(`[${DOCK_TAB_ATTR}]`)?.getAttribute(DOCK_TAB_ATTR)
     const index = id ? tabs.findIndex((tab) => tab.id === id) : -1
-    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-      && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-      if (index < 0 || tabs.length < 2) return
+    const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+    const stepKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+    const edgeKey = event.key === 'Home' || event.key === 'End'
+    if (plain && (stepKey || edgeKey)) {
+      if (index < 0 || (stepKey && tabs.length < 2)) return
       event.preventDefault()
-      const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
+      const next = edgeKey
+        ? (event.key === 'Home' ? tabs[0] : tabs[tabs.length - 1])
+        : tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
       if (!next) return
       onActivate(next.id, { fromStripKey: true })
       focusTabButton(stripRef.current, next.id)

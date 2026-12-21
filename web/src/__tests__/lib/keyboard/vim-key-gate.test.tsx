@@ -180,10 +180,23 @@ describe('Vim mode — the one key table', () => {
       'prefix-g': { label: 'Go to…', group: 'Moving', keys: ['g'], opensLevel: true },
       'move-first': { label: 'Go to the first item', group: 'Moving', keys: ['g', 'g'] },
       'move-last': { label: 'Go to the last item', group: 'Moving', keys: ['G'] },
+      'tab-next': { label: 'Go to the next canvas tab', group: 'Moving', keys: ['g', 't'] },
+      'tab-prev': { label: 'Go to the previous canvas tab', group: 'Moving', keys: ['g', 'T'] },
+      'tab-1': { label: 'Open canvas tab 1', group: 'Moving', keys: ['g', '1'] },
+      'tab-2': { label: 'Open canvas tab 2', group: 'Moving', keys: ['g', '2'] },
+      'tab-3': { label: 'Open canvas tab 3', group: 'Moving', keys: ['g', '3'] },
+      'tab-4': { label: 'Open canvas tab 4', group: 'Moving', keys: ['g', '4'] },
+      'tab-5': { label: 'Open canvas tab 5', group: 'Moving', keys: ['g', '5'] },
+      'tab-6': { label: 'Open canvas tab 6', group: 'Moving', keys: ['g', '6'] },
+      'tab-7': { label: 'Open canvas tab 7', group: 'Moving', keys: ['g', '7'] },
+      'tab-8': { label: 'Open canvas tab 8', group: 'Moving', keys: ['g', '8'] },
+      'tab-9': { label: 'Open the last canvas tab', group: 'Moving', keys: ['g', '9'] },
       'move-left': { label: 'Move left', group: 'Moving', keys: ['h'] },
       'move-down': { label: 'Move down', group: 'Moving', keys: ['j'] },
       'move-up': { label: 'Move up', group: 'Moving', keys: ['k'] },
       'move-right': { label: 'Move right', group: 'Moving', keys: ['l'] },
+      'session-prev': { label: 'Go to the previous session', group: 'Moving', keys: ['H'] },
+      'session-next': { label: 'Go to the next session', group: 'Moving', keys: ['L'] },
       'prefix-w': { label: 'Move to another area…', group: 'Moving', keys: ['w'], opensLevel: true },
       'leader': { label: 'Leader key', group: 'Moving', keys: [' '] },
       'reload-preview': { label: 'Reload the preview page', group: 'Reading', keys: ['r'] },
@@ -196,6 +209,30 @@ describe('Vim mode — the one key table', () => {
       expect([entry.id, entry.label, entry.group, entry.keys, entry.opensLevel]).toEqual([entry.id, want.label, want.group, want.keys, want.opensLevel])
       expect(typeof entry.handler).toBe('function')
     }
+  })
+
+  it('has no Ctrl+d, Ctrl+u or z entry and leaves PageUp and PageDown native', () => {
+    expect(VIM_KEY_TABLE.flatMap((entry) => entry.keys)).not.toContain('z')
+    expect(VIM_KEY_TABLE.flatMap((entry) => entry.keys)).not.toContain('d')
+    expect(VIM_KEY_TABLE.flatMap((entry) => entry.keys)).not.toContain('u')
+    const transcript = document.createElement('div')
+    transcript.setAttribute('data-focus-region', 'transcript')
+    transcript.tabIndex = -1
+    document.body.appendChild(transcript)
+    renderMode()
+    for (const key of ['d', 'u']) {
+      const chord = press(transcript, key, { ctrlKey: true })
+      expect([key, chord.defaultPrevented]).toEqual([key, false])
+    }
+    const z = actPress(transcript, 'z')
+    expect(z.defaultPrevented).toBe(true)
+    expect(vimWriteHintElement()).not.toBeNull()
+    hideVimWriteHint()
+    for (const key of ['PageUp', 'PageDown']) {
+      const event = actPress(transcript, key)
+      expect([key, event.defaultPrevented]).toEqual([key, false])
+    }
+    expect(pendingVimPrefix()).toBeNull()
   })
 
   it('shares no place: no two entries have the same keys, and only a wait opener may start a longer entry', () => {
@@ -677,7 +714,7 @@ describe('Vim mode — preview frames and the terminal', () => {
   it('replays a bare key forwarded from a focused preview frame and runs its table entry', async () => {
     const scrolls: number[] = []
     const frameRef = { current: null as HTMLIFrameElement | null }
-    setVimPreviewTarget({ scrollByLines: (lines) => scrolls.push(lines), reload: () => {} })
+    setVimPreviewTarget({ scrollByLines: (lines) => scrolls.push(lines), scrollToEdge: () => {}, reload: () => {} })
     render(<div data-focus-region="dock"><PreviewFrameHost frameRef={frameRef} /></div>)
     const frame = frameRef.current!
     renderMode()

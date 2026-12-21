@@ -32,6 +32,10 @@ describe('Sidebar row keys', () => {
     const frame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
     const row = (title: string) =>
       Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-session]')).find((el) => el.textContent?.includes(title))!
+    /** A key press whose keycap is exactly ``key`` (Shift+letter gives an uppercase key). */
+    const pressKey = (key: string, shiftKey = /^[A-Z]$/.test(key)) => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key, shiftKey })
+    }
 
     it('keeps every row and its actions in Tab order', async () => {
       twoSessions()
@@ -149,6 +153,107 @@ describe('Sidebar row keys', () => {
         await user.keyboard('j')
         await user.keyboard('{Enter}')
         expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-2' } })
+      } finally {
+        dispose()
+        useDisplayPrefsStore.setState({ vimMode: false })
+      }
+    })
+
+    const threeSessions = () => {
+      fx.sessionsData = ['First', 'Second', 'Third'].map((title, i) => ({
+        id: `session-${i + 1}`,
+        title,
+        agent_name: 'lead',
+        created_at: `2026-05-1${3 - i}T00:00:00Z`,
+        updated_at: `2026-05-1${3 - i}T00:00:00Z`,
+        mode: 'coding',
+        workspace: '/repo/project',
+      }))
+      fx.workspaceSessionsData = fx.sessionsData
+    }
+
+    it('moves to the previous and next session with H and L through the session switcher from any area', async () => {
+      threeSessions()
+      useDisplayPrefsStore.setState({ vimMode: true })
+      const dispose = installVimModeBindings()
+      try {
+        await renderSidebarForSessions('session-2')
+        row('Second').focus()
+        pressKey('L')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-3' } })
+        pressKey('H')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-1' } })
+        // Focus stays where it was: the next key still reaches the key gate.
+        expect(document.activeElement).toBe(row('Second'))
+        // From another area the same keys step the same list.
+        const transcript = document.createElement('button')
+        transcript.setAttribute('data-focus-region', 'transcript')
+        transcript.textContent = 'Reading'
+        document.body.appendChild(transcript)
+        transcript.focus()
+        pressKey('L')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-3' } })
+        expect(document.activeElement).toBe(transcript)
+      } finally {
+        dispose()
+        useDisplayPrefsStore.setState({ vimMode: false })
+      }
+    })
+
+    it('wraps the session steps with H and L at both ends and does nothing with one session', async () => {
+      threeSessions()
+      useDisplayPrefsStore.setState({ vimMode: true })
+      const dispose = installVimModeBindings()
+      try {
+        const first = (await renderSidebarForSessions('session-1'))!
+        row('First').focus()
+        pressKey('H')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-3' } })
+        first.unmount()
+        navigate.mockClear()
+        const last = (await renderSidebarForSessions('session-3'))!
+        row('Third').focus()
+        pressKey('L')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-1' } })
+        last.unmount()
+        navigate.mockClear()
+        fx.sessionsData = fx.sessionsData.slice(0, 1)
+        fx.workspaceSessionsData = fx.sessionsData
+        await renderSidebarForSessions('session-1')
+        row('First').focus()
+        pressKey('L')
+        pressKey('H')
+        expect(navigate).not.toHaveBeenCalled()
+      } finally {
+        dispose()
+        useDisplayPrefsStore.setState({ vimMode: false })
+      }
+    })
+
+    it('leaves H and L as typing with Vim mode off', async () => {
+      threeSessions()
+      await renderSidebarForSessions('session-2')
+      row('Second').focus()
+      pressKey('L')
+      pressKey('H')
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it('jumps to the first and last sidebar row with g g and G while Vim mode is on', async () => {
+      const user = userEvent.setup()
+      threeSessions()
+      useDisplayPrefsStore.setState({ vimMode: true })
+      const dispose = installVimModeBindings()
+      try {
+        await renderSidebarForSessions('session-2')
+        row('Second').focus()
+        await user.keyboard('g')
+        await user.keyboard('g')
+        const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-session], [data-sidebar-workspace]'))
+          .filter((el) => !el.closest('[inert], [hidden]'))
+        expect(document.activeElement).toBe(rows()[0])
+        pressKey('G')
+        expect(document.activeElement).toBe(rows().at(-1))
       } finally {
         dispose()
         useDisplayPrefsStore.setState({ vimMode: false })

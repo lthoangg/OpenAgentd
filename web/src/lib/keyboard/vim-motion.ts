@@ -9,8 +9,9 @@
  * (so a row, tab or widget sees it first), else on the area itself.
  *
  * The preview page runs on another origin, so a synthetic arrow cannot
- * reach its document. When that page is the dock's content, j and k ask
- * its registered target to scroll three lines instead.
+ * reach its document. When the preview frame is focused, j and k ask its
+ * registered target to scroll three lines and gg/G ask it to go to the top
+ * or bottom instead; a control in the dock keeps its own Home and End.
  */
 import { VIM_SCROLL_LINES } from './scroll-step'
 import { vimPreviewTarget } from './vim-preview'
@@ -32,9 +33,15 @@ export function pressIntoArea(key: VimMotionKey): boolean {
   const area = activeArea()
   if (!area) return false
   const preview = vimPreviewTarget()
-  if (preview && area.region.getAttribute('data-focus-region') === 'dock' && (key === 'ArrowDown' || key === 'ArrowUp')) {
-    preview.scrollByLines((key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
-    return true
+  if (preview && area.target instanceof HTMLIFrameElement) {
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      preview.scrollByLines((key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
+      return true
+    }
+    if (key === 'Home' || key === 'End') {
+      preview.scrollToEdge(key === 'Home' ? 'top' : 'bottom')
+      return true
+    }
   }
   area.target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   return true

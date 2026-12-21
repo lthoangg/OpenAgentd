@@ -121,7 +121,9 @@ async function renderView(
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} />
+        <div data-focus-region="dock">
+          <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} />
+        </div>
       </QueryClientProvider>,
     )
   })
@@ -409,6 +411,32 @@ describe('PreviewTabView', () => {
     await waitFor(() => expect(latestKeymap().bare).not.toBe(true))
     expect(latestKeymap().vim).not.toBe(true)
     for (const key of ['g', 'h', 'k', 'l', 'w', 'r', 'i', ' ', 'Backspace']) expect([key, latest().some(bare(key))]).toEqual([key, false])
+  })
+
+  it('scrolls the preview page to its top on g g and its bottom on G', async () => {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const dispose = installVimModeBindings()
+    try {
+      const { iframe, frameWindow, commands } = await renderView()
+      fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+      await waitFor(() => expect(commands.some((c) => c.type === 'keymap')).toBe(true))
+      iframe.focus()
+      const forwardKey = (key: string, shiftKey = false) => act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          data: { ns: 'openagentd-keys', v: 1, type: 'key', key, shiftKey },
+          origin: ORIGIN,
+          source: frameWindow,
+        }))
+      })
+      forwardKey('g')
+      forwardKey('g')
+      await waitFor(() => expect(commands).toContainEqual(expect.objectContaining({ type: 'scroll', to: 'top' })))
+      forwardKey('G', true)
+      await waitFor(() => expect(commands).toContainEqual(expect.objectContaining({ type: 'scroll', to: 'bottom' })))
+    } finally {
+      dispose()
+      useDisplayPrefsStore.setState({ vimMode: false })
+    }
   })
 
   it('ends the Vim prefix wait when the page reports a key it did not forward', async () => {

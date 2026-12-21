@@ -8,7 +8,7 @@
 //! never reads saved keys, so no other provider's key is sent on it, and
 //! the token goes only to the endpoint below.
 //!
-//! - Off unless `OPENAGENTD_HOSTED_MODEL=on` ([`enabled`]): off, the id is
+//! - On unless `OPENAGENTD_HOSTED_MODEL=off` ([`enabled`]): off, the id is
 //!   not built, and no plugin may take it.
 //! - The endpoint is pinned in the build ([`PINNED_BASE_URL`]); debug
 //!   builds may point it elsewhere with `OPENAGENTD_HOSTED_MODEL_URL`. It
@@ -48,7 +48,7 @@ use std::sync::{Arc, RwLock};
 
 pub const PROVIDER_ID: &str = "agentd";
 
-/// `on` turns the hosted model on. Off by default.
+/// `off` turns the hosted model off. On by default.
 pub const FLAG_ENV: &str = "OPENAGENTD_HOSTED_MODEL";
 
 /// Points a debug build at another endpoint (a local gate).
@@ -63,9 +63,9 @@ pub const NOTICE_NEEDED: &str =
     "The hosted model runs online and receives your prompts. Read the notice and choose it first, in Settings → Model providers or on the new session screen.";
 pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
 
-/// Whether the hosted model is on (`OPENAGENTD_HOSTED_MODEL=on`).
+/// Whether the hosted model is on (anything but `OPENAGENTD_HOSTED_MODEL=off`).
 pub fn enabled() -> bool {
-    std::env::var(FLAG_ENV).is_ok_and(|v| v.trim().eq_ignore_ascii_case("on"))
+    !std::env::var(FLAG_ENV).is_ok_and(|v| v.trim().eq_ignore_ascii_case("off"))
 }
 
 /// The endpoint's base URL: the pinned one, or in a debug build the

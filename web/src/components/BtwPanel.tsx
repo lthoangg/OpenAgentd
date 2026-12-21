@@ -171,7 +171,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
         <CopyButton label="Copy response" size="toolbar" text={current?.answer ?? ''} disabled={!current?.answer} />
         {isPhone ? (
           // One action needs no ⋯, and the sheet closes by a pull or a tap outside: no ×.
-          <Button size="xs" variant="quiet" className="text-(--color-error)" disabled={count === 0} onClick={() => setConfirmClear(true)}>
+          <Button size="xs" variant="quiet" className="text-(--color-error)!" disabled={count === 0} onClick={() => setConfirmClear(true)}>
             Delete
           </Button>
         ) : (

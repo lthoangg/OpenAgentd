@@ -383,6 +383,27 @@ describe('useMobileViewportGuards', () => {
     expect(root.hasAttribute('data-vp-anim')).toBe(false)
   })
 
+  it('lets a tap that blurs the field land before the keyboard height goes', async () => {
+    const vv = installVisualViewport(800, 0)
+    renderHook(() => useMobileViewportGuards())
+    const root = document.documentElement
+    const field = document.body.appendChild(document.createElement('input'))
+    field.focus()
+    vv.height = 460
+    vv.emit('resize')
+    expect(root.hasAttribute('data-keyboard-open')).toBe(true)
+
+    // A finger's tap on a sheet's button: the blur comes just before its click.
+    document.dispatchEvent(new Event('pointerdown'))
+    document.dispatchEvent(new Event('pointerup'))
+    field.blur()
+    expect(root.style.getPropertyValue('--app-vh')).toBe('460px')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(root.hasAttribute('data-keyboard-open')).toBe(false)
+    expect(root.style.getPropertyValue('--app-vh')).toBe('800px')
+    field.remove()
+  })
+
   it('keeps the landscape height when focus leaves after a sheet closes', () => {
     const vv = installVisualViewport(800, 0)
     renderHook(() => useMobileViewportGuards())

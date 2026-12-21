@@ -265,7 +265,7 @@ export function TaskDetailView({
           {task.updated_at !== task.created_at && <> · edited {formatRelativeDate(task.updated_at)}</>}
         </p>
         {isMobile && (
-          <Button type="button" variant="quiet" onClick={actions.askDelete} className="w-full text-(--color-error)">
+          <Button type="button" variant="quiet" onClick={actions.askDelete} className="w-full text-(--color-error)!">
             Delete automation
           </Button>
         )}

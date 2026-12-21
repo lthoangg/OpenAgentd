@@ -280,10 +280,26 @@ export function useMobileViewportGuards() {
     // The keyboard also leaves when focus does by itself: a tap elsewhere, a
     // swipe that scrolls. Take the same eased path as ``dismissKeyboard``
     // instead of chasing the retract frame by frame.
+    // A tap blurs the field just before its click: collapsing then moves a
+    // sheet riding the keyboard out from under the finger and the click lands
+    // on the page behind it. So a blur from a tap collapses one task later.
+    let pointerDown = false
+    let lastPointerUp = -Infinity
+    const handlePointerDown = () => { pointerDown = true }
+    const handlePointerUp = () => { pointerDown = false; lastPointerUp = performance.now() }
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    document.addEventListener('pointerup', handlePointerUp, true)
+    document.addEventListener('pointercancel', handlePointerUp, true)
     const handleFocusOut = (e: FocusEvent) => {
       if (!root.hasAttribute('data-keyboard-open')) return
       const next = e.relatedTarget
       if (next instanceof HTMLElement && next.matches('input, textarea, [contenteditable="true"]')) return
+      if (pointerDown || performance.now() - lastPointerUp < 300) window.setTimeout(collapse, 0)
+      else collapse()
+    }
+    const collapse = () => {
+      if (!root.hasAttribute('data-keyboard-open')) return
+      if (document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]')) return
       dismissedAt = performance.now()
       root.setAttribute('data-vp-anim', '')
       root.removeAttribute('data-keyboard-open')
@@ -311,6 +327,9 @@ export function useMobileViewportGuards() {
     return () => {
       document.removeEventListener('focusin', handleFocusIn)
       document.removeEventListener('focusout', handleFocusOut)
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      document.removeEventListener('pointerup', handlePointerUp, true)
+      document.removeEventListener('pointercancel', handlePointerUp, true)
       root.removeAttribute('data-mobile-shell')
       root.removeAttribute('data-keyboard-open')
       root.removeAttribute('data-vp-short')

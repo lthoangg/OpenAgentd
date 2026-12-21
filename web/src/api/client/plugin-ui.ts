@@ -108,7 +108,7 @@ export interface ThemeEntry {
   name?: string
   light?: Record<string, string>
   dark?: Record<string, string>
-  wash?: { stops: [number, number, number][]; strength: number }
+  wash?: { stops: [number, number, number][]; strength: number; drift?: boolean }
   warnings?: string[]
   /** Set instead of the rest when the file is not a theme. */
   error?: string

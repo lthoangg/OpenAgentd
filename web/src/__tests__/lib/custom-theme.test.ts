@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
+import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, DRIFT_ANIMATION, alignDrift, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
 import { applyTheme } from '@/lib/theme'
 
 /** The class change reaches the theme through a MutationObserver. */
@@ -68,6 +68,29 @@ describe('custom theme', () => {
     expect(root.style.getPropertyValue('--theme-wash')).toBe('')
   })
 
+  it('drifts the wash only while the set in use says drift: true', async () => {
+    const drifting: CustomThemeChoice = { ...harbor, dark: { ...harbor.dark!, wash: { ...harbor.dark!.wash!, drift: true } } }
+    applyTheme('dark')
+    setCustomTheme(drifting)
+    expect(root.dataset.themeDrift).toBe('')
+
+    // The light set has no wash: nothing to drift.
+    applyTheme('light')
+    await settle()
+    expect(root.dataset.themeDrift).toBeUndefined()
+
+    // A theme without the field stays still.
+    applyTheme('dark')
+    setCustomTheme(harbor)
+    expect(root.dataset.themeWash).toBe('')
+    expect(root.dataset.themeDrift).toBeUndefined()
+
+    // Only true turns it on, even from storage.
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, dark: { ...harbor.dark, wash: { ...harbor.dark!.wash, drift: 'yes' } } }))
+    applyCustomTheme('dark')
+    expect(root.dataset.themeDrift).toBeUndefined()
+  })
+
   it('drops legacy top-level wash flags from stored choices and still applies the theme wash', () => {
     for (const legacyWash of [false, true]) {
       localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, wash: legacyWash }))
@@ -78,6 +101,17 @@ describe('custom theme', () => {
       expect(root.dataset.themeWash).toBe('')
       expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))
     }
+  })
+
+  it('starts every surface drift at one time origin and leaves other animations alone', () => {
+    // A surface that opened later started its copy later; aligned, all share one phase.
+    const late = { animationName: DRIFT_ANIMATION, startTime: 6400 } as unknown as Animation
+    const first = { animationName: DRIFT_ANIMATION, startTime: 0 } as unknown as Animation
+    const shimmer = { animationName: 'oa-shimmer', startTime: 6400 } as unknown as Animation
+    alignDrift([late, first, shimmer])
+    expect(late.startTime).toBe(0)
+    expect(first.startTime).toBe(0)
+    expect(shimmer.startTime).toBe(6400)
   })
 
   it('forgets the choice when both modes go back to Paper', () => {

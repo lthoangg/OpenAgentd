@@ -24,6 +24,8 @@
      * shimmer is slow enough to follow by eye: a fast sweep read as flicker. */
     --motion-loop:    1400ms;
     --motion-shimmer: 3000ms;
+    /* A theme's drifting wash: one slow cycle, so it never draws the eye. */
+    --motion-drift:   20000ms;
 
     /* Easings */
     --ease-out:           cubic-bezier(0.16, 1, 0.3, 1);

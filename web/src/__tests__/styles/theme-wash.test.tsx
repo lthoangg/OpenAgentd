@@ -1,9 +1,10 @@
 /**
- * Static theme gradient wash (`html[data-theme-wash]` in styles/theme-wash.css).
+ * Theme gradient wash (`html[data-theme-wash]` in styles/theme-wash.css).
  *
- * The wash stays static and anchors to the viewport (`background-attachment: fixed`)
+ * The wash anchors to the viewport (`background-attachment: fixed`)
  * so the outer stage, panel gaps, sidebar, chat, docked composer bar, right dock,
  * phone screens, sticky headers, and Settings share one continuous gradient.
+ * A drift theme moves it with one animation on html.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
@@ -29,12 +30,25 @@ function washRule(): { selectors: string[]; body: string } {
 }
 
 describe('theme gradient wash', () => {
-  it('imports styles/theme-wash.css from index.css and anchors the static wash to the viewport', () => {
+  it('imports styles/theme-wash.css from index.css and anchors the wash to the viewport', () => {
     expect(indexCss).toContain('@import "./styles/theme-wash.css"')
     const { body } = washRule()
     expect(body).toMatch(/background-image:\s*var\(--theme-wash\)/)
     expect(body).toMatch(/background-attachment:\s*fixed/)
-    expect(css).not.toContain('@keyframes')
+  })
+
+  it('drifts only for a drift theme, only without reduced motion, on the motion token', () => {
+    // Still unless both variables are set: no animation, auto size.
+    const { body } = washRule()
+    expect(body).toMatch(/animation:\s*var\(--wash-drift, none\)/)
+    expect(body).toMatch(/background-size:\s*var\(--wash-drift-size, auto\)/)
+    const before = css.slice(0, css.indexOf('@media'))
+    expect(before).not.toMatch(/--wash-drift(-size)?:/)
+    const media = css.slice(css.indexOf('@media (prefers-reduced-motion: no-preference)'))
+    expect(media).toContain('html[data-theme-wash][data-theme-drift] {')
+    expect(media).toContain('--wash-drift-size: 200% 200%')
+    expect(media).toMatch(/--wash-drift:\s*oa-wash-drift var\(--motion-drift\) var\(--ease-in-out\) infinite/)
+    expect(css).toMatch(/@keyframes oa-wash-drift\s*\{\s*50%\s*\{\s*background-position:\s*100% 100%;\s*\}\s*\}/)
   })
 
   it('lists every surface the wash covers', () => {

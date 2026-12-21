@@ -60,6 +60,7 @@
             root.style.setProperty('--theme-wash', 'linear-gradient(135deg, ' + parts.join(', ') + ')');
             set_.push('--theme-wash');
             root.dataset.themeWash = '';
+            if (wash.drift === true) root.dataset.themeDrift = '';
           }
         }
         // So the app can take them off again (custom-theme.ts).

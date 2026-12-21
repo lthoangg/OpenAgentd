@@ -1,8 +1,16 @@
-/* A theme's gradient wash (lib/custom-theme.ts): static and anchored to the
- * viewport so the outer stage, panel gaps, sidebar, chat, docked composer bar,
- * right dock, phone views, sticky headers, and Settings share one continuous
- * wash without seams. Only surfaces that paint their own background belong
- * here: a see-through one would lay the wash twice over its parent's. */
+/* A theme's gradient wash (lib/custom-theme.ts), anchored to the viewport so
+ * the outer stage, panel gaps, sidebar, chat, docked composer bar, right dock,
+ * phone views, sticky headers, and Settings share one continuous wash without
+ * seams. Only surfaces that paint their own background belong here: a
+ * see-through one would lay the wash twice over its parent's.
+ *
+ * A theme whose wash says `drift: true` (data-theme-drift) moves it slowly:
+ * each surface runs oa-wash-drift, and lib/custom-theme.ts starts every copy
+ * at the same time origin, so a surface that opens mid-cycle is in step with
+ * the rest. Moving one inherited property from html instead kept them in step
+ * for free, but restyled the whole page on every frame (about 90ms a second
+ * in Chrome). Unset, the variables leave the still wash. Reduced motion keeps
+ * it still. */
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage],
 html[data-theme-wash] [data-stage-panel],
@@ -28,4 +36,17 @@ html[data-theme-wash] [data-memory-editor="phone"],
 html[data-theme-wash] [data-agents-editor="phone"] {
   background-image: var(--theme-wash);
   background-attachment: fixed;
+  background-size: var(--wash-drift-size, auto);
+  animation: var(--wash-drift, none);
+}
+
+@keyframes oa-wash-drift {
+  50% { background-position: 100% 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-wash][data-theme-drift] {
+    --wash-drift-size: 200% 200%;
+    --wash-drift: oa-wash-drift var(--motion-drift) var(--ease-in-out) infinite;
+  }
 }

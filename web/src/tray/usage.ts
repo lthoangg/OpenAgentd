@@ -24,6 +24,7 @@ interface TrayUsageSpend {
 }
 
 export interface TrayUsageLimit {
+  limit_id?: string | null
   limit_name?: string | null
   primary?: TrayUsageWindow | null
   secondary?: TrayUsageWindow | null
@@ -33,6 +34,10 @@ export interface TrayUsageLimit {
   rate_limit_reached_type?: string | null
   period_start_at?: number | null
   period_end_at?: number | null
+  /** A one-time allowance in tokens (the hosted model's). */
+  tokens?: { total: number; used: number; left: number } | null
+  /** The allowance's length in days, for before its period starts. */
+  days?: number | null
 }
 
 interface TrayUsageResponse {

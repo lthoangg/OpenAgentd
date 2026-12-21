@@ -103,6 +103,36 @@ describe('providerView', () => {
     expect(view.rows).toEqual([{ key: 'grok-0-period', kind: 'value', label: 'Period', value: 'Ends in 3d', tone: 'ok' }])
   })
 
+  it('says the tokens left in an allowance and when it ends, or how long it runs before the first request', () => {
+    const month = (over: object) => item({
+      provider: 'agentd',
+      label: 'Hosted model',
+      usage: {
+        provider: 'agentd',
+        limits: [{
+          limit_id: 'beta-2026-12',
+          limit_name: 'Free month',
+          primary: { used_percent: 38, window_minutes: null, resets_at: null },
+          tokens: { total: 100_000_000, used: 38_000_000, left: 62_000_000 },
+          days: 30,
+          period_start_at: NOW - 12 * 86_400,
+          period_end_at: NOW + 18 * 86_400,
+          ...over,
+        }],
+      },
+    })
+
+    const [row] = providerView(month({}), NOW).rows
+    expect(row).toMatchObject({ kind: 'meter', label: 'Free month', percent: 38, detail: '62M of 100M tokens left', reset: 'Ends in 18d', nowLine: 40 })
+    const [unused] = providerView(month({
+      primary: { used_percent: 0, window_minutes: null, resets_at: null },
+      tokens: { total: 100_000_000, used: 0, left: 100_000_000 },
+      period_start_at: null,
+      period_end_at: null,
+    }), NOW).rows
+    expect(unused).toMatchObject({ detail: '100M of 100M tokens left', reset: '30 days from your first request', nowLine: null })
+  })
+
   it('reads a limit the provider reports as reached as reached, whatever its percent', () => {
     const blocked = item({
       provider: 'openai',

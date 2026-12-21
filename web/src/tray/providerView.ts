@@ -20,6 +20,7 @@ import {
   meterTone,
 } from './usage'
 import { formatEndsIn, formatResetIn } from '@/lib/time-left'
+import { allowanceEndText, tokensLeftText } from '@/lib/allowance-text'
 
 export interface MeterRow {
   key: string
@@ -137,14 +138,17 @@ function windowRow(key: string, limit: TrayUsageLimit, window: TrayUsageWindow, 
   // The provider's own word that the account is blocked: it can come
   // before the window says 100%, and stays while the block does.
   const blocked = Boolean(limit.rate_limit_reached_type?.trim())
+  // An allowance says its tokens left, and when it ends in place of a reset.
+  const allowance = limit.tokens ? allowanceEndText(limit.period_end_at, limit.days, now * 1000) : null
   return {
     key,
     kind: 'meter',
     label: joinLabel(own, windowLabel(window.window_minutes)) ?? 'Usage',
     percent,
     tone: meterTone(percent),
-    reset: formatResetIn(window.resets_at, now * 1000),
+    reset: allowance ?? formatResetIn(window.resets_at, now * 1000),
     nowLine: nowLinePosition(window, limit.period_start_at, limit.period_end_at, now),
+    ...(limit.tokens ? { detail: tokensLeftText(limit.tokens) } : {}),
     reached: percent >= 100 || blocked,
   }
 }

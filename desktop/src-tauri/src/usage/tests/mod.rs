@@ -1,5 +1,20 @@
 use super::*;
 
+// The popup says an allowance's tokens left; the summary used to drop them.
+#[test]
+fn an_allowance_reaches_the_popup_with_its_tokens_and_days() {
+    let limit = serde_json::json!({
+        "limit_name": "Free month",
+        "primary": {"used_percent": 38.0, "window_minutes": null, "resets_at": null},
+        "tokens": {"total": 100_000_000, "used": 38_000_000, "left": 62_000_000},
+        "days": 30,
+    });
+    let read: UsageLimit = serde_json::from_value(limit).unwrap();
+    let sent = serde_json::to_value(&read).unwrap();
+    assert_eq!(sent["tokens"]["left"], 62_000_000);
+    assert_eq!(sent["days"], 30);
+}
+
 // The popup used to answer with nothing (and sit on its placeholders)
 // when it asked while the background poll was fetching.
 #[tokio::test]
@@ -149,6 +164,8 @@ fn item_ok(provider: &str, label: &str, used_percent: f64, resets_at: Option<i64
                 rate_limit_reached_type: None,
                 period_start_at: None,
                 period_end_at: None,
+                tokens: None,
+                days: None,
             }],
         }),
     }
@@ -198,6 +215,8 @@ fn format_window_suffix_includes_the_bar_between_percent_and_reset() {
         rate_limit_reached_type: None,
         period_start_at: None,
         period_end_at: None,
+        tokens: None,
+        days: None,
     };
     let (_, suffix) = format_window_suffix(
         limit.primary.as_ref().expect("measurable limit"),
@@ -246,6 +265,8 @@ fn period_only_limits_render_neutral_availability_without_unlimited_usage() {
                 rate_limit_reached_type: None,
                 period_start_at: Some(1_000),
                 period_end_at: Some(1_000 + 6 * 86_400),
+                tokens: None,
+                days: None,
             }],
         }),
     };
@@ -288,6 +309,8 @@ fn unlimited_credits_with_a_balance_show_the_ratio_not_unlimited_copy() {
                 rate_limit_reached_type: None,
                 period_start_at: None,
                 period_end_at: None,
+                tokens: None,
+                days: None,
             }],
         }),
     };
@@ -515,6 +538,8 @@ fn rate_limit_reached_is_surfaced_compactly() {
                 ),
                 period_start_at: None,
                 period_end_at: None,
+                tokens: None,
+                days: None,
             }],
         }),
     };
@@ -554,6 +579,8 @@ fn long_rows_are_truncated_with_an_ellipsis() {
                 rate_limit_reached_type: None,
                 period_start_at: None,
                 period_end_at: None,
+                tokens: None,
+                days: None,
             }],
         }),
     };
@@ -580,6 +607,8 @@ fn extra_limits_beyond_the_cap_collapse_into_a_see_more_row() {
             rate_limit_reached_type: None,
             period_start_at: None,
             period_end_at: None,
+            tokens: None,
+            days: None,
         });
     }
     let item = UsageSummaryItem {
@@ -667,6 +696,8 @@ fn multi_limit_provider_groups_under_a_header_with_worst_glyph() {
         rate_limit_reached_type: None,
         period_start_at: None,
         period_end_at: None,
+        tokens: None,
+        days: None,
     };
     let item = UsageSummaryItem {
         provider: "agy".to_string(),
@@ -757,6 +788,8 @@ fn codex_spend_capped_item() -> UsageSummaryItem {
                 ),
                 period_start_at: None,
                 period_end_at: None,
+                tokens: None,
+                days: None,
             }],
         }),
     }

@@ -1,4 +1,4 @@
-// size-ceiling: 1095 — split the tray menu formatting from the fetch and cache before adding
+// size-ceiling: 1108 — split the tray menu formatting from the fetch and cache before adding
 //! Connected OAuth provider usage — fetch + tray formatting.
 //!
 //! Mirrors ``app/api/schemas/settings.py``'s ``ProviderUsageSummaryBody`` /
@@ -80,6 +80,19 @@ pub struct UsageLimit {
     pub period_start_at: Option<i64>,
     #[serde(default)]
     pub period_end_at: Option<i64>,
+    /// A one-time allowance in tokens (the hosted model's), for the popup.
+    #[serde(default)]
+    pub tokens: Option<UsageTokens>,
+    /// The allowance's length in days, for before its period starts.
+    #[serde(default)]
+    pub days: Option<i64>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct UsageTokens {
+    pub total: i64,
+    pub used: i64,
+    pub left: i64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]

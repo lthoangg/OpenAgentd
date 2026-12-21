@@ -15,8 +15,9 @@
  *
  * On every OS, Ctrl+Tab and Ctrl+Shift+Tab step through the dock tabs, as
  * in editors: a shell has no use for them. So does Control+Alt with an
- * arrow, which sends the tab to a side. Control with the backquote key
- * stays with the shell: the app has no terminal key.
+ * arrow, which sends the tab to a side, and F6 / Shift+F6, which move focus
+ * between the window's areas. Control with the backquote key stays with the
+ * shell: the app has no terminal key.
  *
  * The terminal also owns a few chords of its own (``terminalShortcut``): find
  * (⌘F, or Ctrl+Shift+F elsewhere, so plain Ctrl+F still reaches the shell),
@@ -74,6 +75,7 @@ export function routeTerminalKey(event: KeyboardEvent, os: OS, hasSelection = fa
   if (event.type !== 'keydown') return true
   if (terminalShortcut(event, os, hasSelection)) return false
   if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) return false
+  if (event.key === 'F6' && !event.ctrlKey && !event.metaKey && !event.altKey) return false
   if (ARROWS.has(event.key) && event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey) return false
   if (isPrimaryModifierOS(os)) return true
   if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return true

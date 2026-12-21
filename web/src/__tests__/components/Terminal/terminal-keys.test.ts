@@ -132,5 +132,16 @@ describe('routeTerminalKey — layout keys on every OS', () => {
       expect(routeTerminalKey(keydown('ArrowLeft', { altKey: true }), os)).toBe(true)
       expect(routeTerminalKey(keydown('ArrowLeft', { ctrlKey: true }), os)).toBe(true)
     })
+
+    it(`gives F6 and Shift+F6 to the app so focus can leave the terminal on ${os}`, () => {
+      for (const event of [keydown('F6'), keydown('F6', { shiftKey: true })]) {
+        expect(routeTerminalKey(event, os)).toBe(false)
+        // Left unclaimed for the window's F6 shortcut.
+        expect(event.defaultPrevented).toBe(false)
+      }
+      // Modified F6 is not the area key and stays with the shell.
+      expect(routeTerminalKey(keydown('F6', { ctrlKey: true }), os)).toBe(true)
+      expect(routeTerminalKey(keydown('F6', { altKey: true }), os)).toBe(true)
+    })
   }
 })

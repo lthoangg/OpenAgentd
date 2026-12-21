@@ -280,6 +280,16 @@ export function WorkspacePanel({
     onCloseDock: onRequestClose,
   })
   const tabButtonRefs = useRef(new Map<string, HTMLButtonElement>())
+  // The terminal tab a strip arrow (or Vim h/l) just stepped onto: its view
+  // keeps focus in the strip instead of taking it into the shell.
+  const [stripKeyTabId, setStripKeyTabId] = useState<string | null>(null)
+  const activateFromStrip = useCallback((id: string, options?: { fromStripKey?: boolean }) => {
+    setStripKeyTabId(options?.fromStripKey ? id : null)
+    activate(id)
+  }, [activate])
+  useEffect(() => {
+    if (stripKeyTabId !== null && activeTabId !== stripKeyTabId) setStripKeyTabId(null)
+  }, [activeTabId, stripKeyTabId])
   const handledFileOpenKeyRef = useRef(-1)
   // How the dock opens, closes, parks, sizes and slides (useDockFrame.ts).
   const {
@@ -488,7 +498,7 @@ export function WorkspacePanel({
         // Mounted only while on show in an open dock: the session lives in
         // the terminal store, and a detached terminal can be closed by the
         // idle reaper.
-        return open ? <TerminalSubPanel key={tab.termId} termId={tab.termId} /> : null
+        return open ? <TerminalSubPanel key={tab.termId} termId={tab.termId} autoFocus={stripKeyTabId !== tab.id} /> : null
       case 'plan':
         return (
           <PlanTabView
@@ -619,7 +629,7 @@ export function WorkspacePanel({
                 if (node) tabButtonRefs.current.set(id, node)
                 else tabButtonRefs.current.delete(id)
               }}
-              onActivate={activate}
+              onActivate={activateFromStrip}
               onClose={closeTab}
               onCloseOthers={closeOtherTabs}
               onCloseToRight={closeTabsToRight}

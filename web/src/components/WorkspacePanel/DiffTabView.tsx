@@ -23,6 +23,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { DiffPreview } from '../viewers/DiffPreview'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 import { WORKSPACE_DIFF_STALE_MS, workspaceChangesQueryOptions, workspaceFileDiffQueryOptions } from '@/queries/workspace-git'
 import { changedFilesFromResponse, fileDiffBody } from './diff-helpers'
 import { ChangeCounts } from './ChangeCounts'
@@ -108,7 +109,7 @@ export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
         }
       />
       {/* Focusable, so ⌘F reaches the diff's Find bar after a click in it. */}
-      <div ref={scrollRef} tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y outline-none">
+      <div ref={scrollRef} tabIndex={-1} data-scroll-view="" onKeyDown={handleViewerScrollKey} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y outline-none">
         {diff.isLoading ? (
           <DiffSkeleton />
         ) : diff.isError ? (

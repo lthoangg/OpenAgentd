@@ -3,16 +3,19 @@
 // i strip, i putting focus in the composer, j/k/gg/G reading the transcript,
 // the next-keys strip opening on a prefix (leader, g, w), opening a group
 // key's level, Backspace going up and Esc ending it, Space leading off
-// controls while a focused button keeps Space, and the sheet's Vim mode group
-// built from the one key table. A phone never shows the switch.
+// controls while a focused button keeps Space, the sheet's Vim mode group
+// built from the one key table, and the same table in the sidebar, file and
+// diff viewers, canvas tab strip, preview page and terminal. A phone never
+// shows the switch.
 // Feature notes: ../../features/vim-mode.md
-import { mkdirSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, writeFileSync } from "node:fs"
 
 import { seedChat } from "../seed-chat.mjs"
 
 const SHOTS = process.env.STAGE_SHOTS
 
-export default async function vimMode({ page, expect, step, open, phone, sandbox, run }) {
+export default async function vimMode({ page, expect, step, open, phone, sandbox, run, demo, seedSession, send, openInReviewPanel, sessionId, newSessionInDemo }) {
   const settings = page.getByRole("dialog", { name: "Settings" })
   const vimSwitch = page.getByRole("switch", { name: "Vim keybindings" })
   const transcript = page.getByLabel("Transcript", { exact: true })
@@ -237,5 +240,193 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await page.keyboard.press("Escape")
     await expect(nextKeys).toHaveCount(0)
     await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  // Reach the other areas with the same table. These run only on a desktop:
+  // a phone has no Vim mode switch and returns above.
+  const sidebarOne = `Sidebar one ${run}`
+  const sidebarTwo = `Sidebar two ${run}`
+  const sidebarOneId = await seedSession(sidebarOne)
+  const sidebarTwoId = await seedSession(sidebarTwo)
+  const longFile = `vim-long-${run}.ts`
+  const diffFile = `vim-diff-${run}.ts`
+  const previewFile = `vim-preview-${run}.html`
+  const git = (...args) => execFileSync("git", ["-C", demo, ...args]).toString()
+  writeFileSync(`${demo}/${longFile}`, Array.from({ length: 500 }, (_, i) => `export const vimLong${i} = ${i} // ${run}`).join("\n") + "\n")
+  writeFileSync(`${demo}/${diffFile}`, Array.from({ length: 20 }, (_, i) => `export const vimDiff${i} = ${i} // ${run}`).join("\n") + "\n")
+  git("add", longFile, diffFile)
+  git("-c", "user.name=drive", "-c", "user.email=drive@example.test", "commit", "-qm", `add vim reach files ${run}`)
+  writeFileSync(`${demo}/${diffFile}`, Array.from({ length: 300 }, (_, i) => `export const vimDiff${i} = ${i * 2} // ${run}`).join("\n") + "\n")
+  writeFileSync(`${demo}/${previewFile}`, `<!doctype html><html><head><meta charset="utf-8"><title>Vim preview ${run}</title><style>html,body{margin:0}body{font:16px/24px sans-serif}#tall{height:4000px;padding:16px}#field{display:block;margin:16px;width:240px}#claimed{display:inline-block;margin:16px;padding:4px 8px}</style></head><body><h1>Preview ${run}</h1><div id="tall">A tall page for Vim scrolling ${run}.</div><input id="field" aria-label="Preview field"><div id="claimed" tabindex="0" role="button">Claimed</div><script>document.getElementById("claimed").addEventListener("keydown", function (event) { if (event.key === "j") { event.preventDefault(); this.textContent = "Claimed j ${run}"; } });</script></body></html>\n`)
+
+  await step("the sidebar walks rows with j and k, climbs and folds with h, enters with l, and Enter opens the row", async () => {
+    await open(`/${id}`)
+    const list = page.getByRole("complementary").first()
+    const header = list.getByRole("button", { name: "Open workspace demo", exact: true })
+    const collapse = list.getByRole("button", { name: "Collapse workspace demo", exact: true })
+    const expand = list.getByRole("button", { name: "Expand workspace demo", exact: true })
+    await expect(header).toBeVisible()
+    if (await expand.isVisible()) await expand.click()
+    await expect(collapse).toBeVisible()
+    await header.focus()
+    await expect(header).toBeFocused()
+    // h folds an open workspace and l opens it again, like Left and Right.
+    await page.keyboard.press("h")
+    await expect(header).toHaveAttribute("aria-description", "Collapsed")
+    await page.keyboard.press("l")
+    await expect(header).toHaveAttribute("aria-description", "Expanded")
+    // l on the open workspace steps into its first session row.
+    await page.keyboard.press("l")
+    await expect.poll(() => page.evaluate(() => document.activeElement?.hasAttribute("data-sidebar-session") ?? false)).toBe(true)
+    const firstText = await page.evaluate(() => document.activeElement?.textContent ?? "")
+    await page.keyboard.press("j")
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).not.toBe(firstText)
+    await page.keyboard.press("k")
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toBe(firstText)
+    // h climbs from a session row to its workspace heading.
+    await page.keyboard.press("h")
+    await expect(header).toBeFocused()
+    // Walk to the second seeded row and open it with Enter.
+    await page.keyboard.press("j")
+    await expect.poll(() => page.evaluate(() => document.activeElement?.hasAttribute("data-sidebar-session") ?? false)).toBe(true)
+    for (let i = 0; i < 12; i++) {
+      const text = await page.evaluate(() => document.activeElement?.textContent ?? "")
+      if (text.includes(sidebarTwo)) break
+      await page.keyboard.press("j")
+    }
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toContain(sidebarTwo)
+    await page.keyboard.press("Enter")
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${sidebarTwo}`)).toBeVisible()
+    expect(sessionId()).toBe(sidebarTwoId)
+    // The sibling seeded row is also a session; keep its id checked so both seeds prove their turn.
+    expect(sidebarOneId).not.toBe(sidebarTwoId)
+  })
+
+  let viewerId = ""
+  await step("file and diff viewers scroll on j and k, and g g and G reach their ends", async () => {
+    // A fresh chat keeps the citation reply on the first screen, as viewers.mjs does.
+    await newSessionInDemo()
+    viewerId = sessionId() ?? ""
+    await send(`Look at \`${longFile}:1\``)
+    await page.getByRole("button", { name: `${longFile}:1`, exact: true }).click()
+    const canvas = page.getByRole("complementary", { name: "Canvas" })
+    await expect(canvas.getByRole("button", { name: "Add comment for line 1" })).toBeVisible()
+    const fileScroller = canvas.locator('[data-scroll-capture="true"]').first()
+    await fileScroller.focus()
+    await expect(fileScroller).toBeFocused()
+    const fileTop = () => fileScroller.evaluate((el) => el.scrollTop)
+    const fileBefore = await fileTop()
+    await page.keyboard.press("j")
+    await expect.poll(fileTop).toBeGreaterThan(fileBefore)
+    await page.keyboard.press("k")
+    await expect.poll(fileTop).toBe(fileBefore)
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
+    await expect.poll(fileTop).toBe(0)
+    await page.keyboard.press("Shift+G")
+    await expect.poll(fileTop).toBeGreaterThan(100)
+    await page.keyboard.press("k")
+    await expect.poll(fileTop).toBeLessThan(await fileScroller.evaluate((el) => el.scrollHeight - el.clientHeight))
+
+    const changes = await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
+    await changes.getByRole("button", { name: `More actions for ${diffFile}` }).click()
+    await page.getByRole("menu").getByRole("menuitem", { name: "Open diff in tab" }).click()
+    const tab = page.getByRole("complementary", { name: "Canvas" })
+    await expect(tab.getByRole("button", { name: "Find in diff" })).toBeVisible()
+    const diffScroller = tab.locator('[data-scroll-view]').first()
+    await diffScroller.focus()
+    await expect(diffScroller).toBeFocused()
+    const diffTop = () => diffScroller.evaluate((el) => el.scrollTop)
+    const diffBefore = await diffTop()
+    await page.keyboard.press("j")
+    await expect.poll(diffTop).toBeGreaterThan(diffBefore)
+    await page.keyboard.press("k")
+    await expect.poll(diffTop).toBe(diffBefore)
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
+    await expect.poll(diffTop).toBe(0)
+    await page.keyboard.press("Shift+G")
+    await expect.poll(diffTop).toBeGreaterThan(100)
+  })
+
+  await step("the canvas tab strip takes h and l as previous and next tab, moving focus", async () => {
+    const canvas = page.getByRole("complementary", { name: "Canvas" })
+    const active = canvas.locator('button[aria-current="true"]').first()
+    await expect(active).toBeVisible()
+    const before = (await active.innerText()).trim()
+    await active.focus()
+    await expect(active).toBeFocused()
+    await page.keyboard.press("h")
+    const afterH = (await canvas.locator('button[aria-current="true"]').first().innerText()).trim()
+    expect(afterH).not.toBe(before)
+    await expect(canvas.locator('button[aria-current="true"]').first()).toBeFocused()
+    await page.keyboard.press("l")
+    await expect.poll(async () => (await canvas.locator('button[aria-current="true"]').first().innerText()).trim()).toBe(before)
+    await expect(canvas.locator('button[aria-current="true"]').first()).toBeFocused()
+  })
+
+  await step("the preview page forwards unhandled bare keys, keeps keys in a field and keeps its own j handler", async () => {
+    await open(`/${viewerId}`)
+    await send(`drive:preview {"action": "open", "path": "${previewFile}"}`)
+    await expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toBeVisible()
+    const frame = page.frameLocator(`iframe[title="Preview page of ${previewFile}"]`)
+    const previewHeading = frame.getByRole("heading", { name: `Preview ${run}` })
+    await expect(previewHeading).toBeVisible()
+    const frameBody = frame.locator("body")
+    const frameScroll = () => frameBody.evaluate(() => window.scrollY)
+    // Focus the page by its heading (clicking body would target its middle).
+    await previewHeading.click()
+    const start = await frameScroll()
+    await page.keyboard.press("j")
+    await expect.poll(frameScroll).toBeGreaterThan(start)
+    await page.keyboard.press("k")
+    await expect.poll(frameScroll).toBe(start)
+    // x has no table entry: it is swallowed and offers i, never typing.
+    await page.keyboard.press("x")
+    await expect(hint).toBeVisible()
+    await expect(input).toHaveValue("")
+    await page.keyboard.press("i")
+    await expect(input).toBeFocused()
+    await expect(hint).toHaveCount(0)
+    // A field in the page keeps every key, and the composer stays empty.
+    const field = frame.getByRole("textbox", { name: "Preview field" })
+    await field.click()
+    await page.keyboard.type("jhx")
+    await expect(field).toHaveValue("jhx")
+    await expect(input).toHaveValue("")
+    await expect(hint).toHaveCount(0)
+    // A page that handles j itself keeps it: no host scroll and no strip.
+    const claimed = frame.getByText("Claimed", { exact: true })
+    await claimed.click()
+    const beforeClaim = await frameScroll()
+    await page.keyboard.press("j")
+    await expect(frame.getByText(`Claimed j ${run}`, { exact: true })).toBeVisible()
+    expect(await frameScroll()).toBe(beforeClaim)
+  })
+
+  await step("the terminal keeps every key for its shell and F6 still leaves it", async () => {
+    await open(`/${viewerId}`)
+    await expect(input).toBeVisible()
+    await input.click()
+    await page.keyboard.press("ControlOrMeta+k")
+    const palette = page.getByRole("dialog", { name: "Command palette" })
+    await expect(palette.getByRole("textbox")).toBeFocused()
+    await page.keyboard.type("Open Terminal")
+    await palette.getByRole("button", { name: /^Open Terminal/ }).click()
+    await expect(palette).toHaveCount(0)
+    const panel = page.getByRole("complementary", { name: "Canvas" })
+    const terminalInput = panel.getByRole("textbox", { name: "Terminal input" })
+    await expect(terminalInput).toBeVisible()
+    await terminalInput.focus()
+    await expect(terminalInput).toBeFocused()
+    await page.keyboard.press("Control+u")
+    await page.keyboard.type(`echo jkh-${run}`)
+    await page.keyboard.press("Enter")
+    await expect(panel.locator(".xterm-rows")).toContainText(`jkh-${run}`)
+    await expect(input).toHaveValue("")
+    await page.keyboard.press("F6")
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-focus-region]")?.getAttribute("data-focus-region") ?? "")).toBe("sidebar")
+    await page.keyboard.press("Shift+F6")
+    await expect(terminalInput).toBeFocused()
   })
 }

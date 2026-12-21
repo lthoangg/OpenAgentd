@@ -16,17 +16,25 @@
  *   the composer by itself.
  * - A later terminal in the same mount (a reconnect swapped in a new one)
  *   takes focus only if nothing else holds it, never from a text field.
+ * - A strip key that opened the tab (Left/Right, or Vim h/l) skips the focus
+ *   for the whole mount, so the strip keeps focus and the next key keeps
+ *   stepping instead of typing into the shell.
  */
 import { useEffect, useRef, type RefObject } from 'react'
 
 import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 
-export function useTerminalAutoFocus(term: { focus: () => void } | null | undefined, rootRef: RefObject<HTMLElement | null>): void {
+export function useTerminalAutoFocus(
+  term: { focus: () => void } | null | undefined,
+  rootRef: RefObject<HTMLElement | null>,
+  autoFocus = true,
+): void {
+  const skippedRef = useRef(!autoFocus)
   const owedRef = useRef(true)
 
   // While focus is owed, a click outside the terminal means the user moved on.
   useEffect(() => {
-    if (!owedRef.current) return
+    if (skippedRef.current || !owedRef.current) return
     const onPointerDown = (event: Event) => {
       if (event.target instanceof Node && rootRef.current?.contains(event.target)) return
       owedRef.current = false
@@ -37,7 +45,7 @@ export function useTerminalAutoFocus(term: { focus: () => void } | null | undefi
   }, [rootRef])
 
   useEffect(() => {
-    if (!term) return
+    if (!term || skippedRef.current) return
     const owed = owedRef.current
     owedRef.current = false
     const active = document.activeElement

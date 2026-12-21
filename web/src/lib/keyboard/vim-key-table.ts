@@ -180,26 +180,12 @@ export function entriesExtending(prefix: readonly string[], event: KeyboardEvent
 }
 
 /**
- * The keys a preview page forwards to the app while the mode is on: every
- * character that starts a table entry and Backspace (to go up a prefix
- * level), so a page that uses a key itself still keeps it (the inspector
- * runs its handler first).
+ * Keys a preview page forwards besides its bare printable keys while the mode
+ * is on: Backspace, so a pending prefix can go up a level. The page's own
+ * handler runs first, so a page that uses Backspace itself still keeps it.
  */
 export function vimForwardedChords(): KeyChord[] {
-  const seen = new Set<string>()
-  const chords: KeyChord[] = []
-  for (const entry of VIM_KEY_TABLE) {
-    for (const key of entry.keys) {
-      if (key.length !== 1) continue
-      const chord: KeyChord = /^[A-Z]$/.test(key) ? { key: key.toLowerCase(), shift: true } : { key }
-      const id = `${chord.key}:${chord.shift === true ? 'shift' : ''}`
-      if (seen.has(id)) continue
-      seen.add(id)
-      chords.push(chord)
-    }
-  }
-  chords.push({ key: 'Backspace' })
-  return chords
+  return [{ key: 'Backspace' }]
 }
 
 /** How a table key is drawn in the shortcuts sheet and the strip: Space by name, the rest as typed. */

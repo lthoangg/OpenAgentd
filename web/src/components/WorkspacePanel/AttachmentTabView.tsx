@@ -15,6 +15,7 @@ import { PdfDocumentViewer } from '../PdfDocumentViewer'
 import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 import { useFileText } from '../viewers/useFileText'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 
 function ImageView({ item }: { item: FileLightboxItem }) {
   const [error, setError] = useState(false)
@@ -28,7 +29,12 @@ function ImageView({ item }: { item: FileLightboxItem }) {
     )
   }
   return (
-    <div className="flex h-full items-center justify-center overflow-auto p-4">
+    <div
+      className="flex h-full items-center justify-center overflow-auto p-4"
+      tabIndex={-1}
+      data-scroll-view=""
+      onKeyDown={handleViewerScrollKey}
+    >
       <img key={attempt} src={item.src} alt={item.name} decoding="async" onError={() => setError(true)} className="max-h-full max-w-full rounded-control object-contain" />
     </div>
   )
@@ -46,7 +52,13 @@ function TextView({ item }: { item: FileLightboxItem }) {
   // Until the file arrives: lines where its text will be.
   if (fileContents.kind === 'loading') return <DockLinesSkeleton label="Loading attachment" lines={6} className="p-4" />
   return (
-    <pre ref={scrollRef} className="selectable-text h-full overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-(--color-text) [overflow-wrap:anywhere]">
+    <pre
+      ref={scrollRef}
+      className="selectable-text h-full overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
+      tabIndex={-1}
+      data-scroll-view=""
+      onKeyDown={handleViewerScrollKey}
+    >
       {fileContents.text}
     </pre>
   )

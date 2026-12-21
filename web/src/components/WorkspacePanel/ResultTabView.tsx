@@ -18,6 +18,7 @@ import { failureToast } from '@/lib/failure-toast'
 import { Target } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 import type { SessionGoal, SessionPlan } from '@/api/types'
 import { InlineCodeText } from '@/components/InlineCodeText'
 import { Button } from '@/components/ui/button'
@@ -323,7 +324,14 @@ export function ResultTabView({ sessionId, plan = null, onOpenPlan, changedFiles
         <DockLinesSkeleton label="Loading the goal" className="px-4 py-4" />
       ) : (
         // The body replaces the loading lines in place: a crossfade at `fast` (DESIGN.md → Motion).
-        <div ref={scrollRef} data-result-body="" className={cn(fadeIn && 'oa-stage-fade', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y')}>
+        <div
+          ref={scrollRef}
+          data-result-body=""
+          className={cn(fadeIn && 'oa-stage-fade', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y')}
+          tabIndex={-1}
+          data-scroll-view=""
+          onKeyDown={handleViewerScrollKey}
+        >
           <div className="mx-auto max-w-xl px-4 py-4 pb-safe">
             <GoalStatusPanel
               goal={goal}

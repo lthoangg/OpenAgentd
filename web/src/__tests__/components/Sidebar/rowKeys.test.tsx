@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import {
   cleanupSidebarHarness,
   deleteSessionMutate,
   fx,
+  navigate,
   renderSidebarForSessions,
   resetSidebarHarness,
 } from './harness'
@@ -106,6 +109,50 @@ describe('Sidebar row keys', () => {
       await user.keyboard('{Home}')
       const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-session], [data-sidebar-workspace]'))
       expect(document.activeElement).toBe(rows[0])
+    })
+
+    it('enters an expanded workspace with Right, like a tree', async () => {
+      const user = userEvent.setup()
+      twoSessions()
+      await renderSidebarForSessions('session-1')
+      const header = screen.getByLabelText('Open workspace project')
+      header.focus()
+      await user.keyboard('{ArrowRight}')
+      expect(document.activeElement).toBe(row('First'))
+    })
+
+    it('moves, climbs, opens and enters with j k h l and Enter while Vim mode is on', async () => {
+      const user = userEvent.setup()
+      twoSessions()
+      useDisplayPrefsStore.setState({ vimMode: true })
+      const dispose = installVimModeBindings()
+      try {
+        await renderSidebarForSessions('session-1')
+        const header = screen.getByLabelText('Open workspace project')
+        header.focus()
+        await user.keyboard('j')
+        expect(document.activeElement).toBe(row('First'))
+        await user.keyboard('j')
+        expect(document.activeElement).toBe(row('Second'))
+        await user.keyboard('k')
+        expect(document.activeElement).toBe(row('First'))
+        await user.keyboard('h')
+        expect(document.activeElement).toBe(header)
+        // h on an open group folds it; l opens it again, and l again enters it.
+        await user.keyboard('h')
+        expect(header.getAttribute('aria-description')).toBe('Collapsed')
+        await user.keyboard('l')
+        expect(header.getAttribute('aria-description')).toBe('Expanded')
+        await user.keyboard('l')
+        expect(document.activeElement).toBe(row('First'))
+        // Enter opens the focused row.
+        await user.keyboard('j')
+        await user.keyboard('{Enter}')
+        expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-2' } })
+      } finally {
+        dispose()
+        useDisplayPrefsStore.setState({ vimMode: false })
+      }
     })
 
     it('skips the rows of a folded workspace', async () => {

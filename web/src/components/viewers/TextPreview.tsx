@@ -25,6 +25,7 @@ import type { MarkdownView } from './file-kind'
 import { LineWindow } from './LineWindow'
 import type { LineWindowHandle } from './LineWindow'
 import { findShortcut, ViewerFind } from './ViewerFind'
+import { handleViewerScrollKey } from './viewerScrollKeys'
 import { shownText } from './file-text-state'
 import { useFileText } from './useFileText'
 import type { WorkspaceFileInfo } from '@/api/types'
@@ -350,6 +351,7 @@ export function TextPreview({
         className="h-full min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-3"
         data-scroll-capture="true"
         tabIndex={-1}
+        onKeyDown={handleViewerScrollKey}
       >
         {/* `oa-reading` (index.css): the Plan tab's column, max-w-3xl and an
             88ch measure in a maximized dock, so prose never spans the dock. */}
@@ -424,6 +426,7 @@ export function TextPreview({
         data-scroll-capture="true"
         data-select-container
         tabIndex={-1}
+        onKeyDown={handleViewerScrollKey}
         onMouseDown={handleMouseDown}
         onMouseOver={handleMouseOver}
       >

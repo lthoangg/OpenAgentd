@@ -15,7 +15,7 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   screen shows no switch, so a phone keeps typing behavior.
 - **The key table and the gate:** one table of keys (`id, label, group, keys,
   handler`) is the only list of the mode's keys; the keyboard dispatcher, the
-  shortcuts sheet and the preview page's forwarded chords all read it. A bare
+  shortcuts sheet and the preview page's forwarded keys all read it. A bare
   printable key outside a text field runs its entry, or is swallowed with the
   quiet “Press i to write” strip. Modifier chords (⌘, Ctrl, Alt) are never
   touched, keys during IME composition are left alone, and a focused widget's
@@ -24,14 +24,24 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 - **Writing with i:** i moves focus into the composer and dismisses the strip;
   a real field then types as usual.
 - **Moving with j k h l gg G:** each motion key presses the matching arrow,
-  Home or End key into the focused `data-focus-region` (else the transcript),
-  so the sidebar walks its rows, tabs move between triggers and the transcript
-  scrolls three text lines per step, clamped at either end. Scrolling up stops
+  Home or End key into the focused `data-focus-region` (else the transcript).
+  In the sidebar j and k walk visible rows, h climbs from a session to its
+  workspace (and folds an open group) and l opens a folded group or enters its
+  first session, like Left and Right; Enter opens the focused row. On the
+  canvas tab strip h and l are previous and next tab, wrapping and moving
+  focus; stepping onto a terminal tab with a strip key keeps focus in the
+  strip instead of letting the terminal's autofocus take it into the shell.
+  File previews (source and rendered markdown), diff tabs and the dock's other
+  scrolling views (Plan, Result, Changes, Commit, Command, Attachment,
+  History) scroll three computed text lines per step, clamped at either end.
+  The transcript scrolls the same three text lines and scrolling up stops
   following and shows Jump to latest. G is Shift+g; g g goes to the top.
 - **Reloading with r:** r reloads the preview page of the canvas tab in front
-  through the preview's own reload command; the page forwards the mode's bare
-  keys while the mode is on, under the same editable guard, so a field in the
-  page keeps its keys.
+  through the preview's own reload command; the page forwards bare keys it
+  left unhandled while the mode is on, and the host replays them on the frame
+  through the key gate, so j and k scroll the page and a page that handles its
+  own key keeps it. Fields in the page keep their keys, and a focused control
+  keeps Space.
 - **Prefixes without a timeout:** g, w and the leader open a pending
   wait held by a state machine. No timer ends it: Esc ends it, a matching
   second key runs its entry, and any other key ends it and acts as itself.
@@ -57,8 +67,10 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   the page's recorder. Keys the mode already uses are refused, Escape cancels,
   and the recorded key is stored on this device and used by the key table, the
   strip and the shortcut sheet.
-- **File and diff viewers:** scroll-capture viewers stop counting as typing in
-  the mode, so the gate and motions handle keys there.
+- **Dock viewers:** scroll-capture viewers stop counting as typing in the
+  mode, so the gate and motions handle keys there; the file preview, diff tab
+  and the dock's other scrolling views answer j, k, g g and G on their scroll
+  container.
 - **The shortcuts sheet:** while the mode is on, ⌘/ (Ctrl+/) lists a Vim
   keybindings group with every entry of the key table, spelled as typed and
   Space by name.
@@ -86,6 +98,18 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   `section` with the heading "Vim keybindings".
 - The transcript is `getByLabel("Transcript")`; read its `scrollTop` to see
   j/k/gg/G.
+- Sidebar: workspace header buttons are `Open workspace demo` (its
+  `aria-description` is `Expanded` or `Collapsed`), `Collapse workspace demo` /
+  `Expand workspace demo`; focused session rows carry `data-sidebar-session`.
+- Viewers and the dock's scrolling views: the file preview scroll container
+  carries `data-scroll-capture="true"`; the diff tab, the dock's other
+  scrolling views and the PDF page list carry `data-scroll-view=""`; read
+  the scroller's `scrollTop`.
+- Canvas tab strip: the active tab is the canvas's `button[aria-current="true"]`.
+- Preview page: `iframe[title="Preview page of <file>"]`; focus the body for
+  j/k, a page field for keeping keys, a page element with its own key handler
+  for keeping the page's key.
+- Terminal: the textbox "Terminal input"; F6 leaves the dock area for the next area (the sidebar) and Shift+F6 returns to the terminal.
 - The swallowed-key strip is the text “Press i to write”.
 - The composer is the textbox "Message input".
 
@@ -97,7 +121,17 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   keys.
 - A press in a field, the terminal or an input inside a dialog keeps typing behavior; other keys while a dialog is open do not move the app behind it.
 - The preview page's own handler on a key runs first; the mode only forwards
-  keys the page left alone, and never from a field in the page.
+  keys the page left alone, and never from a field in the page (shadow DOM
+  fields included).
+- Plain Left and Right step the canvas tab strip, and Right on an open
+  sidebar workspace enters its first session, with Vim mode off too. A field
+  inside a tab, such as the terminal's rename box, keeps its arrow keys.
+- After a strip key opens a terminal tab, focus stays in the strip; click in
+  the terminal, or switch to another tab and back, to focus the shell as
+  before.
+- The terminal keeps every key for its shell; F6 moves focus out of the
+  terminal's dock area and Shift+F6 returns to it. (xterm gives F6 and
+  Shift+F6 back to the window's area shortcut; a shell has no F6.)
 - On a long windowed transcript the first g g draws the earlier turns as Home
   does, and a second g g reaches the very first turn.
 - g, w and the leader wait with no timeout; Esc ends the wait, Backspace goes

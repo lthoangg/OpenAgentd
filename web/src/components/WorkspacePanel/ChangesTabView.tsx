@@ -14,6 +14,7 @@ import type { CodingWorkspaceFilesResponse, WorkspaceChangesResponse } from '@/a
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useGitPanelStore, type WorkspaceGitState } from '@/stores/useGitPanelStore'
 import type { ChangedFileInfo } from './diff-helpers'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 import { GitReviewSubPanel, type GitReviewSubPanelProps } from './GitReviewSubPanel'
 import { ChangesToolbar } from './GitViewToolbar'
 
@@ -85,6 +86,9 @@ export function ChangesTabView({
         // Vertical only: ``overflow: auto`` lets one over-wide row pan the
         // whole list sideways.
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y"
+        tabIndex={-1}
+        data-scroll-view=""
+        onKeyDown={handleViewerScrollKey}
       >
         <GitReviewSubPanel
           workspace={workspace}

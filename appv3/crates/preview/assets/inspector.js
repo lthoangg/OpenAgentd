@@ -699,15 +699,24 @@
     return !!el && el.nodeType === 1 && typeof el.closest === 'function' && !!el.closest(SPACE_ACTIVATED);
   }
 
+  // The real key target: the window listener sees an element inside a shadow
+  // root retargeted to its host, so read the event's composed path instead.
+  function keyTarget(event) {
+    var path = typeof event.composedPath === 'function' ? event.composedPath() : null;
+    return path && path.length ? path[0] : event.target;
+  }
+
   var isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
   // Key presses in the page never reach the dock. Once the dock sends its
   // keymap (the app's shortcuts), chords the page left alone are forwarded
   // after the page's own handlers, plus unhandled Escape; the dock replays
-  // them as if pressed in the app. A keymap marked `vim` also reports `end`
-  // when a key was not forwarded, so the dock ends its pending prefix wait.
-  // Before that (an older dock), only the fixed Cmd/Ctrl+W and Alt+C below
-  // are forwarded.
+  // them as if pressed in the app. While Vim mode is on, the keymap's `bare`
+  // flag also forwards any bare printable key the page left unhandled, never
+  // from a field or a control that Space activates, and a keymap marked `vim`
+  // reports `end` when a key was not forwarded, so the dock ends its pending
+  // prefix wait. Before a keymap arrives (an older dock), only the fixed
+  // Cmd/Ctrl+W and Alt+C below are forwarded.
   var KEYS_NS = 'openagentd-keys';
   var keymap = null;
 
@@ -721,6 +730,7 @@
       mac: value.mac === true,
       escape: value.escape === true,
       vim: value.vim === true,
+      bare: value.bare === true,
       chords: value.chords.filter(function (c) { return c && typeof c.key === 'string'; }).slice(0, 64),
     };
   }
@@ -729,6 +739,7 @@
     var primary = keymap.mac ? event.metaKey : event.ctrlKey;
     var other = keymap.mac ? event.ctrlKey : event.metaKey;
     var key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    var origin = keyTarget(event);
     for (var i = 0; i < keymap.chords.length; i++) {
       var c = keymap.chords[i];
       // A `ctrl` chord is the Control key on every OS (⌃`, ⌃⌥←), with Cmd up.
@@ -739,19 +750,34 @@
       // Like the dock: chords without Cmd/Ctrl are typing inside a field,
       // and bare Space on a focused control belongs to that control.
       if (!c.mod && !c.ctrl) {
-        if (isEditable(event.target)) continue;
-        if (!c.alt && !c.shift && key === ' ' && spaceActivates(event.target)) continue;
+        if (isEditable(origin)) continue;
+        if (!c.alt && !c.shift && key === ' ' && spaceActivates(origin)) continue;
       }
       if (c.code ? event.code === c.code : key === c.key) return true;
     }
     return false;
   }
 
+  // A bare printable key the Vim key gate owns: one character, or a glyph
+  // that is not an ASCII key name (Enter, ArrowDown, F5, Dead). Fields and
+  // controls that Space activates keep their keys.
+  function bareKeyHit(event) {
+    if (!keymap.bare) return false;
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    var key = event.key;
+    if (!key) return false;
+    if (key.length > 1 && /^[A-Za-z][A-Za-z0-9_]*$/.test(key)) return false;
+    var origin = keyTarget(event);
+    if (isEditable(origin)) return false;
+    if (key === ' ' && spaceActivates(origin)) return false;
+    return true;
+  }
+
   function onKeyForward(event) {
     if (!keymap || event.isComposing) return;
     if (!event.defaultPrevented) {
       var escape = keymap.escape && event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-      if (escape || keymapHit(event)) {
+      if (escape || keymapHit(event) || bareKeyHit(event)) {
         event.preventDefault();
         try {
           w.parent.postMessage({ ns: KEYS_NS, v: 1, type: 'key', key: event.key, code: event.code, metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey }, '*');
@@ -786,7 +812,7 @@
       return;
     }
     // Alt+C (⌥C) toggles Design picking in the dock, even while focus is in the page.
-    if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyC' && !isEditable(event.target)) {
+    if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyC' && !isEditable(keyTarget(event))) {
       event.preventDefault();
       event.stopPropagation();
       post({ type: 'shortcut', name: 'toggle-design' });

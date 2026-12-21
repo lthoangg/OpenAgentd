@@ -208,9 +208,16 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // eagerGzipBytes rose by that much.
 // Vim mode's leader key setting keeps one printable character and its check
 // in the startup display prefs store; on the Vim slice it measures 2,018,553
-// bytes raw, 682,698 gzip and a 1,015,589 largest chunk on Bun 1.4.5, so the
-// limits rose to the values below.
-export const LIMITS = { eagerBytes: 2_018_700, eagerGzipBytes: 682_800, largestChunkBytes: 1_015_700 }
+// bytes raw, 682,698 gzip and a 1,015,589 largest chunk on Bun 1.4.5.
+// Vim mode's reach-areas (sidebar's Right into a group, viewers' three-line
+// j/k step and the preview page's bare-key flag) keep the table, handlers,
+// write hint, prefix machine and preview forwarding in lazy chunks; startup
+// keeps the dispatcher's gate hook, the editable guard's viewer switch, the
+// type-to-focus skip, the transcript step, the sidebar's tree step and the
+// terminal's F6 passthrough. With the leader key setting on the Vim slice it
+// measures 2,018,845 bytes raw, 682,725 gzip and a 1,015,879 largest chunk on
+// Bun 1.4.5, so the limits rose to the values below.
+export const LIMITS = { eagerBytes: 2_018_950, eagerGzipBytes: 682_800, largestChunkBytes: 1_016_000 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

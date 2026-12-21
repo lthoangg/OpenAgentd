@@ -91,6 +91,15 @@ describe('tab strip actions', () => {
     expect(onToggleMaximized).toHaveBeenCalledTimes(1)
   })
 
+  it('marks a tab step by Left or Right as a strip key, while a click is not', () => {
+    const onActivate = mock(() => {})
+    renderStrip({ onActivate })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'a' }), { key: 'ArrowRight' })
+    expect(onActivate.mock.calls).toEqual([['b', { fromStripKey: true }]])
+    fireEvent.click(screen.getByRole('button', { name: 'b' }))
+    expect(onActivate.mock.calls).toEqual([['b', { fromStripKey: true }], ['b']])
+  })
+
   it('puts a Restore label on Maximize once maximized, its key named for assistive tech', () => {
     renderStrip({ maximized: true })
     const restore = screen.getByRole('button', { name: 'Restore canvas' })

@@ -41,7 +41,6 @@ function previewTarget() {
   const scrolls: number[] = []
   let reloaded = 0
   const target: VimPreviewTarget = {
-    frame: () => null,
     scrollByLines: (lines) => scrolls.push(lines),
     reload: () => { reloaded += 1 },
   }

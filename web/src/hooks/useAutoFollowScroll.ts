@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DURATIONS_S, prefersReducedMotion } from '@/lib/motion'
+import { scrollByLines, VIM_SCROLL_LINES } from '@/lib/keyboard/scroll-step'
 import { FOLLOWING, followMachine, followsEnd, type FollowEvent, type FollowMode } from './follow-state'
 
 const SCROLL_THRESHOLD = 40
@@ -26,16 +27,6 @@ const SCROLL_UP_KEYS = new Set(['PageUp', 'Home', 'ArrowUp'])
 /** Keys that scroll down; Space is left out, since it also presses a focused fold header. */
 const SCROLL_DOWN_KEYS = new Set(['PageDown', 'End', 'ArrowDown'])
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
-/** Text lines one Vim motion step scrolls; kept local so no new module joins startup. */
-const VIM_SCROLL_LINES = 3
-function scrollTranscriptLines(el: HTMLElement, lines: number): void {
-  const style = getComputedStyle(el)
-  const line = Number.parseFloat(style.lineHeight)
-  const size = Number.parseFloat(style.fontSize)
-  const px = Number.isFinite(line) && line > 0 ? line : Number.isFinite(size) && size > 0 ? size * 1.5 : 16
-  const max = Math.max(0, el.scrollHeight - el.clientHeight)
-  el.scrollTop = Math.max(0, Math.min(el.scrollTop + px * lines, max))
-}
 /** How long a return to a session waits for its anchor block to render. */
 const RESTORE_WAIT_MS = 3000
 /** A fold closing in place moves for ``base`` (``Collapsible``); following resumes once it has landed. */
@@ -480,7 +471,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const vimPress = !e.isTrusted && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
       if (vimPress) {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-          scrollTranscriptLines(el, (e.key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
+          scrollByLines(el, (e.key === 'ArrowDown' ? 1 : -1) * VIM_SCROLL_LINES)
           e.preventDefault()
         } else if (e.key === 'Home') {
           el.scrollTop = 0

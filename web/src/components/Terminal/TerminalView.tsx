@@ -62,9 +62,11 @@ const TerminalFindBar = lazySurface(() => import('./TerminalFindBar'), 'Terminal
 interface TerminalViewProps {
   /** Store session id — obtained from `useTerminalStore.getState().open(...)`. */
   sessionId: string
+  /** False when a strip key opened the tab: the tab strip keeps focus. */
+  autoFocus?: boolean
 }
 
-export function TerminalView({ sessionId }: TerminalViewProps) {
+export function TerminalView({ sessionId, autoFocus = true }: TerminalViewProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const meta = useTerminalStore((s) => s.sessions[sessionId])
@@ -194,7 +196,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
 
   // Focus follows the user opening the terminal, not its status flipping
   // (busy, connected, reconnecting) while they type in the composer.
-  useTerminalAutoFocus(handle?.term, containerRef)
+  useTerminalAutoFocus(handle?.term, containerRef, autoFocus)
 
   const openFind = useCallback(() => {
     const term = getTerminalRuntime(sessionId)?.handle?.term

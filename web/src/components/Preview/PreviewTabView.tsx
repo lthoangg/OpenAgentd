@@ -140,9 +140,9 @@ const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 /** Chords the page forwards besides the app's own: Comment and ⌃Tab between tabs. */
 const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD]
 
-/** The page's forwarder list: the app's chords, plus Vim mode's while it is on. */
+/** The page's forwarder list: the app's chords, plus Backspace and unhandled bare keys while Vim mode is on. */
 function pageKeymap(os: Parameters<typeof frameKeymap>[0], vimMode: boolean) {
-  return { ...frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS), ...(vimMode ? { vim: true } : {}) }
+  return { ...frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS), ...(vimMode ? { vim: true } : {}), bare: vimMode }
 }
 
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
@@ -528,7 +528,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   // Vim mode's j/k/r reach the page under the same editable guard.
   useVimPreviewTarget({
     active: active && available,
-    frame: frameRef,
     scrollByLines: (lines) => { if (pageAnswers(framePage.current)) post({ type: 'scroll', lines }) },
     reload: () => { if (pageAnswers(framePage.current)) post({ type: 'reload' }); else void reloadRef.current() },
   })

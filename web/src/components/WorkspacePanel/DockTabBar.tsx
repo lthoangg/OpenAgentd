@@ -41,6 +41,7 @@ import { DOCK_TAB_SHORTCUTS, type AppShortcutName } from '@/lib/app-shortcuts'
 import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { matchChord } from '@/lib/keyboard/chord'
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
 import { cn } from '@/lib/utils'
 import { absoluteWorkspacePath } from '@/utils/workspace'
@@ -119,7 +120,7 @@ export interface DockTabBarProps {
   mobile: boolean
   os: OS
   registerTabRef: (id: string, node: HTMLButtonElement | null) => void
-  onActivate: (id: string) => void
+  onActivate: (id: string, options?: { fromStripKey?: boolean }) => void
   onClose: (id: string) => void
   /** Tab menu: close every other tab / the tabs after this one / every tab. */
   onCloseOthers?: (id: string) => void
@@ -352,13 +353,28 @@ export function DockTabBar({
   }, [tabs.length, activeTabId])
   const overflowing = view.clipped !== 'none'
   const viewCount = tabs.filter(isViewTab).length
-  // ⌥⇧←/→ moves the focused tab one place; focus stays on it.
+  // ←/→ on a focused tab steps to the previous/next tab and takes focus with
+  // it (wrap-around, like ⌃Tab); Vim mode's h/l are those arrows. ⌥⇧←/→ moves
+  // the focused tab one place; focus stays on it.
   const handleStripKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // A field inside a tab (the terminal's rename field) keeps its own keys.
+    if (isEditableTarget(event.target)) return
+    const target = event.target as Element
+    const id = target.closest(`[${DOCK_TAB_ATTR}]`)?.getAttribute(DOCK_TAB_ATTR)
+    const index = id ? tabs.findIndex((tab) => tab.id === id) : -1
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      if (index < 0 || tabs.length < 2) return
+      event.preventDefault()
+      const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
+      if (!next) return
+      onActivate(next.id, { fromStripKey: true })
+      focusTabButton(stripRef.current, next.id)
+      return
+    }
     if (!moveAndFocus) return
     const direction = matchChord(event.nativeEvent, MOVE_TAB_LEFT_CHORD, os) ? -1 : matchChord(event.nativeEvent, MOVE_TAB_RIGHT_CHORD, os) ? 1 : 0
     if (direction === 0) return
-    const id = (event.target as Element).closest(`[${DOCK_TAB_ATTR}]`)?.getAttribute(DOCK_TAB_ATTR)
-    const index = id ? tabs.findIndex((tab) => tab.id === id) : -1
     if (!id || index < 0) return
     event.preventDefault()
     const to = index + direction

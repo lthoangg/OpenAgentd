@@ -12,12 +12,10 @@
  * reach its document. When that page is the dock's content, j and k ask
  * its registered target to scroll three lines instead.
  */
+import { VIM_SCROLL_LINES } from './scroll-step'
 import { vimPreviewTarget } from './vim-preview'
 
 export type VimMotionKey = 'ArrowDown' | 'ArrowUp' | 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End'
-
-/** Text lines a motion step scrolls in the preview page (the page owns its line height). */
-const VIM_SCROLL_LINES = 3
 
 /** The focused area and the element a key pressed there would target. */
 export function activeArea(): { region: HTMLElement; target: Element } | null {

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 mock.module('lucide-react', () => ({
   File: () => null,
@@ -122,5 +124,31 @@ describe('PdfDocumentViewer', () => {
     await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2))
     unmount()
     expect(destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('scrolls the page list on j and k while Vim mode is on', async () => {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const dispose = installVimModeBindings()
+    try {
+      const { PdfDocumentViewer } = await import('@/components/PdfDocumentViewer')
+      const { getByRole } = render(<div data-focus-region="dock"><PdfDocumentViewer src="large.pdf" /></div>)
+      const list = await waitFor(() => {
+        const el = getByRole('list') as HTMLElement
+        expect(el.querySelectorAll('[data-pdf-page]').length).toBeGreaterThan(0)
+        return el
+      })
+      list.style.lineHeight = '20px'
+      Object.defineProperty(list, 'scrollHeight', { value: 1000, configurable: true })
+      Object.defineProperty(list, 'clientHeight', { value: 200, configurable: true })
+      list.scrollTop = 100
+      list.focus()
+      await act(async () => { list.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })) })
+      expect(list.scrollTop).toBe(160)
+      await act(async () => { list.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true })) })
+      expect(list.scrollTop).toBe(100)
+    } finally {
+      dispose()
+      useDisplayPrefsStore.setState({ vimMode: false })
+    }
   })
 })

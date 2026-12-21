@@ -304,6 +304,80 @@ describe('preview inspector', () => {
       expect(received.some((m) => m.type === 'end')).toBe(false)
     })
 
+    it('forwards any unhandled bare printable key while Vim mode is on, never from a field or a page handler', async () => {
+      keys = []
+      sendFromParent({ type: 'keymap', keymap: { mac: false, escape: false, bare: true, chords: [] } })
+      frame.document.body.insertAdjacentHTML('beforeend', [
+        '<input id="field">',
+        '<textarea id="writer"></textarea>',
+        '<select id="picker"><option>a</option></select>',
+        '<div id="editor" contenteditable="true">x</div>',
+        '<button id="button">Go</button>',
+      ].join(''))
+      const target = (id: string) => frame.document.getElementById(id) as HTMLElement
+      // Every field keeps its keys, shifted or not, and so does Space on a control.
+      for (const id of ['field', 'writer', 'picker', 'editor']) {
+        expect(press(target(id), { key: 'x' }).defaultPrevented).toBe(false)
+        expect(press(target(id), { key: 'j' }).defaultPrevented).toBe(false)
+      }
+      expect(press(target('button'), { key: ' ' }).defaultPrevented).toBe(false)
+      // Unbound printable keys and Space off controls go to the dock.
+      expect(press(frame.document.body, { key: 'x' }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: '?' }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: ' ' }).defaultPrevented).toBe(true)
+      // Named, non-printable keys stay with the page.
+      expect(press(frame.document.body, { key: 'Enter' }).defaultPrevented).toBe(false)
+      expect(press(frame.document.body, { key: 'ArrowDown' }).defaultPrevented).toBe(false)
+      // The page handles its own key first, and IME composition stays with the page.
+      frame.document.body.addEventListener('keydown', (event) => { if ((event as KeyboardEvent).key === 'j') event.preventDefault() }, { once: true })
+      expect(press(frame.document.body, { key: 'j' }).defaultPrevented).toBe(true)
+      expect(press(frame.document.body, { key: 'k', isComposing: true }).defaultPrevented).toBe(false)
+      await settle()
+      expect(keys.map((m) => m.key)).toEqual(['x', '?', ' '])
+
+      // With Vim mode off the dock sends no bare flag (or adds bare chords), so a bare key stays with the page.
+      sendFromParent({ type: 'keymap', keymap: { mac: false, escape: false, chords: [] } })
+      expect(press(frame.document.body, { key: 'z' }).defaultPrevented).toBe(false)
+      await settle()
+      expect(keys.map((m) => m.key)).toEqual(['x', '?', ' '])
+    })
+
+    it('keeps keys from fields and controls inside a shadow root while Vim mode is on', async () => {
+      keys = []
+      sendFromParent({ type: 'keymap', keymap: { mac: false, escape: false, bare: true, chords: [{ key: 'j' }] } })
+      const host = frame.document.createElement('div')
+      frame.document.body.appendChild(host)
+      const shadow = host.attachShadow({ mode: 'open' })
+      shadow.innerHTML = '<input id="shadow-field"><textarea id="shadow-writer"></textarea><div id="shadow-editor" contenteditable="true">x</div><button id="shadow-button"><span id="shadow-button-child">Go</span></button>'
+      const target = (id: string) => shadow.getElementById(id) as HTMLElement
+      // In a browser the window listener sees target = the shadow host and
+      // composedPath()[0] = the inner element; Happy DOM does not retarget, so
+      // shape the event the browser delivers.
+      const pressInShadow = (inner: HTMLElement, key: string) => {
+        const event = new frame.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true })
+        const path: EventTarget[] = []
+        let node: Node | null = inner
+        while (node) {
+          path.push(node)
+          node = node.parentNode ?? (node as ShadowRoot).host ?? null
+        }
+        path.push(frame)
+        Object.defineProperty(event, 'composedPath', { value: () => path })
+        host.dispatchEvent(event)
+        return event
+      }
+      for (const id of ['shadow-field', 'shadow-writer', 'shadow-editor']) {
+        expect(pressInShadow(target(id), 'j').defaultPrevented).toBe(false)
+        expect(pressInShadow(target(id), 'x').defaultPrevented).toBe(false)
+      }
+      expect(pressInShadow(target('shadow-button'), ' ').defaultPrevented).toBe(false)
+      expect(pressInShadow(target('shadow-button-child'), ' ').defaultPrevented).toBe(false)
+      // The shadow host itself is not a field: a bare key there still goes to the dock.
+      expect(pressInShadow(host, 'j').defaultPrevented).toBe(true)
+      await settle()
+      expect(keys.map((m) => m.key)).toEqual(['j'])
+    })
+
     it('forwards unhandled Escape, but Escape leaves inspect mode first', async () => {
       press(frame.document.body, { key: 'Escape' })
       sendFromParent({ type: 'set-mode', mode: 'inspect' })

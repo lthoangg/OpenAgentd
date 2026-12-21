@@ -41,6 +41,12 @@ export interface FrameKeymap {
   escape: boolean
   /** Vim mode is on: post ``end`` when a key was not forwarded, ending a pending prefix. */
   vim?: boolean
+  /**
+   * Also forward any bare printable key the page left alone (Vim mode's
+   * preview pages); the host's key gate decides what it does. The MCP app
+   * forwarder leaves this off.
+   */
+  bare?: boolean
 }
 
 function forwardedChord(chord: KeyChord): ForwardedChord {

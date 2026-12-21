@@ -96,4 +96,20 @@ describe('useTerminalAutoFocus', () => {
     rerender({ t: term })
     expect(term.focused).toBe(1)
   })
+
+  it('does not take focus when a strip key opened the tab, even over the composer or a late terminal', () => {
+    composer()
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const first = fakeTerm()
+    const second = fakeTerm()
+    const { rerender } = renderHook(({ t }) => useTerminalAutoFocus(t, { current: root }, false), { initialProps: { t: null as ReturnType<typeof fakeTerm> | null } })
+    rerender({ t: first })
+    expect(first.focused).toBe(0)
+    // A reconnect in the same mount keeps the strip's focus too.
+    rerender({ t: second })
+    expect(first.focused).toBe(0)
+    expect(second.focused).toBe(0)
+    expect(document.activeElement).toBeInstanceOf(HTMLTextAreaElement)
+  })
 })

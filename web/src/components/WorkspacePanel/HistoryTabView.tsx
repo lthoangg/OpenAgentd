@@ -16,6 +16,7 @@ import { COMMIT_DIFF_STALE_MS, commitDiffQueryOptions } from '@/queries/workspac
 import { DEFAULT_WORKSPACE_STATE, useGitPanelStore, type WorkspaceGitState } from '@/stores/useGitPanelStore'
 import { CommitHistorySubPanel, type CommitHistorySubPanelProps } from './CommitHistorySubPanel'
 import { type DiffFileSection, collectChangedFiles, collectDiffSections } from './diff-helpers'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 import { HistoryToolbar } from './GitViewToolbar'
 
 export function HistoryTabView({
@@ -110,6 +111,9 @@ export function HistoryTabView({
         // Vertical only: ``overflow: auto`` lets one over-wide row pan the
         // whole list sideways.
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y"
+        tabIndex={-1}
+        data-scroll-view=""
+        onKeyDown={handleViewerScrollKey}
       >
         <CommitHistorySubPanel
           workspace={workspace}

@@ -300,6 +300,18 @@ describe('phone: key bar and command field', () => {
   })
 })
 
+describe('focus on open', () => {
+  it('does not take focus when autoFocus is false (a strip key opened the tab)', async () => {
+    device('desktop')
+    term.focus.mockClear()
+    const id = useTerminalStore.getState().open({ workspace: '/repo' }, '/repo')
+    render(<TerminalView sessionId={id} autoFocus={false} />)
+    await waitFor(() => expect(useTerminalStore.getState().sessions[id]?.shellState.kind).toBe('connected'))
+    await act(async () => { await Promise.resolve() })
+    expect(term.focus).not.toHaveBeenCalled()
+  })
+})
+
 describe('phone: the keyboard coming up', () => {
   it('scrolls the terminal to its prompt, even when the output was scrolled back', async () => {
     device('phone')

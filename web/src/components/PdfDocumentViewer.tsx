@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { File } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { handleViewerScrollKey } from '@/components/viewers/viewerScrollKeys'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { loadPdfjs } from '@/lib/pdfjs-loader'
 
@@ -139,7 +140,16 @@ export function PdfDocumentViewer({ src, className }: PdfDocumentViewerProps) {
 
   return (
     <div className={`relative ${className ?? ''}`} onClick={(e) => e.stopPropagation()}>
-      <div ref={scrollRef} role="list" aria-label="PDF pages" className="flex h-full w-full flex-col items-center gap-3 overflow-x-hidden overflow-y-auto overscroll-contain p-3" style={{ touchAction: 'pan-y' }}>
+      <div
+        ref={scrollRef}
+        role="list"
+        aria-label="PDF pages"
+        className="flex h-full w-full flex-col items-center gap-3 overflow-x-hidden overflow-y-auto overscroll-contain p-3"
+        style={{ touchAction: 'pan-y' }}
+        tabIndex={-1}
+        data-scroll-view=""
+        onKeyDown={handleViewerScrollKey}
+      >
         {Array.from({ length: pageCount }, (_, index) => {
           const pageNumber = index + 1
           return (

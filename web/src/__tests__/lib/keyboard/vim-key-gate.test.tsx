@@ -7,6 +7,7 @@
 import '@testing-library/jest-dom'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, render, screen } from '@testing-library/react'
+import type { RefObject } from 'react'
 
 import { getPlatform } from '@/hooks/use-platform'
 import { useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
@@ -20,7 +21,6 @@ import {
   isModifierKey,
   keyMatches,
   singleKeyEntry,
-  vimForwardedChords,
   vimKeyLabel,
 } from '@/lib/keyboard/vim-key-table'
 import {
@@ -33,6 +33,8 @@ import {
 } from '@/lib/keyboard/vim-prefix'
 import { VIM_PREFIX_IDLE, vimPrefixMachine } from '@/lib/keyboard/vim-prefix-state'
 import { setVimPreviewTarget } from '@/lib/keyboard/vim-preview'
+import { FRAME_KEYS_NS, useFrameKeys } from '@/lib/keyboard/frames'
+import { useFocusRegions } from '@/hooks/use-focus-regions'
 import { walkSidebarRows } from '@/components/Sidebar/rowKeys'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { IllegalTransition } from '@/utils/machine'
@@ -235,15 +237,9 @@ describe('Vim mode — the one key table', () => {
     expect(isModifierKey('j')).toBe(false)
   })
 
-  it('lists the sheet labels and forwarded preview chords from the table', () => {
+  it('labels the sheet\u2019s keys from the table', () => {
     expect(vimKeyLabel(' ')).toBe('Space')
     expect(vimKeyLabel('g')).toBe('g')
-    const chords = vimForwardedChords()
-    expect(chords).toContainEqual({ key: 'j' })
-    expect(chords).toContainEqual({ key: 'g' })
-    expect(chords).toContainEqual({ key: 'g', shift: true })
-    expect(chords).toContainEqual({ key: ' ' })
-    expect(new Set(chords.map((chord) => `${chord.key}:${chord.shift === true}`)).size).toBe(chords.length)
   })
 })
 
@@ -657,6 +653,74 @@ describe('Vim mode — file and diff viewers stop counting as typing', () => {
     const event = press(viewer, 'h')
     expect(event.defaultPrevented).toBe(false)
     expect(vimWriteHintElement()).toBeNull()
+  })
+})
+
+describe('Vim mode — preview frames and the terminal', () => {
+  function PreviewFrameHost({ frameRef }: { frameRef: RefObject<HTMLIFrameElement | null> }) {
+    useFrameKeys(frameRef)
+    return <iframe ref={frameRef} title="Preview page" />
+  }
+
+  function TerminalRegionHarness() {
+    useFocusRegions(true)
+    return (
+      <>
+        <div data-focus-region="sidebar"><button id="side-row" type="button">Row</button></div>
+        <div data-focus-region="transcript" data-region-self="" tabIndex={-1} />
+        <div data-focus-region="composer"><textarea id="composer-input" aria-label="Composer" /></div>
+        <div data-focus-region="dock"><textarea id="xterm-input" aria-label="Terminal input" /></div>
+      </>
+    )
+  }
+
+  it('replays a bare key forwarded from a focused preview frame and runs its table entry', async () => {
+    const scrolls: number[] = []
+    const frameRef = { current: null as HTMLIFrameElement | null }
+    setVimPreviewTarget({ scrollByLines: (lines) => scrolls.push(lines), reload: () => {} })
+    render(<div data-focus-region="dock"><PreviewFrameHost frameRef={frameRef} /></div>)
+    const frame = frameRef.current!
+    renderMode()
+    frame.focus()
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { ns: FRAME_KEYS_NS, v: 1, type: 'key', key: 'j' },
+        source: frame.contentWindow,
+      }))
+    })
+    expect(scrolls).toEqual([3])
+  })
+
+  it('keeps every key for the terminal and F6 still leaves it', async () => {
+    render(<TerminalRegionHarness />)
+    const input = document.getElementById('xterm-input') as HTMLTextAreaElement
+    const seen: string[] = []
+    input.addEventListener('keydown', (event) => seen.push((event as KeyboardEvent).key))
+    let composerRequests = 0
+    const onComposer = () => { composerRequests += 1 }
+    window.addEventListener('focus-chat-input', onComposer)
+    try {
+      renderMode()
+      input.focus()
+      for (const key of ['j', 'k', 'h', 'l', 'g', 'G', 'i', 'Enter', ' ']) {
+        const init = key === 'G' ? { shiftKey: true } : {}
+        const event = await actPress(input, key, init)
+        expect([key, event.defaultPrevented]).toEqual([key, false])
+      }
+      expect(seen).toEqual(['j', 'k', 'h', 'l', 'g', 'G', 'i', 'Enter', ' '])
+      expect(document.activeElement).toBe(input)
+      expect(composerRequests).toBe(0)
+      expect(vimWriteHintElement()).toBeNull()
+
+      // F6 leaves the dock for the next area in the real order (sidebar, wrapping past status).
+      await actPress(input, 'F6')
+      expect(document.activeElement?.id).toBe('side-row')
+      // Shift+F6 returns to the terminal surface.
+      await actPress(document.getElementById('side-row')!, 'F6', { shiftKey: true })
+      expect(document.activeElement).toBe(input)
+    } finally {
+      window.removeEventListener('focus-chat-input', onComposer)
+    }
   })
 })
 

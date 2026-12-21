@@ -12,6 +12,7 @@ import { ChevronRight } from 'lucide-react'
 import { CopyButton } from '@/components/ui/copy-button'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { DiffPreview } from '../viewers/DiffPreview'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 import { FileTypeIcon } from '../FileTypeIcon'
 import { cn } from '@/lib/utils'
 import { COMMIT_DIFF_STALE_MS, commitDiffQueryOptions } from '@/queries/workspace-git'
@@ -84,7 +85,13 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
   const refs = commit.refs?.split(',').map((ref) => ref.trim()).filter(Boolean) ?? []
 
   return (
-    <div ref={scrollRef} className="h-full min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y">
+    <div
+      ref={scrollRef}
+      className="h-full min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y"
+      tabIndex={-1}
+      data-scroll-view=""
+      onKeyDown={handleViewerScrollKey}
+    >
       <header className="border-b border-(--color-border-subtle) bg-(--bg-page) px-3 py-2.5">
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1 text-xs break-words text-(--color-text)">{subject}</p>

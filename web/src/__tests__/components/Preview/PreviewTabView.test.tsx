@@ -385,7 +385,7 @@ describe('PreviewTabView', () => {
     expect(design.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('adds Vim mode’s bare keys to the page keymap only while the mode is on', async () => {
+  it('sets the page keymap’s bare-key flag only while Vim mode is on', async () => {
     useDisplayPrefsStore.setState({ vimMode: true })
     const { frameWindow, commands } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
@@ -395,16 +395,18 @@ describe('PreviewTabView', () => {
       const keymaps = commands.filter((c) => c.type === 'keymap')
       const last = keymaps[keymaps.length - 1]
       if (!last) throw new Error('no keymap sent yet')
-      return last.keymap as { chords: Forwarded[]; vim?: boolean }
+      return last.keymap as { chords: Forwarded[]; vim?: boolean; bare?: boolean }
     }
     const latest = () => latestKeymap().chords
     const bare = (key: string) => (chord: Forwarded) => chord.key === key && !chord.mod && !chord.ctrl && !chord.shift && !chord.alt
+    expect(latestKeymap().bare).toBe(true)
     expect(latestKeymap().vim).toBe(true)
-    for (const key of ['g', 'h', 'j', 'k', 'l', 'w', 'r', 'i', ' ', 'Backspace']) expect([key, latest().some(bare(key))]).toEqual([key, true])
-    expect(latest().some((chord) => chord.key === 'g' && chord.shift === true && !chord.mod && !chord.ctrl && !chord.alt)).toBe(true)
-    // Turning the mode off sends the page a keymap without them (⌘J keeps mod).
+    // The page forwards unhandled bare keys itself; only special keys are listed as chords.
+    for (const key of ['g', 'h', 'j', 'k', 'l', 'w', 'r', 'i', ' ']) expect([key, latest().some(bare(key))]).toEqual([key, false])
+    expect([ 'Backspace', latest().some(bare('Backspace'))]).toEqual(['Backspace', true])
+    // Turning the mode off sends the page a keymap without the flag or Backspace (⌘J keeps mod).
     act(() => useDisplayPrefsStore.setState({ vimMode: false }))
-    await waitFor(() => expect(latest().some(bare('j'))).toBe(false))
+    await waitFor(() => expect(latestKeymap().bare).not.toBe(true))
     expect(latestKeymap().vim).not.toBe(true)
     for (const key of ['g', 'h', 'k', 'l', 'w', 'r', 'i', ' ', 'Backspace']) expect([key, latest().some(bare(key))]).toEqual([key, false])
   })
@@ -434,22 +436,20 @@ describe('PreviewTabView', () => {
     const { frameWindow, commands } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     type Forwarded = { key: string; mod?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean }
-    const latest = () => {
+    const latestKeymap = () => {
       const keymaps = commands.filter((c) => c.type === 'keymap')
       const last = keymaps[keymaps.length - 1]
       if (!last) throw new Error('no keymap sent yet')
-      return (last.keymap as { chords: Forwarded[] }).chords
+      return last.keymap as { chords: Forwarded[]; bare?: boolean }
     }
+    const latest = () => latestKeymap().chords
     const bare = (key: string) => (chord: Forwarded) => chord.key === key && !chord.mod && !chord.ctrl && !chord.shift && !chord.alt
-    await waitFor(() => expect(latest().some(bare(' '))).toBe(true))
-    // A leader recorded comma reaches an open preview page: it stops forwarding
-    // Space and forwards the comma instead.
+    await waitFor(() => expect(latestKeymap().bare).toBe(true))
+    const sent = commands.filter((c) => c.type === 'keymap').length
     act(() => useDisplayPrefsStore.setState({ vimLeader: ',' }))
-    await waitFor(() => {
-      const chords = latest()
-      expect(chords.some(bare(','))).toBe(true)
-      expect(chords.some(bare(' '))).toBe(false)
-    })
+    await waitFor(() => expect(commands.filter((c) => c.type === 'keymap').length).toBeGreaterThan(sent))
+    expect(latestKeymap().bare).toBe(true)
+    expect(latest().some(bare(' '))).toBe(false)
   })
 
   it('counts console errors from the page', async () => {

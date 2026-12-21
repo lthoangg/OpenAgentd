@@ -56,6 +56,7 @@ import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { dismissKeyboard } from '@/hooks/use-mobile-viewport'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
+import { handleViewerScrollKey } from '../viewers/viewerScrollKeys'
 import { planStatus, planStatusTone, planSubmitted } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
@@ -557,7 +558,12 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       )}
 
       {diffing && sessionId && plan.revision !== undefined ? (
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+        <div
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y"
+          tabIndex={-1}
+          data-scroll-view=""
+          onKeyDown={handleViewerScrollKey}
+        >
           <PlanRevisionChanges
             sessionId={sessionId}
             plan={{ ...plan, revision: plan.revision }}
@@ -566,7 +572,13 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
           />
         </div>
       ) : (
-        <div ref={rememberScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+        <div
+          ref={rememberScroll}
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y"
+          tabIndex={-1}
+          data-scroll-view=""
+          onKeyDown={handleViewerScrollKey}
+        >
           {/* `oa-reading` (index.css): a maximized dock widens tables, code
               and diagrams while prose keeps its measure. */}
           <div ref={bodyRef} className="oa-reading relative mx-auto max-w-3xl px-4 py-3">

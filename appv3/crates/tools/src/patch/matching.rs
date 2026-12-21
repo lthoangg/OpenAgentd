@@ -1,0 +1,122 @@
+//! Where a hunk's block sits in the file: the exact and
+//! trailing-whitespace search, and the looser fallbacks `apply_chunks`
+//! tries in order when that finds nothing (line numbers copied from a
+//! read, a uniform indentation shift, blank lines added or dropped).
+
+use super::{Chunk, Op};
+use regex::Regex;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+pub(super) fn strip_line_numbers(lines: &[String]) -> Option<Vec<String>> {
+    static RX: OnceLock<Regex> = OnceLock::new();
+    let rx = RX.get_or_init(|| Regex::new(r"^\s*\d+:\s?").unwrap());
+    if lines.is_empty() {
+        return None;
+    }
+    lines.iter().map(|l| rx.find(l).map(|m| l[m.end()..].to_string())).collect()
+}
+
+pub(super) fn find_matches(content: &[String], old: &[String], trimmed: bool) -> Vec<usize> {
+    if old.is_empty() || old.len() > content.len() {
+        return vec![];
+    }
+    let target: Vec<&str> = old.iter().map(|l| if trimmed { l.trim_end() } else { l.as_str() }).collect();
+    (0..=content.len() - old.len()).filter(|&i| content[i..i + old.len()].iter().zip(&target).all(|(c, t)| if trimmed { c.trim_end() == *t } else { c == t })).collect()
+}
+
+fn indent_len(s: &str) -> usize {
+    s.len() - s.trim_start().len()
+}
+
+pub(super) fn find_indent_tolerant(content: &[String], old: &[String]) -> Vec<usize> {
+    if old.is_empty() || old.len() > content.len() {
+        return vec![];
+    }
+    let st: Vec<&str> = old.iter().map(|l| l.trim()).collect();
+    if !st.iter().any(|s| !s.is_empty()) {
+        return vec![];
+    }
+    let mut out = vec![];
+    for i in 0..=content.len() - old.len() {
+        let w = &content[i..i + old.len()];
+        if w.iter().map(|l| l.trim()).collect::<Vec<_>>() != st {
+            continue;
+        }
+        let deltas: std::collections::HashSet<i64> =
+            w.iter().zip(old).filter(|(c, e)| !c.trim().is_empty() && !e.trim().is_empty()).map(|(c, e)| indent_len(c) as i64 - indent_len(e) as i64).collect();
+        if deltas.len() == 1 {
+            out.push(i);
+        }
+    }
+    out
+}
+
+pub(super) fn adjust_indent(window: &[String], old: &[String], new: &[String]) -> Vec<String> {
+    for (c, o) in window.iter().zip(old) {
+        if !c.trim().is_empty() && !o.trim().is_empty() {
+            let delta = indent_len(c) as i64 - indent_len(o) as i64;
+            if delta > 0 {
+                let pad = " ".repeat(delta as usize);
+                return new.iter().map(|l| if l.trim().is_empty() { l.clone() } else { format!("{pad}{l}") }).collect();
+            }
+            if delta < 0 {
+                let trim = " ".repeat((-delta) as usize);
+                return new.iter().map(|l| l.strip_prefix(trim.as_str()).map(String::from).unwrap_or_else(|| l.clone())).collect();
+            }
+            break;
+        }
+    }
+    new.to_vec()
+}
+
+/// The block's non-blank old lines (context and `-`), compared without
+/// trailing whitespace, as consecutive non-blank file lines from `scope`
+/// with only blank lines between them. Returns the window `start..end` and
+/// the text to write in its place, or nothing unless exactly one window
+/// matches. A block with no text, or a blank `-` line (no defined file
+/// line to remove), is not placed.
+pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> Option<(usize, usize, Vec<String>)> {
+    let old_ops: Vec<Op> = c.ops.iter().copied().filter(|op| *op != Op::Add).collect();
+    if old_ops.len() != c.old.len() || c.old.iter().zip(&old_ops).any(|(l, op)| *op == Op::Del && l.trim().is_empty()) {
+        return None;
+    }
+    let want: Vec<usize> = (0..c.old.len()).filter(|&i| !c.old[i].trim().is_empty()).collect();
+    let text: Vec<usize> = (scope..lines.len()).filter(|&i| !lines[i].trim().is_empty()).collect();
+    if want.is_empty() || want.len() > text.len() {
+        return None;
+    }
+    let hits: Vec<usize> = (0..=text.len() - want.len()).filter(|&j| want.iter().enumerate().all(|(n, &oi)| lines[text[j + n]].trim_end() == c.old[oi].trim_end())).collect();
+    let [j] = hits[..] else { return None };
+    let at: HashMap<usize, usize> = want.iter().enumerate().map(|(n, &oi)| (oi, text[j + n])).collect();
+    let (start, end) = (at[&want[0]], at[&want[want.len() - 1]] + 1);
+    // Walk the block: context keeps the file's line, `-` drops it, `+` goes
+    // right after the line above it, ahead of the file's blank lines. The
+    // file's blank lines stay, except between two removed lines.
+    let mut out = vec![];
+    let (mut next_file, mut after_del) = (start, false);
+    let (mut oi, mut ni) = (0, 0);
+    for op in &c.ops {
+        if *op == Op::Add {
+            out.push(c.new[ni].clone());
+            ni += 1;
+            continue;
+        }
+        let this = oi;
+        oi += 1;
+        if *op == Op::Keep {
+            ni += 1;
+        }
+        // A blank context line in the block: the file's layout wins.
+        let Some(&f) = at.get(&this) else { continue };
+        if !(after_del && *op == Op::Del) {
+            out.extend_from_slice(&lines[next_file..f]);
+        }
+        if *op == Op::Keep {
+            out.push(lines[f].clone());
+        }
+        next_file = f + 1;
+        after_del = *op == Op::Del;
+    }
+    Some((start, end, out))
+}

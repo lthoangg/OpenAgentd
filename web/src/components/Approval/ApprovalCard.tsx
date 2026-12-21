@@ -19,6 +19,7 @@ import { answerApproval, type ApprovalDecision } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { NeedFrame } from '@/components/composer/NeedFrame'
+import { HighlightedCode } from '@/components/ToolCall/HighlightedCode'
 import { softHapticFeedback } from '@/lib/haptics'
 import type { ApprovalCard as Card, ApprovalReason } from '@/stores/useApprovalStore'
 import { CHOOSING, answerStep } from './approval-answer-state'
@@ -106,14 +107,19 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
       actions={actions}
     >
       <div className="flex flex-col gap-2 px-1" aria-live="polite">
-        <pre data-approval-subject="" className="max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere] text-(--color-text)">{subject}</pre>
+        {/* A shell command is code, as in the shell row; the other subjects (a server and tool, file operations, a URL) are plain words. */}
+        <pre data-approval-subject="" className="max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere] text-(--color-text)">
+          {card.tool === 'shell' ? <HighlightedCode code={subject} language="shell" /> : subject}
+        </pre>
         {clamped && (
           <Button type="button" size="xs" variant="link" className="self-start" onClick={() => setShowAll(true)}>Show all {lines.length} lines</Button>
         )}
         {showArgs && (
           <details className="text-xs">
             <summary className="cursor-pointer text-(--color-text-2)">Arguments</summary>
-            <pre className="mt-1.5 max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">{JSON.stringify(card.arguments, null, 2)}</pre>
+            <pre className="mt-1.5 max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <HighlightedCode code={JSON.stringify(card.arguments, null, 2)} language="json" />
+            </pre>
           </details>
         )}
         {(card.reasons.length > 0 || (card.alwaysRule && !explaining)) && (

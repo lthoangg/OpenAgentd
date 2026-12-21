@@ -47,7 +47,7 @@ describe('ApprovalCard', () => {
     render(<ApprovalCard card={card({ waiting: 2 })} onReply={() => {}} />)
     expect(screen.getByText('Allow shell command?')).toBeTruthy()
     expect(screen.getByText('Approval needed · 2 more waiting')).toBeTruthy()
-    expect(screen.getByText('git push origin main --tags')).toBeTruthy()
+    expect(document.querySelector('[data-approval-subject]')?.textContent).toBe('git push origin main --tags')
     expect(screen.getByText('Why: your rule shell: git push *: ask')).toBeTruthy()
     expect(screen.getByText('allow shell: git push *')).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Approval needed: shell' })).toBeTruthy()
@@ -125,6 +125,40 @@ describe('ApprovalCard', () => {
     render(<ApprovalCard card={card({ tool: 'patch', subject })} onReply={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show all 10 lines' }))
     expect(document.querySelector('[data-approval-subject]')?.textContent).toBe(subject)
+  })
+
+  it('highlights a shell command as the shell row does, and keeps its text whole', () => {
+    const command = 'export NODE_ENV=production && bun run build'
+    render(<ApprovalCard card={card({ subject: command, arguments: { command } })} onReply={() => {}} />)
+    const subject = document.querySelector('[data-approval-subject]') as HTMLElement
+    expect(subject.querySelector('code .th-keyword')?.textContent).toBe('export')
+    expect(subject.textContent).toBe(command)
+  })
+
+  it('highlights only what it shows of a long command, and all of it after Show all', () => {
+    const command = Array.from({ length: 10 }, (_, i) => `echo ${i}`).join('\n')
+    render(<ApprovalCard card={card({ subject: command, arguments: { command } })} onReply={() => {}} />)
+    const subject = () => document.querySelector('[data-approval-subject]') as HTMLElement
+    expect(subject().textContent).toBe(command.split('\n').slice(0, 6).join('\n'))
+    expect(subject().querySelector('code .th-token')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10 lines' }))
+    expect(subject().textContent).toBe(command)
+  })
+
+  it('leaves the subject of any other call as plain text', () => {
+    render(<ApprovalCard card={card({ tool: 'patch', subject: 'update src/a.rs\nmove to src/b.rs', arguments: null })} onReply={() => {}} />)
+    const subject = document.querySelector('[data-approval-subject]') as HTMLElement
+    expect(subject.querySelector('code')).toBeNull()
+    expect(subject.textContent).toBe('update src/a.rs\nmove to src/b.rs')
+  })
+
+  it('highlights the JSON arguments, whose text stays the JSON', () => {
+    const args = { action: 'call', server: 'gmail', limit: 3 }
+    render(<ApprovalCard card={card({ tool: 'mcp', subject: 'gmail / send_email', arguments: args })} onReply={() => {}} />)
+    const pre = screen.getByText('Arguments').closest('details')!.querySelector('pre') as HTMLElement
+    expect(pre.querySelector('code .th-string')).toBeTruthy()
+    expect(pre.querySelector('code .th-number')?.textContent).toBe('3')
+    expect(pre.textContent).toBe(JSON.stringify(args, null, 2))
   })
 
   it('titles each kind of call', () => {

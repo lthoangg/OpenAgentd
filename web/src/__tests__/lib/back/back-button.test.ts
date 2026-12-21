@@ -20,6 +20,11 @@ mock.module('@tauri-apps/api/core', () => ({
 
 const { handleBackPress, installAndroidBackButton, registerBackHandler, _resetBackHandlersForTests } = await import('@/lib/back/back-button')
 const { pushLayer, removeLayer, _resetLayersForTests } = await import('@/lib/keyboard/layers')
+// Load the modules installAndroidBackButton imports lazily, so its dynamic
+// imports resolve from the cache within one flush even when a parallel run
+// is busy compiling other files.
+await import('@/lib/back/android-back')
+await import('@tauri-apps/api/core')
 
 function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0))

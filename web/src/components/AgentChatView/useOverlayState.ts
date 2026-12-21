@@ -724,8 +724,8 @@ export function useOverlayState({
   const { handlers: edgeSwipeHandlers } = useEdgeSwipe({
     activeDrawer,
     left: phoneStack ? undefined : { id: 'sidebar', open: openLeftDrawer },
-    // A phone's canvas is a page: its button opens it, never this swipe.
-    right: workspacePanelOpenForSwipe && !phoneStack ? { id: 'workspace-panel', open: openRightDrawer } : undefined,
+    // A phone's canvas is a page: this swipe opens it, useCanvasEdgeBack goes back.
+    right: workspacePanelOpenForSwipe && !(phoneStack && workspacePanel !== null) ? { id: 'workspace-panel', open: openRightDrawer } : undefined,
     close: closeAllDrawers,
   })
   // ...and goes back to the chat by the left-edge swipe, as a stacked page.

@@ -194,11 +194,14 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   ring, lint `stray-blue`), needs-you is orange (a question, a plan to
   approve, a sign-in), error is red, done-and-unread is the accent dot,
   idle is hollow. Sessions puts Needs you and Running above the
-  workspaces. The connection dot is never green while the server does not
-  answer.
+  workspaces, and says "Needs you" once: the section names it, its rows
+  sit in a card, and the Dashboard row counts only what is working. The
+  connection dot is never green while the server does not answer.
 - **One thumb.** Rows and controls are 40px (44px in the Android app), and
   bar buttons and Send keep a 44px touch area (Phone scale); the primary
-  action of a screen sits in its lower half; nothing depends on hover.
+  action of a screen sits in its lower half; nothing depends on hover. On
+  an iPhone SE or mini (375pt) only the text gets smaller; rows and
+  controls stay 40px. A segmented control's whole track picks a segment.
 - **Motion.** Screens, sheets and pushes move on `--ease-sheet` or the
   critically damped spring of `lib/drawer-motion.ts`, carrying the finger's
   speed and never crossing their target. The overshooting
@@ -244,8 +247,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   edit or clear there; there is no ✕.
 - **Run control.** Mid-turn, Send is one pill: a tap steers, a long press
   opens an action sheet (Steer now, Send after this turn finishes, Stop and
-  send). Stop gives a medium haptic and a "Stopped" toast whose **Resume**
-  sends "Continue".
+  send). Stop gives a medium haptic, and the stopped turn ends on
+  "Stopped · Resume" in the transcript (Resume only on the last turn,
+  where it sends "Continue").
 - **Settings.** A switch or a short number sits right of its label at every
   width, with the description running the full row under both (iOS footer);
   other controls stack under the label.
@@ -265,21 +269,30 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   wrapped sentence with its code inline.
 - **Lists read like iOS.** The empty canvas page (views: Changes, History,
   Plan…; tools: Terminal, Preview, Find file) and the worktree sheet are
-  grouped 44pt rows with counts; a
+  grouped 44pt rows with counts, in the same order and names in a
+  repository and in a Chat; Automations and Usage close the canvas list in
+  their own "On <computer>" group, since they belong to the computer, not
+  the chat; a
   scheduled task has an on/off switch and its schedule as a sentence;
   filters that pin over a list fit in one line (three segments at most),
   and every Settings list (Models, Agents, Skills, Connectors) pins its filter.
 - **The canvas bar says whose canvas it is.** The bar's subtitle is Canvas
   and, for the plan, its status (Canvas · rev N · Needs you); the tab's own
   actions sit beside "+". The tab strip names the open tab and shows while
-  any tab is open, one or many.
+  any tab is open, one or many; when it scrolls, the active tab and its ✕
+  stay in view.
 - **Thumb reach and full screens.** Jump to latest is a round ↓ at the
   right corner; Preview's address bar sits at the bottom. A memory page
   edits as a page pushed inside Settings with Save in the bar and a
   formatting bar above the keyboard. Side questions, turn details, Usage filters and the + menu's
   Tools open as sheets; the update notice starts as a one-line banner.
 - **Notices.** A banner is one line under the bar with at most one action;
-  details open in a sheet. It never covers the transcript.
+  details open in a sheet. It never covers the transcript. Toasts sit at
+  the bottom, above the composer (Notices in `navigation.md`).
+- **Notifications.** The app asks for permission the first time you send
+  a message, with one line saying why, never when an event arrives. The
+  chat you have open while the app is in front sends no "Done"
+  notification.
 - **Offline is told, not hidden.** Health is checked whatever the network
   state (React Query `networkMode: 'always'`), again on `offline` and on
   return to the foreground, so the dot turns red and the banner reads

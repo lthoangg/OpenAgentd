@@ -30,8 +30,10 @@ const SETTINGS_SECTION_IDS = [
   // The phone's own account, a page under Account devices.
   'account_devices-account',
   'about',
-  // Agent: Model providers, then what the agent uses and remembers.
+  // Agent: Model providers (a phone opens one provider as its own page), then
+  // what the agent uses and remembers.
   'models',
+  'models-edit',
   'agents',
   'tools',
   'web_search',
@@ -79,7 +81,7 @@ export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
  * next to the union it describes, so the store and the section registry share
  * one definition instead of both hardcoding the same prefixes.
  */
-const DRILL_DOWN_FAMILIES = ['skills', 'connectors', 'account_devices'] as const
+const DRILL_DOWN_FAMILIES = ['skills', 'connectors', 'models', 'account_devices'] as const
 
 /**
  * Collapses a drill-down section to the list it belongs to. Used for restoring

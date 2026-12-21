@@ -12,10 +12,11 @@ import { SectionCard } from '@/components/ui/section-card'
 import { DisclosureButton } from '@/components/ui/link-row'
 import { plural } from '@/lib/plural'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
-import { TEXT } from '@/components/settings/tokens'
+import { PINNED_FILTER, TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 
 // ─── Groups and the filter ───────────────────────────────────────────────────
 
@@ -77,7 +78,9 @@ export function ModelsSettingsPage() {
   const more = toAdd.length - shownToAdd.length
   // The only provider on the page opens by itself: there is nothing else to pick.
   const onlyOne = providers.length === 1
-  const isOpen = (id: string) => openRows[id] ?? onlyOne
+  // A phone pushes a provider's own page instead of folding it open here.
+  const isOpen = (id: string) => !isPhone && (openRows[id] ?? onlyOne)
+  const openPage = (id: string) => useSettingsStore.getState().setSection('models-edit', id)
   const rows = (list: ProviderInfo[]) =>
     list.map((provider) => ({
       key: provider.id,
@@ -85,6 +88,7 @@ export function ModelsSettingsPage() {
       node: (
         <ProviderCard
           provider={provider}
+          onOpen={isPhone ? () => openPage(provider.id) : undefined}
           expanded={isOpen(provider.id)}
           onExpandedChange={(open) => setOpenRows((rows) => ({ ...rows, [provider.id]: open }))}
           modelMatches={filtering ? { query: q, count: matchingModelCount(provider, q) } : undefined}
@@ -109,12 +113,15 @@ export function ModelsSettingsPage() {
       ) : (
         <>
           {providers.length > 1 && (
-            <SearchBar
-              placeholder={`Filter ${plural(providers.length, 'provider')}`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              wrapperClassName={isPhone ? 'w-full' : 'w-72'}
-            />
+            // On a phone the filter stays pinned while the list scrolls (design/phone.md).
+            <div data-pinned-filter={isPhone ? '' : undefined} className={cn(isPhone && PINNED_FILTER)}>
+              <SearchBar
+                placeholder={`Filter ${plural(providers.length, 'provider')}`}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                wrapperClassName={isPhone ? 'w-full' : 'w-72'}
+              />
+            </div>
           )}
 
           {filtering && matching.length === 0 && (
@@ -163,6 +170,27 @@ export function ModelsSettingsPage() {
             />
           )}
         </>
+      )}
+    </SettingsPage>
+  )
+}
+
+/**
+ * One provider's page, which a phone pushes from the list: its name pinned
+ * over its keys, usage and models.
+ */
+export function ProviderSettingsPage({ id }: { id: string }) {
+  const providersQ = useProvidersQuery()
+  const provider = providersQ.data?.providers.find((p) => p.id === id)
+  return (
+    <SettingsPage title={provider?.label ?? 'Model provider'} loading={providersQ.isLoading} error={providersQ.error ?? null}>
+      {provider ? (
+        // No overflow clip here: it would stop the name from staying pinned.
+        <div className="rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
+          <ProviderCard provider={provider} page />
+        </div>
+      ) : !providersQ.isLoading && (
+        <p className={TEXT.hint}>This provider is no longer listed.</p>
       )}
     </SettingsPage>
   )

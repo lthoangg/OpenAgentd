@@ -3,6 +3,7 @@ import { useMemo, useReducer, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { ProviderInfo, ProvidersListBody } from '@/api/client'
+import { ChevronRight } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
@@ -27,6 +28,10 @@ import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } fro
 import { BaseUrlField, SaveFailure } from './ProviderFormParts'
 
 /** Kind as a person reads it in the row's subline. */
+/** The header of a phone's link row or page heading; ROW_PRESS is ``ui/link-row``'s wash. */
+const HEADER = 'flex w-full min-w-0 min-h-14 items-center gap-2 px-3 py-2.5 text-left md:px-4'
+const ROW_PRESS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)'
+
 function kindSubline(kind: ProviderInfo['kind']): string {
   if (kind === 'oauth') return 'Sign-in'
   if (kind === 'local') return 'Self-hosted server'
@@ -42,16 +47,20 @@ type CheckResult = { ok: true; count: number } | { ok: false; title: string; mes
  * are open (`expanded`, `onExpandedChange`); `defaultExpanded` is for a
  * standalone render. `modelMatches` is the page filter when it finds models
  * here: the subline counts them and opening the row filters its models.
+ * A phone: `onOpen` makes the row a link to the provider's page, and `page`
+ * is that page, its name pinned while the form scrolls under it.
  */
-export function ProviderCard({ provider, defaultExpanded = true, expanded: expandedProp, onExpandedChange, modelMatches }: {
+export function ProviderCard({ provider, defaultExpanded = true, expanded: expandedProp, onExpandedChange, modelMatches, onOpen, page = false }: {
   provider: ProviderInfo
   defaultExpanded?: boolean
   expanded?: boolean
   onExpandedChange?: (open: boolean) => void
   modelMatches?: { query: string; count: number }
+  onOpen?: () => void
+  page?: boolean
 }) {
   const [expandedState, setExpandedState] = useState(defaultExpanded)
-  const expanded = expandedProp ?? expandedState
+  const expanded = page || (!onOpen && (expandedProp ?? expandedState))
   const [apiKey, setApiKey] = useState('')
   const [keyLabel, setKeyLabel] = useState('')
   const daemonVar = DAEMON_BASE_URL[provider.id]?.var
@@ -390,36 +399,44 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
       ? { label: 'Connected', tone: 'success', dot: true }
       : null
   const bodyId = `provider-${provider.id}-details`
+  // A grid: the chip sits under the subline on phones, beside the text from md.
+  const heading = (
+    <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
+      <span className="min-w-0">
+        {/* One row-title size across Settings: the label and hint steps a link row uses. */}
+        <span className={cn('block truncate', TEXT.label)}>{provider.label}</span>
+        <span data-provider-subline="" className="block text-meta text-(--color-text-muted) md:truncate">{subline}</span>
+      </span>
+      <span className="justify-self-start">
+        {status ? (
+          <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
+        ) : expanded || yours ? null : (
+          // Open, the form below has the real Connect; one is enough.
+          <span data-provider-connect="" className={buttonVariants({ variant: 'secondary', size: 'xs', className: 'pointer-events-none' })}>Connect</span>
+        )}
+      </span>
+    </span>
+  )
 
   return (
     <div className="group" data-provider={provider.id}>
-      <DisclosureButton
-        open={expanded}
-        controls={bodyId}
-        onClick={toggleExpanded}
-        // A grid inside, so the chip can sit under the subline on phones (giving
-        // the subline the full width) and beside the text from md.
-        className="min-h-14 items-center px-3 py-2.5 md:px-4"
-      >
-        <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
-          <span className="min-w-0">
-            {/* One row-title size across Settings: the label and hint steps a link row uses. */}
-            <span className={cn('block truncate', TEXT.label)}>{provider.label}</span>
-            <span data-provider-subline="" className="block text-meta text-(--color-text-muted) md:truncate">{subline}</span>
-          </span>
-          <span className="justify-self-start">
-            {status ? (
-              <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
-            ) : expanded || yours ? null : (
-              // Open, the form below has the real Connect; one is enough.
-              <span data-provider-connect="" className={buttonVariants({ variant: 'secondary', size: 'xs', className: 'pointer-events-none' })}>Connect</span>
-            )}
-          </span>
-        </span>
-      </DisclosureButton>
+      {onOpen ? (
+        <button type="button" data-focus-ring="inset" onClick={onOpen} className={cn(HEADER, ROW_PRESS)}>
+          {heading}
+          <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+        </button>
+      ) : page ? (
+        <div data-provider-heading="" className={cn(HEADER, 'sticky top-0 z-10 rounded-t-surface border-b border-(--color-border-subtle) bg-(--bg-card)')}>
+          {heading}
+        </div>
+      ) : (
+        <DisclosureButton open={expanded} controls={bodyId} onClick={toggleExpanded} className="min-h-14 items-center px-3 py-2.5 md:px-4">
+          {heading}
+        </DisclosureButton>
+      )}
 
       <Collapsible open={expanded} id={bodyId}>
-      <div className="space-y-4 border-t border-(--color-border-subtle) px-3 py-4 md:px-4">
+      <div className={cn('space-y-4 px-3 py-4 md:px-4', !page && 'border-t border-(--color-border-subtle)')}>
 
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">

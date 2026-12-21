@@ -66,7 +66,7 @@ import { NewConnectorPage } from '@/components/settings/pages/settings.connector
 import { ConnectorDetailPage } from '@/components/settings/pages/settings.connectors.$name'
 import { MemorySettingsPage } from '@/components/settings/pages/settings.memory'
 import { AgentsSettingsPage } from '@/components/settings/pages/settings.agents'
-import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
+import { ModelsSettingsPage, ProviderSettingsPage } from '@/components/settings/pages/settings.models'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { PermissionsSettingsPage } from '@/components/settings/pages/settings.permissions'
 import { WorkspacesSettingsPage } from '@/components/settings/pages/settings.workspaces'
@@ -322,6 +322,8 @@ function SectionContent({
     case 'agents':       return <AgentsSettingsPage />
     case 'plugins':      return <PluginsSettingsPage />
     case 'models':        return <ModelsSettingsPage />
+    // Only a phone opens one: a desktop folds a provider open in the list.
+    case 'models-edit':   return selectedName ? <ProviderSettingsPage id={selectedName} /> : null
     case 'web_search': return <WebSearchSettingsPage />
     case 'permissions': return <PermissionsSettingsPage />
     case 'workspaces':   return <WorkspacesSettingsPage />

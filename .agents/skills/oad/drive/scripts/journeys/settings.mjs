@@ -176,6 +176,8 @@ export default async function settings({ page, expect, step, open, phone, api })
     await expect(dialog.getByText(/^Optional\. Tags requests with a Bedrock project/)).toBeVisible()
     await project.scrollIntoViewIfNeeded()
     await shot("models-bedrock")
+    // A phone opened Bedrock as its own page: back to the list.
+    if (phone) await dialog.getByRole("button", { name: "Back to Model providers" }).click()
   })
 
   await step("Sessions → Goals: Keep going after approval says what Approve then does", async () => {
@@ -244,5 +246,95 @@ export default async function settings({ page, expect, step, open, phone, api })
     await dialog.getByRole("switch", { name: "Check code after edits" }).click()
     await expect(dialog.getByRole("switch", { name: "Check code after edits" })).toBeChecked()
     await expect.poll(async () => (await api("GET", "/settings/lsp")).enabled).toBe(true)
+  })
+
+  // ── Phone lists, fields and pages (plan step 4, Settings content) ──
+  const back = async () => { if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click() }
+  const openPage = async (name) => {
+    await dialog.getByRole("searchbox", { name: "Search settings" }).fill("")
+    await pageRow(name).click()
+    await expect(dialog.getByRole("heading", { name, level: 1 })).toBeAttached()
+  }
+
+  await step("Agents and Memory list their files as rows in a card that ends with the last row on a phone", async () => {
+    await back()
+    await openPage("Agents")
+    if (phone) {
+      await expect(dialog.locator("[data-agents-pane]")).toHaveCount(0)
+      const section = dialog.locator("section", { has: page.getByRole("heading", { name: "Agent files" }) })
+      await expect(section.getByRole("button", { name: "New agent" })).toBeVisible()
+      const card = await section.locator("[data-slot=section-card], .rounded-surface").first().boundingBox()
+      expect(card.height).toBeLessThan(400) // fits its rows, not stretched to the bottom
+    } else {
+      await expect(dialog.locator("[data-agents-pane]")).toBeVisible()
+    }
+    await back()
+    await openPage("Memory")
+    if (phone) {
+      await expect(dialog.locator("[data-memory-pane]")).toHaveCount(0)
+      await expect(dialog.getByRole("heading", { name: "Pages" })).toBeVisible()
+    } else {
+      await expect(dialog.locator("[data-memory-pane]")).toBeVisible()
+    }
+  })
+
+  await step("Model providers keeps its filter in view while the list scrolls under it on a phone", async () => {
+    await back()
+    await openPage("Model providers")
+    const filter = dialog.getByRole("searchbox", { name: /^Filter \d+ providers$/ })
+    await expect(filter).toBeVisible()
+    if (phone) {
+      await dialog.locator("div[data-settings-page]").evaluate((el) => { el.scrollTop = el.scrollHeight })
+      await expect(filter).toBeInViewport()
+    }
+  })
+
+  if (phone) await step("a provider opens as its own page, its name kept in view above the form", async () => {
+    await dialog.locator("div[data-settings-page]").evaluate((el) => { el.scrollTop = 0 })
+    const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
+    await add.locator("[data-provider] button").first().click()
+    const heading = dialog.locator("[data-provider-heading]")
+    await expect(heading).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Back to Model providers" })).toBeVisible()
+    const field = dialog.locator("input").last()
+    await field.scrollIntoViewIfNeeded()
+    await field.focus()
+    await expect(heading).toBeInViewport()
+    await dialog.getByRole("button", { name: "Back to Model providers" }).click()
+    await expect(dialog.getByRole("heading", { name: "Model providers", level: 1 })).toBeAttached()
+  })
+
+  await step("Permissions keeps Add a rule folded until it is tapped", async () => {
+    await back()
+    await openPage("Permissions")
+    const open = dialog.getByRole("button", { name: "Add a rule" })
+    await expect(open).toHaveAttribute("aria-expanded", "false")
+    await expect(dialog.getByLabel("Tool", { exact: true })).toHaveCount(0)
+    await open.click()
+    await expect(dialog.getByLabel("Tool", { exact: true })).toBeVisible()
+  })
+
+  await step("a field on a phone's Settings page is at least 40px tall", async () => {
+    await back()
+    await openPage("Sessions")
+    const field = dialog.locator("input[type=number]").first()
+    await field.scrollIntoViewIfNeeded()
+    const box = await field.boundingBox()
+    if (phone) expect(box.height).toBeGreaterThanOrEqual(40)
+  })
+
+  await step("Keyboard shortcuts is listed on a desktop and not on a touch phone", async () => {
+    await back()
+    await dialog.getByRole("searchbox", { name: "Search settings" }).fill("")
+    if (phone) await expect(pageRow("Keyboard shortcuts")).toHaveCount(0)
+    else await expect(pageRow("Keyboard shortcuts")).toBeVisible()
+  })
+
+  if (phone) await step("About → Show again opens a new session with the intro", async () => {
+    await openPage("About")
+    await dialog.getByRole("button", { name: "Show again" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
+    await expect(page.getByText("How will you use OpenAgentd?")).toBeVisible()
   })
 }

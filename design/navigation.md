@@ -113,7 +113,9 @@ Default), with a 44px touch area.
 
 **Notices** (toasts, the update notice, the TypeScript tools prompt) stack at
 the top right under the header, newest first, so the run deck and Send stay
-clear. Phones span the width between the safe-area insets. The update notice
+clear. A phone puts them at the bottom instead, near the thumb: full width
+between the safe-area insets, just above the composer (or Sessions' New
+session button), newest lowest, and a swipe down dismisses. The update notice
 and the tools prompt are one line each (`NoticeLine`): what it is, then at
 most two buttons, quiet one first. A line does not move, minimize or expand,
 and a failure it runs into goes to a toast.

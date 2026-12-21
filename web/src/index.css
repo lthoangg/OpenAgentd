@@ -654,6 +654,14 @@ html[data-window-caption] .below-window-caption {
   left: max(1rem, env(safe-area-inset-left, 0px));
 }
 
+/* A phone's notices sit near the thumb, just above the composer or the New
+   session button (``--notice-floor``, measured by FloatingNotices). */
+.phone-floating-notices {
+  bottom: var(--notice-floor, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  left: max(1rem, env(safe-area-inset-left, 0px));
+}
+
 /* Android dialogs end in text buttons (Material): the footer's buttons drop
    their fill and take the ink of the action, accent for the rest and error
    for a destructive one. The press wash stays so a tap still shows. */

@@ -71,6 +71,14 @@ describe('desktop notification library integration', () => {
     await runWorker('a phone notification says which computer')
   })
 
+  it('asks on a phone only at the first send, once', async () => {
+    await runWorker('a phone asks for notifications on its first send')
+  })
+
+  it('never asks on a desktop send', async () => {
+    await runWorker('a desktop never asks on a send')
+  })
+
   it('reports unsupported runtime before touching native APIs', async () => {
     await runWorker('unsupported runtime')
   })

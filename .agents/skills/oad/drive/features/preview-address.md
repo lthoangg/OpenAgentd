@@ -22,6 +22,11 @@ first group that has it.
 - Resizing the canvas shows the page's size in the size button (desktop).
 - On a phone, reading a long page down shrinks the bar to one line; a tap
   brings the tools back. Comment says "Comment".
+- An address where nothing runs says so and offers no page on that same dead
+  server; with no page at all, "Ask the agent to start it" puts a request in
+  the composer.
+- Out of sight (another tab, the canvas closed), the waiting page is unloaded,
+  so it stops retrying the dead server; it loads again when the tab shows.
 
 ## How to get to it (user POV)
 

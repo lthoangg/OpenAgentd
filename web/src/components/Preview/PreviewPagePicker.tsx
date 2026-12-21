@@ -2,11 +2,14 @@
  * What the Preview tab shows when its page cannot be: nothing answers at the
  * address, or the page could not be opened. It says why, then lists pages to
  * open instead, in the address field's order (the chat's pages, recent ones,
- * the workspace's HTML pages), so the tab is never a dead end.
+ * the workspace's HTML pages), so the tab is never a dead end. With none
+ * to offer, a server that is down can be handed to the agent to start (a
+ * phone has no terminal of its own to start one in).
  */
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { listWorkspacePages, recentPreviewUrls } from '@/api/preview'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
 import { queryKeys } from '@/queries/keys'
@@ -14,10 +17,16 @@ import { cn } from '@/lib/utils'
 import { chatMentionedPages } from './preview-mentions'
 import { addressSuggestions } from './preview-suggestions'
 
+/** Whether an address (with or without its scheme) is on ``host``. */
+function onHost(address: string, host: string): boolean {
+  const bare = address.replace(/^[a-z]+:\/\//i, '')
+  return bare === host || bare.startsWith(`${host}/`)
+}
+
 /** Rows offered; the address field lists the rest. */
 const MAX_ROWS = 6
 
-export function PreviewPagePicker({ workspace, current, title, body, onPick }: {
+export function PreviewPagePicker({ workspace, current, title, body, onPick, onAskAgent, downHost = null }: {
   workspace: string
   /** The address the tab tried, which is not offered again. */
   current: string
@@ -25,6 +34,10 @@ export function PreviewPagePicker({ workspace, current, title, body, onPick }: {
   body: string
   /** A row was chosen: the address field's value for it. */
   onPick: (address: string) => void
+  /** The server that is down (`host:port`): its other pages are down too, so none is offered. */
+  downHost?: string | null
+  /** Puts a request to start the server in the composer. */
+  onAskAgent?: () => void
 }) {
   const pages = useQuery({
     queryKey: queryKeys.coding.pages(workspace),
@@ -39,13 +52,16 @@ export function PreviewPagePicker({ workspace, current, title, body, onPick }: {
       pages: pageData?.pages.map((p) => p.path) ?? [],
       query: '',
       current,
-    }).slice(0, MAX_ROWS),
-    [workspace, current, pageData],
+    }).filter((row) => !downHost || !onHost(row.value, downHost)).slice(0, MAX_ROWS),
+    [workspace, current, pageData, downHost],
   )
 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 scroll-y bg-(--bg-sidebar) p-4">
       <EmptyState fill={false} title={title} body={body} />
+      {rows.length === 0 && onAskAgent && pageData && (
+        <Button type="button" variant="secondary" onClick={onAskAgent}>Ask the agent to start it</Button>
+      )}
       {rows.length > 0 && (
         <nav aria-label="Pages to open" className="w-full max-w-sm">
           <p className="px-2 pb-1 text-meta text-(--color-text-muted)">Open a page instead</p>

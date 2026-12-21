@@ -163,6 +163,9 @@ export async function deliverFromComposer(
 ): Promise<void> {
   // Phones: a light tap confirms the message left the composer (no-op elsewhere).
   haptic('tick')
+  // Phones: the first send asks for notifications (once; no-op elsewhere).
+  // Loaded on demand: the notification code stays out of the startup bundle.
+  void import('@/lib/desktop-notifications').then((m) => m.askNotificationsOnFirstSend())
   const { sessionRun, sessionId } = useAgentStore.getState()
   const plan = planComposerDelivery({ working: isRunLive(sessionRun), sessionId, delivery })
   let calledOff: Returned[] = []

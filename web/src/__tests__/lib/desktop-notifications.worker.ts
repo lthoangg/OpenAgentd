@@ -57,7 +57,8 @@ mock.module('@tauri-apps/api/core', () => ({
 const mockReportSeen = mock((..._args: unknown[]) => {})
 mock.module('@/api/client/session-seen', () => ({ reportSessionSeen: mockReportSeen }))
 
-import { listenForNotificationTaps, sendDesktopNotification } from '../../lib/desktop-notifications'
+import { askNotificationsOnFirstSend, listenForNotificationTaps, sendDesktopNotification } from '../../lib/desktop-notifications'
+import { useToastStore } from '../../stores/useToastStore'
 import { phoneCloudPushRegister, resetPhonePushRegistration } from '../../api/phone-cloud'
 
 const payload = {
@@ -394,6 +395,30 @@ describe('desktop notification worker', () => {
       expect((await sendDesktopNotification(payload)).status).toBe('sent')
     }
     expect(mockNotify).toHaveBeenCalledTimes(4)
+  })
+
+  it('a phone asks for notifications on its first send, with a line saying why, never from an event', async () => {
+    os = 'android'
+    permissionGranted = false
+    useToastStore.setState({ toasts: [] })
+
+    // A Done arriving on its own does not raise the system prompt.
+    expect((await sendDesktopNotification(payload, { force: true })).status).toBe('permission-denied')
+    expect(mockRequestPermission).not.toHaveBeenCalled()
+
+    await askNotificationsOnFirstSend()
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1)
+    expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['Get a notification when a chat finishes or needs you'])
+
+    // Asked once, ever: later sends and launches leave the choice alone.
+    await askNotificationsOnFirstSend()
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1)
+  })
+
+  it('a desktop never asks on a send', async () => {
+    permissionGranted = false
+    await askNotificationsOnFirstSend()
+    expect(mockRequestPermission).not.toHaveBeenCalled()
   })
 
   it('unsupported runtime', async () => {

@@ -29,6 +29,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import type { ChangedFileInfo } from '@/components/WorkspacePanel/diff-helpers'
 import { TurnFileList } from '@/components/AgentView/TurnFileList'
 import { TurnActionButton } from '@/components/AgentView/TurnActionButton'
+import { StoppedMark } from '@/components/AgentView/StoppedMark'
 import { WindowedList } from '@/components/AgentView/WindowedList'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
@@ -430,6 +431,7 @@ export const AssistantTurn = memo(function AssistantTurn({
     <div className="space-y-2">
       {/* Keyed by each piece's first block, so a fold's toggle survives new steps. */}
       <WindowedList keys={pieceKeys} cacheKey={`turn-${blocks[0]?.id ?? startIndex}`} className="space-y-2" renderRow={renderPiece} />
+      {!turnIsOpen && blocks[blocks.length - 1]?.turnInterrupted && <StoppedMark resumable={isTrailingTurn} />}
       {!turnIsOpen && (
         <AssistantTurnFooter
           turnBlocks={blocks}

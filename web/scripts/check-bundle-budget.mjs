@@ -243,7 +243,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // One way to close every phone sheet (a pull on the bar or the content of a
 // full sheet, shared with the bottom sheet) and the sheets' shared title added
 // 0.45 kB raw / 0.1 kB gzip (2027910 bytes, 686403 gzip) to the first screen.
-export const LIMITS = { eagerBytes: 2_027_940, eagerGzipBytes: 686_430, largestChunkBytes: 1_020_570 }
+// The phone audit's status and wording fixes (a stopped turn's mark in the
+// transcript, toasts placed above a phone's composer, the canvas list's
+// computer group, Needs you said once) added 2.8 kB raw / 0.41 kB gzip
+// (2030261 bytes, 686712 gzip); the notification prompt loads lazily.
+export const LIMITS = { eagerBytes: 2_030_290, eagerGzipBytes: 686_740, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

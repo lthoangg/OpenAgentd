@@ -7,7 +7,9 @@
  *
  * Motion: it drops in from above on the app's ease-out (--motion-base) and
  * leaves the way it came, back up. A swipe right or up dismisses it too;
- * the toast then leaves from wherever the finger let go of it.
+ * the toast then leaves from wherever the finger let go of it. At the
+ * bottom edge (a phone, see ``FloatingNotices``) all of it is mirrored: the
+ * stack reads bottom-up, a toast rises in, and a swipe down dismisses it.
  */
 import { AnimatePresence, m, useMotionValue, useTransform } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
@@ -42,14 +44,19 @@ const SWIPE_THRESHOLD = 60
 const ENTER = { type: 'tween', duration: DURATIONS_S.base, ease: EASINGS.out } as const
 const LEAVE = { type: 'tween', duration: DURATIONS_S.fast, ease: EASINGS.inOut } as const
 
+type Edge = 'top' | 'bottom'
+
 interface ToastItemProps {
   t: Toast
   dismiss: (id: string) => void
+  edge: Edge
   /** AnimatePresence's ``popLayout`` measures the leaving toast through it. */
   ref?: React.Ref<HTMLDivElement>
 }
 
-function ToastItem({ t, dismiss, ref }: ToastItemProps) {
+function ToastItem({ t, dismiss, edge, ref }: ToastItemProps) {
+  // Toward the screen edge the stack hangs from: where a toast comes from and goes back to.
+  const away = edge === 'top' ? -12 : 12
   const { icon: Icon, iconClass } = TONE_STYLES[t.tone]
   const prefersReducedMotion = useReducedMotion()
 
@@ -81,8 +88,8 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
   function handleDragEnd() {
     const dx = x.get()
     const dy = y.get()
-    // Dismiss on swipe right or swipe up
-    if (dx > SWIPE_THRESHOLD || dy < -SWIPE_THRESHOLD) {
+    // Dismiss on a swipe right, or toward the edge it hangs from
+    if (dx > SWIPE_THRESHOLD || (edge === 'top' ? dy < -SWIPE_THRESHOLD : dy > SWIPE_THRESHOLD)) {
       dismiss(t.id)
     }
   }
@@ -96,10 +103,10 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
       ref={ref}
       layout
       variants={{
-        enter: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.96, transition: ENTER },
+        enter: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: away, scale: 0.96, transition: ENTER },
         visible: prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, transition: ENTER },
         // The entrance in reverse.
-        exit: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.96, transition: LEAVE },
+        exit: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: away, scale: 0.96, transition: LEAVE },
       }}
       initial="enter"
       animate="visible"
@@ -109,8 +116,8 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
     <m.div
       style={{ x, y, opacity }}
       drag
-      dragConstraints={{ left: 0, right: 200, top: -200, bottom: 0 }}
-      dragElastic={{ left: 0.05, right: 0.4, top: 0.4, bottom: 0.05 }}
+      dragConstraints={edge === 'top' ? { left: 0, right: 200, top: -200, bottom: 0 } : { left: 0, right: 200, top: 0, bottom: 200 }}
+      dragElastic={edge === 'top' ? { left: 0.05, right: 0.4, top: 0.4, bottom: 0.05 } : { left: 0.05, right: 0.4, top: 0.05, bottom: 0.4 }}
       dragMomentum={false}
       onDragEnd={handleDragEnd}
       whileDrag={{ cursor: 'grabbing' }}
@@ -156,18 +163,18 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
 // this always returns the same reference and never triggers a re-render.
 const dismissSelector = (s: ReturnType<typeof useToastStore.getState>) => s.dismiss
 
-export function ToastStack() {
+export function ToastStack({ edge = 'top' }: { edge?: Edge }) {
   const toasts = useToastStore((s) => s.toasts)
   const dismiss = useToastStore(dismissSelector)
 
   return (
-    <div className="pointer-events-none relative flex w-full flex-col gap-2 sm:max-w-sm">
+    <div data-toast-stack="" className={`pointer-events-none relative flex w-full gap-2 sm:max-w-sm ${edge === 'top' ? 'flex-col' : 'flex-col-reverse'}`}>
       {/* popLayout: the toasts that stay close the gap while one leaves,
           not after its exit has finished. */}
       <AnimatePresence initial={false} mode="popLayout">
-        {/* The store appends; the column reads newest first. */}
+        {/* The store appends; the column reads newest first, from its edge. */}
         {[...toasts].reverse().map((t) => (
-          <ToastItem key={t.id} t={t} dismiss={dismiss} />
+          <ToastItem key={t.id} t={t} dismiss={dismiss} edge={edge} />
         ))}
       </AnimatePresence>
     </div>

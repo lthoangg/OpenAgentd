@@ -37,6 +37,10 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
   back to the button that opened it.
 - Phone: holding ✎ (New session) opens "New session in…" as an action sheet
   with a Cancel row.
+- A stopped turn ends on "Stopped · Resume" (Resume only on the last turn);
+  Resume sends "Continue". On a phone the Stopped toast sits just above the
+  composer, near the thumb.
+- ✎'s sheet has no Cancel row: Back, a tap outside or a pull down closes it.
 
 ## How to get to it (user POV)
 
@@ -103,3 +107,5 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
 - `/telemetry` and `/scheduler` hand the address back to `/` at once. Until
   [v3.59.0] the root saved them as the route to reopen, so every later
   launch reopened Usage (this journey's QR step met it as a stolen focus).
+- Stop only once the shell's row runs in the transcript: a Stop before the
+  turn starts on the server has nothing to stop, and the turn then finishes.

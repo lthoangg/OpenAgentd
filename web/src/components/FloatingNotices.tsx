@@ -8,22 +8,74 @@
  * the app header (``.mobile-safe-floating``, safe areas included) on every
  * screen, full width on phones, so the composer and its run deck own the
  * bottom. Toasts come first, newest nearest the top edge (see ``ToastStack``).
+ *
+ * A phone (a touch-first narrow screen) puts the column at the bottom
+ * instead, near the thumb: just above what is lowest on the page in front
+ * (the composer, Sessions' New session button), else above the safe area.
+ * It reads bottom-up there, so the toasts sit lowest and the newest one
+ * nearest the bottom edge.
  */
+import { useEffect, useState, type CSSProperties } from 'react'
 import { ToastStack } from '@/components/ToastStack'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { lazySurface } from '@/lib/lazy-surface'
+import { useToastStore } from '@/stores/useToastStore'
 
 // Shown only when there is an update or a language server to install: kept
 // out of the startup bundle and prefetched while the app is idle.
 const LspInstallPrompt = lazySurface(() => import('@/components/LspInstallPrompt'), 'LspInstallPrompt')
 const UpdateCard = lazySurface(() => import('@/components/UpdateCard'), 'UpdateCard')
 
+/** What a phone's notices stay above, on whichever page is in front. */
+const FLOOR_SELECTOR = '[data-composer-dock], [data-sessions-new-area]'
+const FLOOR_GAP = 8
+
+/** Pixels from the bottom of the window to just above the floor; null when nothing is on screen. */
+function measureFloor(): number | null {
+  const height = window.innerHeight
+  let top = height
+  for (const node of document.querySelectorAll<HTMLElement>(FLOOR_SELECTOR)) {
+    const r = node.getBoundingClientRect()
+    // A page pushed aside (the stack's other pages) is off screen sideways.
+    if (r.width === 0 || r.height === 0 || r.right <= 0 || r.left >= window.innerWidth || r.top >= height) continue
+    top = Math.min(top, r.top)
+  }
+  return top < height ? height - top + FLOOR_GAP : null
+}
+
+/** Measured when a notice appears and when the window or the keyboard resizes it. */
+function useNoticeFloor(on: boolean): number | null {
+  const count = useToastStore((s) => s.toasts.length)
+  const [floor, setFloor] = useState<number | null>(null)
+  useEffect(() => {
+    if (!on) return
+    const update = () => setFloor(measureFloor())
+    update()
+    const viewport = window.visualViewport
+    window.addEventListener('resize', update)
+    viewport?.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      viewport?.removeEventListener('resize', update)
+    }
+  }, [on, count])
+  return on ? floor : null
+}
+
 export function FloatingNotices() {
+  const phone = useIsPhone()
+  const floor = useNoticeFloor(phone)
+  const style = floor === null ? undefined : ({ '--notice-floor': `${floor}px` } as CSSProperties)
   return (
     <div
       data-floating-notices
-      className="mobile-safe-floating pointer-events-none fixed z-60 flex flex-col items-end gap-2"
+      data-edge={phone ? 'bottom' : 'top'}
+      style={style}
+      className={phone
+        ? 'phone-floating-notices pointer-events-none fixed z-60 flex flex-col-reverse items-end gap-2'
+        : 'mobile-safe-floating pointer-events-none fixed z-60 flex flex-col items-end gap-2'}
     >
-      <ToastStack />
+      <ToastStack edge={phone ? 'bottom' : 'top'} />
       <LspInstallPrompt />
       <UpdateCard />
     </div>

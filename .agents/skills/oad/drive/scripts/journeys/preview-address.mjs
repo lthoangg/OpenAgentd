@@ -144,4 +144,24 @@ export default async function previewAddress({ page, expect, step, newSessionInD
       await expect(panel.getByRole("button", { name: "Comment on an element" })).toHaveText("Comment")
     })
   }
+
+  await step("an address where nothing runs says so, and offers only pages that are not on that dead server", async () => {
+    if (!(await address().isVisible())) await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
+    const closeConsole = page.getByRole("button", { name: "Close console" })
+    if (await closeConsole.count()) await closeConsole.click()
+    await address().click()
+    await address().fill(`localhost:9/down-${run}`)
+    await address().press("Enter")
+    await expect(panel.getByRole("heading", { name: "Nothing is running on localhost:9 yet" })).toBeVisible()
+    const pages = panel.getByRole("navigation", { name: "Pages to open" })
+    await expect(pages).toBeVisible()
+    await expect(pages.getByRole("button", { name: /localhost:9/ })).toHaveCount(0)
+  })
+
+  await step("out of sight, the waiting page is unloaded, so it stops retrying the dead server", async () => {
+    const waiting = page.locator("iframe[title^='Preview page of http://localhost:9']")
+    if (phone) await page.getByRole("button", { name: "Back to Chat" }).click()
+    else await page.getByRole("button", { name: "Canvas", exact: true }).click()
+    await expect(waiting).toHaveCount(0)
+  })
 }

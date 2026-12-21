@@ -116,13 +116,16 @@ async function renderView(
     }
     document.addEventListener('load', onLoad, true)
   })
+  const view = (active: boolean) => (
+    <QueryClientProvider client={queryClient}>
+      <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} onPageTitle={onPageTitle} onSendText={onSendText} active={active} />
+    </QueryClientProvider>
+  )
+  let rerender: (ui: React.ReactNode) => void = () => {}
   await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={target} navKey={0} onSendComments={onSendComments} onOpenTarget={onOpenTarget} onPageTitle={onPageTitle} onSendText={onSendText} />
-      </QueryClientProvider>,
-    )
+    rerender = render(view(true)).rerender
   })
+  const setActive = (active: boolean) => act(() => rerender(view(active)))
   const iframe = await waitFor(() => {
     const el = document.querySelector('iframe')
     if (!el) throw new Error('no iframe yet')
@@ -132,7 +135,7 @@ async function renderView(
   const frameWindow = iframe.contentWindow as Window
   const commands: Record<string, unknown>[] = []
   frameWindow.postMessage = ((data: Record<string, unknown>) => commands.push(data)) as typeof frameWindow.postMessage
-  return { iframe, frameWindow, commands, onSendComments, onOpenTarget, onPageTitle }
+  return { iframe, frameWindow, commands, onSendComments, onOpenTarget, onPageTitle, setActive }
 }
 
 // A loaded page has 0.8 s to answer before it counts as having no script.
@@ -509,6 +512,36 @@ describe('PreviewTabView', () => {
     expect([...rest.children].map((c) => c.textContent)).toEqual(['localhost:5173', '/pricing'])
     // The field keeps the whole address for assistive tech.
     expect((screen.getByRole('textbox', { name: 'Preview address' }) as HTMLInputElement).value).toBe('localhost:5173/pricing')
+  })
+
+  it('stops retrying a server that is down while the tab is out of sight, and retries again when it shows', async () => {
+    const { frameWindow, setActive } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/', title: 'Waiting for localhost:5173', status: 'down' })
+    await screen.findByText('Nothing is running on localhost:5173 yet')
+    // The proxy's waiting page reloads itself every 2 s; out of sight it is unloaded.
+    setActive(false)
+    expect(document.querySelector('iframe')).toBeNull()
+    setActive(true)
+    expect(document.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('keeps a page that loaded framed while the tab is out of sight', async () => {
+    const { frameWindow, setActive } = await renderView()
+    fromPage(frameWindow, { type: 'ready', path: '/', title: 'Pricing', status: 'ok' })
+    setActive(false)
+    expect(document.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('with no page to offer, asks the agent to start the server instead of leaving a dead end', async () => {
+    workspacePages = []
+    const onSendText = mock((..._args: unknown[]) => {})
+    const { frameWindow } = await renderView(undefined, undefined, undefined, undefined, onSendText)
+    fromPage(frameWindow, { type: 'ready', path: '/', title: 'Waiting for localhost:5173', status: 'down' })
+    await screen.findByText('Nothing is running on localhost:5173 yet')
+    // Another path on the same server is down too: not offered.
+    expect(screen.queryByRole('navigation', { name: 'Pages to open' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to start it' }))
+    expect(onSendText).toHaveBeenCalledWith('Start the dev server for localhost:5173 and open it in the Preview tab.')
   })
 
   it('offers pages to open when nothing runs at the address, and opens the one chosen', async () => {

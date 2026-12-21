@@ -99,6 +99,7 @@ function assistantBlocks(
     cost?: { estimated_usd?: number }
     estimated_cost_usd?: number
     changed_files?: unknown
+    interrupted?: unknown
   } | null
   const responseDurationMs = typeof extra?.duration_ms === 'number' ? extra.duration_ms : undefined
   const model = typeof extra?.model === 'string' ? extra.model : undefined
@@ -168,6 +169,8 @@ function assistantBlocks(
   // The turn's changed files ride on its last block, where the footer looks.
   const changedFiles = turnChangedFilesOf(extra?.changed_files)
   if (changedFiles && blocks.length > 0) blocks[blocks.length - 1].turnChangedFiles = changedFiles
+  // A stop (the user's, a lead's, a force stop) marks the turn's last reply.
+  if (extra?.interrupted === true && blocks.length > 0) blocks[blocks.length - 1].turnInterrupted = true
 
   return blocks
 }

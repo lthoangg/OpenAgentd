@@ -38,6 +38,34 @@ export interface DesktopNotificationResult {
 
 let permissionRequested = false
 
+/** Push needs the same permission: the account can register now. */
+function announceAllowed(granted: boolean) {
+  if (granted && typeof window !== 'undefined') window.dispatchEvent(new Event('openagentd:notifications-allowed'))
+}
+
+const ASKED_KEY = 'openagentd.notifications.asked'
+
+/**
+ * On a phone, the first message sent from it asks for notification
+ * permission, with one line saying what they are for; the system prompt
+ * then follows a step the person took. Asked once per install: after that
+ * the system's Settings is where the choice changes.
+ */
+export async function askNotificationsOnFirstSend(): Promise<void> {
+  if (!isMobileApp()) return
+  try {
+    if (window.localStorage.getItem(ASKED_KEY)) return
+    window.localStorage.setItem(ASKED_KEY, '1')
+    const { isPermissionGranted, requestPermission } = await import('@tauri-apps/plugin-notification')
+    if (await isPermissionGranted()) return
+    const { useToastStore } = await import('@/stores/useToastStore')
+    useToastStore.getState().push({ tone: 'info', title: 'Get a notification when a chat finishes or needs you' })
+    announceAllowed((await requestPermission()) === 'granted')
+  } catch (err) {
+    console.warn('notification permission request failed', err)
+  }
+}
+
 /**
  * Kinds a computer also sends to its account's phones as a push (APNs or
  * FCM, ``appv3/crates/api/src/cloud/letters.rs``). On such a phone the push
@@ -187,11 +215,12 @@ export async function sendDesktopNotification(
   try {
     const { isPermissionGranted, requestPermission } = await import('@tauri-apps/plugin-notification')
     let granted = await isPermissionGranted()
-    if (!granted && !permissionRequested) {
+    // A phone asks at the first send instead (``askNotificationsOnFirstSend``),
+    // never out of the blue when a Done arrives.
+    if (!granted && !permissionRequested && !isMobileApp()) {
       permissionRequested = true
       granted = (await requestPermission()) === 'granted'
-      // Push needs the same permission: the account can register now.
-      if (granted && typeof window !== 'undefined') window.dispatchEvent(new Event('openagentd:notifications-allowed'))
+      announceAllowed(granted)
     }
     if (!granted) {
       return { status: 'permission-denied', message: 'OS notification permission was not granted.' }

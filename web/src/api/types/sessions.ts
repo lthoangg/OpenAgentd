@@ -289,6 +289,8 @@ export interface ContentBlock {
    * compared (a chat workspace, no git); the footer then reads patch calls.
    */
   turnChangedFiles?: TurnChangedFile[]
+  /** The turn was stopped before it finished (``extra.interrupted`` on its last reply). */
+  turnInterrupted?: boolean
   /** Variant-specific metadata. ``user`` inbox blocks carry ``from_agent``;
    *  ``compaction`` blocks carry ``state: 'compacting' | 'compacted'`` and
    *  optional ``error: true``. Keeping this generic avoids one typed field

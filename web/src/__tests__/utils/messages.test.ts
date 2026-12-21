@@ -50,6 +50,24 @@ describe("a turn's changed files (extra.changed_files)", () => {
   });
 });
 
+describe("a stopped turn (extra.interrupted)", () => {
+  it("marks the last block of the reply the server marked interrupted", () => {
+    const blocks = parseAgentBlocks([
+      makeMsg({
+        id: "a1",
+        content: "Working on it",
+        tool_calls: [{ id: "c1", type: "function", function: { name: "shell", arguments: "{}" } }],
+        extra: { interrupted: true },
+      }),
+    ]);
+    expect(blocks.map((b) => b.turnInterrupted)).toEqual([undefined, true]);
+  });
+
+  it("leaves a finished reply unmarked", () => {
+    expect(parseAgentBlocks([makeMsg({ id: "a1", content: "Done." })]).map((b) => b.turnInterrupted)).toEqual([undefined]);
+  });
+});
+
 describe("sumUsageFromMessages", () => {
   it("returns zeros when no messages", () => {
     const result = sumUsageFromMessages([]);

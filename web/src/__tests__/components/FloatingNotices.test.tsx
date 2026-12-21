@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 
-import { afterEach, beforeAll, beforeEach, expect, it, mock } from 'bun:test'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -102,4 +103,52 @@ it('puts the newest toast nearest the top edge', () => {
   const titles = within(column).getAllByRole('status').map((el) => el.textContent)
   expect(titles[0]).toContain('Newest')
   expect(titles[1]).toContain('Older')
+})
+
+describe('on a phone', () => {
+  const originalMatchMedia = window.matchMedia
+  beforeEach(() => {
+    window.matchMedia = fakeMatchMedia((query) => query.includes('max-width') || query.includes('pointer: coarse') || query.includes('hover: none'))
+  })
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+    document.querySelectorAll('[data-test-floor]').forEach((node) => node.remove())
+  })
+
+  it('sits just above the composer, near the thumb, with the newest toast nearest the bottom', () => {
+    useToastStore.setState({
+      toasts: [
+        { id: 't-old', tone: 'info', title: 'Older', durationMs: 60_000 },
+        { id: 't-new', tone: 'info', title: 'Newest', durationMs: 60_000 },
+      ],
+    })
+    const dock = document.createElement('div')
+    dock.setAttribute('data-composer-dock', '')
+    dock.setAttribute('data-test-floor', '')
+    dock.getBoundingClientRect = () => ({ top: 700, bottom: 800, left: 0, right: 390, width: 390, height: 100, x: 0, y: 700, toJSON: () => ({}) })
+    document.body.appendChild(dock)
+
+    const { container } = render(<FloatingNotices />)
+    const column = container.querySelector('[data-floating-notices]') as HTMLElement
+    expect(column).toHaveAttribute('data-edge', 'bottom')
+    expect(column).not.toHaveClass('mobile-safe-floating')
+    // 8px above the dock's top edge.
+    expect(column.style.getPropertyValue('--notice-floor')).toBe(`${window.innerHeight - 700 + 8}px`)
+    // The column and the toasts both read bottom-up, so the newest is lowest.
+    expect(column).toHaveClass('flex-col-reverse')
+    expect(column.querySelector('[data-toast-stack]')).toHaveClass('flex-col-reverse')
+  })
+
+  it('ignores a composer on a page pushed off screen', () => {
+    const dock = document.createElement('div')
+    dock.setAttribute('data-composer-dock', '')
+    dock.setAttribute('data-test-floor', '')
+    dock.getBoundingClientRect = () => ({ top: 700, bottom: 800, left: 400, right: 790, width: 390, height: 100, x: 400, y: 700, toJSON: () => ({}) })
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+    document.body.appendChild(dock)
+
+    const { container } = render(<FloatingNotices />)
+    const column = container.querySelector('[data-floating-notices]') as HTMLElement
+    expect(column.style.getPropertyValue('--notice-floor')).toBe('')
+  })
 })

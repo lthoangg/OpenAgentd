@@ -796,7 +796,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
             className={cn('relative shrink-0 overflow-clip bg-white', size ? 'rounded-control border border-(--color-border-subtle) shadow-sm' : 'h-full w-full')}
             style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
           >
-            {src && (
+            {src && !(pageDown && !active) && (
               <iframe
                 key={frameKey}
                 ref={frameRef}
@@ -818,8 +818,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           )}
         </div>
         {(pageDown || (error && !ready)) && (
-          // The proxy's own page keeps retrying underneath; this says the same in the app's colours, with pages to open instead.
-          <PreviewPagePicker
+          // The proxy's own page keeps retrying underneath (unloaded while the tab is out of sight); this says the same in the app's colours, with pages to open instead.
+          <PreviewPagePicker downHost={pageDown ? targetHost : null} onAskAgent={pageDown && onSendText ? () => onSendText(`Start the dev server for ${targetHost ?? displayUrl} and open it in the Preview tab.`) : undefined}
             workspace={workspace}
             current={displayUrl}
             title={pageDown ? downTitle : "This page couldn't be opened"}

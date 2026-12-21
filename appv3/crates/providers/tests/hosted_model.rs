@@ -326,16 +326,18 @@ async fn the_token_goes_to_no_other_host_and_never_to_disk_or_a_log() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn off_the_provider_is_gone() {
+async fn turned_off_the_provider_is_gone() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![]).await;
     hosted_model_at(root.path(), &url, Tokens::default());
-    std::env::remove_var(FLAG_ENV);
+    std::env::set_var(FLAG_ENV, "off");
     let e = build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).err().unwrap();
     assert!(e.to_string().starts_with("Unsupported provider 'agentd'."), "{e}");
-    std::env::set_var(FLAG_ENV, "off");
+    std::env::set_var(FLAG_ENV, " OFF ");
     assert!(build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).is_err());
     assert!(seen.lock().unwrap().is_empty());
+    std::env::remove_var(FLAG_ENV);
+    assert!(hosted_model::enabled(), "on by default");
 }
 
 #[test]

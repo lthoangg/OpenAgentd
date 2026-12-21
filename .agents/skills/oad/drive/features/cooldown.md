@@ -23,8 +23,8 @@ cooldown ends. The limited row then turns ready again by itself.
 - A provider with one key or account still has the account menu: one row,
   checked, and no note about moving on. A provider that reports usage shows
   that account's limits and reset times as the note instead (unit-tested in
-  `RunAccountMenu.test.tsx`; 9Router reports none, so the journey does not
-  cover it).
+  `RunAccountMenu.test.tsx`; 9Router reports none, so the journey checks only
+  the one row: it deletes the spare key at the end).
 - A signed-in account whose usage shows a window at 100% (or a reached spend
   cap) reads "Usage limit reached · resets in …" in Settings, once its Refresh
   has read it (opening Settings reads no usage), instead of

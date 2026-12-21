@@ -139,4 +139,22 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
     await page.emulateMedia({ colorScheme: "light" })
     await expect(page.locator("html")).not.toHaveClass(/(^| )dark( |$)/)
   })
+
+  await step("with one key left, the account menu still opens and shows it alone", async () => {
+    const { credentials } = await api("GET", "/settings/providers/router9/credentials")
+    for (const c of credentials.filter((c) => c.label === spare)) await api("DELETE", `/settings/providers/router9/credentials/${c.id}`)
+    // A reload reads the providers again, without the deleted key.
+    await page.reload()
+    await newSessionInDemo()
+    await chip.click()
+    await picker.getByRole("searchbox", { name: "Search models" }).fill("router9:stub")
+    await picker.getByRole("listbox", { name: "Models" }).getByRole("option").first().click()
+    if (phone) await page.keyboard.press("Escape")
+    await expect(picker).toBeHidden()
+    await openAccounts()
+    await expect(accounts.getByRole("radio")).toHaveCount(1)
+    await expect(accounts.getByRole("radio", { name: new RegExp(limited) })).toBeChecked()
+    // Nowhere to move on to: no note about the next account.
+    await expect(accountMenu).not.toContainText("moves")
+  })
 }

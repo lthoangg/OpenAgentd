@@ -219,9 +219,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // arrow/Home/End step: 0.6 kB raw / 0.17 kB gzip over, so eagerBytes and
 // eagerGzipBytes rose by that much.
 // Vim mode's leader key setting keeps one printable character and its check
-// in the startup display prefs store (0.2 kB raw / 0.1 kB gzip, measured
-// 2.0186 MB / 682.7 kB), so the startup limits rose by that much.
-export const LIMITS = { eagerBytes: 2_018_600, eagerGzipBytes: 682_800, largestChunkBytes: 1_015_600 }
+// in the startup display prefs store; merged with main's theme wash and treg
+// source it measures 2,018,627 bytes raw, 682,701 gzip and a 1,015,663
+// largest chunk on Bun 1.4.5, so the limits rose to the values below.
+export const LIMITS = { eagerBytes: 2_018_700, eagerGzipBytes: 682_800, largestChunkBytes: 1_015_700 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

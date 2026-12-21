@@ -13,7 +13,7 @@ import { ErrorDetails } from '@/components/ui/error-details'
 import { NeedFrame } from '@/components/composer/NeedFrame'
 import { CopyDetailsButton } from '@/components/AgentView/ErrorCard'
 import { useNowMs } from '@/hooks/use-now-ms'
-import { formatResetIn } from '@/lib/time-left'
+import { formatResetIn } from '@/lib/usage/time-left'
 
 export function errorOf(value: unknown): Error {
   return value instanceof Error ? value : new Error(typeof value === 'string' ? value : 'Unknown error')

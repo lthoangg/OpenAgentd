@@ -19,8 +19,8 @@ import {
   formatRetry,
   meterTone,
 } from './usage'
-import { formatEndsIn, formatResetIn } from '@/lib/time-left'
-import { allowanceEndText, tokensLeftText } from '@/lib/allowance-text'
+import { formatEndsIn, formatResetIn } from '@/lib/usage/time-left'
+import { allowanceEndText, tokensLeftText } from '@/lib/usage/allowance-text'
 
 export interface MeterRow {
   key: string

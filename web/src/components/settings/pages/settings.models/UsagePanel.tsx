@@ -9,8 +9,8 @@ import { cn } from '@/lib/utils'
 import { formatUsageAmount, moneyFormatter } from '@/lib/usage-format'
 import { useResetProviderUsageMutation } from '@/queries/useProvidersQuery'
 import { useNowMs } from '@/hooks/use-now-ms'
-import { formatEndsIn, formatResetIn } from '@/lib/time-left'
-import { allowanceEndText, tokensLeftText } from '@/lib/allowance-text'
+import { formatEndsIn, formatResetIn } from '@/lib/usage/time-left'
+import { allowanceEndText, tokensLeftText } from '@/lib/usage/allowance-text'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**

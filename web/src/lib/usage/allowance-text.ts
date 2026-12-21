@@ -3,7 +3,7 @@
  * ("62M of 100M tokens left") and when it ends ("Ends in 18d"), or, before
  * the first request starts its period, how long it runs from then.
  */
-import { formatEndsIn } from '@/lib/time-left'
+import { formatEndsIn } from '@/lib/usage/time-left'
 
 export interface UsageTokens {
   total: number

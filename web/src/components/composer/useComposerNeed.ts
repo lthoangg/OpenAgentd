@@ -36,7 +36,7 @@ export type ComposerNeed =
  * The hosted model's refusals (`AgentError::Hosted`): its own plain sentence,
  * so no raw code under it, and a retry before the reset meets the same answer.
  */
-const HOSTED_REFUSALS = new Set(['usage_limit_reached', 'hosted_model_unavailable', 'model_access_required', 'hosted_model_off'])
+const HOSTED_REFUSALS = new Set(['usage_limit_reached', 'hosted_model_unavailable', 'model_access_required', 'hosted_model_off', 'allowance_ended'])
 
 function detailOf(block: ContentBlock): string | null {
   const extra = block.extra ?? {}

@@ -41,6 +41,27 @@ fn a_used_up_hosted_allowance_ends_the_turn_with_its_reset_time() {
     assert!(matches!(other.recovery, Recovery::Wait(Wait::Quota { .. })), "{other:?}");
 }
 
+/// An ended allowance ends the turn for good, under the name the gate gave
+/// it, and says the other ways to keep going. A name that is blank or not
+/// plain text gives way to a generic one, and no reset is counted down.
+#[test]
+fn an_ended_hosted_allowance_ends_the_turn_under_its_name() {
+    let hosted = "agentd:fixture-model";
+    let ended = |name: &str| http(403, &format!(r#"{{"error":{{"code":"allowance_ended","name":{name},"ended_at":1767000000}}}}"#), None);
+    let (said, code, resets_at) = hosted_end(plan_recovery(&ended(r#""Free month""#), Spent::default(), None, || None, hosted));
+    assert_eq!((code, resets_at), ("allowance_ended", None));
+    assert!(said.starts_with("Free month ended."), "{said}");
+    assert!(said.contains("your own API key") && said.contains("sign in to a provider") && said.contains("local model"), "{said}");
+    for bad in [r#""  ""#, r#""line\nbreak""#, "null", &format!("\"{}\"", "x".repeat(81))] {
+        let (said, _, _) = hosted_end(plan_recovery(&ended(bad), Spent::default(), None, || None, hosted));
+        assert!(said.starts_with("The hosted model's free allowance ended."), "{bad}: {said}");
+    }
+    // A tier the gate does not know is no access, said the same way.
+    let unknown = http(403, r#"{"error":{"code":"tier_unknown"}}"#, None);
+    let (_, code, _) = hosted_end(plan_recovery(&unknown, Spent::default(), None, || None, hosted));
+    assert_eq!(code, "model_access_required");
+}
+
 /// A token the cloud refuses ends the turn at once and says why: the account
 /// has no access, or the hosted model is off for now. Neither is retried.
 #[test]

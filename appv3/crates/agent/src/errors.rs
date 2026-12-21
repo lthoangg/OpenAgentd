@@ -23,7 +23,7 @@ pub enum AgentError {
     /// The hosted model refused the turn for a reason a retry now will not
     /// fix. `code` is its wire code (`usage_limit_reached`,
     /// `hosted_model_unavailable`, `model_access_required`,
-    /// `hosted_model_off`); `resets_at` (unix seconds) when the gate gave one,
+    /// `hosted_model_off`, `allowance_ended`); `resets_at` (unix seconds) when the gate gave one,
     /// for a countdown the client keeps right. The message names no time.
     #[error("{message}")]
     Hosted { message: String, code: &'static str, resets_at: Option<i64> },

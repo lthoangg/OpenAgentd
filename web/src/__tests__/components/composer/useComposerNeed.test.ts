@@ -32,7 +32,7 @@ describe('runStoppedError', () => {
     const stopped = runStoppedError(state('idle', [{ id: 'u', type: 'user', content: 'go' }, capped]))
     expect(stopped).toMatchObject({ id: 'e2', detail: null, switchFirst: true, resetsAt: 1797783068 })
     expect(stopped?.copyText).toContain('usage_limit_reached')
-    for (const code of ['model_access_required', 'hosted_model_off', 'hosted_model_unavailable']) {
+    for (const code of ['model_access_required', 'hosted_model_off', 'hosted_model_unavailable', 'allowance_ended']) {
       const refused = { ...capped, extra: { ...capped.extra, code, resets_at: undefined } } as unknown as ContentBlock
       expect(runStoppedError(state('idle', [refused]))).toMatchObject({ detail: null, switchFirst: true, resetsAt: null })
     }

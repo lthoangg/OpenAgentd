@@ -20,6 +20,14 @@ pub enum Kind {
     Write,
 }
 
+/// A hunk line's kind: unchanged context, removed (`-`) or added (`+`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Op {
+    Keep,
+    Del,
+    Add,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Chunk {
     pub old: Vec<String>,
@@ -29,6 +37,8 @@ pub struct Chunk {
     pub scope_anchor: Option<String>,
     pub scope_is_literal: bool,
     pub context_pairs: Vec<(usize, usize)>,
+    /// Each hunk line's kind, in the order written.
+    pub ops: Vec<Op>,
     /// Lines that came with no `@@` line above them.
     pub headerless: bool,
 }
@@ -199,13 +209,16 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
         // Hunk lines with no `@@` above them are one hunk with an empty header.
         let c = chunk.get_or_insert_with(|| Chunk { headerless: true, ..Default::default() });
         if let Some(r) = line.strip_prefix('+') {
+            c.ops.push(Op::Add);
             c.new.push(r.into());
             c.raw_new.push(r.into());
         } else if let Some(r) = line.strip_prefix('-') {
+            c.ops.push(Op::Del);
             c.old.push(r.into());
             c.raw_old.push(r.into());
         } else {
             let text = line.strip_prefix(' ').unwrap_or(line);
+            c.ops.push(Op::Keep);
             c.context_pairs.push((c.old.len(), c.new.len()));
             c.old.push(text.into());
             c.new.push(text.into());
@@ -305,6 +318,57 @@ fn adjust_indent(window: &[String], old: &[String], new: &[String]) -> Vec<Strin
         }
     }
     new.to_vec()
+}
+
+/// The block's non-blank old lines (context and `-`), compared without
+/// trailing whitespace, as consecutive non-blank file lines from `scope`
+/// with only blank lines between them. Returns the window `start..end` and
+/// the text to write in its place, or nothing unless exactly one window
+/// matches. A block with no text, or a blank `-` line (no defined file
+/// line to remove), is not placed.
+fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> Option<(usize, usize, Vec<String>)> {
+    let old_ops: Vec<Op> = c.ops.iter().copied().filter(|op| *op != Op::Add).collect();
+    if old_ops.len() != c.old.len() || c.old.iter().zip(&old_ops).any(|(l, op)| *op == Op::Del && l.trim().is_empty()) {
+        return None;
+    }
+    let want: Vec<usize> = (0..c.old.len()).filter(|&i| !c.old[i].trim().is_empty()).collect();
+    let text: Vec<usize> = (scope..lines.len()).filter(|&i| !lines[i].trim().is_empty()).collect();
+    if want.is_empty() || want.len() > text.len() {
+        return None;
+    }
+    let hits: Vec<usize> = (0..=text.len() - want.len()).filter(|&j| want.iter().enumerate().all(|(n, &oi)| lines[text[j + n]].trim_end() == c.old[oi].trim_end())).collect();
+    let [j] = hits[..] else { return None };
+    let at: HashMap<usize, usize> = want.iter().enumerate().map(|(n, &oi)| (oi, text[j + n])).collect();
+    let (start, end) = (at[&want[0]], at[&want[want.len() - 1]] + 1);
+    // Walk the block: context keeps the file's line, `-` drops it, `+` goes
+    // right after the line above it, ahead of the file's blank lines. The
+    // file's blank lines stay, except between two removed lines.
+    let mut out = vec![];
+    let (mut next_file, mut after_del) = (start, false);
+    let (mut oi, mut ni) = (0, 0);
+    for op in &c.ops {
+        if *op == Op::Add {
+            out.push(c.new[ni].clone());
+            ni += 1;
+            continue;
+        }
+        let this = oi;
+        oi += 1;
+        if *op == Op::Keep {
+            ni += 1;
+        }
+        // A blank context line in the block: the file's layout wins.
+        let Some(&f) = at.get(&this) else { continue };
+        if !(after_del && *op == Op::Del) {
+            out.extend_from_slice(&lines[next_file..f]);
+        }
+        if *op == Op::Keep {
+            out.push(lines[f].clone());
+        }
+        next_file = f + 1;
+        after_del = *op == Op::Del;
+    }
+    Some((start, end, out))
 }
 
 fn lines_str(starts: &[usize]) -> String {
@@ -429,6 +493,13 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 starts = or_else(in_scope(find_matches(&lines, &c.raw_old, false)), &|| in_scope(find_matches(&lines, &c.raw_old, true)));
             }
             if starts.is_empty() {
+                if let Some((_, end, _)) = find_blank_tolerant(&lines, c, scope_start) {
+                    cursor = end;
+                    rules.push("blank_lines");
+                    continue;
+                }
+            }
+            if starts.is_empty() {
                 return Err(miss_error(path, &lines, &old));
             }
             if starts.len() > 1 {
@@ -480,21 +551,28 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 }
             }
             if starts.is_empty() {
-                return Err(miss_error(path, &lines, &c.old));
-            }
-            if starts.len() > 1 {
-                return Err(ambiguous_error(path, &starts, &c.old));
-            }
-            rules.push(rule);
-            start = starts[0];
-            let window = lines[start..start + old.len()].to_vec();
-            let mut an = new.clone();
-            for (oi, ni) in &c.context_pairs {
-                if *oi < window.len() && *ni < an.len() {
-                    an[*ni] = window[*oi].clone();
+                let Some((s, end, out)) = find_blank_tolerant(&lines, c, scope_start) else {
+                    return Err(miss_error(path, &lines, &c.old));
+                };
+                rules.push("blank_lines");
+                start = s;
+                old = lines[s..end].to_vec();
+                actual_new = out;
+            } else {
+                if starts.len() > 1 {
+                    return Err(ambiguous_error(path, &starts, &c.old));
                 }
+                rules.push(rule);
+                start = starts[0];
+                let window = lines[start..start + old.len()].to_vec();
+                let mut an = new.clone();
+                for (oi, ni) in &c.context_pairs {
+                    if *oi < window.len() && *ni < an.len() {
+                        an[*ni] = window[*oi].clone();
+                    }
+                }
+                actual_new = an;
             }
-            actual_new = an;
         }
         let new_start = start as i64 + 1;
         hunks.push(json!({"old_start": new_start - delta, "new_start": new_start}));

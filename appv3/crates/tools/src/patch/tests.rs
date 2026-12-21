@@ -403,3 +403,49 @@ fn a_closing_line_that_is_file_text_stays_file_text() {
     apply_patch(&d, "*** Begin Patch\n*** Update File: d.txt\n@@\n-a\n+A\n*** End Patch\n b\n*** End Patch").unwrap();
     assert_eq!(std::fs::read_to_string(t.path().join("d.txt")).unwrap(), "A\n*** End Patch\nb\n");
 }
+
+/// Applies `hunks` to `file` as one Update section, returning the new text
+/// and the rule that placed each hunk.
+fn apply_hunks(file: &str, hunks: &str) -> Result<(String, Vec<&'static str>), ToolError> {
+    let chunks = parse_patch(&format!("*** Begin Patch\n*** Update File: f.txt\n{hunks}\n*** End Patch"))?.remove(0).chunks;
+    apply_chunks(file, &chunks, "f.txt").map(|(text, _, rules)| (text, rules))
+}
+
+/// A block with a blank line more or fewer than the file still finds its
+/// place, and the file keeps its own blank lines.
+#[test]
+fn a_block_that_differs_only_in_blank_lines_applies() {
+    // A blank line dropped from the block.
+    let (out, rules) = apply_hunks("def f():\n    a = 1\n\n    return a\n", "@@\n def f():\n     a = 1\n-    return a\n+    return a + 1").unwrap();
+    assert_eq!(out, "def f():\n    a = 1\n\n    return a + 1\n");
+    assert_eq!(rules, ["blank_lines"]);
+    // The same in a CRLF file with no final newline.
+    let (out, _) = apply_hunks("def f():\r\n    a = 1\r\n\r\n    return a", "@@\n def f():\n     a = 1\n-    return a\n+    return a + 1").unwrap();
+    assert_eq!(out, "def f():\r\n    a = 1\r\n\r\n    return a + 1");
+    // An extra blank line in the block.
+    assert_eq!(apply_hunks("x\ny\nz\n", "@@\n x\n\n-y\n+Y\n z").unwrap().0, "x\nY\nz\n");
+    // A context-only hunk moves the cursor past its window, so the second
+    // hunk finds the `x` below it, not the one above.
+    let (out, rules) = apply_hunks("x\na\n\nb\nx\n", "@@\n a\n b\n@@\n-x\n+X").unwrap();
+    assert_eq!(out, "x\na\n\nb\nX\n");
+    assert_eq!(rules, ["blank_lines", "exact"]);
+    // An added line goes right after the line above it in the block, ahead
+    // of the file's blank lines.
+    assert_eq!(apply_hunks("c1\n\nc2\n", "@@\n c1\n+p\n c2").unwrap().0, "c1\np\n\nc2\n");
+    // A file blank line between two removed lines goes with them.
+    assert_eq!(apply_hunks("k\na\n\nb\nz\n", "@@\n k\n-a\n-b\n+B\n z").unwrap().0, "k\nB\nz\n");
+    // An exact match elsewhere still wins.
+    let (out, rules) = apply_hunks("a\n\nb\nzz\na\nb\n", "@@\n a\n-b\n+B").unwrap();
+    assert_eq!(out, "a\n\nb\nzz\na\nB\n");
+    assert_eq!(rules, ["exact"]);
+}
+
+/// Blank-line tolerance never guesses: two windows, a block with no text,
+/// or a blank line marked for removal stay refused.
+#[test]
+fn blank_line_tolerance_refuses_what_it_cannot_place() {
+    for (file, hunks) in [("a\n\nb\na\n\nb\n", "@@\n a\n-b\n+B"), ("a\nb\n", "@@\n\n+x"), ("a\n\nb\nc\n", "@@\n a\n-b\n-\n c")] {
+        let e = apply_hunks(file, hunks).unwrap_err().to_string();
+        assert!(e.starts_with("Could not find patch context"), "{hunks:?}: {e}");
+    }
+}

@@ -195,12 +195,20 @@ describe('the Servers level under Sessions', () => {
     expect(onBack).not.toHaveBeenCalled()
   })
 
-  const forwardSwipe = (el: Element) => {
-    fireEvent.touchStart(el, { touches: [{ clientX: 300, clientY: 300 }] })
-    fireEvent.touchMove(el, { touches: [{ clientX: 270, clientY: 302 }] })
+  // From the right screen edge, as the stack takes it.
+  const forwardSwipe = (el: Element, from = window.innerWidth - 5) => {
+    fireEvent.touchStart(el, { touches: [{ clientX: from, clientY: 300 }] })
+    fireEvent.touchMove(el, { touches: [{ clientX: from - 30, clientY: 302 }] })
     fireEvent.touchMove(el, { touches: [{ clientX: 10, clientY: 305 }] })
     fireEvent.touchEnd(el, { touches: [] })
   }
+
+  it('takes the swipe to Sessions only from the right edge: a drag in the middle (moving a caret) does nothing', () => {
+    serverConnected = true
+    const { onOpenSessions } = levels({ atSessions: true, atServers: true })
+    forwardSwipe(screen.getByTestId('servers'), 300)
+    expect(onOpenSessions).not.toHaveBeenCalled()
+  })
 
   it('swipes left from Servers up to Sessions while a server is connected', () => {
     serverConnected = true

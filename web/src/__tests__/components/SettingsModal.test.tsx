@@ -171,6 +171,22 @@ describe('SettingsModal — phone navigation', () => {
     expect(useSettingsStore.getState().mobileView).toBe('index')
     expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeTruthy()
   })
+  it('clears a search on Android Back before Back closes Settings', async () => {
+    phone = true
+    const { handleBackPress } = await import('@/lib/back-button')
+    useSettingsStore.setState({ open: false })
+    act(() => useSettingsStore.getState().openSettings())
+    renderModal()
+    const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }))
+    act(() => { fireEvent.change(nav.getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'text size' } }) })
+
+    act(() => { handleBackPress(false) })
+    expect(useSettingsStore.getState().open).toBe(true)
+    expect((nav.getByRole('searchbox', { name: 'Search settings' }) as HTMLInputElement).value).toBe('')
+
+    act(() => { handleBackPress(false) })
+    expect(useSettingsStore.getState().open).toBe(false)
+  })
 })
 
 describe('SettingsModal — one overlay frame', () => {

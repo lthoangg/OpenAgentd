@@ -27,6 +27,9 @@
  * read left to right in array order, so the last one is at the edge and is
  * the first to appear (put the weightier action last, as iOS does).
  *
+ * While a row is open, a press anywhere else only shuts it (its click is
+ * swallowed), as Mail's does.
+ *
  * The revealed buttons are for sighted touch users. While shut they are
  * ``aria-hidden`` and out of the tab order; keyboard and screen-reader users
  * reach the same actions through the row's own menu.
@@ -50,6 +53,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { swallowReleaseClick } from '@/hooks/use-long-press'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { SpringValue } from '@/lib/drawer-motion'
 import { mediumHapticFeedback, selectionHapticFeedback, softHapticFeedback } from '@/lib/haptics'
@@ -241,8 +245,20 @@ export function SwipeRow({ actions, disabled = false, fullSwipe = false, childre
       const root = rootRef.current
       if (root && event.target instanceof Node && event.target.contains(root)) self.close()
     }
+    // A press anywhere else only shuts the row, as Mail's: the tap's click
+    // (another row, a button) is swallowed, so it opens nothing.
+    const onPressElsewhere = (event: PointerEvent) => {
+      const root = rootRef.current
+      if (!root || (event.target instanceof Node && root.contains(event.target))) return
+      self.close()
+      swallowReleaseClick()
+    }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    return () => document.removeEventListener('scroll', onScroll, true)
+    document.addEventListener('pointerdown', onPressElsewhere, true)
+    return () => {
+      document.removeEventListener('scroll', onScroll, true)
+      document.removeEventListener('pointerdown', onPressElsewhere, true)
+    }
   }, [open, self])
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {

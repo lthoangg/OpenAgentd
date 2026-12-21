@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Loader2, MoreHorizontal } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { useTouchFirst } from '@/hooks/use-touch-first'
+import { useLongPress } from '@/hooks/use-long-press'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { usePauseScheduledTaskMutation, useResumeScheduledTaskMutation, useTriggerScheduledTaskMutation } from '@/queries'
@@ -12,7 +13,7 @@ import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { ROW_ACTION, listRowSurface } from '@/components/ui/list-row'
 import { TEXT } from '@/components/ui/panel-tokens'
-import { automationSummary, TASK_LONG_PRESS_MOVE_TOLERANCE, TASK_LONG_PRESS_MS } from './utils'
+import { automationSummary } from './utils'
 import { Switch } from '@/components/ui/switch'
 import { Chip } from '@/components/ui/chip'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
@@ -43,14 +44,12 @@ export function TaskListItem({
   const actionsPoint = actions.menuAt
   // A phone's menu is an action sheet, from ⋯ or a long press alike.
   const phoneSheet = useTouchFirst() && isMobile
-  // A finger held on the row: where it went down and the timer that opens
-  // the menu; ``null`` when no press is held.
-  const pressRef = useRef<{ start: { x: number; y: number }; timer: number } | null>(null)
-
-  const clearLongPress = () => {
-    if (pressRef.current) window.clearTimeout(pressRef.current.timer)
-    pressRef.current = null
-  }
+  // A finger held on the row opens the menu where it went down.
+  const pressPoint = useRef({ x: 0, y: 0 })
+  const longPress = useLongPress(isMobile && isTauriMobile, () => {
+    mediumHapticFeedback()
+    actions.openMenu(pressPoint.current)
+  })
 
   const triggerTask = () => triggerMutation.mutate(task.slug)
   const togglePaused = () => {
@@ -76,29 +75,15 @@ export function TaskListItem({
         event.preventDefault()
         actions.openMenu({ x: event.clientX, y: event.clientY })
       }}
+      // A hold opens the menu, and its release's click opens nothing (use-long-press.ts).
       onPointerDown={(event) => {
-        if (!isMobile || !isTauriMobile || event.pointerType === 'mouse') return
-        clearLongPress()
-        const start = { x: event.clientX, y: event.clientY }
-        pressRef.current = { start, timer: window.setTimeout(() => {
-          pressRef.current = null
-          mediumHapticFeedback()
-          actions.openMenu({ x: event.clientX, y: event.clientY })
-        }, TASK_LONG_PRESS_MS) }
+        pressPoint.current = { x: event.clientX, y: event.clientY }
+        longPress.onPointerDown(event)
       }}
-      onPointerMove={(event) => {
-        const start = pressRef.current?.start
-        if (!start) return
-        if (
-          Math.abs(event.clientX - start.x) > TASK_LONG_PRESS_MOVE_TOLERANCE ||
-          Math.abs(event.clientY - start.y) > TASK_LONG_PRESS_MOVE_TOLERANCE
-        ) {
-          clearLongPress()
-        }
-      }}
-      onPointerUp={clearLongPress}
-      onPointerCancel={clearLongPress}
-      onPointerLeave={clearLongPress}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
+      onPointerLeave={longPress.onPointerLeave}
       aria-current={isSelected || undefined}
       className={cn(
         'group relative min-h-16 w-full px-4 py-3 text-left transition-colors focus-visible:ring-inset',

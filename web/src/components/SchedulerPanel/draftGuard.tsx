@@ -63,5 +63,7 @@ export function useSchedulerDraftGuard() {
     </SchedulerDraftContext.Provider>
   )
 
-  return { guard, provide }
+  const isDirty = useCallback(() => dirtyRef.current, [])
+
+  return { guard, provide, isDirty }
 }

@@ -202,6 +202,19 @@ async function runJourney(browser, name, run, width, report) {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
       await cdp.detach()
     },
+    /** Drag a finger (phone only) from one point to another, in screen px, over ``ms``. */
+    swipe: async (from, to, ms = 240) => {
+      const cdp = await page.context().newCDPSession(page)
+      const steps = 8
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] })
+      for (let i = 1; i <= steps; i++) {
+        const point = { x: Math.round(from.x + ((to.x - from.x) * i) / steps), y: Math.round(from.y + ((to.y - from.y) * i) / steps) }
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] })
+        await page.waitForTimeout(ms / steps)
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await cdp.detach()
+    },
     async step(stepName, fn) {
       n += 1
       const base = `${name}-${width}-${n}-${stepName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`

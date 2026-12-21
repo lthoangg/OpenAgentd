@@ -9,6 +9,8 @@
  * large title, a quiet icon tile per row for fast scanning, and no
  * descriptions; those live on each section's own page.
  */
+import { useEffect, type RefObject } from 'react'
+
 import { PanelLinkRow } from '@/components/ui/link-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { SectionCard } from '@/components/ui/section-card'
@@ -24,17 +26,32 @@ export function SettingsMobileIndex({
   onSelect,
   onOpenHit,
   phone = false,
+  clearSearchRef,
 }: {
   onSelect: (section: SettingsSection) => void
   /** A search result: a section, or one setting inside it. Defaults to opening its section. */
   onOpenHit?: (hit: SettingsHit) => void
   /** iOS Settings style: large title, icon tiles, no descriptions. */
   phone?: boolean
+  /** Set to a function that clears a search in progress (true) or does nothing (false): Android Back clears it first. */
+  clearSearchRef?: RefObject<(() => boolean) | null>
 }) {
   const sections = useVisibleSettingsSections()
   const counts = useSettingsSectionCounts()
   const search = useSettingsSearch(sections)
   const openHit = onOpenHit ?? ((hit: SettingsHit) => onSelect(hit.section))
+  const { searching, setQuery } = search
+  useEffect(() => {
+    if (!clearSearchRef) return
+    clearSearchRef.current = () => {
+      if (!searching) return false
+      setQuery('')
+      return true
+    }
+    return () => {
+      clearSearchRef.current = null
+    }
+  }, [clearSearchRef, searching, setQuery])
 
   return (
     <nav data-settings-page="" aria-label="Settings sections" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)">

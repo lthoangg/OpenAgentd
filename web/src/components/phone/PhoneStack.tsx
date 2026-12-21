@@ -11,7 +11,7 @@
  *
  * Back is by level, not by history: the ‹ button, a swipe from the left edge
  * and Android Back all call ``onBack``, which routes to the parent. The edge
- * swipe follows the finger exactly (``SpringValue`` writes ``translate``
+ * swipe (``useEdgeBack``, shared with the canvas page) follows the finger exactly (``SpringValue`` writes ``translate``
  * straight to the DOM, so the transcript never re-renders per frame) and on
  * release springs on with the finger's speed: past a third of the width or a
  * flick pops, otherwise the page springs back.
@@ -22,19 +22,9 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useBackHandler } from '@/lib/back-button'
 import { SpringValue } from '@/lib/drawer-motion'
 import { haptic, outcomeHapticFeedback } from '@/lib/haptics'
+export { EDGE_ZONE } from './useEdgeBack'
+import { EDGE_ZONE, dragCommits, startDrag, touchOwnedBy, trackDrag, useEdgeBack, type EdgeDrag } from './useEdgeBack'
 
-/** px from the left screen edge where a back swipe may start (iOS: ~20). */
-export const EDGE_ZONE = 24
-/** px of travel before the axis locks. */
-const AXIS_LOCK_SLOP = 8
-/** Horizontal travel must beat vertical by this much to be a back swipe (as use-edge-swipe). */
-const HORIZONTAL_DOMINANCE = 1.5
-/** Fraction of the width past which a slow release pops. */
-const COMMIT_FRACTION = 1 / 3
-/** px/ms: a flick this fast pops whatever the distance. */
-const FLING_VELOCITY = 0.5
-/** A flick still needs this much travel, so a tap's jitter never pops. */
-const FLING_MIN_DISTANCE = 32
 /** How far (fraction of the width) the root drifts left under a pushed page. */
 const PARALLAX = 0.3
 /** Scrim strength over the root at full push. */
@@ -52,23 +42,13 @@ export interface PhoneStackProps {
   /** Edge swipe and Android Back may pop; off while a sheet or overlay is up. */
   backEnabled?: boolean
   /**
-   * Swiping left on the root pushes the page (Servers → Sessions). Off when
+   * Swiping left from the root's right edge pushes the page (Servers →
+   * Sessions). Off when
    * absent. ``forwardBlocked`` makes the swipe rubber-band back with an
    * error tick instead (no server to open).
    */
   onForward?: () => void
   forwardBlocked?: boolean
-}
-
-interface Drag {
-  startX: number
-  startY: number
-  width: number
-  axis: 'pending' | 'x' | 'y'
-  dx: number
-  lastX: number
-  lastT: number
-  velocity: number
 }
 
 export function PhoneStack({ root, page, pushed, onBack, backEnabled = true, onForward, forwardBlocked = false }: PhoneStackProps) {
@@ -80,8 +60,7 @@ export function PhoneStack({ root, page, pushed, onBack, backEnabled = true, onF
   // page. Only the two ends set state; frames in between write the DOM.
   const [settled, setSettled] = useState<0 | 1>(pushed ? 1 : 0)
   const settledRef = useRef(settled)
-  const drag = useRef<Drag | null>(null)
-  const forwardDrag = useRef<Drag | null>(null)
+  const forwardDrag = useRef<EdgeDrag | null>(null)
   // A forward swipe is pulling the page in: show it before it settles.
   const [peeking, setPeeking] = useState(false)
 
@@ -114,82 +93,41 @@ export function PhoneStack({ root, page, pushed, onBack, backEnabled = true, onF
     spring.reduced = reduced
   }, [spring, reduced])
 
+  const { handlers: backHandlers, dragRef: backDrag } = useEdgeBack({ enabled: pushed && backEnabled, driver: spring, onBack })
+
   // The route moved: animate to it, unless the finger is still on the page.
   useEffect(() => {
-    if (drag.current?.axis === 'x') return
+    if (backDrag.current?.axis === 'x') return
     spring.settle(pushed ? 1 : 0)
-  }, [spring, pushed])
+  }, [spring, pushed, backDrag])
 
   useBackHandler(pushed && backEnabled, onBack)
 
-  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (!pushed || !backEnabled || event.touches.length !== 1) return
-    const touch = event.touches[0]
-    if (touch.clientX > EDGE_ZONE) return
-    const width = pageRef.current?.getBoundingClientRect().width || window.innerWidth
-    drag.current = { startX: touch.clientX, startY: touch.clientY, width, axis: 'pending', dx: 0, lastX: touch.clientX, lastT: event.timeStamp, velocity: 0 }
-  }
+  // One soft tap for a push, whether a tap or a swipe made it.
+  const wasPushed = useRef(pushed)
+  useEffect(() => {
+    if (pushed && !wasPushed.current) haptic('tick')
+    wasPushed.current = pushed
+  }, [pushed])
 
-  const onTouchMove = (event: TouchEvent<HTMLDivElement>) => {
-    const state = drag.current
-    if (!state || state.axis === 'y') return
-    const touch = event.touches[0]
-    const dx = touch.clientX - state.startX
-    const dy = touch.clientY - state.startY
-    if (state.axis === 'pending') {
-      if (Math.hypot(dx, dy) < AXIS_LOCK_SLOP) return
-      state.axis = dx > 0 && Math.abs(dx) > HORIZONTAL_DOMINANCE * Math.abs(dy) ? 'x' : 'y'
-      if (state.axis === 'y') return
-    }
-    const dt = event.timeStamp - state.lastT
-    if (dt > 0) state.velocity = (touch.clientX - state.lastX) / dt
-    state.lastX = touch.clientX
-    state.lastT = event.timeStamp
-    state.dx = Math.max(0, dx)
-    spring.set(1 - state.dx / state.width)
-  }
-
-  const onTouchEnd = () => {
-    const state = drag.current
-    drag.current = null
-    if (!state || state.axis !== 'x') return
-    // px/ms of the finger → progress/s of the page (rightwards lowers it).
-    const velocity = (-state.velocity * 1000) / state.width
-    const flung = state.velocity > FLING_VELOCITY && state.dx > FLING_MIN_DISTANCE
-    if (flung || state.dx > state.width * COMMIT_FRACTION) {
-      haptic('tick')
-      spring.settle(0, velocity)
-      onBack()
-    } else {
-      spring.settle(1, velocity)
-    }
-  }
-
-  // Forward: a leftward swipe anywhere on the root pulls the page in.
+  // Forward: a leftward swipe from the right edge of the root pulls the page in.
   const onRootTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    forwardDrag.current = null
     if (pushed || !onForward || event.touches.length !== 1) return
     const touch = event.touches[0]
-    const width = rootRef.current?.getBoundingClientRect().width || window.innerWidth
-    forwardDrag.current = { startX: touch.clientX, startY: touch.clientY, width, axis: 'pending', dx: 0, lastX: touch.clientX, lastT: event.timeStamp, velocity: 0 }
+    const rect = event.currentTarget.getBoundingClientRect()
+    const width = rect.width || window.innerWidth
+    if ((rect.right || width) - touch.clientX > EDGE_ZONE || !touchOwnedBy(event.currentTarget, event.target)) return
+    forwardDrag.current = startDrag(touch.clientX, touch.clientY, width, event.timeStamp)
   }
 
   const onRootTouchMove = (event: TouchEvent<HTMLDivElement>) => {
     const state = forwardDrag.current
-    if (!state || state.axis === 'y') return
+    if (!state) return
     const touch = event.touches[0]
-    const dx = state.startX - touch.clientX
-    const dy = touch.clientY - state.startY
-    if (state.axis === 'pending') {
-      if (Math.hypot(dx, dy) < AXIS_LOCK_SLOP) return
-      state.axis = dx > 0 && Math.abs(dx) > HORIZONTAL_DOMINANCE * Math.abs(dy) ? 'x' : 'y'
-      if (state.axis === 'y') return
-      setPeeking(true)
-    }
-    const dt = event.timeStamp - state.lastT
-    if (dt > 0) state.velocity = (state.lastX - touch.clientX) / dt
-    state.lastX = touch.clientX
-    state.lastT = event.timeStamp
-    state.dx = Math.max(0, dx)
+    const wasPending = state.axis === 'pending'
+    if (!trackDrag(state, touch.clientX, state.startX - touch.clientX, touch.clientY - state.startY, event.timeStamp, -1)) return
+    if (wasPending) setPeeking(true)
     spring.set((forwardBlocked ? state.dx * RUBBER_BAND : state.dx) / state.width)
   }
 
@@ -199,15 +137,13 @@ export function PhoneStack({ root, page, pushed, onBack, backEnabled = true, onF
     if (!state || state.axis !== 'x') return
     setPeeking(false)
     const velocity = (state.velocity * 1000) / state.width
-    const flung = state.velocity > FLING_VELOCITY && state.dx > FLING_MIN_DISTANCE
-    const commit = flung || state.dx > state.width * COMMIT_FRACTION
+    const commit = dragCommits(state)
     if (forwardBlocked) {
       if (commit) void outcomeHapticFeedback('error')
       spring.settle(0)
       return
     }
     if (commit) {
-      haptic('tick')
       spring.settle(1, velocity)
       onForward?.()
     } else {
@@ -234,10 +170,7 @@ export function PhoneStack({ root, page, pushed, onBack, backEnabled = true, onF
         inert={!pushed}
         aria-hidden={!pushed ? true : undefined}
         className={atRoot ? 'invisible absolute inset-0' : 'absolute inset-0 bg-(--bg-page) shadow-(--shadow-depth)'}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchEnd}
+        {...backHandlers}
       >
         {page}
       </div>

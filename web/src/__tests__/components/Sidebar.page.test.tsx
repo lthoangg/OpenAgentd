@@ -449,15 +449,6 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/', search: { workspace: '/repo/project' } }))
   })
 
-  it('taps a light haptic when ✎ pushes the draft', async () => {
-    await renderPage()
-    softHaptic.mockClear()
-
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
-
-    expect(softHaptic).toHaveBeenCalledTimes(1)
-  })
-
   it('opens a draft in the current workspace from ✎ when the session has no handler', async () => {
     // A session is on screen, so the draft is a new screen (an empty draft already open stays).
     await renderPage({ currentSessionId: 's-1' })
@@ -491,6 +482,22 @@ describe('Sidebar page mode: search', () => {
     expect(screen.queryByPlaceholderText('Search sessions')).toBeNull()
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
     expect(view.container.querySelector('[data-sessions-page-bar]')?.hasAttribute('data-title-visible')).toBe(false)
+  })
+
+  it('closes the search on Android Back before Back leaves Sessions', async () => {
+    const { view } = await renderPage()
+    const bar = view.container.querySelector('[data-sessions-page-bar]') as HTMLElement
+    const { handleBackPress, registerBackHandler } = await import('@/lib/back-button')
+    const leave = mock(() => {})
+    const unregister = registerBackHandler(leave)
+    try {
+      fireEvent.click(within(bar).getByRole('button', { name: 'Search sessions' }))
+      act(() => { handleBackPress(false) })
+      expect(screen.queryByPlaceholderText('Search sessions')).toBeNull()
+      expect(leave).not.toHaveBeenCalled()
+    } finally {
+      unregister()
+    }
   })
 
   it('reveals the search field under the title on a short pull, without refreshing', async () => {

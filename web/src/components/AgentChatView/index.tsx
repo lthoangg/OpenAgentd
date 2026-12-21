@@ -242,7 +242,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleOpenSideQuestions,
     handleOpenResult,
     handleOpenTerminal,
-    edgeSwipeHandlers,
+    edgeSwipeHandlers, canvasBackHandlers,
   } = useOverlayState({
     isMobile,
     phoneStack,
@@ -252,8 +252,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     togglePalette,
     toggleQuickOpen,
   })
-  // F6 / ⇧F6 walk the window's areas (sidebar, transcript, composer, the
-  // Review panel's groups, status bar). Phones have no keyboard areas.
+  // F6 / ⇧F6 walk the window's areas; phones have no keyboard areas.
   useFocusRegions(!isMobile)
 
   const { handleOpenSession, handleOpenLead } = useSessionLinks(parentSessionId)
@@ -753,6 +752,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onRequestClose={() => setWorkspacePanel(null)}
               chatTitle={chatTitle}
               dragHandlers={dragHandlers}
+              phoneBackHandlers={canvasBackHandlers}
               // Covering the chat, the canvas owns the panel and its strip is
               // the one header: the chat header's lead (traffic lights' room,
               // sidebar buttons) moves onto it, then "‹ chat title" with the

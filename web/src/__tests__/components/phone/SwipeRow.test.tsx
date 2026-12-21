@@ -360,6 +360,29 @@ describe('SwipeRow', () => {
     expect(screen.getAllByRole('button', { name: 'Pin' })).toHaveLength(1)
   })
 
+  it('only shuts the open row when another row is tapped: that tap opens nothing (Mail)', () => {
+    const onSecond = mock(() => {})
+    render(
+      <>
+        {row({ name: 'First' })}
+        {row({ name: 'Second', onRowClick: onSecond })}
+      </>,
+    )
+    const first = parts('First')
+    slowDrag(rowButton('First'), 300, 200)
+
+    pointer('pointerDown', rowButton('Second'), 200, 60, 300)
+    pointer('pointerUp', rowButton('Second'), 200, 60, 340)
+    fireEvent.click(rowButton('Second'))
+    expect(first.content.style.translate).toBe('')
+    expect(onSecond).not.toHaveBeenCalled()
+
+    // The next tap is a tap again.
+    pointer('pointerDown', rowButton('Second'), 200, 60, 600)
+    fireEvent.click(rowButton('Second'))
+    expect(onSecond).toHaveBeenCalledTimes(1)
+  })
+
   it('shuts the open row as soon as another is grabbed, not only when it opens', () => {
     render(
       <>

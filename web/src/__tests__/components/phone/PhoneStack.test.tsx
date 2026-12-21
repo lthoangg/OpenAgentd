@@ -4,8 +4,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => true }))
+const softTap = mock(() => {})
+mock.module('@/lib/haptics', () => ({
+  haptic: softTap,
+  outcomeHapticFeedback: async () => {},
+}))
 
 const { PhoneStack, EDGE_ZONE } = await import('@/components/phone/PhoneStack')
 const { handleBackPress, _resetBackHandlersForTests } = await import('@/lib/back-button')
@@ -102,5 +108,53 @@ describe('PhoneStack', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
     rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed={false} onBack={onBack} />)
     expect(handleBackPress(false)).toBe('background')
+  })
+
+  it('ignores a swipe inside a sheet the page opened: a portal is not the page', () => {
+    const onBack = mock(() => {})
+    const sheet = document.createElement('div')
+    document.body.appendChild(sheet)
+    try {
+      render(<PhoneStack root={<p>Sessions</p>} page={<>{createPortal(<p>Model sheet</p>, sheet)}</>} pushed onBack={onBack} />)
+      const inSheet = screen.getByText('Model sheet')
+      let t = 1000
+      touch('touchStart', inSheet, [{ clientX: 4, clientY: 300 }], t)
+      for (const x of [40, 200, 330]) touch('touchMove', inSheet, [{ clientX: x, clientY: 300 }], (t += 40))
+      touch('touchEnd', inSheet, [], t + 40)
+      expect(onBack).not.toHaveBeenCalled()
+    } finally {
+      sheet.remove()
+    }
+  })
+
+  it('pops from inside a sheet that holds the stack (Settings): the sheet mark is outside it', () => {
+    const onBack = mock(() => {})
+    render(
+      <div data-swipe-ignore>
+        <PhoneStack root={<p>Settings</p>} page={<p>Memory</p>} pushed onBack={onBack} />
+      </div>,
+    )
+    swipe(EDGE_ZONE - 10, 220, { ms: 60 })
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a swipe on a control inside the page that owns its own drag', () => {
+    const onBack = mock(() => {})
+    render(<PhoneStack root={<p>Sessions</p>} page={<div data-swipe-ignore>Segments</div>} pushed onBack={onBack} />)
+    const control = screen.getByText('Segments')
+    let t = 1000
+    touch('touchStart', control, [{ clientX: 4, clientY: 300 }], t)
+    for (const x of [40, 200, 330]) touch('touchMove', control, [{ clientX: x, clientY: 300 }], (t += 40))
+    touch('touchEnd', control, [], t + 40)
+    expect(onBack).not.toHaveBeenCalled()
+  })
+
+  it('gives one soft tap for a push, however it was made, and none for a pop', () => {
+    softTap.mockClear()
+    const { rerender } = render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed={false} onBack={() => {}} />)
+    rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed onBack={() => {}} />)
+    expect(softTap).toHaveBeenCalledTimes(1)
+    rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed={false} onBack={() => {}} />)
+    expect(softTap).toHaveBeenCalledTimes(1)
   })
 })

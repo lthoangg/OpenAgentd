@@ -12,9 +12,6 @@ export const FIELD_LABEL = 'mb-2 block text-xs text-(--color-text)'
 export const FIELD_HINT = 'mt-2 text-meta leading-relaxed text-(--color-text-muted)'
 export const FIELD_ERROR = 'mt-2 text-meta leading-relaxed text-(--color-error)'
 
-export const TASK_LONG_PRESS_MS = 520
-export const TASK_LONG_PRESS_MOVE_TOLERANCE = 10
-
 /** Interval units the forms offer, largest first. */
 export const INTERVAL_UNITS = [
   { value: 'days', label: 'days', seconds: 86_400 },

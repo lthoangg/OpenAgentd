@@ -18,6 +18,7 @@ import { TaskDetailView } from './TaskDetailView'
 import { TaskListPane } from './TaskListPane'
 import { SchedulerChromeContext } from './chrome'
 import { useSchedulerDraftGuard } from './draftGuard'
+import { setCanvasCloseGuard } from '@/components/WorkspacePanel/canvas-close-guard'
 import { viewedTaskId } from './scheduler-view-state'
 import { useSchedulerView } from './useSchedulerView'
 import { computerMidSentence } from '@/lib/app-backend'
@@ -27,7 +28,9 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
   const [view, sendView] = useSchedulerView()
   const tasksQuery = useScheduledTasksQuery()
   const { refetch } = tasksQuery
-  const { guard, provide } = useSchedulerDraftGuard()
+  const { guard, provide, isDirty } = useSchedulerDraftGuard()
+  // Closing the canvas over a half-written automation asks first.
+  useEffect(() => setCanvasCloseGuard({ dirty: isDirty, ask: guard }), [isDirty, guard])
   const computer = useComputerName().name
   const navigate = useNavigate()
   // A run opens in the chat beside the canvas.

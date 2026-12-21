@@ -13,9 +13,10 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
-import { useEdgeSwipe } from '@/hooks/use-edge-swipe'
 import { _resetDrawerMotionsForTests, getDrawerMotion } from '@/lib/drawer-motion'
 import { gitDiffResponse } from '../git-diff-mock'
+import { setCanvasCloseGuard } from '@/components/WorkspacePanel/canvas-close-guard'
+import { useCanvasEdgeBack } from '@/components/AgentChatView/useCanvasEdgeBack'
 
 const WORKSPACE = '/repo/project'
 const WIDTH = 390
@@ -246,21 +247,21 @@ describe('Review panel on a phone — motion', () => {
 
 describe('Review panel on a phone — dragged closed by the edge swipe', () => {
   /**
-   * The shell's edge swipe, as ``useOverlayState`` wires it for a phone: the
-   * Review panel is the open drawer, and its travel is the screen's width.
+   * The stack's back swipe, as the chat wires it to a phone's canvas
+   * (``useCanvasEdgeBack``): from the left edge, its travel the screen's width.
    */
   async function renderWithEdgeSwipe(onClose: () => void) {
-    const tree = await dock(queryClient(), { onRequestClose: onClose })
-    function Shell() {
-      const { handlers } = useEdgeSwipe({
-        activeDrawer: 'workspace-panel',
-        right: { id: 'workspace-panel', open: () => {} },
-        close: onClose,
-        drawerWidth: window.innerWidth,
-      })
-      return <div data-testid="shell" {...handlers}>{tree}</div>
+    const { WorkspacePanel } = await import('@/components/WorkspacePanel')
+    const client = queryClient()
+    function Chat() {
+      const handlers = useCanvasEdgeBack({ open: true, close: onClose })
+      return (
+        <QueryClientProvider client={client}>
+          <WorkspacePanel workspace={WORKSPACE} open mobile onRequestClose={onClose} phoneBackHandlers={handlers} />
+        </QueryClientProvider>
+      )
     }
-    await act(async () => { render(<Shell />) })
+    await act(async () => { render(<Chat />) })
     return document.querySelector<HTMLElement>('[data-phone-nav-bar]')!
   }
 
@@ -308,5 +309,38 @@ describe('Review panel on a phone — dragged closed by the edge swipe', () => {
     expect(onClose).not.toHaveBeenCalled()
     settle()
     expect(drawer().style.translate).toBe('')
+  })
+  it('only starts at the left edge: a drag from the middle (a segmented control, a switch) leaves it open', async () => {
+    const onClose = mock(() => {})
+    const bar = await renderWithEdgeSwipe(onClose)
+
+    fireEvent.touchStart(bar, finger(120))
+    fireEvent.touchMove(bar, finger(330, 302))
+    fireEvent.touchEnd(bar)
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(drawer().style.translate).toBe('')
+  })
+
+  it('asks first over unsaved input, and springs back open', async () => {
+    const onClose = mock(() => {})
+    let asked: (() => void) | null = null
+    const ask = mock((...args: unknown[]) => { asked = args[0] as () => void })
+    const bar = await renderWithEdgeSwipe(onClose)
+    const remove = setCanvasCloseGuard({ dirty: () => true, ask })
+    try {
+      fireEvent.touchStart(bar, finger(4))
+      fireEvent.touchMove(bar, finger(204, 306))
+      fireEvent.touchEnd(bar)
+
+      expect(onClose).not.toHaveBeenCalled()
+      expect(ask).toHaveBeenCalledTimes(1)
+      settle()
+      expect(drawer().style.translate).toBe('')
+      asked!()
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      remove()
+    }
   })
 })

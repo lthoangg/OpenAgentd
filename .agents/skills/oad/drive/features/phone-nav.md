@@ -18,6 +18,11 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
 - The list ends with "On <computer>": Automations (the next run) and Usage
   (this week's spend).
 - A chat's ‹ Chats goes back up; ‹ Computers goes down to the computers.
+- Back is one gesture everywhere: a swipe from the left edge (24px) goes
+  back from a chat and from the canvas, following the finger. A swipe
+  inside a sheet never goes back behind it. Sessions comes in over
+  Computers only by a swipe from the right edge. Android Back closes a
+  search (Sessions, Settings) before it leaves.
 - Empty projects are hidden. With no chats at all, Chats says "No chats yet"
   with a **Start a chat** button, not a bare "Projects" heading.
 
@@ -39,6 +44,9 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
   View options or "Start a session" button (the `phone-nav` journey checks
   it before seeding any chat).
 - The tree's heading is "Workspaces", shown once a session exists.
+
+- `swipe(from, to)` drags a finger in screen px (CDP touch events);
+  `phone-nav` uses it for the sheet, canvas and Computers swipes.
 
 ## Gotchas
 

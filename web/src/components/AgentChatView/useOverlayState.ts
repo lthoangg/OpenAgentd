@@ -62,7 +62,7 @@
  */
 import { usePlanReview } from '@/components/PlanReview/plan-review-state'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, HTMLAttributes, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { listCodingWorkspaceFiles, statCodingWorkspaceFile } from '@/api/client'
 import { queryKeys } from '@/queries'
@@ -80,6 +80,8 @@ import { resolveSidebarCollapsed, sidebarAutoExpandFrom, sidebarIsDrawer } from 
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useViewportAtLeast, useViewportMatches } from '@/hooks/use-viewport-width'
 import { useEdgeSwipe, type EdgeSwipeHandlers } from '@/hooks/use-edge-swipe'
+import { requestCanvasClose } from '@/components/WorkspacePanel/canvas-close-guard'
+import { useCanvasEdgeBack } from './useCanvasEdgeBack'
 import { APP_EVENTS } from '@/lib/app-events'
 import { registerTerminalRunner } from '@/lib/terminal-run'
 import { requestTerminalShow } from '@/stores/useTerminalStore'
@@ -218,6 +220,7 @@ export interface UseOverlayStateResult {
   openRightDrawer: () => void
 
   edgeSwipeHandlers: EdgeSwipeHandlers
+  canvasBackHandlers: HTMLAttributes<HTMLElement>
 }
 
 export function useOverlayState({
@@ -721,13 +724,19 @@ export function useOverlayState({
   const { handlers: edgeSwipeHandlers } = useEdgeSwipe({
     activeDrawer,
     left: phoneStack ? undefined : { id: 'sidebar', open: openLeftDrawer },
-    right: workspacePanelOpenForSwipe ? { id: 'workspace-panel', open: openRightDrawer } : undefined,
+    // A phone's canvas is a page: its button opens it, never this swipe.
+    right: workspacePanelOpenForSwipe && !phoneStack ? { id: 'workspace-panel', open: openRightDrawer } : undefined,
     close: closeAllDrawers,
   })
+  // ...and goes back to the chat by the left-edge swipe, as a stacked page.
+  const canvasBackHandlers = useCanvasEdgeBack({ open: Boolean(phoneStack) && workspacePanel !== null, close: () => setWorkspacePanel(null) })
 
-  // Android Back closes an open drawer before it navigates. Drawers are not
-  // keyboard layers, so they register with the Back handler directly.
-  useBackHandler(isMobile && (activeDrawer !== null || fileViewer !== null), closeAllDrawers)
+  // Android Back closes an open drawer before it navigates (drawers are not
+  // keyboard layers); the canvas asks first over unsaved input.
+  useBackHandler(isMobile && (activeDrawer !== null || fileViewer !== null), () => {
+    if (fileViewer !== null || mobileSidebarOpen) closeAllDrawers()
+    else requestCanvasClose(closeAllDrawers)
+  })
 
   return {
     mobileSidebarOpen,
@@ -785,5 +794,6 @@ export function useOverlayState({
     openRightDrawer,
 
     edgeSwipeHandlers,
+    canvasBackHandlers,
   }
 }

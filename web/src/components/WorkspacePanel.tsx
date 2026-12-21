@@ -62,6 +62,7 @@ import { PhoneReviewBar } from './WorkspacePanel/PhoneReviewBar'
 import { PhoneBarSlot } from './WorkspacePanel/phone-bar-slot'
 import { usePlanBarStatus } from './PlanReview/plan-bar-status'
 import { useDockFrame } from './WorkspacePanel/useDockFrame'
+import { requestCanvasClose } from './WorkspacePanel/canvas-close-guard'
 import { revealTab } from '@/lib/reveal-tab'
 import { useDockOpenFocus } from './WorkspacePanel/useDockOpenFocus'
 import { useDockQueries } from './WorkspacePanel/useDockQueries'
@@ -131,6 +132,7 @@ export function WorkspacePanel({
   coverLead,
   chatTitle = null,
   dragHandlers,
+  phoneBackHandlers,
 }: {
   workspace: string
   open: boolean
@@ -207,6 +209,8 @@ export function WorkspacePanel({
   chatTitle?: string | null
   /** ``useTauriDrag``'s handlers: the tab strip's free space moves the window, as the chat header's does. */
   dragHandlers?: React.HTMLAttributes<HTMLElement>
+  /** A phone's page: the stack's left-edge back swipe (``useEdgeBack``, from the chat). */
+  phoneBackHandlers?: React.HTMLAttributes<HTMLElement>
 }) {
   const prefersReducedMotion = useReducedMotion()
   const platform = usePlatform()
@@ -219,6 +223,8 @@ export function WorkspacePanel({
   // A phone is touch and narrow: its Review panel is a page over the chat. A
   // narrow mouse window (``mobile`` without touch) keeps the drawer.
   const phone = useIsPhone() && mobile
+  // Every way the canvas closes asks first over unsaved input (canvas-close-guard.ts).
+  const requestClose = onRequestClose && (() => requestCanvasClose(onRequestClose))
   // Each preview tab's listener, closed with the last tab using it (DockPreviewPages.tsx).
   const { handlePreviewId, handleTabClosed } = usePreviewListeners()
   // Where you are decides: Chat and a folder without Git have no Changes
@@ -280,7 +286,7 @@ export function WorkspacePanel({
       const button = tabButtonRefs.current.get(id)
       if (button) focusQuietly(button)
     }),
-    onCloseDock: onRequestClose,
+    onCloseDock: requestClose,
   })
   const tabButtonRefs = useRef(new Map<string, HTMLButtonElement>())
   const handledFileOpenKeyRef = useRef(-1)
@@ -586,6 +592,8 @@ export function WorkspacePanel({
         // Lets reading-column tabs (Plan, Side questions) drop their width cap.
         data-dock-maximized={maximizeState === true || undefined}
         inert={parked}
+        // A phone's page goes back to the chat by the stack's edge swipe.
+        {...(phone ? phoneBackHandlers : undefined)}
         className={cn('relative flex h-full min-h-0 w-full flex-col', !mobile && stagePanelClass, !mobile && captionInset && '[&_[data-dock-strip]]:pr-34.5')}
         onKeyDown={(event) => {
           // Escape gives the chat back from a maximized panel, unless a shell
@@ -604,7 +612,7 @@ export function WorkspacePanel({
           chatTitle={chatTitle}
           tabStatus={planBarStatus}
           onActionsSlot={setPhoneBarSlot}
-          onRequestClose={onRequestClose}
+          onRequestClose={requestClose}
         />
         <div data-dock-canvas="" data-focus-region="dock" className="relative flex min-h-0 flex-1 flex-col">
           {/* A phone's "+" is in the page's navigation bar, which names the open
@@ -638,7 +646,7 @@ export function WorkspacePanel({
               maximized={maximizeState}
               onToggleMaximized={() => useLayoutStore.getState().toggleDockMaximized()}
               lead={mobile ? undefined : coverLead}
-              onHideCanvas={mobile ? undefined : onRequestClose}
+              onHideCanvas={mobile ? undefined : requestClose}
               covering={!mobile && overlay}
               dragHandlers={phone ? undefined : dragHandlers}
             />

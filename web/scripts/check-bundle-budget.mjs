@@ -231,7 +231,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // small startup chunks of their own, which costs 1.1 kB raw / 1.0 kB gzip of
 // chunk wrapping (2024678 bytes, 685436 gzip); the code itself is 0.15 kB
 // more (Open in Preview, and chat links to a page opening it there).
-export const LIMITS = { eagerBytes: 2_024_690, eagerGzipBytes: 685_450, largestChunkBytes: 1_020_570 }
+// One owner for every phone swipe (the shared left-edge back swipe, the canvas
+// going back by it, a swipe inside a sheet ignored, a revealed row shut by a
+// tap elsewhere, Back closing a search first) added 1.6 kB raw / 0.43 kB gzip
+// (2026308 bytes, 685863 gzip): the phone stack and the chat's gestures run on
+// the first screen, so the limits rose by that much.
+export const LIMITS = { eagerBytes: 2_026_330, eagerGzipBytes: 685_890, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

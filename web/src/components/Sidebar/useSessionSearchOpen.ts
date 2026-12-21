@@ -4,11 +4,14 @@
 /**
  * Whether the sidebar shows session search in place of its lists. Opening
  * it (the Search button, or ⌘⇧F through ``searchSessionsKey``) focuses the
- * field; closing it gives focus back to the Search button.
+ * field; closing it gives focus back to the Search button. On the phone's
+ * Sessions page (``backCloses``), Android Back closes it before it leaves.
  */
 import { useEffect, useRef, useState } from 'react'
 
-export function useSessionSearchOpen(searchSessionsKey: number) {
+import { useBackHandler } from '@/lib/back-button'
+
+export function useSessionSearchOpen(searchSessionsKey: number, backCloses = false) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchFocusKey, setSearchFocusKey] = useState(0)
   const searchButtonRef = useRef<HTMLButtonElement>(null)
@@ -28,6 +31,7 @@ export function useSessionSearchOpen(searchSessionsKey: number) {
     refocusSearchButton.current = true
     setSearchOpen(false)
   }
+  useBackHandler(backCloses && searchOpen, closeSessionSearch)
   useEffect(() => {
     if (searchOpen || !refocusSearchButton.current) return
     refocusSearchButton.current = false

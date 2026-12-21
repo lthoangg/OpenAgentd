@@ -346,6 +346,7 @@ export function SettingsModal() {
   // A search result for one setting opens its section, then scrolls to the
   // setting and focuses its control once the page has rendered it.
   const mainRef = useRef<HTMLElement>(null)
+  const clearSearch = useRef<(() => boolean) | null>(null)
   const [reveal, setReveal] = useState<{ anchor: string; nonce: number } | null>(null)
   const openHit = (hit: SettingsHit) => {
     setSection(hit.section)
@@ -421,7 +422,8 @@ export function SettingsModal() {
     <AppOverlay
       open={open}
       onClose={closeSettings}
-      onEscape={phone && !atIndex ? goBack : undefined}
+      // A phone's Back (and Escape) goes up a level; on the index it clears a search first.
+      onEscape={phone ? (atIndex ? () => { if (!clearSearch.current?.()) closeSettings() } : goBack) : undefined}
       label="Settings"
       maxWidth={OVERLAY_MAX_WIDTH.wide}
       appLevel
@@ -462,7 +464,7 @@ export function SettingsModal() {
             <PhoneStack
               root={(
                 <div className="flex h-full min-w-0 flex-col overflow-hidden">
-                  <SettingsMobileIndex phone onSelect={(s) => setSection(s)} onOpenHit={openHit} />
+                  <SettingsMobileIndex phone onSelect={(s) => setSection(s)} onOpenHit={openHit} clearSearchRef={clearSearch} />
                 </div>
               )}
               page={page}

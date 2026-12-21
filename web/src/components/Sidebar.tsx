@@ -45,7 +45,6 @@ import { queryKeys } from '@/queries/keys'
 import { listSessions } from '@/api/client'
 import { workspaceLabel } from '@/utils/workspace'
 import { startNewSession } from '@/lib/new-session'
-import { softHapticFeedback } from '@/lib/haptics'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
@@ -245,7 +244,7 @@ export function Sidebar({
     setError,
     onOpen: (path) => { void openFolderDraft(path) },
   })
-  const { searchOpen, setSearchOpen, searchFocusKey, searchButtonRef, openSessionSearch, closeSessionSearch } = useSessionSearchOpen(searchSessionsKey)
+  const { searchOpen, setSearchOpen, searchFocusKey, searchButtonRef, openSessionSearch, closeSessionSearch } = useSessionSearchOpen(searchSessionsKey, isPage)
   // Workspace action menus act on the repository (``path``); "New session"
   // starts in the checkout its list shows (``sessionPath``).
   const [desktopWorkspaceActions, setDesktopWorkspaceActions] = useState<{ path: string; sessionPath: string; x: number; y: number } | null>(null)
@@ -305,9 +304,8 @@ export function Sidebar({
   // The Sessions screen covers the chat it was popped from, so the chat's
   // own handler (which leaves an empty draft or session as it is) would
   // change nothing on screen: always push a fresh draft. The draft is built
-  // before the push, so the slide shows it at once.
+  // before the push, so the slide shows it at once (the push gives the haptic).
   const pushPageDraft = (path: string) => {
-    softHapticFeedback()
     startNewSession({ navigate, workspace: path })
     requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('focus-chat-input')))
   }

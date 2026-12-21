@@ -28,8 +28,6 @@ export function modelReadiness(
   if (!provider) return { status: 'ready', model }
   // For local providers `is_configured` means "its base URL answered".
   if (!provider.is_configured || provider.is_disconnected) return { status: 'needs-provider', model, provider }
-  // The hosted model also waits for the user to read that it runs online.
-  if (provider.kind === 'account' && !provider.hosted_notice_accepted) return { status: 'needs-provider', model, provider }
   return { status: 'ready', model }
 }
 

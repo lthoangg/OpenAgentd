@@ -35,7 +35,6 @@ pub fn router() -> Router<AppState> {
         .route("/providers/{id}/visible-models", put(visible_models))
         .route("/providers/{id}/model-settings", put(model_settings))
         .route("/providers/{id}/disconnect", put(disconnect))
-        .route("/providers/{id}/hosted-notice", put(super::hosted_model::notice))
         .route("/providers/{id}/test", post(test_provider))
         .route("/providers/{id}/credentials", get(list_credentials).post(add_credential))
         .route("/providers/{id}/credentials/order", put(order_credentials))
@@ -355,7 +354,6 @@ async fn list_providers() -> ApiResult<Response> {
     for ((entry, is_saved), is_configured) in entries.iter().zip(saved).zip(reach) {
         let id = s(entry, "id");
         let pui = prov::ui(&rt, id);
-        let hosted = prov::hosted(id).then_some(pui.hosted_notice_accepted);
         let (cached, visible) = if !is_saved {
             if !pui.cached_models.is_empty() || !pui.visible_models.is_empty() {
                 let _ = rs::forget_provider_models(id);
@@ -389,8 +387,7 @@ async fn list_providers() -> ApiResult<Response> {
             "supports_multiple_credentials": prov::supports_multiple_credentials(id),
             "supports_credential_usage": prov::supports_credential_usage(id),
             "supports_usage": prov::supports_usage(id),
-            "hosted_notice_accepted": hosted,
-            "hosted_account": hosted.and_then(|_| appv3_providers::hosted_model::account_scope()),
+            "hosted_account": if prov::hosted(id) { appv3_providers::hosted_model::account_scope() } else { None },
         }));
     }
     let any = out.iter().any(|p| p["is_configured"] == json!(true));

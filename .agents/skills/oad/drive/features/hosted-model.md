@@ -10,14 +10,12 @@ to: no key. The serving endpoint decides which models exist; the app invents non
   with access to the beta; **Sign in to check access** opens Settings →
   Account devices, the existing sign-in. Nothing is asked of the endpoint.
 - **Signed in:** the endpoint is asked for the account's models. Only a
-  catalog with a model gets the offer: **No API key needed. It runs online and
-  receives your prompts, and any files or tool output in a request.** and
+  catalog with a model gets the offer: **No API key needed.** and
   **Use hosted model**. No models, no access or an answer that cannot be read
   show nothing. A service that does not answer says it could not check, with
   **Retry**: never a denial.
-- **Use hosted model** records that the person read the notice, then (on a fresh
-  install) makes it the default model. The backend neither offers nor builds
-  the model before.
+- **Use hosted model** makes it the default model. Signed in, its models are
+  in every picker at once (first), with no other step.
 - Every other way in (sign in with a subscription, paste a key, a detected
   model) is unchanged.
 - **Settings → Model providers:** signed in, the hosted model's card shows the
@@ -41,16 +39,16 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 
 ## How to get to it (user POV)
 
-- First run: the new session with no model. Settings → Model providers has the
-  same notice and **Use hosted model** / **Stop using**, and the usage block with
-  the allowance and its reset.
+- First run: the new session with no model. Settings → Model providers shows
+  the account's state (no Use or Stop), and the usage block with the allowance
+  and its reset.
 
 ## Driving it with Playwright
 
 - The drive backend has no account and no endpoint, so the journey answers the
   providers list's hosted-model entry and the hosted model's three calls in the
   page (`page.route`); the card is the real one. Cases against the real server
-  (two accounts, caches, notice, allowance) are
+  (two accounts, caches, allowance) are
   `appv3/crates/api/tests/cloud_hosted_model_e2e.rs`.
 - The account is the Cloud stand-in's (`cloud-stand-in.mjs`): the journey signs
   out and in through Account devices, and the page's hosted-model entry and its

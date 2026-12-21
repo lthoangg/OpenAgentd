@@ -36,7 +36,7 @@ function provider(id: string, overrides: Partial<ProviderInfo> = {}): ProviderIn
 
 /** The hosted model as the server lists it: the id and the models are arbitrary here. */
 const hostedProvider = (overrides: Partial<ProviderInfo> = {}) =>
-  provider('hosted-fixture', { kind: 'account', label: 'Free fixture', is_configured: true, hosted_notice_accepted: false, hosted_account: 'scope-a', ...overrides })
+  provider('hosted-fixture', { kind: 'account', label: 'Free fixture', is_configured: true, hosted_account: 'scope-a', ...overrides })
 
 type Call = { method: string; path: string; body: Record<string, unknown> | null }
 
@@ -103,13 +103,12 @@ describe('the hosted model on the model setup card', () => {
     expect(calls).toEqual([])
   })
 
-  it('offers it, with where the prompts go, only once the endpoint lists a model', async () => {
+  it('offers it, with no key needed, only once the endpoint lists a model', async () => {
     mockApi({ [MODELS]: models('ready', ['any-id-the-endpoint-uses']) })
     renderCard([hostedProvider(), ...OTHER])
     expect((await screen.findByRole('status')).textContent).toBe('Checking access…')
     await screen.findByRole('button', { name: 'Use hosted model' })
-    // Before first use: it runs online and gets the prompts and what they carry.
-    expect(option()?.textContent).toContain('It runs online and receives your prompts, and any files or tool output in a request.')
+    expect(option()?.textContent).toContain('No API key needed.')
     // The id is the endpoint's, not something this screen shows or invents.
     expect(option()?.textContent).not.toContain('any-id-the-endpoint-uses')
     // Everyone can still pick another.
@@ -141,10 +140,9 @@ describe('the hosted model on the model setup card', () => {
     expect(calls.length).toBe(2)
   })
 
-  it('records the notice, then makes it the default model', async () => {
+  it('makes it the default model, with no other step', async () => {
     const calls = mockApi({
       [MODELS]: models('ready', ['m1']),
-      'PUT /settings/providers/hosted-fixture/hosted-notice': { provider: 'hosted-fixture', accepted: true },
       'POST /settings/default-model': { provider_model: 'hosted-fixture:m1', set: true },
       'GET /settings/providers': { providers: [], has_any_configured: false },
     })
@@ -153,22 +151,8 @@ describe('the hosted model on the model setup card', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/settings/default-model')).toBe(true))
     const writes = calls.filter((c) => c.method !== 'GET' && c.path !== '/settings/providers/hosted-fixture/models')
     expect(writes.map((c) => [c.method, c.path, c.body])).toEqual([
-      ['PUT', '/settings/providers/hosted-fixture/hosted-notice', { accepted: true }],
       ['POST', '/settings/default-model', { provider: 'hosted-fixture' }],
     ])
-  })
-
-  it('only records the notice when an agent already names the model', async () => {
-    const calls = mockApi({
-      [MODELS]: models('ready', ['m1']),
-      'PUT /settings/providers/hosted-fixture/hosted-notice': { provider: 'hosted-fixture', accepted: true },
-      'GET /settings/providers': { providers: [], has_any_configured: false },
-    })
-    const free = hostedProvider()
-    renderCard([free, ...OTHER], { status: 'needs-provider', model: 'hosted-fixture:m1', provider: free })
-    await userEvent.click(await screen.findByRole('button', { name: 'Use hosted model' }))
-    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
-    expect(calls.some((c) => c.path === '/settings/default-model')).toBe(false)
   })
 
   it("does not show one account's answer to the next", async () => {
@@ -196,7 +180,7 @@ describe('the hosted model on the model setup card', () => {
     expect(calls).toEqual([])
   })
 
-  it('offers nothing when the card is for connecting another model: a notice saved there would change nothing', async () => {
+  it('offers nothing when the card is for connecting another model: the hosted model is not the one it waits for', async () => {
     const calls = mockApi({})
     const anthropic = provider('anthropic')
     renderCard([hostedProvider(), anthropic, ...OTHER], { status: 'needs-provider', model: 'anthropic:m1', provider: anthropic })

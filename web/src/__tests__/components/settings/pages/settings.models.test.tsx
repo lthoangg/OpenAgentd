@@ -509,7 +509,7 @@ describe('ModelsSettingsPage', () => {
     })
 
     it('lists the hosted model with the connected ones only once it lists models for the account', async () => {
-      const hosted = (cached_models: string[]) => provider('agentd', { kind: 'account', hosted_account: 'scope-a', hosted_notice_accepted: true, cached_models })
+      const hosted = (cached_models: string[]) => provider('agentd', { kind: 'account', hosted_account: 'scope-a', cached_models })
       useProviders([provider('Alpha'), hosted([])])
       const view = renderPage()
       // Signed in is not access: no models, so not connected, and no Connected chip.

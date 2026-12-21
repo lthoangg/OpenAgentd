@@ -45,9 +45,8 @@ async fn warm_provider_model_cache() -> ApiResult<()> {
             }
             continue;
         }
-        // The hosted model is asked only for someone who accepted it (never by a
-        // registry read before), and not again right after a failed read.
-        if prov::hosted(id) && !(pui.hosted_notice_accepted && appv3_providers::hosted_model::implicit_probe_allowed()) {
+        // The hosted model is not asked again right after a failed read.
+        if prov::hosted(id) && !appv3_providers::hosted_model::implicit_probe_allowed() {
             continue;
         }
         if !pui.is_disconnected && pui.cached_models.is_empty() {

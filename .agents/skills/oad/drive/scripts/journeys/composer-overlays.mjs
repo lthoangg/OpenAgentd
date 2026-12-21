@@ -77,6 +77,20 @@ export default async function composerOverlays({ page, expect, step, newSessionI
     await page.keyboard.press("Escape")
   })
 
+  if (phone) await step("closing + with a tap outside leaves the composer alone, so no keyboard comes up", async () => {
+    // The soft keyboard is down here (a browser has none), so a sheet that
+    // closes must not put focus back in the message box (audit N9 and step 5).
+    await input.focus()
+    await page.getByRole("button", { name: "Add to message" }).click()
+    const menu = page.getByRole("dialog", { name: "Add to message" })
+    await expect(menu).toBeVisible()
+    // The sheet takes focus a frame after it shows; a user looks before tapping.
+    await expect(input).not.toBeFocused()
+    await page.mouse.click(200, 120)
+    await expect(menu).toHaveCount(0)
+    await expect(input).not.toBeFocused()
+  })
+
   await step("the run picker opens", async () => {
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
     const picker = page.locator("[data-run-picker]")

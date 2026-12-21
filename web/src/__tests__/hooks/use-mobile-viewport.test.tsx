@@ -60,6 +60,7 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-mobile-shell')
   document.documentElement.removeAttribute('data-keyboard-open')
   document.documentElement.removeAttribute('data-vp-anim')
+  document.documentElement.removeAttribute('data-vp-short')
   document.documentElement.style.removeProperty('--app-vh')
   document.documentElement.style.removeProperty('--app-vt')
 })
@@ -120,6 +121,35 @@ describe('useMobileViewportGuards', () => {
 
     expect(root.style.getPropertyValue('--app-vh')).toBe('460px')
     expect(root.hasAttribute('data-keyboard-open')).toBe(true)
+  })
+
+  // Audit N7: a phone held sideways with the keyboard up shows ~122px, and
+  // the chat's header pushed Send under the keyboard. ``data-vp-short`` lets
+  // the header step aside while it lasts (index.css).
+  it('flags a short screen while the keyboard leaves little room, and clears it as it goes', () => {
+    Object.defineProperty(window, 'innerHeight', { value: 411, configurable: true, writable: true })
+    Object.defineProperty(window, 'innerWidth', { value: 914, configurable: true, writable: true })
+    const vv = installVisualViewport(411, 0)
+    renderHook(() => useMobileViewportGuards())
+    const root = document.documentElement
+    expect(root.hasAttribute('data-vp-short')).toBe(false)
+
+    vv.height = 122
+    vv.emit('resize')
+    expect(root.hasAttribute('data-vp-short')).toBe(true)
+
+    vv.height = 411
+    vv.emit('resize')
+    expect(root.hasAttribute('data-vp-short')).toBe(false)
+  })
+
+  it('does not flag an upright phone with the keyboard up as short', () => {
+    const vv = installVisualViewport(800, 0)
+    renderHook(() => useMobileViewportGuards())
+
+    vv.height = 460
+    vv.emit('resize')
+    expect(document.documentElement.hasAttribute('data-vp-short')).toBe(false)
   })
 
   it('tracks offsetTop on scroll for the pinned/scrolled case', () => {

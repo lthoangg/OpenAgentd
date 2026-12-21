@@ -90,13 +90,15 @@ export function SendButton({
     setDeliverySheetOpen(true)
   })
 
-  // Send ↔ Stop: the new icon springs up in the slot (not on first render),
+  // Send coming back springs its icon up in the slot (not on first render),
   // IconSwap's entrance for a control that re-renders as a new element;
-  // under reduced motion it only fades in at fast.
+  // under reduced motion it only fades in at fast. Stop shows its ■ at once:
+  // an entrance from opacity 0 stayed blank while a send kept a phone busy.
   const reduced = useReducedMotion() ?? false
   const stopping = stopPhase === 'interrupting'
   const sendState = canStop && !hasMessage ? (stopping ? 'stopping' : 'stop') : splitSend ? 'steer' : disabled ? 'busy' : 'send'
-  const iconIn = useHasSwapped(sendState) ? (reduced ? 'oa-stage-fade' : 'oa-icon-in') : undefined
+  const swapped = useHasSwapped(sendState)
+  const iconIn = swapped && sendState !== 'stop' ? (reduced ? 'oa-stage-fade' : 'oa-icon-in') : undefined
 
   return canStop && !hasMessage ? (
     <button

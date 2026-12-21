@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { lastInputWasPointer } from '@/lib/focus/modality'
 import { focusQuietly } from '@/lib/focus/quiet'
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
 import { isTopLayer, type LayerKind } from '@/lib/keyboard/layers'
 
@@ -32,6 +33,11 @@ export interface ModalLayerOptions {
  *
  * The modal is a layer on the keyboard stack (``lib/keyboard``): Escape goes
  * to whichever layer opened last, and app shortcuts behind it are blocked.
+ *
+ * On a touch screen focus in a text field raises the soft keyboard, so the
+ * modal hands focus back to one only when the keyboard was up as it opened:
+ * closing "+" or Side questions, or Cancel on "Discard changes?", raised a
+ * keyboard the user had put away.
  */
 export function useModalFocus(
   open: boolean,
@@ -63,6 +69,9 @@ export function useModalFocus(
     const previousActive = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null
+    const keyboardWasUp = document.documentElement.hasAttribute('data-keyboard-open')
+    const touch = window.matchMedia?.('(pointer: coarse)').matches === true
+    const giveBack = previousActive !== null && (keyboardWasUp || !touch || !isEditableTarget(previousActive))
     const dialogs = document.querySelectorAll<HTMLElement>('[data-modal-focus="true"]')
     const dialog = dialogs[dialogs.length - 1] ?? null
     dialogRef.current = dialog
@@ -110,7 +119,7 @@ export function useModalFocus(
       cancelAnimationFrame(id)
       document.removeEventListener('keydown', handleKeyDown)
       if (dialogRef.current === dialog) dialogRef.current = null
-      if (previousActive?.isConnected) focus(previousActive)
+      if (giveBack && previousActive?.isConnected) focus(previousActive)
     }
   }, [open, layerId]) // onClose intentionally omitted — read via ref above
 

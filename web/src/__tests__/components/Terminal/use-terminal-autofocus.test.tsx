@@ -14,9 +14,37 @@ function composer() {
   return textarea
 }
 
-afterEach(cleanup)
+const realMatchMedia = window.matchMedia
+
+/** A phone or tablet: focusing the terminal would raise the soft keyboard. */
+function touchFirst() {
+  window.matchMedia = ((query: string) => ({
+    matches: query === '(pointer: coarse)',
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
+}
+
+afterEach(() => {
+  cleanup()
+  window.matchMedia = realMatchMedia
+})
 
 describe('useTerminalAutoFocus', () => {
+  // Audit 4.2: reopening the canvas on a Terminal tab raised the keyboard every
+  // time. On a touch screen a tap on the terminal (or its keyboard key) does it.
+  it('never focuses the terminal by itself on a touch screen', () => {
+    touchFirst()
+    const root = document.createElement('div')
+    const first = fakeTerm()
+    const second = fakeTerm()
+    const { rerender } = renderHook(({ t }) => useTerminalAutoFocus(t, { current: root }), { initialProps: { t: first } })
+    rerender({ t: second })
+    expect(first.focused).toBe(0)
+    expect(second.focused).toBe(0)
+  })
+
   it('focuses the terminal once when the tab is opened', () => {
     const rootRef = { current: document.createElement('div') }
     const term = fakeTerm()

@@ -28,6 +28,33 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Phone chat ${run}`)).toBeVisible()
   })
 
+  await step("a question keeps what it asks in view while the user writes an answer", async () => {
+    const asked = `Which database for the coupons ${run}? Pick one, or write your own.`
+    await send(`drive:ask_human ${JSON.stringify({ questions: [{ question: asked, header: "Database", options: [{ label: "Postgres", description: "Relational" }, { label: "SQLite", description: "One file" }, { label: "Redis", description: "In memory" }] }] })}`)
+    const card = page.getByRole("group", { name: "Question" })
+    await expect(card.getByText(asked)).toBeVisible()
+    // Needs-you is orange on a phone; a wide screen keeps the composer's edge.
+    const edge = await card.evaluate((e) => {
+      const probe = document.createElement("span")
+      probe.style.color = "var(--accent-orange-text)"
+      e.append(probe)
+      const orange = getComputedStyle(probe).color
+      probe.remove()
+      return getComputedStyle(e).borderTopColor === orange
+    })
+    expect(edge).toBe(phone)
+    await card.getByText("Type your own answer", { exact: true }).click()
+    await card.getByLabel("Your answer").fill(`Postgres, with a read replica for the audit log, because the team runs it already ${run}`)
+    await expect(card.getByText(asked)).toBeInViewport()
+    await expect(card.getByText("Nothing picked: Send skips this question.")).toHaveCount(0)
+    await shot("question-own-answer")
+    // The step's own screenshot comes after Send; keep the card as it looks while typing.
+    await page.screenshot({ path: `${process.env.OUT_DIR}/phone-chat-${phone ? "phone" : "desktop"}-open-question.png` })
+    await card.getByRole("button", { name: "Send" }).click()
+    await expect(card).toHaveCount(0)
+    await expect.poll(async () => JSON.stringify((await history(sessionId())).messages)).toContain(`read replica for the audit log, because the team runs it already ${run}`)
+  })
+
   if (!phone) {
     await step("the desktop model menu keeps to the models", async () => {
       await chip.click()

@@ -13,6 +13,8 @@ keeps a close-up of each beside the full-page shot, for the eye.
 - The waiting list is a menu: a running command wears the live mark, Stop is
   quiet.
 - A popover's own padding (the "+" menu's 4px) wins over the default 14px.
+- On a phone, closing the "+" sheet does not put focus back in the message
+  box unless the keyboard was up as it opened, so no keyboard comes up.
 - The "@" list's lit row keeps its inset on both sides.
 - The run picker: on a desktop the search names the list's keys (↑↓ ↵) and
   the foot the band's (⌥←→ thinking, ⇥ account when it has one, Esc close); the phone sheet is
@@ -37,6 +39,8 @@ keeps a close-up of each beside the full-page shot, for the eye.
   the check is the `.oa-shimmer` element, not the picture.
 - Only `anthropic:stub` has thinking levels (drive.sh writes them to the
   model registry), so the band step searches for it.
+- A sheet takes focus a frame after it shows: wait for the message box to
+  lose focus before tapping outside, as a user looks before tapping.
 
 ## Gotchas
 

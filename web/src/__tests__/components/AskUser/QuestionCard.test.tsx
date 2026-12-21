@@ -309,6 +309,26 @@ describe('QuestionCard', () => {
     expect(nextButton().getAttribute('aria-describedby')).toBe(multi.id)
   })
 
+  // Audit 4.1: "Nothing picked" read wrong while the user was writing an answer.
+  it('drops the "Nothing picked" hint once "Type your own answer" is picked', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('radio', { name: /Type your own answer/ }))
+
+    expect(screen.queryByText('Nothing picked: Send skips this question.')).toBeNull()
+  })
+
+  // Audit 4.1: typing an answer scrolled the question out of the card. Only
+  // the choices scroll; the question stays above them.
+  it('keeps the question above the scrolling choices', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('radio', { name: /Type your own answer/ }))
+    const choices = screen.getByRole('radio', { name: /pnpm/ }).closest('[data-question-choices]')
+
+    expect(choices).not.toBeNull()
+    expect(choices!.contains(screen.getByLabelText('Your answer'))).toBe(true)
+    expect(choices!.contains(screen.getByText('Which package manager?'))).toBe(false)
+  })
+
   // Nobody answering a plain question in 4 minutes expires it; a card of
   // another kind (a confirmation) waits for the person and says nothing of it.
   it('says a plain question expires, and no other card does', () => {
@@ -451,8 +471,8 @@ describe('QuestionCard', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: /type your own answer/i }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } })
-    // A blank box is no answer: it counts as unanswered, and Send skips it.
-    expect(screen.getByText('Nothing picked: Send skips this question.')).toBeInTheDocument()
+    // A blank box is no answer, and Send skips it. The "Nothing picked" hint
+    // stays hidden while the box is open: the user is writing (audit 4.1).
     fireEvent.click(sendButton())
 
     expect(onSubmit).toHaveBeenCalledWith([[]])

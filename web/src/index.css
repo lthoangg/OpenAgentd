@@ -334,6 +334,10 @@
  * safe-area inset would only waste a strip of space above the keyboard. Drop to
  * a flat 8px so the composer sits flush on the keyboard. */
 html[data-keyboard-open] .pb-safe { padding-bottom: 8px; }
+/* A phone held sideways with the keyboard up leaves ~122px: the chat's header
+ * steps aside so the whole composer, Send included, stays above the keyboard
+ * (``data-vp-short``, use-mobile-viewport). Back returns with the keyboard's going. */
+html[data-vp-short] [data-chat-header] { display: none; }
 .pt-safe { padding-top:    env(safe-area-inset-top,    0px); }
 .pl-safe { padding-left:   env(safe-area-inset-left,   0px); }
 .pr-safe { padding-right:  env(safe-area-inset-right,  0px); }

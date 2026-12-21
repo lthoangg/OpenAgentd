@@ -16,13 +16,18 @@
  *   the composer by itself.
  * - A later terminal in the same mount (a reconnect swapped in a new one)
  *   takes focus only if nothing else holds it, never from a text field.
+ * - On a touch screen it never takes focus by itself: focus raises the soft
+ *   keyboard, so reopening the canvas on a Terminal tab raised it every
+ *   time. A tap on the terminal, or the key bar's keyboard key, does that.
  */
 import { useEffect, useRef, type RefObject } from 'react'
 
+import { useTouchFirst } from '@/hooks/use-touch-first'
 import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 
 export function useTerminalAutoFocus(term: { focus: () => void } | null | undefined, rootRef: RefObject<HTMLElement | null>): void {
   const owedRef = useRef(true)
+  const touch = useTouchFirst()
 
   // While focus is owed, a click outside the terminal means the user moved on.
   useEffect(() => {
@@ -37,11 +42,11 @@ export function useTerminalAutoFocus(term: { focus: () => void } | null | undefi
   }, [rootRef])
 
   useEffect(() => {
-    if (!term) return
+    if (!term || touch) return
     const owed = owedRef.current
     owedRef.current = false
     const active = document.activeElement
     const heldElsewhere = active !== null && active !== document.body && isEditableTarget(active) && !rootRef.current?.contains(active)
     if (owed || !heldElsewhere) term.focus()
-  }, [term, rootRef])
+  }, [term, rootRef, touch])
 }

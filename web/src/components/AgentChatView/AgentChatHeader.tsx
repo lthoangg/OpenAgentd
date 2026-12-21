@@ -491,6 +491,7 @@ function PhoneChatNavBar({ onBack, backLabel, workspace, workspaceName, sessionI
   return (
     <>
       <PhoneNavBar
+        data-chat-header=""
         separator="scrolled"
         titleAlign="start"
         back={{ label: backLabel, onBack }}

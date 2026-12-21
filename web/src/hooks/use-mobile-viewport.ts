@@ -13,15 +13,19 @@ const DRAG_DISMISS_PX = 12
 const KEYBOARD_RISE_MS = 280
 /** ms after a dismiss during which the retracting keyboard's frames are held off. */
 const DISMISS_SETTLE_MS = 900
+/** Visible height (px) under which an open keyboard leaves too little room
+ *  for the chat's header and the whole composer (a phone held sideways). */
+const SHORT_WITH_KEYBOARD_PX = 300
 const EDITABLE = 'input, textarea, select, [contenteditable="true"]'
 const INTERACTIVE = `${EDITABLE}, button, a[href], label, summary, [role="button"], [role="radio"], [role="checkbox"], [role="option"], [role="menuitem"], [role="tab"]`
 
 /**
- * Dismiss the soft keyboard from a scrolling surface with a tap on its plain
- * content while the keyboard is up. A drag only scrolls: the reader keeps
- * the keyboard to read the chat while typing (user request), and a swipe
- * down on the composer still puts it away. Touches that start in a text field keep the keyboard (an inline answer
- * box inside the transcript), and taps on controls are left to the control.
+ * Dismiss the soft keyboard from a scrolling surface while the keyboard is
+ * up: a tap on its plain content, or a drag down (back through the history),
+ * as messaging apps do (design/phone.md). A drag up, toward the newest
+ * message, keeps the keyboard so the reader can type while following the
+ * reply. Touches that start in a text field keep the keyboard (an inline
+ * answer box inside the transcript), and taps on controls are left to the control.
  */
 export function useDismissKeyboardOnTouch(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -40,12 +44,13 @@ export function useDismissKeyboardOnTouch(ref: RefObject<HTMLElement | null>) {
       startY = event.touches[0]?.clientY ?? null
       moved = false
     }
-    // Past the slop it is a scroll, not a tap: the keyboard stays.
+    // Past the slop it is a scroll, not a tap; a scroll down puts the keyboard away.
     const onMove = (event: TouchEvent) => {
       if (startY === null || moved) return
       const y = event.touches[0]?.clientY
       if (y === undefined || Math.abs(y - startY) < DRAG_DISMISS_PX) return
       moved = true
+      if (y > startY && keyboardUp()) dismissKeyboard()
     }
     const onEnd = (event: TouchEvent) => {
       const tapped = startY !== null && !moved
@@ -212,6 +217,9 @@ export function useMobileViewportGuards() {
           root.removeAttribute('data-keyboard-open')
         }
       }
+      // Sideways with the keyboard up (~122px) the composer's control row fell
+      // under the keyboard; the chat's header steps aside while it lasts (index.css).
+      root.toggleAttribute('data-vp-short', nextOpen && height < SHORT_WITH_KEYBOARD_PX)
 
       if (nextOpen) {
         const active = document.activeElement
@@ -279,6 +287,7 @@ export function useMobileViewportGuards() {
       dismissedAt = performance.now()
       root.setAttribute('data-vp-anim', '')
       root.removeAttribute('data-keyboard-open')
+      root.removeAttribute('data-vp-short')
       root.style.setProperty('--app-vh', `${Math.round(baselineLayoutHeight)}px`)
       root.style.setProperty('--app-vt', '0px')
       window.setTimeout(() => {
@@ -304,6 +313,7 @@ export function useMobileViewportGuards() {
       document.removeEventListener('focusout', handleFocusOut)
       root.removeAttribute('data-mobile-shell')
       root.removeAttribute('data-keyboard-open')
+      root.removeAttribute('data-vp-short')
       if (riseTimer) clearTimeout(riseTimer)
       root.removeAttribute('data-vp-rise')
       root.removeAttribute('data-vp-anim')

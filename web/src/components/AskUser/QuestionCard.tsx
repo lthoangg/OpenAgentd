@@ -225,7 +225,8 @@ export function QuestionCard({
   const progress =
     questions.length > 1
       ? `${answeredCount} of ${questions.length} answered${unansweredCount > 0 ? ` · ${unansweredCount} will be skipped` : ''}`
-      : answeredCount === 0
+      // A user writing their own answer has picked something (audit 4.1).
+      : answeredCount === 0 && !isCustomActive
         ? 'Nothing picked: Send skips this question.'
         : null
   const expiry = question.expires ? EXPIRY_HINT : null
@@ -295,17 +296,19 @@ export function QuestionCard({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 scroll-y overscroll-contain px-3 pt-1 pb-3">
-        <fieldset className="min-w-0 border-0 p-0" aria-labelledby={`${question.id}-q${step}`}>
-          {/* Full markdown (tables, lists, code): a div, since a legend only
-              takes phrasing content. */}
-          <div
-            id={`${question.id}-q${step}`}
-            className="selectable-text mb-2.5 min-w-0 text-code leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
-          >
-            <MarkdownBlock content={current.question} linksAsText />
-          </div>
+      {/* The question stays above the choices: typing an answer (the keyboard
+          up, the card short) used to scroll it out of sight. A long one
+          scrolls on its own, capped so the choices keep room. Full markdown
+          (tables, lists, code): a div, since a legend only takes phrasing content. */}
+      <div
+        id={`${question.id}-q${step}`}
+        className="selectable-text max-h-[30dvh] min-w-0 shrink-0 scroll-y overscroll-contain px-3 pt-1 pb-2.5 text-code leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
+      >
+        <MarkdownBlock content={current.question} linksAsText />
+      </div>
 
+      <div data-question-choices="" className="min-h-0 flex-1 scroll-y overscroll-contain px-3 pb-3">
+        <fieldset className="min-w-0 border-0 p-0" aria-labelledby={`${question.id}-q${step}`}>
           <div
             className="flex flex-col gap-1.5"
             role={current.multiple ? 'group' : 'radiogroup'}

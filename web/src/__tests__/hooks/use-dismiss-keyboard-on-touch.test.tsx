@@ -40,13 +40,24 @@ afterEach(() => {
 })
 
 describe('useDismissKeyboardOnTouch', () => {
-  it('keeps the keyboard while the transcript is scrolled, so the reader can type', () => {
+  // DESIGN.md → Phone: dragging the transcript down puts the keyboard away, as messaging apps do.
+  it('dismisses the keyboard when the transcript is dragged down', () => {
     render(<Transcript />)
     const composer = openKeyboardWithFocus()
     const text = screen.getByTestId('text')
     touch(text, 'touchstart', 300)
     touch(text, 'touchmove', 340)
-    touch(text, 'touchend', 340)
+
+    expect(document.activeElement).not.toBe(composer)
+  })
+
+  it('keeps the keyboard when the transcript is dragged up toward the newest message', () => {
+    render(<Transcript />)
+    const composer = openKeyboardWithFocus()
+    const text = screen.getByTestId('text')
+    touch(text, 'touchstart', 300)
+    touch(text, 'touchmove', 260)
+    touch(text, 'touchend', 260)
 
     expect(document.activeElement).toBe(composer)
   })

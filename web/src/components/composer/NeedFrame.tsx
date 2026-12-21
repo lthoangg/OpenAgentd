@@ -3,7 +3,8 @@
  * a plan to approve, or an error that stopped the run takes the composer's
  * place, in the composer's shape. One line says what it needs, the choices
  * follow, and the keys are shown. Plan's amber marks a plan, Error's red a
- * stopped run; a question keeps the composer's own edge.
+ * stopped run; a question keeps the composer's own edge on a wide screen and
+ * is orange on a phone, where needs-you is orange (design/phone.md).
  *
  * ⌘↵ says the plain yes (``onYes``: answer, approve, retry) and ⌘⇧↵ the
  * stronger one (``onKeepGoing``: approve and keep going). They are bound
@@ -17,7 +18,7 @@ import { cn } from '@/lib/utils'
 export type NeedTone = 'ask' | 'plan' | 'error'
 
 const EDGE: Record<NeedTone, string> = {
-  ask: 'border-(--color-border)',
+  ask: 'border-(--color-border) phone:border-(--accent-orange-text)',
   plan: 'border-(--accent-orange-text)',
   error: 'border-(--color-error)',
 }

@@ -115,7 +115,8 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
             onClick={() => pick(account.id)}
             className={rowClass}
           >
-            <span className="min-w-0 flex-1 truncate text-(--color-text)">{account.label}</span>
+            {/* The name keeps at least 6 characters; the usage beside it is what gets cut. */}
+            <span className="min-w-[6ch] flex-1 truncate text-(--color-text)">{account.label}</span>
             {movedTo?.id === account.id && (
               <StatusChip status={STATUS.inUse} data-in-use="" />
             )}

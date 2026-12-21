@@ -169,10 +169,20 @@ describe('quotaSegments', () => {
     expect(quotaSegments(usage({ limit_id: 'a', plan_type: 'enterprise' }))).toBeNull()
   })
 
-  it('shows a spend cap used, in the currency when it is known', () => {
-    expect(texts(usage(spend({ currency: 'USD', limit: 50, used: 38, remaining: 12, used_percent: 76 })))).toEqual(['$38.00 of $50.00 used'])
-    expect(texts(usage(spend({ limit: 700, remaining: 449.5 })))).toEqual(['250.5 of 700 used'])
+  it('shows a spend cap used in short form, in the currency when it is known, the exact amounts in the tooltip', () => {
+    const usd = usage(spend({ currency: 'USD', limit: 50, used: 38, remaining: 12, used_percent: 76 }))
+    expect(texts(usd)).toEqual(['$38/$50'])
+    expect(quotaSegments(usd, NOW)?.detail).toBe('Spend cap $38.00 of $50.00 used')
+    expect(texts(usage(spend({ limit: 700, remaining: 449.5 })))).toEqual(['251/700'])
     expect(texts(usage(spend({ used_percent: 60 })))).toEqual(['Spend 60%'])
+  })
+
+  it('writes thousands with k and keeps the cents of a small amount', () => {
+    const big = usage(spend({ currency: 'USD', limit: 3000, used: 2423.73 }))
+    expect(texts(big)).toEqual(['$2.4k/$3k'])
+    expect(quotaSegments(big, NOW)?.detail).toBe('Spend cap $2,423.73 of $3,000.00 used')
+    expect(texts(usage(spend({ currency: 'USD', limit: 250, used: 50.64 })))).toEqual(['$51/$250'])
+    expect(texts(usage(spend({ currency: 'USD', limit: 5, used: 0.4 })))).toEqual(['$0.4/$5'])
   })
 
   it('warns as a spend cap runs low, and is red once reached', () => {
@@ -186,7 +196,7 @@ describe('quotaSegments', () => {
       ...credits({ has_credits: true, balance: '$84.50' }),
       ...spend({ currency: 'USD', limit: 50, used: 45, used_percent: 90 }),
     })
-    expect(texts(u)).toEqual(['5h 30%', '$45.00 of $50.00 used', '$84.50 left'])
+    expect(texts(u)).toEqual(['5h 30%', '$45/$50', '$84.50 left'])
     expect(tones(u)).toEqual(['muted', 'warning', 'muted'])
   })
 

@@ -121,7 +121,20 @@ describe('RunAccountMenu', () => {
         work: [{ plan_type: 'enterprise', spend: { reached: false, currency: 'USD', limit: 50, used: 38, remaining: 12, used_percent: 76 } }],
         home: [{ primary: { used_percent: 10 } }],
       })
-      expect(row('Work').textContent).toContain('$38.00 of $50.00 used')
+      expect(row('Work').textContent).toContain('$38/$50')
+    })
+
+    it('keeps room for the account name: the usage is what gets cut', () => {
+      const row = renderAccounts({
+        alice: [{ primary: { used_percent: 2, window_minutes: 300 }, secondary: { used_percent: 58, window_minutes: 10_080 }, spend: { reached: false, currency: 'USD', limit: 250, used: 50.64 } }],
+        home: [],
+      })
+      const [name, usage] = Array.from(row('Alice').children) as HTMLElement[]
+      expect(name.textContent).toBe('Alice')
+      expect(name.className).toContain('min-w-[6ch]')
+      expect(usage.className).toContain('min-w-0')
+      expect(usage.className).toContain('truncate')
+      expect(usage.textContent).toBe('5h 2% · 7d 58% · $51/$250')
     })
 
     it('shows credits beside the windows, and an empty account in red', () => {

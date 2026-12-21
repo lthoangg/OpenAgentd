@@ -25,3 +25,24 @@ export function formatUsageAmount(value: number, currency?: string | null): stri
   const money = moneyFormatter(currency)
   return money ? money.format(value) : amountFormatter.format(value)
 }
+
+const shortFormatters = new Map<string, Intl.NumberFormat>()
+
+/**
+ * An amount in the fewest characters, for a row with little room: `$2.4k`
+ * from 1,000, `$51` under it, and the cents of a small one (`$0.4`) so it
+ * never reads `$0`. The exact amount belongs in the row's tooltip.
+ */
+export function formatShortAmount(value: number, currency?: string | null): string {
+  const thousands = Math.abs(value) >= 1000
+  const n = thousands ? value / 1000 : value
+  const digits = thousands ? 1 : Math.abs(value) < 10 ? 2 : 0
+  const code = moneyFormatter(currency) ? currency!.toUpperCase() : null
+  const key = `${code ?? ''}:${digits}`
+  let format = shortFormatters.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat('en-US', { ...(code ? { style: 'currency' as const, currency: code } : {}), minimumFractionDigits: 0, maximumFractionDigits: digits })
+    shortFormatters.set(key, format)
+  }
+  return format.format(n) + (thousands ? 'k' : '')
+}

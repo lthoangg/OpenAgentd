@@ -4,7 +4,7 @@
  * and the recent-model list.
  */
 import type { ProviderInfo, ProviderUsageLimit, ProviderUsageResponse, StoredCredential } from '@/api/client'
-import { formatUsageAmount } from '@/lib/usage-format'
+import { formatShortAmount, formatUsageAmount } from '@/lib/usage-format'
 import { windowLabel } from '@/tray/providerView'
 import { formatResetIn } from '@/lib/usage/time-left'
 
@@ -103,7 +103,7 @@ export function accountInUse(
 
 type QuotaTone = 'muted' | 'warning' | 'error'
 
-/** One limit of an account, as a picker row shows it: `5h 12%`, `$8.20 of $50 used`. */
+/** One limit of an account, as a picker row shows it: `5h 12%`, `$8.2/$50`. */
 interface QuotaSegment {
   text: string
   tone: QuotaTone
@@ -172,10 +172,14 @@ function spendSegment(spend: Spend, now: number): QuotaSegment | null {
       ? (spent / limit) * 100
       : null
   const fmt = (n: number) => formatUsageAmount(n, spend.currency)
-  const text = limit !== null && spent !== null ? `${fmt(spent)} of ${fmt(limit)} used` : used !== null ? `Spend ${percent(used)}` : null
+  const short = (n: number) => formatShortAmount(n, spend.currency)
+  // The row has little room: short amounts there, the exact ones in the tooltip.
+  const both = limit !== null && spent !== null
+  const text = both ? `${short(spent)}/${short(limit)}` : used !== null ? `Spend ${percent(used)}` : null
   if (text === null) return null
+  const full = both ? `${fmt(spent)} of ${fmt(limit)} used` : text
   const tone = spend.reached ? 'error' : toneOf(used ?? 0)
-  const head = spend.reached || (used ?? 0) >= 100 ? 'Spend cap reached' : `Spend cap ${text}`
+  const head = spend.reached || (used ?? 0) >= 100 ? 'Spend cap reached' : `Spend cap ${full}`
   return { text, tone, detail: [head, resetNote(spend.resets_at, now)].filter(Boolean).join(', ') }
 }
 

@@ -340,12 +340,12 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     const startId = sessionId()
     await page.keyboard.press("Shift+H")
     await expect.poll(() => sessionId()).not.toBe(startId)
-    // Opening a session may put focus back in the composer; return to the
-    // reading area before pressing the opposite key.
-    await page.getByLabel("Transcript", { exact: true }).click({ position: { x: 20, y: 20 } })
-    await expect(input).not.toBeFocused()
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-focus-region") ?? "")).toBe("transcript")
+    // The step returns focus to the reading area, so the opposite key steps
+    // back without a click and the composer stays empty.
     await page.keyboard.press("Shift+L")
     await expect.poll(() => sessionId()).toBe(startId)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-focus-region") ?? "")).toBe("transcript")
     await expect(input).toHaveValue("")
   })
 

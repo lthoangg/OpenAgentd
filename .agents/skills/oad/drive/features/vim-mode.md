@@ -43,8 +43,11 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 - **Stepping sessions with H and L:** H goes to the previous session and L to
   the next top-level session in the sidebar's recent-activity order, wrapping
   at both ends. Both call the same open action as a sidebar row (the session
-  switcher's `applySessionSelection`); one session or none does nothing, and
-  focus stays where it was unless the opened session takes it.
+  switcher's `applySessionSelection`); one session or none does nothing.
+  After a step, focus returns to the area the key came from, so repeated H or
+  L step again without clicking the reading area and the composer stays empty;
+  a sidebar row or dock control keeps its focus, and a closed dock falls back
+  to the transcript.
 - **Picking canvas tabs with g t, g T and g 1–g 9:** gt goes to the next canvas
   tab and gT to the previous one, wrapping like the dock tab step chords; g1
   through g8 open the tab at that position and g9 opens the last tab, like the
@@ -139,6 +142,7 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   keys.
 - A press in a field, the terminal or an input inside a dialog keeps typing behavior; other keys while a dialog is open do not move the app behind it. A focused control in the dock keeps its own Home and End instead of scrolling the preview page.
 - Ctrl+d, Ctrl+u and z are not bound: PageUp and PageDown stay native and no area draws a cursor line.
+- H and L put focus back in the area they were pressed from (the transcript when focus was on the page), so repeated H or L keep stepping without a click; a session opened by a click or Enter still starts in the composer as before.
 - The preview page's own handler on a key runs first; the mode only forwards
   keys the page left alone, and never from a field in the page (shadow DOM
   fields included).

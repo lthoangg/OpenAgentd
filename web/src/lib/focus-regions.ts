@@ -12,7 +12,8 @@
  * open session, a pane's active tab), its first focusable control, or the
  * area itself (made focusable with ``tabindex=-1``). An area marked
  * ``data-region-self`` (the transcript) takes focus itself unless focus was
- * in it before, so the arrow and page keys scroll it.
+ * in it before, so the arrow and page keys scroll it. Vim session steps use
+ * the same areas to return focus to the area a step came from.
  */
 import type { KeyChord } from '@/lib/keyboard/chord'
 
@@ -89,6 +90,45 @@ function focusSelf(region: HTMLElement): HTMLElement {
   if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '-1')
   region.focus()
   return region
+}
+
+/**
+ * The area in front of a key press: the focused area, else ``fallback``
+ * (the transcript, whose scroll keys also answer from the page itself).
+ */
+export interface RegionFocusSnapshot {
+  name: string
+  element: HTMLElement
+}
+
+export function captureRegionFocus(fallback = 'transcript'): RegionFocusSnapshot | null {
+  if (typeof document === 'undefined') return null
+  const active = document.activeElement
+  const focused = active instanceof Element ? active.closest<HTMLElement>(`[${REGION_ATTR}]`) : null
+  const element = focused ?? document.querySelector<HTMLElement>(`[${REGION_ATTR}="${fallback}"]`)
+  if (!element) return null
+  return { name: element.getAttribute(REGION_ATTR) ?? '', element }
+}
+
+/**
+ * Put focus back in a captured area after a step. Focus already inside the
+ * area stays where it is; otherwise the area is entered as F6 enters it,
+ * falling back to ``fallback`` when the step closed it.
+ */
+export function restoreRegionFocus(snapshot: RegionFocusSnapshot, fallback = 'transcript'): boolean {
+  if (typeof document === 'undefined') return false
+  const active = document.activeElement
+  if (snapshot.element.isConnected && active instanceof Node && snapshot.element.contains(active)) return true
+  const stillThere = snapshot.element.isConnected && isShown(snapshot.element)
+  const region = stillThere
+    ? snapshot.element
+    : visibleRegions().find((el) => el.getAttribute(REGION_ATTR) === snapshot.name)
+      ?? (snapshot.name === fallback
+        ? undefined
+        : visibleRegions().find((el) => el.getAttribute(REGION_ATTR) === fallback))
+  if (!region) return false
+  enterRegion(region)
+  return true
 }
 
 /** Move to the next (``1``) or previous (``-1``) area; null when there is none. */

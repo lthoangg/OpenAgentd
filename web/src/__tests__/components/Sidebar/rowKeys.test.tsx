@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { useEffect, useRef, useState } from 'react'
+import type React from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useStrandedFocusGuard, useStartInComposer } from '@/hooks/use-dock-focus'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import {
@@ -10,7 +15,40 @@ import {
   navigate,
   renderSidebarForSessions,
   resetSidebarHarness,
+  settleWorkspaceTree,
 } from './harness'
+
+let setShellSession: ((sessionId: string) => void) | null = null
+
+/**
+ * The sidebar beside a transcript and composer, with the app's real focus
+ * rules: a session switch starts in the composer when focus is stranded.
+ */
+function SessionStepShell({ list: List, initial }: {
+  list: React.ComponentType<{ currentSessionId?: string; workspace?: string | null }>
+  initial: string
+}) {
+  const [sessionId, setSessionId] = useState(initial)
+  const composerRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    setShellSession = setSessionId
+    return () => { setShellSession = null }
+  }, [])
+  const focusComposer = () => composerRef.current?.focus()
+  useStrandedFocusGuard(true, focusComposer)
+  useStartInComposer(true, sessionId, focusComposer)
+  return (
+    <>
+      <List currentSessionId={sessionId} workspace="/repo/project" />
+      <div data-focus-region="transcript" data-region-self="" tabIndex={-1} aria-label="Transcript">
+        <p>Stub reply (chat): {sessionId}</p>
+      </div>
+      <div data-focus-region="composer">
+        <textarea ref={composerRef} aria-label="Composer" />
+      </div>
+    </>
+  )
+}
 
 describe('Sidebar row keys', () => {
   beforeEach(resetSidebarHarness)
@@ -196,6 +234,61 @@ describe('Sidebar row keys', () => {
         expect(document.activeElement).toBe(transcript)
       } finally {
         dispose()
+        useDisplayPrefsStore.setState({ vimMode: false })
+      }
+    })
+
+    it('puts focus back in the transcript after H or L so the next key steps again without clicking the composer', async () => {
+      threeSessions()
+      useDisplayPrefsStore.setState({ vimMode: true })
+      navigate.mockImplementation(((options: { params?: { sessionId?: string } }) => {
+        const next = options?.params?.sessionId
+        if (next) setShellSession?.(next)
+      }) as never)
+      const originalMatchMedia = window.matchMedia
+      const originalHasFocus = document.hasFocus.bind(document)
+      window.matchMedia = fakeMatchMedia((query) => query === '(pointer: fine)')
+      document.hasFocus = () => true
+      const dispose = installVimModeBindings()
+      try {
+        const { Sidebar } = await import('@/components/Sidebar')
+        const queryClient = new QueryClient()
+        await act(async () => {
+          render(
+            <QueryClientProvider client={queryClient}>
+              <SessionStepShell list={Sidebar} initial="session-2" />
+            </QueryClientProvider>,
+          )
+          await Promise.resolve()
+        })
+        await settleWorkspaceTree(queryClient)
+        const composer = screen.getByRole('textbox', { name: 'Composer' }) as HTMLTextAreaElement
+        const transcript = screen.getByLabelText('Transcript')
+        // Reading the transcript without a focused field leaves focus on the
+        // page, and a session switch would start in the composer when stranded.
+        act(() => {
+          fireEvent.pointerDown(document.body)
+          ;(document.activeElement as HTMLElement | null)?.blur()
+        })
+        expect(document.activeElement).toBe(document.body)
+
+        pressKey('L')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-3' } })
+        expect(document.activeElement).toBe(transcript)
+
+        // No click between keys: the opposite key steps back and the composer stays empty.
+        pressKey('H')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-2' } })
+        expect(document.activeElement).toBe(transcript)
+        pressKey('H')
+        expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-1' } })
+        expect(document.activeElement).toBe(transcript)
+        expect(composer.value).toBe('')
+      } finally {
+        dispose()
+        window.matchMedia = originalMatchMedia
+        document.hasFocus = originalHasFocus
+        navigate.mockReset()
         useDisplayPrefsStore.setState({ vimMode: false })
       }
     })

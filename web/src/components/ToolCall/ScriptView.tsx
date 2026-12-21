@@ -1,5 +1,4 @@
-import { memo, useMemo } from 'react'
-import { tokenizeCode } from '@/utils/code-highlight'
+import { useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -7,6 +6,7 @@ import { SectionHeader } from './SectionHeader'
 import { parsePartialJSON } from './displayText'
 import { parseScriptLive, parseScriptResult, scriptSource, type ScriptCall } from './scriptTrace'
 import { LoadFailed } from './LoadFailed'
+import { HighlightedCode } from './HighlightedCode'
 
 interface ScriptViewProps {
   args: string
@@ -23,23 +23,6 @@ interface ScriptViewProps {
 }
 
 const PRE = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)'
-
-const Code = memo(function Code({ code }: { code: string }) {
-  const tokens = useMemo(
-    () =>
-      tokenizeCode(code, 'ts').map((token, index) =>
-        token.className ? (
-          <span key={index} className={`th-token th-${token.className}`}>
-            {token.value}
-          </span>
-        ) : (
-          token.value
-        ),
-      ),
-    [code],
-  )
-  return <code>{tokens}</code>
-})
 
 function CallLine({ call }: { call: ScriptCall }) {
   const running = call.status === 'running'
@@ -92,7 +75,7 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
         <div>
           <SectionHeader label="code" controls={controls} onCollapse={onCollapse} action={<CopyButton label="Copy code" text={code} />} />
           <pre className={PRE}>
-            <Code code={code} />
+            <HighlightedCode code={code} language="ts" />
           </pre>
         </div>
       )}

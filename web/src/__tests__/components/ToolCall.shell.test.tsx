@@ -406,7 +406,7 @@ describe("ToolCall — shell terminal label and formatting", () => {
 })
 
 // ---------------------------------------------------------------------------
-// Shell syntax highlighting — ShellCommand tokenises the command string with
+// Shell syntax highlighting — HighlightedCode tokenises the command string with
 // the shared highlighter.  Tokens end up as <span class="th-token th-*">
 // children inside a <code> element; the pre's textContent stays intact for
 // copy.

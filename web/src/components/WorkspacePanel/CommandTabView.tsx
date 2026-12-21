@@ -10,7 +10,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { FileRefContext, type FileRefOpener } from '@/components/FileRefLink'
 import { CommandOutput } from '@/components/ToolCall/CommandOutput'
-import { ShellCommand } from '@/components/ToolCall/ShellCommand'
+import { HighlightedCode } from '@/components/ToolCall/HighlightedCode'
 import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
 import { Button } from '@/components/ui/button'
 import { Chip, type ChipTone } from '@/components/ui/chip'
@@ -116,7 +116,7 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
       >
         <span data-command-line="" className="block text-(--color-text)">
           <span className="select-none text-(--color-text-muted)">$ </span>
-          <ShellCommand command={info.command} />
+          <HighlightedCode code={info.command} language="shell" />
         </span>
         {out.earlierHidden && <span className="block pb-1 font-sans text-(--color-text-muted)">Earlier output not shown.</span>}
         {out.logGone ? (

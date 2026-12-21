@@ -40,7 +40,7 @@ import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
 import { getToolDisplay } from './display'
 import { webHalf } from './displayArgs'
-import { ShellCommand } from './ShellCommand'
+import { HighlightedCode } from './HighlightedCode'
 import { CommandOutput } from './CommandOutput'
 import { DiffView } from './DiffView'
 import { ReadView } from './ReadView'
@@ -573,7 +573,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                           >
                             <span className="block">
                               {formattedArgs ? (
-                                <><span className="select-none text-(--color-text-muted)">$ </span><ShellCommand command={formattedArgs} /></>
+                                <><span className="select-none text-(--color-text-muted)">$ </span><HighlightedCode code={formattedArgs} language="shell" /></>
                               ) : (
                                 <span className="text-(--color-text-muted)">$ …</span>
                               )}

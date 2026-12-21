@@ -10,7 +10,7 @@
  * read-only. A phone edits a file full screen, with Save in its bar.
  */
 import { useRef, useState } from 'react'
-import { Bot } from 'lucide-react'
+import { Bot, ChevronRight } from 'lucide-react'
 
 import {
   useAgentFileQuery,
@@ -39,6 +39,8 @@ import { PhoneEditorPage } from '@/components/settings/PhoneEditorPage'
 import { SHEET_BAR_BUTTON_CLASS } from '@/components/ui/app-overlay'
 import { MarkdownFileEditor } from '@/components/settings/MarkdownFileEditor'
 import { SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
+import { PHONE_LIST_ROW } from '@/components/settings/tokens'
+import { PanelSection } from '@/components/ui/panel-section'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { copyText } from '@/lib/copy-text'
@@ -240,6 +242,41 @@ export function AgentsSettingsPage() {
   const row = (entry: Entry) => {
     const active = entry.key === selectedKey
     const muted = entry.kind === 'profile' && !entry.profile.in_use
+    const content = entry.kind === 'profile' ? (
+      <>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{entry.profile.name}</span>
+          {entry.profile.is_default && <Chip>Default</Chip>}
+        </span>
+        <span className="text-meta text-(--color-text-muted)">{placeLabel(entry.profile.place, entry.profile.plugin)}</span>
+        <span className="truncate text-meta text-(--color-text-muted)">
+          {entry.profile.model}{entry.profile.thinking_level ? ` · ${entry.profile.thinking_level}` : ''}
+        </span>
+        <span className="text-meta">
+          {!entry.profile.in_use ? (
+            <span className="text-(--color-text-muted)">Hidden by a nearer file</span>
+          ) : entry.profile.warnings.length > 0 ? (
+            <span className="text-(--accent-orange-text)">{plural(entry.profile.warnings.length, 'note')}</span>
+          ) : null}
+        </span>
+      </>
+    ) : (
+      <>
+        <span className="truncate font-mono">{entry.skipped.file}</span>
+        <span className="text-meta text-(--color-text-muted)">{placeLabel(entry.skipped.place, entry.skipped.plugin)}</span>
+        <span className="col-span-2 truncate text-meta text-(--color-error)">{entry.skipped.reason}</span>
+      </>
+    )
+    const grid = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5'
+    // A phone's row opens the file as a page: the › every such row shows.
+    if (isPhone) {
+      return (
+        <button key={entry.key} type="button" onClick={() => open(entry.key)} className={cn(PHONE_LIST_ROW, muted && 'text-(--color-text-muted)')}>
+          <span className={cn('min-w-0 flex-1', grid)}>{content}</span>
+          <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+        </button>
+      )
+    }
     return (
       <button
         key={entry.key}
@@ -247,36 +284,13 @@ export function AgentsSettingsPage() {
         onClick={() => open(entry.key)}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors pointer-coarse:py-2.5 pointer-coarse:text-sm',
+          'w-full rounded-control px-2.5 py-1.5 text-left text-xs transition-colors pointer-coarse:py-2.5 pointer-coarse:text-sm',
+          grid,
           active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
           muted && !active && 'text-(--color-text-muted)',
         )}
       >
-        {entry.kind === 'profile' ? (
-          <>
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate font-mono">{entry.profile.name}</span>
-              {entry.profile.is_default && <Chip>Default</Chip>}
-            </span>
-            <span className="text-meta text-(--color-text-muted)">{placeLabel(entry.profile.place, entry.profile.plugin)}</span>
-            <span className="truncate font-mono text-meta text-(--color-text-muted)">
-              {entry.profile.model}{entry.profile.thinking_level ? ` · ${entry.profile.thinking_level}` : ''}
-            </span>
-            <span className="text-meta">
-              {!entry.profile.in_use ? (
-                <span className="text-(--color-text-muted)">Hidden by a nearer file</span>
-              ) : entry.profile.warnings.length > 0 ? (
-                <span className="text-(--accent-orange-text)">{plural(entry.profile.warnings.length, 'note')}</span>
-              ) : null}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="truncate font-mono">{entry.skipped.file}</span>
-            <span className="text-meta text-(--color-text-muted)">{placeLabel(entry.skipped.place, entry.skipped.plugin)}</span>
-            <span className="col-span-2 truncate text-meta text-(--color-error)">{entry.skipped.reason}</span>
-          </>
-        )}
+        {content}
       </button>
     )
   }
@@ -332,44 +346,60 @@ export function AgentsSettingsPage() {
     </Dropdown>
   )
 
+  const newAgentButton = (
+    <Button variant={isPhone ? 'secondary' : 'quiet'} size="sm" onClick={() => move({ type: 'new_page' })}>
+      New agent
+    </Button>
+  )
+  // One list for both layouts; a phone shows it as the other Settings lists do.
+  const agentList = (
+    <>
+      {list.isLoading ? (
+        <div className="space-y-1.5 p-1" role="status" aria-label="Loading agents">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-8 w-2/3" />
+        </div>
+      ) : list.isError ? (
+        <LoadError message="Couldn't load the agents." retrying={list.isFetching} onRetry={() => { void list.refetch() }} />
+      ) : entries.length === 0 ? (
+        <EmptyState fill={false} className="py-6" title="No agent files yet" body="Choose a model in Model providers, or start one with New agent." />
+      ) : (
+        <>
+          {profiles.map(row)}
+          {skipped.length > 0 && (
+            <>
+              <p className={cn('pt-3 pb-1 text-meta text-(--color-text-muted)', isPhone ? 'px-4' : 'px-2.5')}>Not loaded</p>
+              {skipped.map(row)}
+            </>
+          )}
+        </>
+      )}
+    </>
+  )
+
   return (
     <SettingsPage
       title="Agents"
-      layout="fill"
+      // A phone's editor opens over the page, so the list scrolls with the page.
+      layout={isPhone ? 'scroll' : 'fill'}
       description="Each agent is a Markdown file: a header with its model, then its instructions. New sessions run openagentd; an agent can hand work to the others."
       draft={draft}
     >
+      {isPhone ? (
+        <PanelSection title="Agent files" actions={newAgentButton} flush>
+          {agentList}
+        </PanelSection>
+      ) : (
       <div data-agents-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page) lg:flex-row">
         <div className={cn('flex w-full shrink-0 flex-col border-b border-(--color-border-subtle) bg-(--bg-sidebar) lg:w-72 lg:border-r lg:border-b-0', !isPhone && 'max-h-56 lg:max-h-none')}>
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-(--color-border-subtle) pr-2 pl-3 select-none">
             <span className="text-xs text-(--color-text-muted)">
               Agents <span className="tabular-nums">{profiles.length}</span>
             </span>
-            <Button variant="quiet" size="sm" onClick={() => move({ type: 'new_page' })}>
-              New agent
-            </Button>
+            {newAgentButton}
           </div>
           <div className="min-h-0 flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto p-2">
-            {list.isLoading ? (
-              <div className="space-y-1.5 p-1" role="status" aria-label="Loading agents">
-                <Skeleton className="h-8 w-3/4" />
-                <Skeleton className="h-8 w-2/3" />
-              </div>
-            ) : list.isError ? (
-              <LoadError message="Couldn't load the agents." retrying={list.isFetching} onRetry={() => { void list.refetch() }} />
-            ) : entries.length === 0 ? (
-              <EmptyState fill={false} className="py-6" icon={Bot} title="No agent files yet" body="Choose a model in Model providers, or start one with New agent." />
-            ) : (
-              <>
-                {profiles.map(row)}
-                {skipped.length > 0 && (
-                  <>
-                    <p className="px-2.5 pt-3 pb-1 text-meta text-(--color-text-muted)">Not loaded</p>
-                    {skipped.map(row)}
-                  </>
-                )}
-              </>
-            )}
+            {agentList}
           </div>
         </div>
 
@@ -394,6 +424,7 @@ export function AgentsSettingsPage() {
           )}
         </div>}
       </div>
+      )}
 
       {isPhone && selected && (
         <PhoneEditorPage

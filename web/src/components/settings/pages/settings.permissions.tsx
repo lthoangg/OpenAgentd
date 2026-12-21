@@ -20,7 +20,10 @@ import { Callout } from '@/components/ui/callout'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
+import { Collapsible } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import { DisclosureButton } from '@/components/ui/link-row'
+import { TEXT } from '@/components/ui/panel-tokens'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -76,7 +79,8 @@ function RuleRow({ rule, index, count, problem, unknownTool, busy, onMove, onDel
         <code className={`font-mono text-xs [overflow-wrap:anywhere] ${note ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>{text}</code>
         {(note || scope) && <span className={`text-meta ${note ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)'}`}>{note ?? scope}</span>}
       </span>
-      <span className="flex shrink-0 items-center gap-1">
+      {/* Narrow, the controls take their own line, so the rule keeps the row's width. */}
+      <span className="flex shrink-0 items-center justify-end gap-1 max-md:basis-full">
         <Button type="button" size="xs" variant="quiet" disabled={busy || index === 0} aria-label={`Move ${text} up`} onClick={() => onMove(index, index - 1)}>↑</Button>
         <Button type="button" size="xs" variant="quiet" disabled={busy || index === count - 1} aria-label={`Move ${text} down`} onClick={() => onMove(index, index + 1)}>↓</Button>
         <Button type="button" size="xs" variant="quiet" disabled={busy} aria-label={`Delete ${text}`} onClick={() => onDelete(index)}>Delete</Button>
@@ -104,7 +108,7 @@ function AddRuleForm({ tools, busy, onAdd }: { tools: string[]; busy: boolean; o
   }
   const tool = form.tool.trim()
   return (
-    <form aria-label="Add a rule" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 border-t border-(--color-border-subtle) px-3 py-3 md:px-4">
+    <form aria-label="Add a rule" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 px-3 pt-1 pb-3 md:px-4">
       <Field label="Tool" htmlFor={ids.tool} hint="A built-in tool's name, such as shell, patch, web or mcp.">
         <Input id={ids.tool} list={ids.list} value={form.tool} autoComplete="off" spellCheck={false} className="h-9 font-mono text-xs" onChange={(e) => patch({ tool: e.target.value })} />
         <datalist id={ids.list}>{tools.map((t) => <option key={t} value={t} />)}</datalist>
@@ -144,6 +148,8 @@ function Rules({ data, busy, save }: { data: PermissionSettings; busy: boolean; 
   const rules = preset.rules
   const problems = new Map(preset.problems.map((p) => [p.index, p.message]))
   const known = new Set(data.tools)
+  const [adding, setAdding] = useState(false)
+  const formId = useId()
   const move = (from: number, to: number) => {
     const next = [...rules]
     const [r] = next.splice(from, 1)
@@ -176,7 +182,13 @@ function Rules({ data, busy, save }: { data: PermissionSettings; busy: boolean; 
           ))}
         </ul>
       )}
-      <AddRuleForm tools={data.tools} busy={busy} onAdd={(rule) => save({ rules: [rule, ...rules] })} />
+      {/* Folded until wanted: open, it took most of a phone's screen under every list. */}
+      <DisclosureButton open={adding} controls={formId} onClick={() => setAdding((open) => !open)} className="min-h-11 items-center px-3 md:px-4">
+        <span className={TEXT.label}>Add a rule</span>
+      </DisclosureButton>
+      <Collapsible open={adding} id={formId}>
+        <AddRuleForm tools={data.tools} busy={busy} onAdd={(rule) => save({ rules: [rule, ...rules] })} />
+      </Collapsible>
     </PanelSection>
   )
 }

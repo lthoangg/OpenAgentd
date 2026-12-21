@@ -17,6 +17,7 @@ import { SettingsPage } from '@/components/settings/SettingsPage'
 import { SectionCard, SectionCardHeader } from '@/components/ui/section-card'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { cn } from '@/lib/utils'
 import { SearchBar } from '@/components/ui/search-bar'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { getPlatform } from '@/hooks/use-platform'
@@ -175,7 +176,8 @@ export function KeyboardSettingsPage() {
                 return (
                   <li key={row.command} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
                     <div className="min-w-0 flex-1">
-                      <p className={TEXT.label}>{row.label}</p>
+                      {/* "workspace/session" has no space to break at: it ran into its key chip. */}
+                      <p className={cn(TEXT.label, '[overflow-wrap:anywhere]')}>{row.label}</p>
                       <p className={TEXT.hint}>{row.source}</p>
                       {clash && clash.length > 0 && (
                         <p className="text-meta text-(--color-error)">Also used by {clash.map((c) => names.get(c) ?? c).join(', ')}</p>

@@ -325,7 +325,7 @@ function ModelRow({
         <Tooltip className="min-w-0 max-w-full md:flex-1">
           <TooltipTrigger
             className="min-w-0 max-w-full md:flex-1"
-            render={<span className="block min-w-0 break-all font-mono text-xs md:flex-1 md:truncate md:text-meta text-(--color-text)">{qualifiedId}</span>}
+            render={<span className="block min-w-0 break-all text-xs md:flex-1 md:truncate md:text-meta text-(--color-text)">{qualifiedId}</span>}
           />
           <TooltipContent>{qualifiedId}</TooltipContent>
         </Tooltip>
@@ -339,7 +339,7 @@ function ModelRow({
               render={
                 <span
                   className={cn(
-                    'inline-flex items-center rounded-xs px-1.5 py-0.5 font-mono text-meta tabular-nums select-none',
+                    'inline-flex items-center rounded-xs px-1.5 py-0.5 text-meta tabular-nums select-none',
                     priceBadge.isFree
                       ? 'bg-(--color-success-subtle) text-(--accent-green-text)'
                       : 'bg-(--bg-key) text-(--color-text-muted)',

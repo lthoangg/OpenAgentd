@@ -5,7 +5,9 @@ import '@testing-library/jest-dom'
 
 import { afterEach, describe, expect, it } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
+import { _resetHardwareKeyboard } from '@/hooks/use-hardware-keyboard'
 import userEvent from '@testing-library/user-event'
 
 import { queryKeys } from '@/queries'
@@ -131,5 +133,36 @@ describe('SettingsMobileIndex', () => {
     const skills = screen.getByRole('button', { name: /^Skills/ })
     expect(skills.querySelector('[data-settings-tile]')).not.toBeNull()
     expect(skills).not.toHaveTextContent('Reusable instruction packs')
+  })
+
+  // A touch phone cannot press a shortcut, so the page that changes them
+  // waits until a hardware keyboard shows itself (D10).
+  describe('Keyboard shortcuts on a touch phone', () => {
+    const realMatchMedia = window.matchMedia
+    afterEach(() => {
+      window.matchMedia = realMatchMedia
+      _resetHardwareKeyboard()
+    })
+
+    it('is hidden until a hardware keyboard is used, then listed', () => {
+      window.matchMedia = fakeMatchMedia((query) => query.includes('pointer: coarse') || query.includes('max-width'))
+      renderIndex(['api.keybindings'], () => {}, undefined, true)
+      expect(screen.queryByRole('button', { name: /^Keyboard shortcuts/ })).toBeNull()
+      act(() => { fireEvent.keyDown(window, { key: 'k', metaKey: true }) })
+      expect(screen.getByRole('button', { name: /^Keyboard shortcuts/ })).toBeInTheDocument()
+    })
+
+    // The key often comes before Settings opens (a shortcut in the chat).
+    it('is listed when a hardware keyboard was used before Settings opened', () => {
+      window.matchMedia = fakeMatchMedia((query) => query.includes('pointer: coarse') || query.includes('max-width'))
+      fireEvent.keyDown(window, { key: 'Tab' })
+      renderIndex(['api.keybindings'], () => {}, undefined, true)
+      expect(screen.getByRole('button', { name: /^Keyboard shortcuts/ })).toBeInTheDocument()
+    })
+
+    it('is listed on a desktop without any key pressed', () => {
+      renderIndex(['api.keybindings'])
+      expect(screen.getByRole('button', { name: /^Keyboard shortcuts/ })).toBeInTheDocument()
+    })
   })
 })

@@ -6,7 +6,7 @@
  * edits asks first. A phone edits a page full screen, with Save in its bar.
  */
 import { useState, useEffect, useReducer, useRef } from 'react'
-import { Brain, FileText } from 'lucide-react'
+import { Brain, ChevronRight, FileText } from 'lucide-react'
 
 import {
   useMemoryTreeQuery,
@@ -36,6 +36,8 @@ import { Callout } from '@/components/ui/callout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
+import { PHONE_LIST_ROW } from '@/components/settings/tokens'
+import { PanelSection } from '@/components/ui/panel-section'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineCode } from '@/components/ui/inline-code'
 import { LoadError } from '@/components/ui/load-error'
@@ -262,10 +264,76 @@ export function MemorySettingsPage() {
     }
   }
 
+  const newPageButton = (
+    <Button variant={isPhone ? 'secondary' : 'quiet'} size="sm" onClick={() => move({ type: 'new_page' })}>
+      New page
+    </Button>
+  )
+  // One list for both layouts; a phone shows it as the other Settings lists do.
+  const pageList = (
+    <>
+      {treeLoading ? (
+        <div className="space-y-1.5 p-1" role="status" aria-label="Loading pages">
+          <Skeleton className="h-6 w-3/4" />
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-6 w-1/2" />
+        </div>
+      ) : treeError ? (
+        <LoadError message="Couldn't load memory pages." retrying={treeFetching} onRetry={() => { void refetchTree() }} />
+      ) : treeData?.pages.length === 0 ? (
+        <EmptyState
+          fill={false}
+          className="py-6"
+          title="No memory pages yet"
+          action={(
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" size="sm" onClick={tellAboutYou}>
+                Tell the agent about you
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
+                Create page
+              </Button>
+            </div>
+          )}
+        />
+      ) : (
+        treeData?.pages.map((p) => {
+          const active = selectedPath === p.path
+          return (
+            <button
+              key={p.path}
+              type="button"
+              onClick={() => { openPage(p.path); if (isPhone && !isDirty) setPhoneEditing(true) }}
+              aria-current={active ? 'page' : undefined}
+              className={isPhone ? PHONE_LIST_ROW : cn(
+                'group flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-left text-xs transition-colors pointer-coarse:h-9 pointer-coarse:text-sm',
+                active
+                  ? 'bg-(--bg-key) text-(--color-text)'
+                  : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
+              )}
+            >
+              <span className={cn('min-w-0 flex-1 truncate font-mono', isPhone ? 'text-xs' : 'text-meta')}>{p.path}</span>
+              {(() => {
+                const room = pageRoom(p)
+                return room && (
+                  <span className={cn('shrink-0 text-meta tabular-nums', room.over ? 'text-(--color-error)' : 'text-(--color-text-muted)')}>
+                    {room.label}
+                  </span>
+                )
+              })()}
+              {isPhone && <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />}
+            </button>
+          )
+        })
+      )}
+    </>
+  )
+
   return (
     <SettingsPage
       title="Memory"
-      layout="fill"
+      // A phone's editor opens over the page, so the list scrolls with the page.
+      layout={isPhone ? 'scroll' : 'fill'}
       description="Markdown notes and standing directives that agents share across workspaces."
       draft={draft}
       actions={
@@ -307,7 +375,12 @@ export function MemorySettingsPage() {
         </Callout>
       )}
 
-      {/* Split pane: File list + Editor */}
+      {isPhone ? (
+        <PanelSection title="Pages" actions={newPageButton} flush>
+          {pageList}
+        </PanelSection>
+      ) : (
+      // Split pane: file list + editor.
       <div data-memory-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page) lg:flex-row">
         {/* Left pane: File list */}
         {/* Stacked above the editor the list scrolls inside 11rem; an empty list is its own empty state and shows whole. */}
@@ -316,73 +389,10 @@ export function MemorySettingsPage() {
             <span className="text-xs text-(--color-text-muted)">
               Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
             </span>
-            <Button variant="quiet" size="sm" onClick={() => move({ type: 'new_page' })}>
-              New page
-            </Button>
+            {newPageButton}
           </div>
           <div className="min-h-0 flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto p-2">
-            {treeLoading ? (
-              <div className="space-y-1.5 p-1" role="status" aria-label="Loading pages">
-                <Skeleton className="h-6 w-3/4" />
-                <Skeleton className="h-6 w-2/3" />
-                <Skeleton className="h-6 w-1/2" />
-              </div>
-            ) : treeError ? (
-              <LoadError message="Couldn't load memory pages." retrying={treeFetching} onRetry={() => { void refetchTree() }} />
-            ) : treeData?.pages.length === 0 ? (
-              <EmptyState
-                fill={false}
-                className="py-6"
-                icon={FileText}
-                title="No memory pages yet"
-                action={(
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Button variant="primary" size="sm" onClick={tellAboutYou}>
-                      Tell the agent about you
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
-                      Create page
-                    </Button>
-                  </div>
-                )}
-              />
-            ) : (
-              treeData?.pages.map((p) => {
-                const active = selectedPath === p.path
-                return (
-                  <button
-                    key={p.path}
-                    type="button"
-                    onClick={() => { openPage(p.path); if (isPhone && !isDirty) setPhoneEditing(true) }}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'group flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-left text-xs transition-colors pointer-coarse:h-9 pointer-coarse:text-sm',
-                      active
-                        ? 'bg-(--bg-key) text-(--color-text)'
-                        : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
-                    )}
-                  >
-                    <FileText
-                      size={12}
-                      className={cn(
-                        'shrink-0 transition-colors',
-                        active ? 'text-(--color-text)' : 'text-(--color-text-muted)',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1 truncate font-mono text-meta">{p.path}</span>
-                    {(() => {
-                      const room = pageRoom(p)
-                      return room && (
-                        <span className={cn('shrink-0 font-mono text-meta tabular-nums', room.over ? 'text-(--color-error)' : 'text-(--color-text-muted)')}>
-                          {room.label}
-                        </span>
-                      )
-                    })()}
-                  </button>
-                )
-              })
-            )}
+            {pageList}
           </div>
         </div>
 
@@ -463,6 +473,7 @@ export function MemorySettingsPage() {
           )}
         </div>
       </div>
+      )}
 
       {isPhone && selectedPath && (
         <PhoneEditorPage

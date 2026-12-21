@@ -146,7 +146,8 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             <span className="text-xs text-(--color-text)">{source.label}</span>
             {source.cooling && on && <Chip tone="warning">{coolingText(source.cooling)}</Chip>}
           </div>
-          <p className="mt-0.5 line-clamp-2 text-meta leading-snug text-(--color-text-muted) md:truncate">{describe(source)}</p>
+          {/* Wraps in full: cut short, a description had no way to be read. */}
+          <p className="mt-0.5 text-meta leading-snug text-pretty text-(--color-text-muted)">{describe(source)}</p>
           {source.cooling && on && <p className="text-meta text-(--color-text-subtle)">{source.cooling.reason}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2 md:gap-3">

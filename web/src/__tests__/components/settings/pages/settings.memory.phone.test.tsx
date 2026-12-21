@@ -91,4 +91,15 @@ describe('MemorySettingsPage on a phone', () => {
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mockSaveMutate).toHaveBeenCalled())
   })
+
+  // The same list as every other Settings page: a titled card of rows that
+  // ends with its last row, not a desktop pane stretched to the bottom.
+  it('lists the pages as rows in a card that fits them, with New page beside the title', () => {
+    render(<MemorySettingsPage />)
+    expect(document.querySelector('[data-memory-pane]')).toBeNull()
+    const section = screen.getByRole('heading', { name: 'Pages' }).closest('section')!
+    expect(within(section).getByRole('button', { name: 'New page' })).toBeTruthy()
+    const row = within(section).getByRole('button', { name: /^topics\/db\.md/ })
+    expect(row.className).toContain('min-h-(--phone-control)')
+  })
 })

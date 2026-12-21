@@ -59,7 +59,7 @@ const alive = (pid) => {
   }
 }
 
-export default async function codingAgents({ page, expect, step, open, send, newSessionInDemo, history, sessionId, modelRequests, run, sandbox, demo }) {
+export default async function codingAgents({ page, expect, step, open, send, newSessionInDemo, history, sessionId, modelRequests, run, sandbox, demo, phone, api: callApi }) {
   // The plugins repository sits beside the main checkout (a worktree's own parent is elsewhere).
   const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: process.env.ROOT, encoding: "utf8" }).trim()
   const source = process.env.PLUGINS_REPO_DIR || `${dirname(dirname(common))}/plugins/plugins`
@@ -94,7 +94,16 @@ export default async function codingAgents({ page, expect, step, open, send, new
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await dialog.getByRole("searchbox", { name: "Search settings" }).fill("plugins")
     await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Plugin folders/ }).first().click()
-    await dialog.getByRole("button", { name: "Reload" }).click()
+    // A phone has no Reload (it cannot change a plugin folder): the computer rescans.
+    if (phone) {
+      await expect(dialog.getByRole("button", { name: "Reload" })).toHaveCount(0)
+      await callApi("POST", "/plugins/reload")
+      await page.reload()
+      await page.getByRole("button", { name: "Settings", exact: true }).first().click()
+      await dialog.getByRole("button", { name: /^Plugins/ }).first().click()
+    } else {
+      await dialog.getByRole("button", { name: "Reload" }).click()
+    }
     for (const [folder] of PLUGINS) {
       const row = dialog.getByRole("listitem", { name: folder, exact: true })
       await expect(row).toBeVisible()

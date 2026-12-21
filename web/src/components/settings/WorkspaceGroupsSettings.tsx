@@ -11,7 +11,7 @@
  * which carries the explanation.
  */
 import { useId, useReducer, useState, type FormEvent } from 'react'
-import { Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { groupFormStep, NO_GROUP_FORM } from './group-form-state'
 
 import type { WorkspaceGroup } from '@/api/types'
@@ -120,7 +120,7 @@ function ColorField({ value, onChange, onValidChange }: {
           placeholder="green or #a78bfa"
           autoComplete="off"
           spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent font-mono text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted)"
+          className="min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted)"
         />
       </div>
       {invalid && <p id={errorId} className="text-meta text-(--color-error)">Use green, orange, purple, pink, blue or a hex colour such as #a78bfa.</p>}
@@ -236,7 +236,6 @@ export function WorkspaceGroupsSettings() {
         <div className="px-4 py-8">
           <EmptyState
             fill={false}
-            icon={Tags}
             title="No groups yet"
             body="Group related repositories so their agents can message each other."
           />

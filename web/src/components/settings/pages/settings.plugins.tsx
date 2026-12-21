@@ -10,7 +10,7 @@
  * link, for a link) and keeps its data folder.
  */
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
-import { Puzzle } from 'lucide-react'
+import { useIsPhone } from '@/hooks/use-is-phone'
 
 import type {
   PluginBundle,
@@ -308,8 +308,8 @@ function BundleRow({
         >
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className={cn('min-w-0 font-mono [overflow-wrap:anywhere]', TEXT.label)}>{bundle.name}</span>
-              {bundle.version && <span className={cn('font-mono', TEXT.hint)}>{bundle.version}</span>}
+              <span className={cn('min-w-0 [overflow-wrap:anywhere]', TEXT.label)}>{bundle.name}</span>
+              {bundle.version && <span className={cn('tabular-nums', TEXT.hint)}>{bundle.version}</span>}
             </span>
             {bundle.description && (
               <span className={cn('mt-0.5 block', TEXT.hint, !expanded && 'line-clamp-2')}>{bundle.description}</span>
@@ -356,6 +356,7 @@ function countLine(total: number, one: string, failed: number): string {
 export function PluginsSettingsPage() {
   const { data, isLoading, isError, isFetching, error, refetch } = usePluginsQuery(true, { pollWhilePending: true })
   const reload = useReloadPluginsMutation()
+  const phone = useIsPhone()
   const setEnabled = useSetPluginBundleEnabledMutation()
   const remove = useRemovePluginMutation()
   const removes = usePluginInstallSupported()
@@ -407,7 +408,8 @@ export function PluginsSettingsPage() {
     <SettingsPage
       title="Plugins"
       description="Plugin folders add skills, connectors, tools and agents to OpenAgentd."
-      actions={
+      // A phone cannot change a plugin folder, so it has nothing to rescan.
+      actions={phone ? undefined : (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -418,7 +420,7 @@ export function PluginsSettingsPage() {
           />
           <TooltipContent>Rescan the plugin folders and restart the ones that changed.</TooltipContent>
         </Tooltip>
-      }
+      )}
     >
       {isError ? (
         <SettingsLoadError message="Couldn't load plugins." error={error} retrying={isFetching} onRetry={() => void refetch()} />
@@ -436,11 +438,11 @@ export function PluginsSettingsPage() {
               <EmptyState
                 fill={false}
                 className="py-6"
-                icon={Puzzle}
                 title="No plugin folders yet"
                 // The desktop app puts no `agentd` on PATH: an agent is the way in for its users.
-                body="Ask an agent to install one, or run this command."
-                action={<InlineCode>{ADD_BUNDLE_COMMAND}</InlineCode>}
+                // A phone has no terminal, so it is offered the agent only.
+                body={phone ? 'Ask an agent to install one.' : 'Ask an agent to install one, or run this command.'}
+                action={phone ? undefined : <InlineCode>{ADD_BUNDLE_COMMAND}</InlineCode>}
               />
             ) : (
               <ul className="divide-y divide-(--color-border-subtle)">

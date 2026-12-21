@@ -90,9 +90,22 @@ describe('PermissionsSettingsPage', () => {
     expect(screen.getByText('patch: deletes')).toBeTruthy()
   })
 
+  // The form takes no room until it is wanted: a row opens it.
+  it('keeps the add-rule form folded until Add a rule is tapped', async () => {
+    renderWithQuery(<PermissionsSettingsPage />)
+    await screen.findByText('No rules')
+    const open = screen.getByRole('button', { name: 'Add a rule' })
+    expect(open.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByLabelText('Command (optional)')).toBeNull()
+    fireEvent.click(open)
+    expect(open.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Command (optional)')).toBeTruthy()
+  })
+
   it('adds a command rule to the list in use', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
     await screen.findByText('No rules')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a rule' }))
     fireEvent.change(screen.getByLabelText('Command (optional)'), { target: { value: 'git push *' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add rule' })) })
     expect(puts).toEqual([{ rules: [{ tool: 'shell', command: 'git push *', action: 'ask' }] }])
@@ -103,6 +116,7 @@ describe('PermissionsSettingsPage', () => {
     current = settings({ presets: { ...settings().presets, developer: { rules: [{ tool: 'shell', action: 'ask' }], edited: true, problems: [] } } })
     renderWithQuery(<PermissionsSettingsPage />)
     await screen.findByRole('button', { name: 'Delete shell' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add a rule' }))
     fireEvent.change(screen.getByLabelText('Command (optional)'), { target: { value: 'git status *' } })
     fireEvent.click(screen.getByRole('radio', { name: 'Allow' }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add rule' })) })

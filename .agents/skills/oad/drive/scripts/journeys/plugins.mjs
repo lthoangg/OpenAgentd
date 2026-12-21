@@ -18,7 +18,16 @@ export default async function plugins({ page, expect, step, phone, open, newSess
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await dialog.getByRole("searchbox", { name: "Search settings" }).fill("plugins")
     await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Plugin folders/ }).first().click()
-    await dialog.getByRole("button", { name: "Reload" }).click()
+    // A phone has no Reload (it cannot change a plugin folder): the computer rescans.
+    if (phone) {
+      await expect(dialog.getByRole("button", { name: "Reload" })).toHaveCount(0)
+      await api("POST", "/plugins/reload")
+      await page.reload()
+      await page.getByRole("button", { name: "Settings", exact: true }).first().click()
+      await dialog.getByRole("button", { name: /^Plugins/ }).first().click()
+    } else {
+      await dialog.getByRole("button", { name: "Reload" }).click()
+    }
     const row = dialog.getByRole("listitem", { name: "release-notes" })
     await expect(row.getByText("1 command · 1 panel · settings")).toBeVisible()
     await expect(row.getByText("Running")).toBeVisible()

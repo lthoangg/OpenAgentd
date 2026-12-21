@@ -4,7 +4,6 @@
  */
 import { useState } from 'react'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
-import { Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
@@ -123,7 +122,6 @@ export function TaskListPane({
           <EmptyState
             fill={false}
             className="px-6 py-12"
-            icon={Clock}
             title={searching ? 'No automations match your search' : 'No automations yet'}
             body={searching ? undefined : ASK_IN_CHAT_HINT}
             action={!searching && onCreate ? <Button size="sm" onClick={onCreate}>New</Button> : undefined}

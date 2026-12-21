@@ -146,4 +146,22 @@ describe('AgentsSettingsPage', () => {
     fireEvent.click(screen.getByText('New agent'))
     expect(screen.queryByText('This workspace')).toBeNull()
   })
+
+  // On a phone the list reads like every other Settings list: a titled card
+  // of rows that ends with its last row, New agent beside the title.
+  it('on a phone, lists the agents as rows in a card that fits them', async () => {
+    const { fakeMatchMedia } = await import('@/__tests__/helpers/comp-nz/module-stubs')
+    const real = window.matchMedia
+    window.matchMedia = fakeMatchMedia((query) => query.includes('pointer: coarse') || query.includes('max-width'))
+    try {
+      render(<AgentsSettingsPage />)
+      expect(document.querySelector('[data-agents-pane]')).toBeNull()
+      const section = screen.getByRole('heading', { name: 'Agent files' }).closest('section')!
+      expect(within(section).getByRole('button', { name: 'New agent' })).toBeDefined()
+      const row = within(section).getByText('reviewer', { selector: 'button span' }).closest('button')!
+      expect(row.className).toContain('min-h-(--phone-control)')
+    } finally {
+      window.matchMedia = real
+    }
+  })
 })

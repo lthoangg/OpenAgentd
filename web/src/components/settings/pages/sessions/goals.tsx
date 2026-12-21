@@ -88,7 +88,7 @@ export function useGoalsPart(): SettingsPart {
             value={Number.isFinite(maxTurns) ? String(maxTurns) : ''}
             onChange={(e) => draft.patch({ max_turns: parseInt(e.target.value, 10) })}
             fullWidth={false}
-            className="h-9 w-20 md:w-24 no-spin text-right font-mono tabular-nums"
+            className="h-9 w-20 md:w-24 no-spin text-right tabular-nums"
           />
           <span className="text-xs text-(--color-text-2)">turns</span>
         </PanelRow>

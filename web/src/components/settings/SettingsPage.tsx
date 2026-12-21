@@ -29,6 +29,9 @@ import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { SaveBar } from '@/components/settings/SaveBar'
 
+/** Every text field on the page at the phone's touch step (40px), whatever height the page gave it. */
+const PHONE_FIELDS = 'phone:[&_[data-slot=input]]:min-h-(--phone-control)'
+
 interface SettingsPageProps {
   /** Page title (the page's only `h1`). */
   title: string
@@ -98,12 +101,14 @@ export function SettingsPage({
   )
 
   const body = loading ? <SettingsSkeleton /> : error ? <SettingsError error={error} /> : children
+  // Pages size their fields for a desktop (``h-9``, 36px); on a phone every
+  // field reaches the touch step, as buttons already do (index.css).
   const header = <SettingsPageHeader title={title} description={description} actions={actions} />
 
   if (layout === 'fill') {
     return (
       <>
-        <div data-settings-page="" className="flex min-h-0 flex-1 flex-col bg-(--bg-page)">
+        <div data-settings-page="" className={cn('flex min-h-0 flex-1 flex-col bg-(--bg-page)', PHONE_FIELDS)}>
           <div className={cn(PAGE_BODY, 'shrink-0')}>{header}</div>
           <div className={cn(PAGE_BODY, 'flex min-h-0 flex-1 flex-col')}>{body}</div>
         </div>
@@ -114,7 +119,7 @@ export function SettingsPage({
 
   return (
     <>
-      <div data-settings-page="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)">
+      <div data-settings-page="" className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)', PHONE_FIELDS)}>
         <div className={cn(PAGE_BODY, 'pb-12')}>
           {header}
           <div className="space-y-6 md:space-y-8">{body}</div>

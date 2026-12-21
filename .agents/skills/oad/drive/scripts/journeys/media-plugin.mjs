@@ -8,7 +8,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 
 const KEY = "drive-openai-key"
 
-export default async function mediaPlugin({ page, expect, step, open, send, newSessionInDemo, history, sessionId, modelRequests, modelUrl, run, sandbox, demo, api }) {
+export default async function mediaPlugin({ page, expect, step, open, send, newSessionInDemo, history, sessionId, modelRequests, modelUrl, run, sandbox, demo, api, phone }) {
   const source = process.env.MEDIA_PLUGIN_DIR || `${process.env.ROOT}/../plugins/plugins/media-generation`
   const folder = `${sandbox}/config/plugins/media-generation`
   const dialog = page.getByRole("dialog", { name: "Settings" })
@@ -34,7 +34,16 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await dialog.getByRole("searchbox", { name: "Search settings" }).fill("plugins")
     await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Plugin folders/ }).first().click()
-    await dialog.getByRole("button", { name: "Reload" }).click()
+    // A phone has no Reload (it cannot change a plugin folder): the computer rescans.
+    if (phone) {
+      await expect(dialog.getByRole("button", { name: "Reload" })).toHaveCount(0)
+      await api("POST", "/plugins/reload")
+      await page.reload()
+      await page.getByRole("button", { name: "Settings", exact: true }).first().click()
+      await dialog.getByRole("button", { name: /^Plugins/ }).first().click()
+    } else {
+      await dialog.getByRole("button", { name: "Reload" }).click()
+    }
     await expect(row.getByText("Running")).toBeVisible()
     await row.getByRole("button").first().click()
     await expect(row.getByText("reads and writes files in the session's workspace")).toBeVisible()

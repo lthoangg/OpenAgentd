@@ -32,6 +32,9 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
     if (phone) {
       await open("/")
       await page.getByRole("button", { name: "Settings", exact: true }).first().click()
+      // A touch phone lists Keyboard shortcuts once a hardware keyboard is used.
+      await expect(page.getByRole("button", { name: /^Keyboard shortcuts/ })).toHaveCount(0)
+      await page.keyboard.press("Tab")
       await page.getByRole("button", { name: /^Keyboard shortcuts/ }).first().click()
     } else {
       await open("/")

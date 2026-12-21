@@ -74,6 +74,8 @@ export interface SettingsSectionDef {
   capability?: string
   /** Shown only inside the desktop app (it controls the builtin backend). */
   desktopOnly?: boolean
+  /** Shown on a touch phone only once a hardware keyboard has been used (`useHardwareKeyboard`). */
+  keyboardOnly?: boolean
   /**
    * Shown in the desktop and phone apps whatever the server offers (they
    * reach the account themselves); elsewhere only with `capability`.
@@ -84,7 +86,7 @@ export interface SettingsSectionDef {
 const SECTION_DEFS = {
   // General: how the app looks and how sessions show on this device, then the desktop app's own.
   appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], icon: Palette, group: 'general' },
-  keyboard: { label: 'Keyboard shortcuts', description: 'Change any shortcut, for the app and for plugins', keywords: ['general', 'keys', 'keymap', 'keybindings', 'hotkeys', 'rebind'], icon: Keyboard, group: 'general', capability: 'api.keybindings' },
+  keyboard: { label: 'Keyboard shortcuts', description: 'Change any shortcut, for the app and for plugins', keywords: ['general', 'keys', 'keymap', 'keybindings', 'hotkeys', 'rebind'], icon: Keyboard, group: 'general', capability: 'api.keybindings', keyboardOnly: true },
   chat: { label: 'Session view', description: 'How much detail sessions show, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
   desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.

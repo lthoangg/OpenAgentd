@@ -15,3 +15,16 @@ export const PAGE_BODY = 'w-full px-4 md:pr-12 md:pl-9'
 
 /** Body column for editor pages, which sit under their own sub-header. */
 export const EDITOR_BODY = `${PAGE_BODY} py-6 md:py-8`
+
+/**
+ * A row of a phone's file list (Agents, Memory): the height and inset of a
+ * `PanelLinkRow`, so these lists read like every other Settings list.
+ */
+export const PHONE_LIST_ROW =
+  'flex min-h-(--phone-control) w-full items-center gap-3 px-4 py-2.5 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) active:bg-(--bg-key)'
+
+/**
+ * A list's filter pinned to the top of a phone's Settings page while the
+ * list scrolls under it: the page's ground behind it, edge to edge.
+ */
+export const PINNED_FILTER = 'sticky top-0 z-10 -mx-4 bg-(--bg-page) px-4 py-2'

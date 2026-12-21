@@ -297,7 +297,7 @@ export function ModelCombobox({
                 )}
                 title={o.id}
               >
-                <span className="min-w-0 truncate font-mono">{o.model}</span>
+                <span className="min-w-0 truncate">{o.model}</span>
                 <span className="flex shrink-0 items-center gap-1">
                   {o.vision && <Chip title="Accepts image input">Vision</Chip>}
                   {query.trim() && <Chip>{providerLabel(o.provider)}</Chip>}
@@ -359,7 +359,7 @@ export function ModelCombobox({
           aria-invalid={invalid || undefined}
           autoComplete="off"
           spellCheck={false}
-          className="min-h-9 pr-9 font-mono pointer-coarse:min-h-9 pointer-coarse:pr-11"
+          className="min-h-9 pr-9 pointer-coarse:min-h-9 pointer-coarse:pr-11"
         />
         {query && (
           <Button

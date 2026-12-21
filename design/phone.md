@@ -133,12 +133,14 @@ stack underneath.
   notification opens the chat with Sessions under it; Android
   Back on Computers sends the app to the background. In the Android app
   the left edge of a pushed page is ours (gesture exclusion) and Back runs
-  through the system's predictive back. No right-edge swipe opens the
-  canvas on a phone: Android keeps that edge for Back, and the canvas
-  button is one tap away. A half-written editor asks before Back leaves it.
+  through the system's predictive back. A right-edge swipe on the chat opens
+  the canvas as a page, and the left-edge swipe goes back from it (Android's
+  system Back can take that edge first). A half-written editor asks before
+  Back leaves it.
 - **The composer takes a vertical swipe**: up on the box raises the soft
   keyboard (focus is given on `touchend`, the gesture iOS needs), down puts
-  it away, as dragging the transcript does. A message that can still
+  it away. Scrolling the transcript keeps the keyboard, so you can read back
+  and type; a tap on its plain text puts it away. A message that can still
   scroll keeps the swipe, and the tray and suggestion menus above the box
   are left alone. The box lets the browser pan it sideways only
   (`touch-action: pan-x pinch-zoom`, the field too while it has nothing to

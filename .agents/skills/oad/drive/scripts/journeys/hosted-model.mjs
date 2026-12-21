@@ -25,8 +25,8 @@ export default async function hostedModel(ctx) {
   const used = { [account.A]: 20, [account.B]: 60 }
   const scopeNow = () => (cloud.status.state === "connected" ? cloud.status.fingerprint : null)
   const fixture = { id: "agentd", label: "Hosted fixture", description: "", kind: "account", credentials: [], saved_credentials: {}, env_var: "", env_vars: [], oauth_command: "", docs_url: "", is_saved: false, cached_models: [], visible_models: [], is_disconnected: false, public_access: false, stored_credentials: [], env_pinned: false }
-  const state = { answer: "ready", accepted: false, calls: [], usageCalls: [] }
-  await page.route(/\/api\/settings\/providers(\/agentd\/(models|hosted-notice))?$/, async (route) => {
+  const state = { answer: "ready", calls: [], usageCalls: [] }
+  await page.route(/\/api\/settings\/providers(\/agentd\/(models))?$/, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname.replace(/^.*\/api/, "")
     state.calls.push(`${request.method()} ${path}`)
@@ -34,16 +34,11 @@ export default async function hostedModel(ctx) {
       const models = state.answer === "ready" ? ["any-id-the-endpoint-uses"] : []
       return route.fulfill({ json: { provider: fixture.id, models, source: "provider", state: state.answer } })
     }
-    if (path.endsWith("/hosted-notice")) {
-      state.accepted = true
-      return route.fulfill({ json: { provider: fixture.id, accepted: true } })
-    }
     const real = await (await route.fetch()).json()
     const scope = scopeNow()
-    // Like the server: models are kept for the account only after it chose the
-    // hosted model and its endpoint listed some.
-    const listed = scope !== null && state.accepted && state.answer === "ready"
-    const entry = { ...fixture, is_configured: scope !== null, hosted_account: scope, hosted_notice_accepted: state.accepted, cached_models: listed ? ["any-id-the-endpoint-uses"] : [] }
+    // Like the server: models are kept for the signed-in account once its endpoint listed some.
+    const listed = scope !== null && state.answer === "ready"
+    const entry = { ...fixture, is_configured: scope !== null, hosted_account: scope, cached_models: listed ? ["any-id-the-endpoint-uses"] : [] }
     return route.fulfill({ json: { ...real, providers: [...real.providers, entry] } })
   })
   // The allowance is the account's: a reading asked for another scope is refused.
@@ -123,18 +118,17 @@ export default async function hostedModel(ctx) {
       await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toBeVisible()
     })
 
-    await step("signed in with a model: the offer says where prompts go, before Use hosted model", async () => {
+    await step("signed in with a model: the offer needs no key", async () => {
       state.answer = "ready"
       await newSessionInDemo()
-      await expect(option.getByText("No API key needed. It runs online and receives your prompts, and any files or tool output in a request.")).toBeVisible()
+      await expect(option.getByText("No API key needed.")).toBeVisible()
       await expect(option.getByRole("button", { name: "Use hosted model" })).toBeVisible()
       await expect(option.getByText("any-id-the-endpoint-uses")).toHaveCount(0)
-      expect(state.calls.some((c) => c.endsWith("/hosted-notice"))).toBe(false)
     })
 
-    await step("Use hosted model records the notice first, then makes it the default model", async () => {
+    await step("Use hosted model makes it the default model, with no other step", async () => {
       await option.getByRole("button", { name: "Use hosted model" }).click()
-      await expect.poll(() => state.calls.filter((c) => /hosted-notice|default-model/.test(c))).toEqual(["PUT /settings/providers/agentd/hosted-notice", "POST /settings/default-model"])
+      await expect.poll(() => state.calls.filter((c) => /default-model/.test(c))).toEqual(["POST /settings/default-model"])
     })
 
     // Settings → Model providers, the way a person opens it at either width.
@@ -173,6 +167,25 @@ export default async function hostedModel(ctx) {
       await expect(dialog.getByText("About 62M of 100M tokens left")).toBeVisible()
       await expect(dialog.getByText("Ends in 18d")).toBeVisible()
       expect(state.usageCalls).toEqual([account.A])
+    })
+
+    await step("the composer names the OpenAgentd account beside the model, and /account shows its tokens left", async () => {
+      await page.keyboard.press("Escape")
+      setDefaultModel("agentd:any-id-the-endpoint-uses")
+      await newSessionInDemo()
+      if (phone) await expect(page.getByRole("button", { name: /^Model .*Change/ })).toHaveAccessibleName(/account OpenAgentd account\./)
+      else await expect(page.getByRole("button", { name: /^Account .*Change$/ })).toHaveAccessibleName("Account OpenAgentd account. Change")
+      await send("/account")
+      const row = page.getByRole("radiogroup", { name: "Hosted fixture account" }).getByRole("radio", { name: /OpenAgentd account/ })
+      await expect(row).toContainText("62M of 100M left")
+      await expect(row).toContainText("5h 20%")
+      expect(state.usageCalls.every((scope) => scope === account.A)).toBe(true)
+      await page.keyboard.press("Escape")
+      setDefaultModel(null)
+      // Back where the next step starts: Settings → Model providers.
+      await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      await openProviders()
     })
 
     await step("signing out of the account takes its reading away at once", async () => {

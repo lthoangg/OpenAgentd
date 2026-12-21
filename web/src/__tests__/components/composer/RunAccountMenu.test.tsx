@@ -294,4 +294,32 @@ describe('RunAccountMenu', () => {
       expect(list.querySelector('p')).toBeNull()
     })
   })
+
+  it('shows the OpenAgentd account of the hosted model with its tokens left, and picking it locks nothing', () => {
+    const account = credential('acct-7f', 'OpenAgentd account', { in_use: true })
+    const providerInfo = { id: 'agentd', label: 'OpenAgentd', kind: 'account', hosted_account: 'acct-7f', stored_credentials: [] } as unknown as ProviderInfo
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(queryKeys.settings.providerUsage('agentd', 'acct-7f'), {
+      provider: 'agentd',
+      limits: [{ primary: { used_percent: 38 }, tokens: { total: 100_000_000, used: 38_000_000, left: 62_000_000 } }],
+    } satisfies ProviderUsageResponse)
+    render(
+      <QueryClientProvider client={client}>
+        <RunAccountMenu settings={settings({ accounts: [account], providerInfo, inUseAccount: account, model: 'agentd:coder', provider: 'agentd' })} onDone={() => {}} onStep={() => {}} />
+      </QueryClientProvider>,
+    )
+    const radio = screen.getByRole('radio', { name: /OpenAgentd account/ })
+    expect(radio.textContent).toContain('62M of 100M left')
+    fireEvent.click(radio)
+    expect(setRun).not.toHaveBeenCalled()
+  })
+
+  it('marks a key whose provider reports no balance as having no balance, and picks it like an account', () => {
+    const keys = [credential('k1', 'Personal key', { kind: 'api_key' }), credential('k2', 'Work key', { kind: 'api_key' })]
+    wrap(<RunAccountMenu settings={withAccounts(keys, { inUseAccount: keys[0] })} onDone={() => {}} onStep={() => {}} />)
+    const work = screen.getByRole('radio', { name: /Work key/ })
+    expect(work.querySelector('[data-account-usage]')?.textContent).toBe('No balance')
+    fireEvent.click(work)
+    expect(setRun).toHaveBeenCalledWith({ credentialId: 'k2' })
+  })
 })

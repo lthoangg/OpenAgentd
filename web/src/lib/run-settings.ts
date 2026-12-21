@@ -7,6 +7,7 @@ import type { ProviderInfo, ProviderUsageLimit, ProviderUsageResponse, StoredCre
 import { formatShortAmount, formatUsageAmount } from '@/lib/usage-format'
 import { windowLabel } from '@/tray/providerView'
 import { formatResetIn } from '@/lib/usage/time-left'
+import { allowanceEndText, tokensLeftText } from '@/lib/usage/allowance-text'
 
 /** `provider:model` split for display; an id without a provider keeps it all as the model. */
 export function splitModelId(id: string): { provider: string; model: string } {
@@ -66,8 +67,15 @@ export function effectiveRun(session: RunChoice, agent: RunChoice): RunChoice & 
  * is enough: the account menu then shows its limits and reset times. `null`
  * when there is none (no enabled account, a single-key provider, or a key
  * exported in the server's environment, which overrides the stored ones).
+ * The hosted model has one: the OpenAgentd account this server is signed in
+ * to, keyed by its tag (`hosted_account`) as its usage is.
  */
 export function accountChoices(provider: ProviderInfo | undefined): StoredCredential[] | null {
+  if (provider?.kind === 'account') {
+    const tag = provider.hosted_account
+    if (!tag) return null
+    return [{ id: tag, label: 'OpenAgentd account', disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', in_use: true, cooldown_until: null, cooldown_reason: null }]
+  }
   if (!provider || provider.env_pinned || provider.supports_multiple_credentials === false) return null
   const enabled = (provider.stored_credentials ?? []).filter((c) => !c.disabled)
   return enabled.length > 0 ? enabled : null
@@ -125,6 +133,7 @@ type Window = NonNullable<ProviderUsageLimit['primary']>
 const finite = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isFinite(n)
 /** A bare amount (`$84.50`, `12`): reads as "left". Ratios and notes (`237/300`, `12.40 used`) stay as given. */
 const AMOUNT_RE = /^[^\d/\s]{0,3}\d[\d,]*(\.\d+)?$/
+const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
 /** At or past the limit: red. Close to it: orange. As Settings → Model providers colours its bars. */
 const toneOf = (used: number): QuotaTone => (used >= 100 ? 'error' : used >= 90 ? 'warning' : 'muted')
@@ -212,9 +221,21 @@ export function quotaSegments(usage: ProviderUsageResponse | undefined, now = Da
   if (limits.length === 0) return null
   const [main, ...rest] = limits
 
-  const windows = [main.primary, main.secondary]
-    .map((w) => (w ? windowSegment(w, now) : null))
-    .filter((s): s is QuotaSegment => s !== null)
+  // An allowance (the hosted model's free month, from any limit) reads in
+  // tokens left, its % as the tone, beside the main limit's windows.
+  const allowances = limits.flatMap((l): QuotaSegment[] => (l.tokens
+    ? [{
+        text: `${COMPACT.format(l.tokens.left)} of ${COMPACT.format(l.tokens.total)} left`,
+        tone: toneOf(l.primary?.used_percent ?? (l.tokens.used / l.tokens.total) * 100),
+        detail: [tokensLeftText(l.tokens), allowanceEndText(l.period_end_at, l.days, now)].filter(Boolean).join(' · '),
+      }]
+    : []))
+  const windows = [
+    ...(main.tokens ? [] : [main.primary, main.secondary]
+      .map((w) => (w ? windowSegment(w, now) : null))
+      .filter((s): s is QuotaSegment => s !== null)),
+    ...allowances,
+  ]
   const windowRoom = windows.length > 0 && windows.every((s) => s.tone !== 'error')
 
   const spends = limits.flatMap((l) => (l.spend ? [spendSegment(l.spend, now)] : [])).filter((s): s is QuotaSegment => s !== null)
@@ -240,7 +261,7 @@ export function quotaSegments(usage: ProviderUsageResponse | undefined, now = Da
   if (segments.length === 0) return null
 
   // Other limits' windows (one model's own limit) only in the tooltip.
-  const others = rest.flatMap((l) => [l.primary, l.secondary]
+  const others = rest.filter((l) => !l.tokens).flatMap((l) => [l.primary, l.secondary]
     .map((w) => (w ? windowSegment(w, now, l.limit_name || l.limit_id) : null))
     .filter((s): s is QuotaSegment => s !== null)
     .map((s) => s.detail))

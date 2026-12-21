@@ -22,7 +22,7 @@ const guest: CloudStatus = { state: 'guest', notice: null }
 const provider = (id: string, overrides: Partial<ProviderInfo> = {}) =>
   ({ id, label: id, kind: 'api_key', is_configured: true, is_saved: true, is_disconnected: false, cached_models: ['other-model'], visible_models: [], model_costs: {}, ...overrides }) as ProviderInfo
 
-const hostedEntry = () => provider('agentd', { kind: 'account', cached_models: ['model-of-a'], visible_models: ['model-of-a'], hosted_account: 'scope-a', hosted_notice_accepted: true })
+const hostedEntry = () => provider('agentd', { kind: 'account', cached_models: ['model-of-a'], visible_models: ['model-of-a'], hosted_account: 'scope-a' })
 
 /** A client that watches the account, with one account's hosted-model data held in every place the web keeps it. */
 function held() {

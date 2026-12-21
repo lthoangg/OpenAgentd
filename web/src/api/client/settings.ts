@@ -344,11 +344,6 @@ export type ProviderInfo = {
    */
   supports_usage?: boolean
   /**
-   * The OpenAgentd hosted model only (`kind: 'account'`): the user read that it
-   * runs online and chose it. Not offered, and not used, before.
-   */
-  hosted_notice_accepted?: boolean | null
-  /**
    * The hosted model only: a short tag of the signed-in account that names no
    * one, or null when signed out. Whatever the client holds about the
    * account is keyed by it, so another account is never shown it.

@@ -14,13 +14,12 @@ const provider = (id: string, overrides: Partial<ProviderInfo> = {}) =>
   ({ id, label: id, kind: 'api_key', is_configured: true, is_saved: true, is_disconnected: false, cached_models: [], visible_models: [], ...overrides }) as ProviderInfo
 
 describe('eagerlyWarmProviderModels', () => {
-  it("never asks the hosted model's endpoint on the generic path, before or after its notice", async () => {
+  it("never asks the hosted model's endpoint on the generic path", async () => {
     const asked = mock(async () => new Response(JSON.stringify({ provider: 'hosted-fixture', models: ['model-of-a'], source: 'provider', state: 'ready' })))
     globalThis.fetch = asked as unknown as typeof fetch
     const client = new QueryClient()
     const providers = [
-      provider('hosted-fixture', { kind: 'account', hosted_account: 'scope-a', hosted_notice_accepted: false }),
-      provider('hosted-accepted', { kind: 'account', hosted_account: 'scope-a', hosted_notice_accepted: true }),
+      provider('hosted-fixture', { kind: 'account', hosted_account: 'scope-a' }),
     ]
     await eagerlyWarmProviderModels(providers, client)
     expect(asked).not.toHaveBeenCalled()

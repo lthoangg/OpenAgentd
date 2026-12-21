@@ -23,7 +23,7 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-const hosted = (overrides = {}) => providerInfo({ id: 'agentd', label: 'Hosted fixture', kind: 'account', hosted_account: 'scope-a', hosted_notice_accepted: true, cached_models: ['model-of-a'], visible_models: [], ...overrides })
+const hosted = (overrides = {}) => providerInfo({ id: 'agentd', label: 'Hosted fixture', kind: 'account', hosted_account: 'scope-a', cached_models: ['model-of-a'], visible_models: [], ...overrides })
 const connected = (fingerprint: string) => ({ state: 'connected', fingerprint, signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 }) as CloudStatus
 
 /**

@@ -23,10 +23,11 @@ import { useOverlayState } from '@/components/AgentChatView/useOverlayState'
 
 let renders = 0
 
-function Harness({ workspace }: { workspace: string | null }) {
+function Harness({ workspace, phone = false }: { workspace: string | null; phone?: boolean }) {
   const overlay = useOverlayState({
     isMobile: true,
     workspace,
+    phoneStack: phone ? { atSessions: false } : undefined,
     toggleScheduler: () => {},
     toggleRunPicker: () => {},
     togglePalette: () => {},
@@ -43,10 +44,10 @@ function Harness({ workspace }: { workspace: string | null }) {
   )
 }
 
-function renderSurface(workspace: string | null) {
+function renderSurface(workspace: string | null, phone = false) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 })
   const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-  return render(<Harness workspace={workspace} />, { wrapper }).getByTestId('surface')
+  return render(<Harness workspace={workspace} phone={phone} />, { wrapper }).getByTestId('surface')
 }
 
 function swipe(el: HTMLElement, fromX: number, toX: number) {
@@ -84,6 +85,12 @@ describe('useOverlayState edge swipes on a phone', () => {
     swipe(surface, 392, 280)
     expect(surface.dataset.review).toBe('')
     expect(surface.dataset.sidebar).toBe('false')
+  })
+
+  it('opens the canvas page from the right edge on the phone layout', () => {
+    const surface = renderSurface('/repo/project', true)
+    swipe(surface, 392, 280)
+    expect(surface.dataset.review).toBe('changed')
   })
 
   it('still opens the sidebar from the left edge', () => {

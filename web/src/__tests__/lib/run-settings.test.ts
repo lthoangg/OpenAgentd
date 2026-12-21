@@ -76,6 +76,12 @@ describe('accountChoices', () => {
 })
 
 describe('accountInUse', () => {
+  it('offers the hosted model the signed-in OpenAgentd account, and nothing when signed out', () => {
+    const hosted = { id: 'agentd', kind: 'account', hosted_account: 'acct-7f', stored_credentials: [] } as unknown as ProviderInfo
+    expect(accountChoices(hosted)?.map((c) => [c.id, c.label])).toEqual([['acct-7f', 'OpenAgentd account']])
+    expect(accountChoices({ ...hosted, hosted_account: null })).toBeNull()
+  })
+
   const work = credential('work', { label: 'Work' })
   const home = credential('home', { label: 'Home', in_use: true })
   const spare = credential('spare', { label: 'Spare' })
@@ -127,6 +133,18 @@ describe('quotaSegments', () => {
     const u = usage({ primary: { used_percent: 12, window_minutes: 300 }, secondary: { used_percent: 64, window_minutes: 10_080 } })
     expect(texts(u)).toEqual(['5h 12%', '7d 64%'])
     expect(tones(u)).toEqual(['muted', 'muted'])
+  })
+
+  it('names an allowance in tokens left, with its end in the detail', () => {
+    const u = usage({ primary: { used_percent: 38 }, tokens: { total: 100_000_000, used: 38_000_000, left: 62_000_000 }, period_end_at: NOW / 1000 + 3 * 86_400 })
+    expect(texts(u)).toEqual(['62M of 100M left'])
+    expect(quotaSegments(u, NOW)?.detail).toBe('About 62M of 100M tokens left · Ends in 3d')
+    const spent = usage({ primary: { used_percent: 100 }, tokens: { total: 100_000_000, used: 100_000_000, left: 0 } })
+    expect(tones(spent)).toEqual(['error'])
+    // As the hosted model sends it: a 5-hour window, then the month's allowance.
+    const both = usage({ primary: { used_percent: 20, window_minutes: 300 } }, { limit_name: 'Free month', primary: { used_percent: 38 }, tokens: { total: 100_000_000, used: 38_000_000, left: 62_000_000 } })
+    expect(texts(both)).toEqual(['5h 20%', '62M of 100M left'])
+    expect(quotaSegments(both, NOW)?.detail).not.toContain('Free month')
   })
 
   it('colours the limit that was hit red and one at 90% or more orange', () => {

@@ -26,7 +26,6 @@ function hosted(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
     visible_models: [],
     is_disconnected: false,
     public_access: false,
-    hosted_notice_accepted: false,
     hosted_account: 'scope-a',
     ...overrides,
   }
@@ -40,7 +39,7 @@ function mockApi(state: HostedModelsState, models: string[] = []) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const path = url.replace(/^.*\/api/, '')
     calls.push({ method: init?.method ?? 'GET', path, body: init?.body ? JSON.parse(String(init.body)) : null })
-    const body = path.endsWith('/models') ? { provider: 'hosted-fixture', models, source: 'provider', state } : path.endsWith('/hosted-notice') ? { provider: 'hosted-fixture', accepted: true } : { providers: [], has_any_configured: false }
+    const body = path.endsWith('/models') ? { provider: 'hosted-fixture', models, source: 'provider', state } : { providers: [], has_any_configured: false }
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }) as typeof fetch
   return calls
@@ -83,21 +82,14 @@ describe('HostedAccountPanel', () => {
     expect(calls).toEqual([])
   })
 
-  it('offers Use hosted model with the notice when the account has models, and records the choice', async () => {
+  it('is on once signed in: no Use or Stop, and the lists are read again when the server holds no models', async () => {
     const calls = mockApi('ready', ['m1'])
-    renderPanel(hosted())
-    await userEvent.click(await screen.findByRole('button', { name: 'Use hosted model' }))
-    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/hosted-notice'))).toBe(true))
-    expect(calls.find((c) => c.path.endsWith('/hosted-notice'))).toMatchObject({ method: 'PUT', body: { accepted: true } })
-    expect(screen.getByText(/runs online and receives your prompts/)).toBeTruthy()
-  })
-
-  it('lets a person who chose it stop, and has the endpoint list the models again when the server holds none', async () => {
-    const calls = mockApi('ready', ['m1'])
-    const { invalidated } = renderPanel(hosted({ hosted_notice_accepted: true }))
+    const { invalidated } = renderPanel(hosted())
     await waitFor(() => expect(invalidated).toContainEqual(['settings', 'providers']))
-    await userEvent.click(screen.getByRole('button', { name: 'Stop using' }))
-    await waitFor(() => expect(calls.find((c) => c.path.endsWith('/hosted-notice'))?.body).toEqual({ accepted: false }))
+    expect(screen.queryByRole('button', { name: 'Use hosted model' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Stop using' })).toBeNull()
+    expect(screen.queryByText(/runs online and receives your prompts/)).toBeNull()
+    expect(calls.every((c) => c.method === 'GET' || c.path.endsWith('/models'))).toBe(true)
   })
 
   it('does not offer it to an account without access, and says why in its own words', async () => {

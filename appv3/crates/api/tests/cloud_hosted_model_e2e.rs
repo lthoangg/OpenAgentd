@@ -9,7 +9,7 @@
 //! 6. the models and the allowance are the signed-in account's: another
 //!    account, or none, is never shown the first one's, and nothing of them
 //!    is saved to the settings file;
-//! 7. nothing is offered or built before the notice is accepted.
+//! 7. signed in, the models are offered as soon as the endpoint lists them.
 
 use crate::cloud_host;
 
@@ -103,12 +103,6 @@ async fn sign_in(app: &axum::Router, fake: &cloud_host::fake_cloud::Fake, accoun
     wait_for(app, "connected", |v| v["state"] == "connected").await;
 }
 
-/// The user read the notice and chose the hosted model.
-async fn accept_notice(app: &axum::Router) {
-    let (s, v) = local(app, "PUT", "/api/settings/providers/agentd/hosted-notice", Some(json!({ "accepted": true }))).await;
-    assert!(s.is_success(), "{v}");
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_signed_in_server_uses_its_accounts_model_token_and_only_while_signed_in() {
     let logs = Logs::capture();
@@ -118,7 +112,6 @@ async fn a_signed_in_server_uses_its_accounts_model_token_and_only_while_signed_
     let (url, seen) = endpoint(refuse.clone()).await;
     std::env::set_var(FLAG_ENV, "on");
     std::env::set_var(BASE_URL_ENV, &url);
-    accept_notice(&app).await;
     assert_eq!(auth_message(ask().await), hosted_model::SIGN_IN, "a guest server has no token");
 
     let account = fake.new_account();
@@ -253,14 +246,9 @@ async fn the_models_and_the_allowance_belong_to_the_signed_in_account() {
     let issued = fake.0.lock().unwrap().model_tokens.clone();
     assert_eq!(*seen.lock().unwrap(), [issued[0].clone(), issued[0].clone()], "both reads carry the account's token");
 
-    // 7. Read, but not offered: the notice is not accepted.
+    // 7. Read, and offered at once: no step before it.
     let p = providers().await;
-    assert_eq!((p["is_configured"].clone(), p["cached_models"].clone(), p["hosted_notice_accepted"].clone()), (json!(true), json!([]), json!(false)));
-    assert!(matches!(ask().await, Err(ProviderError::Unconfigured(m)) if m == hosted_model::NOTICE_NEEDED));
-    assert_eq!(summary().await, None, "the tray shows the hosted model only once it is offered");
-    accept_notice(&app).await;
-    let p = providers().await;
-    assert_eq!((p["cached_models"].clone(), p["hosted_notice_accepted"].clone()), (json!(["fixture-a", "fixture-b"]), json!(true)));
+    assert_eq!((p["is_configured"].clone(), p["cached_models"].clone()), (json!(true), json!(["fixture-a", "fixture-b"])));
     let item = summary().await.expect("the tray lists the hosted model once it is offered");
     assert_eq!((item["status"].clone(), item["usage"]["limits"][0]["primary"]["used_percent"].clone()), (json!("ok"), json!(12.5)));
 
@@ -319,12 +307,11 @@ fn written(dir: &std::path::Path, needle: &str) -> bool {
 }
 
 /// The registry read (`GET /api/agents/registry`) warms the model lists of the
-/// connected providers. It never asks the hosted model's endpoint before the
-/// person accepted the notice; after, it asks once when the server holds no
-/// list (a restart), and not again for a while after a failure. Their own
-/// check (`POST …/models`) is never held back.
+/// connected providers. Signed in, it asks the hosted model's endpoint once
+/// when the server holds no list (a restart), and not again for a while after
+/// a failure. Their own check (`POST …/models`) is never held back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_registry_probes_the_hosted_model_only_after_the_notice_and_backs_off_after_a_failure() {
+async fn the_registry_probes_the_hosted_model_once_and_backs_off_after_a_failure() {
     let Server { temp: _temp, fake, base: _, app } = cloud_host::start().await;
     appv3_providers::http::skip_system_roots_for_tests();
     let serving = Arc::new(Mutex::new(Serving { models: vec!["fixture-a"], used_percent: 1.0, down: true }));
@@ -336,17 +323,9 @@ async fn the_registry_probes_the_hosted_model_only_after_the_notice_and_backs_of
     let a = fake.new_account();
     sign_in(&app, &fake, &a).await;
 
-    // Signed in, notice not accepted: no registry read reaches the endpoint.
+    // Signed in, the endpoint down: one implicit probe, then none while it cools.
     assert!(registry().await.is_success());
-    assert!(registry().await.is_success());
-    assert_eq!(asked(), 0, "a registry read is not an eligibility check");
-    // The first-run check is the explicit one, and sends no prompt.
-    let (_, found) = local(&app, "POST", "/api/settings/providers/agentd/models", Some(json!({}))).await;
-    assert_eq!(found["state"], "unreachable");
-    assert_eq!(asked(), 1);
-
-    // Accepted, the endpoint down: one implicit probe, then none while it cools.
-    accept_notice(&app).await;
+    assert_eq!(asked(), 1, "signed in, a registry read asks for the list once");
     assert!(registry().await.is_success());
     assert_eq!(asked(), 1, "its own failed read, just now, holds the implicit probe back");
     // A person's own check is immediate, and a good answer ends the back-off.
@@ -383,7 +362,6 @@ async fn an_id_the_endpoint_returns_is_kept_whatever_it_contains() {
     std::env::set_var(FLAG_ENV, "on");
     std::env::set_var(BASE_URL_ENV, &url);
     sign_in(&app, &fake, &fake.new_account()).await;
-    accept_notice(&app).await;
     let ids = json!(["fixture-image-coder", "fixture-embed-coder"]);
 
     let (_, found) = local(&app, "POST", "/api/settings/providers/agentd/models", Some(json!({}))).await;
@@ -431,7 +409,6 @@ async fn a_catalog_read_for_another_account_is_refused() {
     let (_, list) = local(&app, "GET", "/api/settings/providers", None).await;
     let scope = the_provider(&list)["hosted_account"].as_str().unwrap().to_string();
 
-    accept_notice(&app).await;
     let (st, refused) = models(Some("0000000000000000")).await;
     assert_eq!(st, 409, "{refused}");
     assert_eq!(seen.lock().unwrap().len(), 0, "another account's read never reaches the endpoint");

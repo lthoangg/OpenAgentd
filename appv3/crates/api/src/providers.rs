@@ -477,9 +477,8 @@ pub fn ui(cfg: &rs::RuntimeSettings, id: &str) -> ProviderUiSettings {
     if id == appv3_providers::hosted_model::PROVIDER_ID {
         // The hosted model's models are the signed-in account's, read from the
         // endpoint and kept in memory (never in the settings file, which
-        // outlives a sign-out), and offered only once the user accepted that
-        // it runs online.
-        ui.cached_models = if ui.hosted_notice_accepted { appv3_providers::hosted_model::cached_models() } else { vec![] };
+        // outlives a sign-out).
+        ui.cached_models = appv3_providers::hosted_model::cached_models();
     }
     ui
 }
@@ -502,7 +501,7 @@ pub fn remember_models(provider: &str, models: &[String]) {
 pub async fn list_models_if_none(provider: &str) -> Result<(), String> {
     let Some(entry) = find(provider) else { return Ok(()) };
     let pui = ui(&rs::load_runtime_settings().unwrap_or_default(), provider);
-    if hosted(provider) && !(pui.hosted_notice_accepted && appv3_providers::hosted_model::implicit_probe_allowed()) {
+    if hosted(provider) && !appv3_providers::hosted_model::implicit_probe_allowed() {
         return Ok(());
     }
     if pui.is_disconnected || !pui.cached_models.is_empty() || !provider_is_configured(&entry) {

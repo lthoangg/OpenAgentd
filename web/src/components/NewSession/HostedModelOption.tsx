@@ -9,24 +9,19 @@
  * - signed out: says it needs an account; **Sign in to check access** opens
  *   the existing sign-in (Settings → Account devices);
  * - signed in: the endpoint is asked (`useHostedModelsQuery`). Models listed:
- *   the offer, with what it sends where, before **Use hosted model**. No models,
+ *   **Use hosted model** makes it the default model. No models,
  *   no access or an answer that cannot be read: nothing is shown, since no
  *   model is known to exist. The service not answering: **Retry**, never a
  *   denial.
- *
- * Choosing it records that the person read the notice (the backend offers
- * and builds nothing before).
  */
 import { useState } from 'react'
 
 import { configureDefaultModel, type ProviderInfo } from '@/api/client'
-import { setHostedNotice } from '@/api/client/hosted'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { inlineFailure } from '@/lib/inline-failure'
 import { useHostedModelsQuery } from '@/queries/hosted-model'
 
-export const HOSTED_NOTICE = 'No API key needed. It runs online and receives your prompts, and any files or tool output in a request.'
 
 export function HostedModelOption({
   provider,
@@ -36,7 +31,7 @@ export function HostedModelOption({
   onSignIn,
 }: {
   provider: ProviderInfo
-  /** Making it the default model too (a fresh install), not only recording the notice (an agent already names it). */
+  /** Making it the default model (a fresh install); an agent that already names it needs nothing more. */
   fillsDefault: boolean
   /** Another request on the card is running. */
   disabled: boolean
@@ -52,7 +47,6 @@ export function HostedModelOption({
     setUsing(true)
     setFailure(null)
     try {
-      await setHostedNotice(provider.id, true)
       if (fillsDefault) await configureDefaultModel({ provider: provider.id })
       await onChosen()
     } catch (err) {
@@ -91,7 +85,7 @@ export function HostedModelOption({
     offered = true
     body = (
       <>
-        <p className="mt-0.5 text-xs text-(--color-text-muted)">{HOSTED_NOTICE}</p>
+        <p className="mt-0.5 text-xs text-(--color-text-muted)">No API key needed.</p>
         <div className="mt-2">
           <Button size="sm" variant="primary" onClick={() => { void use() }} pending={using} disabled={disabled || using}>
             Use hosted model

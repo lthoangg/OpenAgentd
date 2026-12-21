@@ -47,12 +47,10 @@ describe('modelReadiness', () => {
     expect(hidden.status).toBe('needs-provider')
   })
 
-  it('waits for the hosted model notice: signed in is not enough', () => {
+  it('takes the hosted model as ready once signed in, with no other step', () => {
     const free = (overrides: Partial<ProviderInfo>) => [provider('agentd', { kind: 'account', is_configured: true, ...overrides })]
-    expect(modelReadiness(free({ hosted_notice_accepted: false }), 'agentd:any-id').status).toBe('needs-provider')
-    expect(modelReadiness(free({ hosted_notice_accepted: null }), 'agentd:any-id').status).toBe('needs-provider')
-    expect(modelReadiness(free({ is_configured: false, hosted_notice_accepted: true }), 'agentd:any-id').status).toBe('needs-provider')
-    expect(modelReadiness(free({ hosted_notice_accepted: true }), 'agentd:any-id').status).toBe('ready')
+    expect(modelReadiness(free({ is_configured: false }), 'agentd:any-id').status).toBe('needs-provider')
+    expect(modelReadiness(free({}), 'agentd:any-id').status).toBe('ready')
   })
 
   it('is ready when the model provider is connected, including a running local daemon', () => {
@@ -83,8 +81,8 @@ describe('detectedProviders', () => {
     ])
   })
 
-  it('leaves the hosted model to its own offer, with the notice', () => {
-    expect(detectedProviders([provider('agentd', { kind: 'account', is_configured: true, hosted_notice_accepted: true })])).toEqual([])
+  it('leaves the hosted model to its own offer', () => {
+    expect(detectedProviders([provider('agentd', { kind: 'account', is_configured: true })])).toEqual([])
   })
 
   it('finds nothing on a fresh install', () => {

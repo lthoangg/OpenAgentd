@@ -37,7 +37,7 @@
 
 mod hosted;
 
-pub use hosted::{cached_models, implicit_probe_allowed, refresh_models, usage, HostedError};
+pub use hosted::{cached_models, implicit_probe_allowed, model_registry_overlay, refresh_models, usage, HostedError};
 
 use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
 use crate::types::*;
@@ -59,8 +59,6 @@ const PINNED_BASE_URL: &str = "https://model.openagentd.dev/v1";
 
 pub const UNAVAILABLE: &str = "The hosted model is not available right now.";
 pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the hosted model.";
-pub const NOTICE_NEEDED: &str =
-    "The hosted model runs online and receives your prompts. Read the notice and choose it first, in Settings → Model providers or on the new session screen.";
 pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
 
 /// Whether the hosted model is on (anything but `OPENAGENTD_HOSTED_MODEL=off`).
@@ -210,19 +208,9 @@ fn call_headers(merged: &Kwargs) -> Vec<(String, String)> {
     h
 }
 
-/// Whether the user was told the model runs online and chose it
-/// (`PUT /settings/providers/agentd/hosted-notice`).
-pub fn notice_accepted() -> bool {
-    appv3_core::runtime_settings::provider_ui(PROVIDER_ID).hosted_notice_accepted
-}
-
-/// The provider for `model`, or why there is none. Not before the user
-/// accepted the notice, however the model was chosen.
+/// The provider for `model`, or why there is none.
 pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
     let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
-    if !notice_accepted() {
-        return Err(ProviderError::Unconfigured(NOTICE_NEEDED.into()));
-    }
     Ok(Arc::new(HostedModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: shared_client() }))
 }
 

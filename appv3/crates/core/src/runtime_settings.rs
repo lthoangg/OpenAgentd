@@ -165,8 +165,8 @@ pub struct ProviderUiSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_listed_at: Option<i64>,
     pub is_disconnected: bool,
-    /// The user was told this provider is an online service that receives
-    /// their prompts, and chose to use it. Only the hosted model asks.
+    /// Written by 4.4.0, when the hosted model asked before it was used; it
+    /// no longer asks. Kept so those settings files load and save unchanged.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hosted_notice_accepted: bool,
     /// The user's choices for one model of this provider, by model id.
@@ -547,10 +547,6 @@ pub fn provider_is_disconnected(provider_id: &str) -> bool {
 
 pub fn set_provider_disconnected(provider_id: &str, disconnected: bool) -> Result<()> {
     update_provider(provider_id, |ui| ui.is_disconnected = disconnected)
-}
-
-pub fn set_hosted_notice_accepted(provider_id: &str, accepted: bool) -> Result<()> {
-    update_provider(provider_id, |ui| ui.hosted_notice_accepted = accepted)
 }
 
 /// Set (`Some`) or clear (`None`) whether `model` of `provider_id` uses the

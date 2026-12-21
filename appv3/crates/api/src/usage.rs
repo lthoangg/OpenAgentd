@@ -408,8 +408,8 @@ fn candidates(rt: &rs::RuntimeSettings) -> Vec<(String, String)> {
         let label = entry.get("label").and_then(|v| v.as_str()).unwrap_or(fallback);
         out.push((id.to_string(), label.to_string()));
     }
-    // The hosted model, once its card says Connected: signed in, its notice
-    // accepted (`ui` lists no model before that) and models listed for the account.
+    // The hosted model, once its card says Connected: signed in, with
+    // models listed for the account.
     let hosted = appv3_providers::hosted_model::PROVIDER_ID;
     let hosted_ui = prov::ui(rt, hosted);
     if prov::hosted(hosted) && !hosted_ui.is_disconnected && !hosted_ui.cached_models.is_empty() {

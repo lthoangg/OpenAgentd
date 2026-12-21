@@ -38,7 +38,10 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
   const checked = locked?.id ?? inUse?.id ?? null
   const movedTo = inUse && inUse.id !== checked ? inUse : null
   const signedOut = accounts.filter((account) => account.status === 'needs_reconnect')
-  const usage = provider?.supports_credential_usage === true
+  // The hosted model's one account is the signed-in OpenAgentd account: its
+  // allowance is read per account, and there is nothing to lock a session to.
+  const hosted = provider?.kind === 'account'
+  const usage = provider?.supports_credential_usage === true || hosted
   const providerId = provider?.id ?? settings.provider
   const providerLabel = provider?.label ?? settings.provider
   const only = accounts.length === 1 ? accounts[0] : null
@@ -52,7 +55,7 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
 
   const pick = (id: string) => {
     selectionHapticFeedback()
-    if (id !== locked?.id) void setRun({ credentialId: id })
+    if (!hosted && id !== locked?.id) void setRun({ credentialId: id })
     if (!touch) onDone()
   }
   const reconnect = () => {
@@ -120,7 +123,7 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
             {movedTo?.id === account.id && (
               <StatusChip status={STATUS.inUse} data-in-use="" />
             )}
-            <AccountState account={account} providerId={providerId} usage={usage} />
+            <AccountState account={account} providerId={providerId} usage={usage} keyed={!hosted && account.kind === 'api_key'} />
             <Check size={13} aria-hidden="true" className={checked === account.id ? 'opacity-100' : 'opacity-0'} />
           </button>
         ))}
@@ -148,12 +151,16 @@ const QUOTA_TONE_CLASS = {
  * models' limits are in the tooltip. A signed-out account says Reconnect; a
  * cooling account says so until its numbers are known.
  */
-function AccountState({ account, providerId, usage }: { account: StoredCredential; providerId: string; usage: boolean }) {
+function AccountState({ account, providerId, usage, keyed }: { account: StoredCredential; providerId: string; usage: boolean; keyed: boolean }) {
   const query = useProviderUsageQuery(providerId, usage && (account.status === 'ready' || account.status === 'cooling_down'), account.id)
   if (account.status === 'needs_reconnect') return <Chip tone="error">Reconnect</Chip>
   const quota = usage ? quotaSegments(query.data) : null
   const cooling = account.status === 'cooling_down'
-  if (quota === null) return cooling ? <Chip tone="warning">Cooling down</Chip> : null
+  if (quota === null) {
+    if (cooling) return <Chip tone="warning">Cooling down</Chip>
+    // A key whose provider reports no balance: say so, rather than leave a gap.
+    return keyed ? <span data-account-usage="" title="This provider doesn't report a balance for its keys" className="font-mono text-meta text-(--color-text-muted)">No balance</span> : null
+  }
   // A cooling account whose numbers show no limit hit (a short rate limit) still says it is cooling.
   const coolingNote = cooling && !quota.segments.some((s) => s.tone === 'error')
   return (

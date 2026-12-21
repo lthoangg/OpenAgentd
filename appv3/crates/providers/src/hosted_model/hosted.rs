@@ -158,18 +158,58 @@ fn probe_allowed(account: Option<&str>, failed: &Option<(String, Instant)>, now:
 /// Asks the endpoint for its models, and keeps the answer for this account.
 pub async fn refresh_models() -> Result<Vec<String>, HostedError> {
     let account = super::account().ok_or(HostedError::SignedOut)?;
-    let found = get("models", false).await.and_then(|v| parse_models(&v));
+    let listed = get("models", false).await;
+    let found = listed.as_ref().map_err(Clone::clone).and_then(parse_models);
+    let listed = listed.unwrap_or(Value::Null);
     let mut held = CATALOG.lock().expect("catalog lock");
     if super::account().as_deref() != Some(account.as_str()) {
         return Err(HostedError::Unreachable("the account changed".into()));
     }
     *FAILED.lock().expect("probe lock") = found.is_err().then(|| (account.clone(), Instant::now()));
     match &found {
-        Ok(models) => *held = Some((account, models.clone())),
+        Ok(models) => {
+            *held = Some((account, models.clone()));
+            drop(held);
+            remember_context_lengths(&listed);
+        }
         Err(HostedError::Unreachable(_)) => {}
         Err(_) => *held = None,
     }
     found
+}
+
+/// The context length each listed model reports, by lowercased id.
+static LIMITS: Mutex<Option<serde_json::Map<String, Value>>> = Mutex::new(None);
+
+/// `max_model_len` of each model in a `/models` answer, when a positive whole number.
+fn context_lengths(list: &Value) -> serde_json::Map<String, Value> {
+    let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
+    items
+        .filter_map(|m| {
+            let n = m.get("max_model_len")?.as_i64().filter(|n| *n > 0)?;
+            Some((m.get("id")?.as_str()?.trim().to_lowercase(), Value::from(n)))
+        })
+        .collect()
+}
+
+/// Keep a fresh list's lengths, and rebuild the registry when they changed.
+fn remember_context_lengths(list: &Value) {
+    let next = context_lengths(list);
+    let mut held = LIMITS.lock().expect("limits lock");
+    if held.as_ref() != Some(&next) {
+        *held = Some(next);
+        drop(held);
+        crate::registry::clear_model_registry_caches();
+    }
+}
+
+fn overlay_of(lengths: &serde_json::Map<String, Value>) -> crate::registry::Registry {
+    lengths.iter().map(|(id, n)| (format!("{PROVIDER_ID}:{id}"), serde_json::json!({"limits": {"context_length": n}}))).collect()
+}
+
+/// The served context lengths as registry entries (`agentd:<id>: {limits: …}`).
+pub fn model_registry_overlay() -> crate::registry::Registry {
+    LIMITS.lock().expect("limits lock").as_ref().map(overlay_of).unwrap_or_default()
 }
 
 /// The ids of `{"object":"list","data":[{"id":…}]}`, each once, in order.
@@ -246,6 +286,21 @@ fn parse_window(v: &Value) -> Option<UsageWindow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The context each served model reports (`max_model_len`) becomes its
+    /// registry limit, so the app compacts at the length the endpoint serves
+    /// rather than at a catalog's guess for the same name.
+    #[test]
+    fn a_listed_context_length_becomes_the_models_limit() {
+        let list = serde_json::json!({"data": [
+            {"id": "Qwen4-35B-A3B", "max_model_len": 524_288},
+            {"id": "no-length"},
+            {"id": "bad", "max_model_len": -1},
+        ]});
+        let overlay = overlay_of(&context_lengths(&list));
+        assert_eq!(overlay["agentd:qwen4-35b-a3b"]["limits"]["context_length"], 524_288);
+        assert_eq!(overlay.len(), 1);
+    }
 
     /// An allowance keeps its tokens, its length and its period, as the gate
     /// gave them; tokens that are not whole, non-negative counts are dropped,

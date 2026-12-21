@@ -40,6 +40,7 @@ import { createPortal, flushSync } from 'react-dom'
 import { ChevronRight, ExternalLink, FileText, MoreHorizontal } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { PHONE_BAR_BUTTON_CLASS } from '@/components/phone/PhoneNavBar'
 import { Chip } from '@/components/ui/chip'
 import { CopyButton } from '@/components/ui/copy-button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -478,14 +479,14 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // phone's canvas page it sits in the navigation bar, beside the "+".
   const moreMenu = mobile ? (
     <Dropdown
-      trigger={<MoreHorizontal size={barSlot ? 20 : 14} aria-hidden="true" className={barSlot ? 'size-5' : undefined} />}
+      trigger={<MoreHorizontal size={barSlot ? 20 : 14} aria-hidden="true" />}
       aria-label="More plan actions"
       align="end"
-      className={cn(
-        buttonVariants({ variant: 'quiet', size: barSlot ? 'icon-sm' : 'icon-dense' }),
-        '[&>svg]:hidden',
-        barSlot && 'text-(--color-accent)!',
-      )}
+      // In the phone's bar it is drawn as every bar button (PhoneBarButton).
+      bare={Boolean(barSlot)}
+      className={barSlot
+        ? cn(PHONE_BAR_BUTTON_CLASS, '[&>svg]:hidden')
+        : cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), '[&>svg]:hidden')}
       panelClassName="w-48"
     >
       {[

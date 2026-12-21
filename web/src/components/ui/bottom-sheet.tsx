@@ -283,7 +283,9 @@ export function BottomSheet({ open, onClose, label, children, initialFocus, clas
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: DURATIONS_S.fast }}
-            className="fixed inset-0 z-40"
+            // z-50, not lower: a sheet opened over another sheet or overlay (also
+            // z-50, earlier in the DOM) must dim it and take its taps.
+            className="fixed inset-0 z-50"
             onClick={onClose}
             aria-hidden="true"
           >

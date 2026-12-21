@@ -147,7 +147,7 @@ export function WorkspacePicker({
         {kind && <span className="mr-1 shrink-0 font-normal text-(--color-text-muted)" aria-hidden="true">{kind}:</span>}
         <span className="min-w-0 truncate">{label}</span>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
+      <PopoverContent sheet="Workspace" align="start" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
         <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5 pt-1">
           <input
             autoFocus={hasFinePointer()}

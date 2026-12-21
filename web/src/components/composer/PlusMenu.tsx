@@ -66,8 +66,10 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
   const attentionId = useId()
   const setOpen = (next: boolean) => {
     const ui = useUIStore.getState()
-    // A server waiting on the user is why the dot is there: open at it.
-    if (next) ui.openPlusMenu(attention.summary ? 'mcp' : null)
+    // A server waiting on the user is why the dot is there: the desktop list
+    // opens scrolled to it. A phone's "+" always opens on its main page, whose
+    // Connectors row says what waits (``/mcp`` still opens on Connectors).
+    if (next) ui.openPlusMenu(attention.summary && !isMobile ? 'mcp' : null)
     else ui.closePlusMenu()
   }
   const run = (fn: () => void) => () => {

@@ -17,6 +17,11 @@
  * The panel is portal-rendered and anchored below (flip to top if needed).
  * Panel min-width matches the trigger width via inline style.
  *
+ * On a phone the same items open in a bottom sheet under ``title`` (or the
+ * aria-label), in 44px rows, as every phone menu does (design/phone.md →
+ * menus are action sheets). The sheet closes itself on a tap outside, a pull
+ * down or Back, so the outside-click and key-layer handling are desktop's.
+ *
  * ## Keyboard
  *
  * Focus stays on the trigger the whole time and the active option is published
@@ -58,6 +63,8 @@ import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-sty
 import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/menu/_menu-blink'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { hoverIntent } from '@/hooks/use-hover-intent'
+import { useIsPhone } from '@/hooks/use-is-phone'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 
 // ─── Context ────────────────────────────────────────────────────────────────
 
@@ -147,12 +154,16 @@ interface DropdownProps {
   align?: 'start' | 'end'
   id?: string
   'aria-label'?: string
+  /** The phone sheet's title; the aria-label without one. */
+  title?: string
   'aria-invalid'?: boolean | 'true' | 'false'
   'aria-describedby'?: string
   disabled?: boolean
   /** Keep the trigger's own height on touch instead of growing it to 36px,
    *  for triggers inside a 32px toolbar (they size themselves). */
   dense?: boolean
+  /** Draw the trigger with ``className`` alone (a phone bar button), not as a select. */
+  bare?: boolean
 }
 
 function Dropdown({
@@ -166,12 +177,15 @@ function Dropdown({
   align = 'start',
   id,
   'aria-label': ariaLabel,
+  title,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedby,
   disabled,
   dense = false,
+  bare = false,
 }: DropdownProps) {
   const [open, setOpen] = useState(false)
+  const phone = useIsPhone()
   // Unmounts when the ``fast`` exit (usePresenceMotion) ends.
   const { mounted: panelMounted, closing: panelClosing } = useDeferredUnmount(open, DURATIONS_S.fast * 1000)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -228,7 +242,7 @@ function Dropdown({
   // A click or focus outside closes: focus covers what a click cannot, such
   // as a shortcut that opens a dialog, which takes focus, under the open menu.
   useEffect(() => {
-    if (!open) return
+    if (!open || phone) return
     const handler = (e: Event) => {
       if (
         panelRef.current?.contains(e.target as Node) ||
@@ -242,11 +256,11 @@ function Dropdown({
       document.removeEventListener('mousedown', handler)
       document.removeEventListener('focusin', handler)
     }
-  }, [open])
+  }, [open, phone])
 
   // Escape closes it while it is the top layer (the trigger handles its own).
   // Opening it closes the other menus and popovers, not the one it sits in.
-  const layer = useKeyLayer(open, { kind: 'transient', onClose: () => setOpen(false) })
+  const layer = useKeyLayer(open && !phone, { kind: 'transient', onClose: () => setOpen(false) })
 
   // Drop the active option when closed; while open, keep it scrolled into view
   // since focus stays on the trigger.
@@ -297,6 +311,7 @@ function Dropdown({
     return cloneElement(child, { ...shared, ...hoverIntent(() => setHighlight(i)) })
   })
 
+  const sheetTitle = title ?? ariaLabel ?? (typeof trigger === 'string' ? trigger : 'Choose')
   const navigable = meta.map((m, i) => (m.disabled ? -1 : i)).filter((i) => i >= 0)
   /** Where the keyboard starts: the selected option if there is one. */
   const initialIndex = () => {
@@ -389,7 +404,7 @@ function Dropdown({
         aria-expanded={open}
         aria-activedescendant={open && highlight >= 0 ? meta[highlight]?.id : undefined}
         data-popup-open={open || undefined}
-        className={cn(
+        className={bare ? className : cn(
           buttonVariants({ variant: 'secondary', size: 'trigger' }),
           'justify-between',
           !dense && 'pointer-coarse:min-h-9',
@@ -416,7 +431,23 @@ function Dropdown({
         />
       </button>
 
-      {panelMounted && createPortal(
+      {phone ? (
+        <BottomSheet open={open} onClose={() => setOpen(false)} label={sheetTitle}>
+          <div className="flex flex-col px-2 pb-2">
+            <div className="rounded-menu bg-(--bg-card)">
+              <p className="px-3 pt-1 pb-2 text-sm font-semibold text-(--color-text) [overflow-wrap:anywhere]">{sheetTitle}</p>
+              <div
+                role={value !== undefined ? 'listbox' : 'menu'}
+                aria-label={sheetTitle}
+                data-slot="dropdown-sheet"
+                className="flex flex-col p-1 pt-0 [&>[role]]:min-h-(--phone-control) [&>[role]]:text-sm"
+              >
+                {items}
+              </div>
+            </div>
+          </div>
+        </BottomSheet>
+      ) : panelMounted && createPortal(
         <div
           ref={panelRef}
           role={value !== undefined ? 'listbox' : 'menu'}

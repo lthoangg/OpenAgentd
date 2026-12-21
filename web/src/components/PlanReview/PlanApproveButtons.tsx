@@ -93,7 +93,7 @@ export function PlanApproveButtons({
                 </Button>
               }
             />
-            <PopoverContent side="top" align="end" role="dialog" aria-label="Keep going" className="w-64">
+            <PopoverContent sheet="Keep going" side="top" align="end" role="dialog" aria-label="Keep going" className="w-64">
               <KeepGoingTurns decision={decision} />
               <PopoverDescription className="text-meta text-(--color-text-muted)">{decision.keepGoingTurnsProblem ?? decision.keepGoingHint}</PopoverDescription>
             </PopoverContent>

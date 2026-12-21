@@ -400,12 +400,16 @@ export function AppOverlay({
 }: AppOverlayProps) {
   const reduced = useReducedMotion()
   const isMobile = useIsMobile()
+  const phone = useIsPhone()
   const dragControls = useDragControls()
   // An overlay: ⌘K / ⌘P / ⌘, may swap it for another one.
   const layer = useModalFocus(open, onEscape ?? onClose, initialFocus, { kind: 'overlay', allowSwitch })
   useShortcut(toggleShortcut ? chordOf(APP_SHORTCUTS[toggleShortcut]) : null, () => { onClose() }, { layer })
 
-  const sheet = isMobile && variant === 'modal' && !reduced
+  // On a phone the palette is a sheet too, never a card floating under the
+  // header (design/phone.md → no floating menus on a phone).
+  const asModal = variant === 'modal' || phone
+  const sheet = isMobile && asModal && !reduced
   const panelVariants = reduced ? MODAL_VARIANTS_REDUCED : sheet ? SHEET_VARIANTS : MODAL_VARIANTS
   const panelTransition = reduced
     ? { duration: 0 }
@@ -422,7 +426,7 @@ export function AppOverlay({
 
   // Pass sizing token as a CSS variable so media-query rules can reference it.
   const inlineStyle: React.CSSProperties =
-    variant === 'modal' ? ({ '--overlay-max-width': maxWidth } as React.CSSProperties) : {}
+    asModal ? ({ '--overlay-max-width': maxWidth } as React.CSSProperties) : {}
 
   return (
     <AnimatePresence>
@@ -469,8 +473,7 @@ export function AppOverlay({
               'bg-(--bg-page) shadow-(--shadow-depth)',
               // ── Variant — no mobile-viewport; overlays track the visual
               //   viewport naturally as position:fixed ──────────────────────
-              variant === 'modal'   ? 'app-overlay-modal'   : '',
-              variant === 'palette' ? 'app-overlay-palette' : '',
+              asModal ? 'app-overlay-modal' : 'app-overlay-palette',
               className,
             ].join(' ')}
           >

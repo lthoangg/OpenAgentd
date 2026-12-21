@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import fuzzysort from 'fuzzysort'
-import { ChevronDown, Copy, Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2 } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Collapsible } from '@/components/ui/collapsible'
 import type { ModelCostInfo, ProviderModelSettings } from '@/api/client'
@@ -21,8 +21,7 @@ import {
   MODEL_LONG_PRESS_MS,
   formatModelPriceBadge,
   formatModelPriceTooltip,
-  formatTokenPrice,
-} from './providerUtils'
+  formatTokenPrice } from './providerUtils'
 
 export { formatModelPriceBadge, formatModelPriceTooltip, formatTokenPrice }
 
@@ -400,7 +399,7 @@ function ModelRow({
           open={actionsPoint !== null}
           onClose={() => setActionsPoint(null)}
           title={qualifiedId}
-          items={[{ id: 'copy', label: 'Copy model ID', icon: Copy, run: () => void onCopy(qualifiedId) }]}
+          items={[{ id: 'copy', label: 'Copy model ID', run: () => void onCopy(qualifiedId) }]}
         />
       ) : actionsPoint && (
         <ContextMenu at={actionsPoint} label={`Actions for ${qualifiedId}`} onDismiss={() => setActionsPoint(null)}>

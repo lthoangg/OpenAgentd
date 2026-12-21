@@ -66,7 +66,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
         </svg>
         <span>{percent}%</span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" sideOffset={8} className="w-60 gap-2 p-3">
+      <PopoverContent sheet="Context" side="top" align="start" sideOffset={8} className="w-60 gap-2 p-3">
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-meta">
           <dt className="text-(--color-text-muted)">Context</dt>

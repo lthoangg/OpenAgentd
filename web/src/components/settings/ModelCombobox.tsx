@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { Chip } from '@/components/ui/chip'
 import { getVisibleViewport, onVisibleViewportChange, type VisibleViewport } from '@/lib/visible-viewport'
 import { hoverIntent } from '@/hooks/use-hover-intent'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { queryKeys } from '@/queries/keys'
 
 /** Tallest the list grows (Tailwind ``max-h-64``). */
@@ -233,6 +234,90 @@ export function ModelCombobox({
     }
   }
 
+  const phone = useIsPhone()
+  const showList = open && !disabled && (phone || anchorRect !== null)
+  const list = showList ? (
+    <ul
+      ref={listRef}
+      id={listId}
+      role="listbox"
+      // Desktop: portalled to document.body so the dropdown escapes any
+      // ancestor with ``overflow-hidden`` (e.g. the Card primitive),
+      // positioned in viewport coords via the tracked anchor rect. A
+      // phone shows it in the page under the field, in 44px rows: no
+      // menu floats on a phone (design/phone.md), and the keyboard
+      // stays up while the list scrolls with the page.
+      style={phone || !anchorRect ? undefined : {
+        position: 'fixed',
+        ...(placement?.above
+          ? { bottom: window.innerHeight - anchorRect.top + LIST_GAP }
+          : { top: anchorRect.bottom + LIST_GAP }),
+        left: anchorRect.left,
+        width: anchorRect.width,
+        ...(placement && placement.maxHeight < LIST_MAX_HEIGHT ? { maxHeight: placement.maxHeight } : null),
+      }}
+      className={phone
+        ? 'mt-1 max-h-72 scroll-y overscroll-contain rounded-surface border border-(--color-border) p-1 [&_[role=option]]:min-h-(--phone-control) [&_[role=option]]:text-sm'
+        : cn(
+          'z-70 max-h-64 scroll-y overscroll-contain',
+          MENU_PANEL_CLASS,
+          // DESIGN.md → Motion: grows out of the field like Dropdown. It
+          // closes at once: a pick or a blur should feel immediate.
+          'animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-base) ease-(--ease-out)',
+          placement?.above ? 'origin-bottom' : 'origin-top',
+        )}
+    >
+      {filtered.length === 0 ? (
+        <li className="px-3 py-3 text-center text-xs text-(--color-text-muted)">
+          No matching models
+        </li>
+      ) : (
+        filtered.flatMap((o, i) => {
+          const isHi = i === highlight
+          const isSel = o.id === value
+          // Group under a provider heading while the list is in provider
+          // order (no query); ranked results stay flat.
+          const showHeading = !query.trim() && (i === 0 || filtered[i - 1].provider !== o.provider)
+          const row = (
+            <li key={o.id}>
+              <button
+                type="button"
+                id={`${listId}-option-${i}`}
+                role="option"
+                aria-selected={isSel}
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => commit(o.id)}
+                {...hoverIntent(() => setHighlight(i))}
+                className={cn(
+                  MENU_ITEM_CLASS,
+                  'justify-between gap-2 transition-colors',
+                  isHi ? 'bg-(--bg-key)' : '',
+                  isSel ? 'text-(--color-text)' : 'text-(--color-text-2)',
+                )}
+                title={o.id}
+              >
+                <span className="min-w-0 truncate font-mono">{o.model}</span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {o.vision && <Chip title="Accepts image input">Vision</Chip>}
+                  {query.trim() && <Chip>{providerLabel(o.provider)}</Chip>}
+                </span>
+              </button>
+            </li>
+          )
+          return showHeading
+            ? [
+                <li key={`h:${o.provider}`} role="presentation" className="px-2.5 pt-2 pb-1 text-meta text-(--color-text-subtle) select-none">
+                  {providerLabel(o.provider)}
+                </li>,
+                row,
+              ]
+            : [row]
+        })
+      )}
+    </ul>
+  ) : null
+
   return (
     <div ref={wrapperRef} className="relative">
       <div className="relative">
@@ -301,84 +386,7 @@ export function ModelCombobox({
         )}
       </div>
 
-      {open && !disabled && anchorRect &&
-        createPortal(
-          <ul
-            ref={listRef}
-            id={listId}
-            role="listbox"
-            // Portalled to document.body so the dropdown escapes any
-            // ancestor with ``overflow-hidden`` (e.g. the Card primitive).
-            // Positioned in viewport coords via the tracked anchor rect.
-            style={{
-              position: 'fixed',
-              ...(placement?.above
-                ? { bottom: window.innerHeight - anchorRect.top + LIST_GAP }
-                : { top: anchorRect.bottom + LIST_GAP }),
-              left: anchorRect.left,
-              width: anchorRect.width,
-              ...(placement && placement.maxHeight < LIST_MAX_HEIGHT ? { maxHeight: placement.maxHeight } : null),
-            }}
-            className={cn(
-              'z-70 max-h-64 scroll-y overscroll-contain',
-              MENU_PANEL_CLASS,
-              // DESIGN.md → Motion: grows out of the field like Dropdown. It
-              // closes at once: a pick or a blur should feel immediate.
-              'animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-base) ease-(--ease-out)',
-              placement?.above ? 'origin-bottom' : 'origin-top',
-            )}
-          >
-            {filtered.length === 0 ? (
-              <li className="px-3 py-3 text-center text-xs text-(--color-text-muted)">
-                No matching models
-              </li>
-            ) : (
-              filtered.flatMap((o, i) => {
-                const isHi = i === highlight
-                const isSel = o.id === value
-                // Group under a provider heading while the list is in provider
-                // order (no query); ranked results stay flat.
-                const showHeading = !query.trim() && (i === 0 || filtered[i - 1].provider !== o.provider)
-                const row = (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      id={`${listId}-option-${i}`}
-                      role="option"
-                      aria-selected={isSel}
-                      tabIndex={-1}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => commit(o.id)}
-                      {...hoverIntent(() => setHighlight(i))}
-                      className={cn(
-                        MENU_ITEM_CLASS,
-                        'justify-between gap-2 transition-colors',
-                        isHi ? 'bg-(--bg-key)' : '',
-                        isSel ? 'text-(--color-text)' : 'text-(--color-text-2)',
-                      )}
-                      title={o.id}
-                    >
-                      <span className="min-w-0 truncate font-mono">{o.model}</span>
-                      <span className="flex shrink-0 items-center gap-1">
-                        {o.vision && <Chip title="Accepts image input">Vision</Chip>}
-                        {query.trim() && <Chip>{providerLabel(o.provider)}</Chip>}
-                      </span>
-                    </button>
-                  </li>
-                )
-                return showHeading
-                  ? [
-                      <li key={`h:${o.provider}`} role="presentation" className="px-2.5 pt-2 pb-1 text-meta text-(--color-text-subtle) select-none">
-                        {providerLabel(o.provider)}
-                      </li>,
-                      row,
-                    ]
-                  : [row]
-              })
-            )}
-          </ul>,
-          document.body,
-        )}
+      {showList && (phone ? list : createPortal(list, document.body))}
     </div>
   )
 }

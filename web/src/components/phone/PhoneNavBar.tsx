@@ -26,7 +26,7 @@ import { usePlatform } from '@/hooks/use-platform'
 import { cn } from '@/lib/utils'
 
 /** A phone bar's button: the tint, no fill, a 44px target, sinking under a finger (design/motion.md → Controls answer the press). */
-const PHONE_BAR_BUTTON_CLASS =
+export const PHONE_BAR_BUTTON_CLASS =
   'relative touch-hit inline-flex h-(--phone-control) min-w-(--phone-control) shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-accent) transition-transform duration-(--motion-instant) pointer-coarse:active:scale-90 disabled:opacity-50 [&_svg]:size-5'
 
 export function PhoneBarButton({ label, className, type = 'button', ...props }: Omit<ComponentPropsWithRef<'button'>, 'aria-label'> & { label: string }) {

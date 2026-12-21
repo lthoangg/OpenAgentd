@@ -2,7 +2,8 @@
  * ActionSheet — a phone's long-press (or ⋯) menu: a bottom sheet with an
  * optional title and 44px action rows, as iOS's action sheet. Every phone
  * menu uses it, so they share the row height and the destructive tone. A tap
- * outside or a pull down closes it; there is no Cancel row (user request).
+ * outside or a pull down closes it; there is no Cancel row, and rows carry no
+ * icon (the maintainer, 2026-11-07 and 2026-12-21).
  *
  * A row closes the sheet before it runs, so a confirm it opens is not
  * stacked under the sheet; a toggle that says ``keepOpen`` leaves it up, so
@@ -15,7 +16,7 @@
  * it (``LongPressButton`` and friends), not to the sheet.
  */
 import { Fragment, type ReactNode } from 'react'
-import { Check, type LucideIcon } from 'lucide-react'
+import { Check } from 'lucide-react'
 
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { MENU_LABEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu/menu-styles'
@@ -25,9 +26,8 @@ import { cn } from '@/lib/utils'
 export interface ActionSheetItem {
   id: string
   label: string
-  icon?: LucideIcon
-  /** An icon already drawn (a shared menu's row), shown at 16px; ``icon`` wins. */
-  iconNode?: ReactNode
+  /** A colour the row names (a workspace group's dot): data, not an icon. */
+  swatch?: ReactNode
   /** Muted text at the row's end, e.g. a count. */
   detail?: string
   /** One muted line under the label, saying what the row does. */
@@ -65,8 +65,6 @@ export interface ActionSheetProps {
   title: string
   description?: string
   items: ActionSheetItem[]
-  /** A Cancel row. Off by default: a tap outside or a pull down closes the sheet. */
-  cancel?: boolean
   /** Free content above the rows (a segmented control). */
   children?: ReactNode
 }
@@ -81,8 +79,8 @@ function runsOf(items: ActionSheetItem[]): ActionSheetItem[][] {
   return runs
 }
 
-export function ActionSheet({ open, onClose, title, description, items, cancel = false, children }: ActionSheetProps) {
-  const row = ({ id, label, icon: Icon, iconNode, detail, hint, checked, role, danger, disabled, afterClose, keepOpen, after, run }: ActionSheetItem) => (
+export function ActionSheet({ open, onClose, title, description, items, children }: ActionSheetProps) {
+  const row = ({ id, label, swatch, detail, hint, checked, role, danger, disabled, afterClose, keepOpen, after, run }: ActionSheetItem) => (
     <Fragment key={id}>
       <button
         type="button"
@@ -99,8 +97,7 @@ export function ActionSheet({ open, onClose, title, description, items, cancel =
           else run()
         }}
       >
-        {Icon ? <Icon size={16} aria-hidden="true" className="shrink-0" />
-          : iconNode ? <span aria-hidden="true" className="flex shrink-0 [&>svg]:size-4">{iconNode}</span> : null}
+        {swatch && <span aria-hidden="true" className="flex shrink-0">{swatch}</span>}
         {hint ? (
           <span className="flex min-w-0 flex-1 flex-col py-1.5">
             <span className="truncate">{label}</span>
@@ -148,16 +145,6 @@ export function ActionSheet({ open, onClose, title, description, items, cancel =
             })}
           </div>
         </div>
-        {cancel && (
-          <button
-            type="button"
-            data-action-sheet-cancel=""
-            onClick={onClose}
-            className="oa-menu-item flex min-h-(--phone-control) w-full items-center justify-center rounded-menu bg-(--bg-card) text-sm font-semibold text-(--color-text)"
-          >
-            Cancel
-          </button>
-        )}
       </div>
     </BottomSheet>
   )

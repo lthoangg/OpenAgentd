@@ -1,6 +1,6 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, memo } from 'react'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { Check, ChevronDown, ChevronRight, ChevronUp, Copy, Pencil, Undo2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ChevronUp, Copy, Pencil } from 'lucide-react'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useLongPress } from '@/hooks/use-long-press'
@@ -424,10 +424,10 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
   const isPhone = useIsPhone()
   const [actionsOpen, setActionsOpen] = useState(false)
   const actionItems: ActionSheetItem[] = [
-    ...(onEdit ? [{ id: 'edit', label: 'Edit and resend', icon: Pencil, disabled: editLocked, run: onEdit }] : []),
-    { id: 'copy', label: 'Copy', icon: Copy, run: handleCopy },
-    ...(onRevert ? [{ id: 'revert', label: 'Undo to here', icon: Undo2, danger: true, separatorBefore: true, disabled: editLocked, run: onRevert }] : []),
-    ...(onRevertMessages ? [{ id: 'revert-messages', label: 'Undo messages to here', icon: Undo2, danger: true, separatorBefore: !onRevert, disabled: editLocked, run: onRevertMessages }] : []),
+    ...(onEdit ? [{ id: 'edit', label: 'Edit and resend', disabled: editLocked, run: onEdit }] : []),
+    { id: 'copy', label: 'Copy', run: handleCopy },
+    ...(onRevert ? [{ id: 'revert', label: 'Undo to here', danger: true, separatorBefore: true, disabled: editLocked, run: onRevert }] : []),
+    ...(onRevertMessages ? [{ id: 'revert-messages', label: 'Undo messages to here', danger: true, separatorBefore: !onRevert, disabled: editLocked, run: onRevertMessages }] : []),
   ]
   const longPress = useLongPress(isPhone && !fromAgent, () => {
     mediumHapticFeedback()

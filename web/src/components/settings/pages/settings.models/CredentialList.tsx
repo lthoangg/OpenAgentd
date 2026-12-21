@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUpToLine, BarChart3, CircleCheck, Eye, EyeOff, LogIn, LogOut, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 
 import { listProviderModels, type ProviderInfo, type StoredCredential } from '@/api/client'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
@@ -16,8 +16,7 @@ import {
   useDeleteProviderCredentialMutation,
   useDisconnectOauthProviderMutation,
   useOrderProviderCredentialsMutation,
-  useUpdateProviderCredentialMutation,
-} from '@/queries'
+  useUpdateProviderCredentialMutation } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { failureToast } from '@/lib/failure-toast'
@@ -255,18 +254,18 @@ function ManageMenu({ c, index, ctx }: { c: StoredCredential; index: number; ctx
     // Touch: one sheet in iOS's order: check it, then where it sits in the
     // order, then hide, then the way out, each group apart.
     const sheetItems: ActionSheetItem[] = [
-      { id: 'test', label: 'Test', icon: CircleCheck, disabled: !canTest, run: () => ctx.test(c) },
-      ...(onReconnect ? [{ id: 'reconnect', label: 'Reconnect', icon: LogIn, run: () => onReconnect(c.id) }] : []),
-      ...(canShowUsage ? [{ id: 'usage', label: ctx.usageOpen === c.id ? 'Close usage' : 'Show usage', icon: BarChart3, run: () => ctx.toggleUsage(c) }] : []),
-      { id: 'rename', label: 'Rename', icon: Pencil, separatorBefore: true, run: () => ctx.startRename(c) },
+      { id: 'test', label: 'Test', disabled: !canTest, run: () => ctx.test(c) },
+      ...(onReconnect ? [{ id: 'reconnect', label: 'Reconnect', run: () => onReconnect(c.id) }] : []),
+      ...(canShowUsage ? [{ id: 'usage', label: ctx.usageOpen === c.id ? 'Close usage' : 'Show usage', run: () => ctx.toggleUsage(c) }] : []),
+      { id: 'rename', label: 'Rename', separatorBefore: true, run: () => ctx.startRename(c) },
       ...(count > 1
         ? [
-            { id: 'first', label: 'Use first', icon: ArrowUpToLine, disabled: index === 0 || busy, run: () => ctx.move(index, 'first') },
-            { id: 'down', label: 'Move down', icon: ArrowDown, disabled: index === count - 1 || busy, run: () => ctx.move(index, 'down') },
+            { id: 'first', label: 'Use first', disabled: index === 0 || busy, run: () => ctx.move(index, 'first') },
+            { id: 'down', label: 'Move down', disabled: index === count - 1 || busy, run: () => ctx.move(index, 'down') },
           ]
         : []),
-      { id: 'toggle', label: c.disabled ? 'Show' : 'Hide', icon: c.disabled ? Eye : EyeOff, separatorBefore: true, run: () => ctx.toggle(c) },
-      { id: 'remove', label: isOauth ? 'Sign out…' : 'Remove…', icon: isOauth ? LogOut : Trash2, danger: true, separatorBefore: true, run: () => ctx.askRemove(c.id) },
+      { id: 'toggle', label: c.disabled ? 'Show' : 'Hide', separatorBefore: true, run: () => ctx.toggle(c) },
+      { id: 'remove', label: isOauth ? 'Sign out…' : 'Remove…', danger: true, separatorBefore: true, run: () => ctx.askRemove(c.id) },
     ]
     return (
       <>

@@ -10,8 +10,12 @@
  * API (drop-in for the previous base-ui version):
  *   <Popover open? onOpenChange? defaultOpen?>
  *     <PopoverTrigger>…</PopoverTrigger>
- *     <PopoverContent side? align? sideOffset?>…</PopoverContent>
+ *     <PopoverContent side? align? sideOffset? sheet?>…</PopoverContent>
  *   </Popover>
+ *
+ * ``sheet`` names the content: on a phone it then opens as a bottom sheet
+ * with that title instead of floating (design/phone.md → no floating menus
+ * on a phone). The sheet closes itself on a tap outside, a pull down or Back.
  */
 import {
   cloneElement,
@@ -34,6 +38,8 @@ import { usePresenceMotion } from '@/components/ui/_use-presence-motion'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { DURATIONS_S } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { useIsPhone } from '@/hooks/use-is-phone'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { getVisibleViewport, onVisibleViewportChange } from '@/lib/visible-viewport'
 
 // ─── Context ────────────────────────────────────────────────────────────────
@@ -143,6 +149,8 @@ interface PopoverContentProps extends ComponentPropsWithRef<'div'> {
    * trigger.
    */
   returnFocus?: () => HTMLElement | null
+  /** The phone sheet's title: on a phone the content opens as a bottom sheet. */
+  sheet?: string
 }
 
 /** ``above``: ``top`` is where the bottom edge goes (the content is lifted
@@ -201,9 +209,11 @@ function PopoverContent({
   align = 'center',
   sideOffset = 4,
   returnFocus,
+  sheet,
   ...props
 }: PopoverContentProps) {
   const { open, setOpen, triggerRef, contentId } = usePopover()
+  const asSheet = useIsPhone() && sheet !== undefined
   const returnFocusRef = useRef(returnFocus)
   returnFocusRef.current = returnFocus
   const contentRef = useRef<HTMLDivElement>(null)
@@ -247,7 +257,7 @@ function PopoverContent({
 
   // Close on outside click
   useEffect(() => {
-    if (!open) return
+    if (!open || asSheet) return
     const handler = (e: MouseEvent) => {
       if (
         contentRef.current?.contains(e.target as Node) ||
@@ -257,12 +267,12 @@ function PopoverContent({
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
-  }, [open, setOpen, triggerRef])
+  }, [open, asSheet, setOpen, triggerRef])
 
   // Escape closes it while it is the top layer (not the dialog around it).
   // Opening it closes the other menus and popovers; what opens inside it
   // (a dropdown, a dialog) keeps it open (``KeyLayerScope`` below).
-  const layer = useKeyLayer(open, { kind: 'transient', onClose: () => setOpen(false) })
+  const layer = useKeyLayer(open && !asSheet, { kind: 'transient', onClose: () => setOpen(false) })
 
   // Closing hands focus back to the trigger (or ``returnFocus``) when it was
   // inside the popover (or dropped on <body> as the content unmounted), like
@@ -280,6 +290,17 @@ function PopoverContent({
       else if (trigger?.isConnected) trigger.focus({ preventScroll: true })
     }
   }, [open, triggerRef])
+
+  if (asSheet) {
+    return (
+      <BottomSheet open={open} onClose={() => setOpen(false)} label={sheet}>
+        <div id={contentId} data-slot="popover-content" className="flex flex-col gap-2 px-4 pb-3 text-sm text-(--color-text) [&_[role=option]]:min-h-(--phone-control) [&_[role=option]]:text-sm">
+          <p className="pt-1 text-sm font-semibold [overflow-wrap:anywhere]">{sheet}</p>
+          {children}
+        </div>
+      </BottomSheet>
+    )
+  }
 
   if (!mounted) return null
 

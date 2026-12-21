@@ -623,7 +623,7 @@ export function CommandPalette({
       {/* A shrinkable column: the palette is capped to the visible area above
           the iOS keyboard (``.app-overlay-palette``), so the list gives way
           while the search field and hints stay put. */}
-      <div onKeyDown={handleKeyDown} className="flex min-h-0 flex-col">
+      <div onKeyDown={handleKeyDown} className="flex min-h-0 flex-1 flex-col max-md:pt-4">
           {/* Search input */}
           <div className="flex shrink-0 items-center gap-2.5 border-b border-(--color-border) bg-(--bg-sidebar) px-3.5 py-2.5 md:py-3">
             <Search size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />

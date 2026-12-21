@@ -290,4 +290,14 @@ describe('PlusMenu — MCP attention', () => {
     expect(plusMenuSectionOf(useUIStore.getState().uiOverlay)).toBe('mcp')
     expect(await screen.findByRole('region', { name: 'Connectors' })).toBeTruthy()
   })
+
+  it("opens a phone's + on its main page, where the Connectors row says what waits", async () => {
+    mobile = true
+    const actions = { attach: () => {}, startToken: () => {}, setDraft: () => {} }
+    wrap(<PlusMenu actions={actions} workspace="/repo" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    expect(plusMenuSectionOf(useUIStore.getState().uiOverlay)).toBeNull()
+    const menu = await screen.findByRole('dialog', { name: 'Add to message' })
+    expect(within(menu).getByRole('button', { name: /Connectors.*github needs sign-in/ })).toBeTruthy()
+  })
 })

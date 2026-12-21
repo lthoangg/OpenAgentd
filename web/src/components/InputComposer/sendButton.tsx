@@ -15,7 +15,8 @@ import { ActionSheet } from '@/components/ui/action-sheet'
 import { usePlatform } from '@/hooks/use-platform'
 import { useLongPress } from '@/hooks/use-long-press'
 import { formatChord } from '@/lib/keyboard/chord'
-import { mediumHapticFeedback, softHapticFeedback } from '@/lib/haptics'
+// The send tap's haptic is in deliverFromComposer (heldMessages.ts), which every send goes through.
+import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { DELIVERIES, type SendDelivery } from './deliveries'
 import { DeliveryMenu } from './deliveryMenu'
@@ -137,7 +138,6 @@ export function SendButton({
             longPressedRef.current = false
             return
           }
-          softHapticFeedback()
           submit('steer')
           refocusAfterTap()
         }}
@@ -158,7 +158,7 @@ export function SendButton({
       <button
         type="button"
         {...keepKeyboard}
-        onClick={(e) => { stopClick(e); softHapticFeedback(); submit('steer'); refocusAfterTap() }}
+        onClick={(e) => { stopClick(e); submit('steer'); refocusAfterTap() }}
         aria-label="Steer the running turn"
         aria-keyshortcuts="Enter"
         className={cn(sendSlotClass, sendPillClass, 'rounded-r-none')}
@@ -173,7 +173,6 @@ export function SendButton({
       {...keepKeyboard}
       onClick={(e) => {
         stopClick(e)
-        if (canSend) softHapticFeedback()
         submit()
         refocusAfterTap()
       }}

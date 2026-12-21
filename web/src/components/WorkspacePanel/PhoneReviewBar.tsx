@@ -11,8 +11,7 @@
 'use no memo'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
-import { Button } from '@/components/ui/button'
+import { PhoneBarButton, PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import type { DockOpenItem } from './DockLauncher'
 import { DockOpenSheet } from './DockOpenMenu'
 
@@ -57,18 +56,14 @@ export function PhoneReviewBar({
             <>
               <span data-phone-bar-actions="" ref={onActionsSlot} className="flex items-center empty:hidden" />
               {phoneOpenItems.length > 0 && (
-                <Button
-                  type="button"
-                  variant="quiet"
-                  size="icon-sm"
-                  aria-label="Open in canvas"
+                <PhoneBarButton
+                  label="Open in canvas"
                   aria-haspopup="dialog"
                   aria-expanded={phoneOpenMenu}
-                  className="text-(--color-accent)!"
                   onClick={() => setPhoneOpenMenu(true)}
                 >
-                  <Plus size={20} aria-hidden="true" className="size-5" />
-                </Button>
+                  <Plus aria-hidden="true" />
+                </PhoneBarButton>
               )}
             </>
           )}

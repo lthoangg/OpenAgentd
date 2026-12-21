@@ -260,6 +260,7 @@ export function TaskFields({
         <div className="flex flex-wrap items-center gap-2">
           <Dropdown
             id={id('when')}
+            title="When?"
             value={values.when}
             onValueChange={(v) => set('when', v as When)}
             renderValue={(v) => WHEN_OPTIONS.find((option) => option.value === v)?.chosen}
@@ -366,6 +367,7 @@ export function TaskFields({
         <div className="w-full min-w-0 @xl:w-72">
           <Dropdown
             id={id('workspace')}
+            title="Where?"
             value={values.workspace}
             onValueChange={(v) => set('workspace', v)}
             trigger={values.workspace ? workspaceLabel(values.workspace) : 'Choose a workspace…'}

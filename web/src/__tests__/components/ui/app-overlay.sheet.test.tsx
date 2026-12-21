@@ -1,11 +1,11 @@
 /**
  * AppOverlay on a phone: a full-screen modal is a sheet that rises from the
- * bottom and carries a grabber to pull it back down. The command palette (a
- * compact card) and the desktop card have none.
+ * bottom and carries a grabber to pull it back down. So does the command
+ * palette, a compact card on a wide screen; the desktop card has none.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { AppOverlay, OverlayHeader } from '@/components/ui/app-overlay'
 
 const originalMatchMedia = window.matchMedia
@@ -35,10 +35,18 @@ describe('AppOverlay — phone sheet', () => {
     expect(grabber()).toBeNull()
   })
 
-  it('keeps the palette a card on a phone', () => {
+  it('makes the palette a sheet on a phone, never a card floating under the header', () => {
     stubMobile(true)
     render(<AppOverlay open onClose={() => {}} label="Command palette" variant="palette"><p>Body</p></AppOverlay>)
+    expect(grabber()).not.toBeNull()
+    expect(screen.getByRole('dialog').className).toContain('app-overlay-modal')
+  })
+
+  it('keeps the palette a card on a wide screen', () => {
+    stubMobile(false)
+    render(<AppOverlay open onClose={() => {}} label="Command palette" variant="palette"><p>Body</p></AppOverlay>)
     expect(grabber()).toBeNull()
+    expect(screen.getByRole('dialog').className).toContain('app-overlay-palette')
   })
 
   it("draws Done's focus ring inside it, so the ring stays on the sheet at the screen's edge", () => {

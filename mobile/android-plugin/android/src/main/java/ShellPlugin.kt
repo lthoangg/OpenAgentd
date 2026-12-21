@@ -227,6 +227,9 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
      */
     private fun attach(webView: WebView) {
         this.webView = webView
+        // The page gives its own haptics (a long press's medium tap); the
+        // WebView's HEAVY_CLICK on the same press made it vibrate twice.
+        webView.isHapticFeedbackEnabled = false
         fitInsideSystemBars(webView)
         backCallback.remove()
         (host as? ComponentActivity)?.let { it.onBackPressedDispatcher.addCallback(it, backCallback) }

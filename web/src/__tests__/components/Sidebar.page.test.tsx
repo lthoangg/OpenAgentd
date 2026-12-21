@@ -1056,13 +1056,13 @@ describe('Sidebar page mode: ✎ and its hold sheet', () => {
   }
   const rowLabels = () => [...(sheet() as HTMLElement).querySelectorAll('[data-action-sheet-item]')].map((row) => row.textContent)
 
-  it('holds ✎ to open "New session in…": Session, the recent projects and the current one last, with Cancel', async () => {
+  it('holds ✎ to open "New session in…": Session, the recent projects and the current one last, with no Cancel', async () => {
     await renderPage()
     await holdNew()
 
     expect(within(sheet() as HTMLElement).getByText('New session in…')).toBeTruthy()
     expect(rowLabels()).toEqual(['Chat', 'api', 'web', 'projectcurrent'])
-    expect(within(sheet() as HTMLElement).getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    expect(within(sheet() as HTMLElement).queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(newButton().getAttribute('aria-expanded')).toBe('true')
     // The release that ended the hold started nothing.
     expect(navigate).not.toHaveBeenCalled()
@@ -1089,18 +1089,11 @@ describe('Sidebar page mode: ✎ and its hold sheet', () => {
     await renderPage()
     await holdNew()
 
-    // No press of its own: the release's echo, landing on the Cancel row.
-    fireEvent.click(within(sheet() as HTMLElement).getByRole('button', { name: 'Cancel' }))
+    // No press of its own: the release's echo, landing on the last row.
+    const rows = (sheet() as HTMLElement).querySelectorAll<HTMLElement>('[data-action-sheet-item]')
+    fireEvent.click(rows[rows.length - 1])
     expect(newButton().getAttribute('aria-expanded')).toBe('true')
-  })
-
-  it('closes from Cancel, starting nothing', async () => {
-    await renderPage()
-    await holdNew()
-
-    tap(within(sheet() as HTMLElement).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(newButton().getAttribute('aria-expanded')).toBe('false'))
-    expect(navigate).not.toHaveBeenCalled()
+    expect(draftsIn()).toEqual([])
   })
 
   it('starts one draft in the current workspace on a short touch tap of ✎', async () => {

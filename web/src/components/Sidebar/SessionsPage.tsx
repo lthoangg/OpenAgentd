@@ -274,7 +274,6 @@ export function SessionsNewChatButton({
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         title="New session in…"
-        cancel
         items={newSessionChoices.map((choice) => ({
           id: choice.path,
           label: choice.label,

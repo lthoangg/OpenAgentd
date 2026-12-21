@@ -79,7 +79,7 @@ export function useWorkspaceGroupSheetItems(workspace: string | null, onManage: 
     ...groups.map((group, index): ActionSheetItem => ({
       id: `group:${group.id}`,
       label: group.name,
-      iconNode: <GroupDot color={groupColor(group)} />,
+      swatch: <GroupDot color={groupColor(group)} />,
       role: 'checkbox',
       checked: tags.includes(group.id),
       keepOpen: true,

@@ -31,7 +31,7 @@
  * On touch a tap on a row's name uses it.
  */
 import { Fragment, useEffect, useImperativeHandle, useReducer, useRef, useState, type ReactNode, type Ref } from 'react'
-import { ChevronRight, Info, Pencil, Plus, QrCode, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, QrCode } from 'lucide-react'
 import { cancelQrScan, canScanQr, scanQrCode } from '@/lib/qr-scan'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { parseConnectLink } from '@/lib/connect-link'
@@ -62,8 +62,7 @@ import {
   normalizeServerBaseUrl,
   refreshBackendQueries,
   reloadForBackendSwitch,
-  validateServerUrl,
-} from '@/lib/backend-switch'
+  validateServerUrl } from '@/lib/backend-switch'
 import {
   BUILT_IN_NAME_KEY,
   getAppBackendStatus,
@@ -75,8 +74,7 @@ import {
   stopBundledAppBackend,
   type SavedAppServer,
   type AppBackendStatus,
-  type ServerWatchState,
-} from '@/lib/app-backend'
+  type ServerWatchState } from '@/lib/app-backend'
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { ServerForm } from '@/components/servers/ServerForm'
 import { ServerRow, healthWord, type Health } from '@/components/servers/ServerRow'
@@ -91,8 +89,7 @@ import {
   panelStatus,
   serverPanelMachine,
   type PanelOp,
-  type ServerPanelEvent,
-} from '@/components/servers/server-panel-state'
+  type ServerPanelEvent } from '@/components/servers/server-panel-state'
 
 // The phone's account rows draw with it.
 export { ServerRow }
@@ -641,7 +638,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
         inUse
         current
         onOpen={touch ? onOpenInUse : undefined}
-        more={onOpenInUse && status ? [{ id: 'details', label: 'Details', icon: Info, afterClose: true, run: () => showDetails('unlisted') }] : undefined}
+        more={onOpenInUse && status ? [{ id: 'details', label: 'Details', afterClose: true, run: () => showDetails('unlisted') }] : undefined}
       >
         {inUseAction(status ? unlistedTitle : 'This server', status ? () => showDetails('unlisted') : null)}
       </ServerRow>
@@ -676,9 +673,9 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
           current={active}
           onOpen={touch && !pending ? (active ? onOpenInUse : () => { void switchToServer(normalizedServerUrl, server.name ?? '') }) : undefined}
           more={[
-            ...(active && !onOpenInUse ? [] : [{ id: 'details', label: 'Details', icon: Info, afterClose: true, run: details }]),
-            { id: 'edit', label: 'Edit', icon: Pencil, disabled: pending, afterClose: true, run: () => (editing ? closeForm() : openEdit(server, active)) },
-            { id: 'remove', label: 'Remove…', icon: Trash2, danger: true, separatorBefore: true, disabled: pending, run: () => setConfirm({ kind: 'remove', baseUrl: server.base_url, label }) },
+            ...(active && !onOpenInUse ? [] : [{ id: 'details', label: 'Details', afterClose: true, run: details }]),
+            { id: 'edit', label: 'Edit', disabled: pending, afterClose: true, run: () => (editing ? closeForm() : openEdit(server, active)) },
+            { id: 'remove', label: 'Remove…', danger: true, separatorBefore: true, disabled: pending, run: () => setConfirm({ kind: 'remove', baseUrl: server.base_url, label }) },
           ]}
         >
           {active ? inUseAction(label, details) : (

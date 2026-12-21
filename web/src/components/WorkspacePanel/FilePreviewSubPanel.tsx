@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AppWindow, Copy, Download, RefreshCw, Search } from 'lucide-react'
+import { AppWindow, Download, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -123,8 +123,8 @@ function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: s
   const copyAbsolute = () => { void copyText(absoluteWorkspacePath(workspace, path)) }
   const copyRelative = () => { void copyText(path) }
   const sheetItems: ActionSheetItem[] = [
-    { id: 'copy-path', label: 'Copy path', icon: Copy, run: copyAbsolute },
-    { id: 'copy-relative-path', label: 'Copy relative path', icon: Copy, run: copyRelative },
+    { id: 'copy-path', label: 'Copy path', run: copyAbsolute },
+    { id: 'copy-relative-path', label: 'Copy relative path', run: copyRelative },
   ]
   const dir = fileDirName(path)
   return (

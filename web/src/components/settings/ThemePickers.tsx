@@ -126,7 +126,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
         <span className="min-w-0 flex-1 truncate text-left">{valueName}</span>
         <ChevronDown size={12} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')} />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
+      <PopoverContent sheet={label} align="end" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
         <div className="border-b border-(--color-border-subtle) px-2 pb-1.5 pt-1">
           <input
             ref={searchRef}

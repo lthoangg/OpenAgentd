@@ -63,6 +63,26 @@ function renderPickerSheet() {
   return onClose
 }
 
+describe('BottomSheet title', () => {
+  // Every named sheet shows its name in one place and one look, and it pulls like the handle.
+  it('shows its title under the handle, and a pull on the title closes it', () => {
+    const onClose = mock(() => {})
+    render(<BottomSheet open onClose={onClose} label="Turn details" title="Turn details"><p>Body</p></BottomSheet>)
+    const title = document.querySelector<HTMLElement>('[data-sheet-title]')!
+    expect(title.textContent).toBe('Turn details')
+    expect(handleOf().nextElementSibling).toBe(title)
+    fireEvent.pointerDown(title, { pointerId: 1, isPrimary: true, clientY: 100 })
+    fireEvent.pointerMove(title, { pointerId: 1, isPrimary: true, clientY: 260 })
+    fireEvent.pointerUp(title, { pointerId: 1, isPrimary: true, clientY: 260 })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no title row when it has none', () => {
+    render(<BottomSheet open onClose={() => {}} label="Model and thinking"><p>Body</p></BottomSheet>)
+    expect(document.querySelector('[data-sheet-title]')).toBeNull()
+  })
+})
+
 describe('BottomSheet', () => {
   // Native sheets close from a pull anywhere on them, not only the handle.
   it('closes on a pull down from its content, the accounts under the list included', () => {

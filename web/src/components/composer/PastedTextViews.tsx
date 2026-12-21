@@ -91,7 +91,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
       {isMobile ? (
         <>
           {chip}
-          <BottomSheet open={open} onClose={close} label="Pasted text">
+          <BottomSheet open={open} onClose={close} label="Pasted text" title="Pasted text">
             <div className="px-3 pb-3">{peek}</div>
           </BottomSheet>
         </>

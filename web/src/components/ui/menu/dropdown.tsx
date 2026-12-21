@@ -432,10 +432,9 @@ function Dropdown({
       </button>
 
       {phone ? (
-        <BottomSheet open={open} onClose={() => setOpen(false)} label={sheetTitle}>
+        <BottomSheet open={open} onClose={() => setOpen(false)} label={sheetTitle} title={sheetTitle}>
           <div className="flex flex-col px-2 pb-2">
-            <div className="rounded-menu bg-(--bg-card)">
-              <p className="px-3 pt-1 pb-2 text-sm font-semibold text-(--color-text) [overflow-wrap:anywhere]">{sheetTitle}</p>
+            <div>
               <div
                 role={value !== undefined ? 'listbox' : 'menu'}
                 aria-label={sheetTitle}

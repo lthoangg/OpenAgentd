@@ -46,6 +46,9 @@ describe('settings sections', () => {
     expect(mobileBackTarget('plugins')).toBe('index')
     expect(mobileBackTarget('skills-edit')).toBe('skills')
     expect(mobileBackTarget('connectors-new')).toBe('connectors')
+    // The phone's account is a page under Account devices, not a second sheet over Settings.
+    expect(mobileBackTarget('account_devices-account')).toBe('account_devices')
+    expect(pageLabel('account_devices-account')).toBe('Account devices')
     expect(mobileBackTarget('skills')).toBe('index')
     expect(mobileBackTarget('models')).toBe('index')
   })

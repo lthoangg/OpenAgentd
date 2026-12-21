@@ -61,7 +61,7 @@ const SWIPE_MAX_MS = 320
 
 export function RunSheet({ settings, open, onClose }: { settings: RunSettings; open: boolean; onClose: () => void }) {
   return (
-    <BottomSheet open={open} onClose={onClose} label="Model and thinking">
+    <BottomSheet open={open} onClose={onClose} label="Model and thinking" title="Model and thinking">
       <RunSheetBody settings={settings} onClose={onClose} />
     </BottomSheet>
   )

@@ -130,6 +130,27 @@ describe('DrawerMotion', () => {
     expect(drawer().style.translate).toBe('')
   })
 
+  // A push mounts its page in the first frame: that long frame slows the
+  // slide rather than skipping part of it. A device that is slow throughout
+  // (the Android emulator, an old phone) still settles in the spring's time:
+  // capping every frame made a Settings push take about 1.9 s there.
+  it('caps only the first long frame, so a slow device settles in the spring time', () => {
+    const motion = getDrawerMotion('d')
+    motion.configure({ hidden: -280, reduced: false })
+    motion.drag(0)
+    motion.settle(1)
+    frame(0) // t = 0
+    frame(400) // the mount: advances one capped frame only
+    expect(motion.progress).toBeLessThan(0.5)
+    // Then 10 frames a second, each counted in full.
+    let at = 400
+    while (frames.length && at < 400 + 600) {
+      at += 100
+      frame(at)
+    }
+    expect(motion.progress).toBe(1)
+  })
+
   it('a fling away from the goal starts from rest', () => {
     const toward = getDrawerMotion('d')
     toward.configure({ hidden: -280, reduced: false })

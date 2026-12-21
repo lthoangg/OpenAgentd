@@ -240,7 +240,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // top page follows the predictive back gesture; the Android-only half loads
 // lazily) and the viewport's re-measure on rotation added 1.1 kB raw /
 // 0.41 kB gzip (2027460 bytes, 686273 gzip) to the first screen.
-export const LIMITS = { eagerBytes: 2_027_490, eagerGzipBytes: 686_300, largestChunkBytes: 1_020_570 }
+// One way to close every phone sheet (a pull on the bar or the content of a
+// full sheet, shared with the bottom sheet) and the sheets' shared title added
+// 0.45 kB raw / 0.1 kB gzip (2027910 bytes, 686403 gzip) to the first screen.
+export const LIMITS = { eagerBytes: 2_027_940, eagerGzipBytes: 686_430, largestChunkBytes: 1_020_570 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

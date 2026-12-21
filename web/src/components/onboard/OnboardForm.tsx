@@ -130,10 +130,9 @@ export function OnboardForm({ workspace }: { workspace: string }) {
 
   if (phone) {
     return (
-      <BottomSheet open={open} onClose={close} label={TITLE}>
+      <BottomSheet open={open} onClose={close} label={TITLE} title={TITLE}>
         <div className="px-4 pb-2">
-          <h2 className="text-title leading-snug font-semibold text-(--color-text)">{TITLE}</h2>
-          <p className="mt-1.5 mb-4 text-meta text-(--color-text-muted)">{DESCRIPTION}</p>
+          <p className="mb-4 text-meta text-(--color-text-muted)">{DESCRIPTION}</p>
           <OnboardFields workspace={workspace} phone onClose={close} />
         </div>
       </BottomSheet>

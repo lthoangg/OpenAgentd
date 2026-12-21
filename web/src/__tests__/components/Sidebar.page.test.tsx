@@ -106,7 +106,7 @@ mock.module('@/components/ui/dialog', () => ({
   DialogTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
 }))
 mock.module('@/components/ui/bottom-sheet', () => ({
-  BottomSheet: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div data-bottom-sheet="">{children}</div> : null),
+  BottomSheet: ({ open, title, children }: { open: boolean; title?: React.ReactNode; children: React.ReactNode }) => (open ? <div data-bottom-sheet="">{title != null && <p data-sheet-title="">{title}</p>}{children}</div> : null),
 }))
 
 mock.module('@/queries/useSessionsQuery', () => ({
@@ -1060,7 +1060,7 @@ describe('Sidebar page mode: ✎ and its hold sheet', () => {
     await renderPage()
     await holdNew()
 
-    expect(within(sheet() as HTMLElement).getByText('New session in…')).toBeTruthy()
+    expect((sheet() as HTMLElement).closest('[data-bottom-sheet]')?.querySelector('[data-sheet-title]')?.textContent).toBe('New session in…')
     expect(rowLabels()).toEqual(['Chat', 'api', 'web', 'projectcurrent'])
     expect(within(sheet() as HTMLElement).queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(newButton().getAttribute('aria-expanded')).toBe('true')

@@ -23,6 +23,12 @@
  * end in Material's text buttons) keep the dialog below. A dialog is a confirm
  * when it says so (``alert`` on ``DialogContent``) or looks like one: no ×
  * and nothing but a ``DialogHeader`` and a ``DialogFooter``.
+ *
+ * A form on a phone (``sheet`` on ``DialogContent``: Create worktree, New
+ * agent) is a bottom sheet instead, its bottom at the top of the soft
+ * keyboard: a 44px bar with the footer's first button (Cancel) on the left,
+ * the title in the middle and its last (Create) on the right, so the main
+ * action is never under the keyboard; no ×.
  */
 import {
   Children,
@@ -140,6 +146,8 @@ interface DialogContentProps extends ComponentPropsWithRef<'div'> {
    * and nothing but a ``DialogHeader`` and a ``DialogFooter``.
    */
   alert?: boolean
+  /** A form: a bottom sheet on a phone, with Cancel · title · Create in its bar (see the top of the file). */
+  sheet?: boolean
 }
 
 const DIALOG_SIZE = {
@@ -174,6 +182,22 @@ const DialogPaddingContext = createContext<keyof typeof DIALOG_PADDING>('default
 
 /** Whether the dialog around is presented as a phone alert (see the top of the file). */
 const DialogAlertContext = createContext(false)
+/** Whether the dialog around is presented as a phone form sheet (see the top of the file). */
+const DialogSheetContext = createContext(false)
+
+/**
+ * The form sheet's panel: full width from the bottom of the visible region
+ * (above the keyboard), room at the top for its bar. Not ``data-dialog-content``:
+ * that rule centres a card on the keyboard-shortened screen.
+ */
+const SHEET_PANEL = 'fixed inset-x-0 top-[calc(var(--app-vt,0px)+var(--app-vh,100svh))] z-50 -translate-y-full w-full max-h-[calc(var(--app-vh,100svh)-3rem)] rounded-t-panel border-t px-4 pt-12 pb-[calc(1rem+env(safe-area-inset-bottom))]'
+/** The bar's buttons: text in the accent, the main one semibold, as a sheet's bar reads. */
+const SHEET_BAR_BUTTONS = [
+  'pointer-events-none [&>[data-slot=button]]:pointer-events-auto',
+  '[&>[data-slot=button]]:h-11 [&>[data-slot=button]]:min-w-11 [&>[data-slot=button]]:border-0 [&>[data-slot=button]]:px-2 [&>[data-slot=button]]:shadow-none',
+  '[&>[data-slot=button]]:bg-transparent! [&>[data-slot=button]]:text-(--color-accent)! [&>[data-slot=button]]:font-normal [&>[data-slot=button]]:active:opacity-50',
+  '[&>[data-slot=button]:last-child]:font-semibold [&>[data-slot=button]:disabled]:opacity-40',
+].join(' ')
 
 /** The card of a phone alert: UIAlertController's 270pt, narrower on a small screen. */
 const ALERT_PANEL = 'w-alert max-w-[calc(100%-2rem)] text-center'
@@ -205,7 +229,7 @@ function isConfirmLayout(children: ReactNode): boolean {
   return parts.length === 2 && parts[0].type === DialogHeader && parts[1].type === DialogFooter
 }
 
-function DialogContent({ className, children, showCloseButton = true, size = 'sm', padding = 'default', initialFocus, alert: alertProp, ...props }: DialogContentProps) {
+function DialogContent({ className, children, showCloseButton = true, size = 'sm', padding = 'default', initialFocus, alert: alertProp, sheet: sheetProp = false, ...props }: DialogContentProps) {
   const { open, setOpen, titleId } = useDialog()
   // Unmount when the ``fast`` exit ends.
   const { mounted, closing } = useDeferredUnmount(open, DURATIONS_S.fast * 1000)
@@ -219,6 +243,7 @@ function DialogContent({ className, children, showCloseButton = true, size = 'sm
   const phone = useIsPhone()
   // Android's own dialogs are Material's: text buttons in a right-aligned row.
   const alert = phone && getPlatform().os !== 'android' && (alertProp ?? (!showCloseButton && isConfirmLayout(children)))
+  const sheet = phone && sheetProp && !alert
 
   if (!mounted) return null
 
@@ -233,18 +258,21 @@ function DialogContent({ className, children, showCloseButton = true, size = 'sm
         // content itself (e.g. tapping/dragging a footer button).
         data-swipe-ignore
         // Keyboard-aware geometry on the mobile shell (index.css).
-        data-dialog-content
+        data-dialog-content={sheet ? undefined : ''}
+        data-dialog-sheet={sheet ? '' : undefined}
         data-alert={alert ? '' : undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
-          alert ? ALERT_PANEL : cn('w-full max-w-[calc(100%-2rem)]', DIALOG_SIZE[size]),
-          'max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
-          'rounded-panel',
-          'border border-(--color-border-subtle) bg-(--bg-card)',
-          alert ? DIALOG_PADDING.none : DIALOG_PADDING[padding],
+          sheet ? SHEET_PANEL : cn(
+            'fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
+            alert ? ALERT_PANEL : cn('w-full max-w-[calc(100%-2rem)]', DIALOG_SIZE[size]),
+            'max-h-[calc(100dvh-2rem)] rounded-panel border',
+            alert ? DIALOG_PADDING.none : DIALOG_PADDING[padding],
+          ),
+          'overflow-x-hidden overflow-y-auto overscroll-contain',
+          'border-(--color-border-subtle) bg-(--bg-card)',
           'text-sm text-(--color-text) shadow-(--shadow-depth) outline-none',
           className,
         )}
@@ -252,11 +280,13 @@ function DialogContent({ className, children, showCloseButton = true, size = 'sm
         {...props}
       >
         <DialogAlertContext.Provider value={alert}>
-          <DialogPaddingContext.Provider value={alert ? 'none' : padding}>
-            {children}
-          </DialogPaddingContext.Provider>
+          <DialogSheetContext.Provider value={sheet}>
+            <DialogPaddingContext.Provider value={alert ? 'none' : padding}>
+              {children}
+            </DialogPaddingContext.Provider>
+          </DialogSheetContext.Provider>
         </DialogAlertContext.Provider>
-        {showCloseButton && !alert && (
+        {showCloseButton && !alert && !sheet && (
           // The holder is placed, not the button: the tooltip's wrapper
           // around it would otherwise stay in the flow, an empty line under
           // the footer.
@@ -293,9 +323,24 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
   const { setOpen } = useDialog()
   const padding = useContext(DialogPaddingContext)
   const alert = useContext(DialogAlertContext)
+  const sheet = useContext(DialogSheetContext)
   const os = getPlatform().os
   const primaryFirst = os === 'windows'
   const textButtons = os === 'android'
+  if (sheet) {
+    return (
+      <div
+        data-slot="dialog-footer"
+        data-button-order="cancel-first"
+        data-button-style="sheet-bar"
+        // The sheet's bar, over its top: Cancel left, the main action right.
+        className={cn('absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-between px-2', SHEET_BAR_BUTTONS, className)}
+        {...props}
+      >
+        {children}
+      </div>
+    )
+  }
   if (alert) {
     const actions = Children.toArray(children).length + (showCloseButton ? 1 : 0)
     return (
@@ -343,12 +388,18 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
 function DialogTitle({ className, ...props }: ComponentPropsWithRef<'h2'>) {
   const { titleId } = useDialog()
   const alert = useContext(DialogAlertContext)
+  const sheet = useContext(DialogSheetContext)
   return (
     <h2
       id={titleId}
       data-slot="dialog-title"
-      // The Title step; a phone alert wraps its title, as iOS does.
-      className={cn('font-semibold text-title', alert ? 'leading-snug' : 'leading-none', className)}
+      // The Title step; a phone alert wraps its title, as iOS does; a form
+      // sheet's sits in its bar, between Cancel and the main action.
+      className={cn(
+        'font-semibold text-title',
+        sheet ? 'pointer-events-none absolute inset-x-0 top-0 h-11 truncate px-24 text-center leading-11' : alert ? 'leading-snug' : 'leading-none',
+        className,
+      )}
       {...props}
     />
   )

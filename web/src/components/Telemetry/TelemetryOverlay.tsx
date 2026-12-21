@@ -13,6 +13,7 @@ import { useCallback, type RefObject } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
@@ -60,6 +61,8 @@ export function TelemetryOverlay() {
     [close, navigate],
   )
 
+  const largeTitle = useIsPhone() && !traceId
+
   return (
     <AppOverlay
       open={open}
@@ -75,8 +78,9 @@ export function TelemetryOverlay() {
       initialFocus={RANGE_FOCUS}
     >
       <OverlayHeader
-        title={traceId ? 'Turn' : 'Usage'}
-        subtitle={traceId ? undefined : <UsageScope />}
+        // A phone's root carries a large title, as Settings and Automations do.
+        title={traceId ? 'Turn' : largeTitle ? '' : 'Usage'}
+        subtitle={traceId || largeTitle ? undefined : <UsageScope />}
         onClose={close}
         closeLabel="Close usage"
         closeTooltip={traceId ? 'Close' : 'Close (Esc)'}
@@ -89,6 +93,12 @@ export function TelemetryOverlay() {
           tooltip: spanId ? 'Back to the trace (Esc)' : 'Back to usage (Esc)',
         } : undefined}
       />
+      {largeTitle && (
+        <div className="px-4 pt-2 pb-2">
+          <h1 className="text-large-title font-semibold text-(--color-text)">Usage</h1>
+          <p className="text-xs text-pretty text-(--color-text-muted)"><UsageScope /></p>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <TelemetryView onOpenSession={openSession} />
       </div>

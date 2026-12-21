@@ -148,7 +148,8 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
         : 'pointer-events-auto mb-2 flex flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card) text-xs shadow-(--shadow-depth) animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-(--motion-base) ease-(--ease-out)'}
     >
       <header className="flex h-8 shrink-0 items-center gap-0.5 pl-2.5 pr-1">
-        <span className="text-(--color-text)">{COPY.title}</span>
+        {/* A phone's sheet names it under its handle. */}
+        {!isPhone && <span className="text-(--color-text)">{COPY.title}</span>}
         <span className="ml-1.5 hidden truncate text-(--color-text-muted) sm:inline">{COPY.note}</span>
         <span className="flex-1" />
         {count > 1 && (
@@ -168,8 +169,17 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
           </>
         )}
         <CopyButton label="Copy response" size="toolbar" text={current?.answer ?? ''} disabled={!current?.answer} />
-        <SideQuestionsMenu size="icon-xs" count={count} onDelete={() => setConfirmClear(true)} />
-        <CloseButton size="icon-xs" label="Close side questions" onClick={() => store.dismiss(sessionId)} />
+        {isPhone ? (
+          // One action needs no ⋯, and the sheet closes by a pull or a tap outside: no ×.
+          <Button size="xs" variant="quiet" className="text-(--color-error)" disabled={count === 0} onClick={() => setConfirmClear(true)}>
+            Delete
+          </Button>
+        ) : (
+          <>
+            <SideQuestionsMenu size="icon-xs" count={count} onDelete={() => setConfirmClear(true)} />
+            <CloseButton size="icon-xs" label="Close side questions" onClick={() => store.dismiss(sessionId)} />
+          </>
+        )}
       </header>
       <div className={cn('min-h-0 scroll-y overscroll-contain touch-pan-y px-3 py-2', !isPhone && 'max-h-[calc(var(--app-vh,100vh)*0.4)]')}>
         {current ? (
@@ -192,7 +202,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
     <>
     {pill}
     {isPhone ? (
-      <BottomSheet open onClose={() => store.dismiss(sessionId)} label="Side questions" detents={['medium', 'large']}>
+      <BottomSheet open onClose={() => store.dismiss(sessionId)} label="Side questions" title={COPY.title} detents={['medium', 'large']}>
         <div data-btw-sheet="">{panel}</div>
       </BottomSheet>
     ) : panel}

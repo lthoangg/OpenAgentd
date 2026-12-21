@@ -3,7 +3,7 @@
  * bottom and carries a grabber to pull it back down. So does the command
  * palette, a compact card on a wide screen; the desktop card has none.
  */
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, render, screen } from '@testing-library/react'
 import { AppOverlay, OverlayHeader } from '@/components/ui/app-overlay'
@@ -20,6 +20,69 @@ afterEach(() => {
 })
 
 const grabber = () => document.querySelector('[data-slot="sheet-grabber"]')
+
+/** A one-finger pull through the given heights, starting on ``target``. */
+async function pull(target: Element, ys: number[], { restMs = 0 } = {}) {
+  const at = (y: number) => [{ clientX: 100, clientY: y, target } as unknown as Touch]
+  target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: at(ys[0]) }))
+  for (const y of ys.slice(1)) target.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: at(y) }))
+  // A finger that rests before it lifts carries no flick.
+  if (restMs > 0) await new Promise((resolve) => setTimeout(resolve, restMs))
+  target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [] }))
+}
+
+function renderSettingsLike() {
+  const onClose = mock(() => {})
+  render(
+    <AppOverlay open onClose={onClose} label="Settings">
+      <OverlayHeader title="Settings" onClose={onClose} />
+      <div data-testid="list" style={{ overflowY: 'auto', maxHeight: 40 }}>
+        <button type="button">Appearance</button>
+        <button type="button">Memory</button>
+      </div>
+    </AppOverlay>,
+  )
+  return onClose
+}
+
+// A full sheet closes the way a bottom sheet does, not only from its 16px grabber.
+describe('AppOverlay — pulling the phone sheet closed', () => {
+  it('closes on a pull down from its bar', async () => {
+    stubMobile(true)
+    const onClose = renderSettingsLike()
+    await pull(screen.getByRole('heading', { name: 'Settings' }), [100, 110, 180, 260], { restMs: 100 })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes on a pull down from content at its top', async () => {
+    stubMobile(true)
+    const onClose = renderSettingsLike()
+    await pull(screen.getByText('Memory'), [300, 310, 380, 460], { restMs: 100 })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the content scroll back up first when it is scrolled down', async () => {
+    stubMobile(true)
+    const onClose = renderSettingsLike()
+    screen.getByTestId('list').scrollTop = 20
+    await pull(screen.getByText('Memory'), [300, 310, 380, 460])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('springs back from a short, slow pull', async () => {
+    stubMobile(true)
+    const onClose = renderSettingsLike()
+    await pull(screen.getByText('Memory'), [300, 310, 330], { restMs: 100 })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('leaves a pull on the desktop card alone', async () => {
+    stubMobile(false)
+    const onClose = renderSettingsLike()
+    await pull(screen.getByText('Memory'), [300, 310, 380, 460])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
 
 describe('AppOverlay — phone sheet', () => {
   it('gives a phone modal a grabber to pull it down', () => {

@@ -34,8 +34,12 @@ const OMEGA = Math.sqrt(DRAWER_SPRING.stiffness)
 /** Default rest thresholds, in progress units (0.001 ≈ 0.3px of a 272px drawer). */
 const REST_DISTANCE = 0.001
 const REST_SPEED = 0.02
-/** ms: the most spring time one animation frame may advance (one 30fps frame). */
+/** ms: the most spring time the first frames may advance (one 30fps frame). */
 const MAX_FRAME_MS = 34
+/** How many frames after the start are capped at ``MAX_FRAME_MS``: the push's mount lands in them. */
+const CAPPED_FRAMES = 2
+/** ms: the most any later frame advances, so a page back from the background does not jump. */
+const MAX_LATE_FRAME_MS = 100
 
 /** Position and velocity of the critically damped spring ``t`` seconds after release. */
 export function springState(from: number, to: number, velocity: number, t: number): { x: number; v: number } {
@@ -121,14 +125,21 @@ export class SpringValue {
     const from = this.value
     const v0 = releaseVelocity(velocity, from, target)
     this.target = target
-    // Spring time advances by at most one 30fps frame per tick: when a push
-    // mounts a heavy page, the long frame it costs slows the slide for a
-    // moment instead of skipping a chunk of it (the "jump" on a phone).
+    // The first frames advance spring time by at most one 30fps frame: when
+    // a push mounts a heavy page, the long frame it costs slows the slide for
+    // a moment instead of skipping a chunk of it (the "jump" on a phone).
+    // Later frames count in full, so a device that is slow throughout still
+    // settles in the spring's time (capping them all stretched a Settings
+    // push to 1.9 s on the Android emulator).
     let last: number | undefined
     let elapsed = 0
+    let ticks = 0
     const tick = (now: number | undefined) => {
       const time = now ?? performance.now()
-      elapsed += last === undefined ? 0 : Math.min(time - last, MAX_FRAME_MS)
+      if (last !== undefined) {
+        ticks += 1
+        elapsed += Math.min(time - last, ticks <= CAPPED_FRAMES ? MAX_FRAME_MS : MAX_LATE_FRAME_MS)
+      }
       last = time
       const { x, v } = springState(from, target, v0, elapsed / 1000)
       if (Math.abs(x - target) < this.restDistance && Math.abs(v) < this.restSpeed) {

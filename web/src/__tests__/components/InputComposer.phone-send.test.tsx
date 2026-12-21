@@ -58,7 +58,8 @@ describe('InputComposer — Send on a phone while a turn runs', () => {
     expect(medium).toHaveBeenCalled()
 
     const sheet = document.querySelector<HTMLElement>('[data-action-sheet]')!
-    expect(sheet.textContent).toContain('Agent is running. How should this message be sent?')
+    // The question is the sheet's title, under its handle.
+    expect(sheet.closest('[data-bottom-sheet]')?.querySelector('[data-sheet-title]')?.textContent).toBe('Agent is running. How should this message be sent?')
     fireEvent.click(sheet.querySelector('[data-action-sheet-item="after-turn"]')!)
     expect(onSubmit.mock.calls[0]?.[3]).toBe('after-turn')
   })

@@ -43,6 +43,7 @@ import { ComputerDetailsDialog } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
 import { ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import type { AccountRowParts } from '@/components/DesktopAccountRows'
@@ -76,7 +77,7 @@ import {
   type AppBackendStatus,
   type ServerWatchState } from '@/lib/app-backend'
 import { useAppStatusWithNames } from '@/lib/account-computers'
-import { ServerForm } from '@/components/servers/ServerForm'
+import { ServerForm, ServerFormSheet } from '@/components/servers/ServerForm'
 import { ServerRow, healthWord, type Health } from '@/components/servers/ServerRow'
 import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/servers/server-form-state'
 import {
@@ -223,6 +224,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   const closeFormNow = () => sendForm({ type: 'close' })
   // Touch: a tap on a row's name uses it too; ⋯ (or a long press) holds the rest.
   const touch = useTouchFirst()
+  const phone = useIsPhone() // adds a computer in a form sheet (ServerFormSheet)
   // Details of this computer, of a connected one that is not in the list, or
   // of one added by address (its normalized address); it stays on its
   // computer while the dialog closes.
@@ -566,8 +568,9 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   const tested = testedBaseUrl !== null && testedBaseUrl === normalizeServerBaseUrl(baseUrl)
   const editTarget = form?.kind === 'edit' ? form : null
 
-  const serverForm = (target: ServerFormTarget) => (
+  const serverForm = (target: ServerFormTarget, sheet = false) => (
     <ServerForm
+      sheet={sheet}
       mode={target.kind}
       label={target.kind === 'edit' ? target.label : null}
       baseUrl={baseUrl}
@@ -704,7 +707,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
 
   // Until the list lands only Scan QR code shows, held: a form opened now
   // would be dropped by the first read.
-  const addRow = form?.kind === 'add' ? serverForm(form) : addPlacement === 'host' ? null : (
+  const addRow = form?.kind === 'add' ? (phone ? null : serverForm(form)) : addPlacement === 'host' ? null : (
     <div key="add" className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
       {loaded ? (
         <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
@@ -820,7 +823,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
           else if (confirm?.kind === 'remove') await removeServer(confirm.baseUrl)
         }}
       />
-
+      <ServerFormSheet onClose={closeForm}>{phone && form?.kind === 'add' ? serverForm(form, true) : null}</ServerFormSheet>
     </div>
   )
 }

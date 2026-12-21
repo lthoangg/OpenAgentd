@@ -119,13 +119,11 @@ export function ActionSheet({ open, onClose, title, description, items, children
     </Fragment>
   )
   return (
-    <BottomSheet open={open} onClose={onClose} label={title}>
-      <div data-action-sheet="" className="flex flex-col gap-2 px-2 pb-2">
-        <div className="rounded-menu bg-(--bg-card)">
-          <div className="px-3 pt-1 pb-2">
-            <p className="text-sm font-semibold text-(--color-text) [overflow-wrap:anywhere]">{title}</p>
-            {description && <p className="mt-0.5 text-xs text-(--color-text-muted)">{description}</p>}
-          </div>
+    <BottomSheet open={open} onClose={onClose} label={title} title={title}>
+      {/* Rows on the sheet itself, as every sheet's content sits: no card inside it. */}
+      <div data-action-sheet="" className="flex flex-col px-2 pb-2">
+        <div>
+          {description && <p className="px-3 pb-2 text-center text-xs text-(--color-text-muted)">{description}</p>}
           {children && <div className="px-2 pb-2">{children}</div>}
           <div className="flex flex-col p-1 pt-0">
             {runsOf(items).map((run) => {

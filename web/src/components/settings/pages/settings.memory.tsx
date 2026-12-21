@@ -41,8 +41,8 @@ import { InlineCode } from '@/components/ui/inline-code'
 import { LoadError } from '@/components/ui/load-error'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { cn } from '@/lib/utils'
-import { createPortal } from 'react-dom'
-import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
+import { PhoneEditorPage } from '@/components/settings/PhoneEditorPage'
+import { SHEET_BAR_BUTTON_CLASS } from '@/components/ui/app-overlay'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useOnboardInNewChat } from '@/hooks/useDraftInNewChat'
 import { failureToast } from '@/lib/failure-toast'
@@ -464,29 +464,28 @@ export function MemorySettingsPage() {
         </div>
       </div>
 
-      {isPhone && phoneEditing && selectedPath && createPortal(
-        // Portaled out of the shell, so it follows the visual viewport itself
-        // (``--app-vh``/``--app-vt``, as the shell does): with the keyboard up
-        // the editor and its formatting bar end on top of it, not under it.
-        // On the dialogs' layer: portaled after Settings it covers it, and a
-        // dialog it opens (a save conflict) is portaled after it, on top.
-        <div data-memory-editor="phone" className="fixed inset-x-0 top-0 z-50 flex h-(--app-vh,100svh) translate-y-(--app-vt,0px) flex-col bg-(--bg-page) pt-safe pb-safe">
-          <PhoneNavBar
-            back={{ label: 'Memory', onBack: () => setPhoneEditing(false) }}
-            title={<span className="font-mono">{selectedPath}</span>}
-            trailing={(
-              <Button
-                type="button"
-                variant="quiet"
-                size="sm"
-                onClick={handleSave}
-                disabled={!fileData || !isDirty || saveMut.isPending}
-                className="font-semibold text-(--color-accent)!"
-              >
-                {saveMut.isPending ? 'Saving…' : 'Save'}
-              </Button>
-            )}
-          />
+      {isPhone && selectedPath && (
+        <PhoneEditorPage
+          data-memory-editor="phone"
+          open={phoneEditing}
+          list="Memory"
+          title={selectedPath}
+          dirty={isDirty}
+          onLeave={() => setPhoneEditing(false)}
+          onDiscard={() => setEdit(null)}
+          actions={(
+            <Button
+              type="button"
+              variant="quiet"
+              size="trigger"
+              onClick={handleSave}
+              disabled={!fileData || !isDirty || saveMut.isPending}
+              className={cn(SHEET_BAR_BUTTON_CLASS, 'px-1 text-xs font-semibold')}
+            >
+              {saveMut.isPending ? 'Saving…' : 'Save'}
+            </Button>
+          )}
+        >
           {roomWarning}
           <div className="relative flex min-h-0 flex-1 flex-col">
             <textarea
@@ -534,8 +533,7 @@ export function MemorySettingsPage() {
               </Button>
             ))}
           </div>
-        </div>,
-        document.body,
+        </PhoneEditorPage>
       )}
 
       <ConfirmDialog
@@ -596,7 +594,7 @@ export function MemorySettingsPage() {
 
       {/* New File Dialog */}
       <Dialog open={newPage.open} onOpenChange={(open) => { if (!open) move({ type: 'close' }) }}>
-        <DialogContent size="md">
+        <DialogContent size="md" sheet>
           <DialogHeader>
             <DialogTitle>New memory page</DialogTitle>
             <DialogDescription>

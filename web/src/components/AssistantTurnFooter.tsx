@@ -223,7 +223,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </button>
-          <BottomSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} label="Turn details">
+          <BottomSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} label="Turn details" title="Turn details">
             <div data-turn-details-sheet="" className="flex flex-col gap-3 px-4 pb-4">
             <dl className="flex flex-col gap-1.5">
               {timestamp && <DetailRow label="Finished">{formatFullDateTime(timestamp)}</DetailRow>}

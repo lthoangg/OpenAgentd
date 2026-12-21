@@ -174,7 +174,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
         <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={TRIGGER_CLASS}>
           <TriggerText text={text} counts={counts} />
         </button>
-        <BottomSheet open={open} onClose={() => setOpen(false)} label={listLabel}>
+        <BottomSheet open={open} onClose={() => setOpen(false)} label={listLabel} title={listLabel}>
           <div data-waiting-sheet="" className="flex flex-col gap-2 px-2 pb-4">
             {awaiting && <p className="px-2 text-xs text-(--color-text-muted)">This session goes on when these report back.</p>}
             {rows}

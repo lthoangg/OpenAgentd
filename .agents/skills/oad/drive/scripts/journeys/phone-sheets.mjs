@@ -3,7 +3,10 @@
 // the context ring, the Appearance theme pickers, the command palette and
 // the selects of the automation editor open sheets on a phone and stay
 // floating panels at desktop width. Action sheets are words only, with no
-// Cancel row. "+" opens on its main page.
+// Cancel row. "+" opens on its main page. A named sheet shows its name under
+// the handle. On a phone a form (New agent) is a sheet with Cancel · title ·
+// Create in its bar, and an agent's file opens as a page inside Settings whose
+// ‹ asks "Discard changes?" once and whose Discard drops the edits.
 // Feature notes: ../../features/phone-sheets.md
 
 export default async function phoneSheets({ page, expect, step, phone, open, newSessionInDemo, send, run, openInReviewPanel, hold }) {
@@ -41,7 +44,8 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     await page.getByRole("button", { name: /^Context \d+% full/ }).click()
     if (phone) {
       await expect(sheet("Context")).toBeVisible()
-      await expect(sheet("Context").getByText("Context", { exact: true }).first()).toBeVisible()
+      // The sheet's name, under its handle, in the one place every sheet shows it.
+      await expect(sheet("Context").locator("[data-sheet-title]")).toHaveText("Context")
       await shot("context")
       await closeSheet()
     } else {
@@ -131,5 +135,51 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     await expect(actions.locator("[data-action-sheet-item] svg:not(.lucide-check)")).toHaveCount(0)
     await shot("actions")
     await closeSheet()
+  })
+
+  if (phone) await step("New agent is a sheet with Cancel · New agent · Create in its bar", async () => {
+    await open("/")
+    await page.getByRole("button", { name: "Settings", exact: true }).first().click()
+    await page.getByRole("button", { name: /^Agents/ }).first().click()
+    await page.getByRole("button", { name: "New agent" }).click()
+    const form = page.locator("[data-dialog-sheet]")
+    await expect(form).toBeVisible()
+    const bar = form.locator('[data-button-style="sheet-bar"]')
+    await expect(bar.getByRole("button")).toHaveText(["Cancel", "Create"])
+    // The bar is the sheet's top line, the title between its buttons; no ×.
+    const [formBox, barBox, titleBox] = await Promise.all([form.boundingBox(), bar.boundingBox(), form.getByRole("heading", { name: "New agent" }).boundingBox()])
+    expect(Math.abs(barBox.y - formBox.y)).toBeLessThan(2)
+    expect(Math.abs(titleBox.y - barBox.y)).toBeLessThan(2)
+    await expect(form.getByRole("button", { name: "Close" })).toHaveCount(0)
+    await form.getByRole("textbox", { name: "Agent name" }).fill(`drive-${run}`.toLowerCase().replace(/[^a-z0-9-]/g, "-"))
+    await shot("new-agent")
+    await bar.getByRole("button", { name: "Create" }).click()
+    await expect(form).toHaveCount(0)
+  })
+
+  if (phone) await step("an agent's file opens inside Settings; ‹ with edits asks once and Discard drops them", async () => {
+    const name = `drive-${run}`.toLowerCase().replace(/[^a-z0-9-]/g, "-")
+    const editor = page.locator('[data-agents-editor="phone"]')
+    await expect(editor).toBeVisible()
+    // A page of the Settings sheet, with its bar: ‹ Agents · the file · Save.
+    await expect(page.locator("[data-settings-modal]").locator('[data-agents-editor="phone"]')).toHaveCount(1)
+    await expect(editor.getByRole("heading", { name: `${name}.md` })).toBeVisible()
+    const text = editor.getByRole("textbox", { name: `Edit ${name}.md` })
+    await expect(text).not.toHaveValue("")
+    const saved = await text.inputValue()
+    await text.fill(`${saved}\nunsaved ${run}`)
+    await editor.getByRole("button", { name: "Back to Agents" }).click()
+    const ask = page.getByRole("dialog", { name: "Discard changes?" })
+    await expect(ask).toBeVisible()
+    await expect(ask).toContainText(`Your unsaved changes to ${name}.md will be lost.`)
+    await shot("discard")
+    await ask.getByRole("button", { name: "Discard changes" }).click()
+    await expect(editor).toHaveCount(0)
+    // Back on the list, one question was enough; reopening shows the saved text.
+    await expect(page.getByRole("dialog", { name: "Discard changes?" })).toHaveCount(0)
+    await page.locator("[data-agents-pane] button").filter({ hasText: name }).first().click()
+    await expect(text).toHaveValue(saved)
+    await editor.getByRole("button", { name: "Back to Agents" }).click()
+    await expect(editor).toHaveCount(0)
   })
 }

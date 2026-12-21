@@ -24,7 +24,7 @@ export function CreateWorktreeDialog({ worktrees, error }: { worktrees: Worktree
       open={worktreeTarget !== null}
       onOpenChange={(open) => { if (!open) closeWorktreeDialog() }}
     >
-      <DialogContent size="lg">
+      <DialogContent size="lg" sheet>
         <form onSubmit={submitWorktree}>
           <DialogHeader>
             <DialogTitle>Create worktree</DialogTitle>

@@ -72,11 +72,16 @@ mock.module('@/api/client', () => ({
 describe('MemorySettingsPage on a phone', () => {
   afterEach(cleanup)
 
-  it('opens a page full screen with Save in the bar and a formatting bar', async () => {
-    render(<MemorySettingsPage />)
+  it('opens a page inside the Settings sheet with Save in the bar and a formatting bar', async () => {
+    // The editor is a page of the Settings sheet, so it opens in Settings' root.
+    render(<div data-settings-modal=""><MemorySettingsPage /></div>)
     fireEvent.click(screen.getAllByText('topics/db.md')[0])
-    const editor = document.querySelector<HTMLElement>('[data-memory-editor="phone"]')!
-    expect(editor).not.toBeNull()
+    const editor = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-memory-editor="phone"]')
+      if (!found) throw new Error('no editor yet')
+      return found
+    })
+    expect(editor.closest('[data-settings-modal]')).not.toBeNull()
     const area = editor.querySelector('textarea')!
     await waitFor(() => expect(area.value).toContain('Initial text'))
     fireEvent.change(area, { target: { value: 'hello' } })

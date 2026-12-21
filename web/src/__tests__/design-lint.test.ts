@@ -493,7 +493,6 @@ const RULES: Rule[] = [
       'tray/shortcuts.ts': 1,
       // The second line of a JSX comment (the comment filter sees only the first).
       'components/AgentChatView/AgentChatHeader.tsx': 1,
-      'components/SettingsModal.tsx': 1,
     },
   },
   {

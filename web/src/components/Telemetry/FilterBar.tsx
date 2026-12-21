@@ -221,7 +221,7 @@ export function FilterBar({
           >
             {filtersLabel}
           </Button>
-          <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Usage filters">
+          <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Usage filters" title="Filters">
             <div data-usage-filters="" className="flex flex-col items-start gap-3 px-4 pb-4">
               {filters}
             </div>

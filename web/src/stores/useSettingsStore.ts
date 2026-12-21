@@ -27,6 +27,8 @@ const SETTINGS_SECTION_IDS = [
   // Remote control: Local servers, Account devices.
   'local_servers',
   'account_devices',
+  // The phone's own account, a page under Account devices.
+  'account_devices-account',
   'about',
   // Agent: Model providers, then what the agent uses and remembers.
   'models',
@@ -77,7 +79,7 @@ export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
  * next to the union it describes, so the store and the section registry share
  * one definition instead of both hardcoding the same prefixes.
  */
-const DRILL_DOWN_FAMILIES = ['skills', 'connectors'] as const
+const DRILL_DOWN_FAMILIES = ['skills', 'connectors', 'account_devices'] as const
 
 /**
  * Collapses a drill-down section to the list it belongs to. Used for restoring
@@ -94,6 +96,12 @@ interface SettingsStore {
   pendingNavigation: { section?: SettingsSection; name?: string | null; close?: boolean; index?: boolean } | null
   setDraftDirty: (id: string, dirty: boolean) => void
   resolvePendingNavigation: (discard: boolean) => void
+  /**
+   * Counts Discards. Settings keys its page on it, so a discarded page
+   * remounts without its edits: on a phone the page stays mounted under the
+   * list, and kept the text it was told to drop.
+   */
+  discards: number
   section: SettingsSection
   /** Name param for editor views (skills-edit, connectors-edit). */
   selectedName: string | null
@@ -134,6 +142,7 @@ export const useSettingsStore = create<SettingsStore>()(
         open: false,
         dirtyDrafts: {},
         pendingNavigation: null,
+        discards: 0,
         setDraftDirty: (id, dirty) => set((state) => {
           if (dirty) state.dirtyDrafts[id] = true
           else delete state.dirtyDrafts[id]
@@ -143,6 +152,7 @@ export const useSettingsStore = create<SettingsStore>()(
           state.pendingNavigation = null
           if (!discard || !pending) return
           state.dirtyDrafts = {}
+          state.discards += 1
           if (pending.close) state.open = false
           else if (pending.index) state.mobileView = 'index'
           else if (pending.section) {

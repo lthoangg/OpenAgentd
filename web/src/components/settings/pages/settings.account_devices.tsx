@@ -8,20 +8,20 @@
  *   for a computer that may add one.
  * - **The account**: signed in, one sentence above the list and Sign out
  *   at the foot; signed out, its Sign in. The phone's account lives on its
- *   Computers screen, so here it is one row that opens the same sheet
- *   (`AccountSheet`).
+ *   Computers screen, so here it is one row that pushes the same content
+ *   (`PhoneAccountContent`) as a page of Settings.
  *
  * This computer, the computers added by address and the local network are
  * on Local servers (`settings.local_servers.tsx`).
  */
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { ChevronRight, MonitorSmartphone } from 'lucide-react'
 
 import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { ComputersList } from '@/components/computers/ComputersList'
 import { closeSettings, useAccountRows } from '@/components/DesktopAccountRows'
-import { AccountSheet } from '@/components/phone/AccountSheet'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { PhoneAccountContent } from '@/components/settings/pages/settings.remote.phone'
 import { ACCOUNT_DEVICES_PAGE, FEATURE_NAME } from '@/components/settings/pages/remote-copy'
 import { RemoteControlSection, type RemoteControlParts } from '@/components/settings/pages/settings.remote'
 import { ROW_PAD } from '@/components/settings/tokens'
@@ -37,28 +37,38 @@ import { useCloudMakeApprover, useCloudRemoveDevice } from '@/queries/cloud'
 import { useDesktopCloudStatus } from '@/queries/cloud-light'
 import { usePhoneCloudStatus } from '@/queries/phone-cloud'
 import { useHealthQuery } from '@/queries/useHealthQuery'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 
-/** The phone: one row to the account sheet the Computers screen opens. */
+/**
+ * The phone: one row to its account, pushed inside Settings (the Computers
+ * screen, outside Settings, opens the same content as a sheet).
+ */
 function PhoneRemoteControlRow() {
   const status = usePhoneCloudStatus().data
-  const [open, setOpen] = useState(false)
+  const setSection = useSettingsStore((s) => s.setSection)
   // A build that cannot keep account keys and gives no reason shows no account at all.
   if (status?.state === 'guest' && !status.supported && !status.unsupported) return null
   const line = status?.state === 'connected'
     ? 'Signed in. Your devices, and Add a device'
     : 'Optional: use your computers from this phone, anywhere'
   return (
-    <>
-      <PanelSection title={FEATURE_NAME} flush>
-        <PanelRow label="Your account's devices" description={line}>
-          <Button size="sm" onClick={() => setOpen(true)}>
-            Open
-            <ChevronRight size={14} aria-hidden="true" />
-          </Button>
-        </PanelRow>
-      </PanelSection>
-      <AccountSheet open={open} onClose={() => setOpen(false)} />
-    </>
+    <PanelSection title={FEATURE_NAME} flush>
+      <PanelRow label="Your account's devices" description={line}>
+        <Button size="sm" onClick={() => setSection('account_devices-account')}>
+          Open
+          <ChevronRight size={14} aria-hidden="true" />
+        </Button>
+      </PanelRow>
+    </PanelSection>
+  )
+}
+
+/** Settings → Account devices → Remote control on the phone. */
+export function PhoneAccountSettingsPage() {
+  return (
+    <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 pb-safe">
+      <PhoneAccountContent />
+    </div>
   )
 }
 

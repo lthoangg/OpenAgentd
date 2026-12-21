@@ -293,9 +293,8 @@ function PopoverContent({
 
   if (asSheet) {
     return (
-      <BottomSheet open={open} onClose={() => setOpen(false)} label={sheet}>
+      <BottomSheet open={open} onClose={() => setOpen(false)} label={sheet} title={sheet}>
         <div id={contentId} data-slot="popover-content" className="flex flex-col gap-2 px-4 pb-3 text-sm text-(--color-text) [&_[role=option]]:min-h-(--phone-control) [&_[role=option]]:text-sm">
-          <p className="pt-1 text-sm font-semibold [overflow-wrap:anywhere]">{sheet}</p>
           {children}
         </div>
       </BottomSheet>

@@ -11,6 +11,7 @@ import { TaskFields, TaskPageButton, pageWithErrors, type TaskFormPage } from '.
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useSchedulerFooterSafeArea, useSchedulerPaneHeaderClass } from './chrome'
 import { advanceFocusOnEnter } from './formNavigation'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 
 export function EditTaskForm({
@@ -31,6 +32,7 @@ export function EditTaskForm({
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone
   const headerClass = useSchedulerPaneHeaderClass()
   const footerSafeArea = useSchedulerFooterSafeArea()
+  const isMobile = useIsMobile()
   const currentSessionId = useAgentStore((state) => state.sessionId)
   const currentSessionTitle = useAgentStore((state) => state.sessionTitle)
   const activeSessionWorkspace = useAgentStore((state) => state._workspace)
@@ -96,15 +98,18 @@ export function EditTaskForm({
         {/* Actions */}
         <div className={cn('flex shrink-0 items-center justify-end gap-2 border-t border-(--color-border-subtle) bg-(--bg-sidebar) px-4 py-3 @xl:px-6', footerSafeArea)}>
           <TaskPageButton page={page} onChange={setPage} />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onCancel}
-            disabled={pending}
-            className="flex-1 md:flex-none"
-          >
-            Cancel
-          </Button>
+          {/* A phone's sheet bar has ‹ for this (SchedulerPanel): Save stands alone. */}
+          {!(hostTitled && isMobile) && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onCancel}
+              disabled={pending}
+              className="flex-1 md:flex-none"
+            >
+              Cancel
+            </Button>
+          )}
           <Button
             type="submit"
             variant="primary"

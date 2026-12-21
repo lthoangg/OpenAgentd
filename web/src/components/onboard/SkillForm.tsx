@@ -126,10 +126,9 @@ export function SkillForm({ workspace }: { workspace: string }) {
 
   if (phone) {
     return (
-      <BottomSheet open={open} onClose={cancel} label={title}>
+      <BottomSheet open={open} onClose={cancel} label={title} title={title}>
         <div className="px-4 pb-2">
-          <h2 className="text-title leading-snug font-semibold text-(--color-text)">{title}</h2>
-          {description && <p className="mt-1.5 text-meta text-(--color-text-muted)">{description}</p>}
+          {description && <p className="text-meta text-(--color-text-muted)">{description}</p>}
           <div className="mt-4">{fields}</div>
         </div>
       </BottomSheet>

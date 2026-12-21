@@ -10,7 +10,6 @@
  * read-only. A phone edits a file full screen, with Save in its bar.
  */
 import { useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Bot } from 'lucide-react'
 
 import {
@@ -36,7 +35,8 @@ import { Input } from '@/components/ui/input'
 import { LoadError } from '@/components/ui/load-error'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
+import { PhoneEditorPage } from '@/components/settings/PhoneEditorPage'
+import { SHEET_BAR_BUTTON_CLASS } from '@/components/ui/app-overlay'
 import { MarkdownFileEditor } from '@/components/settings/MarkdownFileEditor'
 import { SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
@@ -314,7 +314,12 @@ export function AgentsSettingsPage() {
       aria-label={`More actions for ${selected.ref.file}`}
       trigger="More"
       align="end"
-      className="h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+      // A phone: a plain button in the sheet's bar, opening an action sheet.
+      bare={isPhone}
+      title={selected.ref.file}
+      className={isPhone
+        ? cn(SHEET_BAR_BUTTON_CLASS, 'inline-flex items-center px-1.5 text-xs')
+        : 'h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)'}
     >
       <DropdownItem onSelect={() => { void copyText(fileData.path).then((ok) => push(ok ? { tone: 'success', title: 'Path copied' } : { tone: 'error', title: "Couldn't copy" })) }}>
         Copy path
@@ -390,29 +395,29 @@ export function AgentsSettingsPage() {
         </div>}
       </div>
 
-      {isPhone && phoneEditing && selected && createPortal(
-        // Out of the shell, following the visual viewport as Memory's editor
-        // does. On the dialogs' layer: portaled after Settings it covers it,
-        // and a dialog it opens (delete, a conflict) is portaled after it.
-        <div data-agents-editor="phone" className="fixed inset-x-0 top-0 z-50 flex h-(--app-vh,100svh) translate-y-(--app-vt,0px) flex-col bg-(--bg-page) pt-safe pb-safe">
-          <PhoneNavBar
-            back={{ label: 'Agents', onBack: () => setPhoneEditing(false) }}
-            title={<span className="font-mono">{selected.ref.file}</span>}
-            trailing={(
-              <div className="flex items-center">
-                {moreMenu}
-                {!readOnly && (
-                  <Button type="button" variant="quiet" size="sm" onClick={handleSave} disabled={!draft.canSave} className="font-semibold text-(--color-accent)!">
-                    {saveMut.isPending ? 'Saving…' : 'Save'}
-                  </Button>
-                )}
-              </div>
-            )}
-          />
+      {isPhone && selected && (
+        <PhoneEditorPage
+          data-agents-editor="phone"
+          open={phoneEditing}
+          list="Agents"
+          title={selected.ref.file}
+          dirty={isDirty}
+          onLeave={() => setPhoneEditing(false)}
+          onDiscard={() => setEdit(null)}
+          actions={(
+            <>
+              {moreMenu}
+              {!readOnly && (
+                <Button type="button" variant="quiet" size="trigger" onClick={handleSave} disabled={!draft.canSave} className={cn(SHEET_BAR_BUTTON_CLASS, 'px-1 text-xs font-semibold')}>
+                  {saveMut.isPending ? 'Saving…' : 'Save'}
+                </Button>
+              )}
+            </>
+          )}
+        >
           <FileNotes entry={selected} />
           <div className="relative flex min-h-0 flex-1 flex-col">{editorBody(true)}</div>
-        </div>,
-        document.body,
+        </PhoneEditorPage>
       )}
 
       <ConfirmDialog
@@ -465,7 +470,7 @@ export function AgentsSettingsPage() {
       />
 
       <Dialog open={newAgent.open} onOpenChange={(o) => { if (!o) move({ type: 'close' }) }}>
-        <DialogContent size="md">
+        <DialogContent size="md" sheet>
           <DialogHeader>
             <DialogTitle>New agent</DialogTitle>
             <DialogDescription>

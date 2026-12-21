@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   useScheduledTasksQuery,
@@ -7,7 +7,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { computerMidSentence } from '@/lib/app-backend'
-import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
+import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader, SHEET_BAR_BUTTON_CLASS } from '@/components/ui/app-overlay'
 import { Button } from '@/components/ui/button'
 import { CreateTaskForm } from './SchedulerPanel/CreateTaskForm'
 import { TaskDetailView } from './SchedulerPanel/TaskDetailView'
@@ -80,7 +80,12 @@ export function SchedulerPanel({
 
   const showList = !isMobile || view.kind === 'list'
   // A phone's list carries a large title, as Sessions and Settings do (mockup J9).
-  const largeTitle = useIsPhone() && view.kind === 'list'
+  const phone = useIsPhone()
+  // A phone editing a task: the bar's ‹ (and Back) leaves the form for the
+  // task, through the unsaved-changes check, and there is no Done beside Save.
+  const [editCancel, setEditCancel] = useState<(() => void) | null>(null)
+  const leaveEdit = isMobile && editCancel ? () => guard(editCancel) : null
+  const largeTitle = phone && view.kind === 'list'
   const showDetail = !isMobile || view.kind !== 'list'
 
   return (
@@ -89,7 +94,7 @@ export function SchedulerPanel({
       onClose={close}
       // A phone's Back (Escape here) leaves a task for the list before it
       // closes the sheet, as the ‹ does.
-      onEscape={isMobile && view.kind !== 'list' ? handleBackToList : undefined}
+      onEscape={leaveEdit ?? (isMobile && view.kind !== 'list' ? handleBackToList : undefined)}
       label="Automations"
       maxWidth={OVERLAY_MAX_WIDTH.split}
     >
@@ -109,11 +114,13 @@ export function SchedulerPanel({
         subtitle={
           !largeTitle && (!isMobile || view.kind === 'list') ? computerLine : undefined
         }
-        onClose={close}
+        onClose={leaveEdit && phone ? undefined : close}
         closeLabel="Close automations"
-        back={isMobile && view.kind !== 'list'
-          ? { label: 'Automations', onBack: handleBackToList, ariaLabel: 'Back to automations' }
-          : undefined}
+        back={leaveEdit
+          ? { label: selectedTask?.name ?? 'Automation', onBack: leaveEdit, ariaLabel: 'Back to the automation' }
+          : isMobile && view.kind !== 'list'
+            ? { label: 'Automations', onBack: handleBackToList, ariaLabel: 'Back to automations' }
+            : undefined}
         actions={
           <>
             {!isMobile && tasks.length > 0 && view.kind !== 'create' && (
@@ -122,7 +129,8 @@ export function SchedulerPanel({
               </Button>
             )}
             {isMobile && view.kind === 'list' && (
-              <Button size="sm" onClick={handleOpenCreate}>
+              // A plain bar button beside Done, as every sheet's bar has, not a filled pill.
+              <Button type="button" variant={phone ? 'quiet' : 'secondary'} size={phone ? 'trigger' : 'sm'} onClick={handleOpenCreate} className={phone ? `${SHEET_BAR_BUTTON_CLASS} px-1 text-xs` : undefined}>
                 New
               </Button>
             )}
@@ -170,6 +178,7 @@ export function SchedulerPanel({
                 onClose={() => guard(handleCloseDetail)}
                 hostTitled={isMobile}
                 onOpenSession={openSession}
+                onEditing={(cancel) => setEditCancel(() => cancel)}
               />
             ) : (
               <CreateTaskForm

@@ -75,7 +75,9 @@ export function EditorSubHeader({
   return (
     <div className="sticky top-0 z-10 shrink-0 border-b border-(--color-border-subtle) bg-(--bg-page)" data-editor-kind={kind}>
       {onBack && (
-        <div className={cn(PAGE_BODY, 'pt-4')}>
+        // Where Settings has its bar (a phone, a narrow window) its ‹ is this
+        // Back: one way up, not a second "‹ Skills" under it.
+        <div className={cn(PAGE_BODY, 'pt-4 max-md:hidden')}>
           <Button type="button" variant="quiet" size="sm" className="-ml-2" aria-label={`Back to ${parent}`} onClick={onBack}>
             <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
             {parent}

@@ -345,19 +345,20 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   })
 
   if (phone) {
-    await step("holding ✎ opens a sheet of folders with a Cancel row", async () => {
+    await step("holding ✎ opens a sheet of folders, with no Cancel row", async () => {
       await home()
       await hold(page.getByRole("button", { name: "New session", exact: true }))
       const sheet = page.getByRole("dialog", { name: "New session in…" })
       await expect(sheet.getByRole("button", { name: /demo/ }).first()).toBeVisible()
-      await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({ ratio: 1 })
+      // Action sheets close by a tap outside or a pull down (design/phone.md).
+      await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0)
       await settled()
       // The release's click must not have closed it.
       await expect(sheet).toBeVisible()
     })
 
-    await step("Cancel closes it", async () => {
-      await page.getByRole("dialog", { name: "New session in…" }).getByRole("button", { name: "Cancel", exact: true }).click()
+    await step("a tap outside closes it", async () => {
+      await page.mouse.click(200, 80)
       await expect(page.getByRole("dialog", { name: "New session in…" })).toHaveCount(0)
     })
   }

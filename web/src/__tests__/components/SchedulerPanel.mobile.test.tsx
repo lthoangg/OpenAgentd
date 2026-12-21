@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithQuery } from '@/__tests__/helpers/settings/query'
 import '@testing-library/jest-dom'
 import { SchedulerPanel } from '@/components/SchedulerPanel'
@@ -57,15 +57,17 @@ describe('scheduler overlay on phones', () => {
     expect(screen.queryByRole('button', { name: 'Close detail' })).not.toBeInTheDocument()
   })
 
-  it('folds Delete into a ⋯ menu; Run now and Pause stay in the bottom bar', async () => {
+  it('has one row of actions, Run now · Pause · Edit, and Delete at the end of the page', async () => {
     useUIStore.getState().focusScheduledTask('t1')
     renderPanel()
 
-    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
-
-    const menu = screen.getByRole('menu', { name: 'Actions for Nightly build' })
-    expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual(['Delete…'])
+    const edit = await screen.findByRole('button', { name: 'Edit' })
+    const bar = edit.parentElement!
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Run now', 'Pause', 'Edit'])
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete automation' }))
+    expect(await screen.findByRole('dialog', { name: /Delete/ })).toBeInTheDocument()
   })
 
   it('opens the create form from the header\'s New, the one New beside an empty list', async () => {
@@ -81,7 +83,7 @@ describe('scheduler overlay on phones', () => {
     expect(screen.queryByText('No automations yet')).toBeNull()
   })
 
-  it('keeps the edit form to one title and one way to cancel', async () => {
+  it('keeps the edit form to one title and one way back, the bar\'s ‹', async () => {
     useUIStore.getState().focusScheduledTask('t1')
     renderPanel()
 
@@ -90,7 +92,11 @@ describe('scheduler overlay on phones', () => {
     expect(await screen.findByRole('heading', { name: 'Edit automation' })).toBeInTheDocument()
     expect(screen.getAllByText('Nightly build')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Cancel edit' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the automation' }))
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Edit automation' })).toBeNull()
   })
 
   it('opens the create form without a second header', async () => {

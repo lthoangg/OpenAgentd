@@ -38,7 +38,7 @@ import {
 } from '@/stores/useSettingsStore'
 
 /** The pages in the sidebar: every section but an editor. */
-export type TopLevelSection = Exclude<SettingsSection, `${string}-new` | `${string}-edit`>
+export type TopLevelSection = Exclude<SettingsSection, `${string}-new` | `${string}-edit` | 'account_devices-account'>
 
 type SettingsGroupId = 'general' | 'agent' | 'remote' | 'extensions' | 'footer'
 

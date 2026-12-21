@@ -52,8 +52,9 @@ describe('phone layout contracts', () => {
   it('lets phone action-sheet titles wrap instead of running under a close button', () => {
     const sidebar = sidebarSrc()
     expect(sidebar).not.toContain('<DialogHeader className="pr-8">')
-    // Every sidebar sheet is the shared ActionSheet, whose title wraps.
+    // Every sidebar sheet is the shared ActionSheet, whose title (the sheet's own) wraps.
     expect(sidebar).not.toContain('<BottomSheet')
-    expect(src('ui/action-sheet.tsx')).toContain('[overflow-wrap:anywhere]')
+    expect(src('ui/action-sheet.tsx')).toContain('title={title}')
+    expect(src('ui/bottom-sheet.tsx')).toMatch(/data-sheet-title=""[^>]*\[overflow-wrap:anywhere\]/)
   })
 })

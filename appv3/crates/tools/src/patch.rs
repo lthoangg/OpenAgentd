@@ -127,8 +127,26 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
             }
         };
     }
-    for line in &lines[first..end] {
-        let line = *line;
+    let body = &lines[first..end];
+    let mut i = 0;
+    while i < body.len() {
+        let line = body[i];
+        i += 1;
+        // A model that closes each file's section with the closing line and
+        // then starts the next file means a section break. Read as a context
+        // line, it would make the hunk above it unfindable.
+        if line.trim_end() == "*** End Patch" {
+            let blanks_from = |at: usize| body[at..].iter().take_while(|l| l.trim().is_empty()).count();
+            let next = i + blanks_from(i);
+            if next < body.len() && (is_file_op(body[next]) || body[next].trim() == "*** Begin Patch") {
+                finish!();
+                i = next;
+                if body[i].trim() == "*** Begin Patch" {
+                    i += 1 + blanks_from(i + 1);
+                }
+                continue;
+            }
+        }
         let header = FILE_OPS.iter().find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
         if let Some((kind, path)) = header {
             finish!();

@@ -356,3 +356,50 @@ fn each_hunk_names_the_rule_that_placed_it() {
     assert_eq!(apply_chunks(file, &spaced, "f.rs").unwrap().2, ["trailing_whitespace"]);
     assert_eq!(rule_counts(&["indent", "exact", "exact"]), "exact:2,indent:1");
 }
+
+/// A model that closes each file's section with `*** End Patch` and then
+/// starts the next file gets one patch with both sections, not a context
+/// line that matches nothing.
+#[test]
+fn a_closing_line_before_the_next_file_ends_the_section() {
+    let between = ["*** End Patch\n", "*** End Patch\n*** Begin Patch\n", "*** End Patch\n\n*** Begin Patch\n\n", "*** End Patch\n\n"];
+    for gap in between {
+        let t = tempfile::tempdir().unwrap();
+        let d = dp(t.path());
+        std::fs::write(t.path().join("a.txt"), "one\n").unwrap();
+        std::fs::write(t.path().join("b.txt"), "two\n").unwrap();
+        let text = format!("*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+uno\n{gap}*** Update File: b.txt\n@@\n-two\n+dos\n*** End Patch");
+        apply_patch(&d, &text).unwrap_or_else(|e| panic!("{gap:?}: {e}"));
+        assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "uno\n", "{gap:?}");
+        assert_eq!(std::fs::read_to_string(t.path().join("b.txt")).unwrap(), "dos\n", "{gap:?}");
+    }
+    // After an Add section too.
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    std::fs::write(t.path().join("a.txt"), "one\n").unwrap();
+    apply_patch(&d, "*** Begin Patch\n*** Add File: c.txt\n+c\n*** End Patch\n*** Update File: a.txt\n@@\n-one\n+uno\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("c.txt")).unwrap(), "c\n");
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "uno\n");
+}
+
+/// The marker as a context line, as added content, or followed by anything
+/// but a file header reads as before.
+#[test]
+fn a_closing_line_that_is_file_text_stays_file_text() {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    std::fs::write(t.path().join("a.txt"), "x\n*** End Patch\n").unwrap();
+    std::fs::write(t.path().join("b.txt"), "two\n").unwrap();
+    // A leading space makes it a context line, even before a header.
+    apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt\n@@\n-x\n+y\n *** End Patch\n*** Update File: b.txt\n@@\n-two\n+dos\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "y\n*** End Patch\n");
+    // A `+` makes it a line of the added file.
+    apply_patch(&d, "*** Begin Patch\n*** Add File: c.txt\n+*** End Patch\n*** Update File: b.txt\n@@\n-dos\n+tres\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("c.txt")).unwrap(), "*** End Patch\n");
+    // Followed by the closing line or a hunk line, it is context.
+    apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt\n@@\n-y\n+z\n*** End Patch\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "z\n*** End Patch\n");
+    std::fs::write(t.path().join("d.txt"), "a\n*** End Patch\nb\n").unwrap();
+    apply_patch(&d, "*** Begin Patch\n*** Update File: d.txt\n@@\n-a\n+A\n*** End Patch\n b\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("d.txt")).unwrap(), "A\n*** End Patch\nb\n");
+}

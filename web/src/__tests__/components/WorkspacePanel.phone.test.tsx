@@ -146,7 +146,7 @@ describe('Review panel on a phone — a page over the chat', () => {
     expect(sheet.querySelector('[data-action-sheet]')).not.toBeNull()
     const rows = within(sheet).getAllByRole('button').map((item) => item.textContent)
     // The open Changes tab is checked, as in the strip's menu.
-    expect(rows).toEqual(expect.arrayContaining(['Changes (open)', 'Terminal', 'Find file…']))
+    expect(rows).toEqual(expect.arrayContaining(['Changes (open)', 'Terminal', 'Find file']))
     // Tasks and side questions open above the chat on a phone, not in the dock.
     expect(rows).not.toContain('Tasks')
     expect(rows).not.toContain('Side questions')

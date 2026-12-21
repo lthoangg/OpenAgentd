@@ -79,7 +79,8 @@ export function WorkspaceActionsSheet({
       // A folder without Git has no worktrees to make.
       ...(repository?.git !== false ? [{ id: 'worktree', label: 'Create worktree…', run: () => openWorktreeDialog(target.path) }] : []),
       ...groupItems,
-      { id: 'hide', label: 'Hide from sidebar', separatorBefore: true, run: () => hideWorkspaceFromSidebar(target.path) },
+      // A phone has no sidebar: the sheet names what goes.
+      { id: 'hide', label: 'Hide workspace', separatorBefore: true, run: () => hideWorkspaceFromSidebar(target.path) },
     ]),
   ]
   return <ActionSheet open={target !== null} onClose={close} title={title} items={items} />

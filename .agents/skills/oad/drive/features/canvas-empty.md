@@ -12,6 +12,10 @@ opens a view or a tool. It used to list every row of that menu itself.
   motion it is drawn and still.
 - ⌘T opens the "+" menu over the empty canvas.
 - A phone keeps the list of views and tools, one tap each.
+- A phone's list ends with Automations and Usage in their own "On <computer>"
+  group, after the views and tools, in that order in a repository and in Chat
+  alike; Find file has no "…" there or in the "+" sheet.
+- With three tabs open on a phone, the active tab shows whole, its × included.
 
 ## How to get to it (user POV)
 
@@ -30,3 +34,6 @@ opens a view or a tool. It used to list every row of that menu itself.
 
 - A maximized canvas on a tablet already covers the chat: the maximize step
   skips when there is no Maximize button.
+- Terminals belong to the workspace, not the session: the phone's three-tab
+  step closes what it opened, or the desktop run finds a Terminal tab where it
+  expects an empty canvas.

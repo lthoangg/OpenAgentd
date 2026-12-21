@@ -292,6 +292,24 @@ describe('the "All tabs" list', () => {
     }
   })
 
+  it('scrolls the active tab, its × included, fully into view', () => {
+    // Tabs 100px wide in a 100px strip; t3 is active, from x=200 to 300.
+    const rect = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const id = this.getAttribute('data-dock-tab')
+      const index = id ? Number(id.slice(1)) - 1 : 0
+      const left = id ? index * 100 - (this.closest('[data-dock-tab-scroller]') as HTMLElement).scrollLeft : 0
+      return { left, right: left + 100, top: 0, bottom: 28, width: 100, height: 28, x: left, y: 0, toJSON: () => ({}) } as DOMRect
+    }
+    try {
+      const { container } = renderStrip({ tabs: ten, activeTabId: 't3' })
+      const scroller = container.querySelector<HTMLElement>('[data-dock-tab-scroller]')!
+      expect(scroller.scrollLeft).toBe(200)
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = rect
+    }
+  })
+
   it('spells ⌘1–⌘8 by position and ⌘9 on the last tab, as the keys pick them', async () => {
     const { container } = renderStrip({ tabs: ten, activeTabId: 't1', numberKeys: true })
     await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'All tabs (10)' }))

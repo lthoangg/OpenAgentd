@@ -310,8 +310,27 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(within(card).getByText('Older chat')).toBeTruthy()
     const heading = screen.getByRole('button', { name: 'Actions for project' })
     expect(heading.querySelector('[data-workspace-status]')).toBeNull()
-    // The section's own chip still says how many wait.
-    expect(within(needsYou).getByText('1 waiting')).toBeTruthy()
+    // The section says how many wait, in plain words like Running: no chip.
+    expect(within(needsYou).getByText('1 waiting').closest('[data-slot="chip"]')).toBeNull()
+  })
+
+  it('says "needs you" once: the Dashboard row counts only what works, and the waiting rows sit in a card', async () => {
+    const waiting = session('w-1', 'Asks a question', { needs_input: true, updated_at: '2026-05-20T00:00:00Z' })
+    const working = session('r-1', 'Refactor auth', { running: true, updated_at: '2026-05-20T00:00:00Z' })
+    workspaceSessionsData = [waiting, working]
+    activeSessionsData = [waiting, working]
+    const { view } = await renderPage()
+
+    const dashboard = view.container.querySelector('[data-sessions-dashboard]') as HTMLElement
+    expect(within(dashboard).getByRole('button', { name: 'Dashboard. 1 working' })).toBeTruthy()
+    const list = within(screen.getByRole('region', { name: 'Needs you' })).getByRole('list')
+    expect(list.className).toContain('rounded-surface')
+  })
+
+  it('keeps no selected fill on the chat opened last: Sessions is a page, not a sidebar beside it', async () => {
+    workspaceSessionsData = [session('a', 'Older chat', { updated_at: '2026-05-10T00:00:00Z' })]
+    await renderPage({ currentSessionId: 'a' })
+    expect(document.querySelector('[aria-current="page"]')).toBeNull()
   })
 
   it('lists a running chat once, under Running, and shows the next latest in its workspace', async () => {
@@ -846,7 +865,7 @@ describe('Sidebar page mode: first run', () => {
   it('says one muted line, with no Start a session button, no Workspaces header and no View options', async () => {
     workspaceSessionsData = []
     await renderPage()
-    expect(screen.getByText('No sessions yet. Use the button below to start one.')).toBeTruthy()
+    expect(screen.getByText('No sessions yet. Tap New session to start one.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Start a session' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Workspaces' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'View options' })).toBeNull()

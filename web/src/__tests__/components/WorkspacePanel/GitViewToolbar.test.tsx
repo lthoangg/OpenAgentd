@@ -6,7 +6,7 @@ import { ChangesToolbar, HistoryToolbar } from '@/components/WorkspacePanel/GitV
 afterEach(cleanup)
 
 describe('ChangesToolbar', () => {
-  it('counts the changed files, and says Changes when there are none', () => {
+  it('counts the changed files, and with none leaves the name to the tab above it', () => {
     render(<ChangesToolbar changedCount={1} allExpanded={false} onToggleExpandAll={() => {}} />)
     expect(screen.getByText('1 changed file')).toBeTruthy()
     cleanup()
@@ -14,7 +14,8 @@ describe('ChangesToolbar', () => {
     expect(screen.getByText('3 changed files')).toBeTruthy()
     cleanup()
     render(<ChangesToolbar changedCount={0} allExpanded={null} onToggleExpandAll={() => {}} />)
-    expect(screen.getByText('Changes')).toBeTruthy()
+    // The tab is already named Changes, and the list below says there are none.
+    expect(screen.queryByText('Changes')).toBeNull()
     expect(screen.queryByRole('button', { name: /all diffs/ })).toBeNull()
   })
 

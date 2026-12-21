@@ -5,8 +5,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
 import { cn } from '@/lib/utils'
 
-/** The one line under the Computers title, in the dialog and on the phone's screen. */
+/** The one line under the Computers title in the dialog, whose rows have a Use button. */
 export const COMPUTERS_LINE = 'Where your agents run. Use switches this app to another one.'
+/** The same line where a tap on a row uses it (the phone's screen): there is no Use button. */
+export const COMPUTERS_LINE_TOUCH = 'Where your agents run. Tap one to use it.'
 
 /** The list's card, under its "Computers" heading unless the host already shows one. */
 export function ComputersList({ untitled, touch, children }: { untitled: boolean; touch: boolean; children: ReactNode }) {
@@ -20,7 +22,7 @@ export function ComputersList({ untitled, touch, children }: { untitled: boolean
   return (
     <PanelSection
       title="Computers"
-      description={touch ? 'Tap a computer to use it.' : 'Where your agents run. Use switches this app to another one.'}
+      description={touch ? COMPUTERS_LINE_TOUCH : COMPUTERS_LINE}
       flush
     >
       {children}

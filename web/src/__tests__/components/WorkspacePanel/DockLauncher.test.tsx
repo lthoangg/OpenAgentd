@@ -1,13 +1,13 @@
 /**
- * The empty canvas: a phone lists the "+" menu's rows (views then tools in a
- * repository, tools first where there is no Git); desktop and tablet say no
- * tab is open and point an arrow at "+".
+ * The empty canvas: a phone lists the "+" menu's rows (views, tools, then the
+ * computer's Automations and Usage, in that order everywhere); desktop and
+ * tablet say no tab is open and point an arrow at "+".
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 
 import { DockLauncher, dockOpenItems } from '@/components/WorkspacePanel/DockLauncher'
-import { DockOpenMenu } from '@/components/WorkspacePanel/DockOpenMenu'
+import { DockOpenMenu, DockOpenSheet } from '@/components/WorkspacePanel/DockOpenMenu'
 import { arrowGeometry } from '@/components/WorkspacePanel/DockEmptyArrow'
 import { restoreNavigatorOS, setNavigatorOS } from '@/__tests__/helpers/navigator-os'
 import { APP_SHORTCUTS, shortcutLabel, type AppShortcutName } from '@/lib/app-shortcuts'
@@ -23,16 +23,18 @@ afterEach(() => {
 const labelsFor = (os: OS) => (name: AppShortcutName) => shortcutLabel(APP_SHORTCUTS[name], os)
 
 const run = () => {}
-const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
+const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenUsage: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
 
 describe('dockOpenItems', () => {
-  it('lists views, then tools', () => {
-    expect(dockOpenItems(labelsFor('macos'), everything).map((row) => row.label)).toEqual([
-      'Changes', 'History', 'Plan', 'Result', 'Side questions', 'Automations', 'Terminal', 'Preview', 'Find file…',
+  it("lists views, then tools, then the computer's Automations and Usage", () => {
+    const rows = dockOpenItems(labelsFor('macos'), everything)
+    expect(rows.map((row) => row.label)).toEqual([
+      'Changes', 'History', 'Plan', 'Result', 'Side questions', 'Terminal', 'Preview', 'Find file…', 'Automations', 'Usage',
     ])
+    expect(rows.slice(-2).map((row) => row.group)).toEqual(['computer', 'computer'])
   })
 
-  it('leads with files, preview and terminal where there is no Git', () => {
+  it('leads with files, preview and terminal where there is no Git, the computer still last', () => {
     const rows = dockOpenItems(labelsFor('macos'), { onOpenPlan: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })
     expect(rows.map((row) => row.label)).toEqual(['Find file…', 'Preview', 'Terminal', 'Plan', 'Automations'])
   })
@@ -56,17 +58,26 @@ describe('rows are words only', () => {
 })
 
 describe('DockLauncher on a phone', () => {
-  it('puts Views first in a repository', () => {
-    render(<DockLauncher phone items={dockOpenItems(labelsFor('ios'), { onOpenChanges: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
-    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Views', 'Tools'])
+  it("puts Views, then Tools, then the computer's own group, named for it", () => {
+    render(<DockLauncher phone computer="Drive" items={dockOpenItems(labelsFor('ios'), { onOpenChanges: run, onOpenSchedule: run, onOpenUsage: run, onOpenTerminal: run, onOpenFile: run })} />)
+    const groups = screen.getAllByRole('group')
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Views', 'Tools', 'On Drive'])
+    expect(screen.getByText('On Drive')).toBeTruthy()
+    expect(Array.from(groups[2].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Automations', 'Usage'])
   })
 
-  it('puts Tools first where there is no Git, with the files leading', () => {
-    render(<DockLauncher phone items={dockOpenItems(labelsFor('ios'), { onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })} />)
+  it('names Find file the same in a Chat as in a repository', () => {
+    render(<DockLauncher phone items={dockOpenItems(labelsFor('ios'), { onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run })} />)
     const groups = screen.getAllByRole('group')
-    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Tools', 'Views'])
-    expect(Array.from(groups[0].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Find file', 'Preview', 'Terminal'])
-    expect(Array.from(groups[1].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Automations'])
+    expect(Array.from(groups[0].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Terminal', 'Preview', 'Find file'])
+  })
+})
+
+describe('the phone\'s Open in canvas sheet', () => {
+  it('names Find file without "…", as the empty canvas does', () => {
+    render(<DockOpenSheet open items={dockOpenItems(labelsFor('ios'), { onOpenTerminal: run, onOpenFile: run })} onClose={run} />)
+    expect(screen.getByRole('button', { name: 'Find file' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Find file…' })).toBeNull()
   })
 })
 

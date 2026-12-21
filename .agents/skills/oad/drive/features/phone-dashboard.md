@@ -20,6 +20,8 @@ Desktop and tablet: [dashboard.md](dashboard.md).
   works or waits on work, in red).
 - The repository name filters to that repository; "Only …" clears it.
 - Nothing running: "Nothing running" with New session.
+- "Needs you" is said once: the Dashboard row counts only what works, and the
+  Needs you section's count is plain words, its rows in a card.
 
 ## How to get to it (user POV)
 

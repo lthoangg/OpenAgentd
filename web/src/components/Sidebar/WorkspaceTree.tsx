@@ -532,7 +532,7 @@ export function WorkspaceTree({
         // First run: one line, no button. The floating New session button
         // is the way in, and nothing else on the page has a row yet.
         <p data-sessions-empty="" className="mx-4 mt-4 text-sm text-(--color-text-muted)">
-          No sessions yet. Use the button below to start one.
+          No sessions yet. Tap New session to start one.
         </p>
       ) : (
         <EmptyState

@@ -18,29 +18,26 @@ import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui
 import { HealthDot } from '@/components/HealthDot'
 import { PhoneBarButton, PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { useNavigate } from '@tanstack/react-router'
-import { needsYouSessions, runningSessions } from '@/lib/active-sessions'
+import { runningSessions } from '@/lib/active-sessions'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { dashboardSummary } from './DashboardRow'
 import { usePressSlide } from '@/hooks/use-press-slide'
-import { apiBaseUrl } from '@/api/base-url'
-import { computerMidSentence, connectionDisplayName, formatBackendConnectionLabel } from '@/lib/app-backend'
+import { computerMidSentence } from '@/lib/app-backend'
+import { useComputerName } from '@/hooks/use-computer-name'
 import { mediumHapticFeedback } from '@/lib/haptics'
-import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
+import { useHealthQuery } from '@/queries/useHealthQuery'
 import { useObservabilitySummaryQuery } from '@/queries/useObservabilitySummaryQuery'
 import { useScheduledTasksQuery } from '@/queries/useSchedulerQuery'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { formatCompactUpcoming } from '@/utils/format'
 import { formatSpend } from '@/utils/telemetryFormat'
 
-/** The computer the list belongs to, as the Chats screen names it. */
+/** The computer the list belongs to, as the Chats screen names it, and whether it answers. */
 function useComputerTitle(): { name: string; state: Reachability } {
   const health = useHealthQuery()
-  const backendStatus = useBackendStatusQuery()
-  const label = formatBackendConnectionLabel(backendStatus.data ?? null, apiBaseUrl())
   // In a browser there is no app shell to report a status, and the Computers
-  // screen calls the page's own server "This server"; say the same here.
-  const inBrowser = backendStatus.isSuccess && backendStatus.data === null
-  const name = connectionDisplayName(label, inBrowser)
+  // screen calls the page's own server "This server"; ``where`` says the same.
+  const name = useComputerName().where
   const state: Reachability = health.isSuccess ? 'connected' : health.isError ? 'unreachable' : 'connecting'
   return { name, state }
 }
@@ -144,7 +141,8 @@ function SessionsDashboardRow() {
   const active = useActiveSessionsQuery().data
   return (
     <div data-sessions-dashboard="" className="mx-1.5 overflow-hidden rounded-surface bg-(--bg-card)">
-      <EndRow label="Dashboard" line={dashboardSummary(runningSessions(active).length, needsYouSessions(active).length)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
+      {/* What waits on you is the Needs you section right under it: the line counts only what works. */}
+      <EndRow label="Dashboard" line={dashboardSummary(runningSessions(active).length, 0)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
     </div>
   )
 }

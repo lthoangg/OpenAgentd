@@ -92,7 +92,7 @@ describe('Review dock "+" menu', () => {
     const menu = await openMenu()
     // Opening things only. No Result or Side questions row: this session
     // has neither yet.
-    expect(rowNames(menu)).toEqual(['Changes', 'History', 'Plan (open)', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…'])
+    expect(rowNames(menu)).toEqual(['Changes', 'History', 'Plan (open)', 'Terminal', 'Preview', 'Find file…', 'Automations', 'Usage'])
 
     await userEvent.setup().click(within(menu).getByRole('menuitem', { name: 'Changes' }))
     expect(screen.queryByRole('menu')).toBeNull()
@@ -142,7 +142,7 @@ describe('Review dock "+" menu', () => {
     expect(screen.getByRole('button', { name: 'Open in canvas' }).textContent).toBe('')
     // Side questions open above the chat on phones, not in the dock; the
     // plan and the goal open here everywhere.
-    expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…'])
+    expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Terminal', 'Preview', 'Find file…', 'Automations', 'Usage'])
   })
 
   it('has one icon-only "+" open button in the strip, and no New terminal / New preview buttons', async () => {
@@ -186,7 +186,7 @@ describe('Review dock "+" menu', () => {
     const client = await renderPanel({ goal: GOAL })
     await act(async () => { client.setQueryData(queryKeys.sideQuestions.count('session-1'), { total: 1 }) })
     await screen.findByRole('button', { name: 'Plan' })
-    expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Result', 'Side questions', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…'])
+    expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Result', 'Side questions', 'Terminal', 'Preview', 'Find file…', 'Automations', 'Usage'])
   })
 
   // The phone has no More sheet: terminal, find file and scheduled tasks open

@@ -152,7 +152,7 @@ describe('WorkspacePanel in a folder without Git', () => {
 
   it('keeps Changes first in a repository', async () => {
     await renderPanel(false)
-    expect(await menuRowNames()).toEqual(['Changes', 'History', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…'])
+    expect(await menuRowNames()).toEqual(['Changes', 'History', 'Terminal', 'Preview', 'Find file…', 'Automations', 'Usage'])
   })
 })
 

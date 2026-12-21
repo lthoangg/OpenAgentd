@@ -6,7 +6,8 @@
  * at the strip's "+", whose menu lists everything it can open
  * (``dockOpenItems``). A phone's "+" sits in its page bar
  * (``PhoneReviewBar``), so an empty phone canvas lists those rows itself,
- * one tap each.
+ * one tap each. Automations and Usage are the whole computer's, not this
+ * chat's: they come last, in their own "On <computer>" group.
  */
 import { useRef } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -20,8 +21,8 @@ export interface DockOpenItem {
   id: string
   label: string
   shortcut?: string
-  /** Views open as their own tabs; tools start something new. */
-  group: 'view' | 'tool'
+  /** Views open as their own tabs; tools start something new; the computer's own views come last. */
+  group: 'view' | 'tool' | 'computer'
   /** A singleton tab that is already in the strip (picking it shows it). */
   open?: boolean
   /** How many things it holds (changed files), shown on a phone's row. */
@@ -49,9 +50,10 @@ export interface DockOpenActions {
 
 /**
  * The rows of the launcher and the tab strip's "+" menu, in order: views,
- * then tools. ``toolsFirst`` is for a place without Git (Chat, a plain
- * folder), where files are what the panel can show: Find file…, Preview and
- * Terminal lead, and the views follow.
+ * then tools, then the computer's (Automations, Usage). ``toolsFirst`` is for
+ * a desktop place without Git (Chat, a plain folder), where files are what
+ * the panel can show: Find file…, Preview and Terminal lead, and the views
+ * follow. A phone keeps one order everywhere.
  */
 export function dockOpenItems(
   shortcut: (name: AppShortcutName) => string,
@@ -62,8 +64,9 @@ export function dockOpenItems(
 ): DockOpenItem[] {
   const views: DockOpenItem[] = []
   const tools: DockOpenItem[] = []
-  const view = (id: string, label: string, run: (() => void) | undefined, keys?: string) => {
-    if (run) views.push({ id, label, shortcut: keys, group: 'view', open: openIds.has(id), count: counts[id], run })
+  const computer: DockOpenItem[] = []
+  const view = (id: string, label: string, run: (() => void) | undefined, keys?: string, into = views) => {
+    if (run) into.push({ id, label, shortcut: keys, group: into === computer ? 'computer' : 'view', open: openIds.has(id), count: counts[id], run })
   }
   const tool = (id: string, label: string, run: (() => void) | undefined, keys?: string) => {
     if (run) tools.push({ id, label, shortcut: keys, group: 'tool', run })
@@ -73,13 +76,13 @@ export function dockOpenItems(
   view('plan', 'Plan', actions.onOpenPlan)
   view('result', 'Result', actions.onOpenResult)
   view('btw', 'Side questions', actions.onOpenSideQuestions)
-  view('schedule', 'Automations', actions.onOpenSchedule)
-  view('usage', 'Usage', actions.onOpenUsage)
   for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.run)
   tool('terminal', 'Terminal', actions.onOpenTerminal)
   tool('preview', 'Preview', actions.onOpenPreview)
   tool('file', 'Find file…', actions.onOpenFile, shortcut('quickOpen'))
-  return toolsFirst ? [...[...tools].reverse(), ...views] : [...views, ...tools]
+  view('schedule', 'Automations', actions.onOpenSchedule, undefined, computer)
+  view('usage', 'Usage', actions.onOpenUsage, undefined, computer)
+  return toolsFirst ? [...[...tools].reverse(), ...views, ...computer] : [...views, ...tools, ...computer]
 }
 
 /**
@@ -88,17 +91,26 @@ export function dockOpenItems(
  * and the list is the quickest thing to tap. Elsewhere the canvas says that
  * no tab is open and points at the strip's "+" (``DockEmptyArrow``).
  */
-export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; phone?: boolean }) {
+export function DockLauncher({ items, phone = false, computer = 'this computer' }: {
+  items: DockOpenItem[]
+  phone?: boolean
+  /** The computer's name, for its own group's heading ("On Drive"). */
+  computer?: string
+}) {
   if (phone) {
-    // An iOS grouped list: views, then tools, each a 44pt row with a count
-    // and a chevron.
-    // In the order the rows came in: tools lead where there is no Git.
-    const order: DockOpenItem['group'][] = items[0]?.group === 'tool' ? ['tool', 'view'] : ['view', 'tool']
+    // An iOS grouped list: views, then tools, then the computer's, each a
+    // 44pt row with a count and a chevron. The computer's group is named
+    // above its card, as on Sessions.
+    // In the order the rows came in: tools lead where the caller put them first.
+    const order: DockOpenItem['group'][] = items[0]?.group === 'tool' ? ['tool', 'view', 'computer'] : ['view', 'tool', 'computer']
     const groups = order.map((group) => ({ group, rows: items.filter((row) => row.group === group) })).filter(({ rows }) => rows.length > 0)
+    const name = (group: DockOpenItem['group']) => (group === 'view' ? 'Views' : group === 'tool' ? 'Tools' : `On ${computer}`)
     return (
       <div data-dock-launcher="phone" className="flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-4">
         {groups.map(({ group, rows }) => (
-          <div key={group} role="group" aria-label={group === 'view' ? 'Views' : 'Tools'} className="flex flex-col divide-y divide-(--color-border) overflow-hidden rounded-md bg-(--bg-card)">
+          <div key={group} role="group" aria-label={name(group)} className="flex flex-col gap-1.5">
+          {group === 'computer' && <p aria-hidden="true" className="px-3 text-xs font-semibold text-(--color-text-muted)">{name(group)}</p>}
+          <div className="flex flex-col divide-y divide-(--color-border) overflow-hidden rounded-md bg-(--bg-card)">
             {rows.map((row) => (
               <button
                 key={row.id}
@@ -113,6 +125,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
                 <ChevronRight size={16} aria-hidden="true" className="text-(--color-text-subtle)" />
               </button>
             ))}
+          </div>
           </div>
         ))}
       </div>

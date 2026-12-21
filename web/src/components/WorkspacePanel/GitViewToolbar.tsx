@@ -55,8 +55,8 @@ function ChangeTotals({ additions, deletions }: { additions: number; deletions: 
 }
 
 export function ChangesToolbar({ changedCount, additions = 0, deletions = 0, allExpanded, onToggleExpandAll, onRefresh }: ChangesToolbarProps) {
-  // With none, the list below says so.
-  const title = changedCount === 0 ? 'Changes' : `${changedCount} changed ${changedCount === 1 ? 'file' : 'files'}`
+  // With none, the list below says so, and the tab above is already named Changes.
+  const title = changedCount === 0 ? undefined : `${changedCount} changed ${changedCount === 1 ? 'file' : 'files'}`
   return (
     <CanvasToolbar title={title} meta={changedCount > 0 && (additions > 0 || deletions > 0) ? <ChangeTotals additions={additions} deletions={deletions} /> : undefined}>
       <ToolbarActions>

@@ -35,7 +35,7 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
   if ((await api("GET", "/agent/sessions?limit=1")).data.length === 0) {
     await step("with no sessions anywhere, Sessions has one hint line and the floating New session button, no heading or button of its own", async () => {
       await open("/")
-      await expect(page.getByText("No sessions yet. Use the button below to start one.")).toBeVisible()
+      await expect(page.getByText("No sessions yet. Tap New session to start one.")).toBeVisible()
       await expect(page.getByRole("button", { name: "Start a session" })).toHaveCount(0)
       await expect(page.getByRole("heading", { name: "Workspaces" })).toHaveCount(0)
       await expect(page.getByRole("button", { name: "View options" })).toHaveCount(0)
@@ -48,6 +48,17 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await newSessionInDemo()
     await send(`Phone nav ${run}`)
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Phone nav ${run}`)).toBeVisible()
+  })
+
+  await step("the whole title block opens Session info, its workspace line included", async () => {
+    const title = page.locator("[data-session-info-trigger]")
+    const box = await title.boundingBox()
+    // Under the title's own line: the workspace line, 44px of tap in all.
+    await page.touchscreen.tap(Math.round(box.x + 12), Math.round(box.y + box.height + 8))
+    const info = page.getByRole("dialog", { name: "Session info" })
+    await expect(info).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(info).toHaveCount(0)
   })
 
   await step("a swipe from the left edge inside a sheet stays in the sheet's chat: it never goes back behind it", async () => {
@@ -96,6 +107,8 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     // Only projects that have chats: demo shows, no empty project row.
     await expect(page.getByRole("heading", { name: "Actions for demo" })).toBeVisible()
     await expect(page.getByText("No sessions yet").filter({ visible: true })).toHaveCount(0)
+    // Sessions is a page of the stack: the chat just left keeps no selected fill.
+    await expect(page.locator("[data-sidebar-scroller] [aria-current=page]")).toHaveCount(0)
     await shot("chats")
   })
 
@@ -168,6 +181,11 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await expect(connected.locator("[data-server-row]")).toHaveCount(1)
     await expect(connected.getByRole("button", { name: /^Open sessions on / })).toBeVisible()
     await expect(page.locator("[data-computers-actions]").getByRole("button", { name: "Add by address" })).toBeVisible()
+    // A tap uses a computer: no Use button to talk about. A browser lists only
+    // the page's own server, and no empty Local servers group is left behind.
+    await expect(page.getByText("Where your agents run. Tap one to use it.")).toBeVisible()
+    await expect(page.getByText("Local server", { exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-computer-group="local"]')).toHaveCount(0)
     await shot("computers")
   })
 

@@ -41,7 +41,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import { AppBackendPanel, type AppBackendPanelControl, type AppBackendPrefill } from '@/components/AppBackendPanel'
-import { COMPUTERS_LINE, ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import { COMPUTERS_LINE_TOUCH, ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import { Plus, QrCode } from 'lucide-react'
 import { AccountComputerRows, useAccountComputers } from '@/components/phone/AccountComputers'
 import { AccountSection } from '@/components/phone/AccountSection'
@@ -198,7 +198,7 @@ export function ServersScreen({ active, onOpenSessions }: {
       >
         <div className="pb-3">
           <PhoneLargeTitle titleRef={titleRef}>Computers</PhoneLargeTitle>
-          <p data-computers-line="" className="px-4 text-xs text-(--color-text-muted)">{COMPUTERS_LINE}</p>
+          <p data-computers-line="" className="px-4 text-xs text-(--color-text-muted)">{COMPUTERS_LINE_TOUCH}</p>
         </div>
         <div className="space-y-8 px-4 pb-6">
           {allSet && connected && <Callout tone="success" role="status">{ALL_SET}</Callout>}

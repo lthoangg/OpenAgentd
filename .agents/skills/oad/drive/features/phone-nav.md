@@ -25,6 +25,10 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
   search (Sessions, Settings) before it leaves.
 - Empty projects are hidden. With no chats at all, Chats says "No chats yet"
   with a **Start a chat** button, not a bare "Projects" heading.
+- The chat's whole title block, its workspace line included, opens Session info.
+- Back on Sessions, the chat just left keeps no selected fill (a stack, not a sidebar).
+- Computers says "Tap one to use it" (no Use button on a phone), lists only the
+  page's own server in a browser, and leaves out an empty Local servers group.
 
 ## How to get to it (user POV)
 

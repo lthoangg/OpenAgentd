@@ -95,7 +95,8 @@ import {
 // The phone's account rows draw with it.
 export { ServerRow }
 
-const DEFAULT_SERVERS: SavedAppServer[] = [{ base_url: 'http://127.0.0.1:4082', name: 'Local server' }]
+// Without a shell to ask (a browser) nothing was saved: the page's own server is the one row.
+const NO_SERVERS: SavedAppServer[] = []
 
 /** How often the background connection states refresh while the panel is open. */
 const WATCH_POLL_MS = 3000
@@ -269,7 +270,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       // A scanned link opens the add form, filled in and tested; otherwise no form is open.
       if (prefill) fillForm({ kind: 'add' }, prefill.baseUrl, hostnameOf(prefill.baseUrl), prefill.accessKey, { scanned: true })
       else sendForm({ type: 'close' })
-      const servers = next?.servers ?? DEFAULT_SERVERS
+      const servers = next?.servers ?? NO_SERVERS
       // The connected server is checked too, saved or not.
       const unlisted = unlistedConnectedUrl(next, servers)
       const toCheck = [...servers.map((server) => normalizeServerBaseUrl(server.base_url)), ...(unlisted ? [unlisted] : [])]
@@ -290,7 +291,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       const startedAt = panelRev(serverPanel.current)
       const next = landList(await getAppBackendStatus(), startedAt)
       setListError(null)
-      const servers = next?.servers ?? DEFAULT_SERVERS
+      const servers = next?.servers ?? NO_SERVERS
       const unlisted = unlistedConnectedUrl(next, servers)
       const toCheck = [...servers.map((server) => normalizeServerBaseUrl(server.base_url)), ...(unlisted ? [unlisted] : [])]
       setServerHealth(Object.fromEntries(toCheck.map((url) => [url, 'checking'])))
@@ -541,7 +542,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
     })) ?? null
   }
 
-  const servers = loaded ? status?.servers ?? DEFAULT_SERVERS : []
+  const servers = loaded ? status?.servers ?? NO_SERVERS : []
   // Browser builds have no shell status and a relative `/api` base: show the page origin.
   const currentUrl = status?.base_url || apiBaseUrl().replace(/\/api$/, '') || window.location.origin
   const onExternal = status?.mode === 'external' || Boolean(status?.external)
@@ -741,10 +742,13 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       {!loaded ? null : connectedRows.length > 0 ? (
         <ComputerGroup id="connected" title="Connected to" current>{connectedRows}</ComputerGroup>
       ) : accountParts ? accountParts('in_use') : null}
-      <ComputerGroup id="local" title="Local servers" note="This computer and ones added by address">
-        {loaded ? localRows : <ServerRowsSkeleton />}
-        {loaded || canScanQr() ? addRow : null}
-      </ComputerGroup>
+      {/* Empty once loaded, with Add by address drawn by the host: no group. */}
+      {(!loaded || localRows.length > 0 || addRow) && (
+        <ComputerGroup id="local" title="Local servers" note="This computer and ones added by address">
+          {loaded ? localRows : <ServerRowsSkeleton />}
+          {loaded || canScanQr() ? addRow : null}
+        </ComputerGroup>
+      )}
       {!loaded ? null : accountParts ? accountParts('others') : accountNode}
       {listError ? (
         <Callout tone="error" role="alert">{listError}</Callout>

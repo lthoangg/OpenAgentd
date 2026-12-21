@@ -35,6 +35,8 @@ import { useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useSideQuestions } from '@/queries/useSideQuestionsQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useComputerName } from '@/hooks/use-computer-name'
+import { computerMidSentence } from '@/lib/app-backend'
 import {
   PanelResizeHandle,
   ResizableAside,
@@ -223,6 +225,8 @@ export function WorkspacePanel({
   // A phone is touch and narrow: its Review panel is a page over the chat. A
   // narrow mouse window (``mobile`` without touch) keeps the drawer.
   const phone = useIsPhone() && mobile
+  // Mid-sentence, as Automations words it: "On this server", "On Drive".
+  const computerName = computerMidSentence(useComputerName().name)
   // Every way the canvas closes asks first over unsaved input (canvas-close-guard.ts).
   const requestClose = onRequestClose && (() => requestCanvasClose(onRequestClose))
   // Each preview tab's listener, closed with the last tab using it (DockPreviewPages.tsx).
@@ -378,7 +382,7 @@ export function WorkspacePanel({
     onOpenPreview: canPreview ? openNewPreview : undefined,
     onOpenFile: openQuickOpen,
     pluginPanels: pluginDock.items(),
-  }, openIds, { review: changedFiles.length }, { toolsFirst: noGit })
+  }, openIds, { review: changedFiles.length }, { toolsFirst: noGit && !phone })
 
   useEffect(() => {
     if (handledFileOpenKeyRef.current === selectedFileOpenKey) return
@@ -530,7 +534,7 @@ export function WorkspacePanel({
       case 'preview':
         return null
       default:
-        return <DockLauncher items={openItems} phone={phone} />
+        return <DockLauncher items={openItems} phone={phone} computer={computerName} />
     }
   }
 

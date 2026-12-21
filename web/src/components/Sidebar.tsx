@@ -488,10 +488,14 @@ export function Sidebar({
   }
   // ``aria-keyshortcuts`` for ⌘N, on the New session button and its menu entry.
   const newSessionKeys = useShortcutHint()('newSession').aria
+  // The phone's Sessions screen is a page of a stack, not a sidebar beside the
+  // chat: no row is "current" there, so none keeps the selected fill.
+  const listCurrent = isPage ? undefined : currentSessionId
   // Status grouping lists the waiting sessions itself. It leads the list.
   const needsYouSection = groupBy !== 'status' && !settling && (
     <NeedsYouSection
-      currentSessionId={currentSessionId}
+      page={isPage}
+      currentSessionId={listCurrent}
       workspaceName={workspaceDisplayName}
       onSessionSelect={handleSessionSelect}
     />
@@ -631,7 +635,7 @@ export function Sidebar({
 
       {searchOpen ? (
         <SessionSearch
-          currentSessionId={currentSessionId}
+          currentSessionId={listCurrent}
           focusKey={searchFocusKey}
           workspaceName={workspaceDisplayName}
           onSessionSelect={(session, workspacePath, event) => {
@@ -651,13 +655,14 @@ export function Sidebar({
       {needsYouSection}
       {isPage && groupBy !== 'status' && !settling && (
         <RunningSection
-          currentSessionId={currentSessionId}
+          page
+          currentSessionId={listCurrent}
           workspaceName={workspaceDisplayName}
           onSessionSelect={handleSessionSelect}
         />
       )}
       {!settling && <PinnedSection
-        currentSessionId={currentSessionId}
+        currentSessionId={listCurrent}
         workspaceName={workspaceDisplayName}
         editingSessionId={editingSessionId}
         showDetails={showDetails}
@@ -682,7 +687,7 @@ export function Sidebar({
       /* Every session in one list, grouped by status. */
       <div className="flex flex-1 flex-col pb-2">
         <FlatSessionGroups
-          currentSessionId={currentSessionId}
+          currentSessionId={listCurrent}
           workspaceName={workspaceDisplayName}
           draftWorkspace={draftWorkspace}
           editingSessionId={editingSessionId}
@@ -717,7 +722,7 @@ export function Sidebar({
         noChats={noChats}
         settling={settling}
         mobileLongPressActions={mobileLongPressActions}
-        currentSessionId={currentSessionId}
+        currentSessionId={listCurrent}
         showDetails={showDetails}
         draftWorkspace={draftWorkspace}
         editingSessionId={editingSessionId}

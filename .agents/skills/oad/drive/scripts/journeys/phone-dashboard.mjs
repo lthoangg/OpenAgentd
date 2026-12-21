@@ -20,12 +20,18 @@ export default async function phoneDashboard({ page, expect, step, api, seedSess
   const card = (title) => page.getByRole("button", { name: new RegExp(`^${title}`) })
   const heading = page.getByRole("heading", { name: "Dashboard", exact: true })
 
-  await step("Sessions leads its list with the Dashboard row, saying what runs", async () => {
+  await step("Sessions leads its list with the Dashboard row, saying what runs; what waits is said once, under Needs you", async () => {
     await open("/")
     await expect(page).toHaveURL(/\/sessions$/)
     const row = page.getByRole("button", { name: /^Dashboard\. .*working/ })
     await expect(row).toBeVisible()
-    await expect(row).toHaveAccessibleName(/need/)
+    // The plan waiting on you is the Needs you section's, not the row's too.
+    await expect(row).not.toHaveAccessibleName(/need/)
+    const needsYou = page.getByRole("region", { name: "Needs you" })
+    await expect(needsYou.getByText(planned)).toBeVisible()
+    // Its count is plain words, as Running's, and its rows sit in a card.
+    await expect(needsYou.locator('[data-slot="chip"]')).toHaveCount(0)
+    await expect(needsYou.getByRole("list")).toHaveClass(/rounded-surface/)
   })
 
   await step("a tap pushes the Dashboard: ‹ Sessions, the title, the counts and the cards", async () => {

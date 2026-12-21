@@ -427,7 +427,8 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     ...(onEdit ? [{ id: 'edit', label: 'Edit and resend', disabled: editLocked, run: onEdit }] : []),
     { id: 'copy', label: 'Copy', run: handleCopy },
     ...(onRevert ? [{ id: 'revert', label: 'Undo to here', danger: true, separatorBefore: true, disabled: editLocked, run: onRevert }] : []),
-    ...(onRevertMessages ? [{ id: 'revert-messages', label: 'Undo messages to here', danger: true, separatorBefore: !onRevert, disabled: editLocked, run: onRevertMessages }] : []),
+    // Says how it differs from Undo to here (which takes the files back too).
+    ...(onRevertMessages ? [{ id: 'revert-messages', label: 'Undo messages, keep files', danger: true, separatorBefore: !onRevert, disabled: editLocked, run: onRevertMessages }] : []),
   ]
   const longPress = useLongPress(isPhone && !fromAgent, () => {
     mediumHapticFeedback()

@@ -35,6 +35,42 @@ export default async function canvasEmpty({ page, expect, step, seedSession, ope
       await expect(canvas.getByRole("group", { name: "Views" }).getByRole("button", { name: "Changes" })).toBeVisible()
       await expect(canvas.getByText("No tab open")).toHaveCount(0)
     })
+
+    await step("Automations and Usage come last, in the computer's own group", async () => {
+      const groups = canvas.locator("[data-dock-launcher] > [role=group]")
+      const names = await groups.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")))
+      expect(names.slice(0, 2)).toEqual(["Views", "Tools"])
+      expect(names[2]).toMatch(/^On /)
+      const computer = groups.nth(2)
+      await expect(computer.getByRole("button", { name: "Automations" })).toBeVisible()
+      await expect(computer.getByRole("button", { name: "Usage" })).toBeVisible()
+      // Find file is named without "…" in the list and in the + sheet alike.
+      await expect(canvas.getByRole("button", { name: "Find file", exact: true })).toBeVisible()
+      await page.getByRole("button", { name: "Open in canvas", exact: true }).click()
+      const sheet = page.getByRole("dialog", { name: "Open in canvas" })
+      await expect(sheet.getByRole("button", { name: "Find file", exact: true })).toBeVisible()
+      await expect(sheet.getByRole("button", { name: "Find file…" })).toHaveCount(0)
+      await page.keyboard.press("Escape")
+    })
+
+    await step("with three tabs open, the active tab shows whole, its × included", async () => {
+      await canvas.getByRole("button", { name: "Changes" }).click()
+      for (let i = 0; i < 2; i++) {
+        await page.getByRole("button", { name: "Open in canvas", exact: true }).click()
+        await page.getByRole("dialog", { name: "Open in canvas" }).getByRole("button", { name: "Terminal" }).click()
+      }
+      const scroller = canvas.locator("[data-dock-tab-scroller]")
+      const active = scroller.locator("[data-dock-tab]:has([aria-current=true])")
+      await expect(active).toHaveCount(1)
+      const box = await scroller.boundingBox()
+      const tab = await active.boundingBox()
+      expect(tab.x).toBeGreaterThanOrEqual(box.x - 1)
+      expect(tab.x + tab.width).toBeLessThanOrEqual(box.x + box.width + 1)
+      // Terminals belong to the workspace: close them, so the next width starts empty.
+      const close = canvas.getByRole("button", { name: /^Close (Terminal|Changes)/ })
+      for (let i = 0; i < 5 && (await close.count()) > 0; i++) await close.first().click()
+      await expect(canvas.locator("[data-dock-tab]")).toHaveCount(0)
+    })
     return
   }
 

@@ -14,6 +14,8 @@ import { SidebarHeading } from './SidebarHeading'
  */
 interface SectionProps {
   currentSessionId?: string
+  /** The phone's Sessions screen: rows in a card like its other lists, the count in plain words. */
+  page?: boolean
   workspaceName: (path: string) => string
   onSessionSelect: (session: SessionResponse, workspacePath: string, event?: React.MouseEvent) => void
 }
@@ -32,21 +34,25 @@ function WaitingMeta({ session, workspaceName }: { session: SessionResponse; wor
       title={since ? `Waiting since ${formatRelativeDate(since)}` : undefined}
       className="flex max-w-[50%] shrink-0 items-baseline gap-2"
     >
-      <span className="min-w-0 truncate font-mono text-meta text-(--color-text-muted)">{workspaceName}</span>
+      <span className="min-w-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{workspaceName}</span>
       {/* The age in the tree rows' place and type, so the column lines up with theirs. */}
       {age && <span className="w-7 shrink-0 text-right text-meta tabular-nums text-(--color-text-muted)">{age}</span>}
     </span>
   )
 }
 
-export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSelect }: SectionProps) {
+/** The rows' list: a card on the phone's Sessions screen, the sidebar's plain list elsewhere. */
+const listClass = (page: boolean) => (page ? 'mx-1.5 space-y-px overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'space-y-px px-1.5')
+
+export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSelect, page = false }: SectionProps) {
   const sessions = activeRowsOf(useActiveSessionsQuery().data).needsYou
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Needs you" data-list-section="" className="shrink-0 pb-1.5">
-      <SidebarHeading label="Needs you" count={sessions.length} countLabel={`${sessions.length} waiting`} tone="warning" />
-      <ul className="space-y-px px-1.5">
+    <section aria-label="Needs you" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-1.5'}>
+      {/* The sidebar's chip is its one waiting signal; a page's rows say it, the count is plain like Running's. */}
+      <SidebarHeading label="Needs you" count={sessions.length} countLabel={`${sessions.length} waiting`} tone={page ? 'neutral' : 'warning'} />
+      <ul className={listClass(page)}>
         {sessions.map((session) => (
           <li key={session.id}>
             <CompactSessionRow
@@ -68,14 +74,14 @@ export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSele
  * Sessions at work, from every workspace, under Needs you on the phone's
  * Sessions page: what an agent is doing is the first thing asked of it there.
  */
-export function RunningSection({ currentSessionId, workspaceName, onSessionSelect }: SectionProps) {
+export function RunningSection({ currentSessionId, workspaceName, onSessionSelect, page = false }: SectionProps) {
   const sessions = activeRowsOf(useActiveSessionsQuery().data).running
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Running" data-list-section="" className="shrink-0 pb-1.5">
+    <section aria-label="Running" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-1.5'}>
       <SidebarHeading label="Running" count={sessions.length} countLabel={`${sessions.length} running`} />
-      <ul className="space-y-px px-1.5">
+      <ul className={listClass(page)}>
         {sessions.map((session) => (
           <li key={session.id}>
             <CompactSessionRow

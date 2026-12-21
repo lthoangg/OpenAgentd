@@ -84,6 +84,7 @@ function pointerVerbStrings(source: string): string[] {
 /** Strings that say click or tap, per file, each right for every device that shows it. */
 const POINTER_VERBS: Record<string, { count: number; why: string }> = {
   'components/computers/ComputersList.tsx': { count: 1, why: 'the touch branch of the list description; the other branch names the Use button' },
+  'components/Sidebar/WorkspaceTree.tsx': { count: 1, why: "the phone Sessions page's first-run hint, which names the floating New session button" },
   'components/PendingMessageQueue.tsx': { count: 1, why: 'the phone-only queued bubble' },
   'components/Preview/PreviewTabView.tsx': { count: 2, why: 'the commenting line: "Tap" in the phone branch, "Click" in the desktop one' },
   'components/account/InviteSheet.tsx': { count: 2, why: 'says what to do on the phone that scans the code' },

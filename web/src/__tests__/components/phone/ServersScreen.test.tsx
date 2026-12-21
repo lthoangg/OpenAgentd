@@ -55,6 +55,12 @@ describe('ServersScreen', () => {
     expect(screen.queryByRole('heading', { level: 2, name: /servers|computers/i })).toBeNull()
   })
 
+  it('says a tap uses a computer, not a Use button the rows here do not have', () => {
+    render(<ServersScreen active onOpenSessions={() => {}} />)
+    expect(screen.getByText('Where your agents run. Tap one to use it.')).toBeTruthy()
+    expect(screen.queryByText(/Use switches/)).toBeNull()
+  })
+
   it('opens the Sessions of the server in use; another server keeps Use', async () => {
     const onOpenSessions = mock(() => {})
     render(<ServersScreen active onOpenSessions={onOpenSessions} />)

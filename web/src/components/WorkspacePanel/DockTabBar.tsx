@@ -333,6 +333,17 @@ export function DockTabBar({
     enter: 'rise',
     skip: () => drag.draggingId !== null || drag.reorderedByDrag(),
   })
+  // The active tab is shown whole, its × included: a phone's strip fits
+  // about two tabs, and a third opened at the end was cut off at the edge.
+  useEffect(() => {
+    const node = scrollerRef.current
+    const active = node?.querySelector<HTMLElement>(`[${DOCK_TAB_ATTR}="${CSS.escape(activeTabId)}"]`)
+    if (!node || !active) return
+    const box = node.getBoundingClientRect()
+    const rect = active.getBoundingClientRect()
+    if (rect.right > box.right) node.scrollLeft += rect.right - box.right
+    else if (rect.left < box.left) node.scrollLeft -= box.left - rect.left
+  }, [tabs.length, activeTabId])
   const [view, setView] = useState<StripView>(ALL_SHOWN)
   useEffect(() => {
     const node = scrollerRef.current

@@ -57,7 +57,8 @@ export function DockOpenSheet({ open, items, onClose }: {
 }) {
   const rows: ActionSheetItem[] = items.map((item, index) => ({
     id: item.id,
-    label: item.label,
+    // A phone's rows are named as on its empty canvas: no "…", since nothing on a phone reads it as "a dialog follows".
+    label: item.label.replace(/…$/, ''),
     detail: item.count ? String(item.count) : undefined,
     checked: item.open,
     separatorBefore: index > 0 && items[index - 1].group !== item.group,

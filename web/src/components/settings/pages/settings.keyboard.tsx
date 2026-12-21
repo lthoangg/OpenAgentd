@@ -26,6 +26,7 @@ import { DEFAULT_APP_SHORTCUTS, shortcutLabel, type AppShortcutName } from '@/li
 import { appCommandId, isReservedKey, parseShortcutKey, shortcutKey } from '@/lib/keyboard/keymap'
 import { shortcutHelp } from '@/lib/keyboard/help'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
+import { VIM_KEY_TABLE, keyMatches, leaderKeyFromEvent, vimKeyLabel } from '@/lib/keyboard/vim-key-table'
 import { focusQuietly } from '@/lib/focus/quiet'
 import { hasFinePointer } from '@/lib/pointer'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
@@ -52,14 +53,26 @@ interface Group {
   rows: Row[]
 }
 
+/** The leader shares the page's recorder, so one Escape layer and status line cover both kinds of binding. */
+const LEADER_RECORDING = '@vim-leader'
+
+interface VimModeSettingProps {
+  recording: boolean
+  onToggleLeaderRecording: (event: ReactMouseEvent<HTMLButtonElement>) => void
+  onLeaderKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+  onLeaderBlur: () => void
+}
+
 /**
  * Vim mode: this device only and only with a fine pointer, so a phone never
  * shows it. Its keys are not app shortcuts; they are listed in the shortcuts
- * sheet while the mode is on.
+ * sheet while the mode is on. The leader row uses the same recorder as the
+ * shortcut rows and records one printable key beside the switch.
  */
-function VimModeSetting() {
+function VimModeSetting({ recording, onToggleLeaderRecording, onLeaderKeyDown, onLeaderBlur }: VimModeSettingProps) {
   const vimMode = useDisplayPrefsStore((s) => s.vimMode)
   const setVimMode = useDisplayPrefsStore((s) => s.setVimMode)
+  const vimLeader = useDisplayPrefsStore((s) => s.vimLeader)
   return (
     <SectionCard>
       <SectionCardHeader>Reading</SectionCardHeader>
@@ -67,10 +80,30 @@ function VimModeSetting() {
         <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
           <div className="min-w-0 flex-1">
             <p className={TEXT.label}>Use Vim keybindings</p>
-            <p className={TEXT.hint}>Bare keys never type: j, k, h and l move in the area in front, g g and G go to its first and last, r reloads the preview page, i starts a message, and Space leads the next key except on a focused button or tab. Stored on this device.</p>
+            <p className={TEXT.hint}>Bare keys never type: j, k, h and l move in the area in front, g g and G go to its first and last, r reloads the preview page, i starts a message, and the leader opens the next-keys strip. Stored on this device.</p>
           </div>
           <Switch aria-label="Vim keybindings" checked={vimMode} onCheckedChange={setVimMode} />
         </li>
+        {vimMode && (
+          <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
+            <div className="min-w-0 flex-1">
+              <p className={TEXT.label}>Leader key</p>
+              <p className={TEXT.hint}>Opens the next-keys strip and waits for the next key. Space by default. Stored on this device.</p>
+            </div>
+            <Kbd>{vimKeyLabel(vimLeader)}</Kbd>
+            <Button
+              type="button"
+              size="sm"
+              variant={recording ? 'primary' : 'secondary'}
+              aria-label={recording ? 'Press the new key for the leader key' : 'Change the leader key'}
+              onClick={onToggleLeaderRecording}
+              onKeyDown={recording ? onLeaderKeyDown : undefined}
+              onBlur={onLeaderBlur}
+            >
+              {recording ? 'Press key…' : 'Change'}
+            </Button>
+          </li>
+        )}
       </ul>
     </SectionCard>
   )
@@ -87,6 +120,7 @@ export function KeyboardSettingsPage() {
   const keymap = useMemo(() => data ?? { schema_version: 1, bindings: [] }, [data])
   const { data: contributions } = usePluginContributionsQuery()
   const save = useSaveKeybindings()
+  const setVimLeader = useDisplayPrefsStore((s) => s.setVimLeader)
   const push = useToastStore((s) => s.push)
   const [query, setQuery] = useState('')
   const [recording, setRecording] = useState<string | null>(null)
@@ -129,6 +163,57 @@ export function KeyboardSettingsPage() {
     setRecording(null)
     setStatus('')
   }
+
+  const leaderListening = recording === LEADER_RECORDING
+
+  const startLeaderRecording = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (leaderListening) {
+      stopRecording()
+      return
+    }
+    focusQuietly(event.currentTarget)
+    setRecording(LEADER_RECORDING)
+    setStatus('Press the new key for the leader, or Escape to cancel.')
+  }
+
+  const onRecordLeaderKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    // Tab leaves the recorder, so a keyboard user is never trapped in it.
+    if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey) {
+      stopRecording()
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.key === 'Escape') {
+      stopRecording()
+      return
+    }
+    if (['Meta', 'Control', 'Alt', 'Shift'].includes(event.key)) return
+    const key = leaderKeyFromEvent(event.nativeEvent)
+    if (!key) {
+      setStatus(`The leader is one printable key with no ${isPrimaryModifierOS(os) ? 'Command or Control' : 'Ctrl'} or Alt. Press another, or Escape to cancel.`)
+      return
+    }
+    const conflict = VIM_KEY_TABLE.find(
+      (entry) => entry.id !== 'leader' && entry.keys.length === 1 && keyMatches(entry.keys[0], event.nativeEvent),
+    )
+    if (conflict) {
+      setStatus(`That key is already used for ${conflict.label}. Press another, or Escape to cancel.`)
+      return
+    }
+    setRecording(null)
+    setVimLeader(key)
+    setStatus(`Leader key: ${vimKeyLabel(key)}`)
+  }
+
+  const vimSetting = (recordingLeader: boolean) => (
+    <VimModeSetting
+      recording={recordingLeader}
+      onToggleLeaderRecording={startLeaderRecording}
+      onLeaderKeyDown={onRecordLeaderKey}
+      onLeaderBlur={() => recordingLeader && stopRecording()}
+    />
+  )
 
   const store = (command: string, key: string | null | undefined, done: string) => {
     save.mutate((bindings) => withBinding(bindings, command, key), {
@@ -177,7 +262,7 @@ export function KeyboardSettingsPage() {
   if (!supported) {
     return (
       <SettingsPage title="Keyboard shortcuts" description="This server is older than custom shortcuts. Update OpenAgentd on it to change them.">
-        {hasFinePointer() ? <VimModeSetting /> : null}
+        {hasFinePointer() ? vimSetting(leaderListening) : null}
       </SettingsPage>
     )
   }
@@ -190,7 +275,7 @@ export function KeyboardSettingsPage() {
       error={data ? null : error}
     >
       <div className="flex flex-col gap-4">
-        {hasFinePointer() && <VimModeSetting />}
+        {hasFinePointer() && vimSetting(leaderListening)}
         <SearchBar label="Search shortcuts" placeholder="Search shortcuts" value={query} onSearch={setQuery} onChange={(e) => setQuery(e.target.value)} />
         <p role="status" className={status ? TEXT.hint : 'sr-only'}>{status}</p>
         {shown.map((group) => (

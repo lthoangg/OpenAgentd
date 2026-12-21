@@ -252,6 +252,8 @@ describe('Vim mode — the pending prefix machine', () => {
     expect(vimPrefixMachine.moves()).toEqual([
       ['idle', 'begin'],
       ['idle', 'reset'],
+      ['pending', 'open'],
+      ['pending', 'back'],
       ['pending', 'complete'],
       ['pending', 'end'],
       ['pending', 'repeat'],
@@ -261,7 +263,7 @@ describe('Vim mode — the pending prefix machine', () => {
 
   it('rejects every move its table does not list', () => {
     const listed = new Set(vimPrefixMachine.moves().map(([state, event]) => `${state}/${event}`))
-    for (const state of [VIM_PREFIX_IDLE, { kind: 'pending', first: 'g' } as const]) {
+    for (const state of [VIM_PREFIX_IDLE, { kind: 'pending', first: 'g', path: [] } as const]) {
       for (const event of [{ type: 'begin', first: 'g' } as const, { type: 'complete' } as const, { type: 'end' } as const, { type: 'repeat' } as const, { type: 'reset' } as const]) {
         if (listed.has(`${state.kind}/${event.type}`)) continue
         expect(() => vimPrefixMachine.transition(state, event)).toThrow(IllegalTransition)

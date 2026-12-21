@@ -218,7 +218,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // guard's viewer switch, the type-to-focus skip and the transcript's
 // arrow/Home/End step: 0.6 kB raw / 0.17 kB gzip over, so eagerBytes and
 // eagerGzipBytes rose by that much.
-export const LIMITS = { eagerBytes: 2_018_400, eagerGzipBytes: 682_700, largestChunkBytes: 1_015_600 }
+// Vim mode's leader key setting keeps one printable character and its check
+// in the startup display prefs store (0.2 kB raw / 0.1 kB gzip, measured
+// 2.0186 MB / 682.7 kB), so the startup limits rose by that much.
+export const LIMITS = { eagerBytes: 2_018_600, eagerGzipBytes: 682_800, largestChunkBytes: 1_015_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

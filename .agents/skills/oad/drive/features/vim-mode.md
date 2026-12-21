@@ -4,7 +4,8 @@ An off-by-default reading mode on a device with a fine pointer. With it on,
 bare printable keys never type: they run from one key table, or do nothing and
 show a quiet strip that names i for writing. j k h l and gg G are the arrow,
 Home and End keys pressed into the area in front, r reloads the preview page
-of the canvas tab in front, and Space waits as the leader off focused controls.
+of the canvas tab in front, and the leader (Space by default, or the recorded
+leader key) opens a quiet next-keys strip at the bottom of the window.
 Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 
 ## Sub-features
@@ -31,7 +32,7 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   through the preview's own reload command; the page forwards the mode's bare
   keys while the mode is on, under the same editable guard, so a field in the
   page keeps its keys.
-- **Prefixes without a timeout:** g, w and the leader (Space) open a pending
+- **Prefixes without a timeout:** g, w and the leader open a pending
   wait held by a state machine. No timer ends it: Esc ends it, a matching
   second key runs its entry, and any other key ends it and acts as itself.
   A held first key keeps waiting. Space on a focused control that Space
@@ -39,7 +40,23 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   button/switch/tab/menuitem/checkbox/radio/option/link role) belongs to that
   control, not the leader, because a focused control keeps its own Space
   activation and Zed scopes Vim keys to the editor rather than workspace
-  controls; a wait pending on Space ends there and the control acts.
+  controls; a wait pending on Space ends there and the control acts. While
+  the mode is on, Space no longer pages the transcript.
+- **The next-keys strip:** while a prefix waits, a quiet strip at the bottom
+  of the window lists the keys that may follow it, read from the key table so
+  a key another part adds appears with no second edit and a key the app does
+  not have is never listed. The leader opens the top level (every key the
+  mode has); a group key such as g opens its next level (g g today); Esc ends the wait
+  from any level; Backspace goes up one level and closes it at the top; a key the strip does not list ends it and
+  acts as itself. The strip takes no pointer and no focus, has no timer, and is
+  absent whenever no prefix waits. A prefix with no continuation in the table
+  yet (w before the area keys are added) shows no strip row.
+- **The leader setting:** beside the Vim switch in Settings → Keyboard
+  shortcuts, when the mode is on, a Leader key row shows the current key
+  (Space by default) and a Change button that records one printable key with
+  the page's recorder. Keys the mode already uses are refused, Escape cancels,
+  and the recorded key is stored on this device and used by the key table, the
+  strip and the shortcut sheet.
 - **File and diff viewers:** scroll-capture viewers stop counting as typing in
   the mode, so the gate and motions handle keys there.
 - **The shortcuts sheet:** while the mode is on, ⌘/ (Ctrl+/) lists a Vim
@@ -51,14 +68,20 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
 - **Desktop:** Settings → Keyboard shortcuts, turn on Vim mode, close Settings,
   then press j, k, h, l, g g or G with the cursor over the transcript, the
   sidebar, a viewer, a tab strip or a preview page; r reloads the preview; i
-  starts a message.
+  starts a message; the leader (Space by default) opens the next-keys strip,
+  where g opens its level, Backspace goes back and Esc closes it.
 - **Menu:** the Keyboard Shortcuts sheet (⌘/) names the mode's keys while it
   is on.
 - **Phone:** the switch is not shown; a phone keeps typing.
 
 ## Driving it with Playwright
 
-- Settings dialog: the switch is `getByRole("switch", { name: "Vim keybindings" })`.
+- Settings dialog: the switch is `getByRole("switch", { name: "Vim keybindings" })`;
+  the leader row's button is `getByRole("button", { name: "Change the leader key" })`
+  and the page's status line says what it waits for and saved.
+- The next-keys strip is `getByRole("status", { name: "Next keys" })`; its
+  rows name the keys and labels from the key table. It is absent when no
+  prefix waits.
 - The shortcuts sheet is the dialog "Keyboard shortcuts"; its Vim group is a
   `section` with the heading "Vim keybindings".
 - The transcript is `getByLabel("Transcript")`; read its `scrollTop` to see
@@ -77,8 +100,12 @@ Turned on in Settings → Keyboard shortcuts; a phone never shows the switch.
   keys the page left alone, and never from a field in the page.
 - On a long windowed transcript the first g g draws the earlier turns as Home
   does, and a second g g reaches the very first turn.
-- g, w and Space wait with no timeout; Esc ends the wait, and the next key
-  otherwise acts as itself.
+- g, w and the leader wait with no timeout; Esc ends the wait, Backspace goes
+  up one level (and closes it at the top), and the next key otherwise acts as
+  itself. The strip reads the key table, so w lists nothing today because the
+  table has no key after w yet.
 - Space on a focused control that Space activates presses it (or scrolls its
   native default) instead of starting the leader wait; the leader still works
   on the transcript, the page body and other areas without such a control.
+  With the mode on, Space never pages the transcript, even when the leader is
+  another key.

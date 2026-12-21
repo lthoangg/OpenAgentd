@@ -277,7 +277,9 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // the limits rose by that much.
 // Rebased onto the Settings audit and the swipe and sheet work above, the
 // hosted model measures 2038982 bytes, 689958 gzip, largest chunk 1031649.
-export const LIMITS = { eagerBytes: 2_039_020, eagerGzipBytes: 690_000, largestChunkBytes: 1_031_690 }
+// Refreshing the Automations list when a run ends or waits is startup code
+// (the global event stream): 2039103 bytes, largest chunk 1031761.
+export const LIMITS = { eagerBytes: 2_039_140, eagerGzipBytes: 690_000, largestChunkBytes: 1_031_800 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

@@ -4,7 +4,7 @@
  * The wash anchors to the viewport (`background-attachment: fixed`)
  * so the outer stage, panel gaps, sidebar, chat, docked composer bar, right dock,
  * phone screens, sticky headers, and Settings share one continuous gradient.
- * A drift theme moves it with one animation on html.
+ * A drift theme moves each surface with its own animation, all in step.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'

@@ -122,7 +122,7 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
      *
      * While the page has something of its own to go back to ([setBackState]),
      * the gesture reaches the page (`openagentd:back` events,
-     * `web/src/lib/back-button.ts`), which moves its top page with it, as
+     * `web/src/lib/back/back-button.ts`), which moves its top page with it, as
      * Android's predictive back does; the progress events need
      * `enableOnBackInvokedCallback` in the manifest
      * (`mobile/scripts/patch-android-theme.sh`). Otherwise Back goes back in

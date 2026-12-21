@@ -262,7 +262,7 @@ fn save_last_account_device(app: &AppHandle, device_id: Option<&str>) {
 
 /// Android Back on the app's first screen: background the app like a root
 /// activity does instead of finishing it (the web UI owns Back; see
-/// `web/src/lib/back-button.ts`). A no-op on iOS.
+/// `web/src/lib/back/back-button.ts`). A no-op on iOS.
 #[tauri::command]
 async fn app_move_to_background(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "android")]
@@ -279,7 +279,7 @@ async fn app_move_to_background(app: AppHandle) -> Result<(), String> {
     }
 }
 
-/// What Android Back does next (`web/src/lib/back-button.ts`): the page's
+/// What Android Back does next (`web/src/lib/back/back-button.ts`): the page's
 /// own Back while `in_app`, Android's (and its back-to-home animation)
 /// otherwise. A no-op on iOS.
 #[tauri::command]

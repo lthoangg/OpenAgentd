@@ -76,7 +76,7 @@ mod tests {
         assert_eq!(refusal(&answer(401, "unauthorized")), TokenRefusal::SignedOut);
         assert_eq!(refusal(&answer(403, "account_closing")), TokenRefusal::Unavailable);
         assert_eq!(refusal(&answer(403, "account_unavailable")), TokenRefusal::Unavailable);
-        // Cloud asks for a retry with backoff (rate limited, or a D1 read failed):
+        // Cloud asks for a retry with backoff (rate limited, or its access read failed):
         // the turn retries and Settings says it cannot check, not "no access".
         assert!(matches!(refusal(&answer(429, "rate_limited")), TokenRefusal::Unreachable(_)));
         assert!(matches!(refusal(&answer(503, "temporarily_unavailable")), TokenRefusal::Unreachable(_)));

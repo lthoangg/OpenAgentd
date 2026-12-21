@@ -22,7 +22,7 @@ oxc_ast = "0.162"
 oxc_codegen = "0.162"
 oxc_diagnostics = "0.162"
 oxc_parser = "0.162"
-oxc_semantic = "0.162"
+oxc_semantic = "0.163"
 oxc_span = "0.162"
 oxc_transformer = "0.162"
 

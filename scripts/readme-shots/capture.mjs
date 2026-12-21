@@ -8,7 +8,8 @@
 // each wrapped in a device frame by frame.mjs: a macOS window for desktop scenes,
 // an iPhone for the phone scene.
 import { chromium } from "playwright"
-import { mkdirSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
+import { routeDashboardDemo } from "./dashboard-demo.mjs"
 import { frameShot, toWebp, PHONE_HOME_AREA, PHONE_STATUS_BAR } from "./frame.mjs"
 
 const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/oad-demo"
@@ -17,7 +18,8 @@ const API = process.env.API ?? "http://127.0.0.1:8787/api"
 const OUT_DIR = process.env.OUT_DIR ?? `${SHOTS_DIR}/out`
 const THEMES = (process.env.THEMES ?? "light,dark").split(",")
 const RAW_DIR = `${SHOTS_DIR}/raw`
-const S = JSON.parse(readFileSync(`${SHOTS_DIR}/sessions.json`, "utf8"))
+// Written by `run.sh stage`; the dashboard scene needs no staged sessions.
+const S = existsSync(`${SHOTS_DIR}/sessions.json`) ? JSON.parse(readFileSync(`${SHOTS_DIR}/sessions.json`, "utf8")) : {}
 
 const DESKTOP = { width: 1600, height: 1000 }
 // The iPhone frame adds the status bar and home indicator around the page, so the
@@ -212,6 +214,19 @@ const scenes = {
     await blur(page)
   },
 
+  // Invented sessions (dashboard-demo.mjs), no model calls. Motion stays on so
+  // the working sessions' curves are caught mid-flow.
+  dashboard: Object.assign(
+    async (page) => {
+      // Not open(): the Dashboard holds no visible `main` landmark.
+      await page.goto(WEB_URL + "/dashboard", { waitUntil: "load" })
+      await page.locator("[data-dashboard-counts]").waitFor()
+      await settle(page, 3000)
+      await blur(page)
+    },
+    { setup: routeDashboardDemo, motion: true },
+  ),
+
   // For openagentd.dev only: the README has no Automations tile, so the raw PNG is the output.
   automations: Object.assign(
     async (page) => {
@@ -269,8 +284,9 @@ try {
       const viewport = scene.viewport ?? DESKTOP
       const device = viewport === PHONE ? "phone" : "desktop"
       const framed = !scene.rawOnly && scene.frame !== false
-      const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: "reduce" })
+      const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: scene.motion ? "no-preference" : "reduce" })
       if (device === "desktop" && (framed || scene.macShell)) await macDesktopShell(ctx)
+      await scene.setup?.(ctx)
       // Headless screenshots miss xterm's WebGL canvas; without WebGL it falls back to the DOM renderer.
       await ctx.addInitScript(() => {
         const getContext = HTMLCanvasElement.prototype.getContext

@@ -42,6 +42,16 @@ Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, a GitHub Copilo
 
 <table>
   <tr>
+    <td colspan="2" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/dashboard-dark.webp">
+        <img src="documents/assets/readme/dashboard-light.webp" alt="The Dashboard: each running session and what it does, linked to its repository and branch">
+      </picture>
+      <h3>See everything that runs</h3>
+      The Dashboard, atop the sidebar on a desktop or tablet, shows each running session, what it does and its branch, across every workspace. A session that needs you has its button right there: <b>Approve</b>, <b>Answer</b> or <b>Review plan</b>.
+    </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">

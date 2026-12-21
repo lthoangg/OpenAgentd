@@ -269,7 +269,15 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Sharing "Reply in chat" with the transcript, so the error the stop card
 // shows is said once and comes back to the transcript with the box, added
 // 244 bytes raw / 154 gzip to the index chunk.
-export const LIMITS = { eagerBytes: 2_034_400, eagerGzipBytes: 688_200, largestChunkBytes: 1_021_770 }
+// The hosted model's one-time allowance ("About 62M of 100M tokens left",
+// "Ends in 18d") and its ended refusal added 459 bytes raw / 210 gzip
+// (2.0224 MB / 683.6 kB, the index chunk 1.0256 MB): the tray popup's
+// providerView is its own entry (375 bytes), the usage schema is read at
+// startup (60), and the stop card's refusal codes are startup code (18), so
+// the limits rose by that much.
+// Rebased onto the Settings audit and the swipe and sheet work above, the
+// hosted model measures 2038982 bytes, 689958 gzip, largest chunk 1031649.
+export const LIMITS = { eagerBytes: 2_039_020, eagerGzipBytes: 690_000, largestChunkBytes: 1_031_690 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

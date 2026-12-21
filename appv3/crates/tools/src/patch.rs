@@ -363,7 +363,19 @@ fn ambiguous_error(path: &str, starts: &[usize], old: &[String]) -> ToolError {
     ))
 }
 
-pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(String, Vec<Value>), ToolError> {
+/// `name:count` for each rule that placed a hunk, for the `patch_applied`
+/// log line: how often a looser rule decided where an edit went.
+fn rule_counts(rules: &[&str]) -> String {
+    let mut counts = std::collections::BTreeMap::new();
+    for r in rules {
+        *counts.entry(*r).or_insert(0usize) += 1;
+    }
+    counts.iter().map(|(r, n)| format!("{r}:{n}")).collect::<Vec<_>>().join(",")
+}
+
+/// The new text, the hunk line numbers for the diff view, and the rule that
+/// placed each hunk.
+pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(String, Vec<Value>, Vec<&'static str>), ToolError> {
     let crlf = content.contains("\r\n");
     let norm = content.replace("\r\n", "\n").replace('\r', "\n");
     let trailing = norm.ends_with('\n') || norm.is_empty();
@@ -374,6 +386,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
     let mut delta: i64 = 0;
     let mut cursor = 0usize;
     let mut hunks = vec![];
+    let mut rules = vec![];
     for c in chunks {
         let (mut old, mut new) = (c.old.clone(), c.new.clone());
         let mut scope_start = cursor;
@@ -387,8 +400,14 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 cursor = scope_start;
                 continue;
             }
-            let mut starts = or_else(in_scope(find_matches(&lines, &old, false)), &|| in_scope(find_matches(&lines, &old, true)));
+            let mut rule = "exact";
+            let mut starts = in_scope(find_matches(&lines, &old, false));
+            if starts.is_empty() {
+                rule = "trailing_whitespace";
+                starts = in_scope(find_matches(&lines, &old, true));
+            }
             if starts.is_empty() && c.raw_old != c.old {
+                rule = "raw";
                 starts = or_else(in_scope(find_matches(&lines, &c.raw_old, false)), &|| in_scope(find_matches(&lines, &c.raw_old, true)));
             }
             if starts.is_empty() {
@@ -398,6 +417,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 return Err(ambiguous_error(path, &starts, &old));
             }
             cursor = starts[0] + old.len();
+            rules.push(rule);
             continue;
         }
         let start;
@@ -405,14 +425,18 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
         if old.is_empty() {
             start = scope_start;
             actual_new = new.clone();
+            rules.push("insert");
         } else {
+            let mut rule = "exact";
             let mut starts = in_scope(find_matches(&lines, &old, false));
             if starts.is_empty() {
+                rule = "trailing_whitespace";
                 starts = in_scope(find_matches(&lines, &old, true));
             }
             if starts.is_empty() && c.raw_old != c.old {
                 starts = or_else(in_scope(find_matches(&lines, &c.raw_old, false)), &|| in_scope(find_matches(&lines, &c.raw_old, true)));
                 if !starts.is_empty() {
+                    rule = "raw";
                     old = c.raw_old.clone();
                     new = c.raw_new.clone();
                 }
@@ -421,6 +445,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 if let Some(bare) = strip_line_numbers(&old) {
                     let bs = or_else(in_scope(find_matches(&lines, &bare, false)), &|| in_scope(find_matches(&lines, &bare, true)));
                     if !bs.is_empty() {
+                        rule = "line_numbers";
                         starts = bs;
                         old = bare;
                         new = strip_line_numbers(&new).unwrap_or(new);
@@ -430,6 +455,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
             if starts.is_empty() {
                 let is = in_scope(find_indent_tolerant(&lines, &old));
                 if is.len() == 1 {
+                    rule = "indent";
                     starts = is;
                     old = lines[starts[0]..starts[0] + old.len()].to_vec();
                     new = adjust_indent(&old, &c.old, &new);
@@ -441,6 +467,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
             if starts.len() > 1 {
                 return Err(ambiguous_error(path, &starts, &c.old));
             }
+            rules.push(rule);
             start = starts[0];
             let window = lines[start..start + old.len()].to_vec();
             let mut an = new.clone();
@@ -465,7 +492,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
     if crlf {
         next = next.replace('\n', "\r\n");
     }
-    Ok((next, hunks))
+    Ok((next, hunks, rules))
 }
 
 #[derive(Clone)]
@@ -565,6 +592,7 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
     let mut virt: HashMap<PathBuf, Option<VFile>> = HashMap::new();
     let mut touched: Vec<PathBuf> = vec![];
     let mut metadata: Vec<Value> = vec![];
+    let mut rules: Vec<&'static str> = vec![];
     let load =
         |p: &PathBuf, original: &mut HashMap<PathBuf, Option<Snap>>, virt: &mut HashMap<PathBuf, Option<VFile>>, touched: &mut Vec<PathBuf>| -> Result<Option<VFile>, ToolError> {
             if !virt.contains_key(p) {
@@ -617,7 +645,8 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
             return Err(verr(format!("File not found: {}{}", paths.display_path(&resolved), paths.absolute_path_hint(&fp.path))));
         };
         let content = String::from_utf8(cur.content.clone()).map_err(|e| verr(format!("'utf-8' codec can't decode byte: {e}")))?;
-        let (new_content, hunks) = apply_chunks(&content, &fp.chunks, &fp.path)?;
+        let (new_content, hunks, placed) = apply_chunks(&content, &fp.chunks, &fp.path)?;
+        rules.extend(placed);
         let updated = VFile { content: new_content.into_bytes(), mode: cur.mode };
         match target {
             None => {
@@ -739,7 +768,7 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
         }
         return Err(e);
     }
-    tracing::info!("patch_applied files={}", changed.len());
+    tracing::info!("patch_applied files={} rules={}", changed.len(), rule_counts(&rules));
     let summary = changed.iter().map(|p| paths.display_path(p)).collect::<Vec<_>>().join("\n");
     let meta = appv3_core::pyjson::dumps_compact(&json!({"files": metadata}));
     let notes: String = memory_notes.iter().map(|n| format!("\n{n}")).collect();

@@ -339,3 +339,20 @@ fn write_file_refuses_a_file_state_the_write_did_not_expect() {
     write_file(&d, "new.txt", "x", false).unwrap();
     assert_eq!(std::fs::read_to_string(t.path().join("old.txt")).unwrap(), "new");
 }
+
+/// Each hunk reports the rule that placed it, so the log shows how often a
+/// looser rule decided where an edit went.
+#[test]
+fn each_hunk_names_the_rule_that_placed_it() {
+    let chunks = |text: &str| parse_patch(text).unwrap().remove(0).chunks;
+    let file = "fn a() {\n    one();\n}\nfn b() {\n    two();\n}\n";
+    let exact = chunks("*** Begin Patch\n*** Update File: f.rs\n@@\n fn a() {\n-    one();\n+    uno();\n*** End Patch");
+    let indent = chunks("*** Begin Patch\n*** Update File: f.rs\n@@\n-  two();\n+  dos();\n*** End Patch");
+    let both = [exact.clone(), indent.clone()].concat();
+    let (out, _, rules) = apply_chunks(file, &both, "f.rs").unwrap();
+    assert_eq!(out, "fn a() {\n    uno();\n}\nfn b() {\n    dos();\n}\n");
+    assert_eq!(rules, ["exact", "indent"]);
+    let spaced = chunks("*** Begin Patch\n*** Update File: f.rs\n@@\n fn a() {  \n-    one();\n+    uno();\n*** End Patch");
+    assert_eq!(apply_chunks(file, &spaced, "f.rs").unwrap().2, ["trailing_whitespace"]);
+    assert_eq!(rule_counts(&["indent", "exact", "exact"]), "exact:2,indent:1");
+}

@@ -120,13 +120,18 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect.poll(fromEnd).toBeLessThan(before)
   })
 
-  await step("Ctrl+d, Ctrl+u and z do nothing, and PageUp and PageDown stay native", async () => {
+  await step("Ctrl+d and Ctrl+u do not scroll or type, z is swallowed, and PageUp and PageDown stay native", async () => {
     await transcript.getByText(`Final turn ${run}`).click()
     await expect(input).not.toBeFocused()
     await page.keyboard.press("Shift+G")
     await expect.poll(fromEnd).toBeLessThanOrEqual(1)
     const atEnd = await scrollTop()
+    // On Linux Ctrl+D is also the app's Mod+D canvas toggle, so pair it to
+    // return the canvas while still checking the transcript does not scroll.
     await page.keyboard.press("Control+d")
+    expect(await scrollTop()).toBe(atEnd)
+    await page.keyboard.press("Control+d")
+    expect(await scrollTop()).toBe(atEnd)
     await page.keyboard.press("Control+u")
     expect(await scrollTop()).toBe(atEnd)
     await page.keyboard.press("z")
@@ -135,14 +140,14 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     await expect(hint).toBeVisible()
     const prevented = await page.evaluate(() => {
       const target = document.activeElement ?? document.body
-      const keys = [["d", true], ["u", true], ["PageUp", false], ["PageDown", false]]
+      const keys = [["u", true], ["PageUp", false], ["PageDown", false]]
       return keys.map(([key, ctrlKey]) => {
         const event = new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true })
         target.dispatchEvent(event)
         return event.defaultPrevented
       })
     })
-    expect(prevented).toEqual([false, false, false, false])
+    expect(prevented).toEqual([false, false, false])
   })
 
   await step("gg goes to the top and G to the bottom of the transcript", async () => {

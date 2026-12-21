@@ -177,7 +177,7 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     await expect(editor).toHaveCount(0)
     // Back on the list, one question was enough; reopening shows the saved text.
     await expect(page.getByRole("dialog", { name: "Discard changes?" })).toHaveCount(0)
-    await page.locator("[data-agents-pane] button").filter({ hasText: name }).first().click()
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: new RegExp(`^${name} `) }).click()
     await expect(text).toHaveValue(saved)
     await editor.getByRole("button", { name: "Back to Agents" }).click()
     await expect(editor).toHaveCount(0)

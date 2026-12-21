@@ -11,6 +11,8 @@ import type { DesignFeedback } from '@/lib/design-feedback'
 import { buildDesignFeedback } from '@/components/Preview/preview-comments'
 import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { installVimModeBindings } from '@/lib/keyboard/vim-bindings'
+import { beginVimPrefix, pendingVimPrefix } from '@/lib/keyboard/vim-prefix'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -389,19 +391,42 @@ describe('PreviewTabView', () => {
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect(commands.some((c) => c.type === 'keymap')).toBe(true))
     type Forwarded = { key: string; mod?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean }
-    const latest = () => {
+    const latestKeymap = () => {
       const keymaps = commands.filter((c) => c.type === 'keymap')
       const last = keymaps[keymaps.length - 1]
       if (!last) throw new Error('no keymap sent yet')
-      return (last.keymap as { chords: Forwarded[] }).chords
+      return last.keymap as { chords: Forwarded[]; vim?: boolean }
     }
+    const latest = () => latestKeymap().chords
     const bare = (key: string) => (chord: Forwarded) => chord.key === key && !chord.mod && !chord.ctrl && !chord.shift && !chord.alt
-    for (const key of ['g', 'h', 'j', 'k', 'l', 'w', 'r', 'i', ' ']) expect([key, latest().some(bare(key))]).toEqual([key, true])
+    expect(latestKeymap().vim).toBe(true)
+    for (const key of ['g', 'h', 'j', 'k', 'l', 'w', 'r', 'i', ' ', 'Backspace']) expect([key, latest().some(bare(key))]).toEqual([key, true])
     expect(latest().some((chord) => chord.key === 'g' && chord.shift === true && !chord.mod && !chord.ctrl && !chord.alt)).toBe(true)
     // Turning the mode off sends the page a keymap without them (⌘J keeps mod).
     act(() => useDisplayPrefsStore.setState({ vimMode: false }))
     await waitFor(() => expect(latest().some(bare('j'))).toBe(false))
-    for (const key of ['g', 'h', 'k', 'l', 'w', 'r', 'i', ' ']) expect([key, latest().some(bare(key))]).toEqual([key, false])
+    expect(latestKeymap().vim).not.toBe(true)
+    for (const key of ['g', 'h', 'k', 'l', 'w', 'r', 'i', ' ', 'Backspace']) expect([key, latest().some(bare(key))]).toEqual([key, false])
+  })
+
+  it('ends the Vim prefix wait when the page reports a key it did not forward', async () => {
+    useDisplayPrefsStore.setState({ vimMode: true })
+    const dispose = installVimModeBindings()
+    try {
+      const { frameWindow, commands } = await renderView()
+      fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+      await waitFor(() => expect(commands.some((c) => c.type === 'keymap')).toBe(true))
+      beginVimPrefix(' ')
+      expect(document.querySelector('[data-vim-next-keys]')).not.toBeNull()
+      fromPage(frameWindow, { type: 'end' })
+      expect(pendingVimPrefix()).toBeNull()
+      expect(document.querySelector('[data-vim-next-keys]')).toBeNull()
+      beginVimPrefix(' ')
+      fromPage(frameWindow, { type: 'end' }, 'http://evil.example')
+      expect(pendingVimPrefix()).toBe(' ')
+    } finally {
+      dispose()
+    }
   })
 
   it('resends the page keymap when the Vim leader key changes', async () => {

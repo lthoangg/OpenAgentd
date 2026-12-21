@@ -39,6 +39,8 @@ export interface FrameKeymap {
   chords: ForwardedChord[]
   /** Also forward Escape the page did not handle. */
   escape: boolean
+  /** Vim mode is on: post ``end`` when a key was not forwarded, ending a pending prefix. */
+  vim?: boolean
 }
 
 function forwardedChord(chord: KeyChord): ForwardedChord {

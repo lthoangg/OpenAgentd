@@ -64,6 +64,8 @@ export type PageMessage =
   | { type: 'agent'; action: string }
   /** A dock shortcut pressed while focus was in the page. */
   | { type: 'shortcut'; name: 'toggle-design' | 'close-tab' }
+  /** A page key was not forwarded in Vim mode, so a pending prefix wait ends. */
+  | { type: 'end' }
   /**
    * Not from a previewed page: the app's relay could not tunnel the frame's
    * connection to the server and answered with its own page, which says why
@@ -167,6 +169,8 @@ function parsePageData(data: unknown): PageMessage | null {
       return typeof data.action === 'string' && data.action ? { type: 'agent', action: data.action.slice(0, 40) } : null
     case 'shortcut':
       return data.name === 'toggle-design' || data.name === 'close-tab' ? { type: 'shortcut', name: data.name } : null
+    case 'end':
+      return { type: 'end' }
     case 'relay-error':
       return typeof data.message === 'string' && data.message.trim() ? { type: 'relay-error', message: data.message.trim().slice(0, 400) } : null
     default:

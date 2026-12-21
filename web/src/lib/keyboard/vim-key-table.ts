@@ -181,8 +181,9 @@ export function entriesExtending(prefix: readonly string[], event: KeyboardEvent
 
 /**
  * The keys a preview page forwards to the app while the mode is on: every
- * character that starts a table entry, so a page that uses a key itself
- * still keeps it (the inspector runs its handler first).
+ * character that starts a table entry and Backspace (to go up a prefix
+ * level), so a page that uses a key itself still keeps it (the inspector
+ * runs its handler first).
  */
 export function vimForwardedChords(): KeyChord[] {
   const seen = new Set<string>()
@@ -197,6 +198,7 @@ export function vimForwardedChords(): KeyChord[] {
       chords.push(chord)
     }
   }
+  chords.push({ key: 'Backspace' })
   return chords
 }
 

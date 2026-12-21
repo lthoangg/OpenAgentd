@@ -335,14 +335,13 @@ async fn off_the_provider_is_gone() {
     assert!(e.to_string().starts_with("Unsupported provider 'agentd'."), "{e}");
     std::env::set_var(FLAG_ENV, "off");
     assert!(build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()).is_err());
-    // On, with no endpoint in this build and no override: not available.
-    std::env::set_var(FLAG_ENV, "on");
-    std::env::remove_var(BASE_URL_ENV);
-    match build_provider(Some(&format!("{PROVIDER_ID}:hosted-model")), Kwargs::new()) {
-        Err(ProviderError::Unconfigured(m)) => assert_eq!(m, hosted_model::UNAVAILABLE),
-        other => panic!("{:?}", other.map(|p| p.model().to_string())),
-    }
     assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn without_an_override_the_build_uses_the_production_endpoint() {
+    std::env::remove_var(BASE_URL_ENV);
+    assert_eq!(hosted_model::base_url().as_deref(), Some("https://model.openagentd.dev/v1"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

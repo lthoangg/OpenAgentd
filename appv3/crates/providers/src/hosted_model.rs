@@ -54,9 +54,8 @@ pub const FLAG_ENV: &str = "OPENAGENTD_HOSTED_MODEL";
 /// Points a debug build at another endpoint (a local gate).
 pub const BASE_URL_ENV: &str = "OPENAGENTD_HOSTED_MODEL_URL";
 
-/// The endpoint release builds use. Empty until it is public: a build
-/// without one has no hosted model.
-const PINNED_BASE_URL: &str = "";
+/// The endpoint every build uses unless a debug build overrides it.
+const PINNED_BASE_URL: &str = "https://model.openagentd.dev/v1";
 
 pub const UNAVAILABLE: &str = "The hosted model is not available right now.";
 pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the hosted model.";

@@ -207,7 +207,8 @@ function markSessionRunning(
     return
   }
   // An automation's runs fold under one row, whose summary (count, running,
-  // waiting) the server computes: read again the lists that hold a run of it.
+  // waiting) the server computes: read again the lists that hold a run of it,
+  // and the Automations list, whose rows say a run works or waits.
   const run = cachedRunOf(queryClient, sessionId)
   if (run) {
     queryClient.invalidateQueries({
@@ -215,6 +216,7 @@ function markSessionRunning(
       predicate: (query) => holdsRunOf(query.state.data as CachedRunPages, run.workspace, run.name),
     })
     queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
+    queryClient.invalidateQueries({ queryKey: queryKeys.scheduler.list() })
     return
   }
   queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })

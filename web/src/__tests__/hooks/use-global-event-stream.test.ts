@@ -629,6 +629,28 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(queryKeys.scheduler.list())?.isInvalidated).toBe(false)
   })
 
+  // The Automations list shows a run working or waiting (`runs` on each
+  // task, computed by the server): a run's turn ending reads it again.
+  it('invalidates the scheduler list when an automation run ends its turn', async () => {
+    const client = new QueryClient()
+    client.setQueryData(queryKeys.scheduler.list(), [])
+    client.setQueryData(queryKeys.session.sessions.infinite(), {
+      pages: [{
+        data: [{ id: 'run-6', title: 'Run 6', agent_name: 'lead', created_at: null, updated_at: null, running: true, workspace: '/w', scheduled_task_name: 'triage' }],
+        next_cursor: null,
+        has_more: false,
+      }],
+      pageParams: [null],
+    })
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+
+    await handleGlobalEvent(client, 'session_turn_completed', {
+      session_id: 'run-6', status: 'completed',
+    }, 1, () => 1)
+
+    expect(client.getQueryState(queryKeys.scheduler.list())?.isInvalidated).toBe(true)
+  })
+
   it('reconciles the active session on resume and attaches its stream only when REST reports it working', async () => {
     const loadSession = mock(async () => { useAgentStore.setState({ sessionRun: runOf(true) }) })
     const connectStream = mock(() => new AbortController())

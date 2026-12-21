@@ -142,8 +142,7 @@ const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHOR
 
 /** The page's forwarder list: the app's chords, plus Vim mode's while it is on. */
 function pageKeymap(os: Parameters<typeof frameKeymap>[0], vimMode: boolean) {
-  const keymap = frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS)
-  return vimMode ? { ...keymap, vim: true } : keymap
+  return { ...frameKeymap(os, vimMode ? [...PAGE_EXTRA_CHORDS, ...vimForwardedChords()] : PAGE_EXTRA_CHORDS), ...(vimMode ? { vim: true } : {}) }
 }
 
 /** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
@@ -397,9 +396,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           else toggleDesignRef.current()
           break
         case 'end':
-          if (!activeRef.current) break
-          endVimPrefix()
-          hideVimWriteHint()
+          if (activeRef.current) { endVimPrefix(); hideVimWriteHint() }
           break
         case 'relay-error':
           // The relay's page, in place of the previewed one. Say why here;

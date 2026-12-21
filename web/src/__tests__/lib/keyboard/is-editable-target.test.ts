@@ -58,6 +58,19 @@ describe('isEditableTarget', () => {
     expect(isEditableTarget(child)).toBe(true)
   })
 
+  it('stops counting a scroll-capture viewer as typing when asked', () => {
+    const container = document.createElement('div')
+    container.setAttribute('data-scroll-capture', '')
+    const child = document.createElement('span')
+    container.appendChild(child)
+    document.body.appendChild(container)
+    expect(isEditableTarget(child, false)).toBe(false)
+    // A real field inside the viewer still counts.
+    const field = document.createElement('input')
+    container.appendChild(field)
+    expect(isEditableTarget(field, false)).toBe(true)
+  })
+
   it('returns true for a nested child of a focused input wrapper', () => {
     const wrapper = document.createElement('div')
     const input = document.createElement('input')

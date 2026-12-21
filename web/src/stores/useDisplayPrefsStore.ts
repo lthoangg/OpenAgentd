@@ -29,7 +29,7 @@
  * under the composer (``NewSession/KeyHintsLine``); it stops at
  * ``KEY_HINT_VIEWS``, and ``endKeyHints`` ends it early.
  *
- * ``vimMode``: bare j/k/r read instead of typing (``lib/keyboard/vim-mode``).
+ * ``vimMode``: bare keys run from one key table or never type (``lib/keyboard/vim-key-table``).
  * It is on a device with a fine pointer only; a phone never shows the switch,
  * so a touch install keeps it off.
  *

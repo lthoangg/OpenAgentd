@@ -13,6 +13,7 @@ import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 
 import { formatChord, type KeyChord } from './chord'
 import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from './history-keys'
+import { VIM_KEY_TABLE, vimKeyLabel } from './vim-key-table'
 
 interface ShortcutHelpEntry {
   label: string
@@ -125,14 +126,12 @@ export function shortcutHelp(os: OS, { desktopApp = false, vimMode = false }: Sh
         keys('Menu for the focused item', { key: 'F10', shift: true }),
       ],
     },
-    // The mode's keys are bare letters, so they are spelled as they are typed.
+    // The mode's keys are bare characters, spelled as typed; every row is
+    // read from the one key table.
     ...(vimMode
       ? [{
           title: 'Vim keybindings',
-          entries: [
-            { label: 'Scroll the area in front three lines', keys: ['j', 'k'] },
-            { label: 'Reload the preview page', keys: ['r'] },
-          ],
+          entries: VIM_KEY_TABLE.map((entry) => ({ label: entry.label, keys: entry.keys.map(vimKeyLabel) })),
         }]
       : []),
     {

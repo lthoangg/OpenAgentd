@@ -693,6 +693,12 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
   }
 
+  var SPACE_ACTIVATED = 'button,summary,a[href],[role="button"],[role="switch"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="checkbox"],[role="radio"],[role="option"],[role="link"]';
+
+  function spaceActivates(el) {
+    return !!el && el.nodeType === 1 && typeof el.closest === 'function' && !!el.closest(SPACE_ACTIVATED);
+  }
+
   var isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
   // Key presses in the page never reach the dock. Once the dock sends its
@@ -723,8 +729,12 @@
         if (!event.ctrlKey || event.metaKey) continue;
       } else if (other || primary !== !!c.mod) continue;
       if (event.altKey !== !!c.alt || event.shiftKey !== !!c.shift) continue;
-      // Like the dock: chords without Cmd/Ctrl are typing inside a field.
-      if (!c.mod && !c.ctrl && isEditable(event.target)) continue;
+      // Like the dock: chords without Cmd/Ctrl are typing inside a field,
+      // and bare Space on a focused control belongs to that control.
+      if (!c.mod && !c.ctrl) {
+        if (isEditable(event.target)) continue;
+        if (!c.alt && !c.shift && key === ' ' && spaceActivates(event.target)) continue;
+      }
       if (c.code ? event.code === c.code : key === c.key) return true;
     }
     return false;

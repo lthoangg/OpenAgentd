@@ -2,7 +2,7 @@
  * Registers the Preview tab in front as Vim mode's scroll target.
  *
  * The previewed page runs on another origin, so the app cannot scroll it: this
- * hands ``lib/keyboard/vim-mode`` the tab's iframe and the two commands it
+ * hands ``lib/keyboard/vim-motion`` and ``vim-key-table`` the tab's iframe and the two commands it
  * sends (``scroll`` and the existing ``reload``). A tab that is not in front
  * registers nothing, so a key press always reaches the page being read.
  */

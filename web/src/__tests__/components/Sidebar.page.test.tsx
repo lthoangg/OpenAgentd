@@ -506,7 +506,7 @@ describe('Sidebar page mode: search', () => {
   it('closes the search on Android Back before Back leaves Sessions', async () => {
     const { view } = await renderPage()
     const bar = view.container.querySelector('[data-sessions-page-bar]') as HTMLElement
-    const { handleBackPress, registerBackHandler } = await import('@/lib/back-button')
+    const { handleBackPress, registerBackHandler } = await import('@/lib/back/back-button')
     const leave = mock(() => {})
     const unregister = registerBackHandler(leave)
     try {

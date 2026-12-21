@@ -18,7 +18,7 @@ mock.module('@tauri-apps/api/core', () => ({
   },
 }))
 
-const { handleBackPress, installAndroidBackButton, registerBackHandler, _resetBackHandlersForTests } = await import('@/lib/back-button')
+const { handleBackPress, installAndroidBackButton, registerBackHandler, _resetBackHandlersForTests } = await import('@/lib/back/back-button')
 const { pushLayer, removeLayer, _resetLayersForTests } = await import('@/lib/keyboard/layers')
 
 function flush(): Promise<void> {

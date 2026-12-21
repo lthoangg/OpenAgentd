@@ -86,7 +86,7 @@ import { APP_EVENTS } from '@/lib/app-events'
 import { registerTerminalRunner } from '@/lib/terminal-run'
 import { requestTerminalShow } from '@/stores/useTerminalStore'
 import { useTerminalFinishedNotice } from '../Terminal/use-terminal-finished-notice'
-import { useBackHandler } from '@/lib/back-button'
+import { useBackHandler } from '@/lib/back/back-button'
 import type { WorkspaceFileInfo } from '@/api/types'
 import type { AttachmentTabRequest, DiffTabRequest, DockView, DockViewRequest, PreviewTabRequest, TerminalRunRequest } from '../WorkspacePanel/dock-tabs'
 import {

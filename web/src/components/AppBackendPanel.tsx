@@ -95,8 +95,7 @@ import {
 // The phone's account rows draw with it.
 export { ServerRow }
 
-// Without a shell to ask (a browser) nothing was saved: the page's own server is the one row.
-const NO_SERVERS: SavedAppServer[] = []
+const NO_SERVERS: SavedAppServer[] = [] // A browser saves none; an empty Local servers group is not drawn.
 
 /** How often the background connection states refresh while the panel is open. */
 const WATCH_POLL_MS = 3000
@@ -742,7 +741,6 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       {!loaded ? null : connectedRows.length > 0 ? (
         <ComputerGroup id="connected" title="Connected to" current>{connectedRows}</ComputerGroup>
       ) : accountParts ? accountParts('in_use') : null}
-      {/* Empty once loaded, with Add by address drawn by the host: no group. */}
       {(!loaded || localRows.length > 0 || addRow) && (
         <ComputerGroup id="local" title="Local servers" note="This computer and ones added by address">
           {loaded ? localRows : <ServerRowsSkeleton />}

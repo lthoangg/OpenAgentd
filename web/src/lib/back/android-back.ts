@@ -6,7 +6,7 @@
  * Loaded only in the Android shell. It takes the Back registry as an
  * argument: importing it would split it out of the startup chunk.
  */
-import type { BackGesture, BackShell } from '@/lib/back-button'
+import type { BackGesture, BackShell } from '@/lib/back/back-button'
 
 /** How far the page moves at the end of the gesture's travel. */
 const GESTURE_TRAVEL = 0.4

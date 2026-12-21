@@ -14,7 +14,7 @@ mock.module('@/lib/haptics', () => ({
 }))
 
 const { PhoneStack, EDGE_ZONE } = await import('@/components/phone/PhoneStack')
-const { handleBackPress, _resetBackHandlersForTests } = await import('@/lib/back-button')
+const { handleBackPress, _resetBackHandlersForTests } = await import('@/lib/back/back-button')
 
 function layers() {
   return {

@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { useBackHandler } from '@/lib/back-button'
+import { useBackHandler } from '@/lib/back/back-button'
 
 export function useSessionSearchOpen(searchSessionsKey: number, backCloses = false) {
   const [searchOpen, setSearchOpen] = useState(false)

@@ -247,7 +247,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // transcript, toasts placed above a phone's composer, the canvas list's
 // computer group, Needs you said once) added 2.8 kB raw / 0.41 kB gzip
 // (2030261 bytes, 686712 gzip); the notification prompt loads lazily.
-export const LIMITS = { eagerBytes: 2_030_290, eagerGzipBytes: 686_740, largestChunkBytes: 1_020_570 }
+// Merged with the Settings half of the same audit (one bar for every pushed
+// page, form sheets, the provider page) and the tap-safe keyboard collapse:
+// 2034366 bytes, 688170 gzip, largest chunk 1021734.
+export const LIMITS = { eagerBytes: 2_034_400, eagerGzipBytes: 688_200, largestChunkBytes: 1_021_770 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

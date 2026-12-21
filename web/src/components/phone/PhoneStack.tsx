@@ -19,7 +19,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { useBackHandler } from '@/lib/back-button'
+import { useBackHandler } from '@/lib/back/back-button'
 import { SpringValue } from '@/lib/drawer-motion'
 import { haptic, outcomeHapticFeedback } from '@/lib/haptics'
 export { EDGE_ZONE } from './useEdgeBack'

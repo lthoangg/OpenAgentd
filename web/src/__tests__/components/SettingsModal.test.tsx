@@ -173,7 +173,7 @@ describe('SettingsModal — phone navigation', () => {
   })
   it('clears a search on Android Back before Back closes Settings', async () => {
     phone = true
-    const { handleBackPress } = await import('@/lib/back-button')
+    const { handleBackPress } = await import('@/lib/back/back-button')
     useSettingsStore.setState({ open: false })
     act(() => useSettingsStore.getState().openSettings())
     renderModal()

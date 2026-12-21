@@ -63,7 +63,7 @@ await mockCockpitSurroundings()
 const { useAgentStore } = await import('@/stores/useAgentStore')
 const { AppLayout } = await import('@/routes/cockpit')
 const { useLayoutStore } = await import('@/stores/useLayoutStore')
-const { handleBackPress, _resetBackHandlersForTests } = await import('@/lib/back-button')
+const { handleBackPress, _resetBackHandlersForTests } = await import('@/lib/back/back-button')
 
 const renderLayout = () => renderAppLayout(AppLayout)
 

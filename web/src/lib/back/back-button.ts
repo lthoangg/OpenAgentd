@@ -147,7 +147,7 @@ export function installAndroidBackButton(): () => void {
   if (!isTauri || os !== 'android') return () => {}
   let stopped = false
   let stop: (() => void) | undefined
-  void import('@/lib/android-back')
+  void import('@/lib/back/android-back')
     .then(({ connectAndroidBack }) => {
       if (!stopped) stop = connectAndroidBack(shell)
     })

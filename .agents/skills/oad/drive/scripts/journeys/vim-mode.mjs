@@ -25,6 +25,20 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
   const stripRows = () => nextKeys.locator("[data-vim-next-key]").evaluateAll((els) => els.map((el) => el.getAttribute("data-vim-next-key")))
   const scrollTop = () => transcript.evaluate((el) => el.scrollTop)
   const fromEnd = () => transcript.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)
+  const windowRows = () => transcript.locator("[data-window-row]").evaluateAll((els) => els.map((el) => el.getAttribute("data-window-row")))
+  // Home scrolls to the top of the drawn rows; the row window brings in
+  // earlier ones a frame later and holds the view, so let it redraw before
+  // the second g g that reaches the very first turn.
+  const goFirst = async () => {
+    const before = JSON.stringify(await windowRows())
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
+    await expect.poll(async () => JSON.stringify(await windowRows())).not.toBe(before)
+    await page.keyboard.press("g")
+    await page.keyboard.press("g")
+    await expect.poll(scrollTop).toBe(0)
+    await expect(transcript.getByText(/First turn /)).toBeAttached()
+  }
   const shot = async (name) => {
     if (!SHOTS) return
     mkdirSync(`${SHOTS}/vim-mode`, { recursive: true })
@@ -132,10 +146,15 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     expect(await scrollTop()).toBe(atEnd)
     await page.keyboard.press("Control+d")
     expect(await scrollTop()).toBe(atEnd)
+    // Closing the canvas returns focus to the composer by the app's own focus
+    // rule; click the reading area again so the next keys test the Vim gate.
+    await transcript.getByText(`Final turn ${run}`).click()
+    await expect(input).not.toBeFocused()
+    const afterD = await scrollTop()
     await page.keyboard.press("Control+u")
-    expect(await scrollTop()).toBe(atEnd)
+    expect(await scrollTop()).toBe(afterD)
     await page.keyboard.press("z")
-    expect(await scrollTop()).toBe(atEnd)
+    expect(await scrollTop()).toBe(afterD)
     await expect(input).toHaveValue("")
     await expect(hint).toBeVisible()
     const prevented = await page.evaluate(() => {
@@ -153,12 +172,8 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
   await step("gg goes to the top and G to the bottom of the transcript", async () => {
     // The transcript draws a window of turns, and Home draws earlier ones as it
     // reaches the edge; the second gg reaches the very first turn, as Home does.
-    await page.keyboard.press("g")
-    await page.keyboard.press("g")
+    await goFirst()
     await expect.poll(fromEnd).toBeGreaterThan(1000)
-    await page.keyboard.press("g")
-    await page.keyboard.press("g")
-    await expect.poll(scrollTop).toBe(0)
     await page.keyboard.press("Shift+G")
     await expect.poll(fromEnd).toBeLessThanOrEqual(1)
   })
@@ -167,11 +182,7 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     const gKeys = ["g", "t", "T", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
     // From the bottom the first g g reveals the window's earlier turns and
     // holds the view, so a second g g reaches the very first turn.
-    await page.keyboard.press("g")
-    await page.keyboard.press("g")
-    await page.keyboard.press("g")
-    await page.keyboard.press("g")
-    await expect.poll(scrollTop).toBe(0)
+    await goFirst()
     await page.keyboard.press("g")
     await expect(nextKeys).toBeVisible()
     await expect.poll(stripRows).toEqual(gKeys)
@@ -345,11 +356,13 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
     const startId = sessionId()
     await page.keyboard.press("Shift+H")
     await expect.poll(() => sessionId()).not.toBe(startId)
+    await expect(reading).toHaveCount(0)
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-focus-region") ?? "")).toBe("transcript")
     // The step returns focus to the reading area, so the opposite key steps
     // back without a click and the composer stays empty.
     await page.keyboard.press("Shift+L")
     await expect.poll(() => sessionId()).toBe(startId)
+    await expect(reading).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-focus-region") ?? "")).toBe("transcript")
     await expect(input).toHaveValue("")
   })
@@ -463,11 +476,21 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
 
   await step("the canvas tab strip takes gt and gT, g1 to g9, and g g and G", async () => {
     const canvas = page.getByRole("complementary", { name: "Canvas" })
+    // The reload in the preview step left only the preview tab; send a prompt
+    // whose citation opens a file preview tab, and open a diff tab too, so the
+    // strip has several tabs to step through.
+    await send(`Look at \`${longFile}:1\``)
+    await page.getByRole("button", { name: `${longFile}:1`, exact: true }).last().click()
+    const changes = await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
+    await changes.getByRole("button", { name: `More actions for ${diffFile}` }).click()
+    await page.getByRole("menu").getByRole("menuitem", { name: "Open diff in tab" }).click()
+    await expect(canvas.getByRole("button", { name: "Find in diff" })).toBeVisible()
     const tabs = canvas.locator("[data-dock-tab]")
     const tabCount = await tabs.count()
     expect(tabCount).toBeGreaterThanOrEqual(3)
     const active = () => canvas.locator('button[aria-current="true"]').first()
-    const activeId = () => active().getAttribute("data-dock-tab")
+    const activeId = () => active().evaluate((el) => el.closest("[data-dock-tab]")?.getAttribute("data-dock-tab") ?? null)
+    const tabButton = (index) => tabs.nth(index).locator("button").first()
     await active().focus()
     await expect(active()).toBeFocused()
     const before = await activeId()
@@ -484,21 +507,21 @@ export default async function vimMode({ page, expect, step, open, phone, sandbox
       await page.keyboard.press(String(slot))
       const expectedId = await tabs.nth(slot - 1).getAttribute("data-dock-tab")
       await expect.poll(activeId).toBe(expectedId)
-      await expect(tabs.nth(slot - 1)).toBeFocused()
+      await expect(tabButton(slot - 1)).toBeFocused()
     }
     await page.keyboard.press("g")
     await page.keyboard.press("9")
     const lastId = await tabs.nth(tabCount - 1).getAttribute("data-dock-tab")
     await expect.poll(activeId).toBe(lastId)
-    await expect(tabs.nth(tabCount - 1)).toBeFocused()
+    await expect(tabButton(tabCount - 1)).toBeFocused()
     await page.keyboard.press("g")
     await page.keyboard.press("g")
     const firstId = await tabs.nth(0).getAttribute("data-dock-tab")
     await expect.poll(activeId).toBe(firstId)
-    await expect(tabs.nth(0)).toBeFocused()
+    await expect(tabButton(0)).toBeFocused()
     await page.keyboard.press("Shift+G")
     await expect.poll(activeId).toBe(lastId)
-    await expect(tabs.nth(tabCount - 1)).toBeFocused()
+    await expect(tabButton(tabCount - 1)).toBeFocused()
   })
 
   await step("the terminal keeps every key for its shell and F6 still leaves it", async () => {

@@ -11,7 +11,10 @@ mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => true, MOBILE_QUERY
 
 import { InputComposer } from '@/components/InputComposer'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  document.documentElement.removeAttribute('data-keyboard-open')
+})
 
 describe('InputComposer on a phone — keyboard stays up', () => {
   it('holds the press on Send while the message box has focus, and keeps focus after sending', () => {
@@ -19,6 +22,7 @@ describe('InputComposer on a phone — keyboard stays up', () => {
     render(<InputComposer onSubmit={onSubmit} />)
     const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
     box.focus()
+    document.documentElement.setAttribute('data-keyboard-open', '')
     fireEvent.change(box, { target: { value: 'hello' } })
 
     const send = screen.getByRole('button', { name: 'Send message' })
@@ -42,6 +46,7 @@ describe('InputComposer on a phone — keyboard stays up', () => {
     render(<InputComposer onSubmit={() => {}} />)
     const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
     box.focus()
+    document.documentElement.setAttribute('data-keyboard-open', '')
 
     expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Attach file' }))).toBe(false)
     expect(document.activeElement).toBe(box)

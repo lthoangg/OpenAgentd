@@ -198,7 +198,7 @@ export function FilterBar({
       <span className="text-meta text-(--color-text-subtle) max-sm:sr-only" aria-hidden="true">Range</span>
       <SegmentedControl
         label="Time range"
-        size="sm"
+        size={phone ? 'default' : 'sm'}
         value={String(days)}
         onChange={(next) => onDaysChange(Number(next) as TelemetryRange)}
         tooltipSide="bottom"

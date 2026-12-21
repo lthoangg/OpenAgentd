@@ -82,7 +82,8 @@ export function SchedulerPanel({
   // A phone's list carries a large title, as Sessions and Settings do (mockup J9).
   const phone = useIsPhone()
   // A phone editing a task: the bar's ‹ (and Back) leaves the form for the
-  // task, through the unsaved-changes check, and there is no Done beside Save.
+  // task, through the unsaved-changes check. An open form (edit or create)
+  // has no Done beside its Save.
   const [editCancel, setEditCancel] = useState<(() => void) | null>(null)
   const leaveEdit = isMobile && editCancel ? () => guard(editCancel) : null
   const largeTitle = phone && view.kind === 'list'
@@ -114,7 +115,7 @@ export function SchedulerPanel({
         subtitle={
           !largeTitle && (!isMobile || view.kind === 'list') ? computerLine : undefined
         }
-        onClose={leaveEdit && phone ? undefined : close}
+        onClose={phone && (leaveEdit || view.kind === 'create') ? undefined : close}
         closeLabel="Close automations"
         back={leaveEdit
           ? { label: selectedTask?.name ?? 'Automation', onBack: leaveEdit, ariaLabel: 'Back to the automation' }

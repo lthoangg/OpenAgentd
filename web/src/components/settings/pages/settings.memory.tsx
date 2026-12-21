@@ -246,6 +246,7 @@ export function MemorySettingsPage() {
       move({ type: 'created' })
       setNewFileName('')
       selectPage(filename)
+      if (isPhone) setPhoneEditing(true)
       refetchTree()
     } catch (err) {
       push(failureToast("Couldn't create the page", err))

@@ -20,7 +20,10 @@ export function useKeepKeyboard(textareaRef: React.RefObject<HTMLTextAreaElement
   const keepKeyboard: KeepKeyboardHandlers = isMobile
     ? {
         onPointerDown: (e: React.PointerEvent) => {
+          // Focus alone is not the keyboard: Android's Back hides the keyboard
+          // and leaves focus in the box, and Send must not raise it again.
           hadFocusOnPressRef.current = document.activeElement === textareaRef.current
+            && document.documentElement.hasAttribute('data-keyboard-open')
           if (hadFocusOnPressRef.current) e.preventDefault()
         },
         onMouseDown: (e: React.MouseEvent) => {

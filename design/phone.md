@@ -146,7 +146,8 @@ stack underneath.
   user activation raises no keyboard (measured on Android Chrome).
 - **The canvas** is a page pushed over the chat (‹ Chat, full screen). The
   "+" menu is a sheet with two detents (half and nearly full height;
-  `BottomSheet` `detents`) and always opens on its main page; the model
+  `BottomSheet` `detents`) when its content is taller than half the screen,
+  otherwise one at its content's height, and always opens on its main page; the model
   picker ("Model and thinking") keeps one height.
 - **One sheet header, one way to close.** Settings, Automations and Usage
   are full sheets: the full width, 12px top corners, a grabber, then one
@@ -257,7 +258,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   row (`--bg-key`, `--color-text-2`; per-section hues read as noise), no
   descriptions; each section's page carries its own.
 - **The chat bar.** ‹ Sessions, the title and canvas (Mobile
-  shell). A tap on the title opens Chat info.
+  shell). A tap on the title opens Session info.
 - **Long press is the context menu.** A prompt, a session row, a server row
   and a workspace row open an action sheet on a hold, with one medium
   haptic. An agent's reply keeps the system's text selection instead.

@@ -56,7 +56,7 @@ import {
 import { swallowReleaseClick } from '@/hooks/use-long-press'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { SpringValue } from '@/lib/drawer-motion'
-import { mediumHapticFeedback, selectionHapticFeedback, softHapticFeedback } from '@/lib/haptics'
+import { mediumHapticFeedback, softHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 
 type SwipeActionTone = 'neutral' | 'accent' | 'destructive'
@@ -137,8 +137,6 @@ interface Track {
   lastT: number
   /** px/ms, EMA-smoothed; negative is leftward. */
   velocity: number
-  /** Whether the row is currently past the point where release would open it. */
-  pastHalf: boolean
   /** Full swipe: whether a release now would run the last action. */
   pastCommit: boolean
 }
@@ -279,7 +277,6 @@ export function SwipeRow({ actions, disabled = false, fullSwipe = false, childre
       lastX: event.clientX,
       lastT: event.timeStamp || performance.now(),
       velocity: 0,
-      pastHalf: false,
       pastCommit: false,
     }
   }
@@ -306,7 +303,6 @@ export function SwipeRow({ actions, disabled = false, fullSwipe = false, childre
       // Catch a row that is still springing exactly where it is.
       track.base = spring.value
       track.originX = track.startX + Math.sign(dx) * SLOP
-      track.pastHalf = track.base <= -width / 2
       // One row at a time: grabbing this one puts any other away.
       if (openRow && openRow !== self) openRow.close()
     }
@@ -322,11 +318,8 @@ export function SwipeRow({ actions, disabled = false, fullSwipe = false, childre
     }
     spring.set(position)
 
-    const past = position <= -width / 2
-    if (past !== track.pastHalf) {
-      track.pastHalf = past
-      selectionHapticFeedback()
-    }
+    // One haptic per swipe: the medium at a full swipe's commit point, none
+    // for passing the open threshold (DESIGN.md → Feedback).
     if (full) {
       const pastCommit = position <= -commitDistance(width, rootRef.current?.offsetWidth ?? 0)
       if (pastCommit !== track.pastCommit) {

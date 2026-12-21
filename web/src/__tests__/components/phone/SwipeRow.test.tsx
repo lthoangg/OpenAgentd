@@ -230,17 +230,14 @@ describe('SwipeRow', () => {
     expect(content.style.translate).toBe('')
   })
 
-  it('ticks once as the drag crosses the open threshold, each way', () => {
+  it('gives no tick for crossing the open threshold (one haptic per swipe)', () => {
     render(row())
     pointer('pointerDown', rowButton(), 300, 20, 0)
     pointer('pointerMove', rowButton(), 280, 21, 100)
     expect(tick).toHaveBeenCalledTimes(0)
     pointer('pointerMove', rowButton(), 200, 22, 200)
-    expect(tick).toHaveBeenCalledTimes(1)
-    pointer('pointerMove', rowButton(), 190, 22, 300)
-    expect(tick).toHaveBeenCalledTimes(1)
     pointer('pointerMove', rowButton(), 290, 22, 400)
-    expect(tick).toHaveBeenCalledTimes(2)
+    expect(tick).not.toHaveBeenCalled()
   })
 
   it('lets go when the browser takes the gesture over (a scroll began)', () => {

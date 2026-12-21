@@ -17,7 +17,7 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderModelSettingsMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
 import { useToastStore } from '@/stores/useToastStore'
-import { DAEMON_BASE_URL, isConnectedProvider, providerKindLabel, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
+import { DAEMON_BASE_URL, isConnectedProvider, kindSubline, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
 import { ProviderUsageBlock } from './ProfileUsage'
 import { HostedAccountPanel } from './HostedAccountPanel'
 import { hostedScopeOf, modelsKeyOf, recheckHostedAccess, recordHostedCheck, type CheckResult } from './hostedCheck'
@@ -29,16 +29,9 @@ import { NOT_CHECKED, providerCheckStep, verifiedCloudOf, verifiedKeyOf } from '
 import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } from './provider-save-state'
 import { BaseUrlField, SaveFailure } from './ProviderFormParts'
 
-/** Kind as a person reads it in the row's subline. */
 /** The header of a phone's link row or page heading; ROW_PRESS is ``ui/link-row``'s wash. */
 const HEADER = 'flex w-full min-w-0 min-h-14 items-center gap-2 px-3 py-2.5 text-left md:px-4'
 const ROW_PRESS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)'
-
-function kindSubline(kind: ProviderInfo['kind']): string {
-  if (kind === 'oauth') return 'Sign-in'
-  if (kind === 'local') return 'Self-hosted server'
-  return providerKindLabel(kind)
-}
 
 /**
  * One provider as a row in the Providers list: name, what it is, and its

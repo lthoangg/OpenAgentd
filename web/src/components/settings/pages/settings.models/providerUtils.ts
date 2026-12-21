@@ -11,13 +11,16 @@ export function providerKindLabel(kind: ProviderInfo['kind']): string {
   return 'Cloud credentials'
 }
 
+/** Kind as a person reads it in a provider row's subline. */
+export function kindSubline(kind: ProviderInfo['kind']): string {
+  if (kind === 'oauth') return 'Sign-in'
+  if (kind === 'local') return 'Self-hosted server'
+  return providerKindLabel(kind)
+}
+
 /** Built-in OAuth providers with per-account usage; the fallback for backends that omit `supports_credential_usage`. */
 const BUILTIN_CREDENTIAL_USAGE = new Set(['codex', 'copilot', 'grok'])
 
-/**
- * Whether the card manages several keys/accounts as a list. The backend flag
- * wins; without it (older backend) every API-key and OAuth provider did.
- */
 /**
  * Whether a provider is the user's: configured or saved, except the hosted
  * model (`kind: 'account'`), where being signed in is not access. It is
@@ -29,6 +32,10 @@ export function isConnectedProvider(provider: ProviderInfo): boolean {
   return provider.is_configured || provider.is_saved
 }
 
+/**
+ * Whether the card manages several keys/accounts as a list. The backend flag
+ * wins; without it (older backend) every API-key and OAuth provider did.
+ */
 export function supportsMultipleCredentials(provider: ProviderInfo): boolean {
   if (provider.kind !== 'api_key' && provider.kind !== 'oauth') return false
   return provider.supports_multiple_credentials ?? true

@@ -130,6 +130,7 @@ export function toolResultsOf(rows: MessageResponse[]): Record<string, OrphanToo
     if (row.result_omitted) {
       result.omittedBytes = row.result_bytes ?? 0
       result.scriptRun = scriptRunOf(row.script_run)
+      if (typeof row.exit_code === 'number') result.exitCode = row.exit_code
     }
     if (typeof extra?.duration_ms === 'number') result.serverDurationMs = extra.duration_ms
     if (extra?.mcp_app) result.mcpApp = extra.mcp_app

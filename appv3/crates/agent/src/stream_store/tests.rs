@@ -500,6 +500,20 @@ async fn an_attach_replays_what_a_closed_script_row_says() {
 }
 
 #[tokio::test]
+async fn an_attach_replays_a_failed_shell_rows_exit_code() {
+    let s = leak();
+    s.init_turn("sh", false);
+    s.push_event("sh", &events::tool_call("a", Some("t1"), "shell", None), false);
+    s.push_event("sh", &events::tool_start("a", Some("t1"), "shell", Some("{}")), false);
+    s.push_event("sh", &events::tool_end("a", Some("t1"), "shell", Some("[Failed — exit code 3]\n\nboom"), None), false);
+    let sub = s.attach("sh").unwrap();
+    let end = sub.replay.iter().find(|e| e.event == "tool_end").unwrap();
+    let data: Value = serde_json::from_str(&end.data).unwrap();
+    assert_eq!(data["result"], Value::Null);
+    assert_eq!(data["metadata"], json!({"result_omitted": true, "result_bytes": "[Failed — exit code 3]\n\nboom".len(), "exit_code": 3}));
+}
+
+#[tokio::test]
 async fn a_failed_turn_keeps_its_error_once_finished_and_the_next_turn_starts_clean() {
     let s = leak();
     s.init_turn("err", false);

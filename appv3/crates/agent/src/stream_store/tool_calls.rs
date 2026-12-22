@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 
 /// What a `tool_end` says about a result that stayed on the server; the
 /// replay says the same.
-pub(super) const OMITTED_RESULT_KEYS: [&str; 2] = ["result_bytes", "script_run"];
+pub(super) const OMITTED_RESULT_KEYS: [&str; 3] = ["result_bytes", "script_run", "exit_code"];
 
 #[derive(Debug, Clone, PartialEq)]
 enum ToolPhase {

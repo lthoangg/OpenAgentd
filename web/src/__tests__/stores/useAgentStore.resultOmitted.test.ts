@@ -88,3 +88,40 @@ describe("a script result left on the server", () => {
     expect(parseAgentBlocks([scriptCall, odd]).find((b) => b.type === "tool")!.toolScriptRun).toBeUndefined()
   })
 })
+
+/** A failed shell command's output stays on the server too; its exit code comes with the call (`exit_code`). */
+describe("a failed shell result left on the server", () => {
+  const shellCall = row({ id: "a3", tool_calls: [{ id: "h1", type: "function", function: { name: "shell", arguments: "{\"command\":\"exit 3\"}" } }] })
+  const shellRow = row({ id: "t3", role: "tool", tool_call_id: "h1", name: "shell", content: null, result_omitted: true, result_bytes: 40, exit_code: 3, created_at: "2026-11-05T00:00:01Z" })
+
+  beforeEach(() => {
+    useAgentStore.setState({ agentStreams: {}, agentNames: [], leadName: "lead", sessionId: "s1", cacheInvalidations: [] })
+  })
+
+  it("gives the live card its exit code", () => {
+    const emit = useAgentStore.getState()._handleSSEEvent
+    emit("tool_call", { agent: "lead", name: "shell", tool_call_id: "h1" })
+    emit("tool_start", { agent: "lead", name: "shell", tool_call_id: "h1", arguments: "{}" })
+    emit("tool_end", { agent: "lead", name: "shell", tool_call_id: "h1", result: null, metadata: { result_omitted: true, result_bytes: 40, exit_code: 3 } })
+    const card = useAgentStore.getState().agentStreams.lead.currentBlocks.find((b) => b.toolCallId === "h1")!
+    expect([card.toolResultBytes, card.toolExitCode]).toEqual([40, 3])
+  })
+
+  it("gives a history card the same exit code", () => {
+    const card = parseAgentBlocks([shellCall, shellRow]).find((b) => b.type === "tool")!
+    expect([card.toolResultBytes, card.toolExitCode]).toEqual([40, 3])
+  })
+
+  it("gives it to a confirmed card finished from an orphan row", () => {
+    const orphans: Record<string, OrphanToolResult> = {}
+    parseAgentBlocks([shellRow], orphans)
+    const [card] = applyOrphanToolResults([{ id: "b", type: "tool", content: "", toolName: "shell", toolCallId: "h1", toolDone: false }], orphans)
+    expect(card.toolExitCode).toBe(3)
+  })
+
+  it("reads nothing from a code that is not one", () => {
+    // As it would come off the wire from something that is not this server.
+    const odd = row({ ...shellRow, exit_code: JSON.parse('"3"') })
+    expect(parseAgentBlocks([shellCall, odd]).find((b) => b.type === "tool")!.toolExitCode).toBeUndefined()
+  })
+})

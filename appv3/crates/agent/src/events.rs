@@ -178,7 +178,8 @@ pub fn tool_start(agent: &str, tool_call_id: Option<&str>, name: &str, arguments
 /// (`appv3_db::api::result_rides_inline`): `result` is null and the
 /// metadata says `result_omitted` with `result_bytes`; clients fetch it when
 /// the user opens the call. A script's metadata also says what its closed
-/// row shows (`script_run`). The live feed, its replay and history agree.
+/// row shows (`script_run`), and a failed shell command's says its exit code
+/// (`exit_code`). The live feed, its replay and history agree.
 pub fn tool_end(agent: &str, tool_call_id: Option<&str>, name: &str, result: Option<&str>, metadata: Option<Value>) -> Envelope {
     let mut metadata = meta(metadata);
     let result = match result {
@@ -187,6 +188,9 @@ pub fn tool_end(agent: &str, tool_call_id: Option<&str>, name: &str, result: Opt
             metadata["result_bytes"] = Value::from(text.len());
             if let Some(run) = appv3_db::api::script_run(name, text) {
                 metadata["script_run"] = run;
+            }
+            if let Some(code) = appv3_db::api::shell_exit_code(name, text) {
+                metadata["exit_code"] = Value::from(code);
             }
             None
         }
@@ -440,6 +444,13 @@ mod tests {
         let ran = tool_end("a", Some("c1"), "script", Some(script), None);
         assert_eq!(ran.data["result"], Value::Null);
         assert_eq!(ran.data["metadata"], json!({"result_omitted": true, "result_bytes": script.len(), "script_run": {"calls": 2}}));
+        // A failed shell command's output stays behind too, but its row says
+        // the exit code; a successful one carries none and keeps its time.
+        let failed = tool_end("a", Some("c1"), "shell", Some("[Failed — exit code 3]\n\nboom"), None);
+        assert_eq!(failed.data["result"], Value::Null);
+        assert_eq!(failed.data["metadata"], json!({"result_omitted": true, "result_bytes": "[Failed — exit code 3]\n\nboom".len(), "exit_code": 3}));
+        let ok = tool_end("a", Some("c1"), "shell", Some("[Succeeded]\n\nall green"), None);
+        assert_eq!(ok.data["metadata"], json!({"result_omitted": true, "result_bytes": "[Succeeded]\n\nall green".len()}));
         let empty = tool_end("a", Some("c1"), "read", None, None);
         assert_eq!(empty.data["metadata"], json!({}), "nothing to leave out");
     }

@@ -5,8 +5,8 @@
 
 use crate::util::json_status;
 use appv3_core::auth::{
-    authority_host, configured_access_token, constant_time_eq, is_app_webview_origin, is_first_party_origin, is_local_host_name, is_loopback_host, origin_matches_host,
-    path_is_api, path_is_exempt, QS_TOKEN_PARAM,
+    authority_host, configured_access_token, constant_time_eq, is_app_webview_origin, is_first_party_origin, is_lan_host_name, is_local_host_name, is_loopback_host,
+    origin_matches_host, origin_matches_host_lan, path_is_api, path_is_exempt, QS_TOKEN_PARAM,
 };
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request};
@@ -130,6 +130,10 @@ pub struct Policy {
     /// Access key of the desktop's LAN listener (`network_access`), accepted
     /// alongside `token` only while that listener is open.
     pub network_key: Arc<std::sync::RwLock<Option<String>>>,
+    /// The listed `OPENAGENTD_CORS_ORIGINS`: their hosts are also acceptable
+    /// `Host` values while the server runs keyless on the LAN (see
+    /// [`network_bind_guard`]), and the list itself is the `Origin` allowlist.
+    pub cors_origins: Arc<Vec<String>>,
 }
 
 /// Which secret authenticated a request; set by [`desktop_token`].
@@ -157,7 +161,13 @@ impl Policy {
         if !token.is_empty() {
             tracing::info!("desktop_token_auth_enabled token_len={}", token.len());
         }
-        Policy { token: Arc::new(token), allow_insecure_lan: appv3_core::settings().api_allow_insecure_lan, max_bytes: DEFAULT_MAX_BYTES, network_key: Arc::default() }
+        Policy {
+            token: Arc::new(token),
+            allow_insecure_lan: appv3_core::settings().api_allow_insecure_lan,
+            max_bytes: DEFAULT_MAX_BYTES,
+            network_key: Arc::default(),
+            cors_origins: Arc::new(appv3_core::settings().cors_origins.clone().unwrap_or_default()),
+        }
     }
 
     /// Install or clear the LAN listener's access key.
@@ -173,41 +183,67 @@ impl Policy {
         let key = self.network_key.read().unwrap_or_else(|e| e.into_inner());
         key.as_deref().filter(|k| !k.is_empty() && constant_time_eq(presented, k)).map(|_| AuthenticatedBy::NetworkKey)
     }
-
-    /// No access key and no `OPENAGENTD_ALLOW_INSECURE_LAN` opt-out: only loopback
-    /// callers reach the API and nothing authenticates them, so browser
-    /// requests are screened by `Origin`/`Host` instead.
-    pub fn trusts_loopback_callers(&self) -> bool {
-        self.token.is_empty() && !self.allow_insecure_lan
-    }
 }
 
 /// DNS-rebinding guard: a page on `attacker.example` whose name now resolves
 /// to 127.0.0.1 sends same-origin requests (no `Origin` on GET) carrying its
 /// own `Host`. `None` when the header is absent (non-browser clients).
-fn foreign_host(req: &Request) -> Option<String> {
+/// `lan` widens what counts as this machine: an IP address literal, a
+/// `.local` name, or the host of a listed origin, beside the local names
+/// (see [`is_lan_host_name`]).
+fn foreign_host(req: &Request, lan: bool, origins: &[String]) -> Option<String> {
     let raw = req.headers().get(header::HOST).map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned()).or_else(|| req.uri().authority().map(|a| a.to_string()))?;
-    (!authority_host(raw.trim()).is_some_and(is_local_host_name)).then_some(raw)
+    let ok = authority_host(raw.trim()).is_some_and(|h| {
+        if lan {
+            is_lan_host_name(h) || listed_origin_hosts(origins).any(|listed| listed.eq_ignore_ascii_case(h))
+        } else {
+            is_local_host_name(h)
+        }
+    });
+    (!ok).then_some(raw)
+}
+
+/// The hosts of the listed origins (`http://host:port`): a page on a listed
+/// origin is a page its owner allowed, so its `Host` is acceptable too. An
+/// explicit `*` has no host and lists nothing — it stays the documented
+/// opt-out for `Origin` only, and never widens this `Host` screen, or DNS
+/// rebinding would walk back in.
+fn listed_origin_hosts(origins: &[String]) -> impl Iterator<Item = &str> + '_ {
+    origins.iter().filter_map(|o| {
+        let authority = o.strip_prefix("http://").or_else(|| o.strip_prefix("https://"))?;
+        authority_host(authority.trim_end_matches('/'))
+    })
 }
 
 pub async fn network_bind_guard(policy: axum::extract::State<Policy>, req: Request, next: Next) -> Response {
-    if !policy.token.is_empty() || policy.allow_insecure_lan {
+    if !policy.token.is_empty() {
         return next.run(req).await;
     }
-    let host = req.extensions().get::<ConnectInfo<ConnInfo>>().and_then(|c| c.0.local).map(|a| a.ip().to_string());
-    if let Some(h) = host.filter(|h| !is_loopback_host(h)) {
-        tracing::error!("non_loopback_bind_rejected host={}", h);
-        if is_ws_upgrade(&req) {
-            return ws_reject();
+    // Local mode without a key: only loopback callers reach the API. LAN
+    // mode listens on purpose, so it skips this and keeps the `Host` screen.
+    if !policy.allow_insecure_lan {
+        let host = req.extensions().get::<ConnectInfo<ConnInfo>>().and_then(|c| c.0.local).map(|a| a.ip().to_string());
+        if let Some(h) = host.filter(|h| !is_loopback_host(h)) {
+            tracing::error!("non_loopback_bind_rejected host={}", h);
+            if is_ws_upgrade(&req) {
+                return ws_reject();
+            }
+            return detail(StatusCode::SERVICE_UNAVAILABLE, "Non-loopback binding requires an access key.");
         }
-        return detail(StatusCode::SERVICE_UNAVAILABLE, "Non-loopback binding requires an access key.");
     }
-    if let Some(h) = foreign_host(&req) {
+    if let Some(h) = foreign_host(&req, policy.allow_insecure_lan, &policy.cors_origins) {
         tracing::warn!("foreign_host_rejected host={:?}", h);
         if is_ws_upgrade(&req) {
             return ws_reject();
         }
-        return detail(StatusCode::FORBIDDEN, "Host not allowed.");
+        return detail(
+            StatusCode::FORBIDDEN,
+            if policy.allow_insecure_lan {
+                "Host not allowed. Load the page from a local name, an IP address or a .local name, or list its origin in OPENAGENTD_CORS_ORIGINS."
+            } else {
+                "Host not allowed."
+            },
+        );
     }
     next.run(req).await
 }
@@ -382,35 +418,45 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
 /// is unset — any origin if an access key protects the server. With a key,
 /// first-party clients (Tauri webviews, loopback pages) are allowed too.
 ///
-/// Without a key the server trusts its loopback callers, so only the Tauri
-/// webviews and the server's own pages (`Origin` equal to `Host`) are
-/// allowed, and anything else is refused outright: a "simple" cross-site
-/// POST skips the preflight and would otherwise run. Other loopback ports
-/// are not trusted: a workspace preview or any local dev server runs pages
-/// the user did not write. The Vite dev proxy presents the API's own origin
+/// Without a key the server screens its callers — in local mode its loopback
+/// callers, and on the LAN the pages of its own network — so only the Tauri
+/// webviews, the server's own pages (`Origin` equal to `Host`, a local name,
+/// a LAN address or a `.local` name) and listed origins are allowed, and
+/// anything else is refused outright: a "simple" cross-site POST skips the
+/// preflight and would otherwise run. Other ports are not trusted: a
+/// workspace preview or any local dev server runs pages the user did not
+/// write. The Vite dev proxy presents the API's own origin
 /// (`web/vite.config.ts`).
 #[derive(Clone)]
 pub struct Cors {
     origins: Arc<Vec<String>>,
     allow_all: bool,
     reject_disallowed: bool,
+    /// LAN mode without a key: the same screens as local mode, with the
+    /// machine's LAN addresses and `.local` names accepted as its own.
+    lan: bool,
 }
 
 impl Cors {
     pub fn new(configured: Option<&[String]>, policy: &Policy) -> Self {
-        let loopback_only = policy.trusts_loopback_callers();
+        // Callers are screened whenever no key protects the server: local
+        // mode trusts its loopback callers, and LAN mode screens too — the
+        // same Host and Origin screens, so a page on another origin cannot
+        // reach the API through DNS rebinding or a cross-site request. An
+        // explicit `*` stays the documented opt-out for `Origin`.
+        let screen_callers = policy.token.is_empty();
         let allow_all = match configured {
             Some(list) => list.iter().any(|o| o == "*"),
-            None => !loopback_only,
+            None => !screen_callers,
         };
-        Self { allow_all, origins: Arc::new(configured.unwrap_or_default().to_vec()), reject_disallowed: loopback_only }
+        Self { allow_all, origins: Arc::new(configured.unwrap_or_default().to_vec()), reject_disallowed: screen_callers, lan: policy.allow_insecure_lan }
     }
     fn allowed(&self, origin: &str, host: Option<&str>) -> bool {
         if self.allow_all || self.origins.iter().any(|o| o == origin) {
             return true;
         }
         if self.reject_disallowed {
-            return is_app_webview_origin(origin) || host.is_some_and(|h| origin_matches_host(origin, h));
+            return is_app_webview_origin(origin) || host.is_some_and(|h| if self.lan { origin_matches_host_lan(origin, h) } else { origin_matches_host(origin, h) });
         }
         is_first_party_origin(origin)
     }
@@ -857,7 +903,7 @@ mod tests {
     }
 
     fn policy(token: &str, insecure_lan: bool) -> Policy {
-        Policy { token: Arc::new(token.into()), allow_insecure_lan: insecure_lan, max_bytes: DEFAULT_MAX_BYTES, network_key: Arc::default() }
+        Policy { token: Arc::new(token.into()), allow_insecure_lan: insecure_lan, max_bytes: DEFAULT_MAX_BYTES, network_key: Arc::default(), cors_origins: Arc::default() }
     }
 
     #[test]
@@ -895,8 +941,18 @@ mod tests {
         assert!(!keyed.reject_disallowed);
         assert!(keyed.allowed("https://evil.example", None), "the key is the boundary");
 
+        // LAN mode without a key screens callers like local mode: a page on
+        // another origin (a dev server on another port) is refused until it
+        // is listed, and the server's own pages on LAN addresses are not.
         let lan = Cors::new(None, &policy("", true));
-        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173", None), "API_ALLOW_INSECURE_LAN allows LAN origins without a key");
+        assert!(lan.reject_disallowed);
+        assert!(!lan.allowed("http://192.168.1.10:5173", None), "a page on another port is not the server's own");
+        assert!(lan.allowed("http://192.168.1.10:8000", Some("192.168.1.10:8000")), "the page's own origin on a LAN address");
+        assert!(lan.allowed("http://mybox.local:8000", Some("mybox.local:8000")), "the page's own origin on a .local name");
+        assert!(lan.allowed("tauri://localhost", None), "the app's webviews");
+        let listed = vec!["http://192.168.1.10:5173".to_string()];
+        assert!(Cors::new(Some(&listed), &policy("", true)).allowed("http://192.168.1.10:5173", None), "a listed origin works");
+        assert!(Cors::new(Some(&["*".to_string()]), &policy("", true)).allowed("https://evil.example", None), "an explicit * stays the Origin opt-out");
     }
 
     #[test]

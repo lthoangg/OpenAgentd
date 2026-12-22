@@ -323,7 +323,13 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn policy() -> Policy {
-        Policy { token: Arc::new("desk".into()), allow_insecure_lan: false, max_bytes: crate::middleware::DEFAULT_MAX_BYTES, network_key: Arc::default() }
+        Policy {
+            token: Arc::new("desk".into()),
+            allow_insecure_lan: false,
+            max_bytes: crate::middleware::DEFAULT_MAX_BYTES,
+            network_key: Arc::default(),
+            cors_origins: Arc::default(),
+        }
     }
 
     fn controller(p: Policy) -> Controller {

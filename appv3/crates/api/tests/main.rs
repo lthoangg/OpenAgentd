@@ -28,6 +28,7 @@ mod mcp_secrets;
 mod mcp_sign_in;
 mod mcp_startup;
 mod memory_routes;
+mod network_guard;
 mod plugin_bundle_provider;
 mod plugin_bundles;
 mod plugin_host;

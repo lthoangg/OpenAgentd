@@ -36,6 +36,26 @@ export default async function pinSession({ page, expect, step, seedSession, open
     return
   }
 
+  await step("in the palette the arrows name the row they are on, and Enter presses a focused button", async () => {
+    await page.getByRole("textbox", { name: "Message input" }).click()
+    await page.keyboard.press("ControlOrMeta+k")
+    const field = palette.getByRole("combobox", { name: /^Search commands/ })
+    await expect(field).toBeFocused()
+    await page.keyboard.type("open")
+    await page.keyboard.press("ArrowDown")
+    const row = palette.getByRole("option", { selected: true })
+    await expect(row).toHaveCount(1)
+    expect(await field.getAttribute("aria-activedescendant")).toBe(await row.getAttribute("id"))
+    await page.keyboard.press("Tab")
+    await expect(palette.getByRole("button", { name: "Clear" })).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(palette).toBeVisible()
+    await expect(field).toHaveValue("")
+    await expect(field).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(palette).toHaveCount(0)
+  })
+
   await step("⌘K, type pin: Pin session pins it", async () => {
     await page.getByRole("textbox", { name: "Message input" }).click()
     await page.keyboard.press("ControlOrMeta+k")

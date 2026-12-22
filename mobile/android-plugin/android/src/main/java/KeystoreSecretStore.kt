@@ -2,13 +2,41 @@ package app.openagentd.shell
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import javax.crypto.AEADBadTagException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+/** What a failed read of the stored entry means. */
+internal enum class ReadFailure {
+    /** Unreadable for good: drop the entry and report "no key". */
+    Forget,
+
+    /** A passing failure: keep the entry and let the caller report an error. */
+    Keep,
+}
+
+/**
+ * Classifies a decryption failure of a stored entry, the way [CloudKeyStore]
+ * classifies the account keys: only data that can never be read again is
+ * forgotten — sealed under another key ([AEADBadTagException]), a permanently
+ * invalidated key, or malformed stored bytes ([IllegalArgumentException],
+ * which `Base64.decode` and the GCM parameter checks throw). A truncated or
+ * restored entry is dropped so the app asks for the key again; any other
+ * failure (a Keystore that is busy or unavailable for the moment) keeps the
+ * entry, so a temporary error does not sign the user out of their server.
+ */
+internal fun classifyReadFailure(error: Throwable): ReadFailure = when (error) {
+    is AEADBadTagException -> ReadFailure.Forget
+    is KeyPermanentlyInvalidatedException -> ReadFailure.Forget
+    is IllegalArgumentException -> ReadFailure.Forget
+    else -> ReadFailure.Keep
+}
 
 /**
  * Secrets encrypted with a non-exportable AES-256-GCM key held in the Android
@@ -24,18 +52,30 @@ internal class KeystoreSecretStore(context: Context) {
     fun get(service: String, user: String): String? {
         val name = entryName(service, user)
         val stored = prefs.getString(name, null) ?: return null
-        return try {
-            val bytes = Base64.decode(stored, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-            String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
-        } catch (_: Exception) {
+        val key = existingKey()
+        if (key == null) {
             // The Keystore key does not travel with backups or device
             // transfers, so restored ciphertext is unreadable. Drop it and
             // report "no key" so the app asks for the access key again
             // instead of failing every request.
             prefs.edit().remove(name).commit()
-            null
+            return null
+        }
+        return try {
+            val bytes = Base64.decode(stored, Base64.NO_WRAP)
+            require(bytes.size > IV_BYTES) { "stored credential is truncated" }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+            String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
+        } catch (error: Exception) {
+            when (classifyReadFailure(error)) {
+                ReadFailure.Forget -> {
+                    prefs.edit().remove(name).commit()
+                    null
+                }
+
+                ReadFailure.Keep -> throw error
+            }
         }
     }
 
@@ -58,9 +98,13 @@ internal class KeystoreSecretStore(context: Context) {
         return true
     }
 
-    private fun key(): SecretKey {
+    /** The entry's key if the Keystore still holds it; a read never makes a new one. */
+    private fun existingKey(): SecretKey? {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        return (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+    }
+
+    private fun key(): SecretKey = existingKey() ?: run {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(
@@ -72,7 +116,7 @@ internal class KeystoreSecretStore(context: Context) {
                 .setKeySize(256)
                 .build()
         )
-        return generator.generateKey()
+        generator.generateKey()
     }
 
     /** Base64url keeps arbitrary service/origin strings safe as XML keys. */

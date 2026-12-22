@@ -14,17 +14,19 @@ impl AgentSession {
     /// The senders' lock, for a message that may replace the open question. A
     /// turn that just paused on one still owns the session for a moment, and
     /// refuses the turn the message starts. Waited out with the lock free:
-    /// the turn needs it to let go.
+    /// the turn needs it to let go. A turn that never does (it died while
+    /// pausing) is waited for 10 s, and then refuses the message as before.
     pub async fn lock_to_send(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let mut turn = self.turn_generation.subscribe();
             let guard = self.user_message_lock.lock().await;
-            if !(self.owns_turn() && self.is_awaiting_question_answer()) {
+            if !(self.owns_turn() && self.is_awaiting_question_answer()) || tokio::time::Instant::now() >= deadline {
                 return guard;
             }
             drop(guard);
             // Any move of the turn: let go, resumed by an answer, or stopped.
-            let _ = turn.changed().await;
+            let _ = tokio::time::timeout_at(deadline, turn.changed()).await;
         }
     }
 

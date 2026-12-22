@@ -76,16 +76,30 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - id: version
+        # Use the same ``v<X.Y.Z>`` tag as ``release.yml``. Both
+        # workflows publish into one release so the artefact set
+        # (CLI archives + .dmg + .msi + .deb) live under one tag the user
+        # can compare-link to. The publish job below uploads with
+        # ``--clobber`` so it does not matter which workflow runs first.
+        run: |
+          VERSION=$(scripts/release_version.sh)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
       # Past releases shipped on commits whose CI failed: the dispatch
       # never looked. The gate checks the checked-out commit's push runs;
       # a ``run_id`` publish ships another run's artifacts, so it gates
-      # that run's head commit instead. The input reaches the shell only
-      # through env, never interpolated.
+      # that run's head commit instead, and checks that commit carries
+      # the dispatched version (its artifacts would otherwise publish
+      # under the wrong tag). The inputs reach the shell only through
+      # env, never interpolated.
       - name: Refuse to release a commit whose CI did not pass
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.inputs.run_id }}
           REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -eu
           COMMIT=""
@@ -110,20 +124,11 @@ jobs:
             esac
           fi
           if [ -n "$COMMIT" ]; then
+            scripts/check_release_version.sh "$COMMIT" "$RELEASE_VERSION"
             exec scripts/check_release_ci.sh "$COMMIT"
           fi
           exec scripts/check_release_ci.sh
 
-      - id: version
-        # Use the same ``v<X.Y.Z>`` tag as ``release.yml``. Both
-        # workflows publish into one release so the artefact set
-        # (CLI archives + .dmg + .msi + .deb) live under one tag the user
-        # can compare-link to. The publish job below uploads with
-        # ``--clobber`` so it does not matter which workflow runs first.
-        run: |
-          VERSION=$(scripts/release_version.sh)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
       - id: matrix
         env:
           PLATFORM: ${{ github.event.inputs.platform }}
@@ -650,6 +655,12 @@ jobs:
     name: Publish release
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # A ``run_id`` publish downloads an earlier run's artifacts, which
+    # needs actions: read; a job-level permissions block replaces the
+    # workflow's. The rest of the job only writes releases (contents).
+    permissions:
+      contents: write
+      actions: read
     # A ``run_id`` publish reuses an earlier run's signed artifacts and runs
     # neither signing job.
     if: always() && needs.prepare.result == 'success' && (github.event.inputs.platform == 'all' || github.event.inputs.run_id != '') && (github.event.inputs.run_id != '' || (needs.build.result == 'success' && needs.sign-windows.result == 'success' && needs.sign.result == 'success'))

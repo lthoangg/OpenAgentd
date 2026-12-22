@@ -377,12 +377,15 @@ print(run[args[args.index("--json") + 1]])
 
 
 def _run_gate(tmp_path: Path, run_id: str, runs: dict) -> subprocess.CompletedProcess:
-    """Run the gate step's script with a stubbed check_release_ci.sh."""
+    """Run the gate step's script with stubbed check scripts."""
     ws = tmp_path / "ws"
     (ws / "scripts").mkdir(parents=True)
     stub = ws / "scripts" / "check_release_ci.sh"
     stub.write_text('#!/bin/sh\necho GATE_CALLED "$*"\n')
     stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+    version = ws / "scripts" / "check_release_version.sh"
+    version.write_text('#!/bin/sh\necho VERSION_CALLED "$*"\n')
+    version.chmod(version.stat().st_mode | stat.S_IXUSR)
     bin_dir = tmp_path / "gate-bin"
     bin_dir.mkdir()
     gh = bin_dir / "gh"
@@ -394,6 +397,7 @@ def _run_gate(tmp_path: Path, run_id: str, runs: dict) -> subprocess.CompletedPr
         "GH_TOKEN": "x",
         "RUN_ID": run_id,
         "REPO": "example/openagentd",
+        "RELEASE_VERSION": "4.5.0",
         "FAKE_GH_RUNS": json.dumps(runs),
     }
     return subprocess.run(
@@ -410,15 +414,20 @@ def test_an_empty_run_id_gates_the_checked_out_commit(tmp_path) -> None:
     proc = _run_gate(tmp_path, "", {})
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout.split() == ["GATE_CALLED"]
+    # No run_id: there is no other run's version to compare.
+    assert "VERSION_CALLED" not in proc.stdout
 
 
 def test_a_run_id_gates_that_runs_head_commit(tmp_path) -> None:
     # A run_id publish ships another run's artifacts: the gate must check
-    # the commit that run built, not the dispatch commit.
+    # the commit that run built, not the dispatch commit — and that the
+    # version at that commit is the version being released.
     sha = "a" * 40
     proc = _run_gate(tmp_path, "123", {"123": {"name": "Release Desktop", "headSha": sha}})
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.split() == ["GATE_CALLED", sha]
+    lines = proc.stdout.splitlines()
+    assert lines[0].split() == ["VERSION_CALLED", sha, "4.5.0"]
+    assert lines[1].split() == ["GATE_CALLED", sha]
 
 
 def test_a_non_numeric_run_id_is_refused(tmp_path) -> None:
@@ -438,3 +447,125 @@ def test_the_gate_never_inlines_the_run_id_input() -> None:
     # Untrusted input reaches the shell only through env, never ${{ }}.
     assert GATE["env"].get("RUN_ID") == "${{ github.event.inputs.run_id }}"
     assert "${{ github.event.inputs.run_id" not in GATE["run"]
+
+
+# --- release-desktop.yml: a run_id publish ships its own version ---------
+
+# The gate checks the run's commit, but the version and tag come from the
+# dispatched checkout: artifacts built before a version bump would publish
+# under the new tag. The gate also checks that the run's commit carries
+# the version being released, read through the GitHub contents API (the
+# checkout has one commit) from the same file release_version.sh reads.
+
+VERSION_SCRIPT = REPO_ROOT / "scripts" / "check_release_version.sh"
+
+CARGO_TOML = """\
+[workspace]
+resolver = "2"
+
+[workspace.package]
+version = "{version}"
+edition = "2021"
+
+[dependencies]
+"""
+
+FAKE_GH_CONTENT = """\
+#!/usr/bin/env python3
+import os, sys
+
+args = sys.argv[1:]
+assert args[:1] == ["api"], f"fake gh: unhandled {' '.join(args)}"
+target = args[-1]
+if "contents/appv3/Cargo.toml" not in target or "?ref=" not in target:
+    sys.exit("fake gh: unhandled api " + target)
+if os.environ.get("FAKE_GH_API_FAIL"):
+    sys.exit("fake gh: 404 Not Found")
+print(os.environ["FAKE_GH_CARGO"])
+"""
+
+
+def _run_version_check(
+    tmp_path: Path, commit: str, expected: str, cargo: str | None = None, api_fail: bool = False
+) -> subprocess.CompletedProcess:
+    bin_dir = tmp_path / "ver-bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(FAKE_GH_CONTENT)
+    gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+    env = {
+        "PATH": f"{bin_dir}{os.pathsep}{os.defpath}",
+        "HOME": str(tmp_path),
+        "GH_TOKEN": "x",
+        "GITHUB_REPOSITORY": "example/openagentd",
+        "FAKE_GH_CARGO": cargo if cargo is not None else CARGO_TOML.format(version="4.5.0"),
+    }
+    if api_fail:
+        env["FAKE_GH_API_FAIL"] = "1"
+    return subprocess.run(
+        [str(VERSION_SCRIPT), commit, expected],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+SHA = "a" * 40
+
+
+def test_the_version_at_the_runs_commit_may_match(tmp_path) -> None:
+    proc = _run_version_check(tmp_path, SHA, "4.5.0")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_a_different_version_refuses(tmp_path) -> None:
+    # The run built 4.4.0 artifacts; publishing them under v4.5.0 would
+    # put the wrong binaries on the tag and into the updater feed.
+    cargo = CARGO_TOML.format(version="4.4.0")
+    proc = _run_version_check(tmp_path, SHA, "4.5.0", cargo=cargo)
+    assert proc.returncode == 1
+    output = proc.stdout + proc.stderr
+    assert "4.4.0" in output
+    assert "4.5.0" in output
+    assert "tag" in output.lower()
+
+
+def test_an_api_error_refuses(tmp_path) -> None:
+    proc = _run_version_check(tmp_path, SHA, "4.5.0", api_fail=True)
+    assert proc.returncode == 1
+
+
+def test_an_unreadable_version_refuses(tmp_path) -> None:
+    # The file exists but carries no [workspace.package] version.
+    proc = _run_version_check(tmp_path, SHA, "4.5.0", cargo="[workspace]\nresolver = \"2\"\n")
+    assert proc.returncode == 1
+
+
+def test_the_version_step_runs_before_the_gate() -> None:
+    steps = _jobs("release-desktop.yml")["prepare"]["steps"]
+    version_i = next(i for i, s in enumerate(steps) if s.get("id") == "version")
+    gate_i = next(
+        i for i, s in enumerate(steps) if "check_release_ci.sh" in (s.get("run") or "")
+    )
+    assert version_i < gate_i, "the gate needs the dispatched version to compare"
+    assert GATE["env"].get("RELEASE_VERSION") == "${{ steps.version.outputs.version }}"
+
+
+# --- release-desktop.yml: the publish job's permissions -------------------
+
+
+def test_the_publish_job_can_read_actions() -> None:
+    # ``run_id`` publishes download another run's artifacts, which needs
+    # actions: read; a job-level permissions block replaces the workflow's
+    # contents: write. Nothing else in the job touches another scope: the
+    # steps are checkout, download-artifact, local scripts and
+    # ``gh release view/create/upload/edit`` (contents).
+    permissions = _jobs("release-desktop.yml")["publish"].get("permissions", {})
+    assert permissions.get("actions") == "read", (
+        "release-desktop.yml: publish cannot download another run's artifacts"
+    )
+    assert permissions.get("contents") == "write", (
+        "release-desktop.yml: publish lost its contents scope"
+    )

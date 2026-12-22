@@ -57,13 +57,10 @@ if [ $# -ne 1 ]; then
 fi
 
 TAG=$1
-case "$TAG" in
-    v[0-9]*.[0-9]*) ;;
-    *)
-        echo "error: refusing to mark $TAG: only v<X.Y.Z> releases can become latest (the rolling latest-desktop and latest-android releases must not)" >&2
-        exit 1
-        ;;
-esac
+if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+    echo "error: refusing to mark $TAG: only a plain v<X.Y.Z> release can become latest (the rolling latest-desktop and latest-android releases must not)" >&2
+    exit 1
+fi
 
 VIEW=$(gh release view "$TAG" --json assets,isPrerelease,isDraft) || {
     echo "error: release $TAG not found; publish it first" >&2

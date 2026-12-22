@@ -163,8 +163,11 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
 - `release-desktop.yml` also takes `platform` (`all`, `windows`, `macos`, `linux`) and
   `run_id` (republish artifacts of an earlier run). The CI gate checks that
   run's head commit, not the dispatch commit, so a republish is only accepted
-  for a commit whose CI passed. It bundles the CLI archive `release.yml`
-  published, so run it second.
+  for a commit whose CI passed, and `scripts/check_release_version.sh`
+  refuses when the version at that commit differs from the dispatched one
+  (artifacts from before a bump must not publish under the new tag):
+  republish only from a dispatch whose checkout carries the same version.
+  It bundles the CLI archive `release.yml` published, so run it second.
 - It uploads the installers and `latest.json` to the same tag and mirrors
   `latest.json` to the rolling `latest-desktop` release the updater reads.
 - It also uploads `<installer>.sha256` for the `.deb` and `.msi`; `install.sh` and

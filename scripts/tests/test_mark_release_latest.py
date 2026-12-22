@@ -279,6 +279,18 @@ def test_the_rolling_releases_are_refused(repo) -> None:
     assert repo.edits() == []
 
 
+@pytest.mark.parametrize("tag", ["v4.5", "v4.5.0-rc1"])
+def test_an_imprecise_tag_argument_is_refused(repo, tag: str) -> None:
+    # The argument must be a plain v<X.Y.Z>, the same pattern the script
+    # applies to the current latest: an incomplete or suffixed tag must
+    # never become latest even when its asset set looks complete.
+    repo.make_state({tag: _release(cli_assets(tag[1:]) + desktop_assets(tag[1:]))})
+    proc = repo.run(tag)
+    assert proc.returncode == 1
+    assert repo.edits() == []
+    assert "v<X.Y.Z>" in proc.stdout + proc.stderr
+
+
 def test_a_prerelease_or_draft_version_is_refused(repo) -> None:
     repo.make_state({f"v{V}": _release(cli_assets() + desktop_assets(), isPrerelease=True)})
     assert repo.run(f"v{V}").returncode == 1

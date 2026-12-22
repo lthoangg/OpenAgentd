@@ -31,7 +31,7 @@ pub fn router() -> Router<AppState> {
 async fn get_question(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &raw)?;
     let q = db::get_pending_question(&st.pool, &sid).await?;
-    Ok(json(json!({"question": q.map(|q| db::api::pending_question_response(&q))})))
+    Ok(json(json!({"question": q.map(|q| appv3_agent::question_expiry::response(&q))})))
 }
 
 /// A client shows the session in a focused window: its notification was

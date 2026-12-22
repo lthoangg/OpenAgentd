@@ -280,7 +280,7 @@ async fn an_attach_replays_the_open_question_last() {
     s.init_turn("q", false);
     s.push_event("q", &events::agent_status("a", "working", None), false);
     s.push_event("q", &events::tool_call("a", Some("c1"), "ask_human", None), false);
-    s.push_event("q", &events::question_asked("q1", "q", "c1", &[json!({"question": "Which database?"})]), false);
+    s.push_event("q", &events::question_asked(&pending_row("q1", json!({"questions": [json!({"question": "Which database?"})]}))), false);
     s.push_event("q", &events::agent_status("a", "waiting_input", None), false);
 
     let sub = s.attach("q").unwrap();
@@ -295,7 +295,7 @@ async fn a_resolved_question_is_not_replayed() {
     let s = leak();
     for (sid, resolution) in [("r1", events::question_answered("q1", "r1", &json!([["Approve"]]))), ("r2", events::question_dismissed("q1", "r2", "dismissed"))] {
         s.init_turn(sid, false);
-        s.push_event(sid, &events::question_asked("q1", sid, "c1", &[json!({"question": "Which?"})]), false);
+        s.push_event(sid, &events::question_asked(&pending_row("q1", json!({"questions": [json!({"question": "Which?"})]}))), false);
         s.push_event(sid, &resolution, false);
         assert!(!replay_names(s, sid).contains(&"question_asked".to_string()), "{sid}");
     }
@@ -305,7 +305,7 @@ async fn a_resolved_question_is_not_replayed() {
 async fn a_new_turn_forgets_the_question() {
     let s = leak();
     s.init_turn("n", false);
-    s.push_event("n", &events::question_asked("q1", "n", "c1", &[json!({"question": "Which?"})]), false);
+    s.push_event("n", &events::question_asked(&pending_row("q1", json!({"questions": [json!({"question": "Which?"})]}))), false);
     s.init_turn("n", true);
     assert!(!replay_names(s, "n").contains(&"question_asked".to_string()));
 }
@@ -450,7 +450,7 @@ async fn a_row_read_before_a_new_turn_is_not_seeded_into_it() {
 async fn a_live_turn_keeps_its_own_question() {
     let s = leak();
     s.init_turn("l", false);
-    s.push_event("l", &events::question_asked("q-live", "l", "c1", &[json!({"question": "Which?"})]), false);
+    s.push_event("l", &events::question_asked(&pending_row("q-live", json!({"questions": [json!({"question": "Which?"})]}))), false);
     s.ensure_parked_turn("l", &pending_row("01a163e0795772a9a1756a6f30bd379e", json!({"questions": [{"question": "Other?"}]})));
     let sub = s.attach("l").unwrap();
     assert_eq!(sub.replay.len(), 1);

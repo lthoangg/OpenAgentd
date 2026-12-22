@@ -106,6 +106,45 @@ impl Harness {
     }
 }
 
+/// The `question_asked` frame a client that attaches to `sid` now gets.
+async fn question_frame(sid: &str) -> serde_json::Value {
+    let mut sub = appv3_agent::store().attach(sid).expect("the question holds the turn open");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while let Some(ev) = sub.next().await {
+            if ev.event == "question_asked" {
+                return serde_json::from_str(&ev.data).unwrap();
+            }
+        }
+        panic!("the stream ended without the question");
+    })
+    .await
+    .expect("the question is replayed")
+}
+
+/// The card counts down to the time the server expires the question at, so a
+/// client that opens it late, or after a restart, is told the same time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_question_deadline_is_the_same_for_a_late_client_and_after_a_restart() {
+    let h = Harness::new("", vec![ask("ask_1"), MockProvider::text("ok")]).await;
+    let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().expect("open");
+    let asked = appv3_db::codec::parse_dt(&row.created_at).unwrap();
+    let deadline = appv3_db::codec::py_isoformat(&(asked + appv3_agent::question_expiry::REPLY_WINDOW));
+
+    assert_eq!(question_frame(&h.sid).await["expires_at"], deadline);
+
+    // The next server process has only the row.
+    appv3_agent::store().clear(&h.sid);
+    appv3_agent::store().ensure_parked_turn(&h.sid, &row);
+    assert_eq!(question_frame(&h.sid).await["expires_at"], deadline);
+
+    // A card that waits for the person has no deadline.
+    let review = json!({"kind": "confirm_change", "questions": [{"question": "Add it?", "header": "Add", "options": [{"label": "Add"}, {"label": "Keep"}]}]});
+    let other = uuid::Uuid::now_v7().to_string();
+    let row = appv3_db::PendingQuestion { payload: review.to_string(), session_id: appv3_db::codec::db_id(&other), ..row };
+    appv3_agent::store().ensure_parked_turn(&other, &row);
+    assert!(question_frame(&other).await.get("expires_at").is_none());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unanswered_question_expires_and_the_agent_stops_where_it_blocks() {
     let h = Harness::new("", vec![ask("ask_1"), MockProvider::text("Done what I could. Which file?")]).await;

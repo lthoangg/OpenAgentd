@@ -109,8 +109,7 @@ pub async fn ask(ctx: &ToolContext, pool: Option<&DbPool>, tool_name: &str, prop
     let row = db::create_pending_question_with(&pool, &session_id, &ctx.tool_call_id, tool_name, &payload).await.map_err(ToolError::exec)?;
     let sid = db::codec::api_uuid(&db::codec::db_id(&session_id));
     let qid = db::codec::api_uuid(&row.id);
-    let questions = payload["questions"].as_array().cloned().unwrap_or_default();
-    crate::store().push_event(&sid, &crate::events::question_asked(&qid, &sid, &ctx.tool_call_id, &questions), false);
+    crate::store().push_event(&sid, &crate::events::question_asked(&row), false);
     let headline = proposal.question.clone();
     crate::tools::publish_input_needed(&pool, &session_id, &qid, "Confirm change", crate::tools::Ask::Open, |_| headline).await;
     tracing::info!("confirm_change_opened session_id={} question_id={} type={}", sid, qid, proposal.change["type"].as_str().unwrap_or(""));

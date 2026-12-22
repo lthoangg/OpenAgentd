@@ -46,7 +46,7 @@ function question(overrides: Partial<PendingQuestion> = {}): PendingQuestion {
         ],
       },
     ],
-    expires: true,
+    expiresAt: Date.now() + 240_000,
     ...overrides,
   }
 }
@@ -336,7 +336,7 @@ describe('QuestionCard', () => {
     expect(captionOf(EXPIRY).textContent).toBe(`Nothing picked: Send skips this question. ${EXPIRY}`)
     unmount()
     clearQuestionDrafts()
-    renderCard({ question: question({ expires: undefined }) })
+    renderCard({ question: question({ expiresAt: undefined }) })
     expect(screen.queryByText(EXPIRY)).toBeNull()
   })
 
@@ -361,7 +361,7 @@ describe('QuestionCard', () => {
     expect(caption.className.split(/\s+/)).not.toContain('min-w-0')
     unmount()
     clearQuestionDrafts()
-    renderCard({ question: question({ expires: undefined }) })
+    renderCard({ question: question({ expiresAt: undefined }) })
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
     const actions = sendButton().parentElement!.parentElement!
     expect(actions.querySelector('span[id$="-caption"]')).toBeNull()
@@ -859,14 +859,16 @@ describe('QuestionCard', () => {
       const q = toPendingQuestion({ id: 'q', questions: [{ question: 'x', header: 'Browser' }], kind: 'browser_handoff', page: { kind: 'file', path: 'login.html' } })
       expect(q?.questions).toHaveLength(1)
       // A card of another kind waits for the person: it never expires.
-      expect(q?.expires).toBeUndefined()
+      expect(q?.expiresAt).toBeUndefined()
     })
   })
 
-  it('marks only a plain question as one that expires', () => {
+  it('takes the deadline from the server, on a question that has one', () => {
     const plain = { id: 'q', questions: [{ question: 'x', header: 'H' }] }
-    expect(toPendingQuestion(plain)?.expires).toBe(true)
-    expect(toPendingQuestion({ ...plain, kind: null })?.expires).toBe(true)
-    expect(toPendingQuestion({ ...plain, kind: 'confirm_change' })?.expires).toBeUndefined()
+    const at = '2026-12-22T14:00:39.244319+00:00'
+    expect(toPendingQuestion({ ...plain, expires_at: at })?.expiresAt).toBe(Date.parse(at))
+    // A card that waits for the person comes without one.
+    expect(toPendingQuestion(plain)?.expiresAt).toBeUndefined()
+    expect(toPendingQuestion({ ...plain, expires_at: 'soon' })?.expiresAt).toBeUndefined()
   })
 })

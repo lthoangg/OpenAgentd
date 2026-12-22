@@ -299,11 +299,16 @@ pub fn agent_status(agent: &str, status: &str, metadata: Option<Value>) -> Envel
     Envelope::typed(json!({"type": "agent_status", "agent": agent, "status": status, "metadata": meta(metadata)}))
 }
 
-pub fn question_asked(question_id: &str, session_id: &str, tool_call_id: &str, questions: &[Value]) -> Envelope {
-    Envelope::typed(json!({
-        "type": "question_asked", "question_id": question_id, "session_id": session_id,
-        "tool_call_id": tool_call_id, "questions": questions, "metadata": {}
-    }))
+pub fn question_asked(row: &appv3_db::PendingQuestion) -> Envelope {
+    let api_uuid = appv3_db::codec::api_uuid;
+    let mut v = json!({
+        "type": "question_asked", "question_id": api_uuid(&row.id), "session_id": api_uuid(&row.session_id),
+        "tool_call_id": row.tool_call_id, "questions": row.questions(), "metadata": {}
+    });
+    if let Some(at) = crate::question_expiry::expires_at(row) {
+        v["expires_at"] = at.into();
+    }
+    Envelope::typed(v)
 }
 
 pub fn question_answered(question_id: &str, session_id: &str, answers: &Value) -> Envelope {
@@ -367,6 +372,16 @@ mod tests {
 
     #[test]
     fn every_builder_emits_a_contract_name() {
+        let question = appv3_db::PendingQuestion {
+            id: "q".into(),
+            session_id: "s".into(),
+            tool_call_id: "c".into(),
+            payload: r#"{"questions": []}"#.into(),
+            status: "pending".into(),
+            answers: None,
+            created_at: String::new(),
+            answered_at: None,
+        };
         let builders = [
             session("s"),
             thinking("a", "t", None),
@@ -381,7 +396,7 @@ mod tests {
             provider_status("a", &ProviderStatus::default()),
             agent_not_configured("a", "m"),
             agent_status("a", "idle", None),
-            question_asked("q", "s", "c", &[]),
+            question_asked(&question),
             question_answered("q", "s", &json!({})),
             question_dismissed("q", "s", "dismissed"),
             summarization_start("a", false),

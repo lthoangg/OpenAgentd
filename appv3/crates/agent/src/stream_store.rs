@@ -548,8 +548,7 @@ impl StreamStore {
     /// reason.
     pub fn ensure_parked_turn(&self, session_id: &str, row: &appv3_db::PendingQuestion) {
         let qid = appv3_db::codec::api_uuid(&row.id);
-        let questions = row.questions();
-        let env = events::question_asked(&qid, session_id, &row.tool_call_id, &questions);
+        let env = events::question_asked(row);
         let mut turns = self.turns.lock().unwrap();
         if turns.contains_key(session_id) {
             return;

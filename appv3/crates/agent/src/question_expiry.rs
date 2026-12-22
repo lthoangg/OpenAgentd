@@ -54,6 +54,24 @@ pub fn time_left(row: &PendingQuestion, window: Duration) -> Option<Duration> {
     Some(window.saturating_sub(waited))
 }
 
+/// When `row` expires, for the card's countdown: absolute, so a client that
+/// attaches late is told the same time. `None` for a card that waits for the
+/// person. Past for a question a restart left open (see
+/// [`resume_after_restart`]).
+pub fn expires_at(row: &PendingQuestion) -> Option<String> {
+    let asked = expires(row).then(|| db::codec::parse_dt(&row.created_at))??;
+    Some(db::codec::py_isoformat(&(asked + reply_window())))
+}
+
+/// `row` as the HTTP API sends it, with its deadline.
+pub fn response(row: &PendingQuestion) -> serde_json::Value {
+    let mut v = db::api::pending_question_response(row);
+    if let Some(at) = expires_at(row) {
+        v["expires_at"] = at.into();
+    }
+    v
+}
+
 /// The tool result the agent reads for a question that expired.
 pub fn expired_text(action: NoReplyAction, window: Duration) -> String {
     let minutes = window.as_millis().div_ceil(60_000).max(1);

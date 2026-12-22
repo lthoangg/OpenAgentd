@@ -51,6 +51,7 @@ export function toPendingQuestion(raw: {
   questions?: unknown
   kind?: unknown
   plan_revision?: unknown
+  expires_at?: unknown
   page?: unknown
 }): PendingQuestion | null {
   const id = typeof raw.id === 'string' ? raw.id : ''
@@ -66,7 +67,8 @@ export function toPendingQuestion(raw: {
     toolCallId: typeof raw.tool_call_id === 'string' ? raw.tool_call_id : '',
     questions,
   }
-  if (raw.kind === undefined || raw.kind === null) question.expires = true
+  const expiresAt = typeof raw.expires_at === 'string' ? Date.parse(raw.expires_at) : NaN
+  if (!Number.isNaN(expiresAt)) question.expiresAt = expiresAt
   return question
 }
 

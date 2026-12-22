@@ -270,7 +270,7 @@ async fn agent_history_page(State(st): State<AppState>, AxPath(raw): AxPath<Stri
     };
     let (page, (), (subs, totals), pending) =
         futures::future::try_join4(async { Ok::<_, ApiError>(db::first_history_page(pool, &root).await?) }, ensure_agent_ready(&root), members, async {
-            Ok::<_, ApiError>(db::get_pending_question(pool, &sid).await?.map(|q| db::api::pending_question_response(&q)))
+            Ok::<_, ApiError>(db::get_pending_question(pool, &sid).await?.map(|q| appv3_agent::question_expiry::response(&q)))
         })
         .await?;
     let db::FirstHistoryPage { rows: lead_rows, rendered, has_more, boundary, latest_prompt } = page;

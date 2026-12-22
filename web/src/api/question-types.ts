@@ -26,6 +26,8 @@ export interface PendingQuestionResponse {
   tool_call_id: string
   questions: QuestionItem[]
   created_at: string
+  /** When a plain question expires; absent for a card that waits. */
+  expires_at?: string
   /** The card's kind (``confirm_change``, ...); absent for ``ask_human``. */
   kind?: string | null
 }
@@ -41,11 +43,12 @@ export interface PendingQuestion {
   toolCallId: string
   questions: QuestionItem[]
   /**
-   * A plain ``ask_human`` question (no ``kind``), which expires unanswered
-   * (``appv3_agent::question_expiry``). A confirmation, a plan review or any
-   * other card waits for the person.
+   * When a plain ``ask_human`` question expires unanswered, in epoch ms
+   * (``appv3_agent::question_expiry``). Unset for a confirmation, a plan
+   * review or any other card that waits for the person. Past for a question
+   * a server restart left open.
    */
-  expires?: boolean
+  expiresAt?: number
 }
 
 /** The answer to ``POST /agent/{sid}/question/{qid}/answer``. */

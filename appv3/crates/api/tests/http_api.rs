@@ -449,7 +449,13 @@ async fn http_api_end_to_end() {
     let (st, v) = c.json("GET", "/api/agent/sessions?active=true", None).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v, json!({"data": [], "next_cursor": null, "has_more": false}));
-    appv3_db::create_pending_question(&pool, &sid, "call-active", &[json!({"question": "Which?", "options": []})]).await.unwrap();
+    let asked = appv3_db::create_pending_question(&pool, &sid, "call-active", &[json!({"question": "Which?", "options": []})]).await.unwrap();
+    // Both ways a client reloads an open question carry the event's deadline.
+    let deadline = appv3_agent::question_expiry::expires_at(&asked).expect("a plain question expires");
+    let (_, v) = c.json("GET", &format!("/api/agent/{sid}/question"), None).await;
+    assert_eq!(v["question"]["expires_at"], json!(deadline), "{v}");
+    let (_, v) = c.json("GET", &format!("/api/agent/{sid}/history"), None).await;
+    assert_eq!(v["pending_question"]["expires_at"], json!(deadline), "{v}");
     let (st, v) = c.json("GET", "/api/agent/sessions?active=true&limit=1", None).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v["data"].as_array().map(Vec::len), Some(1), "{v}");
@@ -2346,6 +2352,7 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     let qid = open("call-confirm-1").await;
     let (_, v) = c.json("GET", &format!("/api/agent/{csid}/question"), None).await;
     assert_eq!(v["question"]["kind"], json!("confirm_change"), "{v}");
+    assert!(v["question"].get("expires_at").is_none(), "a confirmation waits for the person: {v}");
     let answer_uri = format!("/api/agent/{csid}/question/{qid}/answer");
     let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Apply", "Cancel"]]}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");

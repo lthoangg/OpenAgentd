@@ -48,7 +48,7 @@ import { NeedFooter } from './NeedFooter'
 const CUSTOM_LABEL = 'Type your own answer'
 
 /**
- * A plain question (``expires``) expires unanswered after
+ * A plain question (``expiresAt``) expires unanswered after
  * ``appv3_core::runtime_settings::questions::QUESTION_REPLY_WINDOW_SECONDS``; other
  * cards wait for the person.
  */
@@ -229,7 +229,7 @@ export function QuestionCard({
       : answeredCount === 0 && !isCustomActive
         ? 'Nothing picked: Send skips this question.'
         : null
-  const expiry = question.expires ? EXPIRY_HINT : null
+  const expiry = question.expiresAt !== undefined ? EXPIRY_HINT : null
   const caption = progress || expiry ? (
     <>
       {progress && <span>{progress}</span>}

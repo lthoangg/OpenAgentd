@@ -308,6 +308,17 @@ screen (a phone or the desktop app) is added as a signer by default; a
 computer that runs only the CLI is added as a member. The person approving
 may change that choice.
 
+**Back to the app.** An app that opens the browser on its own computer may
+finish the sign-in without the confirm page. It listens on a free port of
+`127.0.0.1` and opens the device page with `&back=<port>`. After sign-in the
+cloud sends the browser to `http://127.0.0.1:<port>/signed-in?pass=<pass>`,
+and the app presents `pass` with its `device_code` when it polls for the
+session. The pass is 32 random bytes, works once, for 2 minutes, and only for
+that device code. The app takes only that request, hands on at most five
+passes, never reports to another device that it is listening, and stops when
+the sign-in ends. Without a pass, the code and the confirm page work as
+before.
+
 ### 4.1 First device (genesis)
 
 On an account with no roster (the confirm page told the user so), on any

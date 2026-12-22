@@ -166,6 +166,15 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   (`^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$`). It shows the
   device fingerprint next to the code, so the person can check that the
   page names the same device.
+- **The browser's way back** (`signed_in`, spec §4). A sign-in may be
+  approved by a pass the browser brings to `127.0.0.1` instead of the
+  confirm page. Someone who sends their own link gains nothing: the pass
+  goes to the computer of whoever opened it, and it is worthless without
+  the device code held by the app that asked. Any page or program on the
+  computer can call the listener; a wrong pass changes nothing, and after
+  five only the sign-in code works. A program that takes the port over
+  after the app closed it still lacks the device code. The port and page
+  are shown only to this computer's own callers.
 - **Tampering with rosters.** Every roster is verified (spec §3.2) before
   it is used or stored, and `K` is replaced only by a roster valid after
   it. Parsing is strict: base64url without padding and with canonical

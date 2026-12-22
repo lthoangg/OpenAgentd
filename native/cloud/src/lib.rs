@@ -15,6 +15,7 @@
 //! - [`invite`]: invitation links and MACs.
 //! - [`names`]: device names, as plain text.
 //! - [`letter`]: sealed mailbox letters.
+//! - [`signed_in`]: the browser's way back to the app after sign-in.
 //! - [`noise`]: the Noise IK handshake and transport of relay sessions.
 //! - [`account_state`]: what the cloud's account errors mean for a device.
 //! - [`tokens`]: relay and model tokens, kept in memory.
@@ -47,6 +48,7 @@ pub mod recovery;
 pub mod relay;
 pub mod roster;
 pub mod send_rule;
+pub mod signed_in;
 pub mod store;
 pub mod tokens;
 

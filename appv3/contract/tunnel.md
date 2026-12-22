@@ -496,10 +496,15 @@ When a pending enrollment is created, the cloud sends every signer that
 registered for push a notification with fixed text ("A device wants to
 join your account") and an approval category, and nothing else: no
 device name, no ids, no secrets. Tapping it opens the approval sheet,
-which reads the pending enrollments with signed requests. A desktop app
-that is a signer asks for pending enrollments every 30 seconds while it
-runs and shows a system notification for a new one. Neither path changes
-what is trusted: approval still needs the code comparison of section 4.2.
+which reads the pending enrollments with signed requests. A signer whose
+presence socket is open also gets the message `{"type":"pending"}` on it,
+with nothing about the device. The message is a hint and may be lost, so a
+desktop app that is a signer reads the pending enrollments, with a signed
+request, on that message, each time presence opens, and every 5 minutes
+while it runs; every 30 seconds while one is pending, after a failed read,
+or without a presence socket. It shows a system notification for a new
+one. No path changes what is trusted: approval still needs the code
+comparison of section 4.2.
 
 ## 5. Relay sessions
 

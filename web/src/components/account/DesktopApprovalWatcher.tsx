@@ -1,6 +1,6 @@
 /**
- * While this computer approves devices for the account, asks every 30 s
- * whether a device signed in and waits (spec 4.5). A new request shows a
+ * While this computer approves devices for the account, asks its server
+ * every few seconds whether a device signed in and waits (spec 4.5). A new request shows a
  * system notification with fixed text ("A device wants to join your
  * account", no device named) when the window is in the background, and a
  * prompt in the app; **Review** opens the approval sheet, which still needs

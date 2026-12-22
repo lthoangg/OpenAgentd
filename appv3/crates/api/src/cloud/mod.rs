@@ -23,6 +23,7 @@ pub mod names;
 pub mod routes;
 pub mod signer;
 mod state;
+mod waiting;
 
 pub use clients::set_clients_for_tests;
 pub(crate) use clients::{http, http1};
@@ -917,6 +918,8 @@ async fn run(identity: Identity) {
                 changed = opened.changed(), if watching => match changed {
                     Ok(()) if *opened.borrow_and_update() => {
                         set_relay(state::RelayEvent::Open, &member, &fingerprint);
+                        // A notice sent while presence was down is lost.
+                        waiting::changed();
                         opened_at = Some(tokio::time::Instant::now());
                     }
                     Ok(()) => {}

@@ -61,7 +61,7 @@ function renderWatcher() {
   return render(<QueryClientProvider client={client}><DesktopApprovalWatcher /></QueryClientProvider>)
 }
 
-/** The next 30 s poll of the pending list, or a status read, without the wait. */
+/** The next poll of the pending list, or a status read, without the wait. */
 const refetch = (key: 'pending' | 'status') => act(async () => { await client.refetchQueries({ queryKey: ['cloud', key] })
   // The query's notice to the component is batched on a timer.
   await new Promise((resolve) => setTimeout(resolve, 10))

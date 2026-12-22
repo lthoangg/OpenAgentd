@@ -7,7 +7,7 @@ use openagentd_cloud::relay::{HostHandler, TunnelEnd};
 use openagentd_cloud::roster::Roster;
 use tokio::sync::mpsc;
 
-use super::{connector, direct, direct_admits, identity_store, ledger, now_ms, revoke_everywhere, state};
+use super::{connector, direct, direct_admits, identity_store, ledger, now_ms, revoke_everywhere, state, waiting};
 
 /// What the host does with relay sessions, from its verified roster.
 pub(super) struct Handler {
@@ -128,5 +128,9 @@ impl HostHandler for Handler {
         if note != RosterNote::Nothing {
             let _ = self.resync.send(note);
         }
+    }
+
+    fn on_pending(&self) {
+        waiting::changed();
     }
 }

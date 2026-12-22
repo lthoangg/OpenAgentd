@@ -784,6 +784,9 @@ pub trait HostHandler: Send + Sync + 'static {
     fn serve(&self, stream: Stream, from: String);
     /// The relay says the roster or floor changed.
     fn on_roster(&self, version: u64, revoked: Vec<String>);
+    /// The relay says a device waits for a signer's approval (sent to
+    /// signers only). A hint: nothing about the device, and it may be lost.
+    fn on_pending(&self) {}
     /// A session from `from` ended (for the logs).
     fn on_session_end(&self, _from: &str, _end: &TunnelEnd) {}
     /// Direct sessions (spec section 5.5): the device whose `box` key is
@@ -960,6 +963,7 @@ pub async fn host_with(cloud: Arc<Cloud>, http1: reqwest::Client, handler: Arc<d
                             }
                             handler.on_roster(v["version"].as_u64().unwrap_or(0), revoked);
                         }
+                        Some("pending") => handler.on_pending(),
                         _ => {}
                     }
                 }

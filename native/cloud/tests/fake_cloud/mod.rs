@@ -485,6 +485,10 @@ async fn pending_create(State(f): State<Fake>, headers: HeaderMap, Json(body): J
     }
     a.pending.insert(id.clone(), obj);
     a.devices.insert(device, (body["auth_pub"].as_str().unwrap().to_string(), false, false));
+    // Like the cloud: each connected signer hears that a device waits.
+    for (_, out) in f.1.lock().unwrap().presence.iter().filter(|(host, _)| a.devices.get(*host).is_some_and(|d| d.2)) {
+        let _ = out.send(axum::extract::ws::Message::Text(json!({ "type": "pending" }).to_string().into()));
+    }
     (StatusCode::CREATED, Json(json!({ "account_id": account, "enrollment_id": id, "expires_at": 0 }))).into_response()
 }
 

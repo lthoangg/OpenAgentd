@@ -1,8 +1,8 @@
 /**
- * How often a signer asks the cloud for pending requests to join. Each ask
- * is a request that counts against the cloud's allowance, so a hidden page
- * asks nothing, and only the screen where the person waits on a device asks
- * fast.
+ * How often a signer asks for pending requests to join. A desktop asks its
+ * own server; a phone asks the cloud, where each ask counts against its
+ * allowance, so only the screen where the person waits on a device asks
+ * fast. A hidden page asks nothing.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, renderHook } from '@testing-library/react'

@@ -262,13 +262,16 @@ pub fn pending_rows(list: Vec<openagentd_cloud::api::Pending>) -> Vec<PendingRow
         .collect()
 }
 
-/// Pending requests, or none when this host is not a signer.
+/// Pending requests, or none when this host is not a signer. Mostly the
+/// kept answer ([`super::waiting`] says when the cloud is asked).
 pub async fn pending() -> Result<Vec<PendingRow>, SignerError> {
     let m = member()?;
     if !m.is_signer() {
         return Ok(vec![]);
     }
-    Ok(pending_rows(m.cloud.pending_list().await?))
+    let connected = matches!(super::status(), super::Status::Connected { relay: super::RelayState::Online, .. });
+    let by = (m.cloud.device_id(), m.cloud.account_id.clone());
+    Ok(super::waiting::rows(by, connected, async || Ok(pending_rows(m.cloud.pending_list().await?))).await?)
 }
 
 /// Starts approving `enrollment_id` and waits (up to 3 minutes) for the
@@ -281,7 +284,10 @@ pub async fn approve_begin(enrollment_id: &str) -> Result<ApprovalView, SignerEr
     let pending = m.cloud.pending(enrollment_id).await?;
     let mut approval = flows::begin_approval(&mut m, pending).await?;
     let pace = super::engine::paced(Pace { every: Duration::from_secs(1), timeout: Duration::from_secs(180) });
-    let code = flows::await_reveal(&mut m, &mut approval, pace).await?;
+    let revealed = flows::await_reveal(&mut m, &mut approval, pace).await;
+    // One that failed may have been cancelled.
+    super::waiting::changed();
+    let code = revealed?;
     let mut open = approvals().lock().expect("approvals");
     make_room(&mut open, enrollment_id, MAX_OPEN_APPROVALS);
     open.insert(enrollment_id.to_string(), (Instant::now(), approval));
@@ -303,7 +309,9 @@ pub async fn approve_confirm(enrollment_id: &str, grant: Grant) -> Result<(), Si
     };
     let mut m = member()?;
     note_departed(&mut m).await;
-    let r = flows::confirm_approval(&mut m, approval, grant).await?;
+    let confirmed = flows::confirm_approval(&mut m, approval, grant).await;
+    super::waiting::changed();
+    let r = confirmed?;
     tracing::info!("cloud_device_approved version={}", r.version());
     wrote(&r);
     Ok(())
@@ -317,6 +325,7 @@ pub async fn approve_reject(enrollment_id: &str) -> Result<(), SignerError> {
         Some(a) => flows::reject_approval(&m, a).await,
         None => m.cloud.cancel_pending(enrollment_id).await.map_err(FlowError::from),
     };
+    super::waiting::changed();
     match result {
         Ok(()) => Ok(()),
         Err(FlowError::Api(a)) if a.is("not_found") => Ok(()),

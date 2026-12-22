@@ -238,15 +238,17 @@ fn signed_in(state: &str) -> Option<bool> {
 
 /// Brings `window` to the front once the browser finished signing in. The
 /// web UI cannot: its timers stop while the browser covers the window. One
-/// sign-in is watched at a time; the server ends it when its code expires.
+/// sign-in is watched at a time, for the 10 minutes its code lives at most;
+/// a status that could not be read is read again.
 async fn come_back(app: AppHandle, window: tauri::WebviewWindow) {
     use std::sync::atomic::{AtomicU64, Ordering};
     static LATEST: AtomicU64 = AtomicU64::new(0);
     let mine = LATEST.fetch_add(1, Ordering::Relaxed) + 1;
-    while LATEST.load(Ordering::Relaxed) == mine {
+    let started = std::time::Instant::now();
+    while LATEST.load(Ordering::Relaxed) == mine && started.elapsed() < Duration::from_secs(600) {
         let answer = builtin_call(&app, "GET", "/status", None, None, Duration::from_secs(5)).await;
         let status = answer.ok().and_then(|a| serde_json::from_str::<serde_json::Value>(&a.body).ok());
-        match status.as_ref().and_then(|s| signed_in(s["state"].as_str()?)) {
+        match status.as_ref().and_then(|s| s["state"].as_str()).map_or(Some(false), signed_in) {
             Some(false) => tokio::time::sleep(Duration::from_millis(500)).await,
             Some(true) => return crate::window::show_window(&window),
             None => return,

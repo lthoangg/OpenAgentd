@@ -274,12 +274,40 @@ pub fn persist_active_window_state(app: &AppHandle) {
     window_session::save(app);
 }
 
+/// Claims the app teardown for this caller: the first claim owns it (a Quit
+/// hides the windows, stops the server and exits; a restart stops the
+/// server and relaunches). A second claim — a double press, a force reload
+/// under a quit or an update — returns false and does nothing, so exactly
+/// one teardown ever runs: a restart under a quit would relaunch the app
+/// instead of letting it exit.
+fn claim_teardown(quitting: &AtomicBool) -> bool {
+    !quitting.swap(true, Ordering::SeqCst)
+}
+
+/// Whether an explicit teardown (Quit, restart, update) owns the server
+/// stop: it stops the server itself — the quit task waits for it before
+/// exiting, restart and update stop it inline — so the run-loop exit event
+/// must not block on a second one. Running another `block_on` there stalls
+/// the run-loop thread during a restart/relaunch, and on macOS that is
+/// enough to abort the updater's relaunch.
+fn teardown_owns_stop(quitting: &AtomicBool) -> bool {
+    quitting.load(Ordering::SeqCst)
+}
+
+/// The app's exit waits for the server's stop: the stop runs to its bounded
+/// end first, so the server's shutdown hooks finish and a quick relaunch
+/// cannot overlap two servers on one database.
+async fn stop_before_exit<T>(stop: impl std::future::Future<Output = T>, exit: impl FnOnce()) {
+    stop.await;
+    exit();
+}
+
 pub fn quit_app(app: &AppHandle) {
     persist_active_window_state(app);
     let state: tauri::State<'_, AppState> = app.state();
     // The first Quit owns the teardown; a second one (a double press, the
     // menu again) must not start another shutdown or wait on it.
-    if state.quitting.swap(true, Ordering::SeqCst) {
+    if !claim_teardown(&state.quitting) {
         return;
     }
     // Hide the windows at once: quitting should feel instant while the
@@ -295,8 +323,7 @@ pub fn quit_app(app: &AppHandle) {
         // grace, and the grace kills it after. A child still starting is
         // superseded and left to `--parent-pid` / the Job Object, as it was
         // on an ExitRequested during a start.
-        shutdown_sidecar_now(&handle).await;
-        handle.exit(0);
+        stop_before_exit(shutdown_sidecar_now(&handle), || handle.exit(0)).await;
     });
 }
 
@@ -360,9 +387,14 @@ pub fn force_reload_app(app: &AppHandle) {
 
 pub fn restart_app_process(app: &AppHandle) {
     persist_active_window_state(app);
-    update_tray_status(app, "Status: Restarting…");
     let state: tauri::State<'_, AppState> = app.state();
-    state.quitting.store(true, Ordering::SeqCst);
+    // The first teardown claim owns it: a force reload under a quit (or an
+    // update, or a second reload) must not start another shutdown or
+    // relaunch over it — the quit exits, the update restarts once.
+    if !claim_teardown(&state.quitting) {
+        return;
+    }
+    update_tray_status(app, "Status: Restarting…");
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         shutdown_sidecar_now(&handle).await;
@@ -910,14 +942,10 @@ fn main() {
             }
             RunEvent::ExitRequested { .. } => {
                 let state: tauri::State<'_, AppState> = app.state();
-                // If we are already tearing down via an explicit quit/restart/
-                // update path, that path owns the sidecar shutdown (the quit
-                // task stops it before exiting; restart and update stop it
-                // inline) and state is persisted. Running another `block_on`
-                // here stalls the run-loop thread during a restart/relaunch —
-                // on macOS that is enough to abort the updater's relaunch, so
-                // the app exits without coming back. Bail out fast in that case.
-                if state.quitting.load(Ordering::SeqCst) {
+                // An explicit quit/restart/update owns the sidecar shutdown
+                // (see `teardown_owns_stop`): bail out fast so a relaunch is
+                // not stalled.
+                if teardown_owns_stop(&state.quitting) {
                     return;
                 }
                 persist_active_window_state(app);

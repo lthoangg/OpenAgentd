@@ -173,6 +173,7 @@ export function InviteSheet({ actions, description, onClose, shownOn, inline }: 
   const adding = sheet.kind === 'adding'
   const step = showing?.step ?? 'qr'
 
+  const cancel = <Button variant="secondary" onClick={close}>{inline ? 'Not now' : 'Cancel'}</Button>
   let body: ReactNode
   let footer: ReactNode
   if (onComputer && sheet.kind === 'unstarted') {
@@ -190,7 +191,7 @@ export function InviteSheet({ actions, description, onClose, shownOn, inline }: 
     )
     footer = (
       <>
-        <Button variant="secondary" onClick={close}>{inline ? 'Not now' : 'Cancel'}</Button>
+        {cancel}
         <Button variant="primary" onClick={start}>I have the app</Button>
       </>
     )
@@ -275,12 +276,12 @@ export function InviteSheet({ actions, description, onClose, shownOn, inline }: 
         {onComputer ? (
           <p>
             In OpenAgentd on your phone, tap Scan QR code. No sign-in needed there.
-            {' '}The code works for 10 minutes, also if you switch windows.
+            The code works for 10 minutes, also if you switch windows.
           </p>
         ) : (
           <p>
             Otherwise, scan this code from the new phone: Computers → Scan QR code.
-            {' '}It works for 10 minutes, and only while this screen is open.
+            It works for 10 minutes, and only while this screen is open.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -294,7 +295,7 @@ export function InviteSheet({ actions, description, onClose, shownOn, inline }: 
         Preparing an invitation…
       </p>
     )
-    footer = <Button variant="secondary" onClick={close}>{inline ? 'Not now' : 'Cancel'}</Button>
+    footer = cancel
   }
 
   const failure = inviteError(sheet)

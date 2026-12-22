@@ -16,7 +16,7 @@
  */
 import { useState, type ReactNode } from 'react'
 
-import { phoneCloudOpenSignIn, isServer, pendingLabel, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
+import { isServer, pendingLabel, phoneCloudOpenSignIn, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
 import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { RecoveredNote } from '@/components/account/RecoverWithCode'
 import { SignOutDialog } from '@/components/account/SignOutDialog'

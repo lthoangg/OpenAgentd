@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { ApiValidationError } from '@/api/client/_shared'
+import { isForbidden } from '@/api/client/_shared'
 import { pendingLabel } from '@/api/phone-cloud'
 import { DesktopApprovalSheet } from '@/components/account/DesktopApprovalSheet'
 import {
@@ -54,7 +54,7 @@ export function DesktopApprovalWatcher() {
   // Another computer's server (a window on a remote server): its account
   // routes answer only that computer, so stop asking.
   useEffect(() => {
-    if (pendingQ.error instanceof ApiValidationError && pendingQ.error.status === 403) moveIf({ type: 'forbidden' })
+    if (isForbidden(pendingQ.error)) moveIf({ type: 'forbidden' })
   }, [pendingQ.error])
 
   useEffect(() => {

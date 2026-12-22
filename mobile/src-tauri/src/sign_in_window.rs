@@ -29,10 +29,7 @@ static WAITING: Mutex<Option<Waiting>> = Mutex::new(None);
 /// Where the window brings a pass for `code`, and the page that sends it
 /// there; neither on a phone without such a window.
 pub async fn way_back(cloud: &Cloud, code: &DeviceCode) -> (Option<Passes>, Option<String>) {
-    let page = match available().await {
-        true => cloud.endpoints.return_page(&code.user_code, "app"),
-        false => None,
-    };
+    let page = available().await.then(|| cloud.endpoints.return_page(&code.user_code, "app")).flatten();
     let Some(page) = page else {
         return (None, None);
     };

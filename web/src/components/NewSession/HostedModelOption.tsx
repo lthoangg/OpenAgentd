@@ -20,7 +20,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { configureDefaultModel, type ProviderInfo } from '@/api/client'
-import { ApiValidationError } from '@/api/client/_shared'
+import { isForbidden } from '@/api/client/_shared'
 import { AccountSetup } from '@/components/account/AccountSetup'
 import { COMPUTER_ROLES } from '@/components/account/RolesChoice'
 import { setupStep } from '@/components/account/setup-step'
@@ -82,6 +82,10 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
   const status = signedIn ? undefined : statusQ.data
   const step = status ? setupStep(status) : null
   if (status && step && step.kind !== 'signed_out') {
+    const stop = () => {
+      setStarted(false)
+      cancel.mutate()
+    }
     return (
       <AccountSetup
         status={status}
@@ -92,13 +96,9 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
         autoOpen={isDesktopShell()}
         openFirst={started}
         onSignIn={() => login.mutate(COMPUTER_ROLES)}
-        onCancel={() => {
-          setStarted(false)
-          cancel.mutate()
-        }}
+        onCancel={stop}
         onUseRecoveryCode={() => {
-          setStarted(false)
-          cancel.mutate()
+          stop()
           onOpenAccount()
         }}
         onRecover={(code) => recover.mutate({ code, roles: COMPUTER_ROLES })}
@@ -119,12 +119,12 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
     login.mutate(COMPUTER_ROLES, {
       onError: (error) => {
         // Another computer's server: Settings says where its account is changed.
-        if (error instanceof ApiValidationError && error.status === 403) onOpenAccount()
+        if (isForbidden(error)) onOpenAccount()
       },
     })
   }
   const notice = started && status?.state === 'guest' && status.notice ? noticeCopy(status.notice, status.retry_after) : null
-  const failed = login.error && !(login.error instanceof ApiValidationError && login.error.status === 403)
+  const failed = login.error && !isForbidden(login.error)
   // Signed in just now: the providers list is on its way.
   if (status?.state === 'connected') {
     return children(<Offer><p role="status" className={LINE}>Checking access…</p></Offer>)

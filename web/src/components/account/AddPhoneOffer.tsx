@@ -12,6 +12,7 @@
 import { useState } from 'react'
 import { AnimatePresence, m } from 'framer-motion'
 
+import { isPhoneDevice } from '@/api/phone-cloud'
 import { DesktopAddDeviceSheet } from '@/components/account/DesktopAddDeviceSheet'
 import { NoticeLine } from '@/components/NoticeLine'
 import { Button } from '@/components/ui/button'
@@ -35,8 +36,6 @@ function firstOffer(): Offer {
   }
 }
 
-const isPhone = (device: { kind: string | null }) => device.kind === 'ios' || device.kind === 'android'
-
 export function AddPhoneOffer() {
   const [offer, setOffer] = useState<Offer>(firstOffer)
   const reduced = useReducedMotion() ?? false
@@ -51,7 +50,7 @@ export function AddPhoneOffer() {
   const status = useDesktopCloudStatus(offered).data
   const canAdd = status?.state === 'connected' && status.signer
   const devices = useDesktopCloudDevices(offered && canAdd).data
-  const showing = offered && canAdd && devices !== undefined && !devices.some(isPhone)
+  const showing = offered && canAdd && devices !== undefined && !devices.some(isPhoneDevice)
 
   const answer = (next: 'adding' | 'answered') => {
     try {

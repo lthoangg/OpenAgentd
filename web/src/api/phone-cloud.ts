@@ -154,10 +154,11 @@ export const phoneCloudConfirmRecovery = (first: string, second: string) =>
   call<PhoneCloudStatus>('cloud_confirm_recovery', { first, second })
 export const getPhoneCloudDevices = () => call<DeviceRow[]>('cloud_devices')
 export const getPhoneCloudPending = () => call<PendingRow[]>('cloud_pending')
+export const isPhoneDevice = ({ kind }: { kind: string | null }) => kind === 'ios' || kind === 'android'
 /** Whether a device of the account serves sessions: its roster role, or (older shells) not a phone. */
 export function isServer(device: DeviceRow): boolean {
   if (device.server !== undefined) return device.server
-  return device.kind !== 'ios' && device.kind !== 'android'
+  return !isPhoneDevice(device)
 }
 
 /** The six digits both screens show, and the roles asked for; may take minutes while the other device reveals. */

@@ -15,6 +15,9 @@ export class ApiValidationError extends Error {
   }
 }
 
+/** The server refuses this window, such as a change to another computer's account. */
+export const isForbidden = (error: unknown) => error instanceof ApiValidationError && error.status === 403
+
 export async function parseDetailOrThrow(res: Response, label: string): Promise<never> {
   // Always keep a usable message: an empty `detail` string, an empty detail
   // array, or entries missing `msg` must not degrade the thrown error to `""`

@@ -247,7 +247,7 @@ export function InviteSheet({ actions, description, onClose, shownOn, inline }: 
   } else if (step === 'link' && invite) {
     body = (
       <div className="space-y-3">
-        <p>On the new device, choose Join with an invitation and paste this link.</p>
+        <p>On the new device, choose More options, then Join with a link, and paste this link.</p>
         <p data-sensitive="" className="break-all rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-2 font-mono text-xs text-(--color-text)">
           {invite.link}
         </p>

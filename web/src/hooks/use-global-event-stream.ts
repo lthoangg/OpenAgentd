@@ -8,6 +8,7 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { sendDesktopNotification } from '@/lib/desktop-notifications'
 import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
+import { probeHealth } from '@/queries/useHealthQuery'
 import { cachedRunOf, holdsRunOf, type CachedRunPages } from '@/queries/automation-run-cache'
 import { bumpSessionActivity, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import { SESSION_ACTIVITIES } from '@/api/types'
@@ -270,7 +271,6 @@ async function handleEvent(
   currentConnectionGeneration: () => number,
   replayed: boolean,
 ): Promise<boolean> {
-
   if (type === 'session_turn_started') {
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     // A page prefetched before this turn no longer matches the server.
@@ -640,12 +640,23 @@ function useGlobalEventStream(): void {
       invalidateGlobalEventQueries(queryClient)
       void reconcileCurrentSession(generation, () => connectionGeneration, droppedAt)
     }
-    // The health dot follows this connection instead of a fast poll: a drop
-    // rechecks at once, and an open rechecks only a failed check (the first
-    // open follows the dot's own startup fetch, so a healthy one is current).
+    // The health dot follows this connection: a drop rechecks at once, an open
+    // only a failed check (the first open follows the dot's startup fetch).
     const recheckHealth = () => { void queryClient.invalidateQueries({ queryKey: queryKeys.health() }) }
     const recheckFailedHealth = () => {
       if (queryClient.getQueryState(queryKeys.health())?.status === 'error') recheckHealth()
+    }
+    // 35 s without a byte may mean a dead server, or a relay that drops the
+    // pings: silence only earns one health check (``probeHealth``), whose
+    // failure shows the strip and reopens the feed with the usual back-off.
+    const checkSilence = async () => {
+      if (disposed || document.visibilityState !== 'visible') return
+      if (await probeHealth(queryClient)) return
+      // A server without the feed is not reopened until a server switch.
+      if (globalFeed.kind === 'unsupported' || retryTimer) return
+      droppedAt = Date.now()
+      moveFeed({ type: 'dropped' })
+      retryTimer = setTimeout(connect, reconnectDelay(attempts++))
     }
 
     const connect = (): number | null => {
@@ -732,6 +743,7 @@ function useGlobalEventStream(): void {
           const delay = reconnectDelay(attempts++)
           retryTimer = setTimeout(connect, delay)
         },
+        onSilence: checkSilence,
       }, controller.signal)
       return generation
     }
@@ -749,17 +761,15 @@ function useGlobalEventStream(): void {
     }
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return
-      // A stream that died while the app slept may still look open; one
-      // health request tells the dot the truth without tearing it down.
-      recheckHealth()
+      // Waking: one health check tells the dot the truth at once, and a
+      // failed check reopens a feed that died while the app slept.
+      void checkSilence()
       resume()
     }
-    // The OS knows the network is gone long before a half-open stream fails,
-    // so the dot and the banner stop saying "connected" at once.
+    // The OS knows the network is gone before a half-open stream fails.
     const onOffline = () => recheckHealth()
-    // Back online, a failed check (the strip) must not wait for the stream:
-    // one that never dropped has nothing to reopen, and the five-minute
-    // fallback poll is far too late.
+    // Back online, a failed check (the strip) must not wait for the stream
+    // or for the five-minute fallback poll.
     const onOnline = () => {
       recheckFailedHealth()
       resume()

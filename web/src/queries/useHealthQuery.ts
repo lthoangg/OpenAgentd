@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { health } from '@/api/client'
 import { queryKeys } from './keys'
 import { getAppBackendStatus } from '@/lib/app-backend'
@@ -8,6 +8,31 @@ import { getAppBackendStatus } from '@/lib/app-backend'
  * reopens (`use-global-event-stream.ts`), so the dot no longer needs a 30 s poll.
  */
 export const HEALTH_FALLBACK_POLL_MS = 5 * 60_000
+
+/**
+ * One health check with no retries, for a stream that went silent or a page
+ * returning to the foreground: a hung server must fail the check fast (its
+ * own 5 s timeout, ``HEALTH_TIMEOUT_MS``) so the strip shows in seconds —
+ * the polled query's retries would take four times that. The result lands in
+ * the same cache entry the banner reads, so a failure shows the strip and a
+ * success clears it.
+ *
+ * The check asks the server itself rather than the cache: the app's data
+ * stays fresh for five minutes, so a plain refetch would read the startup
+ * answer — the whole point is to ask now. (``fetchQuery`` with ``staleTime: 0``
+ * would force that, but it rewrites the query's options for every observer.)
+ */
+export async function probeHealth(queryClient: QueryClient): Promise<boolean> {
+  try {
+    queryClient.setQueryData(queryKeys.health(), await health())
+    return true
+  } catch (error) {
+    // The banner reads this entry: a failed check is what shows the strip.
+    // ``health`` only throws Errors.
+    queryClient.getQueryCache().build(queryClient, { queryKey: queryKeys.health() }).setState({ status: 'error', error: error as Error })
+    return false
+  }
+}
 
 export function useHealthQuery() {
   return useQuery({

@@ -331,6 +331,13 @@ export class StreamHub {
         },
         onError: (error) => this.muxDown(term, error),
         onDone: () => this.muxDown(term, null),
+        // A feed that delivers nothing may be dead; the window holding it
+        // checks health (``probeHealth``) and reopens on a failed check.
+        // Only the leader opens the feed, so one window checks and reconnects.
+        onSilence: () => {
+          if (this.currentTerm() !== term) return
+          this.globals.forEach((g) => g.onSilence?.())
+        },
       },
       term.mux.signal,
     )

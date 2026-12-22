@@ -31,6 +31,9 @@ export function useStopKey({ canStop, onStop, rootRef }: {
   }, {
     enabled: canStop && onStop != null,
     within: () => rootRef.current?.closest('#main') ?? rootRef.current,
+    // A held Escape repeats keydowns; only fresh presses count toward the
+    // two-press window.
+    ignoreRepeat: true,
   })
 
   return { hint: showsStopHint(stopKey), cancel: () => send({ type: 'cancel' }) }

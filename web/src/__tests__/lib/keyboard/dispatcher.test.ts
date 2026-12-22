@@ -94,6 +94,23 @@ describe('keyboard dispatcher', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  it('ignores auto-repeat for shortcuts that ask for a fresh press, and claims the key', () => {
+    const once = mock(() => {})
+    const every = mock(() => {})
+    registerShortcut({ key: 'S', mod: true }, once, () => ({ ignoreRepeat: true }))
+    registerShortcut({ key: 'T', mod: true }, every)
+    press(document.body, { key: 's', ...MOD })
+    const repeat = press(document.body, { key: 's', ...MOD, repeat: true })
+    expect(once).toHaveBeenCalledTimes(1)
+    // The repeat is claimed: no other handler runs it and the browser gets
+    // nothing to do with it either.
+    expect(repeat.defaultPrevented).toBe(true)
+    // A shortcut that does not ask keeps firing on repeats.
+    press(document.body, { key: 't', ...MOD })
+    press(document.body, { key: 't', ...MOD, repeat: true })
+    expect(every).toHaveBeenCalledTimes(2)
+  })
+
   it('closes only the top layer on Escape', () => {
     const closed: string[] = []
     pushLayer({ kind: 'dialog', close: () => closed.push('dialog') })

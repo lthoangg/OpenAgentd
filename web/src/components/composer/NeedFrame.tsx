@@ -40,8 +40,9 @@ export function NeedFrame({ tone, caption, label, title, children, hint, actions
   bleed?: boolean
   className?: string
 }) {
-  useShortcut({ key: 'Enter', mod: true }, () => onYes?.(), { enabled: Boolean(onYes) })
-  useShortcut({ key: 'Enter', mod: true, shift: true }, () => onKeepGoing?.(), { enabled: Boolean(onKeepGoing) })
+  // A held key repeats keydowns; the binding counts one hold as one press.
+  useShortcut({ key: 'Enter', mod: true }, () => onYes?.(), { enabled: Boolean(onYes), ignoreRepeat: true })
+  useShortcut({ key: 'Enter', mod: true, shift: true }, () => onKeepGoing?.(), { enabled: Boolean(onKeepGoing), ignoreRepeat: true })
   return (
     <div
       role="group"

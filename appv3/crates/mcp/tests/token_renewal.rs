@@ -18,10 +18,11 @@ use std::sync::{Arc, Mutex, Once};
 #[derive(Clone, Default)]
 struct Fake {
     base: Arc<Mutex<String>>,
-    /// The access token `/mcp` accepts.
-    accepted: Arc<Mutex<String>>,
-    /// `(refresh_token, the access token its renewal hands out)`.
-    grants: Arc<Mutex<Vec<(String, String)>>>,
+    /// The access tokens `/mcp` accepts.
+    accepted: Arc<Mutex<Vec<String>>>,
+    /// `refresh_token → (the access token its renewal hands out, the next
+    /// refresh token)`; each entry is spent by the renewal that reads it.
+    grants: Arc<Mutex<HashMap<String, (String, Option<String>)>>>,
     /// The refresh token of every renewal `/token` saw, in order.
     renewals: Arc<Mutex<Vec<String>>>,
     /// What `/token` answers instead of a renewal: `Some(status)`.
@@ -30,29 +31,33 @@ struct Fake {
 
 async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: HeaderMap, body: String) -> Response {
     // Built apart so the token value never sits beside its field name.
-    fn token_response(access: &str) -> Value {
+    fn token_response(access: &str, refresh: Option<&str>) -> Value {
         let mut m = serde_json::Map::new();
         m.insert("access_token".into(), json!(access));
         m.insert("token_type".into(), json!("Bearer"));
         m.insert("expires_in".into(), json!(3600));
+        if let Some(r) = refresh {
+            m.insert("refresh_token".into(), json!(r));
+        }
         Value::Object(m)
     }
     match (method.as_str(), uri.path()) {
         ("POST", "/token") => {
             let form: HashMap<String, String> = url::form_urlencoded::parse(body.as_bytes()).into_owned().collect();
-            f.renewals.lock().unwrap().push(form["refresh_token"].clone());
+            let rt = form["refresh_token"].clone();
+            f.renewals.lock().unwrap().push(rt.clone());
             if let Some(status) = *f.token_status.lock().unwrap() {
                 return Response::builder().status(status).body(axum::body::Body::from("outage")).unwrap().into_response();
             }
-            let granted = f.grants.lock().unwrap().iter().find(|(rt, _)| *rt == form["refresh_token"]).map(|(_, at)| at.clone());
+            let granted = f.grants.lock().unwrap().remove(&rt);
             match granted {
-                Some(at) => Json(token_response(&at)).into_response(),
+                Some((at, next)) => Json(token_response(&at, next.as_deref())).into_response(),
                 None => (StatusCode::BAD_REQUEST, Json(json!({"error": "invalid_grant"}))).into_response(),
             }
         }
         ("POST", "/mcp") => {
-            let want = format!("Bearer {}", f.accepted.lock().unwrap());
-            if headers.get("authorization").and_then(|v| v.to_str().ok()) != Some(want.as_str()) {
+            let token = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+            if !f.accepted.lock().unwrap().iter().any(|a| format!("Bearer {a}") == token) {
                 return StatusCode::UNAUTHORIZED.into_response();
             }
             let m: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
@@ -74,8 +79,8 @@ async fn serve() -> (String, Fake) {
         let dir = tempfile::tempdir().unwrap().keep();
         std::env::set_var("OPENAGENTD_CACHE_DIR", &dir);
     });
-    let fake = Fake { accepted: Arc::new(Mutex::new("at-new".into())), ..Default::default() };
-    fake.grants.lock().unwrap().push(("rt-1".into(), "at-new".into()));
+    let fake = Fake { accepted: Arc::new(Mutex::new(vec!["at-new".into()])), ..Default::default() };
+    fake.grants.lock().unwrap().insert("rt-1".into(), ("at-new".into(), None));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     *fake.base.lock().unwrap() = base.clone();
@@ -143,7 +148,7 @@ async fn expiry_survives_restart() {
 #[tokio::test]
 async fn a_file_from_an_older_build_still_loads() {
     let (url, fake) = serve().await;
-    *fake.accepted.lock().unwrap() = "at-old".into();
+    *fake.accepted.lock().unwrap() = vec!["at-old".into()];
     write_cache("t-older", stored_tokens("at-old"), None);
     let c = provider("t-older", &url);
     c.initialize().await.expect("the stored sign-in still works");
@@ -162,4 +167,92 @@ async fn a_stored_token_endpoint_must_be_https_or_loopback() {
     c.initialize().await.expect("renewal fell back to the server's own token endpoint");
     assert_eq!(*fake.renewals.lock().unwrap(), vec!["rt-1".to_string()]);
     c.close().await;
+}
+
+/// Read a cache file back, for what a renewal left stored.
+fn read_cache(name: &str) -> Value {
+    let path = std::path::Path::new(&std::env::var("OPENAGENTD_CACHE_DIR").unwrap()).join("mcp-oauth").join(format!("{name}.json"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// A sign-in whose stored expiry still says valid, but which the server
+/// answers 401 to, is renewed once and the request goes again: no new
+/// sign-in is asked for.
+#[tokio::test]
+async fn refresh_on_401_renews_without_a_new_sign_in() {
+    let (url, fake) = serve().await;
+    write_cache(
+        "t-401",
+        stored_tokens("at-old"),
+        Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": format!("{}/token", fake.base.lock().unwrap()), "resource": null})),
+    );
+    let c = provider("t-401", &url);
+    c.initialize().await.expect("the 401 was answered by one renewal");
+    assert_eq!(*fake.renewals.lock().unwrap(), vec!["rt-1".to_string()]);
+    c.close().await;
+}
+
+/// An outage at the token endpoint keeps the sign-in: the error does not ask
+/// for a new one, and the stored tokens are untouched.
+#[tokio::test]
+async fn refresh_on_401_keeps_the_sign_in_when_renewal_is_an_outage() {
+    let (url, fake) = serve().await;
+    *fake.token_status.lock().unwrap() = Some(503);
+    write_cache(
+        "t-outage",
+        stored_tokens("at-old"),
+        Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": format!("{}/token", fake.base.lock().unwrap()), "resource": null})),
+    );
+    let c = provider("t-outage", &url);
+    let e = c.initialize().await.unwrap_err();
+    assert_ne!(e.type_name(), "OAuthRequiredError", "{e}");
+    assert!(!e.to_string().contains("Sign in"), "{e}");
+    assert!(read_cache("t-outage")["tokens"]["refresh_token"].is_string(), "the sign-in is kept through an outage");
+    c.close().await;
+}
+
+/// A renewal the server rejects ends the sign-in: the tokens are cleared and
+/// the next attempt asks the user to sign in.
+#[tokio::test]
+async fn refresh_on_401_asks_for_sign_in_when_renewal_is_rejected() {
+    let (url, fake) = serve().await;
+    fake.grants.lock().unwrap().clear();
+    write_cache(
+        "t-rejected",
+        stored_tokens("at-old"),
+        Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": format!("{}/token", fake.base.lock().unwrap()), "resource": null})),
+    );
+    let c = provider("t-rejected", &url);
+    let e = c.initialize().await.unwrap_err();
+    assert_eq!(e.type_name(), "OAuthRequiredError", "{e}");
+    assert!(read_cache("t-rejected")["tokens"].is_null(), "the rejected sign-in is cleared");
+    c.close().await;
+}
+
+/// Two windows renewing the same sign-in: refresh tokens rotate, and a
+/// renewal re-reads what the other window stored instead of spending the
+/// spent refresh token a second time.
+#[tokio::test]
+async fn two_windows_renewing_spend_each_refresh_token_once() {
+    let (url, fake) = serve().await;
+    *fake.accepted.lock().unwrap() = vec!["at-1".into()];
+    write_cache(
+        "t-rotate",
+        stored_tokens("at-1"),
+        Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": format!("{}/token", fake.base.lock().unwrap()), "resource": null})),
+    );
+    let a = provider("t-rotate", &url);
+    let b = provider("t-rotate", &url);
+    a.initialize().await.expect("a connects");
+    b.initialize().await.expect("b connects on the same sign-in");
+    // The server drops the access token and rotates refresh tokens: rt-1
+    // hands out at-2 and rt-2, rt-2 hands out at-3, each usable once.
+    *fake.accepted.lock().unwrap() = vec!["at-2".into(), "at-3".into()];
+    fake.grants.lock().unwrap().insert("rt-1".into(), ("at-2".into(), Some("rt-2".into())));
+    fake.grants.lock().unwrap().insert("rt-2".into(), ("at-3".into(), None));
+    a.list_tools().await.expect("a renews and the call goes again");
+    b.list_tools().await.expect("b renews with what the other window stored");
+    assert_eq!(*fake.renewals.lock().unwrap(), vec!["rt-1".to_string(), "rt-2".to_string()]);
+    a.close().await;
+    b.close().await;
 }

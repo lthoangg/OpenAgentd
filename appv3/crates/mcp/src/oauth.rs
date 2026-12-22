@@ -662,6 +662,27 @@ fn union_scopes(prev: Option<String>, new: Option<String>) -> Option<String> {
 
 const GRANT_TYPES: [&str; 2] = ["authorization_code", "refresh_token"];
 
+/// What one renewal attempt concluded.
+enum Renewed {
+    /// New tokens are in place; the request may go again.
+    Done,
+    /// The server rejected the renewal: the sign-in is gone.
+    Rejected,
+    /// The token endpoint could not be reached or is unwell right now: the
+    /// tokens are kept, and the failure is retryable without a sign-in.
+    Unavailable(McpError),
+}
+
+/// Renewals of one server's sign-in happen one at a time across every
+/// provider in this process: two renewing at once would otherwise spend the
+/// same rotating refresh token twice.
+fn renew_lock(name: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>> = std::sync::OnceLock::new();
+    let map = LOCKS.get_or_init(Default::default);
+    let mut guard = map.lock().unwrap();
+    guard.entry(name.to_string()).or_default().clone()
+}
+
 pub struct OAuthProvider {
     name: String,
     server_url: String,
@@ -781,6 +802,45 @@ impl OAuthProvider {
         Ok(())
     }
 
+    /// Renew the stored tokens once. Refresh tokens rotate, and two windows
+    /// or two server entries can renew the same sign-in: the storage is
+    /// re-read under the flow lock, so a refresh token another writer
+    /// already replaced is not spent a second time.
+    async fn renew(&self, ctx: &mut Ctx) -> Renewed {
+        let lock = renew_lock(&self.name);
+        let _guard = lock.lock().await;
+        if let Ok(Some(stored)) = self.storage.get_tokens() {
+            let replaced = match (ctx.tokens.as_ref().and_then(|t| t.refresh_token.as_deref()), stored.refresh_token.as_deref()) {
+                (Some(mine), Some(theirs)) => !appv3_core::auth::constant_time_eq(mine, theirs),
+                _ => false,
+            };
+            if replaced {
+                ctx.tokens = Some(stored);
+                if let Ok(renewal) = self.storage.get_renewal() {
+                    ctx.expiry = renewal.expires_at;
+                    ctx.stored = renewal;
+                }
+            }
+        }
+        if !ctx.can_refresh() {
+            return Renewed::Rejected;
+        }
+        let req = match self.refresh_request(ctx) {
+            Ok(r) => r,
+            Err(e) => return Renewed::Unavailable(e),
+        };
+        let resp = match self.send_auth(req).await {
+            Ok(r) => r,
+            // The endpoint could not be reached: the tokens stay.
+            Err(e) => return Renewed::Unavailable(e),
+        };
+        match self.handle_refresh_response(ctx, &resp) {
+            Ok(true) => Renewed::Done,
+            Ok(false) => Renewed::Rejected,
+            Err(e) => Renewed::Unavailable(e),
+        }
+    }
+
     /// `async_auth_flow` for one transport request.
     ///
     /// `started` fires once the flow lock is held: the auth lock serializes
@@ -795,10 +855,10 @@ impl OAuthProvider {
         }
         ctx.protocol_version = req.headers().get("mcp-protocol-version").and_then(|v| v.to_str().ok()).map(String::from);
         if !ctx.token_valid() && ctx.can_refresh() {
-            let r = self.refresh_request(&ctx)?;
-            let resp = self.send_auth(r).await?;
-            if !self.handle_refresh_response(&mut ctx, &resp)? {
-                ctx.initialized = false;
+            match self.renew(&mut ctx).await {
+                Renewed::Done => {}
+                Renewed::Rejected => ctx.initialized = false,
+                Renewed::Unavailable(e) => return Err(e),
             }
         }
         let retry = req.try_clone();
@@ -812,6 +872,26 @@ impl OAuthProvider {
         let step_up = status == 403 && www_auth_field(www.as_deref(), "error").as_deref() == Some("insufficient_scope");
         if status != 401 && !step_up {
             return Ok(resp);
+        }
+        // A 401 the stored sign-in may still answer: renew once with the
+        // refresh token and repeat the request once before asking the user
+        // to sign in again. An outage at the token endpoint keeps the tokens
+        // and fails retryably, without a sign-in.
+        if status == 401 && ctx.can_refresh() {
+            match self.renew(&mut ctx).await {
+                Renewed::Done => {
+                    let Some(mut req) = retry.as_ref().and_then(reqwest::Request::try_clone) else {
+                        return Err(McpError::Transport("RuntimeError", "request body is not replayable".into()));
+                    };
+                    add_auth(&ctx, &mut req);
+                    let again = client.execute(req).await.map_err(transport_err)?;
+                    if again.status().as_u16() != 401 {
+                        return Ok(again);
+                    }
+                }
+                Renewed::Rejected => ctx.initialized = false,
+                Renewed::Unavailable(e) => return Err(e),
+            }
         }
         drop(resp);
         if let Err(e) = self.full_flow(&mut ctx, status, www.as_deref(), step_up).await {
@@ -835,30 +915,41 @@ impl OAuthProvider {
     }
 
     fn handle_refresh_response(&self, ctx: &mut Ctx, resp: &Resp) -> Result<bool, McpError> {
-        if resp.status != 200 {
-            tracing::warn!("Token refresh failed: {}{}", resp.status, redirect_note(resp));
+        if resp.status == 200 {
+            let parsed = serde_json::from_slice::<Value>(&resp.body).map_err(|e| e.to_string()).and_then(|v| Token::validate(&v));
+            let mut t = match parsed {
+                Ok(t) => t,
+                // A malformed answer is not a verdict on the sign-in: the
+                // tokens stay, and the next try renews again.
+                Err(_) => {
+                    tracing::error!("Invalid refresh response");
+                    return Err(token_err("Token renewal answer was not a valid token".into()));
+                }
+            };
+            if let Some(prior) = &ctx.tokens {
+                if t.scope.is_none() {
+                    t.scope = prior.scope.clone();
+                }
+                if t.refresh_token.is_none() {
+                    t.refresh_token = prior.refresh_token.clone();
+                }
+            }
+            self.save_tokens(ctx, t)?;
+            return Ok(true);
+        }
+        if matches!(resp.status, 400..=499) && !matches!(resp.status, 408 | 429) {
+            // The server turned the sign-in down: it is gone, here and stored.
+            tracing::warn!("Token refresh rejected: {}{}", resp.status, redirect_note(resp));
             ctx.clear_tokens();
+            if let Err(e) = self.storage.clear_tokens() {
+                tracing::warn!("mcp_oauth_stored_tokens_not_cleared error={e}");
+            }
             return Ok(false);
         }
-        let parsed = serde_json::from_slice::<Value>(&resp.body).map_err(|e| e.to_string()).and_then(|v| Token::validate(&v));
-        let mut t = match parsed {
-            Ok(t) => t,
-            Err(_) => {
-                tracing::error!("Invalid refresh response");
-                ctx.clear_tokens();
-                return Ok(false);
-            }
-        };
-        if let Some(prior) = &ctx.tokens {
-            if t.scope.is_none() {
-                t.scope = prior.scope.clone();
-            }
-            if t.refresh_token.is_none() {
-                t.refresh_token = prior.refresh_token.clone();
-            }
-        }
-        self.save_tokens(ctx, t)?;
-        Ok(true)
+        // An outage, not a verdict on the sign-in: 5xx, 429, or an answer we
+        // cannot place. The tokens stay, and the failure is retryable.
+        tracing::warn!("Token refresh failed: {}{}", resp.status, redirect_note(resp));
+        Err(token_err(format!("Token renewal failed (HTTP {}); the sign-in is kept", resp.status)))
     }
 
     async fn full_flow(&self, ctx: &mut Ctx, status: u16, www: Option<&str>, step_up: bool) -> Result<(), McpError> {

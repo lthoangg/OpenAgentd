@@ -118,6 +118,17 @@ impl FileTokenStorage {
         Ok(Renewal { expires_at: o.get("expires_at").and_then(Value::as_f64), token_endpoint, resource })
     }
 
+    /// Forget the tokens (and what renews them), keeping the client.
+    pub(super) fn clear_tokens(&self) -> Result<(), McpError> {
+        let mut data = self.read()?;
+        if data.get("tokens").is_none() {
+            return Ok(());
+        }
+        data.insert("tokens".into(), Value::Null);
+        data.insert("renewal".into(), Value::Null);
+        self.write(&data)
+    }
+
     pub(super) fn get_client_info(&self) -> Result<Option<Map<String, Value>>, McpError> {
         let data = self.read()?;
         if let Some(raw) = data.get("client_info").filter(|r| appv3_core::pyjson::truthy(r)) {

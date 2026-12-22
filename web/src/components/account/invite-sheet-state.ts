@@ -5,7 +5,8 @@ import { defineMachine } from '@/utils/machine'
  * One "Add a device" sheet's invitation (``InviteSheet``), from asking for
  * it to the device being added or the sheet going away.
  *
- * - ``unstarted``: just mounted; the sheet asks for an invitation once.
+ * - ``unstarted``: no invitation asked for yet; a computer shows where to
+ *   get the app here, a phone asks at once.
  * - ``starting``: asked; nothing to show yet.
  * - ``unavailable``: the ask failed; only Cancel is left.
  * - ``open``: the invitation is showing (``step``: QR code, the link's
@@ -14,7 +15,7 @@ import { defineMachine } from '@/utils/machine'
  * - ``adding``: the person tapped Add; looking stops until it answers.
  * - ``added``: done. Closing must not cancel the spent invitation.
  * - ``ended``: the server ended it (two devices proved it, or it expired).
- * - ``closed``: closed, left, or sent to the background.
+ * - ``closed``: closed, left, or (a phone) sent to the background.
  *
  * The caller runs the effects: it asks for an invitation on ``start``,
  * cancels it on a move into ``closed`` from a state that had one in play
@@ -134,8 +135,8 @@ export const inviteSheetMachine = defineMachine<InviteSheetState, InviteSheetEve
   },
 })
 
-/** Closing from this state cancels the invitation: not after Add, and only once. */
-export const cancelsOnClose = (s: InviteSheetState): boolean => s.kind !== 'added' && s.kind !== 'closed'
+/** Closing from this state cancels the invitation: not before one was asked for, not after Add, and only once. */
+export const cancelsOnClose = (s: InviteSheetState): boolean => s.kind !== 'unstarted' && s.kind !== 'added' && s.kind !== 'closed'
 
 /** The invitation to look at every few seconds, or null while the sheet must not look. */
 export const invitePolled = (s: InviteSheetState): InviteView | null => (s.kind === 'open' ? s.invite : null)

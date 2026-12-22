@@ -1,14 +1,19 @@
 /**
  * InviteSheet — adding a device to the account from a device that approves
- * (the phone, or a computer in the desktop app). The invitation QR code
- * comes first; the 6-digit code is the fallback (spec section 4.3). The
+ * (the phone, or a computer in the desktop app). The invitation QR code is
+ * the usual way; the 6-digit code is the fallback (spec section 4.3). The
  * phone (`phone/AddDeviceSheet`) and the desktop (`DesktopAddDeviceSheet`)
- * hand it their own commands; the rules are the same:
+ * hand it their own commands.
+ *
+ * A computer first shows where to get the phone app, and asks for the
+ * invitation only after "I have the app": installing takes minutes, and the
+ * invitation should not run out, or sit on the screen, meanwhile.
  *
  * The invitation is a secret until it is used, so:
- * - the QR code exists only while this sheet is open: closing it, leaving
- *   it (unmount), or the app going to the background cancels the
- *   invitation, unless the device was added;
+ * - the QR code exists only while this sheet is open: closing it or leaving
+ *   it (unmount) cancels the invitation, unless the device was added;
+ * - on a phone, the app going to the background closes it too. A computer
+ *   keeps it: people switch windows while they pick up the phone;
  * - the link is shown only after a step that says it works like a password;
  * - a device whose proof checks out is shown with its kind and fingerprint,
  *   and added only when the person taps Add (Face ID or Touch ID, natively);
@@ -22,6 +27,7 @@ import { Loader2 } from 'lucide-react'
 
 import { deviceLabel, type InviteCandidate, type InvitePoll, type InviteView } from '@/api/phone-cloud'
 import { ConnectQrCode } from '@/components/ConnectQrCode'
+import { GET_APP_ADDRESS, GET_APP_URL } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -48,19 +54,23 @@ export interface InviteSheetActions {
   reject: (candidate: InviteCandidate) => Promise<unknown>
 }
 
-export function InviteSheet({ actions, description, onClose, allowLink = true, inline }: {
+export function InviteSheet({ actions, description, onClose, shownOn, inline }: {
   actions: InviteSheetActions
   /** Under the title: who checks the device. */
   description: string
   onClose: () => void
-  /** A phone scans the computer instead; it never copies an invitation link. */
-  allowLink?: boolean
+  /**
+   * A computer shows where to get the app first, offers a link, and keeps
+   * the code while its window is hidden. A phone does none of these.
+   */
+  shownOn: 'computer' | 'phone'
   /**
    * In the page instead of a dialog (setup's Done step: "Add your phone"),
    * under this heading; its Cancel reads Not now.
    */
   inline?: { title: string }
 }) {
+  const onComputer = shownOn === 'computer'
   // The latest actions, without restarting effects when a parent re-renders.
   const act = useRef(actions)
   act.current = actions
@@ -93,10 +103,11 @@ export function InviteSheet({ actions, description, onClose, allowLink = true, i
     )
   }, [move, cancelInvite])
 
-  // Once per sheet: a strict-mode remount must not open a second invitation.
+  // A phone asks at once, a computer after "I have the app". Once per
+  // sheet: a strict-mode remount must not open a second invitation.
   useEffect(() => {
-    if (inviteSheet.current.kind === 'unstarted') start()
-  }, [start])
+    if (!onComputer && inviteSheet.current.kind === 'unstarted') start()
+  }, [onComputer, start])
 
   // Leaving the sheet cancels the invitation. The cancel waits a tick, so
   // strict mode's unmount-and-remount (which keeps the sheet) clears it
@@ -128,12 +139,13 @@ export function InviteSheet({ actions, description, onClose, allowLink = true, i
     onClose()
   }, [onClose, shut])
 
-  // Out of sight is out of use: the code must not outlive the screen.
+  // On a phone, out of sight is out of use: the code must not outlive the screen.
   useEffect(() => {
+    if (onComputer) return
     const hidden = () => { if (document.visibilityState === 'hidden') close() }
     document.addEventListener('visibilitychange', hidden)
     return () => document.removeEventListener('visibilitychange', hidden)
-  }, [close])
+  }, [onComputer, close])
 
   const confirmAdd = (c: InviteCandidate) => {
     // A second tap in the same frame finds Add already asked.
@@ -163,18 +175,37 @@ export function InviteSheet({ actions, description, onClose, allowLink = true, i
 
   let body: ReactNode
   let footer: ReactNode
-  if (sheet.kind === 'ended') {
+  if (onComputer && sheet.kind === 'unstarted') {
+    body = (
+      <div className="space-y-3">
+        <p>
+          <strong className="text-(--color-text)">Get OpenAgentd on your phone.</strong> Point your phone&apos;s camera here.
+        </p>
+        <div className="flex flex-col items-center gap-2">
+          <ConnectQrCode value={GET_APP_URL} size={200} label="QR code to get the app" />
+          <p className="text-(--color-text-muted)">{GET_APP_ADDRESS}</p>
+        </div>
+        <p>Adding a computer? Open OpenAgentd there and sign in.</p>
+      </div>
+    )
+    footer = (
+      <>
+        <Button variant="secondary" onClick={close}>{inline ? 'Not now' : 'Cancel'}</Button>
+        <Button variant="primary" onClick={start}>I have the app</Button>
+      </>
+    )
+  } else if (sheet.kind === 'ended') {
     body = (
       <Callout tone={sheet.end === 'compromised' ? 'warning' : 'info'} role="alert">
         {sheet.end === 'compromised'
           ? 'Someone else has this invitation, so nobody was added and it was cancelled. Show a new one, and keep it to the device you are adding.'
-          : 'This invitation expired.'}
+          : 'This code timed out. Nothing was added.'}
       </Callout>
     )
     footer = (
       <>
         <Button variant="secondary" onClick={close}>Close</Button>
-        <Button variant="primary" onClick={start}>New invitation</Button>
+        <Button variant="primary" onClick={start}>Show a new code</Button>
       </>
     )
   } else if (candidate) {
@@ -231,7 +262,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true, i
   } else {
     body = invite ? (
       <div className="space-y-3">
-        {!allowLink && (
+        {!onComputer && (
           // The usual way is the other direction: the new device shows a code and this phone scans it.
           <p data-scan-first="">
             <strong className="text-(--color-text)">Does the new device show a QR code?</strong> Close this and tap
@@ -241,10 +272,10 @@ export function InviteSheet({ actions, description, onClose, allowLink = true, i
         <div className="flex justify-center">
           <ConnectQrCode value={invite.link} size={200} label="Invitation QR code" />
         </div>
-        {allowLink ? (
+        {onComputer ? (
           <p>
-            On the new phone, open OpenAgentd and tap Scan QR code on the Computers screen. A computer uses the link instead.
-            {' '}It works for 10 minutes, and only while this screen is open.
+            In OpenAgentd on your phone, tap Scan QR code. No sign-in needed there.
+            {' '}The code works for 10 minutes, also if you switch windows.
           </p>
         ) : (
           <p>
@@ -253,7 +284,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true, i
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          {allowLink && <Button size="sm" onClick={() => move({ type: 'go', step: 'link-warning' })}>Can&apos;t scan? Use a link</Button>}
+          {onComputer && <Button size="sm" onClick={() => move({ type: 'go', step: 'link-warning' })}>Can&apos;t scan? Use a link</Button>}
           <Button size="sm" onClick={() => move({ type: 'go', step: 'code' })}>Use a matching code instead</Button>
         </div>
       </div>

@@ -16,6 +16,9 @@ the computers saved by address, and the local network.
 - Joining an account with devices: "Approve on a device in your account",
   the matching code large, the recovery code the one fallback, then Done.
 - Signing out the only device that can add devices.
+- Add a device on a computer (`devices-add-phone`): a QR code for the app's
+  page, "I have the app", then the code to scan, which stays while the
+  window is hidden; the phone's Device ID, then Add.
 - Account devices: signed out, Sign in and no list; signed in, one sentence
   above the list, the phone is a row of it (Details opens its Device ID), and
   Sign out is at the foot. Local servers shows nothing of the account. The
@@ -48,9 +51,9 @@ the computers saved by address, and the local network.
 
 ## Gotchas
 
-- In a browser the window cannot prove a person asked (no desktop shell),
-  so approving and Add a device are not driven; the jest-style tests cover
-  them with a faked shell.
+- In a browser the window cannot prove a person asked (no desktop shell).
+  `desktopShellStandIn` answers for it in `devices-add-phone`; Touch ID and
+  the real shell are not driven, and neither is approving.
 - In a browser "Connected to" holds "This server" (the page's own server)
   and the dialog has no Account devices group: the account rows need the
   desktop shell.

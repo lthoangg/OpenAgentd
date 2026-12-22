@@ -77,8 +77,10 @@ primitives in `components/ui/`:
   two groups typed back); an account with devices approves this one on
   a device that can add devices, with the matching code shown large, and
   "No device to approve with? Use your recovery code" as the one fallback.
-  Done on a computer offers to add a phone with an invitation code in
-  place. Scanning goes one way: the device already in the account shows the
+  Done on a computer offers to add a phone in place, in two parts: a QR code
+  for the app's page, then ("I have the app") the invitation code, which
+  stays while the person switches windows. The two codes are never shown
+  together. Scanning goes one way: the device already in the account shows the
   code and the new phone scans it (the phone's Sign in sits beside Scan QR
   code); a new device never shows a code for another phone. The roles, a
   recovery code and an invitation link wait under More options.

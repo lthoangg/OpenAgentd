@@ -249,6 +249,11 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   The invitation lives in the server's memory only, and is cancelled when
   the sheet closes, after 10 minutes, when another one starts, and when the
   server stops or signs out; the link is answered once and never logged.
+  Unlike the phone's, it stays valid while the window is hidden, so a person
+  can switch windows while they pick up the phone. The cost is a code that
+  can be back on the screen within its 10 minutes; whoever captured it
+  still needs the person's Add. The sheet asks for the invitation only
+  after "I have the app", so it is not on the screen during an install.
 - **Scan to add (spec §4.3.1): the new computer shows the code.** A
   computer cannot scan, so it shows `agentd://add?…` (its sign-in code,
   its device id and a secret it made) and a signer's phone scans it. The

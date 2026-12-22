@@ -23,6 +23,9 @@ export const FEATURE_NAME = 'Remote control'
 export const ACCOUNT_DEVICES_PAGE = 'Account devices'
 /** The settings page of the computers reached without the account: this one, the ones added by address, the local network. */
 export const LOCAL_SERVERS_PAGE = 'Local servers'
+/** Where a phone gets the app: the page links the App Store and the Android guide. */
+export const GET_APP_ADDRESS = 'openagentd.dev/mobile'
+export const GET_APP_URL = `https://${GET_APP_ADDRESS}/`
 /** The one expiry wording, wherever a code ran out. */
 export const CODE_TIMED_OUT = 'This sign-in code timed out. Show a new one.'
 /** The one wording for a matching number that was not the approver's. */

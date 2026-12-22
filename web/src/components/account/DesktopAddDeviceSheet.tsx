@@ -49,5 +49,5 @@ export function DesktopAddDeviceSheet({ onClose, inline }: { onClose: () => void
     },
     reject: (c) => cloudApproveReject(c.enrollment_id),
   }), [queryClient])
-  return <InviteSheet actions={actions} description="This computer checks every device before it joins." onClose={onClose} inline={inline} />
+  return <InviteSheet actions={actions} shownOn="computer" description="This computer checks every device before it joins." onClose={onClose} inline={inline} />
 }

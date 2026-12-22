@@ -145,6 +145,31 @@ describe("InputComposer — submit", () => {
     expect(count).toBe(0)
   })
 
+  it("does not submit on auto-repeat of a held Enter", async () => {
+    // A frame closing under a held key gives the composer its draft back:
+    // the repeats that follow must not send it.
+    let submitted = ""
+    const { user, textarea } = renderComposer({ onSubmit: (t) => { submitted = t } })
+    await user.type(textarea, "draft")
+    act(() => { fireEvent.keyDown(textarea, { key: "Enter", repeat: true }) })
+    expect(submitted).toBe("")
+    await user.keyboard("{Enter}")
+    expect(submitted).toBe("draft")
+  })
+
+  it("leaves a held Return to the line-break path on a phone, where Enter never sends", async () => {
+    isMobile = true
+    let submitted = ""
+    const { user, textarea } = renderComposer({ onSubmit: (t) => { submitted = t } })
+    await user.type(textarea, "draft")
+    const held = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, repeat: true })
+    textarea.dispatchEvent(held)
+    // Enter does not send on a phone: the hold keeps adding lines, so the
+    // send guard must not claim its repeats.
+    expect(held.defaultPrevented).toBe(false)
+    expect(submitted).toBe("")
+  })
+
   it("names Enter as Send's key on desktop only, since Enter adds a line on mobile", () => {
     renderComposer()
     expect(screen.getByRole("button", { name: "Send message" }).getAttribute("aria-keyshortcuts")).toBe("Enter")

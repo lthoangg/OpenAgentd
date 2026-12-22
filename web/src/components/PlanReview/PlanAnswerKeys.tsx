@@ -33,10 +33,10 @@ export function PlanAnswerKeys({ decision, blocked, within }: {
     if (blocked || decision.submitting) return
     if (decision.onlyKeepGoing && decision.keepGoingTurnsProblem !== null) return
     decision.approve()
-  }, { enabled })
+  }, { enabled, ignoreRepeat: true })
   useShortcut({ key: 'Enter', mod: true, shift: true }, (event) => {
     if (!decision.canKeepGoing || !pressedForTab(event.target, within.current)) return false
     if (!blocked && !decision.submitting && decision.keepGoingTurnsProblem === null) decision.approveAs(true)
-  }, { enabled })
+  }, { enabled, ignoreRepeat: true })
   return null
 }

@@ -67,7 +67,9 @@ export type CacheInvalidation =
    * ``running`` flag in place instead of refetching the whole (infinite,
    * sequentially-refetched) session list. See ``patchSessionRunning``.
    */
-  | { kind: 'session_running'; sessionId: string; running: boolean }
+  /** The row's turn flags: ``needsInput`` keeps or sets the needs-input mark
+   *  a plain running patch would clear (a tool approval waiting). */
+  | { kind: 'session_running'; sessionId: string; running: boolean; needsInput?: boolean }
   /** Session list membership changed outside a turn (a pin): refetch the lists. */
   | { kind: 'sessions' }
   /**

@@ -42,6 +42,12 @@ export interface ShortcutOptions {
    * the primary modifier and for Escape, false for bare keys.
    */
   allowInEditable?: boolean
+  /**
+   * Count only fresh presses: a held key fires auto-repeat keydowns, and
+   * with this the repeats run nothing and are claimed here — they reach no
+   * other handler and no browser default either.
+   */
+  ignoreRepeat?: boolean
 }
 
 /** Return ``false`` to leave the key to the next match. */
@@ -103,6 +109,16 @@ function inRegion(options: ShortcutOptions, target: EventTarget | null): Element
 
 function run(list: Binding[], event: KeyboardEvent): boolean {
   for (const binding of list) {
+    // A repeat of a held key: a shortcut that asks for a fresh press claims
+    // it without running, and the repeat stops here instead of falling on
+    // another match or the browser. A repeat claimed here stops even when
+    // the handler would decline a fresh press in the current focus context:
+    // passing the repeats on would let one hold act as many presses on a
+    // binding that never opted out of repeats.
+    if (event.repeat && binding.options().ignoreRepeat) {
+      event.preventDefault()
+      return true
+    }
     if (binding.handler(event) === false) continue
     event.preventDefault()
     return true

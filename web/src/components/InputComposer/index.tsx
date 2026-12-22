@@ -427,8 +427,15 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
 
     if (handleEnter(e) === 'handled') return
     if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
-      e.preventDefault()
-      submit(isStreaming ? deliveryForKey(e) : 'steer')
+      // A held key repeats keydowns, and one hold sends once: the repeats
+      // after a need frame closed under a held key must not send the draft
+      // the composer just got back. On a phone Enter never sends, so a held
+      // Return keeps adding lines there and this guard stays out of its way.
+      if (e.repeat) e.preventDefault()
+      else {
+        e.preventDefault()
+        submit(isStreaming ? deliveryForKey(e) : 'steer')
+      }
     }
   }
 

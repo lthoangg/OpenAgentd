@@ -231,6 +231,12 @@ export interface SessionHistoryResponse {
    */
   pending_question?: PendingQuestionResponse | null
   /**
+   * A tool call waits for the user's approval right now. Every page carries
+   * it, a delta (`?since=`) included; absence means an older server, which
+   * reads as none open.
+   */
+  approval_open?: boolean
+  /**
    * First page only: the latest prompt the user wrote, set when the run since
    * it is longer than the page, so the page starts after it.
    */

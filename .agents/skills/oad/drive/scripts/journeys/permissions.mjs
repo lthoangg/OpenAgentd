@@ -180,10 +180,73 @@ export default {
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeHidden()
     })
 
+    await step("the list keeps the session in Needs you while the card waits", async () => {
+      // Opening the session must not patch its row to merely running: the
+      // load's verdict leaves the row alone while an approval is open, and
+      // the stream's replay of the open card puts the needs-input mark back
+      // after the turn-start patch that follows the page. Both widths read
+      // the mark on the Sessions list.
+      if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+      // The same session can show in the Needs-you section and in its
+      // workspace's rows, so the region — not the mark's count — is checked.
+      const needsYou = page.getByRole("region", { name: "Needs you" })
+      await expect(needsYou.getByRole("button", { name: /asked-/ }).first()).toBeVisible()
+      if (phone) await page.getByRole("button", { name: /asked-/ }).first().click()
+    })
+
     await step("Allow once on the reopened card runs the command", async () => {
       await card.getByRole("button", { name: "Allow once" }).click()
       await expect(finished).toHaveCount(1)
       expect(await toolResult(sessionId())).toContain(`asked-${run}`)
+    })
+
+    await step("⌘↵ twice on a new card: the first press focuses Allow once, the second allows", async () => {
+      await send(`drive:shell echo twice-${run}`)
+      await expect(card.getByText("Allow shell command?")).toBeVisible()
+      const allow = card.getByRole("button", { name: "Allow once" })
+      // The first press only moves focus into the card: nothing runs yet.
+      await page.keyboard.press("ControlOrMeta+Enter")
+      await expect(allow).toBeFocused()
+      await expect(card).toBeVisible()
+      // The focused card says which key allows next; a phone has no key hint.
+      if (phone) await expect(card.getByText(/again to allow/)).toHaveCount(0)
+      else await expect(card.getByText(`${process.platform === "darwin" ? "⌘↵" : "Ctrl+Enter"} again to allow`)).toBeVisible()
+      // The second press, made while it is focused, allows exactly once.
+      await page.keyboard.press("ControlOrMeta+Enter")
+      await expect(card).toHaveCount(0)
+      await expect(finished).toHaveCount(2)
+      expect(await toolResult(sessionId())).toContain(`twice-${run}`)
+    })
+
+    await step("a held ⌘↵ never allows: its repeats send nothing", async () => {
+      await send(`drive:shell echo held-${run}`)
+      await expect(card.getByText("Allow shell command?")).toBeVisible()
+      // One hold: the first press moves focus into the card, and the
+      // repeats then land on a focused button a browser may click by
+      // itself — none of them may allow.
+      const mod = process.platform === "darwin" ? "Meta" : "Control"
+      await page.keyboard.down(mod)
+      for (let i = 0; i < 5; i++) await page.keyboard.down("Enter")
+      await page.keyboard.up("Enter")
+      await page.keyboard.up(mod)
+      await expect(card).toBeVisible()
+      expect((await api("GET", `/agent/${sessionId()}/approval`)).approval).not.toBeNull()
+      await expect(finished).toHaveCount(2)
+    })
+
+    await step("a held Enter on the focused Allow once allows at most once", async () => {
+      const allow = card.getByRole("button", { name: "Allow once" })
+      await expect(allow).toBeFocused()
+      await page.keyboard.down("Enter")
+      for (let i = 0; i < 5; i++) await page.keyboard.down("Enter")
+      await page.keyboard.up("Enter")
+      await expect(card).toHaveCount(0)
+      expect((await api("GET", `/agent/${sessionId()}/approval`)).approval).toBeNull()
+      // One answer, not a storm: the command ran once and no conflict
+      // hint came back from a second answer.
+      await expect(finished).toHaveCount(3)
+      expect(await toolResult(sessionId())).toContain(`held-${run}`)
+      await expect(page.getByRole("alert")).toHaveCount(0)
     })
   } finally {
     if (slug) await api("DELETE", `/scheduler/tasks/${slug}`).catch(() => {})

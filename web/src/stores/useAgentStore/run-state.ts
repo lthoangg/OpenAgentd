@@ -193,6 +193,26 @@ export function markRowRunning(draft: RunDraft): void {
   draft.cacheInvalidations.push({ kind: 'session_running', sessionId: draft.sessionId, running: true })
 }
 
+/**
+ * Tell the sidebar row the session runs AND waits on a tool approval: the
+ * row keeps its needs-input mark, which a plain running patch (markRowRunning,
+ * or a replayed ``agent_status: working``) would clear. Sent when the session
+ * stream opens the card; the mark comes back with the global
+ * ``session_activity`` (``working``) when the last approval resolves.
+ */
+export function markRowWaiting(draft: RunDraft): void {
+  if (!draft.sessionId) return
+  let run = draft.sessionRun
+  if (run.kind !== 'running') {
+    applyRun(draft, { type: 'snapshot', live: true })
+    run = draft.sessionRun
+  }
+  // Marked here too, so a later running patch of this turn (another member's
+  // status, a reattach) does not clear the mark the approval just earned.
+  if (run.kind === 'running' && !run.rowMarked) applyRun(draft, { type: 'row_marked' })
+  draft.cacheInvalidations.push({ kind: 'session_running', sessionId: draft.sessionId, running: true, needsInput: true })
+}
+
 /** Tell the sidebar row the session no longer runs. */
 export function markRowStopped(draft: RunDraft, sessionId: string | null = draft.sessionId): void {
   applyRun(draft, { type: 'row_unmarked' })
@@ -238,6 +258,10 @@ export interface SnapshotInput {
   leadRunning: boolean
   /** A question is open after this page (restored or live). */
   awaitingAnswer: boolean
+  /** A tool approval is open after this page (the history page's
+   *  ``approval_open``; the stream replays an open card only after this
+   *  verdict). */
+  approvalOpen: boolean
   /** The lead's live stream holds content newer than the page, so it stays. */
   leadKeepsLive: boolean
   /** This client showed a live turn when the page was read. */
@@ -267,15 +291,19 @@ export interface SnapshotVerdict {
  * - Otherwise the page decides. A durable open question keeps the turn live
  *   and the lead waiting, even when the stream store forgot the turn after a
  *   daemon restart.
+ * - A waiting approval leaves the row alone like an open question does (a
+ *   running patch would clear the row's needs-input mark), but it does not
+ *   park the lead: a waiting call does not pause the turn.
  * - A member does not keep the run live: it works in a session of its own,
  *   so this session has no turn to show or stop while only a member works.
  * - The sidebar row follows: marked running when the turn runs, cleared when
  *   the client believed it ran and the page says it ended. A session waiting
- *   on an answer is left alone, or the patch would clear its needs-input mark.
+ *   on an answer or an approval is left alone, or the patch would clear its
+ *   needs-input mark.
  */
 export function reconcileSnapshot(input: SnapshotInput): SnapshotVerdict {
-  const { leadRunning, awaitingAnswer, leadKeepsLive, believedRunning, leadStatus } = input
-  const row: SnapshotVerdict['row'] = awaitingAnswer
+  const { leadRunning, awaitingAnswer, approvalOpen, leadKeepsLive, believedRunning, leadStatus } = input
+  const row: SnapshotVerdict['row'] = awaitingAnswer || approvalOpen
     ? null
     : leadRunning
       ? 'running'

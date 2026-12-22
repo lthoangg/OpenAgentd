@@ -413,6 +413,7 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: {
         why: 'the reason typed for a denial: form input',
         showAll: 'whether a long subject shows every line: a toggle',
+        allowFocused: 'whether Allow once holds focus, so the card can hint the key that allows: focus state',
       },
     },
   },

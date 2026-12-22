@@ -3,6 +3,7 @@
  * with the other events of its family in a sibling ``sse-*.ts`` module.
  */
 import { applyQuestionResolution } from './question-state'
+import { markRowWaiting } from './run-state'
 import { onAgentNotConfigured, onAgentStatus, onError, onProviderStatus } from './sse-agent-status'
 import { onSummarizationContent, onSummarizationEnd, onSummarizationStart } from './sse-compaction'
 import { applySSEDeltaBatch, onNestedToolEnd, onToolCall, onToolEnd, onToolStart } from './sse-content'
@@ -97,6 +98,10 @@ export function createSSEHandler({ set, get }: CreateSSEHandlerArgs) {
       // Tool calls waiting for approval live in their own store (one card per session).
       case 'approval_requested': {
         useApprovalStore.getState().requested(d)
+        // The sidebar row follows: the turn runs and waits on the user, so the
+        // row keeps its needs-input mark — the replayed ``agent_status:
+        // working`` ahead of this frame had patched it to plain running.
+        set((draft) => markRowWaiting(draft))
         break
       }
 

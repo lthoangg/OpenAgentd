@@ -276,8 +276,27 @@ pub fn persist_active_window_state(app: &AppHandle) {
 pub fn quit_app(app: &AppHandle) {
     persist_active_window_state(app);
     let state: tauri::State<'_, AppState> = app.state();
-    state.quitting.store(true, Ordering::SeqCst);
-    app.exit(0);
+    // The first Quit owns the teardown; a second one (a double press, the
+    // menu again) must not start another shutdown or wait on it.
+    if state.quitting.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    // Hide the windows at once: quitting should feel instant while the
+    // bundled backend runs its shutdown steps.
+    for window in app.webview_windows().into_values() {
+        let _ = window.hide();
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Stop the server before the app exits, so its shutdown hooks run
+        // and a quick relaunch cannot overlap two servers on one database.
+        // Bounded by NORMAL_SHUTDOWN_GRACE: the server stops within its own
+        // grace, and the grace kills it after. A child still starting is
+        // superseded and left to `--parent-pid` / the Job Object, as it was
+        // on an ExitRequested during a start.
+        shutdown_sidecar_now(&handle).await;
+        handle.exit(0);
+    });
 }
 
 pub fn reload_main_window(app: &AppHandle) {
@@ -890,11 +909,12 @@ fn main() {
             RunEvent::ExitRequested { .. } => {
                 let state: tauri::State<'_, AppState> = app.state();
                 // If we are already tearing down via an explicit quit/restart/
-                // update path, the sidecar has been shut down inline and state
-                // persisted. Running another `block_on` here stalls the
-                // run-loop thread during a restart/relaunch — on macOS that is
-                // enough to abort the updater's relaunch, so the app exits
-                // without coming back. Bail out fast in that case.
+                // update path, that path owns the sidecar shutdown (the quit
+                // task stops it before exiting; restart and update stop it
+                // inline) and state is persisted. Running another `block_on`
+                // here stalls the run-loop thread during a restart/relaunch —
+                // on macOS that is enough to abort the updater's relaunch, so
+                // the app exits without coming back. Bail out fast in that case.
                 if state.quitting.load(Ordering::SeqCst) {
                     return;
                 }

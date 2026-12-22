@@ -58,7 +58,8 @@ stack underneath.
   **Account devices**. Settings splits them: Local servers
   (`AppBackendPanel`) and Account devices. The row in use offers
   **Sessions ›** back up to its list; **Use** on another switches the app to
-  it and lands on that computer's Sessions. While a computer answers, a swipe
+  it and lands on that computer's Sessions. A phone that just joined an
+  account with one computer opens it by itself, once. While a computer answers, a swipe
   left from the right edge of Computers pulls Sessions in (the reverse of
   Back), never while a sheet is open; with
   none connected it gives a little and springs back with an error tick. On

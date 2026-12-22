@@ -15,6 +15,9 @@
  *
  * Pulling the list down reloads it and pings every computer again.
  *
+ * A phone that just joined from its first screen opens the account's
+ * computer by itself when there is only one (`AccountComputerRows`' `openOnly`).
+ *
  * Under the list: the phone's account (`AccountSection`, there before any
  * computer answers, so a phone can sign in and approve devices first). At
  * the bottom, **Add by address** and one **Scan QR code**, which reads both
@@ -209,7 +212,7 @@ export function ServersScreen({ active, onOpenSessions }: {
             prefill={prefill}
             untitled
             accountRows={(only) => connected
-              ? <AccountComputerRows computers={computers} loaded={devices !== undefined} app={app} route={route} onOpenSessions={onOpenSessions} openChats only={only} onRenamed={refreshComputers} />
+              ? <AccountComputerRows computers={computers} loaded={devices !== undefined} app={app} route={route} onOpenSessions={onOpenSessions} openChats openOnly={allSet} only={only} onRenamed={refreshComputers} />
               // The account's state not known yet: its computers' place is held.
               : only === 'others' && accountState === undefined && isPhoneCloudShell() ? (
                 <ComputerGroup id="account" title="Account devices">

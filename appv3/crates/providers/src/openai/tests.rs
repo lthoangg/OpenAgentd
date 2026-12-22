@@ -250,9 +250,7 @@ fn output_limit_responses_incomplete_ends_as_length() {
     let mut p = ResponsesStreamParser::new("m".into());
     p.feed(&json!({"type": "response.created", "response": {"id": "r1"}}), "").unwrap();
     p.feed(&json!({"type": "response.output_text.done", "item_id": "msg_1", "text": "Hello"}), "").unwrap();
-    let c = p
-        .feed(&json!({"type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}}}), "")
-        .unwrap();
+    let c = p.feed(&json!({"type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}}}), "").unwrap();
     let finish: Vec<_> = c.iter().filter_map(|c| c.choices.first()).filter_map(|ch| ch.finish_reason.as_deref()).collect();
     assert_eq!(finish.last(), Some(&"length"), "incomplete ended as {finish:?}");
 }
@@ -262,9 +260,7 @@ fn output_limit_responses_incomplete_ends_as_length() {
 #[test]
 fn output_limit_other_incomplete_reasons_stay_as_they_are() {
     let mut p = ResponsesStreamParser::new("m".into());
-    let c = p
-        .feed(&json!({"type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "content_filter"}}}), "")
-        .unwrap();
+    let c = p.feed(&json!({"type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "content_filter"}}}), "").unwrap();
     assert!(!c.iter().any(|c| c.choices.iter().any(|ch| ch.finish_reason.is_some())), "content_filter set a finish reason");
 }
 
@@ -321,6 +317,91 @@ async fn error_mid_stream_completions_error_chunk() {
     let e = err.expect("the error chunk was dropped");
     assert_eq!(e.status(), Some(503));
     assert!(e.to_string().contains("slow down"), "{e}");
+}
+
+/// Local SSE server: a Responses stream that never sends its terminal event.
+async fn responses_cut_server() -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut buf = vec![0u8; 65536];
+        let _ = s.read(&mut buf).await;
+        let body = concat!(
+            "data: {\"type\":\"response.created\",\"response\":{\"id\":\"r1\"}}\n\n",
+            "data: {\"type\":\"response.output_text.delta\",\"item_id\":\"m1\",\"delta\":\"hi\"}\n\n",
+            // no response.completed / response.incomplete: the connection cut
+        );
+        let head = format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+        let _ = s.write_all(head.as_bytes()).await;
+        let _ = s.write_all(body.as_bytes()).await;
+        let _ = s.shutdown().await;
+    });
+    format!("http://{addr}")
+}
+
+/// A Responses stream that ends before `response.completed` /
+/// `response.incomplete` is a cut connection, not a finished reply: it ends
+/// as a retryable network error (D5), so the partial reply is not kept.
+#[tokio::test]
+async fn no_terminal_event_responses_cut_stream() {
+    let base = responses_cut_server().await;
+    let h = ResponsesHandler::new("m", &base, vec![], false);
+    let client = shared_client();
+    let mut s = h.stream(&client, &[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap();
+    let mut err = None;
+    while let Some(c) = s.next().await {
+        if let Err(e) = c {
+            err = Some(e);
+            break;
+        }
+    }
+    let e = err.expect("a cut Responses stream ended without an error");
+    assert!(matches!(e, ProviderError::Network(_)), "{e:?}");
+}
+
+/// Local SSE server: a Chat Completions stream whose server never sends the
+/// `[DONE]` ending (a local server that omits it).
+async fn completions_no_done_server() -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut buf = vec![0u8; 65536];
+        let _ = s.read(&mut buf).await;
+        let body = "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\n";
+        let head = format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+        let _ = s.write_all(head.as_bytes()).await;
+        let _ = s.write_all(body.as_bytes()).await;
+        let _ = s.shutdown().await;
+    });
+    format!("http://{addr}")
+}
+
+/// Chat Completions stays lenient: a local server that never sends `[DONE]`
+/// still delivers its reply, so the D5 terminal-event rule does not apply
+/// here (it would fail every reply from such a server).
+#[tokio::test]
+async fn no_terminal_event_chat_completions_stays_lenient() {
+    let base = completions_no_done_server().await;
+    let h = CompletionsHandler::new("m", &base, vec![], CompletionsDialect::OpenAi);
+    let client = shared_client();
+    let mut s = h.stream(&client, &[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap();
+    let mut chunks = 0;
+    let mut err = None;
+    while let Some(c) = s.next().await {
+        match c {
+            Ok(_) => chunks += 1,
+            Err(e) => {
+                err = Some(e);
+                break;
+            }
+        }
+    }
+    assert!(err.is_none(), "a server without [DONE] must still work: {err:?}");
+    assert!(chunks > 0, "the reply was dropped");
 }
 
 /// Local SSE server: records request heads, answers with a Codex-style

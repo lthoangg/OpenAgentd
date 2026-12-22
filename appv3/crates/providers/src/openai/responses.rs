@@ -466,16 +466,25 @@ impl ResponsesHandler {
         let s = async_stream::stream! {
             futures::pin_mut!(lines);
             let mut p = ResponsesStreamParser::new(model);
+            // The stream ends with a terminal event; one that runs out before
+            // it is a cut connection, not a finished reply.
+            let mut terminal = false;
             while let Some(line) = lines.next().await {
                 let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
                 let line = line.trim();
                 let Some(data) = crate::sse::data(line) else { continue };
-                if data == "[DONE]" { break; }
+                if data == "[DONE]" { terminal = true; break; }
                 let Ok(event) = serde_json::from_str::<Value>(data) else { continue };
+                if matches!(event.get("type").and_then(Value::as_str), Some("response.completed" | "response.incomplete")) {
+                    terminal = true;
+                }
                 match p.feed(&event, &url) {
                     Ok(chunks) => for c in chunks { yield Ok(c); },
                     Err(e) => { yield Err(e); return; }
                 }
+            }
+            if !terminal {
+                yield Err(ProviderError::Network("the response stream ended before response.completed or response.incomplete".into()));
             }
         };
         Ok(Box::pin(s))

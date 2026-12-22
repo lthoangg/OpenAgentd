@@ -222,7 +222,7 @@ export function AccountSetup(props: AccountSetupProps) {
                   </Button>
                   {props.onScan ? (
                     <Button size={lg} disabled={busy} onClick={props.onScan}>Scan QR code</Button>
-                  ) : (
+                  ) : !props.openWindow && (
                     <span className="text-(--color-text-muted)">{OPENS_BROWSER}</span>
                   )}
                 </div>

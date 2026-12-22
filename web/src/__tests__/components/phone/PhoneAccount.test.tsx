@@ -188,7 +188,9 @@ describe('Account page', () => {
       signsIn(() => null)
       render(<PhoneAccountContent />)
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+      const signIn = await screen.findByRole('button', { name: 'Sign in' })
+      expect(screen.queryByText('Opens your browser')).toBeNull()
+      fireEvent.click(signIn)
       expect(await screen.findByRole('heading', { name: 'Finish signing in' })).toBeTruthy()
       await waitFor(() => expect(ran('cloud_open_sign_in')).toHaveLength(1))
       expect(screen.queryByText('ABCD-EFGH')).toBeNull()

@@ -116,6 +116,46 @@ def test_refuses_while_another_submission_is_in_review():
     assert ("PATCH", "/v1/reviewSubmissions/sub9") not in fake.writes()
 
 
+class InReview(FakeAsc):
+    """3.65.0 waits for review; Apple hands it back one look after it is withdrawn."""
+
+    def __init__(self):
+        super().__init__([version("v1", "3.65.0", "WAITING_FOR_REVIEW")],
+                         submissions=[{"id": "sub9", "attributes": {"state": "WAITING_FOR_REVIEW"}}])
+        self.looks = 0
+
+    def __call__(self, method, path, body):
+        if (method, path) == ("PATCH", "/v1/reviewSubmissions/sub9"):
+            assert body["data"]["attributes"] == {"canceled": True}
+            assert any(p.startswith("/v1/builds?") for _, p, _ in self.calls), "withdrawn before the new build was there"
+            self.submissions = []
+        elif not self.submissions and path.startswith("/v1/apps/app1/appStoreVersions?"):
+            self.looks += 1
+            if self.looks == 2:
+                self.versions = [version("v1", "3.65.0", "DEVELOPER_REJECTED")]
+        return super().__call__(method, path, body)
+
+
+def test_withdraws_the_version_in_review_and_submits_the_new_one_in_its_place():
+    fake = InReview()
+    run(fake, whats_new=None, withdraw=True)
+    assert fake.writes() == [
+        ("PATCH", "/v1/reviewSubmissions/sub9"),
+        ("PATCH", "/v1/appStoreVersions/v1"),
+        ("PATCH", "/v1/appStoreVersions/v1/relationships/build"),
+        ("POST", "/v1/reviewSubmissions"),
+        ("POST", "/v1/reviewSubmissionItems"),
+        ("PATCH", "/v1/reviewSubmissions/subnew"),
+    ]
+
+
+def test_a_dry_run_only_says_it_would_withdraw(capsys):
+    fake = InReview()
+    assert "dry run" in run(fake, withdraw=True, dry_run=True)
+    assert fake.writes() == []
+    assert "would withdraw review submission sub9" in capsys.readouterr().out
+
+
 def test_dry_run_changes_nothing(capsys):
     fake = FakeAsc([version("v1", "3.65.0", "PREPARE_FOR_SUBMISSION")],
                    submissions=[{"id": "sub1", "attributes": {"state": "READY_FOR_REVIEW"}}])

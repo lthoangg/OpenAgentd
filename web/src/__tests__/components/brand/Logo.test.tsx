@@ -1,40 +1,67 @@
 import { describe, expect, it } from 'bun:test'
 import { render, screen } from '@testing-library/react'
-import { Seal, Wordmark } from '@/components/brand/Logo'
+import { Mark, Wordmark } from '@/components/brand/Logo'
 import { LOGO } from '@/lib/brand/logo-data'
 
-describe('Seal', () => {
-  it('is a named image when titled, with the generated outlines', () => {
-    render(<Seal size={40} title="OpenAgentd" />)
+const outlines = (svg: Element) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d'))
+const blue = (svg: Element) => [...svg.querySelectorAll('[fill="var(--logo-signal)"]')].map((path) => path.getAttribute('d'))
+
+describe('Mark', () => {
+  it('is a named image when titled, with the five generated lines', () => {
+    render(<Mark size={40} title="OpenAgentd" />)
     const svg = screen.getByRole('img', { name: 'OpenAgentd' })
     expect(svg.getAttribute('width')).toBe('40')
-    expect(svg.querySelector('path')?.getAttribute('d')).toBe(LOGO.seal.disc)
-    const dot = svg.querySelector('circle')
-    expect(dot?.getAttribute('r')).toBe(String(LOGO.seal.dot.r))
-    expect(dot?.getAttribute('fill')).toBe('var(--logo-signal)')
+    expect(LOGO.mark.lines).toHaveLength(5)
+    expect(outlines(svg)).toEqual([...LOGO.mark.lines])
+  })
+
+  it('colours only the crossbar, the line running now', () => {
+    const { container } = render(<Mark />)
+    expect(blue(container)).toEqual([LOGO.mark.lines[LOGO.run]])
+  })
+
+  it('uses the drawing on whole pixels at 16 px', () => {
+    const { container, rerender } = render(<Mark size={16} />)
+    expect(outlines(container)).toEqual([...LOGO.mark.small])
+    // A 16 px icon has 4 units to a pixel; the corners are the only fractions.
+    for (const d of LOGO.mark.small) {
+      const [, x, y] = /^M([\d.]+) ([\d.]+)/.exec(d) ?? []
+      expect([(Number(x) - 1.5) % 4, Number(y) % 4]).toEqual([0, 0])
+    }
+    rerender(<Mark size={88} />)
+    expect(outlines(container)).toEqual([...LOGO.mark.lines])
   })
 
   it('is decorative without a title', () => {
-    const { container } = render(<Seal />)
+    const { container } = render(<Mark />)
     const svg = container.querySelector('svg')
     expect(svg?.getAttribute('aria-hidden')).toBe('true')
     expect(svg?.getAttribute('role')).toBeNull()
   })
 
-  it('pulses the dot only when asked', () => {
-    const { container, rerender } = render(<Seal />)
-    expect(container.querySelector('.oa-seal-pulse')).toBeNull()
-    rerender(<Seal pulse />)
-    expect(container.querySelector('circle')?.classList.contains('oa-seal-pulse')).toBe(true)
+  it('pulses the running line only when asked', () => {
+    const { container, rerender } = render(<Mark />)
+    expect(container.querySelector('.oa-mark-pulse')).toBeNull()
+    rerender(<Mark pulse />)
+    const pulsing = [...container.querySelectorAll('.oa-mark-pulse')].map((path) => path.getAttribute('d'))
+    expect(pulsing).toEqual([LOGO.mark.lines[LOGO.run]])
   })
 })
 
 describe('Wordmark', () => {
-  it('draws every letter, the open A, and the dot', () => {
+  it('draws the mark beside the whole name', () => {
     render(<Wordmark height={20} title="OpenAgentd" />)
     const svg = screen.getByRole('img', { name: 'OpenAgentd' })
-    expect(svg.querySelectorAll('path')).toHaveLength(LOGO.letters.length + 1)
-    expect(svg.querySelectorAll('circle')).toHaveLength(1)
+    expect(LOGO.letters).toHaveLength('OpenAgentd'.length)
+    expect(outlines(svg)).toEqual([...LOGO.wordmarkLines, ...LOGO.letters])
+    expect(blue(svg)).toEqual([LOGO.wordmarkLines[LOGO.run]])
     expect(svg.getAttribute('viewBox')).toBe(LOGO.viewBox.join(' '))
+  })
+
+  it('draws the name alone where the mark already stands beside it', () => {
+    render(<Wordmark mark={false} title="OpenAgentd" />)
+    const svg = screen.getByRole('img', { name: 'OpenAgentd' })
+    expect(outlines(svg)).toEqual([...LOGO.letters])
+    expect(svg.getAttribute('viewBox')).toBe(LOGO.nameBox.join(' '))
   })
 })

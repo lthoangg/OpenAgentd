@@ -1,12 +1,12 @@
 /**
  * ConnectQrCode — renders a value as a QR code SVG. The encoder is loaded on
- * demand so it stays out of the startup bundle. The OpenAgentd seal sits in
+ * demand so it stays out of the startup bundle. The OpenAgentd mark sits in
  * the middle: the modules under it are left out, and ecc Q (25% recovery)
  * restores them when scanned.
  *
  * Colors are fixed black-on-white rather than theme tokens: phone cameras
  * need that contrast (and the light quiet zone) to read the code, including
- * in the dark theme. The seal uses the same fixed ink and light-theme Signal
+ * in the dark theme. The mark uses the same fixed ink and light-theme Signal
  * Blue, so it looks the same in both themes.
  */
 import { useEffect, useState } from 'react'
@@ -21,20 +21,20 @@ interface ConnectQrCodeProps {
 
 /** Light modules around the code, in modules. */
 const BORDER = 4
-/** The seal's width as a share of the code (quiet zone excluded). */
+/** The mark's width as a share of the code (quiet zone excluded). */
 const LOGO_SHARE = 0.22
-/** Below this many modules the seal is unreadable; draw none. */
+/** Below this many modules the mark is unreadable; draw none. */
 const MIN_LOGO_MODULES = 5
-const SIGNAL_BLUE = '#5AA8E2'
+const SIGNAL_BLUE = '#3B82C2'
 
 export interface QrLayout {
   size: number
   path: string
-  /** The seal's square: top-left module (x = y) and width, or null for none. */
+  /** The mark's square: top-left module (x = y) and width, or null for none. */
   logo: { x: number; size: number } | null
 }
 
-/** Dark modules as one path, with the centre cleared for the seal. */
+/** Dark modules as one path, with the centre cleared for the mark. */
 export function layoutQr(data: boolean[][]): QrLayout {
   const size = data.length
   let logoSize = Math.round((size - 2 * BORDER) * LOGO_SHARE)
@@ -42,7 +42,7 @@ export function layoutQr(data: boolean[][]): QrLayout {
   // keeps it inside the recovery budget.
   if (logoSize % 2 === 0) logoSize -= 1
   const logo = logoSize >= MIN_LOGO_MODULES ? { x: (size - logoSize) / 2, size: logoSize } : null
-  // One empty module around the seal keeps its edge off the code's modules.
+  // One empty module around the mark keeps its edge off the code's modules.
   const cleared = (v: number) => logo !== null && v >= logo.x - 1 && v <= logo.x + logo.size
   let path = ''
   data.forEach((row, y) => {
@@ -71,7 +71,7 @@ export function ConnectQrCode({ value, size = 200, label = 'Connection QR code' 
     return <div className="rounded-xs bg-white" style={{ width: size, height: size }} aria-hidden="true" />
   }
 
-  const { seal } = LOGO
+  const { mark } = LOGO
   const { logo } = matrix
   return (
     <svg
@@ -85,9 +85,10 @@ export function ConnectQrCode({ value, size = 200, label = 'Connection QR code' 
       <rect width={matrix.size} height={matrix.size} fill="#ffffff" />
       <path d={matrix.path} fill="#000000" shapeRendering="crispEdges" />
       {logo ? (
-        <g data-logo="seal" transform={`translate(${logo.x} ${logo.x}) scale(${logo.size / seal.grid})`}>
-          <path fillRule="evenodd" d={seal.disc} fill="#000000" />
-          <circle cx={seal.dot.cx} cy={seal.dot.cy} r={seal.dot.r} fill={SIGNAL_BLUE} />
+        <g data-logo="mark" transform={`translate(${logo.x} ${logo.x}) scale(${logo.size / mark.grid})`}>
+          {mark.lines.map((d, i) => (
+            <path key={d} d={d} fill={i === LOGO.run ? SIGNAL_BLUE : '#000000'} />
+          ))}
         </g>
       ) : null}
     </svg>

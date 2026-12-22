@@ -113,12 +113,15 @@ describe('first paint', () => {
     }
   })
 
-  it('draws the boot loader Seal in the app ink', () => {
+  it('draws the boot loader mark in the app ink and Signal Blue', () => {
     const ink = (theme: 'light' | 'dark') =>
       (new RegExp(`:root\\.${theme}\\s*\\{[^}]*?--color-text:\\s*(#[0-9A-Fa-f]{6})`).exec(tokens)?.[1] ?? '').toUpperCase()
     const html = read('web/index.html')
     const logo = (selector: string) =>
       (new RegExp(`${selector}\\s*\\{[^}]*?color:\\s*(#[0-9A-Fa-f]{6})`).exec(html)?.[1] ?? '').toUpperCase()
     expect([logo('\\n      \\.app-boot-loader__logo'), logo('html\\.dark \\.app-boot-loader__logo')]).toEqual([ink('light'), ink('dark')])
+    const signals = [...tokens.matchAll(/--logo-signal:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1].toUpperCase())
+    const fills = [...html.matchAll(/app-boot-loader__run\s*\{[^}]*?fill:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1].toUpperCase())
+    expect(fills.sort()).toEqual(signals.sort())
   })
 })

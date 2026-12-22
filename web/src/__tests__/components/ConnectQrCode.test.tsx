@@ -42,12 +42,11 @@ describe('layoutQr', () => {
 })
 
 describe('ConnectQrCode', () => {
-  it('encodes with ecc Q and draws the seal in the middle', async () => {
+  it('encodes with ecc Q and draws the mark in the middle', async () => {
     const { container } = render(<ConnectQrCode value="openagentd://connect?key=k" />)
     expect(await screen.findByRole('img', { name: 'Connection QR code' })).toBeTruthy()
     expect(options[0]).toEqual({ ecc: 'Q', border: 4 })
-    const seal = container.querySelector('[data-logo="seal"]')
-    expect(seal?.querySelector('path')?.getAttribute('d')).toBe(LOGO.seal.disc)
-    expect(seal?.querySelector('circle')?.getAttribute('r')).toBe(String(LOGO.seal.dot.r))
+    const lines = [...container.querySelectorAll('[data-logo="mark"] path')]
+    expect(lines.map((path) => path.getAttribute('d'))).toEqual([...LOGO.mark.lines])
   })
 })

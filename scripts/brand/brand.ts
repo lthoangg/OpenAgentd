@@ -7,22 +7,21 @@
 // intro video (skipped if ffmpeg is missing).
 //
 // The logo has two forms:
-// - The Seal: an ink disc with an open A (no crossbar) cut out of it and a
-//   Signal Blue dot as the crossbar. The dot is the agent. Icons and cards.
-// - The wordmark: "OpenAgentd" in Schibsted Grotesk 600, with the font's A
-//   replaced by the same open A and dot.
-// The intro animation turns the Seal into the wordmark (logo.css).
+// - The mark: an A built from five level lines, like lines of a transcript. The
+//   fourth, the crossbar, is Signal Blue: the line running now. Icons, cards.
+// - The wordmark: the mark beside "OpenAgentd" in Schibsted Grotesk 600.
+// In the intro the lines write in, then the name (logo.css).
 //
 // Writes:
 // - web/src/lib/brand/logo-data.ts: the outlines, used by the app's Logo.tsx
 //   and (synced) by openagentd.dev.
-// - documents/assets/brand/logo/: the Seal and wordmark as SVG and PNG (light
+// - documents/assets/brand/logo/: the mark and wordmark as SVG and PNG (light
 //   and dark), the animated intro as SVG, MP4, and GIF.
 // - documents/assets/brand/web/: favicon.svg, favicon.png (64),
 //   favicon-192.png, apple-touch-icon.png; the app's copies in web/public/.
 // - documents/assets/brand/icons/ and openagentd-app-icon.png: the platform
 //   icon masters that scripts/generate_icons.py turns into native icons.
-// - web/index.html: the boot loader's inline Seal, between its markers.
+// - web/index.html: the boot loader's inline mark, between its markers.
 //
 // The font is the OFL variable TTF (fonts/, with its license): fontkit cannot
 // apply variations to WOFF2 files.
@@ -40,48 +39,52 @@ const WEIGHT = 600;
 const TRACKING = -0.02; // em
 const EM = 1000; // the wordmark's units per em
 
-// The Seal on its 64-unit grid (approved in the logo exploration).
-const GRID = { cx: 32, cy: 32, disc: 27, apex: 20, base: 47, half: 11.5, sw: 6, dotY: 39, dot: 3.75 };
+// The mark on its 64-unit grid: each line's bars as [x, width].
+type Bars = [number, number][];
+interface Drawing {
+  top: number;
+  pitch: number;
+  height: number;
+  lines: Bars[];
+}
+const GRID = 64;
+const RADIUS = 1.5;
+const MARK: Drawing = {
+  top: 8,
+  pitch: 10.25,
+  height: 7,
+  lines: [[[25.5, 13]], [[20.5, 23]], [[15.5, 13], [35.5, 13]], [[11, 42]], [[6, 14], [44, 14]]],
+};
+// The same drawing for 16 px, where 4 units are a pixel: every line is 2
+// pixels and every gap 1, so none of them blurs.
+const SMALL: Drawing = {
+  top: 4,
+  pitch: 12,
+  height: 8,
+  lines: [[[24, 16]], [[20, 24]], [[16, 12], [36, 12]], [[12, 40]], [[4, 16], [44, 16]]],
+};
+/** The crossbar: the line running now. */
+const RUN = 3;
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const pt = (x: number, y: number) => `${r1(x)} ${r1(y)}`;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** The open A as one closed outline: a stroked chevron with a round apex,
- * its legs cut flat at the baseline. The centre line meets the baseline at
- * cx ± half. */
-function openA(cx: number, apex: number, base: number, half: number, sw: number): string {
-  const w = sw / 2;
-  const h = base - apex;
-  const len = Math.hypot(half, h);
-  const u = { x: half / len, y: h / len }; // apex to right foot; mirror for the left
-  const n = { x: h / len, y: -half / len }; // the right leg's outward normal
-  const footAt = (ox: number, oy: number, dirX: number) => {
-    const t = (base - oy) / u.y;
-    return [ox + dirX * u.x * t, base] as const;
-  };
-  const outerL = [cx - w * n.x, apex + w * n.y] as const;
-  const outerR = [cx + w * n.x, apex + w * n.y] as const;
-  const footOL = footAt(outerL[0], outerL[1], -1);
-  const footOR = footAt(outerR[0], outerR[1], 1);
-  const innerL = [cx + w * n.x, apex - w * n.y] as const;
-  const innerR = [cx - w * n.x, apex - w * n.y] as const;
-  const footIL = footAt(innerL[0], innerL[1], -1);
-  const footIR = footAt(innerR[0], innerR[1], 1);
-  const crotch = apex - w * n.y + ((w * n.x) / u.x) * u.y;
-  return [
-    `M${pt(...footOL)}`,
-    `L${pt(...outerL)}`,
-    `A${r1(w)} ${r1(w)} 0 0 1 ${pt(...outerR)}`,
-    `L${pt(...footOR)}`,
-    `L${pt(...footIR)}`,
-    `L${pt(cx, crotch)}`,
-    `L${pt(...footIL)}`,
-    'Z',
-  ].join('');
-}
-
-const circle = (cx: number, cy: number, r: number) =>
-  `M${pt(cx - r, cy)}A${r1(r)} ${r1(r)} 0 1 0 ${pt(cx + r, cy)}A${r1(r)} ${r1(r)} 0 1 0 ${pt(cx - r, cy)}Z`;
+/** One path per line, scaled and moved into place. */
+const drawLines = ({ top, pitch, height, lines }: Drawing, scale = 1, dx = 0, dy = 0): string[] =>
+  lines.map((bars, line) =>
+    bars
+      .map(([x, width]) => {
+        const r = r2(RADIUS * scale);
+        const [w, h] = [r2((width - 2 * RADIUS) * scale), r2((height - 2 * RADIUS) * scale)];
+        const corner = (cx: number, cy: number) => `a${r} ${r} 0 0 1 ${cx * r} ${cy * r}`;
+        return (
+          `M${r2(dx + (x + RADIUS) * scale)} ${r2(dy + (top + line * pitch) * scale)}` +
+          `h${w}${corner(1, 1)}v${h}${corner(-1, 1)}h${-w}${corner(-1, -1)}v${-h}${corner(1, -1)}z`
+        );
+      })
+      .join(''),
+  );
 
 // --- The font ---------------------------------------------------------------
 
@@ -127,55 +130,30 @@ const placed = run.glyphs.map((glyph, i) => {
   return { glyph, x, box };
 });
 
-// --- The wordmark's open A, fitted to the font's A --------------------------
+// --- The wordmark's mark: from the baseline to the capitals' height ----------
 
-const fontA = placed[A_INDEX]!;
-const cap = font.capHeight * S;
-// The stem weight: the width of H's left stem (its two leftmost x positions;
-// H is drawn with straight lines only).
-const hXs = [...new Set((font.glyphForCodePoint(0x48).path.commands as Cmd[]).flatMap((c) => c.args.filter((_, i) => i % 2 === 0)))].sort((a, b) => a - b);
-const stem = (hXs[1]! - hXs[0]!) * S;
-const sw = stem * 1.04;
-const inkL = fontA.x + fontA.box.minX * S;
-const inkR = fontA.x + fontA.box.maxX * S;
-const A = { cx: (inkL + inkR) / 2, apex: -cap + sw * 0.55, base: 0, half: (inkR - inkL) / 2 - sw * 0.62 };
-const aH = A.base - A.apex;
-// The dot fills the same share of the gap between the legs as in the Seal.
-const DOT_F = (GRID.dotY - GRID.apex) / (GRID.base - GRID.apex);
-const gap = DOT_F * A.half - ((sw / 2) * Math.hypot(aH, A.half)) / aH;
-const dot = { cx: A.cx, cy: A.apex + aH * DOT_F, r: gap * 0.77 };
+const markTop = MARK.top;
+const markHeight = (MARK.lines.length - 1) * MARK.pitch + MARK.height;
+const markLeft = MARK.lines.at(-1)![0]![0];
+const markWidth = GRID - 2 * markLeft;
+const scale = (font.capHeight * S) / markHeight;
+/** Between the mark and the name. */
+const GAP = 0.36 * EM;
+const left = minX - GAP - markWidth * scale;
 
-// The Seal sits over the A during the intro. At scale 1 its A has the
-// wordmark A's height, centred on it.
-const sealK = aH / (GRID.base - GRID.apex);
-const anchor = { x: A.cx, y: (A.apex + A.base) / 2 };
-const gridMid = (GRID.apex + GRID.base) / 2;
-
-const gridA = openA(GRID.cx, GRID.apex, GRID.base, GRID.half, GRID.sw);
-
+const box = (x: number) => [x, minY, maxX - x, maxY - minY].map(r1);
 const data = {
   em: EM,
-  // The wordmark's ink box: [x, y, width, height], baseline at y = 0.
-  viewBox: [r1(minX), r1(minY), r1(maxX - minX), r1(maxY - minY)],
-  letters: placed
-    .filter((_, i) => i !== A_INDEX)
-    .map(({ glyph, x }) => {
-      const i = placed.findIndex((p) => p.x === x);
-      return { d: glyphPath(glyph, x), side: i < A_INDEX ? 'left' : 'right', dist: Math.abs(i - A_INDEX) };
-    }),
-  a: openA(A.cx, A.apex, A.base, A.half, sw),
-  dot: { cx: r1(dot.cx), cy: r1(dot.cy), r: r1(dot.r) },
-  seal: {
-    grid: 64,
-    // The disc with the A cut out (fill-rule evenodd), the A alone, the dot.
-    disc: circle(GRID.cx, GRID.cy, GRID.disc) + gridA,
-    a: gridA,
-    dot: { cx: GRID.cx, cy: GRID.dotY, r: GRID.dot },
-    // Where the Seal sits over the wordmark's A, and at what scale.
-    anchor: { x: r1(anchor.x), y: r1(anchor.y) },
-    transform: `scale(${Math.round(sealK * 1000) / 1000}) translate(-${GRID.cx} -${gridMid})`,
-    discR: GRID.disc,
-  },
+  // Ink boxes as [x, y, width, height], baseline at y = 0: the wordmark's, and
+  // the name's alone.
+  viewBox: box(left),
+  nameBox: box(minX),
+  letters: placed.map(({ glyph, x }) => glyphPath(glyph, x)),
+  wordmarkLines: drawLines(MARK, scale, left - markLeft * scale, -(markTop + markHeight) * scale),
+  // Which line is Signal Blue, here and in the mark.
+  run: RUN,
+  // `small` is the mark at 16 px.
+  mark: { grid: GRID, lines: drawLines(MARK), small: drawLines(SMALL) },
 };
 
 writeFileSync(
@@ -188,7 +166,7 @@ console.log('wrote web/src/lib/brand/logo-data.ts');
 
 // --- Files ------------------------------------------------------------------
 
-const { sealSvg, wordmarkSvg, PAPER } = await import('../../web/src/lib/brand/logo-svg');
+const { markSvg, wordmarkSvg, PAPER } = await import('../../web/src/lib/brand/logo-svg');
 const css = readFileSync(join(root, 'web/src/lib/brand/logo.css'), 'utf8');
 const assetsDir = join(root, 'documents/assets/brand');
 const brandDir = join(assetsDir, 'logo');
@@ -215,112 +193,105 @@ const standalone = (svg: string, mode: 'light' | 'dark' | 'auto', withCss = fals
 
 const files: Record<string, string> = {};
 for (const mode of ['light', 'dark'] as const) {
-  files[`openagentd-seal-${mode}.svg`] = standalone(sealSvg({ title: 'OpenAgentd' }), mode);
+  files[`openagentd-mark-${mode}.svg`] = standalone(markSvg({ title: 'OpenAgentd' }), mode);
   files[`openagentd-wordmark-${mode}.svg`] = standalone(wordmarkSvg({ title: 'OpenAgentd' }), mode, true);
   files[`openagentd-intro-${mode}.svg`] = standalone(
-    wordmarkSvg({ title: 'OpenAgentd', intro: 'load', id: 'intro', pad: true }),
+    wordmarkSvg({ title: 'OpenAgentd', intro: 'load', pad: true }),
     mode,
     true,
   );
 }
 for (const [name, svg] of Object.entries(files)) writeFileSync(join(brandDir, name), `${svg}\n`);
 // The tab icon follows the browser's color scheme.
-writeFileSync(join(webDir, 'favicon.svg'), `${standalone(sealSvg({}), 'auto')}\n`);
+writeFileSync(join(webDir, 'favicon.svg'), `${standalone(markSvg({ small: true }), 'auto')}\n`);
 console.log(`wrote documents/assets/brand/logo/ (${Object.keys(files).length} SVGs) and web/favicon.svg`);
 
-// The app's boot loader shows the Seal before React or any stylesheet loads,
+// The app's boot loader shows the mark before React or any stylesheet loads,
 // so web/index.html carries it inline (colored by its own <style>).
 const indexHtml = join(root, 'web/index.html');
-const START = '<!-- brand:seal:start -->';
-const END = '<!-- brand:seal:end -->';
+const START = '<!-- brand:mark:start -->';
+const END = '<!-- brand:mark:end -->';
 const html = readFileSync(indexHtml, 'utf8');
 const from = html.indexOf(START);
 const to = html.indexOf(END);
 if (from < 0 || to < from) throw new Error(`web/index.html is missing the ${START} … ${END} markers`);
-const bootSeal =
-  `<svg class="app-boot-loader__logo" viewBox="0 0 64 64" width="88" height="88" aria-hidden="true" focusable="false">` +
-  `<path fill-rule="evenodd" d="${data.seal.disc}"/>` +
-  `<circle class="app-boot-loader__dot" cx="${data.seal.dot.cx}" cy="${data.seal.dot.cy}" r="${data.seal.dot.r}"/></svg>`;
-writeFileSync(indexHtml, html.slice(0, from + START.length) + bootSeal + html.slice(to));
-console.log('wrote the boot loader Seal in web/index.html');
+const bootMark =
+  `<svg class="app-boot-loader__logo" viewBox="0 0 ${GRID} ${GRID}" width="88" height="88" aria-hidden="true" focusable="false">` +
+  data.mark.lines.map((d, i) => `<path class="app-boot-loader__${i === RUN ? 'run' : 'line'}" d="${d}"/>`).join('') +
+  `</svg>`;
+writeFileSync(indexHtml, html.slice(0, from + START.length) + bootMark + html.slice(to));
+console.log('wrote the boot loader mark in web/index.html');
 
 // --- PNGs and video ---------------------------------------------------------
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 
-async function png(file: string, size: [number, number], svg: string, bg: string, inset = 0) {
+async function png(file: string, size: [number, number], svg: string, bg: string) {
   await page.setViewportSize({ width: size[0], height: size[1] });
   await page.setContent(
     `<!doctype html><style>*{margin:0}html,body{width:100%;height:100%;background:${bg}}` +
-      `body{display:grid;place-items:center}svg{width:${size[0] - 2 * inset}px;height:${size[1] - 2 * inset}px}</style>${svg}`,
+      `body{display:grid;place-items:center}body>svg{width:${size[0]}px;height:${size[1]}px}</style>${svg}`,
   );
   await page.screenshot({ path: file, omitBackground: bg === 'transparent' });
 }
 
 for (const mode of ['light', 'dark'] as const) {
-  const seal = files[`openagentd-seal-${mode}.svg`]!;
-  for (const px of [512, 1024]) await png(join(brandDir, `openagentd-seal-${mode}-${px}.png`), [px, px], seal, 'transparent');
+  const mark = files[`openagentd-mark-${mode}.svg`]!;
+  for (const px of [512, 1024]) await png(join(brandDir, `openagentd-mark-${mode}-${px}.png`), [px, px], mark, 'transparent');
 }
-// Tab icons: the light Seal on a transparent ground (Safari and older
-// browsers; the others use favicon.svg). The home-screen icon needs an opaque
-// square, so it is the Seal on paper.
-const light = files['openagentd-seal-light.svg']!;
+// Tab icons: the light mark on a transparent ground (Safari and older
+// browsers; the others use favicon.svg).
+const light = files['openagentd-mark-light.svg']!;
 await png(join(webDir, 'favicon.png'), [64, 64], light, 'transparent');
 await png(join(webDir, 'favicon-192.png'), [192, 192], light, 'transparent');
-await png(join(webDir, 'apple-touch-icon.png'), [180, 180], light, PAPER.light.bg, 22);
-for (const name of ['favicon.svg', 'favicon.png', 'apple-touch-icon.png']) copyFileSync(join(webDir, name), join(appPublic, name));
-console.log('wrote the Seal PNGs and the favicons (documents/assets/brand/web/, copies in web/public/)');
 
 // --- Platform icon masters ----------------------------------------------------
 // 1024 px PNGs that scripts/generate_icons.py hands to `cargo tauri icon`.
-// All use the light Paper colors: the ink Seal on a Paper tile.
+// All use the dark Paper colors: the cream and blue mark on an Ink tile.
 
-const INK = PAPER.light.ink;
-const SIGNAL = PAPER.light.signal;
-const HAIRLINE = '#d9cfa9';
-const sealAt = (x: number, y: number, size: number) =>
-  `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 64 64">` +
-  `<path fill-rule="evenodd" fill="${INK}" d="${data.seal.disc}"/>` +
-  `<circle fill="${SIGNAL}" cx="${data.seal.dot.cx}" cy="${data.seal.dot.cy}" r="${data.seal.dot.r}"/></svg>`;
-const centred = (canvas: number, size: number) => sealAt((canvas - size) / 2, (canvas - size) / 2, size);
+const TILE = '#1c1712';
+const HAIRLINE = '#3a2f23';
+const markAt = (size: number, ink: string, signal: string, canvas = 1024) =>
+  `<svg x="${(canvas - size) / 2}" y="${(canvas - size) / 2}" width="${size}" height="${size}" viewBox="0 0 ${GRID} ${GRID}">` +
+  data.mark.lines.map((d, i) => `<path fill="${i === RUN ? signal : ink}" d="${d}"/>`).join('') +
+  `</svg>`;
+const onTile = (size: number) => markAt(size, PAPER.dark.ink, PAPER.dark.signal);
 const tile = (inset: number, rx: number) =>
   `<rect x="${inset + 2}" y="${inset + 2}" width="${1024 - 2 * inset - 4}" height="${1024 - 2 * inset - 4}" rx="${rx}" ` +
-  `fill="${PAPER.light.bg}" stroke="${HAIRLINE}" stroke-width="4"/>`;
-const svg1024 = (body: string, viewBox = '0 0 1024 1024') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="1024" height="1024">${body}</svg>`;
+  `fill="${TILE}" stroke="${HAIRLINE}" stroke-width="4"/>`;
+const svg1024 = (body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">${body}</svg>`;
+const fullBleed = (size: number) => svg1024(`<rect width="1024" height="1024" fill="${TILE}"/>${onTile(size)}`);
 
-async function master(file: string, size: number, svg: string, bg = 'transparent') {
-  await page.setViewportSize({ width: size, height: size });
-  await page.setContent(
-    `<!doctype html><style>*{margin:0}html,body{background:${bg}}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`,
-  );
-  await page.screenshot({ path: file, omitBackground: bg === 'transparent' });
-}
+// The home-screen icon needs an opaque square; iOS rounds it.
+await png(join(webDir, 'apple-touch-icon.png'), [180, 180], fullBleed(655), TILE);
+for (const name of ['favicon.svg', 'favicon.png', 'apple-touch-icon.png']) copyFileSync(join(webDir, name), join(appPublic, name));
+console.log('wrote the mark PNGs and the favicons (documents/assets/brand/web/, copies in web/public/)');
 
 // macOS (and Linux): Apple's grid, an 824 px tile at a 100 px inset.
-await master(join(iconsDir, 'openagentd-icon-macos.png'), 1024, svg1024(tile(100, 185) + centred(1024, 560)));
+await png(join(iconsDir, 'openagentd-icon-macos.png'), [1024, 1024], svg1024(tile(100, 185) + onTile(528)), 'transparent');
 // Windows: a full-bleed tile, so the 16-32 px taskbar sizes stay legible.
-await master(join(iconsDir, 'openagentd-icon-windows.png'), 1024, svg1024(tile(16, 180) + centred(1024, 720)));
-// Android adaptive foreground: 1024 px = 108 dp; the disc (58 dp) sits inside
-// the 66 dp safe zone. The background is the Paper color (mobile-icons.json).
-await master(join(iconsDir, 'openagentd-icon-android-foreground.png'), 1024, svg1024(centred(1024, 652)));
-// macOS menu bar template (only alpha counts): the open A and the dot, no
-// disc, which is too heavy at 18 pt and would merge the dot into the legs.
-await master(
+await png(join(iconsDir, 'openagentd-icon-windows.png'), [1024, 1024], svg1024(tile(16, 180) + onTile(768)), 'transparent');
+// Android adaptive foreground: 1024 px = 108 dp, and the A's feet, its
+// farthest points, stay inside the 66 dp safe circle. The background is the
+// tile color (mobile-icons.json).
+await png(join(iconsDir, 'openagentd-icon-android-foreground.png'), [1024, 1024], svg1024(onTile(540)), 'transparent');
+// macOS menu bar template: only alpha counts, so all five lines are one color.
+await png(
   join(iconsDir, 'openagentd-tray-template.png'),
-  64,
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 36 36"><path fill="#000" d="${data.seal.a}"/>` +
-    `<circle fill="#000" cx="${data.seal.dot.cx}" cy="${data.seal.dot.cy}" r="${data.seal.dot.r}"/></svg>`,
+  [64, 64],
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markAt(62, '#000', '#000', 64)}</svg>`,
+  'transparent',
 );
-// iOS (and Android legacy icons): opaque, full-bleed Paper; the
+// iOS (and Android legacy icons): opaque, full-bleed Ink; the
 // system applies the mask. The App Store rejects an alpha channel, so drop it.
 const iosMaster = join(assetsDir, 'openagentd-app-icon.png');
-await master(iosMaster, 1024, svg1024(`<rect width="1024" height="1024" fill="${PAPER.light.bg}"/>` + centred(1024, 600)), PAPER.light.bg);
+await png(iosMaster, [1024, 1024], fullBleed(655), TILE);
 execFileSync('python3', ['-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[1])', iosMaster]);
 writeFileSync(
   join(iconsDir, 'mobile-icons.json'),
-  `${JSON.stringify({ default: '../openagentd-app-icon.png', bg_color: PAPER.light.bg.toUpperCase(), android_fg: 'openagentd-icon-android-foreground.png' }, null, 2)}\n`,
+  `${JSON.stringify({ default: '../openagentd-app-icon.png', bg_color: TILE.toUpperCase(), android_fg: 'openagentd-icon-android-foreground.png' }, null, 2)}\n`,
 );
 console.log('wrote the platform icon masters (documents/assets/brand/icons/, openagentd-app-icon.png)');
 
@@ -337,7 +308,7 @@ if (ffmpeg) {
   const W = 1280;
   const H = 720;
   const FPS = 30;
-  const PLAY = 3.3;
+  const PLAY = 2.4;
   const HOLD = 1.5;
   for (const mode of ['light', 'dark'] as const) {
     const frames = join(tmpdir(), `oad-intro-${mode}`);

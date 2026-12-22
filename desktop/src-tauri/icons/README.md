@@ -1,16 +1,16 @@
 # Icons
 
 Generated; never edit them by hand. The sources are the logo's platform
-masters in `documents/assets/brand/icons/`, rendered from the Seal by
+masters in `documents/assets/brand/icons/`, rendered from the logo by
 `scripts/brand/brand.ts`:
 
 - `icon.icns`, `icon.png` (512), `32x32.png`, `64x64.png`, `128x128.png`,
-  `128x128@2x.png`: from `openagentd-icon-macos.png` (a Paper tile on Apple's
+  `128x128@2x.png`: from `openagentd-icon-macos.png` (an Ink tile on Apple's
   grid). Used by macOS and Linux.
 - `icon.ico`, `Square*Logo.png`, `StoreLogo.png`: from
-  `openagentd-icon-windows.png` (a full-bleed Paper tile).
+  `openagentd-icon-windows.png` (a full-bleed Ink tile).
 - `tray-icon.png`: a copy of `openagentd-tray-template.png`, the 64×64
-  macOS menu bar template (the open A and the dot; only alpha counts).
+  macOS menu bar template (the mark in one color; only alpha counts).
 - `.brand-masters.json`: the masters' md5s at the last run, so the script
   only regenerates when a master changes.
 

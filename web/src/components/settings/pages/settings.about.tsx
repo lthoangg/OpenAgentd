@@ -20,7 +20,7 @@ import { Chip, type ChipTone } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
-import { Seal, Wordmark } from '@/components/brand/Logo'
+import { Mark, Wordmark } from '@/components/brand/Logo'
 import { isMobileApp } from '@/lib/mobile-app'
 import { getPlatform } from '@/hooks/use-platform'
 import { clientLabel, clientVersion, versionSkew, WEB_BUILD_VERSION } from '@/lib/app-version'
@@ -55,9 +55,9 @@ function IdentityCard({ version }: { version?: string }) {
   return (
     <SectionCard>
       <div className="flex items-center gap-4 px-4 py-5 sm:px-5">
-        <Seal size={56} className="shrink-0 text-(--color-text)" />
+        <Mark size={56} className="shrink-0 text-(--color-text)" />
         <div className="min-w-0 flex-1">
-          <Wordmark height={20} title="OpenAgentd" className="block text-(--color-text)" />
+          <Wordmark mark={false} height={20} title="OpenAgentd" className="block text-(--color-text)" />
           <p className={cn('mt-0.5', TEXT.hint)}>{TAGLINE}</p>
           {/* The version itself is under Version, once. */}
           {version && <ReleaseNotesButton className={RELEASE_NOTES_LINK} version={version} />}

@@ -259,8 +259,9 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     expect(contrast(t['--color-error'], t['--bg-page'])).toBeGreaterThan(contrast(t['--accent-red'], t['--bg-page']))
   })
 
-  it('keeps the logo dot Signal Blue, apart from the agent blue', () => {
-    expect(raw['--logo-signal']).toBe(name === 'light' ? '#5AA8E2' : '#7CC2F0')
+  it('keeps the running line of the logo Signal Blue, 3:1 on the page', () => {
+    expect(raw['--logo-signal']).toBe(name === 'light' ? '#3B82C2' : '#7CC2F0')
+    expect(contrast(t['--logo-signal'], t['--bg-page'])).toBeGreaterThanOrEqual(3)
   })
 
   it('casts shadows and scrims in a warm tone, never pure black', () => {

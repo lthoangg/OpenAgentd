@@ -10,28 +10,34 @@ The OpenAgentd logo is built by
 Never redraw it by hand; change the generator. openagentd.dev copies it from
 this repository. Files and regeneration: `documents/assets/brand/README.md`.
 
-- **The Seal**: an ink disc with an open A (no crossbar) cut out of it, and a
-  Signal Blue dot as the crossbar. The dot is the agent. On a 64-unit grid:
-  disc radius 27, A from y 20 to 47, 11.5 wide each side, stroke 6, dot radius
-  3.75 at y 39. Used wherever the app shows its mark: the boot and loading
-  screens, the crash screen, the empty session, and Settings → About.
-- **The wordmark**: "OpenAgentd" with the font's A replaced by the same open A
-  and dot. Used in Settings → About and the tray popup.
-- **Color**: the ink is `currentColor`, set to `--color-text`; the dot is
-  `--logo-signal` (`#5AA8E2` light, `#7CC2F0` dark). Both follow the theme. No tile,
-  rounding, or shadow around the Seal in the app.
+- **The mark**: an A built from five level lines, like lines of a transcript.
+  The fourth, the crossbar, is Signal Blue: the line running now. On a 64-unit
+  grid the A is 52 wide and 48 high; each line is 7 high with a gap of 3.25
+  and corners of 1.5. At 16px and below a second drawing (`small`) puts every
+  line on 2 whole pixels with a gap of 1. Used wherever the app shows its
+  mark: the boot and loading screens, the crash screen, the empty session, the
+  QR codes, and Settings → About.
+- **The wordmark**: the mark beside "OpenAgentd", as tall as its capitals.
+  Used in the tray popup. Settings → About shows the large mark, so it draws
+  the name alone.
+- **Color**: the ink is `currentColor`, set to `--color-text`; the running
+  line is `--logo-signal` (`#3B82C2` light, `#7CC2F0` dark), at least 3:1 on
+  the page. Both follow the theme. In one color all five lines are ink. No
+  tile or shadow around the mark in the app.
 - **Type**: the wordmark is outlines, so the app needs no extra font. The OS's UI
   font and JetBrains Mono stay the only UI faces; Schibsted Grotesk appears only inside
   the wordmark (and in marketing headlines outside the app).
-- **Motion**: the 3.3s Seal-to-wordmark intro is for the website and media,
-  never the app. In the app only the dot moves: on loading screens it pulses
-  (`oa-seal-pulse`, opacity only, `glacial` 800ms alternating). With reduced
-  motion it stays still. Everywhere else the Seal is static.
+- **Motion**: the 2.4s intro (the lines write in, then the name) is
+  for the website and media, never the app. In the app the boot loader writes
+  the five lines in once (420ms each, 140ms apart); then, and on every other
+  loading screen, only the running line pulses (`oa-mark-pulse`, opacity only,
+  `glacial` 800ms alternating). With reduced motion it stays still. Everywhere
+  else the mark is static.
 - **Platform icons** (masters in `documents/assets/brand/icons/`, built by
-  `scripts/generate_icons.py`): the ink Seal on a Paper tile. macOS uses an
-  824px tile on Apple's 1024 grid with a hairline border; Windows a
-  full-bleed tile so 16–32px sizes stay legible; iOS a full-bleed opaque Paper
-  square without an alpha channel; Android an adaptive foreground whose disc
-  sits inside the 66dp safe zone on a `#FAF6EC` background. The macOS menu bar
-  icon is a monochrome template of the open A and the dot without the disc,
-  which is too heavy at 18pt.
+  `scripts/generate_icons.py`): the cream and blue mark on an Ink tile
+  (`#1C1712`), in both themes. macOS uses an 824px tile on Apple's 1024 grid
+  with a hairline border; Windows a full-bleed tile with a larger mark so
+  16–32px sizes stay legible; iOS a full-bleed opaque square without an alpha
+  channel; Android an adaptive foreground whose A sits inside the 66dp safe
+  zone on an Ink background. The macOS menu bar icon is the mark as a
+  monochrome template.

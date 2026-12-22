@@ -1206,17 +1206,17 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   animation: tool-row-enter var(--motion-base) var(--ease-out);
 }
 
-/* Seal pulse — the logo's dot breathes while the app loads (loaders only;
+/* Mark pulse — the logo's running line breathes while the app loads (loaders only;
    the boot loader in index.html has its own copy). Opacity only. */
-@keyframes oa-seal-pulse {
+@keyframes oa-mark-pulse {
   from { opacity: 1; }
   to   { opacity: 0.35; }
 }
-.oa-seal-pulse {
-  animation: oa-seal-pulse var(--motion-glacial) var(--ease-in-out) infinite alternate;
+.oa-mark-pulse {
+  animation: oa-mark-pulse var(--motion-glacial) var(--ease-in-out) infinite alternate;
 }
 @media (prefers-reduced-motion: reduce) {
-  .oa-seal-pulse { animation: none; }
+  .oa-mark-pulse { animation: none; }
 }
 
 /* Page loading (Preview): a short bar sweeps along the address field's

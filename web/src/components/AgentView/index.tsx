@@ -18,7 +18,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
-import { Seal } from '@/components/brand/Logo'
+import { Mark } from '@/components/brand/Logo'
 
 import { Loader2 } from 'lucide-react'
 import { TimelineScrubber } from './TimelineScrubber'
@@ -152,7 +152,7 @@ interface AgentViewProps {
    * out of the transcript until "Reply in chat" gives the box back.
    */
   composerErrorId?: string
-  /** Optional slot rendered in place of the default Seal empty state. */
+  /** Optional slot rendered in place of the default mark empty state. */
   emptyState?: React.ReactNode
   /** Open a mentioned workspace file in the file viewer. */
   onMentionFileOpen?: (path: string) => void
@@ -852,11 +852,11 @@ export function AgentView({
         {isEmpty && historyKnown && (
            emptyState ?? (
              // Same weight as every other blank state (see `EmptyState`); the
-             // Seal rides in the chip instead of as a 4xl hero.
+             // The mark rides in the chip instead of as a 4xl hero.
              <EmptyState
                fill={false}
                className="py-16 select-none"
-               icon={<Seal size={16} className="text-(--color-text)" />}
+               icon={<Mark size={16} className="text-(--color-text)" />}
                title="Ask anything"
              />
            )

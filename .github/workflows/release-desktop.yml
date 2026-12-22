@@ -63,12 +63,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     if: github.event.inputs.confirm == 'release-desktop'
+    # The CI gate below lists workflow runs, which needs actions: read; a
+    # job-level permissions block replaces the workflow's. Nothing in this
+    # job writes, so contents stays read.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - id: version
         # Use the same ``v<X.Y.Z>`` tag as ``release.yml``. Both
         # workflows publish into one release so the artefact set
@@ -79,6 +86,49 @@ jobs:
           VERSION=$(scripts/release_version.sh)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      # Past releases shipped on commits whose CI failed: the dispatch
+      # never looked. The gate checks the checked-out commit's push runs;
+      # a ``run_id`` publish ships another run's artifacts, so it gates
+      # that run's head commit instead, and checks that commit carries
+      # the dispatched version (its artifacts would otherwise publish
+      # under the wrong tag). The inputs reach the shell only through
+      # env, never interpolated.
+      - name: Refuse to release a commit whose CI did not pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id }}
+          REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          COMMIT=""
+          if [ -n "$RUN_ID" ]; then
+            case "$RUN_ID" in
+              *[!0-9]*)
+                echo "error: run_id must be a numeric run id, got '$RUN_ID'" >&2
+                exit 1
+                ;;
+            esac
+            NAME=$(gh run view "$RUN_ID" --repo "$REPO" --json name --jq .name)
+            if [ "$NAME" != "Release Desktop" ]; then
+              echo "error: run $RUN_ID is not a Release Desktop run of $REPO (it is a '$NAME' run)" >&2
+              exit 1
+            fi
+            COMMIT=$(gh run view "$RUN_ID" --repo "$REPO" --json headSha --jq .headSha)
+            case "$COMMIT" in
+              *[!0-9a-f]*)
+                echo "error: run $RUN_ID has no usable head commit ('$COMMIT')" >&2
+                exit 1
+                ;;
+            esac
+          fi
+          if [ -n "$COMMIT" ]; then
+            scripts/check_release_version.sh "$COMMIT" "$RELEASE_VERSION"
+            exec scripts/check_release_ci.sh "$COMMIT"
+          fi
+          exec scripts/check_release_ci.sh
+
       - id: matrix
         env:
           PLATFORM: ${{ github.event.inputs.platform }}
@@ -605,6 +655,12 @@ jobs:
     name: Publish release
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # A ``run_id`` publish downloads an earlier run's artifacts, which
+    # needs actions: read; a job-level permissions block replaces the
+    # workflow's. The rest of the job only writes releases (contents).
+    permissions:
+      contents: write
+      actions: read
     # A ``run_id`` publish reuses an earlier run's signed artifacts and runs
     # neither signing job.
     if: always() && needs.prepare.result == 'success' && (github.event.inputs.platform == 'all' || github.event.inputs.run_id != '') && (github.event.inputs.run_id != '' || (needs.build.result == 'success' && needs.sign-windows.result == 'success' && needs.sign.result == 'success'))
@@ -665,7 +721,8 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --title "$TAG" \
-              --generate-notes
+              --generate-notes \
+              --latest=false
           fi
           for file in _release/*; do
             [ -f "$file" ] || continue
@@ -710,5 +767,23 @@ jobs:
             gh release create "$ROLLING_TAG" _release/latest.json \
               --title "Desktop updater manifest (rolling)" \
               --notes "$NOTES" \
-              --prerelease
+              --prerelease \
+              --latest=false
           fi
+
+      # ``gh release create`` would mark the release latest at once, before
+      # the other workflow's files land (or while this run builds only one
+      # platform). The shared script marks it latest only once the full set
+      # (CLI archives + installers, with checksums) is on the release; an
+      # incomplete set exits 0, which is the expected state of whichever
+      # workflow finishes first. Runs last so the updater feed above is
+      # never held up by it.
+      - name: Mark the release latest once its full asset set is present
+        # Runs even when an earlier step failed (a broken rolling-release
+        # upload must not silently skip this); safe either way, because
+        # the script re-checks the full asset set on the release itself.
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: scripts/mark_release_latest.sh "$TAG"

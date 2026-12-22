@@ -70,9 +70,10 @@ gh pr create --base main --title "<title>" --body "<bullets>"
   "Update backend, web, desktop, mobile, and lockfile versions to <version>."
 - Watch checks in this session (`gh pr checks <n> --watch`); version-check runs on
   version files. Do not schedule background follow-ups.
-- **Build the mobile apps while CI runs.** CI only runs `cargo check` for mobile, so it
-  never links the iOS or Android binaries; a link error (it happened in v3.31.0) shows up
-  only in a real build. Treat these local builds as part of CI, and start them right after
+- **Build the mobile apps while CI runs.** CI runs `cargo check`, the crate's unit tests and
+  clippy for mobile, but never links the iOS or Android binaries; a link error (it happened
+  in v3.31.0) shows up only in a real build. Treat these local builds as part of CI, and
+  start them right after
   `gh pr create`, on the PR branch, in the background:
 
   ```bash
@@ -120,6 +121,31 @@ Check that the run's `headSha` is the merge commit
 (`gh run list --workflow=release.yml --limit=1 --json headSha`). If you dispatched
 on the wrong commit, cancel the run at once (`gh run cancel <id>`).
 
+The release workflows start with `scripts/check_release_ci.sh` on the checked-out
+commit: it refuses when the newest push run of appv3.yml, web.yml or tauri.yml
+did not succeed (fix or rerun the CI run on `main`, then dispatch again; there
+is no bypass input).
+
+The release is created with `--latest=false`: it becomes
+GitHub's "latest" only when its full asset set — every CLI archive with its
+`.sha256`, plus the `.dmg`, `.msi` and `.deb` with theirs — is on the tag,
+marked by `scripts/mark_release_latest.sh` from whichever workflow finishes
+last. Until then `install.sh`, `install.ps1`, `agentd upgrade` and
+`releases/latest` still resolve the previous version, which is the point:
+never advertise a release whose installers are not there yet.
+
+If a publish run is abandoned or ends partial, the release stays not-latest.
+See what is missing on the tag and finish the job:
+
+```bash
+gh release view v<version> --json assets --jq '.assets[].name'  # compare with the full set
+scripts/mark_release_latest.sh v<version>   # once the full set is there
+```
+
+Rerun the failed publish workflow when its uploads never landed; the script
+is idempotent. Use `gh release edit v<version> --latest` only when the
+maintainer decides to ship without one of the platforms.
+
 Write the notes (step 5) and apply them before the desktop build:
 
 ```bash
@@ -135,13 +161,22 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
   Signing secrets, renewal, revocation and Windows signing (SignPath):
   [references/desktop-signing.md](references/desktop-signing.md).
 - `release-desktop.yml` also takes `platform` (`all`, `windows`, `macos`, `linux`) and
-  `run_id` (republish artifacts of an earlier run). It bundles the CLI archive
-  `release.yml` published, so run it second.
+  `run_id` (republish artifacts of an earlier run). The CI gate checks that
+  run's head commit, not the dispatch commit, so a republish is only accepted
+  for a commit whose CI passed, and `scripts/check_release_version.sh`
+  refuses when the version at that commit differs from the dispatched one
+  (artifacts from before a bump must not publish under the new tag):
+  republish only from a dispatch whose checkout carries the same version.
+  It bundles the CLI archive `release.yml` published, so run it second.
 - It uploads the installers and `latest.json` to the same tag and mirrors
   `latest.json` to the rolling `latest-desktop` release the updater reads.
 - It also uploads `<installer>.sha256` for the `.deb` and `.msi`; `install.sh` and
   `install.ps1` refuse a package without a matching one, so check both exist on the tag.
-- Homebrew formula and cask publish automatically after each workflow completes.
+  `scripts/mark_release_latest.sh` requires them to mark the release latest.
+- The Homebrew formula publishes when Release completes, for the version that
+  run built (it finds the release by the run's commit, because
+  `releases/latest` still names the previous version until the desktop
+  installers land); the cask publishes when Release Desktop completes.
 - If the push-triggered `tauri.yml` fails after the bump, the usual cause is a
   stale desktop or mobile `Cargo.lock`: fix it on `main` before rerunning.
 

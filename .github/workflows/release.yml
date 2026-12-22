@@ -42,11 +42,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     if: github.event.inputs.confirm == 'release'
+    # The CI gate below lists workflow runs, which needs actions: read; a
+    # job-level permissions block replaces the workflow's. Nothing in this
+    # job writes, so contents stays read.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Past releases shipped on commits whose CI failed: the dispatch
+      # never looked. The gate checks the checked-out commit's push runs.
+      - name: Refuse to release a commit whose CI did not pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check_release_ci.sh
 
       - name: Check versions are in sync
         run: scripts/check_version_consistency.sh
@@ -257,5 +270,18 @@ jobs:
             gh release create "$TAG" _artifacts/* \
               --title "$TAG" \
               --generate-notes \
-              --verify-tag
+              --verify-tag \
+              --latest=false
           fi
+
+      # ``gh release create`` would mark the release latest at once, ~15
+      # minutes before release-desktop.yml attaches the installers, and
+      # install.sh, install.ps1, `agentd upgrade` and the Homebrew formula
+      # all resolve releases/latest. The shared script marks it latest only
+      # once the full asset set (CLI archives + installers) is on the
+      # release; with the installers still missing here it exits 0.
+      - name: Mark the release latest once its full asset set is present
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: scripts/mark_release_latest.sh "$TAG"

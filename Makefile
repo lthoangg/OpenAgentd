@@ -160,8 +160,9 @@ verify-desktop: ## Check, test, and lint the desktop Rust crate
 	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" $(LOCK) cargo test --locked -- --test-threads $(JOBS)
 	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" $(LOCK) cargo clippy --locked --all-targets -- -D warnings
 
-verify-mobile: ## Check and lint the mobile Rust crate
+verify-mobile: ## Check, test, and lint the mobile Rust crate
 	python3 scripts/check_tauri_commands.py mobile/src-tauri
+	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' $(LOCK) cargo test --locked -- --test-threads $(JOBS)
 	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' $(LOCK) cargo clippy --locked --all-targets -- -D warnings
 
 health: ## Rank web frontend god files + detect circular imports (text report)

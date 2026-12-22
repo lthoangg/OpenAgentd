@@ -366,6 +366,49 @@ async fn discard_restores_a_tracked_file_and_deletes_an_added_one() {
     assert_eq!(status(git_discard(ws_body(plain.path(), json!({"path": "a.txt", "status": "M"}))).await), Some(400));
 }
 
+/// Discarding an untracked symlink must delete the link itself, never the
+/// file it points to.
+#[cfg(unix)]
+#[tokio::test]
+async fn discard_symlink_removes_the_link_not_its_target() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("target.txt"), "target\n").unwrap();
+    git_ok(d.path(), &["add", "target.txt"]);
+    git_ok(d.path(), &["commit", "-qm", "target"]);
+    std::os::unix::fs::symlink("target.txt", d.path().join("link.txt")).unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "link.txt", "status": "A"}))).await.unwrap()).await;
+    assert!(std::fs::symlink_metadata(d.path().join("link.txt")).is_err(), "the link itself is gone");
+    assert_eq!(std::fs::read_to_string(d.path().join("target.txt")).unwrap(), "target\n", "the target is untouched");
+}
+
+/// A link whose target is outside the workspace: discarding removes the
+/// link and leaves the outside file alone.
+#[cfg(unix)]
+#[tokio::test]
+async fn discard_symlink_to_outside_the_workspace_removes_only_the_link() {
+    let d = repo_on_main();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("secret.txt"), "secret\n").unwrap();
+    std::os::unix::fs::symlink(outside.path().join("secret.txt"), d.path().join("out-link")).unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "out-link", "status": "A"}))).await.unwrap()).await;
+    assert!(std::fs::symlink_metadata(d.path().join("out-link")).is_err(), "the link itself is gone");
+    assert_eq!(std::fs::read_to_string(outside.path().join("secret.txt")).unwrap(), "secret\n");
+}
+
+/// A parent directory that links outside the workspace: refused, and the
+/// outside file stays.
+#[cfg(unix)]
+#[tokio::test]
+async fn discard_symlink_refuses_a_parent_directory_that_links_outside() {
+    let d = repo_on_main();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("f.txt"), "x\n").unwrap();
+    std::os::unix::fs::symlink(outside.path(), d.path().join("outlink")).unwrap();
+    let status = |r: ApiResult<Response>| r.err().map(|e| e.into_response().status().as_u16());
+    assert_eq!(status(git_discard(ws_body(d.path(), json!({"path": "outlink/f.txt", "status": "A"}))).await), Some(400));
+    assert_eq!(std::fs::read_to_string(outside.path().join("f.txt")).unwrap(), "x\n");
+}
+
 #[tokio::test]
 async fn commit_diff_shows_one_commit_and_rejects_a_bad_sha() {
     let d = repo_on_main();

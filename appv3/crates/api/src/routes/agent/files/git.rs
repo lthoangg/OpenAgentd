@@ -556,17 +556,28 @@ pub(super) async fn git_discard(raw: Bytes) -> ApiResult<Response> {
     if rel.starts_with('/') || rel.split('/').any(|p| p == "..") {
         return Err(ApiError::bad_request("Invalid file path."));
     }
-    let abs = resolve(&root.join(rel));
-    if !abs.starts_with(resolve(&root)) {
-        return Err(ApiError::bad_request("Path escapes workspace root."));
-    }
     if status == "A" {
-        match std::fs::remove_file(&abs) {
+        // Delete the entry itself. Resolving the whole path would follow a
+        // symlink to its target and delete that instead, so only the parent
+        // directory is resolved — and it must stay inside the workspace.
+        let joined = root.join(rel);
+        let (Some(parent), Some(name)) = (joined.parent(), joined.file_name()) else {
+            return Err(ApiError::bad_request("Invalid file path."));
+        };
+        let parent = resolve(parent);
+        if !parent.starts_with(resolve(&root)) {
+            return Err(ApiError::bad_request("Path escapes workspace root."));
+        }
+        match std::fs::remove_file(parent.join(name)) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(ApiError::new(500, format!("Could not delete file: {e}"))),
         }
     } else {
+        let abs = resolve(&root.join(rel));
+        if !abs.starts_with(resolve(&root)) {
+            return Err(ApiError::bad_request("Path escapes workspace root."));
+        }
         let o = run_git_timeout(&root, &["checkout", "--", rel], Duration::from_secs(10)).await?;
         if o.code != 0 {
             return Err(ApiError::new(500, format!("git checkout failed: {}", o.stderr.trim())));

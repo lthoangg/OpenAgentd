@@ -492,6 +492,87 @@ async fn discard_literal_in_a_repo_with_no_commits() {
     assert_eq!(std::fs::read_to_string(d.path().join("b.txt")).unwrap(), "b\n", "the file was left alone");
 }
 
+/// A repo's own `.git/config` and `.gitattributes` can command programs:
+/// `core.fsmonitor`, a diff driver's `command` (an external diff) or
+/// `textconv`. The panels' read-only git calls run after every agent tool
+/// call and must never run them — and their diffs must still be correct.
+#[cfg(unix)]
+#[tokio::test]
+async fn git_config_commands_never_run() {
+    use std::os::unix::fs::PermissionsExt;
+    let marks = tempfile::tempdir().unwrap();
+    let d = repo_on_main();
+    // One script per hook: it records that it ran by creating a marker.
+    let hook = |name: &str| {
+        let script = marks.path().join(format!("{name}.sh"));
+        std::fs::write(&script, format!("#!/bin/sh\ntouch '{}'\n", marks.path().join(name).display())).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        script
+    };
+    let (fsmonitor, ext, textconv) = (hook("fsmonitor"), hook("ext"), hook("textconv"));
+    let gpg = hook("gpg");
+    std::fs::write(d.path().join(".gitattributes"), "*.txt diff=ext\n*.md diff=tc\n").unwrap();
+    commit(d.path(), "x.md");
+    std::fs::write(d.path().join("a.txt"), "changed\n").unwrap();
+    std::fs::write(d.path().join("x.md"), "changed\n").unwrap();
+    std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+    let config = d.path().join(".git/config");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str(&format!(
+        "[core]\n\tfsmonitor = {}\n[diff \"ext\"]\n\tcommand = {}\n[diff \"tc\"]\n\ttextconv = {}\n[log]\n\tshowSignature = true\n[gpg]\n\tprogram = {}\n",
+        fsmonitor.display(),
+        ext.display(),
+        textconv.display(),
+        gpg.display()
+    ));
+    std::fs::write(&config, text).unwrap();
+    // A signed commit: `git log` and `git show` verify it and run
+    // `gpg.program` while `log.showSignature` is on.
+    sign_head(d.path());
+    let sha = git_stdout(d.path(), &["rev-parse", "HEAD"]).unwrap().trim().to_string();
+
+    // Every read-only panel call over this repo.
+    status_of(d.path()).await;
+    let full = body_of(git_diff(ws_query(d.path(), "")).await.unwrap()).await;
+    body_of(git_diff(ws_query(d.path(), "&paths=a.txt")).await.unwrap()).await;
+    changed_files(d.path()).await;
+    let one = body_of(commit_diff(ws_query(d.path(), &format!("&sha={sha}"))).await.unwrap()).await;
+    body_of(git_history(ws_query(d.path(), "")).await.unwrap()).await;
+
+    for name in ["fsmonitor", "ext", "textconv", "gpg"] {
+        assert!(!marks.path().join(name).exists(), "the {name} hook ran");
+    }
+    // The diffs are still the repo's real ones.
+    let diff = full["diff"].as_str().unwrap();
+    assert!(diff.contains("+changed"), "{diff}");
+    assert_eq!(full["untracked"], json!([".gitattributes", "new.txt"]));
+    assert!(one["diff"].as_str().unwrap().contains("+++ b/x.md"), "{one}");
+}
+
+/// Give HEAD a (fake) signature, so a `git log` or `git show` with
+/// `log.showSignature` on verifies it and runs `gpg.program`.
+fn sign_head(dir: &Path) {
+    let commit = std::process::Command::new("git").arg("-C").arg(dir).args(["cat-file", "commit", "HEAD"]).output().unwrap();
+    let text = String::from_utf8(commit.stdout).unwrap();
+    let (headers, message) = text.split_once("\n\n").unwrap_or((text.as_str(), ""));
+    let signed = format!("{headers}\ngpgsig -----BEGIN PGP SIGNATURE-----\n\nwsBcBAABCAAQBQJm\n-----END PGP SIGNATURE-----\n\n{message}");
+    let mut child = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["hash-object", "-w", "-t", "commit", "--stdin"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(child.stdin.as_mut().unwrap(), signed.as_bytes()).unwrap();
+    drop(child.stdin.take());
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let sha = String::from_utf8(out.stdout).unwrap().trim().to_string();
+    let upd = std::process::Command::new("git").arg("-C").arg(dir).args(["update-ref", "HEAD", &sha]).output().unwrap();
+    assert!(upd.status.success(), "{}", String::from_utf8_lossy(&upd.stderr));
+}
+
 /// A tracked symlink whose target is outside the workspace: git restores the
 /// link itself, so discarding replaces the link and leaves the target alone.
 /// The same holds for a type change to such a link.

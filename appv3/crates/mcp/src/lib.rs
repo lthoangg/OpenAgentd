@@ -519,10 +519,22 @@ enum Served {
 enum Verdict {
     NeedsAuth(String),
     /// `retry`: trying again can help (the server was not reached or did not answer).
+    /// `transient`: the first start's failure is a network one (a valid remote
+    /// server not reached or not answering in time), so a first start is worth
+    /// another try; a missing command, a bad config or a sign-in need is not.
     Failed {
         message: String,
         retry: bool,
+        transient: bool,
     },
+}
+
+/// Whether a first start's failure is one a later try can recover from: a
+/// valid http(s) remote that was not reached or did not answer in time.
+fn worth_retrying_first_start(cfg: &ServerConfig, e: &McpError) -> bool {
+    let ServerConfig::Http { url, .. } = cfg else { return false };
+    let remote = url::Url::parse(url).map(|u| matches!(u.scheme(), "http" | "https")).unwrap_or(false);
+    remote && matches!(e, McpError::Transport("ConnectError" | "ReadTimeout", _))
 }
 
 fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
@@ -542,7 +554,7 @@ fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
     if matches!(cfg, ServerConfig::Http { .. }) && !cfg.signs_in_with_oauth() && is_http_auth_failure(&e.to_string()) {
         let message = format!("MCP server '{name}' did not accept its Authorization header ({e}). Update the header in Settings -> MCP.");
         tracing::warn!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), message);
-        return Verdict::Failed { message, retry: false };
+        return Verdict::Failed { message, retry: false, transient: false };
     }
     if is_oauth_registration_failure(&e) || unresolved_client_id(cfg) {
         let m = oauth_credentials_required_message(name);
@@ -550,7 +562,7 @@ fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
         return Verdict::NeedsAuth(m);
     }
     tracing::error!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), e);
-    Verdict::Failed { message: e.formatted(), retry: true }
+    Verdict::Failed { message: e.formatted(), retry: true, transient: worth_retrying_first_start(cfg, &e) }
 }
 
 /// Runs a server for as long as the runner lives: the first start ends in
@@ -579,7 +591,7 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
                     runner.settle(RunnerEvent::NeedsAuth, Some(m));
                     return;
                 }
-                Verdict::Failed { message, retry } => (message, retry && lost_once),
+                Verdict::Failed { message, retry, transient } => (message, retry && (lost_once || transient)),
             },
         };
         tries += 1;

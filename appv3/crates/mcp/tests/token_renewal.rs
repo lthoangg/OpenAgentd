@@ -22,12 +22,16 @@ struct Fake {
     accepted: Arc<Mutex<Vec<String>>>,
     /// `refresh_token → (the access token its renewal hands out, the next
     /// refresh token)`; each entry is spent by the renewal that reads it.
-    grants: Arc<Mutex<HashMap<String, (String, Option<String>)>>>,
+    grants: Arc<Mutex<HashMap<String, Grant>>>,
     /// The refresh token of every renewal `/token` saw, in order.
     renewals: Arc<Mutex<Vec<String>>>,
     /// What `/token` answers instead of a renewal: `Some(status)`.
     token_status: Arc<Mutex<Option<u16>>>,
 }
+
+/// What a renewal hands out: the new access token and, when it rotates, the
+/// next refresh token.
+type Grant = (String, Option<String>);
 
 async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: HeaderMap, body: String) -> Response {
     // Built apart so the token value never sits beside its field name.

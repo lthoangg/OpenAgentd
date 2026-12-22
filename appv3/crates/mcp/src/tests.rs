@@ -792,3 +792,68 @@ async fn session_dropped_never_coming_back_ends_in_failed() {
     assert_eq!(log.lock().unwrap().len(), n, "the runner kept going after it failed: {:?}", log.lock().unwrap());
     m.stop_all().await;
 }
+
+/// A first start is retried when the network was the problem: a remote server
+/// that is not up yet becomes ready once it is, instead of failing at once.
+#[tokio::test]
+async fn first_connect_a_late_server_becomes_ready() {
+    // A port nothing listens on: the runner's first connections are refused.
+    let port = {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p = l.local_addr().unwrap().port();
+        drop(l);
+        p
+    };
+    let url = format!("http://127.0.0.1:{port}/mcp");
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = config::parse_config(&json!({"servers": {"t-late": {"url": url}}})).unwrap();
+    let m = McpManager { sessions: Arc::new(sessions::SessionStore::at(dir.path().join("mcp-sessions.json"))), ..Default::default() };
+    m.spawn_runner("t-late", &cfg.servers["t-late"]);
+
+    // Let the runner's first attempts meet the closed port (this orders the
+    // test; the retries themselves run on the runner's own backoff).
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    // Now the server comes up; the runner's next try connects and is ready.
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+    let app = axum::Router::new().fallback(axum::routing::any(|method: axum::http::Method, body: String| async move {
+        use axum::response::IntoResponse;
+        if method != axum::http::Method::POST {
+            return axum::http::StatusCode::METHOD_NOT_ALLOWED.into_response();
+        }
+        let msg: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+        let Some(id) = msg.get("id").cloned() else { return axum::http::StatusCode::ACCEPTED.into_response() };
+        let result = match msg["method"].as_str() {
+            Some("initialize") => json!({"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "late", "version": "1"}}),
+            _ => json!({"tools": [{"name": "draw", "description": "Draw on the canvas"}]}),
+        };
+        axum::Json(json!({"jsonrpc": "2.0", "id": id, "result": result})).into_response()
+    }));
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    m.wait_until_ready(Duration::from_secs(10)).await;
+    let st = m.get_status("t-late").unwrap();
+    assert_eq!(st.state.as_str(), "ready", "the late server did not become ready: {st:?}");
+    m.stop_all().await;
+}
+
+/// A first start that is a bad config, not a network problem, fails at once:
+/// a missing command is not retried through the growing backoff.
+#[tokio::test]
+async fn first_connect_a_missing_command_fails_at_once() {
+    let d = tempfile::tempdir().unwrap();
+    let missing = d.path().join("no-such-command").display().to_string();
+    let cfg = config::parse_config(&json!({"servers": {"broken": {"command": missing, "env": {"PATH": d.path().display().to_string()}}}})).unwrap();
+    let m = McpManager::default();
+    m.spawn_runner("broken", &cfg.servers["broken"]);
+    let start = tokio::time::Instant::now();
+    m.wait_until_ready(Duration::from_secs(10)).await;
+    let elapsed = start.elapsed();
+    let st = m.get_status("broken").unwrap();
+    assert_eq!(st.state.as_str(), "error", "{st:?}");
+    assert!(st.error.as_deref().is_some_and(|e| e.contains("No such file")), "{st:?}");
+    // Not retried: it ends in error well before five growing retry waits (the
+    // backoff a network failure gets) could run.
+    assert!(elapsed < Duration::from_millis(200), "a missing command was retried: {elapsed:?}");
+    m.stop_all().await;
+}

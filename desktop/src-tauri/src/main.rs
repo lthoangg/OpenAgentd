@@ -33,6 +33,7 @@ mod caption;
 mod autostart;
 mod window_session;
 mod notifications;
+mod deep_links;
 #[cfg(target_os = "macos")]
 mod notification_center;
 
@@ -843,6 +844,7 @@ fn main() {
             }
             island::start(app.handle());
             agent_pages::start(app.handle());
+            deep_links::start(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

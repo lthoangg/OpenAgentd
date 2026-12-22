@@ -18,6 +18,8 @@
  * when it points at the server and access key the app already uses.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getPlatform } from '@/hooks/use-platform'
+import { isMobileApp } from '@/lib/mobile-app'
 import { getStoredAccessKey } from '@/api/auth'
 import type { AppBackendPrefill } from '@/components/AppBackendDialog'
 import { getAppBackendStatus } from '@/lib/app-backend'
@@ -47,6 +49,13 @@ function rememberDelivered(delivered: Set<string>, key: string): void {
   }
 }
 
+/**
+ * Routed delivery ids this page already ran (the desktop shell repeats each
+ * delivery while the page mounts). Module-level so a remount of the hook in
+ * the same page does not run the link twice.
+ */
+const seenDeliveries = new Set<number>()
+
 /** The first address that answers, else the first one so the dialog can explain the failure. */
 export async function pickReachableUrl(urls: string[]): Promise<string> {
   for (const url of urls) {
@@ -70,6 +79,22 @@ async function isActiveConnection(link: ConnectLink): Promise<boolean> {
 }
 
 async function listenForLinks(onUrls: (urls: string[], replayed: boolean) => void): Promise<(() => void) | undefined> {
+  const platform = getPlatform()
+  if (platform.isTauri && !isMobileApp(platform)) {
+    // Desktop: the shell routes every link to one window and delivers it
+    // once as `desktop-deep-link`; there is no `getCurrent()` replay here,
+    // so a link a closed window missed does not run in the next one.
+    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
+    return getCurrentWebviewWindow().listen<{ id: number; urls: string[] }>('desktop-deep-link', (event) => {
+      if (seenDeliveries.has(event.payload.id)) return
+      seenDeliveries.add(event.payload.id)
+      if (seenDeliveries.size > 64) {
+        const oldest = seenDeliveries.values().next().value
+        if (oldest !== undefined) seenDeliveries.delete(oldest)
+      }
+      onUrls(event.payload.urls, false)
+    })
+  }
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   if (getCurrentWindow().label !== 'main') return undefined
   const { getCurrent, onOpenUrl } = await import('@tauri-apps/plugin-deep-link')

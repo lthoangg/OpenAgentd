@@ -5,6 +5,7 @@ import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
 import { apiBaseUrl } from '@/api/base-url'
 import { withTokenParam } from '@/api/auth'
+import { getPlatform } from '@/hooks/use-platform'
 import { useToastStore } from '@/stores/useToastStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -202,7 +203,43 @@ function rememberDelivered(key: string): void {
   }
 }
 
+/** A link the desktop shell routed to this window: run once per id. */
+interface RoutedDelivery {
+  id: number
+  urls: string[]
+}
+
+/**
+ * Delivery ids this page already ran. The shell repeats each delivery while
+ * the page mounts, so the repeats must not run the link twice; the set outlives
+ * a remount of the hook in the same page.
+ */
+const seenDeliveries = new Set<number>()
+
+function runDeliveryOnce(delivery: RoutedDelivery, onUrls: (urls: string[]) => void): void {
+  if (seenDeliveries.has(delivery.id)) return
+  seenDeliveries.add(delivery.id)
+  if (seenDeliveries.size > 64) {
+    const oldest = seenDeliveries.values().next().value
+    if (oldest !== undefined) seenDeliveries.delete(oldest)
+  }
+  onUrls(delivery.urls)
+}
+
 async function listenToDeepLinks(onUrls: (urls: string[], replayed: boolean) => void): Promise<(() => void) | undefined> {
+  const platform = getPlatform()
+  if (platform.isTauri && !isMobileApp(platform)) {
+    // Desktop: the shell routes every link to one window — the last active
+    // one, or a new one — and delivers it once as `desktop-deep-link`. There
+    // is no replay here: the plugin's `getCurrent()` would run an old link
+    // again in a window that never saw it.
+    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
+    return getCurrentWebviewWindow().listen<RoutedDelivery>('desktop-deep-link', (event) => {
+      runDeliveryOnce(event.payload, (urls) => {
+        void onUrls(urls, false)
+      })
+    })
+  }
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   if (getCurrentWindow().label !== 'main') return undefined
   const stopListening = await onOpenUrl((urls) => { void onUrls(urls, false) })

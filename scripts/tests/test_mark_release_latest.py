@@ -252,6 +252,26 @@ def test_a_rerun_changes_nothing(repo) -> None:
     assert len(repo.edits()) == 1
 
 
+@pytest.mark.parametrize("malformed", ["nightly", "v4.5", "vX.Y.Z"])
+def test_a_malformed_current_latest_warns_and_keeps_it(repo, malformed: str) -> None:
+    # The full set is on the tag but the current latest is not a plain
+    # v<X.Y.Z>: the script must not fail the workflow after the uploads
+    # are done, and must not guess which release is newer. It warns and
+    # leaves the decision to a person.
+    repo.make_state(
+        {
+            f"v{V}": _release(cli_assets() + desktop_assets()),
+            malformed: _release(["latest.json"]),
+        },
+        latest=malformed,
+    )
+    proc = repo.run(f"v{V}")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert repo.latest() == malformed
+    assert repo.edits() == []
+    assert "warning" in proc.stdout.lower()
+
+
 def test_the_rolling_releases_are_refused(repo) -> None:
     repo.make_state({"latest-desktop": _release(["latest.json"], isPrerelease=True)})
     proc = repo.run("latest-desktop")
@@ -298,6 +318,19 @@ def test_the_publish_job_marks_latest_after_uploading(workflow: str) -> None:
     assert upload and mark[0] > max(upload), f"{workflow}: the mark step must run after the uploads"
     step = publish["steps"][mark[0]]
     assert step.get("env", {}).get("GH_TOKEN"), f"{workflow}: the mark step has no token"
+
+
+def test_the_desktop_mark_step_survives_a_failed_step() -> None:
+    # A failing rolling-release upload must not skip the mark step: the
+    # script re-checks the full set on GitHub, so running it after a
+    # failed upload is safe (it refuses to mark an incomplete release).
+    publish = _jobs("release-desktop.yml")["publish"]
+    step = next(
+        s for s in publish["steps"] if "mark_release_latest.sh" in (s.get("run") or "")
+    )
+    assert "!cancelled()" in (step.get("if") or ""), (
+        "release-desktop.yml: the mark step must run even when an earlier step failed"
+    )
 
 
 def test_the_rolling_desktop_release_is_untouched() -> None:

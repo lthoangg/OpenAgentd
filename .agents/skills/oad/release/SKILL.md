@@ -134,6 +134,18 @@ last. Until then `install.sh`, `install.ps1`, `agentd upgrade` and
 `releases/latest` still resolve the previous version, which is the point:
 never advertise a release whose installers are not there yet.
 
+If a publish run is abandoned or ends partial, the release stays not-latest.
+See what is missing on the tag and finish the job:
+
+```bash
+gh release view v<version> --json assets --jq '.assets[].name'  # compare with the full set
+scripts/mark_release_latest.sh v<version>   # once the full set is there
+```
+
+Rerun the failed publish workflow when its uploads never landed; the script
+is idempotent. Use `gh release edit v<version> --latest` only when the
+maintainer decides to ship without one of the platforms.
+
 Write the notes (step 5) and apply them before the desktop build:
 
 ```bash

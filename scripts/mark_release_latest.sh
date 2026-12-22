@@ -24,7 +24,10 @@
 # .dmg. Incomplete sets (a CLI-only publish, a ``platform: windows`` run)
 # exit 0 without marking: that is the expected state of the workflow that
 # finishes first, not an error. Rerunning is harmless, and a release older
-# than the current latest never takes over. The rolling latest-desktop /
+# than the current latest never takes over. A current latest that is not a
+# plain v<X.Y.Z> tag cannot be compared: the script warns, does not mark
+# and exits 0 — after the uploads are done a failure here would only add
+# noise, and the decision belongs to a person. The rolling latest-desktop /
 # latest-android releases are refused: the updater reads them and they
 # must never become "latest".
 #
@@ -71,6 +74,7 @@ LIST=$(gh release list --json tagName,isLatest --limit 30)
 VERDICT=$(TAG=$TAG VIEW=$VIEW LIST=$LIST python3 - <<'PY'
 import json
 import os
+import re
 import sys
 
 tag = os.environ["TAG"]
@@ -121,7 +125,13 @@ def parts(name):
         return None
 
 
+# Only a plain v<X.Y.Z> current latest can be compared with the tag.
+VERSION_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+\Z")
+
 if latest is not None:
+    if not VERSION_TAG.match(latest):
+        print(f"WARN: the current latest {latest} is not a plain v<X.Y.Z> tag; not marking {tag} and leaving latest as it is — resolve it by hand")
+        sys.exit()
     newest, current = parts(latest), parts(tag)
     if newest is None or current is None:
         print(f"FAIL: the current latest {latest} is not a v<X.Y.Z> release; resolve it by hand")
@@ -141,6 +151,9 @@ case "$VERDICT" in
         ;;
     SKIP:*)
         echo "Not marking $TAG latest: ${VERDICT#SKIP: }"
+        ;;
+    WARN:*)
+        echo "warning: ${VERDICT#WARN: }"
         ;;
     FAIL:*)
         echo "error: ${VERDICT#FAIL: }" >&2

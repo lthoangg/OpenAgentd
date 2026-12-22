@@ -768,6 +768,10 @@ jobs:
       # workflow finishes first. Runs last so the updater feed above is
       # never held up by it.
       - name: Mark the release latest once its full asset set is present
+        # Runs even when an earlier step failed (a broken rolling-release
+        # upload must not silently skip this); safe either way, because
+        # the script re-checks the full asset set on the release itself.
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}

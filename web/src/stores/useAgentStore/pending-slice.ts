@@ -14,6 +14,22 @@ import { clearReconnectTimer } from './stream-slice'
 import type { PendingMessage, AgentStore, SendMessageOptions } from './types'
 import type { MessageAttachment } from '@/api/types'
 
+let unconfirmedTimer: ReturnType<typeof setTimeout> | null = null
+
+function stopUnconfirmedTimer(): void {
+  if (unconfirmedTimer !== null) {
+    clearTimeout(unconfirmedTimer)
+    unconfirmedTimer = null
+  }
+}
+
+/** Drops the "Not sent yet" mark from a lead's live blocks (the server answered, or the send failed). */
+function clearUnconfirmed(draft: AgentStore, leadName: string): void {
+  for (const block of draft.agentStreams[leadName]?.currentBlocks ?? []) {
+    if (block.extra?.unconfirmed) delete block.extra.unconfirmed
+  }
+}
+
 /** The account a new-session draft was pinned to; an existing session has it saved. */
 function draftCredentialId(state: AgentStore): string | null {
   return state.sessionId ? null : state.sessionCredentialId
@@ -318,6 +334,18 @@ export const createPendingSlice: StateCreator<
         options,
       })
     })
+    stopUnconfirmedTimer()
+    // A send whose POST has had no answer after 5 s says so on its bubble
+    // (D3). The app never resends: the mark waits for the server's answer or
+    // the failure. Attachments travel in the same request, so a slow upload
+    // shows the mark too — the server has confirmed nothing until it answers.
+    unconfirmedTimer = setTimeout(() => {
+      unconfirmedTimer = null
+      set((draft) => {
+        const block = draft.agentStreams[effectiveLead]?.currentBlocks.find((b) => b.id === optimisticId)
+        if (block) block.extra = { ...(block.extra ?? {}), unconfirmed: true }
+      })
+    }, 5_000)
 
     try {
       const result = await postAgentChat(
@@ -346,8 +374,10 @@ export const createPendingSlice: StateCreator<
         outbound,
         result.status === 'queued' && result.message_id ? { type: 'queue' } : { type: 'accept', messageId: result.message_id },
       )
+      stopUnconfirmedTimer()
       set((draft) => {
         applyAccept(draft, result.session_id, settings, options)
+        clearUnconfirmed(draft, effectiveLead)
         draft._pendingMessages.forEach((msg) => {
           if (msg.sessionId === null || msg.sessionId === undefined) msg.sessionId = result.session_id
         })

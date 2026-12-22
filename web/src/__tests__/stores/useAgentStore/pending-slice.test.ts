@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, makeStream, resetAsyncStore } from "./async-fixture"
+import { useFakeTimers } from "../../fake-timers"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { isRunLive, runOf, runSince } from '@/stores/useAgentStore/run-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'
@@ -577,5 +578,67 @@ describe("sendMessage: queue behaviour", () => {
     expect(pending).toHaveLength(2)
     expect(pending[0].content).toBe("first")
     expect(pending[1].content).toBe("third")
+  })
+})
+
+// ── sendMessage: the server has not answered (D3) ─────────────────────────────
+
+/** Lets the action's promise chain run (no timers involved). */
+async function settlePromises() {
+  for (let i = 0; i < 30; i++) await Promise.resolve()
+}
+
+const userBlocks = () =>
+  useAgentStore.getState().agentStreams["lead"].currentBlocks.filter((b) => b.type === "user")
+
+describe("sendMessage: the server has not answered", () => {
+  it("says not sent yet on the sent bubble after 5 s, and clears it when the server answers", async () => {
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
+    let answer!: (value: unknown) => void
+    mockPostAgentChat.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+
+    const timers = useFakeTimers()
+    try {
+      const sending = useAgentStore.getState().sendMessage("hello team", undefined, { workspace: "/repo/app" })
+      await settlePromises()
+      expect(userBlocks()).toHaveLength(1)
+      expect(userBlocks()[0].extra?.unconfirmed).toBeUndefined()
+
+      timers.tick(4_999)
+      expect(userBlocks()[0].extra?.unconfirmed).toBeUndefined()
+      timers.tick(1)
+      expect(userBlocks()[0].extra?.unconfirmed).toBe(true)
+
+      answer({ status: "accepted", session_id: "session-a", message_id: "m-1" })
+      await sending
+      expect(userBlocks()[0].extra?.unconfirmed).toBeUndefined()
+    } finally {
+      timers.restore()
+    }
+  })
+
+  it("never resends, and a late failure keeps the behaviour it has now", async () => {
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
+    let fail!: (error: Error) => void
+    mockPostAgentChat.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+
+    const timers = useFakeTimers()
+    try {
+      const sending = useAgentStore.getState().sendMessage("hello team", undefined, { workspace: "/repo/app" })
+      await settlePromises()
+      // One send, one request: nothing resends while it waits.
+      expect(mockPostAgentChat).toHaveBeenCalledTimes(1)
+      timers.tick(5_000)
+      expect(userBlocks()[0].extra?.unconfirmed).toBe(true)
+
+      fail(new Error("Network failure"))
+      await sending
+      // The bubble leaves (the text goes back to the composer as before),
+      // and no unconfirmed mark is left behind.
+      expect(userBlocks()).toHaveLength(0)
+      expect(failureOf(useAgentStore.getState(), "send")).toEqual({ title: "Couldn't send the message", message: "Network failure" })
+    } finally {
+      timers.restore()
+    }
   })
 })

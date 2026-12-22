@@ -393,6 +393,12 @@ export type ProviderModelsResponse = {
   model_costs?: Record<string, ModelCostInfo>
   /** The provider's own error when it could not be asked. Omitted on success. */
   reason?: string | null
+  /**
+   * What kind of failure `reason` is, when the server could tell: the key
+   * itself was refused (`key_rejected`), the provider could not be reached
+   * (`unreachable`), or something else (`other`).
+   */
+  reason_kind?: 'key_rejected' | 'unreachable' | 'other' | null
   /** The hosted model only: why there are no models. */
   state?: HostedModelsState
 }

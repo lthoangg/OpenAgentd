@@ -9,11 +9,16 @@
  * handlers never pass (no app styles to borrow, no DOM clobbering); links
  * keep http(s), mailto, in-page and relative targets; images keep http(s),
  * `data:image/` and relative sources, the last through ``resolveSrc``.
+ * An http(s) image from another site is not fetched at once: it renders
+ * through the click-to-load gate in ``remote-media``, and a ``srcset``
+ * candidate from another site is dropped (the gate loads nothing, so a
+ * picture must not smuggle a fetch through its source).
  * Unknown tags (`<font>`) unwrap to their content; `<center>` becomes a
  * centred `div`.
  */
 import { createElement, type ComponentType, type ReactNode } from 'react'
 import type { BlockNode, InlineNode, MarkdownExtension } from '@tanstack/markdown'
+import { isRemoteMediaSrc } from '@/utils/remote-media'
 
 const ALLOWED = new Set([
   'p', 'div', 'span', 'a', 'img', 'picture', 'source', 'br', 'hr', 'details', 'summary',
@@ -38,6 +43,9 @@ export interface SafeHtmlOptions {
   resolveSrc?: (src: string) => string
   /** Renders `<a>` (the app's Markdown link: opens files in the dock, the rest outside). */
   link?: ComponentType<{ href: string; title?: string; children?: ReactNode }>
+  /** Renders an `<img>` whose src is another site (the click-to-load gate).
+   * Without it a remote image is dropped: the sanitizer must not fetch it. */
+  remoteImage?: ComponentType<{ src: string; alt?: string; width?: string; height?: string }>
 }
 
 function safeHref(raw: string): string | null {
@@ -62,6 +70,9 @@ function safeSrc(raw: string, resolve: SafeHtmlOptions['resolveSrc']): string | 
 function safeSrcset(raw: string, resolve: SafeHtmlOptions['resolveSrc']): string | null {
   const parts = raw.split(',').flatMap((entry) => {
     const [url, ...descriptor] = entry.trim().split(/\s+/)
+    // A candidate from another site would fetch it when the picture picks
+    // it; the gate loads nothing, so it is dropped.
+    if (url && isRemoteMediaSrc(url)) return []
     const src = url ? safeSrc(url, resolve) : null
     return src ? [[src, ...descriptor.filter((d) => /^\d+(?:\.\d+)?[wx]$/.test(d))].join(' ')] : []
   })
@@ -136,7 +147,12 @@ function convert(node: Node, options: SafeHtmlOptions, key: string): ReactNode {
   }
   const props = propsFor(el, tag, options)
   if (!props) return null
-  if (tag === 'img') return createElement('img', { key, ...props, loading: 'lazy', className: 'inline max-w-full h-auto' })
+  if (tag === 'img') {
+    // An image from another site loads only when the person asks.
+    // With no renderer from above it is dropped, never fetched.
+    if (isRemoteMediaSrc(props.src)) return options.remoteImage ? createElement(options.remoteImage, { key, src: props.src, alt: props.alt, width: props.width, height: props.height }) : null
+    return createElement('img', { key, ...props, loading: 'lazy', className: 'inline max-w-full h-auto' })
+  }
   if (VOID.has(tag)) return createElement(tag, { key, ...props })
   return createElement(tag, { key, ...props }, children())
 }

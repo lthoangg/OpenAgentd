@@ -140,13 +140,16 @@ describe("resolveImageSrc", () => {
 describe("MarkdownBlock image rendering", () => {
   const sid = "019d9777-ebc9-770e-8b8c-698c9baa5d50";
 
-  it("renders http(s) image src as-is", () => {
+  it("renders http(s) image src as-is, once the click gate loads it", () => {
     render(
       <MarkdownBlock
         content="![cat](https://example.com/cat.png)"
         sessionId={sid}
       />,
     );
+    // Media from another site loads only when the person asks (remote-media).
+    expect(screen.queryByRole("img", { name: /cat/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Load image" }));
     const img = screen.getByRole("img", { name: /cat/i });
     expect(img).toHaveAttribute("src", "https://example.com/cat.png");
   });
@@ -320,6 +323,7 @@ describe("MarkdownBlock image box", () => {
 
   it("holds a placeholder box until the first load", () => {
     render(<MarkdownBlock content="![plot](https://example.com/box-first.png)" />);
+    fireEvent.click(screen.getByRole("button", { name: "Load image" }));
     const img = screen.getByRole("img", { name: /plot/i });
     expect(img).toHaveAttribute("data-pending");
     expect(img).not.toHaveAttribute("width");
@@ -330,10 +334,12 @@ describe("MarkdownBlock image box", () => {
 
   it("reserves the remembered size when the same image renders again", () => {
     const first = render(<MarkdownBlock content="![plot](https://example.com/box-again.png)" />);
+    fireEvent.click(screen.getByRole("button", { name: "Load image" }));
     load(screen.getByRole("img", { name: /plot/i }), 800, 600);
     first.unmount();
 
     render(<MarkdownBlock content="![plot](https://example.com/box-again.png)" />);
+    fireEvent.click(screen.getByRole("button", { name: "Load image" }));
     const img = screen.getByRole("img", { name: /plot/i });
     expect(img).toHaveAttribute("width", "800");
     expect(img).toHaveAttribute("height", "600");

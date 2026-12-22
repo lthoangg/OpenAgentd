@@ -26,6 +26,7 @@ mod usage_cache;
 pub mod usage_count;
 pub mod util;
 pub mod watch;
+pub mod wrong_key;
 
 use appv3_db::DbPool;
 use axum::extract::DefaultBodyLimit;

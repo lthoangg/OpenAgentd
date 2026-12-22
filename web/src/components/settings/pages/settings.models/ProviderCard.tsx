@@ -25,6 +25,7 @@ import { ModelsPanel } from './ModelsPanel'
 import { OAuthLoginDialog } from './OAuthLoginDialog'
 import { CredentialList, ProviderSignInRow } from './CredentialList'
 import { plural } from '@/lib/plural'
+import { listedCheckFailure } from './check-failure'
 import { NOT_CHECKED, providerCheckStep, verifiedCloudOf, verifiedKeyOf } from './provider-check-state'
 import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } from './provider-save-state'
 import { BaseUrlField, SaveFailure } from './ProviderFormParts'
@@ -234,14 +235,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
         return { ok: true, count: listed.models.length }
       }
       sendCheck({ type: 'unreachable' })
-      // The provider's own reason when it could be asked and refused (a bad
-      // key, a wrong address); the generic message only when it never answered.
-      const reason = listed.reason?.trim()
-      return {
-        ok: false,
-        title: 'Unreachable',
-        message: reason ? `${provider.label}: ${reason}` : `${provider.label} did not answer. Check the key or the address.`,
-      }
+      return listedCheckFailure(listed, provider.label)
     } catch (err) {
       sendCheck({ type: 'unreachable' })
       return { ok: false, title: "Couldn't test", message: err instanceof Error ? err.message : String(err) }

@@ -17,7 +17,7 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 
-import { configureDefaultModel, listProviderModels, saveProvider, type ProviderInfo } from '@/api/client'
+import { configureDefaultModel, listProviderModels, saveProvider, type ProviderInfo, type ProviderModelsResponse } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Input } from '@/components/ui/input'
@@ -59,6 +59,18 @@ function detectedText({ provider, source }: DetectedProvider): { title: string; 
       : { title: `Found ${name} credentials`, detail: 'Exported in your environment' }
   }
   return { title: `${name} is connected`, detail: 'Saved earlier on this machine' }
+}
+
+/**
+ * The sentence for an empty model list. The server says which failure it
+ * is (a refused key, a provider that could not be reached), and the card
+ * says that one instead of blaming the key every time.
+ */
+function connectFailureSentence(label: string, listed: ProviderModelsResponse): string {
+  if (listed.reason_kind === 'unreachable') return `Couldn't reach ${label}. Check your connection and try again.`
+  const reason = listed.reason?.trim()
+  if (listed.reason_kind !== 'key_rejected' && reason) return `Couldn't connect to ${label}. ${reason}`
+  return `${label} did not accept this key. Check it and try again.`
 }
 
 export function ModelSetupCard({
@@ -135,7 +147,7 @@ export function ModelSetupCard({
     try {
       const listed = await listProviderModels(selected.id, { api_key: key })
       if (listed.models.length === 0) {
-        move({ type: 'failed', error: { sentence: `${shortLabel(selected)} did not accept this key. Check it and try again.`, raw: null } })
+        move({ type: 'failed', error: { sentence: connectFailureSentence(shortLabel(selected), listed), raw: null } })
         return
       }
       await saveProvider(selected.id, { api_key: key })

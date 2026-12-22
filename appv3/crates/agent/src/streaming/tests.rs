@@ -362,7 +362,10 @@ fn a_provider_that_keeps_failing_is_reported_in_plain_words() {
     };
     let info = crate::errors::format_agent_error(&error, None);
     assert_eq!(info["title"], "mock:mock is unavailable");
-    assert_eq!(info["message"], format!("It answered with an error {MAX_RETRIES} times in a row (HTTP 503). Your messages and the files changed so far are kept."));
+    // The sentence names the provider the label carries ("mock" is not in
+    // the catalog, so its id stands), so the card says who failed even
+    // after a reload, when only the stored text is left.
+    assert_eq!(info["message"], format!("mock answered with an error {MAX_RETRIES} times in a row (HTTP 503). Your messages and the files changed so far are kept."));
     assert_eq!((info["code"].as_str(), info["category"].as_str()), (Some("provider_unavailable"), Some("provider")));
     let details = info["details"].as_str().unwrap_or_default();
     assert!(details.contains("Server error '503 Service Unavailable' for url 'https://example.test/v1/chat'"), "{details}");
@@ -380,6 +383,27 @@ fn a_provider_that_keeps_failing_is_reported_in_plain_words() {
         "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Model providers. Your messages and the files changed so far are kept."
     );
     assert_eq!(info["details"], "builder error: relative URL without a base");
+}
+
+/// The card a turn ends on names the provider that kept answering with an
+/// error, in the display name the catalog gives it. A label that names no
+/// provider keeps the anonymous sentence.
+#[test]
+fn the_failed_provider_is_named_in_the_message() {
+    let overloaded = http(503, "{}", None);
+    let exhausted = |label: &str| {
+        let Recovery::Exhausted { error: ModelError::Agent(error), .. } =
+            plan_recovery(&overloaded, Spent { http: MAX_RETRIES - 1, ..Spent::default() }, None, || None, label).recovery
+        else {
+            panic!("not exhausted")
+        };
+        crate::errors::format_agent_error(&error, None)["message"].as_str().unwrap_or_default().to_string()
+    };
+    assert_eq!(
+        exhausted("openrouter:anthropic/claude-sonnet"),
+        format!("OpenRouter answered with an error {MAX_RETRIES} times in a row (HTTP 503). Your messages and the files changed so far are kept.")
+    );
+    assert!(exhausted("primary").starts_with("It answered with an error"), "a label naming no provider keeps the old sentence");
 }
 
 #[test]

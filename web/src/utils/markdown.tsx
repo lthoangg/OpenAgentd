@@ -30,6 +30,8 @@ import { tokenizeCode } from '@/utils/code-highlight'
 import { MermaidBlock } from '@/utils/MermaidBlock'
 import { type SafeHtmlOptions, renderSafeHtml, renderSafeWrapper, safeHtmlMarkdownExtension } from '@/utils/readme-html'
 import { isVideoSrc } from '@/utils/workspace'
+import { isRemoteMediaSrc } from '@/utils/remote-media'
+import { RemoteHtmlImage, RemoteMediaPlaceholder } from '@/components/media/RemoteMedia'
 import { useSmoothStream } from '@/hooks/useSmoothStream'
 import { createMarkdownChunker } from '@/utils/markdown-chunks'
 import {
@@ -401,6 +403,10 @@ function MarkdownImage({
 }) {
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [errored, setErrored] = useState(false)
+  // Media from another site loads only when the person asks (see
+  // `utils/remote-media`): the placeholder holds its place while the reply
+  // streams, and the loaded item stays for as long as this component.
+  const [remoteLoaded, setRemoteLoaded] = useState(false)
   const box = useImageBox(src)
   // A remembered size already holds the box, so the image fades into it;
   // a first load shows its own placeholder until the pixels land instead.
@@ -425,6 +431,12 @@ function MarkdownImage({
         )}
       </span>
     )
+  }
+
+  // Media from another site loads only when the person asks; the video
+  // placeholder leads to the same player.
+  if (isRemoteMediaSrc(src) && !remoteLoaded) {
+    return <RemoteMediaPlaceholder kind={isVideoSrc(src) ? 'video' : 'image'} src={src} alt={alt} onLoaded={() => setRemoteLoaded(true)} />
   }
 
   // Videos travel through the same ``![alt](path)`` markdown as images but
@@ -824,6 +836,7 @@ function useSafeHtmlOptions(): SafeHtmlOptions {
   return {
     resolveSrc: (src) => (resolveMedia ? resolveMedia(src) : resolveImageSrc(src, sessionId) ?? src),
     link: MarkdownLink as SafeHtmlOptions['link'],
+    remoteImage: RemoteHtmlImage as SafeHtmlOptions['remoteImage'],
   }
 }
 

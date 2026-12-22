@@ -136,7 +136,7 @@ mod tests {
     }
 
     fn policy(token: &str) -> Policy {
-        Policy { token: std::sync::Arc::new(token.into()), allow_insecure_lan: false, max_bytes: 1 << 20, network_key: Default::default() }
+        Policy { token: std::sync::Arc::new(token.into()), allow_insecure_lan: false, max_bytes: 1 << 20, network_key: Default::default(), cors_origins: Default::default() }
     }
 
     async fn body_json(resp: Response<Body>) -> Value {

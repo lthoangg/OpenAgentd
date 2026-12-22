@@ -136,6 +136,13 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
     // Read the token and handshake path, then drop them from the process
     // environment before any thread or child process can inherit them.
     let policy = Policy::from_env();
+    // A key already set through config or the environment stays accepted,
+    // but a short one is weak: warn once at startup, naming the generator
+    // and never the key itself.
+    let configured_key = appv3_core::auth::configured_access_token();
+    if !configured_key.is_empty() && configured_key.chars().count() < 16 {
+        tracing::warn!("access_key_short: generate a new one with `openssl rand -hex 16`");
+    }
     let handshake_file = std::env::var(appv3_core::auth::HANDSHAKE_FILE_ENV).ok().filter(|p| !p.is_empty());
     // The update API needs to know who can start this server again, and the
     // env access key the scrub below removes (the restart must present it).

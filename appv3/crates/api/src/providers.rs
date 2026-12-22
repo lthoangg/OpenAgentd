@@ -292,31 +292,130 @@ async fn openai_compatible_models(base_url: &str, token: &str) -> anyhow::Result
     Ok(ids_from_data(&openai_compatible_list(base_url, token).await?, "data"))
 }
 
-/// `discover_provider_models(entry, overrides=...)` — `[]` on failure.
+/// What a check with one key learned about why it failed, so the settings
+/// card can say the right thing: the provider itself refused the key, or
+/// the provider could not be reached — which says nothing about the key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckFailureKind {
+    KeyRejected,
+    Unreachable,
+    Other,
+}
+
+impl CheckFailureKind {
+    /// The wire name the settings routes send as `reason_kind`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::KeyRejected => "key_rejected",
+            Self::Unreachable => "unreachable",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// A discovery failure with a known kind ([`CheckFailureKind`]) and the
+/// provider's own words, which only the `Other` case needs on screen.
+#[derive(Debug)]
+pub struct ProviderCheckError {
+    pub kind: CheckFailureKind,
+    pub message: String,
+}
+
+impl std::fmt::Display for ProviderCheckError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ProviderCheckError {}
+
+/// Verifies one OpenRouter key at the provider's own endpoint, the way
+/// the usage read does (`usage.rs`). OpenRouter lists its models without
+/// a valid key, so the settings Test and Save — the only place a person
+/// tests a key — ask here first: 401 or 403 is a rejected key; a timeout,
+/// a connection failure or a 5xx is a provider that could not be reached,
+/// never "bad key". The ordinary model list never asks, so an outage of
+/// this endpoint hides no models from the picker.
+pub async fn check_openrouter_key(base: &str, key: &str) -> Result<(), ProviderCheckError> {
+    let url = format!("{}/auth/key", base.trim_end_matches('/'));
+    let resp = reqwest_client().get(&url).bearer_auth(key).timeout(TIMEOUT).send().await;
+    match resp {
+        Err(e) => Err(ProviderCheckError { kind: CheckFailureKind::Unreachable, message: format!("OpenRouter could not be reached: {e}") }),
+        Ok(r) => {
+            let st = r.status().as_u16();
+            if st == 401 || st == 403 {
+                Err(ProviderCheckError { kind: CheckFailureKind::KeyRejected, message: "OpenRouter rejected this key".into() })
+            } else if r.status().is_success() {
+                Ok(())
+            } else if st >= 500 {
+                Err(ProviderCheckError { kind: CheckFailureKind::Unreachable, message: format!("OpenRouter returned HTTP {st}") })
+            } else {
+                Err(ProviderCheckError { kind: CheckFailureKind::Other, message: format!("OpenRouter returned HTTP {st}") })
+            }
+        }
+    }
+}
+
+/// The catalog address a compat provider without a base-URL override lists
+/// from. Test-only seam: [`set_test_openrouter_base`] redirects OpenRouter's
+/// fixed address at a local stand-in, so this module's unit tests can drive
+/// the key check and the list without the network. Other builds do not
+/// compile the redirect in and always list from the catalog address.
+fn catalog_base(id: &str, catalog: &str) -> String {
+    #[cfg(test)]
+    if id == "openrouter" {
+        if let Some(base) = TEST_OPENROUTER_BASE.get() {
+            return base.clone();
+        }
+    }
+    #[cfg(not(test))]
+    let _ = id;
+    catalog.to_string()
+}
+
+#[cfg(test)]
+static TEST_OPENROUTER_BASE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Test-only: redirect OpenRouter's base for this process's unit tests. The
+/// first call wins; production builds do not compile this in.
+#[cfg(test)]
+fn set_test_openrouter_base(base: &str) {
+    let _ = TEST_OPENROUTER_BASE.set(base.to_string());
+}
+
+/// `discover_provider_models(entry, overrides=...)` — `[]` on failure. The
+/// ordinary list: the model picker, the CLI and startup use it, and it never
+/// verifies a key, so an outage of a provider's key-check endpoint hides no
+/// models from them.
 pub async fn discover_provider_models(entry: &Value, overrides: &HashMap<String, String>) -> Vec<String> {
-    discover_provider_models_for(entry, overrides, None).await
+    discover(entry, overrides, None, false).await.unwrap_or_default()
 }
 
-/// [`discover_provider_models`] for one stored credential when
-/// `credential_id` is given: that row's values plus `overrides` (values
-/// being tried), never the credential in use. `[]` when the row is gone.
-pub async fn discover_provider_models_for(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>) -> Vec<String> {
-    discover_provider_models_result_for(entry, overrides, credential_id).await.unwrap_or_default()
+/// [`discover_provider_models`] or why the provider could not be asked, and
+/// the one listing that verifies a key first: when the values being tried
+/// carry an OpenRouter key (or one stored credential's do, when
+/// `credential_id` is given: that row's values plus `overrides`, never the
+/// credential in use), the key is checked at the provider's own endpoint
+/// before the list — OpenRouter lists its models for anyone, so a rejected
+/// key must not pass as a connection. Only the settings Test and Save use
+/// it (the `provider_models` route in `routes/settings.rs`), and a failed
+/// `Test` shows the reason there.
+pub async fn discover_provider_models_checked_for(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>) -> anyhow::Result<Vec<String>> {
+    discover(entry, overrides, credential_id, true).await
 }
 
-/// [`discover_provider_models_for`], or why the provider could not be asked.
-/// A `Test` in the settings UI shows the reason; the cached-models path stays
-/// silent.
-pub async fn discover_provider_models_result_for(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>) -> anyhow::Result<Vec<String>> {
-    let result = try_discover_provider_models(entry, overrides, credential_id).await;
+/// One list ask, logging why it failed. `verify_key` adds the check only a
+/// person testing a key gets ([`check_openrouter_key`]).
+async fn discover(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>, verify_key: bool) -> anyhow::Result<Vec<String>> {
+    let result = try_discover_provider_models(entry, overrides, credential_id, verify_key).await;
     if let Err(e) = &result {
         tracing::info!("provider_models_unavailable provider={} error={}", s(entry, "id"), e);
     }
     result
 }
 
-/// [`discover_provider_models_for`], or why the provider could not be asked.
-async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>) -> anyhow::Result<Vec<String>> {
+/// The list itself, or why the provider could not be asked.
+async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>, verify_key: bool) -> anyhow::Result<Vec<String>> {
     let id = s(entry, "id");
     let pinned = credential_id.is_some();
     let merged;
@@ -340,7 +439,7 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
         if let Some(spec) = appv3_providers::factory::compat_spec(id) {
             let base = match spec.base_url_env_var {
                 Some(var) => resolve(overrides, var, spec.base_url, pinned),
-                None => spec.base_url.to_string(),
+                None => catalog_base(id, spec.base_url),
             };
             if base.is_empty() {
                 anyhow::bail!("{} needs its base URL set first", spec.label);
@@ -348,6 +447,14 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
             let mut key = resolve(overrides, spec.env_var, "", pinned);
             if key.is_empty() {
                 key = spec.default_api_key.to_string();
+            }
+            // A person testing a key (the settings Test and Save) verifies it
+            // at the provider's own endpoint first: OpenRouter lists its
+            // models for anyone, so a rejected key must not pass as a
+            // connection. The ordinary list never asks, so an outage of that
+            // endpoint hides no models from the picker.
+            if verify_key && id == "openrouter" && !key.is_empty() {
+                check_openrouter_key(&base, &key).await?;
             }
             let list = openai_compatible_list(&base, &key).await?;
             // A self-hosted server's list says how much context each model
@@ -507,7 +614,7 @@ pub async fn list_models_if_none(provider: &str) -> Result<(), String> {
     if pui.is_disconnected || !pui.cached_models.is_empty() || !provider_is_configured(&entry) {
         return Ok(());
     }
-    let found = try_discover_provider_models(&entry, &saved_overrides(&entry), None).await.map_err(|e| {
+    let found = try_discover_provider_models(&entry, &saved_overrides(&entry), None, false).await.map_err(|e| {
         tracing::info!("provider_models_unavailable provider={} error={}", provider, e);
         format!("{e:#}")
     })?;
@@ -547,4 +654,55 @@ pub fn is_registered_model_id(model_id: &str) -> bool {
         return false;
     }
     (catalog_is_trusted(provider) || is_agent_model_id(model)) && pui.cached_models.iter().any(|m| m == model)
+}
+
+#[cfg(test)]
+mod tests {
+    //! The ordinary model list and the settings key check read OpenRouter's
+    //! key endpoint differently: only a person testing a key asks it. Driven
+    //! against a local stand-in through the test-only base redirect, which
+    //! OpenRouter's fixed catalog address otherwise leaves no way in.
+
+    use super::{discover_provider_models, discover_provider_models_checked_for, find, set_test_openrouter_base, CheckFailureKind, ProviderCheckError};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A local stand-in for OpenRouter whose key endpoint answers 503 — an
+    /// outage that says nothing about the key — while its model list works.
+    async fn outage_fake() -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+                    let (status, body) = if request.contains("/auth/key") { (503, "{}".to_string()) } else { (200, r#"{"data":[{"id":"fake-model"}]}"#.to_string()) };
+                    let resp = format!("HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        base
+    }
+
+    /// The ordinary list never asks the key endpoint: an outage there hides
+    /// no models from the picker, the CLI or startup. The settings check —
+    /// the one path that asks it — reads the same outage as `unreachable`,
+    /// which says nothing about the key.
+    #[tokio::test]
+    async fn openrouter_key_outage_hides_no_models_and_says_unreachable() {
+        set_test_openrouter_base(&outage_fake().await);
+        let entry = find("openrouter").expect("the builtin OpenRouter entry");
+        let mut overrides = std::collections::HashMap::new();
+        overrides.insert("OPENROUTER_API_KEY".to_string(), "sk-or-test".to_string());
+        let models = discover_provider_models(&entry, &overrides).await;
+        assert_eq!(models, vec!["fake-model".to_string()], "the list asks only the model endpoint");
+        let err = discover_provider_models_checked_for(&entry, &overrides, None).await.unwrap_err();
+        let check = err.downcast_ref::<ProviderCheckError>().expect("the check's own error");
+        assert_eq!(check.kind, CheckFailureKind::Unreachable, "an outage says nothing about the key");
+    }
 }

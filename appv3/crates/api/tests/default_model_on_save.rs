@@ -81,7 +81,6 @@ async fn saving_the_first_key_sets_the_suggested_model_when_none_is_chosen() {
     // A fresh install: no openagentd.md, so no model is chosen.
     let profile = appv3_agent::profiles::default::default_file(&s.agents_dir);
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_agent::manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
     let c = Client { app: create_app(AppState { pool }, Policy::from_env()) };
     appv3_api::plugins::reload().await;

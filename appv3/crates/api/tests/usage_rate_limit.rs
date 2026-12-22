@@ -78,7 +78,6 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
     })
     .unwrap();
     let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     let app = create_app(AppState { pool }, Policy::from_env());
     appv3_api::plugins::reload().await;
     assert!(appv3_providers::plugin::find_provider_plugin("usage-test").is_some(), "the fixture plugin runs");

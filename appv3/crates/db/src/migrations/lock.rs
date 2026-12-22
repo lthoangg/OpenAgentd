@@ -21,7 +21,7 @@ pub(super) fn migration_lock(db: &Path) -> Result<File> {
 }
 
 /// `<db>.<suffix>`.
-fn sibling(db: &Path, suffix: &str) -> PathBuf {
+pub(super) fn sibling(db: &Path, suffix: &str) -> PathBuf {
     let name = db.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     db.with_file_name(format!("{name}.{suffix}"))
 }

@@ -52,7 +52,6 @@ pub async fn migrated_pool() -> appv3_db::DbPool {
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     pool
 }
 

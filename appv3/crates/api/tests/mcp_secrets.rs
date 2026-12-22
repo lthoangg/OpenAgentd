@@ -90,7 +90,6 @@ async fn mcp_secrets_live_in_the_credential_store() {
     }
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_api::startup::startup(&pool).await.unwrap();
     let app = create_app(AppState { pool: pool.clone() }, Policy::from_env());
 

@@ -230,7 +230,6 @@ async fn fixture(root: &std::path::Path) -> Fixture {
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     let app = create_app(AppState { pool }, Policy::from_env());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

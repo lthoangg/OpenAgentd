@@ -155,7 +155,6 @@ async fn plugin_credentials_over_http() {
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     let c = Client { app: create_app(AppState { pool }, Policy::from_env()) };
     appv3_api::plugins::reload().await;
     let store_text = || std::fs::read_to_string(r.join("config").join(appv3_core::credentials::FILE_NAME)).unwrap_or_default();

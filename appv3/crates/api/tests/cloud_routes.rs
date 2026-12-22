@@ -54,7 +54,6 @@ async fn account_routes_answer_only_this_computer() {
     }
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
 
     // A keyless server: it trusts loopback callers, never relayed ones.
     let open = create_app(AppState { pool: pool.clone() }, Policy::from_env());

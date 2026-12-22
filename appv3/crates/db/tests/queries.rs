@@ -460,7 +460,7 @@ async fn fresh_db_is_stamped_at_alembic_head() {
     let v: String = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_one(&pool).await.unwrap();
     assert_eq!(v, ALEMBIC_HEAD);
     // Re-opening detects it as current rather than recreating.
-    assert_eq!(appv3_db::migrations::run_migrations(&pool).await.unwrap(), SchemaState::Current);
+    assert_eq!(appv3_db::migrations::upgrade(&mut pool.acquire().await.unwrap()).await.unwrap(), SchemaState::Current);
 }
 
 #[tokio::test]

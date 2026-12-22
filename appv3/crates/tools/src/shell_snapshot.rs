@@ -179,7 +179,10 @@ pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<S
 pub fn argv(kind: Kind, snapshot: &Path, command: &str) -> Vec<String> {
     let src = sh_quote(&snapshot.to_string_lossy());
     let script = match kind {
-        Kind::Zsh => format!("source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; SAVEHIST=0; unsetopt appendhistory incappendhistory sharehistory 2>/dev/null; setopt nonomatch 2>/dev/null; eval \"$1\""),
+        // A new zsh has aliases of its own (`run-help`); one named like a function in
+        // the snapshot is a parse error that stops the `source`. The snapshot holds
+        // every alias the rc files left, so clear them first.
+        Kind::Zsh => format!("unalias -a; source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; SAVEHIST=0; unsetopt appendhistory incappendhistory sharehistory 2>/dev/null; setopt nonomatch 2>/dev/null; eval \"$1\""),
         Kind::Bash => format!("shopt -s expand_aliases; source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; HISTFILESIZE=0; set +o history 2>/dev/null; eval \"$1\""),
     };
     vec!["-c".into(), script, "openagentd".into(), command.into()]
@@ -341,6 +344,25 @@ mod tests {
         for absent in ["KEEP", "PWD", "SHLVL", "PYTHONPATH"] {
             assert!(!s.contains(&format!("export {absent}=")), "{absent}");
         }
+    }
+
+    /// The rc redefines `run-help`, which every new zsh aliases to `man`.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn function_named_like_a_default_zsh_alias_loads() {
+        let Some(bin) = appv3_core::which::which("zsh") else { return };
+        let bin = bin.to_string_lossy().into_owned();
+        let home = tempfile::tempdir().unwrap();
+        let rc = "unalias run-help\nrun-help() { echo \"help $1\"; }\nalias greet='echo hello'\nexport PATH=\"/oad/snap/bin:$PATH\"\n";
+        std::fs::write(home.path().join(".zshrc"), rc).unwrap();
+        let env: HashMap<String, String> = [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let plain = crate::shell::build_argv(&bin, "x");
+        let prefix = plain[2].trim_end_matches("eval \"$1\"");
+        let dest = home.path().join("snap/s.sh");
+        build(Kind::Zsh, &bin, prefix, &env, &[], &dest).await.unwrap();
+        let args = argv(Kind::Zsh, &dest, "run-help me; greet; echo \"${PATH%%:*}\"");
+        let out = std::process::Command::new(&bin).args(args).env_clear().envs(&env).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "help me\nhello\n/oad/snap/bin\n");
     }
 
     /// Commands see the same aliases, functions, env and cwd with and

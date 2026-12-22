@@ -6,6 +6,29 @@ export function lastRouteStorageKey(): string {
   return windowScopedKey(LAST_ROUTE_KEY)
 }
 
+/**
+ * The route saved for this window, or `null` when storage is blocked or
+ * empty. Every read and write here goes through a guard: a full or blocked
+ * storage must not throw inside an effect and take the app down with it.
+ */
+export function readSavedRoute(storageKey: string): string | null {
+  try {
+    return localStorage.getItem(storageKey) ?? localStorage.getItem(LAST_ROUTE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Remembers `fullPath` as the route to reopen at the next launch, when the path is a place and storage takes it. */
+export function rememberRoute(pathname: string, fullPath: string): void {
+  if (!shouldRememberRoute(pathname)) return
+  try {
+    localStorage.setItem(lastRouteStorageKey(), fullPath)
+  } catch {
+    // Storage full or blocked: the next launch opens the hub.
+  }
+}
+
 export function closestRestorableRoute(route: string): string {
   const trimmed = route.trim()
   if (!trimmed) return '/'
@@ -68,7 +91,11 @@ export function resolveStartupRoute(input: {
  * instead of reopening it.
  */
 export function forgetRouteForBackendSwitch(): void {
-  localStorage.removeItem(lastRouteStorageKey())
-  localStorage.removeItem(LAST_ROUTE_KEY)
+  try {
+    localStorage.removeItem(lastRouteStorageKey())
+    localStorage.removeItem(LAST_ROUTE_KEY)
+  } catch {
+    // Storage blocked: the reload still lands on the hub.
+  }
   window.history.replaceState(window.history.state, '', '/')
 }

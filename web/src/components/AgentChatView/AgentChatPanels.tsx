@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { lazySurface } from '@/lib/lazy-surface'
+import { ViewErrorBoundary } from '@/components/ViewErrorBoundary'
 import type { WorkspaceFileInfo } from '@/api/types'
 import type { Command } from '../CommandPalette'
+
+/** What a failed overlay reassures: everything beside it still works. */
+export const REST_OK = 'The rest of the app still works.'
 
 // Kept out of the startup bundle; prefetched while the app is idle.
 const SchedulerPanel = lazySurface(() => import('../SchedulerPanel'), 'SchedulerPanel')
@@ -73,11 +77,22 @@ export function AgentChatPanels({
           onClose={onCloseScheduler}
         />
       )}
-      {showPalette && (
-        <PaletteHost key={paletteKey} sessionId={sessionId} commands={paletteCommands} onClose={onClosePalette} initialPagePath={palettePage} {...files} />
-      )}
-      {quickOpenOpen && (
-        <PaletteHost scope="files" sessionId={sessionId} commands={paletteCommands} onClose={onCloseQuickOpen} initialQuery={quickOpenQuery} {...files} />
+      {/* ⌘K and ⌘P open the same overlay slot, so one boundary covers both:
+          a palette that fails to load stays its own — Close (or Escape)
+          leaves it and the chat below keeps working. */}
+      {(showPalette || quickOpenOpen) && (
+        <ViewErrorBoundary
+          resetKey={paletteKey}
+          title={quickOpenOpen ? "Couldn't show files" : "Couldn't show the palette"}
+          description={REST_OK}
+          onClose={quickOpenOpen ? onCloseQuickOpen : onClosePalette}
+        >
+          {showPalette ? (
+            <PaletteHost key={paletteKey} sessionId={sessionId} commands={paletteCommands} onClose={onClosePalette} initialPagePath={palettePage} {...files} />
+          ) : (
+            <PaletteHost scope="files" sessionId={sessionId} commands={paletteCommands} onClose={onCloseQuickOpen} initialQuery={quickOpenQuery} {...files} />
+          )}
+        </ViewErrorBoundary>
       )}
     </>
   )

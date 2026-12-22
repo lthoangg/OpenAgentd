@@ -596,7 +596,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         dragHandlers={dragHandlers}
         // Beside the chat on desktop. A narrow window's drawer is
         // position:fixed and takes no room; a phone's is the Sessions screen.
-        sidebar={<Sidebar
+        sidebar={<ViewErrorBoundary><Sidebar
             currentSessionId={dashboard ? undefined : sessionIdState || undefined}
             workspace={workspace}
             draftWorkspace={sessionId ? null : workspace}
@@ -614,11 +614,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             onOpenServers={phoneStack?.onBackToServers}
             dragHandlers={dragHandlers}
             dashboard={dashboard}
-            onMobileClose={() => {
-              setMobileSidebarOpen(false)
-              setSidebarDrawerOpen(false)
-            }}
-        />}
+            onMobileClose={() => { setMobileSidebarOpen(false); setSidebarDrawerOpen(false) }}
+          />
+        </ViewErrorBoundary>}
       >
         {/* A crash in the chat or the canvas shows in their place. */}
         <ViewErrorBoundary resetKey={sessionIdState}>

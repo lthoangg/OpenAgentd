@@ -1269,6 +1269,24 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 .oa-stage-fade {
   animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
 }
+/* An overlay's error card (ViewErrorBoundary): the scrim over the running
+ * app, and the card alone taking pointer events, so what is behind it
+ * keeps working. Kept in CSS: the card is rare, its layout no first screen
+ * needs to carry in the startup bundle. */
+.oa-overlay-error {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  padding: 1rem;
+  background: var(--color-overlay);
+}
+
+.oa-overlay-error > * {
+  pointer-events: auto;
+}
 /* The composer's need and its box crossfade into each other's place: the
  * one coming fades in (what its ``display: contents`` wrapper holds) while
  * the one going fades out over it. */

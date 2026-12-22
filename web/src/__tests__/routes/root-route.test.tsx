@@ -130,6 +130,25 @@ describe('Usage and Scheduled links', () => {
   })
 })
 
+/** Runs `fn` with browser storage that refuses every call (full or blocked). */
+function withBlockedStorage<T>(fn: () => T): T {
+  const blocked: Storage = {
+    getItem: () => { throw new Error('storage blocked') },
+    setItem: () => { throw new Error('storage blocked') },
+    removeItem: () => { throw new Error('storage blocked') },
+    clear: () => {},
+    key: () => null,
+    length: 0,
+  }
+  const real = window.localStorage
+  Object.defineProperty(window, 'localStorage', { value: blocked, configurable: true })
+  try {
+    return fn()
+  } finally {
+    Object.defineProperty(window, 'localStorage', { value: real, configurable: true })
+  }
+}
+
 describe('forgetRouteForBackendSwitch', () => {
   it('moves to the hub and drops the saved route', () => {
     window.history.replaceState(null, '', '/abc')
@@ -139,6 +158,13 @@ describe('forgetRouteForBackendSwitch', () => {
 
     expect(window.location.pathname).toBe('/')
     expect(localStorage.getItem(lastRouteStorageKey())).toBeNull()
+  })
+
+  it('survives storage that refuses every call', () => {
+    window.history.replaceState(null, '', '/abc')
+
+    expect(() => withBlockedStorage(() => forgetRouteForBackendSwitch())).not.toThrow()
+    expect(window.location.pathname).toBe('/')
   })
 })
 

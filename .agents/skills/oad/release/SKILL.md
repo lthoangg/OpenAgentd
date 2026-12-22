@@ -70,9 +70,10 @@ gh pr create --base main --title "<title>" --body "<bullets>"
   "Update backend, web, desktop, mobile, and lockfile versions to <version>."
 - Watch checks in this session (`gh pr checks <n> --watch`); version-check runs on
   version files. Do not schedule background follow-ups.
-- **Build the mobile apps while CI runs.** CI only runs `cargo check` for mobile, so it
-  never links the iOS or Android binaries; a link error (it happened in v3.31.0) shows up
-  only in a real build. Treat these local builds as part of CI, and start them right after
+- **Build the mobile apps while CI runs.** CI runs `cargo check`, the crate's unit tests and
+  clippy for mobile, but never links the iOS or Android binaries; a link error (it happened
+  in v3.31.0) shows up only in a real build. Treat these local builds as part of CI, and
+  start them right after
   `gh pr create`, on the PR branch, in the background:
 
   ```bash
@@ -119,6 +120,11 @@ gh run watch "$(gh run list --workflow=release.yml --limit=1 --json databaseId -
 Check that the run's `headSha` is the merge commit
 (`gh run list --workflow=release.yml --limit=1 --json headSha`). If you dispatched
 on the wrong commit, cancel the run at once (`gh run cancel <id>`).
+
+The release workflows start with `scripts/check_release_ci.sh` on the checked-out
+commit: it refuses when the newest push run of appv3.yml, web.yml or tauri.yml
+did not succeed (fix or rerun the CI run on `main`, then dispatch again; there
+is no bypass input).
 
 Write the notes (step 5) and apply them before the desktop build:
 

@@ -28,6 +28,7 @@ export function ServerForm({
   onAccessKeyChange,
   onServerNameChange,
   error,
+  keyReadFailed = false,
   tested,
   pending,
   onSave,
@@ -44,6 +45,11 @@ export function ServerForm({
   onAccessKeyChange: (value: string) => void
   onServerNameChange: (value: string) => void
   error: string | null
+  /**
+   * The edited computer's stored key read failed: the empty field is not
+   * "no key", and the form says so beside it.
+   */
+  keyReadFailed?: boolean
   /** The address and key as typed already passed a test (a scanned code is tested on arrival). */
   tested: boolean
   pending: boolean
@@ -123,6 +129,11 @@ export function ServerForm({
             enterKeyHint="next"
             className="h-9"
           />
+          {keyReadFailed ? (
+            <p role="note" className="text-meta leading-relaxed text-(--accent-orange-text)">
+              Couldn't read the saved access key. Leaving the field empty keeps it; typing a new one replaces it.
+            </p>
+          ) : null}
         </Field>
         <Field label="Name" htmlFor="app-backend-name">
           <Input

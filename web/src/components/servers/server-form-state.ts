@@ -30,6 +30,8 @@ export type ServerFormState =
       scanned: boolean
       /** What the edited server had, so a rename saves without a new test. */
       original: { baseUrl: string; accessKey: string } | null
+      /** The edited server's stored key read failed: the empty field is not "no key". */
+      keyReadFailed: boolean
       /** The normalized address whose last test passed, with the key as typed then. */
       tested: string | null
       /** The form's check or save failed. */
@@ -40,6 +42,8 @@ export type ServerFormEvent =
   | { type: 'open'; target: ServerFormTarget; values: ServerFormValues; scanned?: boolean; original?: { baseUrl: string; accessKey: string } | null }
   /** The edited server's stored key arrived. */
   | { type: 'keyLoaded'; baseUrl: string; accessKey: string }
+  /** The edited server's stored key read failed. */
+  | { type: 'keyReadFailed'; baseUrl: string }
   | { type: 'input'; field: keyof ServerFormValues; value: string }
   | { type: 'tested'; baseUrl: string }
   /** ``null`` clears it, as a new test starts. */
@@ -56,6 +60,7 @@ const open = (e: Extract<ServerFormEvent, { type: 'open' }>): ServerFormState =>
   values: e.values,
   scanned: e.scanned ?? false,
   original: e.original ?? null,
+  keyReadFailed: false,
   tested: null,
   error: null,
 })
@@ -65,6 +70,7 @@ export const serverFormMachine = defineMachine<ServerFormState, ServerFormEvent>
     open: (_, e) => open(e),
     // Late replies for a form that closed: nothing to show them in.
     keyLoaded: (s) => s,
+    keyReadFailed: (s) => s,
     tested: (s) => s,
     error: (s) => s,
     // A save or a removal that finishes after the form closed.
@@ -74,7 +80,11 @@ export const serverFormMachine = defineMachine<ServerFormState, ServerFormEvent>
     open: (_, e) => open(e),
     keyLoaded: (s, e) =>
       s.target.kind === 'edit' && s.target.baseUrl === e.baseUrl
-        ? { ...s, values: { ...s.values, accessKey: e.accessKey }, original: { baseUrl: e.baseUrl, accessKey: e.accessKey } }
+        ? { ...s, values: { ...s.values, accessKey: e.accessKey }, original: { baseUrl: e.baseUrl, accessKey: e.accessKey }, keyReadFailed: false }
+        : s,
+    keyReadFailed: (s, e) =>
+      s.target.kind === 'edit' && s.target.baseUrl === e.baseUrl
+        ? { ...s, keyReadFailed: true }
         : s,
     // A new address or key needs a new test; a new name does not.
     input: (s, e) => ({ ...s, values: { ...s.values, [e.field]: e.value }, tested: e.field === 'serverName' ? s.tested : null }),

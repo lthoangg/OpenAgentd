@@ -13,6 +13,7 @@ import { startNewSession } from '@/lib/new-session'
 import { loadLastWorkspace } from '@/utils/workspace'
 import { isMobileApp } from '@/lib/mobile-app'
 import { deliveredKey, linkSequence } from '@/lib/link-sequence'
+import { deliveryTracker } from '@/lib/delivery-seen'
 import { isTelemetryRange, type TelemetryRange } from '@/stores/useTelemetryStore'
 import { isPluginId } from '@/api/client/misc'
 
@@ -205,26 +206,17 @@ function rememberDelivered(key: string): void {
 
 /** A link the desktop shell routed to this window: run once per id. */
 interface RoutedDelivery {
-  id: number
+  id: string
   urls: string[]
 }
 
 /**
  * Delivery ids this page already ran. The shell repeats each delivery while
- * the page mounts, so the repeats must not run the link twice; the set outlives
- * a remount of the hook in the same page.
+ * the page mounts, so the repeats must not run the link twice; the set
+ * outlives a remount of the hook in the same page, and sessionStorage
+ * carries the ids through a reload inside the repeat window.
  */
-const seenDeliveries = new Set<number>()
-
-function runDeliveryOnce(delivery: RoutedDelivery, onUrls: (urls: string[]) => void): void {
-  if (seenDeliveries.has(delivery.id)) return
-  seenDeliveries.add(delivery.id)
-  if (seenDeliveries.size > 64) {
-    const oldest = seenDeliveries.values().next().value
-    if (oldest !== undefined) seenDeliveries.delete(oldest)
-  }
-  onUrls(delivery.urls)
-}
+const deliverySeen = deliveryTracker('openagentd.deepLink.routerSeen')
 
 async function listenToDeepLinks(onUrls: (urls: string[], replayed: boolean) => void): Promise<(() => void) | undefined> {
   const platform = getPlatform()
@@ -235,9 +227,8 @@ async function listenToDeepLinks(onUrls: (urls: string[], replayed: boolean) => 
     // again in a window that never saw it.
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
     return getCurrentWebviewWindow().listen<RoutedDelivery>('desktop-deep-link', (event) => {
-      runDeliveryOnce(event.payload, (urls) => {
-        void onUrls(urls, false)
-      })
+      if (!deliverySeen(event.payload.id)) return
+      void onUrls(event.payload.urls, false)
     })
   }
   const { getCurrentWindow } = await import('@tauri-apps/api/window')

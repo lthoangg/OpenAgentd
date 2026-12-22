@@ -9,7 +9,8 @@
 //! carry one-time codes, so nothing here is logged.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Listener, Manager};
 
 use crate::AppState;
@@ -27,10 +28,29 @@ const DELIVERY_GAP: Duration = Duration::from_millis(500);
 
 static NEXT_DELIVERY_ID: AtomicU64 = AtomicU64::new(1);
 
+/// The run's start, in whole milliseconds since the epoch. Delivery ids
+/// carry it, so they stay unique across app runs: the page remembers the ids
+/// it ran (sessionStorage), and a remembered id from an earlier run must
+/// never drop a new run's link.
+fn run_start_ms() -> u64 {
+    static RUN_START: OnceLock<u64> = OnceLock::new();
+    *RUN_START.get_or_init(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
+    })
+}
+
+/// One delivery's id: the run's start and the delivery's counter, as a
+/// string. The page runs every id once, across reloads.
+fn delivery_id(run_start_ms: u64, counter: u64) -> String {
+    format!("{run_start_ms}-{counter}")
+}
+
 /// One routing: the delivery id the page runs once, and the links.
 #[derive(Clone, serde::Serialize)]
 struct Delivery {
-    id: u64,
+    id: String,
     urls: Vec<String>,
 }
 
@@ -67,7 +87,7 @@ fn route(app: AppHandle, urls: Vec<String>) {
             return;
         };
         let delivery = Delivery {
-            id: NEXT_DELIVERY_ID.fetch_add(1, Ordering::Relaxed),
+            id: delivery_id(run_start_ms(), NEXT_DELIVERY_ID.fetch_add(1, Ordering::Relaxed)),
             urls,
         };
         for _ in 0..DELIVERY_ATTEMPTS {
@@ -151,5 +171,14 @@ mod tests {
         assert_eq!(normal_target("main", &overlays_only), None);
         // No window open: routing creates one.
         assert_eq!(normal_target("main", &[]), None);
+    }
+
+    #[test]
+    fn delivery_ids_carry_the_run_start_so_a_restart_never_repeats_one() {
+        assert_eq!(delivery_id(1_700_000_000_123, 7), "1700000000123-7");
+        // The same counter in a later run is a different id.
+        assert_ne!(delivery_id(1_700_000_000_123, 7), delivery_id(1_700_000_000_124, 7));
+        // The same run counts up.
+        assert_ne!(delivery_id(1_700_000_000_123, 7), delivery_id(1_700_000_000_123, 8));
     }
 }

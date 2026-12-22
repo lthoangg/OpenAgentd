@@ -12,7 +12,7 @@ const navigate = mock(() => Promise.resolve())
 const invalidateQueries = mock(() => Promise.resolve())
 const pushToast = mock(() => {})
 let currentWindowLabel = 'main-2'
-type DeliverHandler = (event: { payload: { id: number; urls: string[] } }) => void
+type DeliverHandler = (event: { payload: { id: string; urls: string[] } }) => void
 let deliver: DeliverHandler | undefined
 const listen = mock((_event: unknown, _handler: unknown) => Promise.resolve(() => {}))
 
@@ -72,7 +72,7 @@ describe('useDeepLinkRouter on the desktop shell', () => {
     render(<DeepLinkRouter />)
     await waitFor(() => expect(deliver).toBeDefined())
 
-    act(() => deliver?.({ payload: { id: 101, urls: ['openagentd://session/abc'] } }))
+    act(() => deliver?.({ payload: { id: '101', urls: ['openagentd://session/abc'] } }))
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ href: '/abc' }))
   })
 
@@ -92,9 +92,9 @@ describe('useDeepLinkRouter on the desktop shell', () => {
     await waitFor(() => expect(deliver).toBeDefined())
 
     act(() => {
-      deliver?.({ payload: { id: 102, urls: ['openagentd://session/repeat'] } })
-      deliver?.({ payload: { id: 102, urls: ['openagentd://session/repeat'] } })
-      deliver?.({ payload: { id: 102, urls: ['openagentd://session/repeat'] } })
+      deliver?.({ payload: { id: '102', urls: ['openagentd://session/repeat'] } })
+      deliver?.({ payload: { id: '102', urls: ['openagentd://session/repeat'] } })
+      deliver?.({ payload: { id: '102', urls: ['openagentd://session/repeat'] } })
     })
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1))
     expect(navigate).toHaveBeenCalledWith({ href: '/repeat' })
@@ -104,7 +104,7 @@ describe('useDeepLinkRouter on the desktop shell', () => {
     const first = render(<DeepLinkRouter />)
     await waitFor(() => expect(deliver).toBeDefined())
 
-    act(() => deliver?.({ payload: { id: 103, urls: ['openagentd://session/once'] } }))
+    act(() => deliver?.({ payload: { id: '103', urls: ['openagentd://session/once'] } }))
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1))
     first.unmount()
 
@@ -113,8 +113,8 @@ describe('useDeepLinkRouter on the desktop shell', () => {
     render(<DeepLinkRouter />)
     await waitFor(() => expect(deliver).toBeDefined())
     act(() => {
-      deliver?.({ payload: { id: 103, urls: ['openagentd://session/once'] } })
-      deliver?.({ payload: { id: 104, urls: ['openagentd://session/again'] } })
+      deliver?.({ payload: { id: '103', urls: ['openagentd://session/once'] } })
+      deliver?.({ payload: { id: '104', urls: ['openagentd://session/again'] } })
     })
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2))
     expect(navigate).toHaveBeenNthCalledWith(2, { href: '/again' })
@@ -124,7 +124,7 @@ describe('useDeepLinkRouter on the desktop shell', () => {
     render(<DeepLinkRouter />)
     await waitFor(() => expect(deliver).toBeDefined())
 
-    const callback = { id: 105, urls: ['openagentd://auth/callback?provider=codex&code=one-use'] }
+    const callback = { id: '105', urls: ['openagentd://auth/callback?provider=codex&code=one-use'] }
     act(() => {
       deliver?.({ payload: callback })
       deliver?.({ payload: callback })
@@ -141,7 +141,7 @@ describe('useDeepLinkRouter on the desktop shell', () => {
     render(<DeepLinkRouter />)
     await waitFor(() => expect(deliver).toBeDefined())
 
-    act(() => deliver?.({ payload: { id: 106, urls: ['openagentd://mcp-oauth?code=c1&state=s1'] } }))
+    act(() => deliver?.({ payload: { id: '106', urls: ['openagentd://mcp-oauth?code=c1&state=s1'] } }))
     await new Promise((resolve) => setTimeout(resolve, 20))
     // The OAuth-done module takes it from here; nothing navigates.
     expect(navigate).not.toHaveBeenCalled()

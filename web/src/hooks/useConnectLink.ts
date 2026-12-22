@@ -25,6 +25,7 @@ import type { AppBackendPrefill } from '@/components/AppBackendDialog'
 import { getAppBackendStatus } from '@/lib/app-backend'
 import { type ConnectLink, parseConnectLink } from '@/lib/connect-link'
 import { deliveredKey, linkSequence } from '@/lib/link-sequence'
+import { deliveryTracker } from '@/lib/delivery-seen'
 import { pingServer } from '@/lib/server-probe'
 
 const DELIVERED_STORAGE_KEY = 'openagentd.connectLink.delivered'
@@ -52,9 +53,10 @@ function rememberDelivered(delivered: Set<string>, key: string): void {
 /**
  * Routed delivery ids this page already ran (the desktop shell repeats each
  * delivery while the page mounts). Module-level so a remount of the hook in
- * the same page does not run the link twice.
+ * the same page does not run the link twice; sessionStorage carries the ids
+ * through a reload inside the repeat window.
  */
-const seenDeliveries = new Set<number>()
+const deliverySeen = deliveryTracker('openagentd.deepLink.connectSeen')
 
 /** The first address that answers, else the first one so the dialog can explain the failure. */
 export async function pickReachableUrl(urls: string[]): Promise<string> {
@@ -85,13 +87,8 @@ async function listenForLinks(onUrls: (urls: string[], replayed: boolean) => voi
     // once as `desktop-deep-link`; there is no `getCurrent()` replay here,
     // so a link a closed window missed does not run in the next one.
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
-    return getCurrentWebviewWindow().listen<{ id: number; urls: string[] }>('desktop-deep-link', (event) => {
-      if (seenDeliveries.has(event.payload.id)) return
-      seenDeliveries.add(event.payload.id)
-      if (seenDeliveries.size > 64) {
-        const oldest = seenDeliveries.values().next().value
-        if (oldest !== undefined) seenDeliveries.delete(oldest)
-      }
+    return getCurrentWebviewWindow().listen<{ id: string; urls: string[] }>('desktop-deep-link', (event) => {
+      if (!deliverySeen(event.payload.id)) return
       onUrls(event.payload.urls, false)
     })
   }

@@ -10,7 +10,7 @@ import { buildConnectLink } from '@/lib/connect-link'
 const getCurrent = mock(() => Promise.resolve([] as string[] | null))
 const onOpenUrl = mock((_handler: unknown) => Promise.resolve(() => {}))
 let currentWindowLabel = 'main-2'
-type DeliverHandler = (event: { payload: { id: number; urls: string[] } }) => void
+type DeliverHandler = (event: { payload: { id: string; urls: string[] } }) => void
 let deliver: DeliverHandler | undefined
 const listen = mock((_event: unknown, _handler: unknown) => Promise.resolve(() => {}))
 let online = new Set<string>()
@@ -34,6 +34,8 @@ mock.module('@tauri-apps/api/core', () => ({
 
 const KEY = 'generated-key-0123456789abcdef' // gitleaks:allow (synthetic)
 let latest: ReturnType<typeof useConnectLink> | null = null
+/** The hook state of the reloaded-page module, set by `FreshProbe`. */
+let freshRequest: ReturnType<typeof useConnectLink> | null = null
 
 function Probe() {
   latest = useConnectLink()
@@ -42,6 +44,7 @@ function Probe() {
 
 beforeEach(() => {
   latest = null
+  freshRequest = null
   currentWindowLabel = 'main-2'
   deliver = undefined
   online = new Set()
@@ -70,7 +73,7 @@ describe('useConnectLink on the desktop shell', () => {
     render(<Probe />)
     await waitFor(() => expect(deliver).toBeDefined())
 
-    act(() => deliver?.({ payload: { id: 201, urls: [buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })] } }))
+    act(() => deliver?.({ payload: { id: '201', urls: [buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })] } }))
     await waitFor(() => expect(latest?.request).toEqual({ baseUrl: 'http://192.168.1.20:4082', accessKey: KEY }))
     expect(getCurrent).not.toHaveBeenCalled()
     expect(onOpenUrl).not.toHaveBeenCalled()
@@ -81,7 +84,7 @@ describe('useConnectLink on the desktop shell', () => {
     render(<Probe />)
     await waitFor(() => expect(deliver).toBeDefined())
 
-    const delivery = { payload: { id: 202, urls: [buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })] } }
+    const delivery = { payload: { id: '202', urls: [buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })] } }
     act(() => {
       deliver?.(delivery)
       deliver?.(delivery)
@@ -95,8 +98,38 @@ describe('useConnectLink on the desktop shell', () => {
     expect(latest?.request).toBeNull()
 
     // A new delivery is a new scan.
-    act(() => deliver?.({ payload: { id: 203, urls: [buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })] } }))
+    act(() => deliver?.({ payload: { id: '203', urls: [buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })] } }))
     await waitFor(() => expect(latest?.request).not.toBeNull())
+  })
+
+  it('does not run the same delivery again after a page reload, but runs a new one', async () => {
+    online.add('http://192.168.1.20:4082')
+    render(<Probe />)
+    await waitFor(() => expect(deliver).toBeDefined())
+    const firstDeliver = deliver
+
+    const link = buildConnectLink({ urls: ['http://192.168.1.20:4082'], key: KEY })
+    act(() => deliver?.({ payload: { id: '204', urls: [link] } }))
+    await waitFor(() => expect(latest?.request).not.toBeNull())
+
+    // A reload inside the shell's repeat window: a fresh module — fresh
+    // in-memory state — with the same sessionStorage.
+    const reloaded = (await import(`@/hooks/useConnectLink?reload=${Date.now()}`)) as typeof import('@/hooks/useConnectLink')
+    function FreshProbe() {
+      freshRequest = reloaded.useConnectLink()
+      return null
+    }
+    render(<FreshProbe />)
+    await waitFor(() => expect(deliver).not.toBe(firstDeliver))
+
+    // The delivery the page already ran must not run again.
+    act(() => deliver?.({ payload: { id: '204', urls: [link] } }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(freshRequest?.request).toBeNull()
+
+    // A new delivery is a new scan, even for the same link.
+    act(() => deliver?.({ payload: { id: '205', urls: [link] } }))
+    await waitFor(() => expect(freshRequest?.request).not.toBeNull())
   })
 })
 

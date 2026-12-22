@@ -150,6 +150,49 @@ describe('ModelSetupCard', () => {
     expect(useGettingStartedStore.getState().offered).toBe(false)
   })
 
+  // An empty model list is not proof the key is bad: the server says which
+  // failure it is, and the card must say that one, not blame the key.
+  it('says the provider could not be reached instead of blaming the key', async () => {
+    mockApi({
+      'POST /settings/providers/openrouter/models': { provider: 'openrouter', models: [], source: 'provider', reason: 'could not be reached', reason_kind: 'unreachable' },
+    })
+    renderCard()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /OpenRouter/ }))
+    await user.type(screen.getByLabelText('openrouter API key'), PASTED)
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't reach OpenRouter")
+    expect((screen.getByRole('alert').textContent ?? '')).not.toContain('did not accept this key')
+    expect(useGettingStartedStore.getState().offered).toBe(false)
+  })
+
+  it('says the key was rejected when the check says so', async () => {
+    mockApi({
+      'POST /settings/providers/openrouter/models': { provider: 'openrouter', models: [], source: 'provider', reason: 'the key was rejected', reason_kind: 'key_rejected' },
+    })
+    renderCard()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /OpenRouter/ }))
+    await user.type(screen.getByLabelText('openrouter API key'), PASTED)
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('OpenRouter did not accept this key')
+  })
+
+  it('shows the provider\'s own reason when the check names no known failure', async () => {
+    mockApi({
+      'POST /settings/providers/openrouter/models': { provider: 'openrouter', models: [], source: 'provider', reason: 'returned HTTP 400', reason_kind: 'other' },
+    })
+    renderCard()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /OpenRouter/ }))
+    await user.type(screen.getByLabelText('openrouter API key'), PASTED)
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('returned HTTP 400')
+  })
+
   // A failed check once printed the server's raw reply under the field.
   it('says a failed connect in a sentence and keeps the raw reply under Details', async () => {
     globalThis.fetch = (async () => new Response('<html><body>502 Bad Gateway</body></html>', { status: 502 })) as unknown as typeof fetch

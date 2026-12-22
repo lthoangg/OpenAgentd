@@ -434,27 +434,39 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
         return super::hosted_model::models(&id, credential_id.as_deref()).await;
     }
     let typed: std::collections::HashMap<String, String> = build_overrides(entry, &token, &extra).into_iter().collect();
+    // This route is where a person tests a key, so it is the only listing
+    // that verifies one first (see `discover_provider_models_checked_for`).
     let discovery = match credential_id.as_deref() {
         // One credential: its own stored values plus what is being tried,
         // never the values of the credential in use.
         Some(cid) => {
             ensure_credential(&id, cid)?;
-            prov::discover_provider_models_result_for(entry, &typed, Some(cid)).await
+            prov::discover_provider_models_checked_for(entry, &typed, Some(cid)).await
         }
         None => {
-            // An opted-in plugin's values come from its scoped account (see
-            // `discover_provider_models_for`), not a merge of the active one.
+            // An opted-in plugin's values come from its scoped account, not
+            // a merge of the active one.
             let mut overrides = if prov::is_optin_plugin(&id) { Default::default() } else { prov::saved_overrides(entry) };
             overrides.extend(typed);
-            prov::discover_provider_models_result_for(entry, &overrides, None).await
+            prov::discover_provider_models_checked_for(entry, &overrides, None).await
         }
     };
-    // The provider's own error, when it could not be asked. Surfaced on the
-    // response so the settings card can say why the test failed instead of the
-    // generic "did not answer".
-    let reason = match &discovery {
-        Err(e) => Some(format!("{e:#}")),
-        Ok(_) => None,
+    // The provider's own error, when it could not be asked, and its kind
+    // (`key_rejected`, `unreachable`, `other`), so the settings card can say
+    // why the test failed instead of the generic "did not answer": a refused
+    // key is not a provider that is down, and a provider that is down says
+    // nothing about the key.
+    let (reason, reason_kind) = match &discovery {
+        Ok(_) => (None, None),
+        Err(e) => {
+            let kind = match e.downcast_ref::<prov::ProviderCheckError>() {
+                Some(c) => c.kind.as_str(),
+                // No answer at all: the provider could not be reached.
+                None if e.downcast_ref::<reqwest::Error>().is_some() => "unreachable",
+                None => "other",
+            };
+            (Some(format!("{e:#}")), Some(kind))
+        }
     };
     let found = prov::filter_agent_model_ids(discovery.unwrap_or_default());
     if !found.is_empty() {
@@ -464,7 +476,7 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
         let costs = model_costs(&id, &found);
         return Ok(json(json!({"provider": id, "models": found, "source": "provider", "model_costs": costs})));
     }
-    Ok(json(json!({"provider": id, "models": [], "source": "provider", "model_costs": {}, "reason": reason})))
+    Ok(json(json!({"provider": id, "models": [], "source": "provider", "model_costs": {}, "reason": reason, "reason_kind": reason_kind})))
 }
 
 async fn visible_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {

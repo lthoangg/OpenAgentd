@@ -359,6 +359,39 @@ describe('ProviderCard — Save checks the key first', () => {
     expect(alert.textContent).not.toContain('did not answer')
   })
 
+  // Test and Save ask the same check, so they tell the same story: a
+  // refused key is not a provider that is down, and a provider that is
+  // down says nothing about the stored key.
+  it('says the key was rejected, not that the provider is down, when the check says so', async () => {
+    mockListModels.mockImplementation(() =>
+      Promise.resolve({ provider: 'openai', models: [], source: 'provider', reason: 'the key was rejected', reason_kind: 'key_rejected' }),
+    )
+    renderCard(openai)
+    type('sk-test-third')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('OpenAI did not accept this key')
+    expect(alert.textContent).not.toContain('did not answer')
+    // The key still may be saved: the check refused it, saving is the user's call.
+    expect(within(alert).getByRole('button', { name: 'Save anyway' })).toBeTruthy()
+  })
+
+  it('says the provider could not be reached when the check says so', async () => {
+    mockListModels.mockImplementation(() =>
+      Promise.resolve({ provider: 'openai', models: [], source: 'provider', reason: 'could not be reached', reason_kind: 'unreachable' }),
+    )
+    renderCard(openai)
+    type('sk-test-third')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain("Couldn't reach OpenAI")
+    expect(alert.textContent).not.toContain('did not answer')
+    // A provider that is down never blocks saving: the stored key may be fine.
+    expect(within(alert).getByRole('button', { name: 'Save anyway' })).toBeTruthy()
+  })
+
   it('lets Save anyway store a key the provider could not be asked about', async () => {
     mockListModels.mockImplementation(() => Promise.reject(new Error('socket hang up')))
     renderCard(openai)

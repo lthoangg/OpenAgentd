@@ -409,6 +409,170 @@ async fn discard_symlink_refuses_a_parent_directory_that_links_outside() {
     assert_eq!(std::fs::read_to_string(outside.path().join("f.txt")).unwrap(), "x\n");
 }
 
+/// Discard restores a file fully from HEAD and treats its name literally:
+/// `git checkout -- <rel>` restores from the index (staged edits stay) and
+/// reads the name as a pathspec pattern.
+#[tokio::test]
+async fn discard_literal_restores_head_over_staged_edits() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("a.txt"), "staged\n").unwrap();
+    git_ok(d.path(), &["add", "a.txt"]);
+    std::fs::write(d.path().join("a.txt"), "worktree\n").unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "M"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "a\n");
+    // The index matches HEAD again: nothing is left staged.
+    let staged = git_stdout(d.path(), &["diff", "--cached", "--name-only"]).unwrap();
+    assert!(staged.trim().is_empty(), "still staged: {staged}");
+}
+
+#[tokio::test]
+async fn discard_literal_treats_glob_names_literally() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("*.txt"), "*.txt").unwrap();
+    git_ok(d.path(), &["add", "--", ":(literal)*.txt"]);
+    git_ok(d.path(), &["commit", "-qm", "glob"]);
+    std::fs::write(d.path().join("*.txt"), "changed\n").unwrap();
+    std::fs::write(d.path().join("a.txt"), "changed\n").unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "*.txt", "status": "M"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_to_string(d.path().join("*.txt")).unwrap(), "*.txt");
+    assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "changed\n", "a.txt was left alone");
+}
+
+/// The dock reports a staged new file as "A", like an untracked one:
+/// discarding it must leave the index too.
+#[tokio::test]
+async fn discard_literal_removes_a_staged_new_file_from_the_index_too() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+    git_ok(d.path(), &["add", "new.txt"]);
+    body_of(git_discard(ws_body(d.path(), json!({"path": "new.txt", "status": "A"}))).await.unwrap()).await;
+    assert!(!d.path().join("new.txt").exists());
+    let listed = git_stdout(d.path(), &["ls-files", "--", "new.txt"]).unwrap();
+    assert!(listed.trim().is_empty(), "still in the index: {listed}");
+}
+
+#[tokio::test]
+async fn discard_literal_restores_a_deleted_file() {
+    let d = repo_on_main();
+    std::fs::remove_file(d.path().join("a.txt")).unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "D"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "a\n");
+}
+
+/// A rename reaches the dock as a delete of the old path plus an add of
+/// the new one (the changed-files list runs `--no-renames`).
+#[tokio::test]
+async fn discard_literal_handles_a_rename_as_the_dock_sends_it() {
+    let d = repo_on_main();
+    git_ok(d.path(), &["mv", "a.txt", "renamed.txt"]);
+    let v = changed_files(d.path()).await;
+    assert_eq!(paths_of(&v), ["a.txt", "renamed.txt"]);
+    // Discard the add: the new file leaves the work tree and the index.
+    body_of(git_discard(ws_body(d.path(), json!({"path": "renamed.txt", "status": "A"}))).await.unwrap()).await;
+    assert!(!d.path().join("renamed.txt").exists());
+    assert!(git_stdout(d.path(), &["ls-files", "--", "renamed.txt"]).unwrap().trim().is_empty());
+    // Discard the delete: the old file comes back from HEAD.
+    body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "D"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "a\n");
+}
+
+/// A repo with no commits: the removal is correct without a HEAD, and a
+/// restore says clearly that there is nothing to restore from.
+#[tokio::test]
+async fn discard_literal_in_a_repo_with_no_commits() {
+    let d = tempfile::tempdir().unwrap();
+    git_ok(d.path(), &["init", "-q", "-b", "main"]);
+    std::fs::write(d.path().join("a.txt"), "a\n").unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "A"}))).await.unwrap()).await;
+    assert!(!d.path().join("a.txt").exists());
+    std::fs::write(d.path().join("b.txt"), "b\n").unwrap();
+    let err = git_discard(ws_body(d.path(), json!({"path": "b.txt", "status": "M"}))).await.unwrap_err();
+    assert_eq!(err.status, axum::http::StatusCode::BAD_REQUEST);
+    assert!(err.detail.to_string().to_lowercase().contains("commit"), "{}", err.detail);
+    assert_eq!(std::fs::read_to_string(d.path().join("b.txt")).unwrap(), "b\n", "the file was left alone");
+}
+
+/// A tracked symlink whose target is outside the workspace: git restores the
+/// link itself, so discarding replaces the link and leaves the target alone.
+/// The same holds for a type change to such a link.
+#[cfg(unix)]
+#[tokio::test]
+async fn discard_restores_a_tracked_symlink_pointing_outside() {
+    let d = repo_on_main();
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("secret.txt");
+    std::fs::write(&target, "secret\n").unwrap();
+    // A second file outside, so the modified link still points somewhere
+    // that exists: a dangling link resolves lexically and would hide the
+    // escape from the old whole-path check.
+    let other = outside.path().join("other.txt");
+    std::fs::write(&other, "other\n").unwrap();
+    std::os::unix::fs::symlink(&target, d.path().join("link.txt")).unwrap();
+    git_ok(d.path(), &["add", "--", ":(literal)link.txt"]);
+    git_ok(d.path(), &["commit", "-qm", "link"]);
+    // The link's target string changes: a tracked modification.
+    std::fs::remove_file(d.path().join("link.txt")).unwrap();
+    std::os::unix::fs::symlink(&other, d.path().join("link.txt")).unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "link.txt", "status": "M"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_link(d.path().join("link.txt")).unwrap(), target);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "secret\n");
+    // A type change to the link: a tracked file takes its place.
+    std::fs::remove_file(d.path().join("link.txt")).unwrap();
+    std::fs::write(d.path().join("link.txt"), "plain\n").unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "link.txt", "status": "M"}))).await.unwrap()).await;
+    let back = std::fs::read_link(d.path().join("link.txt")).unwrap();
+    assert_eq!(back, target, "the link is back");
+    assert!(std::fs::symlink_metadata(d.path().join("link.txt")).unwrap().file_type().is_symlink());
+}
+
+/// With `*.txt` and `a.txt` both staged as new, discarding `*.txt` leaves
+/// `a.txt` staged and on disk.
+#[tokio::test]
+async fn discard_literal_deletes_only_the_glob_named_added_file() {
+    let d = tempfile::tempdir().unwrap();
+    git_ok(d.path(), &["init", "-q", "-b", "main"]);
+    std::fs::write(d.path().join("*.txt"), "g\n").unwrap();
+    std::fs::write(d.path().join("a.txt"), "a\n").unwrap();
+    git_ok(d.path(), &["add", "--", ":(literal)*.txt", "a.txt"]);
+    body_of(git_discard(ws_body(d.path(), json!({"path": "*.txt", "status": "A"}))).await.unwrap()).await;
+    assert!(!d.path().join("*.txt").exists());
+    assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "a\n");
+    assert!(!git_stdout(d.path(), &["ls-files", "--", "a.txt"]).unwrap().trim().is_empty(), "a.txt stays staged");
+}
+
+/// An index that cannot be read: the lookup fails, so nothing is deleted
+/// while its entry stays.
+#[tokio::test]
+async fn discard_literal_refuses_when_the_index_cannot_be_read() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+    git_ok(d.path(), &["add", "new.txt"]);
+    std::fs::write(d.path().join(".git/index"), b"garbage").unwrap();
+    let err = git_discard(ws_body(d.path(), json!({"path": "new.txt", "status": "A"}))).await.unwrap_err();
+    assert_eq!(err.status, axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(std::fs::read_to_string(d.path().join("new.txt")).unwrap(), "n\n", "the file was not deleted");
+}
+
+/// A conflicted file (a merge left it `UU`, which the dock reports as "M"):
+/// discarding restores HEAD's version and clears every conflict stage.
+#[tokio::test]
+async fn discard_literal_resolves_a_conflicted_file() {
+    let d = repo_on_main();
+    git_ok(d.path(), &["checkout", "-qb", "side"]);
+    std::fs::write(d.path().join("a.txt"), "side\n").unwrap();
+    git_ok(d.path(), &["commit", "-qam", "side"]);
+    git_ok(d.path(), &["checkout", "-q", "main"]);
+    std::fs::write(d.path().join("a.txt"), "main\n").unwrap();
+    git_ok(d.path(), &["commit", "-qam", "main"]);
+    let merge = std::process::Command::new("git").arg("-C").arg(d.path()).args(["merge", "side"]).output().unwrap();
+    assert!(!merge.status.success(), "the merge was supposed to conflict");
+    let v = changed_files(d.path()).await;
+    assert_eq!(rows(&v)[0].1, "M", "the dock reports it as M");
+    body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "M"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "main\n", "HEAD's version is back");
+    assert!(git_stdout(d.path(), &["ls-files", "-u", "--", "a.txt"]).unwrap().trim().is_empty(), "no conflict stage survived");
+}
+
 #[tokio::test]
 async fn commit_diff_shows_one_commit_and_rejects_a_bad_sha() {
     let d = repo_on_main();

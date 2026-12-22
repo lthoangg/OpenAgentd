@@ -227,7 +227,7 @@ export default async function hostedModel(ctx) {
       await openProviders()
       await openCard(false)
       await expect(dialog.getByText("20% used")).toHaveCount(0)
-      await expect(dialog.getByText("Needs an OpenAgentd account with access to the beta.")).toBeVisible()
+      await expect(dialog.getByText("No API key or card. Needs an invited account.")).toBeVisible()
     })
 
     await step("another account signs in: it starts with no reading and gets its own allowance", async () => {
@@ -249,7 +249,7 @@ export default async function hostedModel(ctx) {
     })
 
     const connectedRow = () => dialog.getByRole("region", { name: /^Connected/ }).getByRole("button", { name: /^Hosted fixture/ })
-    const noAccess = dialog.getByText("This account doesn't have access to the hosted model.")
+    const noAccess = dialog.getByText("This account doesn't have access to the free model.")
     // On a phone the open card is a page of its own, so the list is one Back away.
     const backToProviders = async () => { if (phone) await dialog.getByRole("button", { name: "Back to Model providers" }).click() }
     await step("access ends: Refresh says so at once, and the card leaves Connected", async () => {

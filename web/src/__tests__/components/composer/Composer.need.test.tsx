@@ -86,7 +86,7 @@ describe('Composer with a need', () => {
       const resetsAt = Math.ceil(Date.now() / 1000) + 150
       render(
         <ComposerError
-          message="The hosted model's allowance is used up. Pick another model to keep working now."
+          message="The free model's allowance is used up. Pick another model to keep working now."
           detail={null}
           copyText="usage_limit_reached"
           switchFirst

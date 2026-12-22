@@ -29,6 +29,7 @@ function composer() {
     setFiles: () => {},
     addFiles: () => {},
     restoreLastSubmission: () => {},
+    isEmpty: () => true,
   }
   ;(ref as { current: InputComposerHandle | null }).current = handle
   return { ref, handle }

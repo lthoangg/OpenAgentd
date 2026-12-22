@@ -107,7 +107,7 @@ function renderCard(props: Partial<React.ComponentProps<typeof QuestionCard>> = 
 /** The footer caption that holds `text` (the main action's description). */
 const captionOf = (text: string) => screen.getByText(text).closest<HTMLElement>('[id$="-caption"]')!
 
-const EXPIRY = 'Expires after 4 minutes without a reply.'
+const EXPIRY = 'Expires in about 4 minutes.'
 
 const sendButton = () => screen.getByRole('button', { name: 'Send' })
 const nextButton = () => screen.getByRole('button', { name: 'Next' })
@@ -861,6 +861,38 @@ describe('QuestionCard', () => {
       // A card of another kind waits for the person: it never expires.
       expect(q?.expiresAt).toBeUndefined()
     })
+  })
+
+  it('says how long is left, and nothing once the deadline has passed', () => {
+    const left = (ms: number) => {
+      const { unmount } = renderCard({ question: question({ expiresAt: Date.now() + ms }) })
+      const text = screen.queryByText(/^Expires in/)?.textContent ?? null
+      unmount()
+      return text
+    }
+    expect(left(125_000)).toBe('Expires in about 2 minutes.')
+    expect(left(62_000)).toBe('Expires in about 1 minute.')
+    expect(left(20_000)).toBe('Expires in less than a minute.')
+    // A question a server restart left open: no countdown to a past time.
+    expect(left(-1_000)).toBeNull()
+  })
+
+  it('acts once on a held key: its repeats neither step on nor send', () => {
+    const { onSubmit } = renderCard({ question: TWO_QUESTIONS })
+    const first = screen.getByRole('radio', { name: /pnpm/ })
+    fireEvent.click(first)
+    fireEvent.keyDown(first, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('checkbox', { name: /lint/ }))
+    const lint = screen.getByRole('checkbox', { name: /lint/ })
+    for (let i = 0; i < 20; i += 1) {
+      fireEvent.keyDown(lint, { key: 'Enter', repeat: true })
+      fireEvent.keyDown(lint, { key: 'Enter', metaKey: true, repeat: true })
+    }
+    expect(onSubmit).not.toHaveBeenCalled()
+    // Held on Send itself, the browser would click it once per repeat.
+    expect(fireEvent.keyDown(sendButton(), { key: 'Enter', repeat: true })).toBe(false)
+    fireEvent.keyDown(lint, { key: 'Enter' })
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
   it('takes the deadline from the server, on a question that has one', () => {

@@ -133,6 +133,19 @@ describe('loadSession — pending question hydration', () => {
     expect(state.resolvedQuestions['call-1'].questions[0].question).toBe('Which package manager?')
   })
 
+  it('records a card that expired while the app was in the background as expired', async () => {
+    await useAgentStore.getState().loadSession('lead-sess')
+    const page = historyWithQuestion({ pending_question: null })
+    const row = { ...page.lead.messages[0], id: 'tool-row', role: 'tool', tool_call_id: 'call-1', content: 'No reply in 4 minutes. Go on.' }
+    mockSessionHistory.mockImplementation(() =>
+      Promise.resolve({ ...page, lead: { ...page.lead, messages: [...page.lead.messages, row] } } as never),
+    )
+
+    await useAgentStore.getState().loadSession('lead-sess')
+
+    expect(useAgentStore.getState().resolvedQuestions['call-1']).toMatchObject({ answers: null, reason: 'expired' })
+  })
+
   /**
    * Reproduces the reported sequence: ask -> daemon restart -> answer. The
    * restart kills the SSE connection, so the reconnecting client misses the

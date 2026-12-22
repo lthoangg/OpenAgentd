@@ -34,10 +34,12 @@ import { ErrorDetails } from '@/components/ui/error-details'
 import { KBD_CLASS } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import { hasFinePointer } from '@/lib/pointer'
+import { useNowMs } from '@/hooks/use-now-ms'
 import { cn } from '@/lib/utils'
 import { InlineMarkdown } from '@/utils/inline-markdown'
 import { MarkdownBlock } from '@/utils/markdown'
 import type { PendingQuestion, QuestionItem } from '@/api/question-types'
+import { callKey, toAnswers } from './unsent-answer'
 import {
   readQuestionDraft,
   writeQuestionDraft,
@@ -48,11 +50,16 @@ import { NeedFooter } from './NeedFooter'
 const CUSTOM_LABEL = 'Type your own answer'
 
 /**
- * A plain question (``expiresAt``) expires unanswered after
- * ``appv3_core::runtime_settings::questions::QUESTION_REPLY_WINDOW_SECONDS``; other
- * cards wait for the person.
+ * How long a plain question still waits, in words; ``null`` for a card that
+ * waits for the person, and past the deadline, where the server closes the
+ * question or (after a restart) leaves it open.
  */
-const EXPIRY_HINT = 'Expires after 4 minutes without a reply.'
+function expiryHint(expiresAt: number | undefined, now: number): string | null {
+  if (expiresAt === undefined || now >= expiresAt) return null
+  const minutes = Math.round((expiresAt - now) / 60_000)
+  if (minutes === 0) return 'Expires in less than a minute.'
+  return `Expires in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
+}
 
 /** Cap matching ``MAX_ANSWER_CHARS`` in ``app/api/schemas/agent.py``. */
 const MAX_ANSWER_CHARS = 2000
@@ -78,19 +85,6 @@ interface QuestionCardProps {
   extraAction?: ReactNode
 }
 
-/** Collapse the draft into the wire shape. */
-function toAnswers(questions: QuestionItem[], draft: QuestionDraft): string[][] {
-  return questions.map((item, index) => {
-    const selected = draft.selected[index] ?? []
-    if (!draft.customActive[index]) return selected
-    const text = (draft.customText[index] ?? '').trim()
-    // A chosen-but-blank free-text answer is a skip, not an empty string: the
-    // backend would otherwise show the model an answer the user never gave.
-    if (!text) return item.multiple ? selected : []
-    return item.multiple ? [...selected, text] : [text]
-  })
-}
-
 export function QuestionCard({
   question,
   onSubmit,
@@ -111,9 +105,10 @@ export function QuestionCard({
     setDraft(readQuestionDraft(question.id))
   }
 
+  const call = callKey(question.sessionId, question.toolCallId)
   useEffect(() => {
-    writeQuestionDraft(question.id, draft)
-  }, [question.id, draft])
+    writeQuestionDraft(question.id, { ...draft, call })
+  }, [question.id, call, draft])
 
   const step = Math.min(draft.step, questions.length - 1)
   const current = questions[step]
@@ -229,7 +224,8 @@ export function QuestionCard({
       : answeredCount === 0 && !isCustomActive
         ? 'Nothing picked: Send skips this question.'
         : null
-  const expiry = question.expiresAt !== undefined ? EXPIRY_HINT : null
+  const now = useNowMs(question.expiresAt !== undefined, 5_000, question.expiresAt)
+  const expiry = expiryHint(question.expiresAt, now)
   const caption = progress || expiry ? (
     <>
       {progress && <span>{progress}</span>}
@@ -241,6 +237,13 @@ export function QuestionCard({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.nativeEvent.isComposing) return
+    // A held key acts once: its repeats would step through the form and send
+    // it (on a focused Next or Send too). In a text field they are typing.
+    const typing = isTextEntry(event.target) && !event.metaKey && !event.ctrlKey
+    if (event.repeat && !typing && /^(Enter|[1-9])$/.test(event.key)) {
+      event.preventDefault()
+      return
+    }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       if (!canAdvanceByKey) return
       event.preventDefault()

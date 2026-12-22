@@ -216,6 +216,7 @@ describe('useSlashCommands', () => {
       addFiles: mock(() => {}),
       focus: mock(() => {}),
       restoreLastSubmission: mock(() => {}),
+      isEmpty: () => true,
       addDesignFeedback: mock(() => {}),
       addPlanComments: mock(() => {}),
     },

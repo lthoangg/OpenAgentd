@@ -46,7 +46,10 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
   setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
   resetDraftState, resize, resizeAfterLayout,
 }: ComposerHandleDeps) {
+  const isEmpty = () =>
+    value.trim().length === 0 && files.length === 0 && pastedTexts.length === 0 && designFeedback.length === 0 && !planComments
   useImperativeHandle(ref, () => ({
+    isEmpty,
     focus: (options) => {
       const el = textareaRef.current
       if (!el) return
@@ -138,7 +141,7 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
       // The failure can land seconds later, by which time the user may have
       // moved on and started typing. Their current draft wins; overwriting it
       // would trade one lost message for another.
-      if (value.trim().length > 0 || files.length > 0 || pastedTexts.length > 0 || designFeedback.length > 0 || planComments) return
+      if (!isEmpty()) return
 
       setValue(snapshot.value)
       setFiles(snapshot.files)

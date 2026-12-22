@@ -13,7 +13,7 @@ import type { OrphanToolResult } from '@/utils/messages'
 import { applyFailure } from './failure-state'
 import { createDefaultAgentStream } from './defaults'
 import { memberStreamKey, revokeBlobUrlsFromBlocks, splitAtBoundary } from './helpers'
-import { applyQuestion, applyQuestionResolution, openQuestion } from './question-state'
+import { EXPIRED_RESULT_PREFIX, applyQuestion, applyQuestionResolution, openQuestion } from './question-state'
 import { settingsMovedSince } from './run-settings-state'
 import { applyRevert } from './revert-state'
 import { applyHistoryPaging } from './history-paging-state'
@@ -245,8 +245,11 @@ async function loadSessionImpl(
         // The server closed the card this client showed (another window, a
         // stop or dismissal whose event it missed): record that, or the card
         // would fall back to its persisted placeholder and "wait" for good.
+        // An expiry it slept through (a phone in the background) says so in
+        // the call's result.
         if (shownQuestion && shownQuestion.id !== historyQuestion?.id) {
-          applyQuestionResolution(draft, shownQuestion.id, null, 'resolved_elsewhere')
+          const saved = history.lead.messages.find((row) => row.role === 'tool' && row.tool_call_id === shownQuestion.toolCallId)
+          applyQuestionResolution(draft, shownQuestion.id, null, saved?.content?.startsWith(EXPIRED_RESULT_PREFIX) ? 'expired' : 'resolved_elsewhere')
         }
         applyQuestion(draft, { type: 'restore', question: historyQuestion })
       }

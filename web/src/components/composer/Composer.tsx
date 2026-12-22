@@ -126,6 +126,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
     setFiles: (files) => innerRef.current?.setFiles(files),
     addFiles: (files) => innerRef.current?.addFiles(files),
     restoreLastSubmission: () => innerRef.current?.restoreLastSubmission(),
+    isEmpty: () => innerRef.current?.isEmpty() ?? false,
   }), [])
 
   const onSubmitRef = useRef(inputProps.onSubmit)

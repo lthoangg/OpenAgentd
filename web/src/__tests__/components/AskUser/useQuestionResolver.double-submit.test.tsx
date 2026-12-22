@@ -8,6 +8,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 
 const { useQuestionResolver } = await import('@/components/AskUser/useQuestionResolver')
 const { useAgentStore } = await import('@/stores/useAgentStore')
+const { clearQuestionDrafts, readQuestionDraft, writeQuestionDraft } = await import('@/components/AskUser/draft-cache')
 const { queryClient } = await import('@/lib/query-client')
 const { queryKeys } = await import('@/queries/keys')
 
@@ -60,6 +61,16 @@ describe('useQuestionResolver — double tap', () => {
     expect(queryClient.getQueryState(queryKeys.coding.tree())?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(queryKeys.session.sessions.all())?.isInvalidated).toBe(true)
     queryClient.clear()
+  })
+
+  it('keeps what was typed when the question closed before the answer arrived', async () => {
+    writeQuestionDraft('q1', { selected: {}, customText: { 0: 'SQLite' }, customActive: { 0: true }, step: 0 })
+    const plain = { id: 'q1', questions: [], expiresAt: 1 } as never
+    const { result } = renderHook(() => useQuestionResolver(plain))
+    await act(async () => { result.current.answer([['SQLite']]) })
+    await act(async () => { release(new Response(JSON.stringify({ detail: 'gone' }), { status: 409 })) })
+    expect(readQuestionDraft('q1')).toMatchObject({ customText: { 0: 'SQLite' }, refused: true })
+    clearQuestionDrafts()
   })
 
   it('takes a new answer once the first one failed, and clears the error', async () => {

@@ -165,6 +165,8 @@ export interface InputComposerHandle {
    * the user has already started a new draft.
    */
   restoreLastSubmission: () => void
+  /** Nothing unsent in the box: no text, files, or attached blocks. */
+  isEmpty: () => boolean
 }
 
 

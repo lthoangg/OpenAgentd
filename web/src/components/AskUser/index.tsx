@@ -26,11 +26,11 @@
  * breakpoint rather than switching to a separate mobile presentation. It is
  * one thin frame with nothing bordered inside, and no icon before the label.
  */
-import { useCallback, useLayoutEffect, useMemo, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { EXPIRED_RESULT_PREFIX, openQuestion } from '@/stores/useAgentStore/question-state'
 import { pinsQuestion } from '@/stores/question-surface-state'
 import { useQuestionSurfaceStore } from '@/stores/useQuestionSurfaceStore'
 import type { AgentStoreState, ResolvedQuestion } from '@/stores/useAgentStore'
@@ -38,6 +38,8 @@ import type { ContentBlock } from '@/api/types'
 import type { QuestionItem } from '@/api/question-types'
 import { QuestionCard } from './QuestionCard'
 import { useQuestionResolver } from './useQuestionResolver'
+import { watchQuestionDrafts } from './draft-cache'
+import { callKey, offersAnswer, useUnsentAnswer } from './unsent-answer'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { Button } from '@/components/ui/button'
 import { NeedFrame } from '@/components/composer/NeedFrame'
@@ -124,7 +126,9 @@ export function useShowsConfirmationCard(enabled: boolean, toolCallId: string | 
  * the reply's other tool calls; a plan review or confirmation opens after
  * them). Reader mode keeps such a card out of the work fold and folds it once
  * it settles. A call from an earlier turn is never waiting — that turn could
- * not have ended with it open.
+ * not have ended with it open. A closed card that gives the user's unsent
+ * answer back (``unsent-answer.ts``) stays out of the fold too, until it is
+ * used: folded away, the offer would go unseen.
  *
  * ``blocks``: the turn asking. Its user-gated calls are the only ones asked
  * about, so it follows only whether those are in the running turn (a steer
@@ -134,21 +138,31 @@ export function useShowsConfirmationCard(enabled: boolean, toolCallId: string | 
 export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: ContentBlock) => boolean {
   const openCallId = useAgentStore(selectOpenQuestionCallId)
   const resolvedQuestions = useAgentStore((state) => state.resolvedQuestions)
+  const sessionId = useAgentStore((state) => state.sessionId)
   const gatedIds = useMemo(() => {
     const ids = new Set<string>()
     for (const block of blocks) if (block.toolCallId && isUserGated(block)) ids.add(block.toolCallId)
     return ids
   }, [blocks])
+  // ``|``-joined, so the snapshot is a stable value.
+  const offeringIds = useSyncExternalStore(watchQuestionDrafts, () => {
+    if (!sessionId || gatedIds.size === 0) return ''
+    const offers = (block: ContentBlock) =>
+      block.toolCallId !== undefined && gatedIds.has(block.toolCallId) &&
+      offersAnswer(callKey(sessionId, block.toolCallId), resolvedQuestions[block.toolCallId]?.reason ?? reasonOf(block.toolResult))
+    return blocks.filter(offers).map((block) => block.toolCallId).join('|')
+  })
   const liveCallIds = useAgentStore((state) => selectLiveCallIdsAmong(state, gatedIds))
   return useCallback(
     (block: ContentBlock) => {
       const id = block.toolCallId
       if (openCallId !== null && id === openCallId) return true
+      if (id && offeringIds.split('|').includes(id)) return true
       if (submittedPlanRevision(block.toolResult) !== null) return true
       const inLiveTurn = !!id && liveCallIds.split('|').includes(id)
       return inLiveTurn && !resolvedQuestions[id] && isUnsettledResult(block.toolResult)
     },
-    [openCallId, resolvedQuestions, liveCallIds],
+    [openCallId, resolvedQuestions, liveCallIds, offeringIds],
   )
 }
 
@@ -168,8 +182,7 @@ export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: 
 const RESOLUTION_PREFIXES: readonly (readonly [string, string])[] = [
   ['Question(s) being dismissed', 'dismissed'],
   ['Superseded', 'superseded'],
-  // ``appv3_agent::question_expiry::expired_text``: nobody answered in time.
-  ['No reply in ', 'expired'],
+  [EXPIRED_RESULT_PREFIX, 'expired'],
   ['This question is no longer relevant', 'expired'],
   ['You already used your one interruption', 'refused'],
   ['Merged into your other ask_human call', 'merged'],
@@ -178,6 +191,12 @@ const RESOLUTION_PREFIXES: readonly (readonly [string, string])[] = [
   ['Your question could not be delivered', 'failed'],
   ['Tool execution was interrupted before a result could be recorded', 'interrupted'],
 ]
+
+/** The reason a persisted result gives for closing without an answer, or ``null``. */
+function reasonOf(result: string | undefined): string | null {
+  const text = (result ?? '').trim()
+  return RESOLUTION_PREFIXES.find(([prefix]) => text.startsWith(prefix))?.[1] ?? null
+}
 
 const REASON_LABEL: Record<string, string> = {
   dismissed: 'Dismissed',
@@ -217,7 +236,7 @@ export function AskUser({
   const { submitting, error, errorDetail, answer } = useQuestionResolver(isOpen && !pinned ? pendingQuestion : null)
 
   if (!isOpen) {
-    const { waiting, body } = describeResolution(resolved, result, args, inLiveTurn)
+    const { waiting, body } = describeResolution(toolCallId, resolved, result, args, inLiveTurn)
     return <QuestionShell waiting={waiting}>{body}</QuestionShell>
   }
   // The pinned card right below is the one to answer; a second card here
@@ -310,6 +329,7 @@ function QuestionShell({
  * back to parsing the persisted sentence, which is all a cold load has.
  */
 function describeResolution(
+  toolCallId: string | undefined,
   resolved: ResolvedQuestion | undefined,
   result: string | undefined,
   args: string | undefined,
@@ -320,7 +340,7 @@ function describeResolution(
     if (resolved.answers === null) {
       return {
         waiting: false,
-        body: <ClosedQuestions reason={resolved.reason} questions={resolved.questions} />,
+        body: <ClosedQuestions toolCallId={toolCallId} reason={resolved.reason} questions={resolved.questions} />,
       }
     }
     return {
@@ -345,7 +365,7 @@ function describeResolution(
   // store: a load or reattach restores it), so say so instead of waiting.
   if (isUnsettledResult(result)) {
     if (inLiveTurn) return { waiting: false, body: <QuestionNote text="Asking…" /> }
-    return { waiting: false, body: <ClosedQuestions reason="unrecorded" questions={parseAskedQuestions(args)} /> }
+    return { waiting: false, body: <ClosedQuestions toolCallId={toolCallId} reason="unrecorded" questions={parseAskedQuestions(args)} /> }
   }
 
   const text = (result ?? '').trim()
@@ -357,10 +377,10 @@ function describeResolution(
 
   // No answer pairs: it closed without one. The sentence carries the reason but
   // not the questions, so those come back from the call arguments.
-  const reason = RESOLUTION_PREFIXES.find(([prefix]) => text.startsWith(prefix))?.[1] ?? null
+  const reason = reasonOf(text)
   return {
     waiting: false,
-    body: <ClosedQuestions reason={reason} questions={parseAskedQuestions(args)} />,
+    body: <ClosedQuestions toolCallId={toolCallId} reason={reason} questions={parseAskedQuestions(args)} />,
   }
 }
 
@@ -382,18 +402,23 @@ function parseAskedQuestions(args: string | undefined): QuestionItem[] {
  *
  * Minimised on purpose: the outcome plus what was asked, and nothing else. The
  * options are no longer actionable, so showing them would only invite a click.
+ * An answer the user had not sent yet is offered back.
  */
 function ClosedQuestions({
+  toolCallId,
   reason,
   questions,
 }: {
+  toolCallId: string | undefined
   reason: string | null
   questions: QuestionItem[]
 }) {
+  const unsent = useUnsentAnswer(toolCallId, reason, questions)
+  const label = (reason && REASON_LABEL[reason]) ?? 'Closed without an answer'
   return (
     <div className="flex flex-col gap-1 px-3 pt-1 pb-2.5">
       <span className="text-xs leading-relaxed text-(--color-text-muted)">
-        {(reason && REASON_LABEL[reason]) ?? 'Closed without an answer'}
+        {unsent.moved ? `${label}. Your answer was moved to the message box.` : label}
       </span>
       {questions.map((item, index) => (
         <span
@@ -403,6 +428,9 @@ function ClosedQuestions({
           {item.question}
         </span>
       ))}
+      {unsent.use && (
+        <Button type="button" size="sm" className="mt-1 self-start" onClick={unsent.use}>Use my answer</Button>
+      )}
     </div>
   )
 }

@@ -13,7 +13,7 @@ import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { forgetQuestionDraft } from './draft-cache'
+import { forgetQuestionDraft, readQuestionDraft, writeQuestionDraft } from './draft-cache'
 import {
   NOT_SUBMITTING,
   isSubmitting,
@@ -98,7 +98,10 @@ export function useQuestionResolver(question: PendingQuestion | null) {
       // (Normally the resolution broadcast already closed it, and the store
       // guard makes this a no-op.)
       if (isAlreadyResolved(cause)) {
-        forgetQuestionDraft(questionId)
+        // The answer never arrived: a plain question's closed card hands it
+        // back (``unsent-answer.ts``).
+        if (question?.expiresAt === undefined) forgetQuestionDraft(questionId)
+        else writeQuestionDraft(questionId, { ...readQuestionDraft(questionId), refused: true })
         resolveQuestion(questionId, null, 'resolved_elsewhere')
         move({ type: 'settled' })
         return

@@ -50,6 +50,9 @@ export const questionMachine = defineMachine<QuestionCard, QuestionEvent>('quest
   },
 })
 
+/** How a call's result starts once nobody answered in time (``appv3_agent::question_expiry::expired_text``). */
+export const EXPIRED_RESULT_PREFIX = 'No reply in '
+
 /** The open question, or ``null``. */
 export function openQuestion(state: Pick<AgentStore, 'questionCard'>): PendingQuestion | null {
   return state.questionCard.kind === 'open' ? state.questionCard.question : null

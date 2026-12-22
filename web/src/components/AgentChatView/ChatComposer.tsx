@@ -24,6 +24,7 @@ import { RunChip } from '../composer/RunChip'
 import type { RunSettings } from '../composer/useRunSettings'
 import type { InputComposerHandle } from '../InputComposer'
 import { useSteerConfirm } from '../InputComposer/steer-confirm'
+import { useExpiredAnswerToComposer } from '../AskUser/unsent-answer'
 import { useComposerNeed } from '../composer/useComposerNeed'
 import { ComposerNeedSlot, useNeedReply } from './ComposerNeedSlot'
 import { PlanWaitingStrip } from '../PlanReview/PlanWaitingStrip'
@@ -166,6 +167,7 @@ export function ChatComposer({
     reply()
     setTimeout(() => composerRef.current?.focus(), 0)
   }, [reply, composerRef])
+  useExpiredAnswerToComposer(composerRef)
 
   // A message sent while the agent's question waits replaces the question,
   // so it asks once first; Cancel puts the draft back and the question in

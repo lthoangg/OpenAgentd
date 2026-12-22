@@ -20,6 +20,8 @@ const WRITE_DELAY_MS = 250
 
 export interface PersistedDraftMap<T> {
   get(key: string): T | undefined
+  /** Every draft, the least recently written first. */
+  entries(): [string, T][]
   set(key: string, value: T): void
   delete(key: string): void
   clear(): void
@@ -147,6 +149,7 @@ export function createPersistedDraftMap<T>({ storageKey, max, maxBytesPerEntry =
 
   return {
     get: (key) => load().get(key),
+    entries: () => [...load()],
     set: (key, value) => {
       const map = load()
       map.delete(key)

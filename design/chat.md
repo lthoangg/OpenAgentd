@@ -68,9 +68,11 @@ icon before the title, nothing framed inside. The decision sits on the card:
 a question has only **Back** and **Next**, with **Send** in Next's place on
 the last (or only) question (unanswered questions go out as skipped, the
 caption says how many) and keys 1–9 for its options. A plain question says
-beside its caption that it "Expires after 4 minutes without a reply";
-once it has, the card reads "Expired without a reply" and still lists the
-question (what then happens is Settings → Sessions → Questions). A
+beside its caption how long is left ("Expires in about 2 minutes");
+once it has expired, the card reads "Expired without a reply" and still
+lists the question (what then happens is Settings → Sessions → Questions).
+An answer typed but not sent moves to an empty message box; when the box
+holds something, the card offers **Use my answer** instead. A
 confirmation or a plan review shows no expiry. A plan review is the
 exception: its card shows the outcome and **Open plan**; while the review is
 open it is one line (**Needs you · plan rev N**, and **Open plan** only while

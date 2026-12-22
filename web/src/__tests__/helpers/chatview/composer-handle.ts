@@ -11,6 +11,7 @@ export function composerHandle(overrides: Partial<InputComposerHandle> = {}): In
     setFiles: () => {},
     addFiles: () => {},
     restoreLastSubmission: () => {},
+    isEmpty: () => true,
     addDesignFeedback: () => {},
     addPlanComments: () => {},
     ...overrides,

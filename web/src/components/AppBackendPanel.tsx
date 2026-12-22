@@ -80,6 +80,7 @@ import { useAppStatusWithNames } from '@/lib/account-computers'
 import { ServerForm, ServerFormSheet } from '@/components/servers/ServerForm'
 import { ServerRow, healthWord, type Health } from '@/components/servers/ServerRow'
 import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/servers/server-form-state'
+import { unlistedConnectedUrl, watchNote } from '@/components/servers/panel-rows'
 import {
   PANEL_LOADING,
   isPanelLoaded,
@@ -99,33 +100,6 @@ const NO_SERVERS: SavedAppServer[] = [] // A browser saves none; an empty Local 
 
 /** How often the background connection states refresh while the panel is open. */
 const WATCH_POLL_MS = 3000
-
-/**
- * The server the app is connected to when it is not in the saved list
- * (normalized), else null. An account bridge is not one: its computer has a
- * row of its own, from the account.
- */
-function unlistedConnectedUrl(status: AppBackendStatus | null, servers: SavedAppServer[]): string | null {
-  if (!status || !(status.mode === 'external' || status.external)) return null
-  if (status.account_device) return null
-  const url = normalizeServerBaseUrl(status.base_url)
-  return servers.some((server) => normalizeServerBaseUrl(server.base_url) === url) ? null : url
-}
-
-/**
- * The line under a computer added by address while the desktop watches it in
- * the background; `null` when it is not watched (the row then says whether
- * it answers, like any other).
- */
-function watchNote(state: ServerWatchState | undefined): { text: string; tone: 'ok' | 'warn' | 'error' | 'muted' } | null {
-  switch (state) {
-    case 'connected': return { text: 'Watching', tone: 'ok' }
-    case 'connecting': return { text: 'Connecting…', tone: 'muted' }
-    case 'reconnecting': return { text: "Reconnecting · can't reach it", tone: 'warn' }
-    case 'key_rejected': return { text: 'Access key rejected · change it in Details', tone: 'error' }
-    default: return null
-  }
-}
 
 /** Server details from a scanned `openagentd://connect` link. */
 export interface AppBackendPrefill {

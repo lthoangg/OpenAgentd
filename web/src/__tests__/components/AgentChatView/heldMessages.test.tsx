@@ -364,6 +364,33 @@ describe('deliverFromComposer', () => {
     expect(restored).toBe(1)
   })
 
+  // A send from a new-session draft remounts the composer: the draft screen
+  // hands the chat over, and the failure brings the draft back. The handle
+  // captured at Send belongs to the composer that is gone by the time the
+  // POST fails, so a restore through it writes to a component that is no
+  // longer there — the message waits for the draft's own composer instead.
+  it('holds a failed draft send instead of restoring through the handle captured at Send', async () => {
+    useAgentStore.setState({ sessionId: null, sessionRun: runOf(false), sendMessage: mock(async () => false) })
+    const composer = fakeComposer()
+    let restored = 0
+    composer.ref.current.restoreLastSubmission = () => { restored += 1 }
+
+    await deliverFromComposer('/repo', composer.ref.current, { content: 'fix the login bug' })
+
+    expect(restored).toBe(0)
+  })
+
+  it('restores through the handle for a send from an existing session', async () => {
+    useAgentStore.setState({ sessionId: 's1', sessionRun: runOf(false), sendMessage: mock(async () => false) })
+    const composer = fakeComposer()
+    let restored = 0
+    composer.ref.current.restoreLastSubmission = () => { restored += 1 }
+
+    await deliverFromComposer('/repo', composer.ref.current, { content: 'fix the login bug' })
+
+    expect(restored).toBe(1)
+  })
+
   it('sends straight away when there is no turn to wait for', async () => {
     const sendMessage = sendThatStartsATurn()
     useAgentStore.setState({ sendMessage, sessionRun: runOf(false) })

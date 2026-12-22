@@ -51,7 +51,7 @@ view; find code paths in the source when you need them.
 | [Phone sheets](phone-sheets.md) | `phone-sheets` | No menu floats on a phone: the workspace chip, the context ring, the palette, the automation editor's selects and the theme pickers open sheets; action sheets are words with no Cancel; "+" opens on its main page |
 | [Phone chat](phone-chat.md) | `phone-chat` | One canvas button, one sheet for model and thinking, plan comments sent from the plan |
 | [Reply actions](reply-actions.md) | `reply-actions` | A held reply opens no app sheet; a sheet a finger opens leaves no focus ring |
-| [Getting started](getting-started.md) | `getting-started` | With no default model the setup card connects the local model and the You're set card follows, with its tips and Done; the palette's Getting started brings it back |
+| [Getting started](getting-started.md) | `getting-started` | With no default model the setup card connects the local model and the You're set card follows, with its tips and Done; the palette's Getting started brings it back; Send with no model is blocked with the reason and the same text sends once one is connected |
 | [Hosted model on the first-run card](hosted-model.md) | `hosted-model` | Signed out the card offers the existing sign-in; signed in it asks the endpoint and offers Use hosted model with where prompts go only for an account with a model; a silent service says it could not check with Retry; no access shows nothing |
 | [Keyboard shortcuts sheet](keyboard-sheet.md) | `keyboard-sheet` | ⌘/ grouped App, Chat, Canvas, Moving around, Terminal; ⌘J under Moving around |
 | [Shortcut hints on buttons](shortcut-hints.md) | `shortcut-hints` | Hovering a button with a key shows "Name (⌘X)" for the platform (canvas toggle, Send, sidebar buttons); a phone shows none |
@@ -84,6 +84,7 @@ view; find code paths in the source when you need them.
 | [Gap scrollbars](gap-scrollbars.md) | `gap-scrollbars` | Desktop: the transcript's and the session list's thumbs sit midway in the gap right of their panel and drag their list, between the chat and the canvas too; the sidebar's edge still resizes it |
 | [Connection strip](connection-strip.md) | `connection-strip` | The strip appears when the network drops and leaves within seconds of it returning, with no Retry or reload |
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
+| [A first message that never lands](failed-first-message.md) | `failed-first-message` | A dropped first send brings the text and an attached file back into the draft's box with no session created; what is typed since stays, a second Send works, and a slow failure never overwrites text typed meanwhile |
 
 Not mapped yet: the command palette, attachments,
 undo, and everything native. Add a file and a journey when you change one of

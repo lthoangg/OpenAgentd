@@ -155,7 +155,9 @@ fn note(key: &str, workspace: &str, text: String) -> NewMessage {
 }
 
 /// Where a project's instructions may be, in the order they are looked for.
-const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", ".agents/AGENTS.md"];
+/// `CLAUDE.md` comes last: it is read only when neither `AGENTS.md` file
+/// has text.
+const INSTRUCTION_FILES: [&str; 3] = ["AGENTS.md", ".agents/AGENTS.md", "CLAUDE.md"];
 
 /// `workspace`'s instructions file (its name from the root) and text: the
 /// first that has any. The global `AGENTS.md` is never one of them (a

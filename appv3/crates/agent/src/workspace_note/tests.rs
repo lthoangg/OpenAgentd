@@ -108,6 +108,36 @@ async fn instructions_come_from_the_first_file_with_text_within_the_cap() {
     assert_eq!(project_instructions(&big), None, "a file over the cap is skipped");
 }
 
+/// `CLAUDE.md` is the last instruction file: the workspace's instructions
+/// only when neither `AGENTS.md` nor `.agents/AGENTS.md` has text.
+#[tokio::test]
+async fn claude_md_is_read_only_when_the_agents_files_have_no_text() {
+    let (dir, _pool) = pool().await;
+    let only = dir.path().join("only-claude");
+    std::fs::create_dir_all(&only).unwrap();
+    std::fs::write(only.join("CLAUDE.md"), "Claude rule.\n").unwrap();
+    assert_eq!(project_instructions(&only), Some(("CLAUDE.md", "Claude rule.".to_string())));
+
+    let root_wins = dir.path().join("root-wins");
+    std::fs::create_dir_all(&root_wins).unwrap();
+    std::fs::write(root_wins.join("AGENTS.md"), "Root rule.").unwrap();
+    std::fs::write(root_wins.join("CLAUDE.md"), "Claude rule.").unwrap();
+    assert_eq!(project_instructions(&root_wins).map(|(s, _)| s), Some("AGENTS.md"));
+
+    let nested_wins = dir.path().join("nested-wins");
+    std::fs::create_dir_all(nested_wins.join(".agents")).unwrap();
+    std::fs::write(nested_wins.join(".agents/AGENTS.md"), "Nested rule.").unwrap();
+    std::fs::write(nested_wins.join("CLAUDE.md"), "Claude rule.").unwrap();
+    assert_eq!(project_instructions(&nested_wins).map(|(s, _)| s), Some(".agents/AGENTS.md"));
+
+    let empty_agents = dir.path().join("empty-agents");
+    std::fs::create_dir_all(empty_agents.join(".agents")).unwrap();
+    std::fs::write(empty_agents.join("AGENTS.md"), "  \n").unwrap();
+    std::fs::write(empty_agents.join(".agents/AGENTS.md"), "").unwrap();
+    std::fs::write(empty_agents.join("CLAUDE.md"), "Claude rule.").unwrap();
+    assert_eq!(project_instructions(&empty_agents).map(|(s, _)| s), Some("CLAUDE.md"));
+}
+
 /// Another folder (not a checkout of the same repository) brings its own
 /// instructions, which say they replace the earlier ones, and its files.
 #[tokio::test]

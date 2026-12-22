@@ -14,6 +14,7 @@ use openagentd_cloud::api::{Cloud, DeviceCode, Refusal};
 use openagentd_cloud::endpoints::Endpoints;
 use openagentd_cloud::flows::{self, FlowError, JoinStep, Member, Offer, Pace, ScanCode, Session, SignIn, Withdraw};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
+use openagentd_cloud::signed_in::Passes;
 use openagentd_cloud::store::Identity;
 use tokio::sync::oneshot;
 
@@ -35,7 +36,9 @@ pub enum Event<'a> {
     /// Show the user code, the page and this device's fingerprint, and the
     /// scan code as a QR code when there is one. The scan code is a bearer
     /// secret: shown on this step only, never logged.
-    Code { code: &'a DeviceCode, add_link: Option<&'a str> },
+    /// `return_url` is the same page for a browser on this computer: it
+    /// comes back by itself after sign-in ([`Passes`]).
+    Code { code: &'a DeviceCode, add_link: Option<&'a str>, return_url: Option<&'a str> },
     /// Waiting for a phone to approve; `code` once the 6 digits are known.
     Joining { fingerprint: String, code: Option<String> },
     /// Claimed an invitation: the phone shows this fingerprint and kind, and
@@ -132,15 +135,32 @@ pub fn wait_text(secs: u64) -> String {
     }
 }
 
+/// The listener the browser returns to and the page that sends it there;
+/// neither when nothing asked for it or no port opened (the code works).
+async fn way_back(back: bool, cloud: &Cloud, code: &DeviceCode) -> (Option<Passes>, Option<String>) {
+    if !back {
+        return (None, None);
+    }
+    match Passes::listen().await {
+        Ok((port, passes)) => (Some(passes), cloud.endpoints.return_page(&code.user_code, port)),
+        Err(e) => {
+            tracing::warn!(error = %e, "cloud: no port for the browser to return to; the sign-in code still works");
+            (None, None)
+        }
+    }
+}
+
 /// Signs in a fresh device identity asking for `roles`, and joins the
 /// account through a signer. With `number` (a person can answer), the
 /// sign-in step also shows a scan code; when a phone scans it, the number
 /// the person picks arrives on `number`. Without, only the browser way.
+/// `back`: the caller opens a browser on this computer, so it may return here.
 pub async fn sign_in(
     endpoints: Endpoints,
     http: reqwest::Client,
     roles: Roles,
     number: Option<oneshot::Receiver<String>>,
+    back: bool,
     mut on: impl FnMut(Event<'_>),
 ) -> Result<Outcome, FlowError> {
     let keys = DeviceKeys::generate();
@@ -148,17 +168,19 @@ pub async fn sign_in(
     let mut cloud = Cloud::new(http, endpoints, keys, None);
     cloud.roles = roles;
     let code = cloud.device_code().await?;
+    let (listener, return_url) = way_back(back, &cloud, &code).await;
+    let return_url = return_url.as_deref();
     let Some(number) = number else {
-        on(Event::Code { code: &code, add_link: None });
-        let session = flows::wait_for_session(&cloud, &code).await?;
+        on(Event::Code { code: &code, add_link: None, return_url });
+        let session = flows::wait_for_session(&cloud, &code, listener).await?;
         return join_signed_in(cloud, session, &fingerprint, &mut on).await;
     };
     let scan = flows::scan_code(&cloud, &code);
     {
         let link = scan.link();
-        on(Event::Code { code: &code, add_link: Some(&link) });
+        on(Event::Code { code: &code, add_link: Some(&link), return_url });
     }
-    match flows::wait_for_sign_in(&cloud, &code).await? {
+    match flows::wait_for_sign_in(&cloud, &code, listener).await? {
         SignIn::Session(session) => join_signed_in(cloud, session, &fingerprint, &mut on).await,
         SignIn::Offered(offer) => join_scanned(cloud, &scan, offer, number, &fingerprint, &mut on).await,
     }
@@ -190,7 +212,7 @@ async fn join_signed_in(cloud: Cloud, session: Session, fingerprint: &str, on: &
 /// account's ends in [`FlowError::WrongRecoveryCode`] with nothing changed;
 /// an account with no devices yet in [`Outcome::EmptyAccount`]. The code
 /// is never logged or kept.
-pub async fn recover(endpoints: Endpoints, http: reqwest::Client, roles: Roles, code: &str, mut on: impl FnMut(Event<'_>)) -> Result<Outcome, FlowError> {
+pub async fn recover(endpoints: Endpoints, http: reqwest::Client, roles: Roles, code: &str, back: bool, mut on: impl FnMut(Event<'_>)) -> Result<Outcome, FlowError> {
     // The shape first: a mistyped code needs no sign-in.
     if openagentd_cloud::recovery::decode(code).is_err() {
         return Err(FlowError::WrongRecoveryCode);
@@ -198,8 +220,9 @@ pub async fn recover(endpoints: Endpoints, http: reqwest::Client, roles: Roles, 
     let mut cloud = Cloud::new(http, endpoints, DeviceKeys::generate(), None);
     cloud.roles = roles;
     let device = cloud.device_code().await?;
-    on(Event::Code { code: &device, add_link: None });
-    let session = flows::wait_for_session(&cloud, &device).await?;
+    let (listener, return_url) = way_back(back, &cloud, &device).await;
+    on(Event::Code { code: &device, add_link: None, return_url: return_url.as_deref() });
+    let session = flows::wait_for_session(&cloud, &device, listener).await?;
     let mut member = Member::new(cloud, None);
     match flows::recover(&mut member, &session, code).await {
         Ok(roster) => Ok(Outcome::Joined(identity_of(&member, &roster))),

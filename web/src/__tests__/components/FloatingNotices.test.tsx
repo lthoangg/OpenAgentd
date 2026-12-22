@@ -2,7 +2,7 @@ import '@testing-library/jest-dom'
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -137,6 +137,32 @@ describe('on a phone', () => {
     // The column and the toasts both read bottom-up, so the newest is lowest.
     expect(column).toHaveClass('flex-col-reverse')
     expect(column.querySelector('[data-toast-stack]')).toHaveClass('flex-col-reverse')
+  })
+
+  it('moves above the composer when a notice that is not a toast appears', () => {
+    const RealObserver = globalThis.ResizeObserver
+    let resized = () => {}
+    globalThis.ResizeObserver = class {
+      constructor(callback: () => void) { resized = callback }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    try {
+      useToastStore.setState({ toasts: [] })
+      const { container } = render(<FloatingNotices />)
+      const column = container.querySelector('[data-floating-notices]') as HTMLElement
+      expect(column.style.getPropertyValue('--notice-floor')).toBe('')
+      const dock = document.createElement('div')
+      dock.setAttribute('data-composer-dock', '')
+      dock.setAttribute('data-test-floor', '')
+      dock.getBoundingClientRect = () => ({ top: 700, bottom: 800, left: 0, right: 390, width: 390, height: 100, x: 0, y: 700, toJSON: () => ({}) })
+      document.body.appendChild(dock)
+      act(() => resized())
+      expect(column.style.getPropertyValue('--notice-floor')).toBe(`${window.innerHeight - 700 + 8}px`)
+    } finally {
+      globalThis.ResizeObserver = RealObserver
+    }
   })
 
   it('ignores a composer on a page pushed off screen', () => {

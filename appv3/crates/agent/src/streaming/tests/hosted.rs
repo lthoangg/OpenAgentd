@@ -32,7 +32,7 @@ fn a_used_up_hosted_allowance_ends_the_turn_with_its_reset_time() {
     assert_eq!(p.rate_limit, None, "no rate-limit countdown is announced");
     let (said, code, resets_at) = hosted_end(p);
     assert_eq!((code, resets_at), ("usage_limit_reached", Some(at)));
-    assert!(said.contains("hosted model's allowance is used up") && !said.contains("resets in"), "{said}");
+    assert!(said.contains("free model's allowance is used up") && !said.contains("resets in"), "{said}");
     // However short or absent the advertised wait, it is still final.
     let (_, code, resets_at) = hosted_end(plan_recovery(&hosted_429("usage_limit_reached", "", "1"), Spent::default(), None, || None, hosted));
     assert_eq!((code, resets_at), ("usage_limit_reached", None), "no reset is invented");
@@ -54,7 +54,7 @@ fn an_ended_hosted_allowance_ends_the_turn_under_its_name() {
     assert!(said.contains("your own API key") && said.contains("sign in to a provider") && said.contains("local model"), "{said}");
     for bad in [r#""  ""#, r#""line\nbreak""#, "null", &format!("\"{}\"", "x".repeat(81))] {
         let (said, _, _) = hosted_end(plan_recovery(&ended(bad), Spent::default(), None, || None, hosted));
-        assert!(said.starts_with("The hosted model's free allowance ended."), "{bad}: {said}");
+        assert!(said.starts_with("The free allowance ended."), "{bad}: {said}");
     }
     // A tier the gate does not know is no access, said the same way.
     let unknown = http(403, r#"{"error":{"code":"tier_unknown"}}"#, None);
@@ -63,19 +63,19 @@ fn an_ended_hosted_allowance_ends_the_turn_under_its_name() {
 }
 
 /// A token the cloud refuses ends the turn at once and says why: the account
-/// has no access, or the hosted model is off for now. Neither is retried.
+/// has no access, or the free model is off for now. Neither is retried.
 #[test]
 fn a_refused_hosted_token_ends_the_turn_and_says_why() {
     let hosted = "agentd:fixture-model";
     let (said, code, resets_at) = hosted_end(plan_recovery(&TokenRefusal::NoAccess.into(), Spent::default(), None, || None, hosted));
     assert_eq!((code, resets_at), ("model_access_required", None));
-    assert!(said.contains("doesn't have access to the hosted model"), "{said}");
+    assert!(said.contains("doesn't have access to the free model"), "{said}");
     let (said, code, _) = hosted_end(plan_recovery(&TokenRefusal::Off.into(), Spent::default(), None, || None, hosted));
     assert_eq!(code, "hosted_model_off");
-    assert!(said.contains("hosted model is off for now"), "{said}");
+    assert!(said.contains("free model is off for now"), "{said}");
     // The card's title names the hosted model, and the reset time goes with it.
     let info = crate::errors::format_agent_error(&AgentError::Hosted { message: said, code: "usage_limit_reached", resets_at: Some(42) }, None);
-    assert_eq!((info["title"].as_str(), info["code"].as_str(), info["category"].as_str()), (Some("Hosted model"), Some("usage_limit_reached"), Some("provider")));
+    assert_eq!((info["title"].as_str(), info["code"].as_str(), info["category"].as_str()), (Some("Free model"), Some("usage_limit_reached"), Some("provider")));
     assert_eq!(info["resets_at"], 42);
 }
 

@@ -57,8 +57,8 @@ pub const BASE_URL_ENV: &str = "OPENAGENTD_HOSTED_MODEL_URL";
 /// The endpoint every build uses unless a debug build overrides it.
 const PINNED_BASE_URL: &str = "https://model.openagentd.dev/v1";
 
-pub const UNAVAILABLE: &str = "The hosted model is not available right now.";
-pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the hosted model.";
+pub const UNAVAILABLE: &str = "The free model is not available right now.";
+pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the free model.";
 pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
 
 /// Whether the hosted model is on (anything but `OPENAGENTD_HOSTED_MODEL=off`).
@@ -176,7 +176,7 @@ fn model_tokens() -> Option<Arc<dyn ModelTokens>> {
 pub fn catalog_entry() -> serde_json::Value {
     json!({
         "id": PROVIDER_ID,
-        "label": "OpenAgentd hosted model",
+        "label": "OpenAgentd free model",
         "description": "Runs online with your OpenAgentd account. No API key.",
         "kind": "account",
     })

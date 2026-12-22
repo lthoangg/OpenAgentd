@@ -166,6 +166,20 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   (`^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$`). It shows the
   device fingerprint next to the code, so the person can check that the
   page names the same device.
+- **The browser's way back** (`signed_in`, spec §4). A sign-in may be
+  approved by a pass the browser brings to `127.0.0.1` instead of the
+  confirm page. Someone who sends their own link gains nothing: the pass
+  goes to the computer of whoever opened it, and it is worthless without
+  the device code held by the app that asked. Any page or program on the
+  computer can call the listener; a wrong pass changes nothing, and after
+  five only the sign-in code works. A program that takes the port over
+  after the app closed it still lacks the device code. The port and page
+  are shown only to this computer's own callers.
+- **A phone's way back** (`sign_in_window`, spec §4). The link with the pass
+  goes to the app that opened the sign-in window, never through a scheme any
+  app may claim: Android falls back to the sign-in code where the browser
+  has no Auth Tab, not to a Custom Tab. An app that got the link anyway
+  still lacks the device code.
 - **Tampering with rosters.** Every roster is verified (spec §3.2) before
   it is used or stored, and `K` is replaced only by a roster valid after
   it. Parsing is strict: base64url without padding and with canonical
@@ -240,6 +254,11 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   The invitation lives in the server's memory only, and is cancelled when
   the sheet closes, after 10 minutes, when another one starts, and when the
   server stops or signs out; the link is answered once and never logged.
+  Unlike the phone's, it stays valid while the window is hidden, so a person
+  can switch windows while they pick up the phone. The cost is a code that
+  can be back on the screen within its 10 minutes; whoever captured it
+  still needs the person's Add. The sheet asks for the invitation only
+  after "I have the app", so it is not on the screen during an install.
 - **Scan to add (spec §4.3.1): the new computer shows the code.** A
   computer cannot scan, so it shows `agentd://add?…` (its sign-in code,
   its device id and a secret it made) and a signer's phone scans it. The
@@ -319,8 +338,11 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   be first; `agentd cloud login` asks the person to confirm before it
   creates the account from a computer. Adding a phone later and approving
   from it keeps a signer behind biometrics.
-- **Recovery code.** It is shown once. The person must type two groups back
-  before genesis continues. The seed is zeroized after `recovery_sig`.
+- **Recovery code.** It is shown once. Before genesis continues, the person
+  must save it to a file in the desktop app, or type two groups back. The
+  saved file proves only that it was written, not that it will be kept: the
+  price of a step people finish. A browser cannot tell even that, so a
+  download there still asks for the groups. The seed is zeroized after `recovery_sig`.
   The code may be selected, copied (**Copy code**) and screenshotted, and
   the step says to keep it in a password manager, a screenshot or on paper.
   Allowed because the code alone does not open the account: recovery

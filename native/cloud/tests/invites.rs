@@ -21,7 +21,7 @@ async fn phone_with_account(fake: &Fake, base: &str) -> (Member, String) {
     let phone = cloud(base);
     let code = phone.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&phone, &code).await.unwrap();
+    let session = flows::wait_for_session(&phone, &code, None).await.unwrap();
     let mut member = Member::new(phone, None);
     flows::genesis(&mut member, &session, GenesisDraft::new()).await.unwrap();
     (member, account)
@@ -238,7 +238,7 @@ async fn computer_showing_code(base: &str) -> (Member, openagentd_cloud::api::De
 fn computer_joins(mut computer: Member, code: openagentd_cloud::api::DeviceCode, scan: flows::ScanCode) -> tokio::task::JoinHandle<(Member, Result<flows::Scanned, FlowError>)> {
     tokio::spawn(async move {
         let result = async {
-            let offer = match flows::wait_for_sign_in(&computer.cloud, &code).await? {
+            let offer = match flows::wait_for_sign_in(&computer.cloud, &code, None).await? {
                 SignIn::Offered(o) => o,
                 SignIn::Session(_) => panic!("the code was approved, not offered"),
             };
@@ -375,7 +375,7 @@ async fn a_cloud_without_the_secret_can_neither_swap_the_computers_keys_nor_conf
     let (mut computer, code, scan) = computer_showing_code(&base).await;
     let link = scan.link();
     let invite = flows::offer_scanned(&mut phone, &link).await.unwrap();
-    let SignIn::Offered(offer) = flows::wait_for_sign_in(&computer.cloud, &code).await.unwrap() else { panic!("offered") };
+    let SignIn::Offered(offer) = flows::wait_for_sign_in(&computer.cloud, &code, None).await.unwrap() else { panic!("offered") };
     let claim = flows::claim_offer(&mut computer, &scan, offer).await.unwrap();
     // The cloud swaps in keys of its own: it cannot make the proof for them.
     {
@@ -390,7 +390,7 @@ async fn a_cloud_without_the_secret_can_neither_swap_the_computers_keys_nor_conf
     let (mut computer, code, scan) = computer_showing_code(&base).await;
     let invite = flows::offer_scanned(&mut phone, &scan.link()).await.unwrap();
     let slot = invite.slot_id.clone();
-    let SignIn::Offered(offer) = flows::wait_for_sign_in(&computer.cloud, &code).await.unwrap() else { panic!("offered") };
+    let SignIn::Offered(offer) = flows::wait_for_sign_in(&computer.cloud, &code, None).await.unwrap() else { panic!("offered") };
     let claim2 = flows::claim_offer(&mut computer, &scan, offer).await.unwrap();
     let c = one_candidate(&phone, &invite).await;
     flows::add_scanned(&mut phone, invite, &c.enrollment_id, BOTH).await.unwrap();
@@ -408,7 +408,7 @@ async fn a_device_that_showed_no_scan_code_refuses_an_offer() {
     let (computer, code, scan) = computer_showing_code(&base).await;
     flows::offer_scanned(&mut phone, &scan.link()).await.unwrap();
     // A sign-in that only expects the browser answer has no secret to claim with.
-    assert!(matches!(flows::wait_for_session(&computer.cloud, &code).await, Err(FlowError::JoinEnded)));
+    assert!(matches!(flows::wait_for_session(&computer.cloud, &code, None).await, Err(FlowError::JoinEnded)));
 }
 
 #[tokio::test]
@@ -430,7 +430,7 @@ async fn cancelling_a_scanned_claim_already_added_but_not_confirmed_leaves_the_a
     let (mut phone, account) = phone_with_account(&fake, &base).await;
     let (mut computer, code, scan) = computer_showing_code(&base).await;
     let invite = flows::offer_scanned(&mut phone, &scan.link()).await.unwrap();
-    let flows::SignIn::Offered(offer) = flows::wait_for_sign_in(&computer.cloud, &code).await.unwrap() else { panic!("offered") };
+    let flows::SignIn::Offered(offer) = flows::wait_for_sign_in(&computer.cloud, &code, None).await.unwrap() else { panic!("offered") };
     let claim = flows::claim_offer(&mut computer, &scan, offer).await.unwrap();
     let withdraw = flows::Withdraw::scanned(&computer.cloud, &claim.enrollment_id);
     let c = one_candidate(&phone, &invite).await;

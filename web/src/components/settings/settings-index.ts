@@ -33,6 +33,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // General: Appearance and Chat
   { section: 'appearance', label: 'Theme', keywords: ['dark', 'light', 'system', 'color', 'colour', 'mode', 'appearance'] },
   { section: 'appearance', label: 'Text size', keywords: ['font', 'compact', 'default', 'large', 'bigger', 'smaller', 'zoom', 'type', 'appearance'] },
+  { section: 'chat', label: 'Chat width', keywords: ['full width', 'wide', 'column', 'table', 'layout'] },
   { section: 'chat', label: 'Detail', keywords: ['simple', 'full', 'reader', 'detailed', 'transcript', 'style', 'thinking', 'tool calls', 'chat layout', 'chat'] },
   { section: 'chat', label: 'Open the Preview tab', keywords: ['previews', 'preview', 'canvas', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
   // General: Desktop app (the desktop app's own page)

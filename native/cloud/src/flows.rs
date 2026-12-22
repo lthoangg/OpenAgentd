@@ -1,4 +1,4 @@
-// size-ceiling: 1312 — one module per flow
+// size-ceiling: 1335 — one module per flow
 //! What a device does to join an account and stay in it (spec section 4),
 //! as steps a UI can drive: each step is one `async fn`, and dropping its
 //! future cancels it.
@@ -13,6 +13,7 @@ use crate::code::{self, CodeInput, Joiner, Signer};
 use crate::encoding::{b64, from_b64};
 use crate::keys::{self, random_bytes, Ed25519, Roles, Seed};
 use crate::roster::{self, Chain, Device, Roster};
+use crate::signed_in::Passes;
 use crate::{invite, lines, recovery};
 
 /// Why a flow stopped.
@@ -171,42 +172,55 @@ pub struct Offer {
 /// A poll that gets no answer, `429 rate_limited` or a 5xx is tried again
 /// (after `Retry-After` when the cloud sends one) until the code expires;
 /// then the last such error is returned.
-pub async fn wait_for_sign_in(cloud: &Cloud, code: &DeviceCode) -> FlowResult<SignIn> {
+///
+/// A pass the browser brings `back` is presented at once. One the cloud
+/// does not take changes nothing, and the code can still be approved.
+pub async fn wait_for_sign_in(cloud: &Cloud, code: &DeviceCode, mut back: Option<Passes>) -> FlowResult<SignIn> {
     let deadline = Instant::now() + Duration::from_secs(code.expires_in);
     let mut interval = Duration::from_secs(code.interval);
+    let mut pass: Option<Secret> = None;
     loop {
         // The first poll goes at once: the person may have approved already.
-        let poll = match cloud.device_token(code).await {
-            Ok(p) => p,
+        let wait = match cloud.device_token(code, pass.as_ref()).await {
+            Ok(TokenPoll::Session { session, account_id }) => return Ok(SignIn::Session(Session { session, account_id })),
+            Ok(TokenPoll::Offered { account_id, slot_id }) => return Ok(SignIn::Offered(Offer { account_id, slot_id })),
+            Ok(TokenPoll::Denied) => return Err(FlowError::Denied),
+            Ok(TokenPoll::Expired) => return Err(FlowError::Expired),
+            Ok(poll @ (TokenPoll::Pending | TokenPoll::SlowDown)) => {
+                // A refused pass came between two polls: it says nothing
+                // about how often to poll.
+                if pass.take().is_none() {
+                    interval = crate::api::next_interval(interval, &poll);
+                }
+                if Instant::now() + interval > deadline {
+                    return Err(FlowError::Expired);
+                }
+                interval
+            }
+            // The pass, if any, is kept for the next try.
             Err(e) if e.is_transient() => {
                 let wait = retry_wait(interval, &e);
                 if Instant::now() + wait > deadline {
                     return Err(e.into());
                 }
-                tokio::time::sleep(wait).await;
-                continue;
+                wait
             }
             Err(e) => return Err(e.into()),
         };
-        match &poll {
-            TokenPoll::Session { session, account_id } => return Ok(SignIn::Session(Session { session: session.clone(), account_id: account_id.clone() })),
-            TokenPoll::Offered { account_id, slot_id } => return Ok(SignIn::Offered(Offer { account_id: account_id.clone(), slot_id: slot_id.clone() })),
-            TokenPoll::Denied => return Err(FlowError::Denied),
-            TokenPoll::Expired => return Err(FlowError::Expired),
-            TokenPoll::Pending | TokenPoll::SlowDown => {}
+        match back.as_mut() {
+            Some(back) => tokio::select! {
+                () = tokio::time::sleep(wait) => {}
+                brought = back.next() => pass = Some(brought),
+            },
+            None => tokio::time::sleep(wait).await,
         }
-        interval = crate::api::next_interval(interval, &poll);
-        if Instant::now() + interval > deadline {
-            return Err(FlowError::Expired);
-        }
-        tokio::time::sleep(interval).await;
     }
 }
 
 /// [`wait_for_sign_in`] for a device that showed no scan code. An offer
 /// ends the sign-in: without the code's secret there is nothing to claim.
-pub async fn wait_for_session(cloud: &Cloud, code: &DeviceCode) -> FlowResult<Session> {
-    match wait_for_sign_in(cloud, code).await? {
+pub async fn wait_for_session(cloud: &Cloud, code: &DeviceCode, back: Option<Passes>) -> FlowResult<Session> {
+    match wait_for_sign_in(cloud, code, back).await? {
         SignIn::Session(s) => Ok(s),
         SignIn::Offered(_) => Err(FlowError::JoinEnded),
     }

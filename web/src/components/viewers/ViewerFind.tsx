@@ -71,8 +71,8 @@ export function ViewerFind({ texts, root, onReveal, onClose, label, className }:
   texts: readonly string[]
   /** The element holding the drawn rows. */
   root: () => HTMLElement | null
-  /** Bring row ``row`` into view. */
-  onReveal: (row: number) => void
+  /** Bring row ``row`` into view; the match is its ``nth`` occurrence of ``query``. */
+  onReveal: (row: number, nth: number, query: string) => void
   onClose: () => void
   /** "Find in file", "Find in diff". */
   label: string
@@ -95,8 +95,8 @@ export function ViewerFind({ texts, root, onReveal, onClose, label, className }:
   const revealRef = useRef(onReveal)
   revealRef.current = onReveal
   useEffect(() => {
-    if (match) revealRef.current(match.row)
-  }, [match])
+    if (match) revealRef.current(match.row, match.nth, query)
+  }, [match, query])
 
   // Paint the matches on the drawn rows, again whenever rows are drawn.
   useEffect(() => {

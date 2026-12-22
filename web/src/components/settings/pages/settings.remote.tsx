@@ -31,7 +31,7 @@ import { RecoveredNote } from '@/components/account/RecoverWithCode'
 import { COMPUTER_ROLES, rolesAsked, type Roles } from '@/components/account/RolesChoice'
 import { setupStep } from '@/components/account/setup-step'
 import { SignOutDialog } from '@/components/account/SignOutDialog'
-import { ApiValidationError } from '@/api/client/_shared'
+import { isForbidden } from '@/api/client/_shared'
 import { ErrorDetails } from '@/components/ui/error-details'
 import {
   Body,
@@ -100,8 +100,6 @@ function relayText(relay: RelayState): string {
 /** What each account action is, in ``mutations`` order, for the line that says it failed. */
 const FAILED_ACTION = ['sign in', 'join the account', 'cancel', 'sign out', 'confirm the number', 'recover the account'] as const
 const FAILED_ACTION_NOUN = ['signing in', 'joining', 'cancelling', 'signing out', 'the number', 'the recovery'] as const
-
-const isForbidden = (error: unknown) => error instanceof ApiValidationError && error.status === 403
 
 /** A window that is not this computer's own: where its account is changed instead. */
 export const CHANGE_ON_THAT_COMPUTER = `Change this computer's ${FEATURE_NAME} in Settings → ${ACCOUNT_DEVICES_PAGE} on that computer. Without the app there, run`

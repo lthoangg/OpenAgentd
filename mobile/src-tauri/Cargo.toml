@@ -1,6 +1,6 @@
 [package]
 name = "openagentd-mobile"
-version = "4.4.1"
+version = "4.5.0"
 description = "OpenAgentd mobile shell"
 authors = ["openagentd contributors"]
 license = "Apache-2.0"
@@ -63,10 +63,13 @@ tauri-plugin-fs = "2"
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSArray"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSArray", "NSError"] }
 objc2-ui-kit = { version = "0.3", features = ["UIActivityViewController", "UIApplication", "UIInterface", "UIPopoverPresentationController", "UITraitCollection", "UIViewController", "UIView", "UIWindow", "UIWindowScene"] }
 objc2-core-foundation = { version = "0.3", features = ["CFCGTypes"] }
 dispatch2 = "0.3"
+# The system's sign-in window (`sign_in_window.rs`).
+objc2-authentication-services = { version = "0.3", default-features = false, features = ["std", "block2", "ASWebAuthenticationSession"] }
+block2 = "0.6"
 
 # Keystore credential store, FileProvider sharing, and the cleartext LAN
 # network policy. Android-only: it must be a direct dependency so

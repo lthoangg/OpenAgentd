@@ -39,6 +39,8 @@ pub struct DeviceCodeRow {
     pub device_id: String,
     pub status: CodeStatus,
     pub redeemed: bool,
+    /// A sign-in handed back to the app: (pass, account).
+    pub pass: Option<(String, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -187,6 +189,16 @@ impl Fake {
         row.status = CodeStatus::Approved(account.to_string());
     }
 
+    /// The person signed in to `account` on the page opened with `back`:
+    /// the pass the browser brings to the app.
+    pub fn hand_back(&self, user_code: &str, account: &str) -> String {
+        let pass = rand_id(32);
+        let mut s = self.0.lock().unwrap();
+        let row = s.codes.values_mut().find(|r| r.user_code == user_code).expect("a code");
+        row.pass = Some((pass.clone(), account.to_string()));
+        pass
+    }
+
     pub fn set_code(&self, user_code: &str, status: CodeStatus) {
         let mut s = self.0.lock().unwrap();
         s.codes.values_mut().find(|r| r.user_code == user_code).expect("a code").status = status;
@@ -248,7 +260,10 @@ async fn device_code(State(f): State<Fake>, Form(form): Form<HashMap<String, Str
     let code = user_code();
     let device_code = format!("{code}.{}", rand_id(24));
     let id = device_id(&auth);
-    f.0.lock().unwrap().codes.insert(device_code.clone(), DeviceCodeRow { user_code: code.clone(), device_id: id.clone(), status: CodeStatus::Pending, redeemed: false });
+    f.0.lock()
+        .unwrap()
+        .codes
+        .insert(device_code.clone(), DeviceCodeRow { user_code: code.clone(), device_id: id.clone(), status: CodeStatus::Pending, redeemed: false, pass: None });
     Json(json!({
         "device_code": device_code, "user_code": code, "device_id": id,
         // A malicious-looking URL: clients must ignore it.
@@ -260,7 +275,7 @@ async fn device_code(State(f): State<Fake>, Form(form): Form<HashMap<String, Str
 }
 
 async fn device_token(State(f): State<Fake>, Form(form): Form<HashMap<String, String>>) -> Response {
-    let pending = |s: &Inner| form.get("device_code").and_then(|c| s.codes.get(c)).is_some_and(|r| r.status == CodeStatus::Pending);
+    let pending = |s: &Inner| form.get("device_code").and_then(|c| s.codes.get(c)).is_some_and(|r| r.status == CodeStatus::Pending && r.pass.is_none());
     let hold = {
         let s = f.0.lock().unwrap();
         s.pending_hold.filter(|_| s.token_failures.is_empty() && pending(&s))
@@ -279,9 +294,16 @@ async fn device_token(State(f): State<Fake>, Form(form): Form<HashMap<String, St
         }
         return r;
     }
-    let Some(row) = form.get("device_code").and_then(|c| s.codes.get(c)).cloned() else {
+    let Some(mut row) = form.get("device_code").and_then(|c| s.codes.get(c)).cloned() else {
         return err(400, "invalid_grant");
     };
+    // The right pass is the approval, once.
+    if let (CodeStatus::Pending, Some((pass, account))) = (&row.status, row.pass.clone()) {
+        if form.get("pass") == Some(&pass) {
+            row.status = CodeStatus::Approved(account);
+            s.codes.insert(form["device_code"].clone(), row.clone());
+        }
+    }
     match row.status {
         CodeStatus::Pending => err(400, "authorization_pending"),
         CodeStatus::Denied => err(400, "access_denied"),
@@ -485,6 +507,10 @@ async fn pending_create(State(f): State<Fake>, headers: HeaderMap, Json(body): J
     }
     a.pending.insert(id.clone(), obj);
     a.devices.insert(device, (body["auth_pub"].as_str().unwrap().to_string(), false, false));
+    // Like the cloud: each connected signer hears that a device waits.
+    for (_, out) in f.1.lock().unwrap().presence.iter().filter(|(host, _)| a.devices.get(*host).is_some_and(|d| d.2)) {
+        let _ = out.send(axum::extract::ws::Message::Text(json!({ "type": "pending" }).to_string().into()));
+    }
     (StatusCode::CREATED, Json(json!({ "account_id": account, "enrollment_id": id, "expires_at": 0 }))).into_response()
 }
 

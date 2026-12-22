@@ -39,7 +39,7 @@ describe('useDisplayPrefsStore — Detail on a new install and on one that exist
   it('never overrides a stored pick, whichever it is', async () => {
     for (const style of ['detailed', 'reader'] as const) {
       // What every earlier version wrote: no seeded flag.
-      expect((await launch({ transcriptStyle: style, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0 })).detailSeeded).toBe(true)
+      expect((await launch({ transcriptStyle: style, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })).detailSeeded).toBe(true)
       useDisplayPrefsStore.getState().seedDetail(style === 'reader')
       expect(useDisplayPrefsStore.getState().transcriptStyle).toBe(style)
     }
@@ -69,7 +69,7 @@ describe('useDisplayPrefsStore — transcript style', () => {
     useDisplayPrefsStore.getState().setTranscriptStyle('reader')
 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0 })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })
   })
 
   it('reads a stored style it does not know as Full, what that install showed', async () => {
@@ -91,7 +91,7 @@ describe('useDisplayPrefsStore — removed new session composer setting', () => 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
 
     useDisplayPrefsStore.getState().setTranscriptStyle('detailed')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0 })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })
   })
 })
 
@@ -108,7 +108,7 @@ describe('useDisplayPrefsStore — where previews open', () => {
 })
 
 describe('useDisplayPrefsStore — diff layout', () => {
-  afterEach(() => { useDisplayPrefsStore.setState({ diffLayout: 'unified', keyHintViews: 0 }) })
+  afterEach(() => { useDisplayPrefsStore.setState({ diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 }) })
 
   it('starts unified, remembers side by side, and reads an unknown value as unified', async () => {
     expect(useDisplayPrefsStore.getState().diffLayout).toBe('unified')
@@ -139,5 +139,15 @@ describe('useDisplayPrefsStore — key hint views', () => {
     expect((await launch({ keyHintViews: -3 })).keyHintViews).toBe(0)
     expect((await launch({ keyHintViews: 99 })).keyHintViews).toBe(KEY_HINT_VIEWS)
     expect((await launch({ keyHintViews: 2 })).keyHintViews).toBe(2)
+  })
+
+  it('keeps the chat width, and reads an unknown one as standard', async () => {
+    expect(useDisplayPrefsStore.getState().chatWidth).toBe('standard')
+    useDisplayPrefsStore.getState().setChatWidth('full')
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state.chatWidth).toBe('full')
+
+    localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify({ state: { chatWidth: 'huge' }, version: 0 }))
+    await useDisplayPrefsStore.persist.rehydrate()
+    expect(useDisplayPrefsStore.getState().chatWidth).toBe('standard')
   })
 })

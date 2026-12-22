@@ -12,7 +12,7 @@ export const TEXT_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
   // Data / config
   'json', 'jsonc', 'json5', 'jsonl', 'ndjson', 'ipynb',
   'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'properties', 'env',
-  'gitignore', 'lock', 'csv', 'tsv',
+  'gitignore', 'lock', 'csv', 'tsv', 'psv',
   'xml', 'xsd', 'plist', 'svg',
   // Web
   'ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs',

@@ -4,20 +4,24 @@
  */
 import '@testing-library/jest-dom'
 
-import { afterEach, describe, expect, it } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { renderWithQuery } from '@/__tests__/helpers/comp-nz/render'
 import userEvent from '@testing-library/user-event'
 
 import { THEME_STORAGE_KEY } from '@/lib/theme'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+let phone = false
+mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
+
 import { AppearanceSettingsPage, ChatSettingsPage } from '@/components/settings/pages/settings.general'
 
 afterEach(() => {
   cleanup()
   localStorage.removeItem(THEME_STORAGE_KEY)
   useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', textSize: 'default' })
-  useDisplayPrefsStore.setState({ previewOpen: 'panel' })
+  useDisplayPrefsStore.setState({ previewOpen: 'panel', chatWidth: 'standard' })
+  phone = false
   delete document.documentElement.dataset.textSize
 })
 
@@ -77,7 +81,7 @@ describe('General: Appearance and Session view', () => {
     const detail = screen.getByRole('radiogroup', { name: 'Detail' })
     const simple = screen.getByRole('radio', { name: 'Simple' })
     expect(detail.contains(simple)).toBe(true)
-    expect(screen.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(detail).getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('Simple shows answers and folds the work. Full shows every step and number.')).toBeTruthy()
     expect(screen.queryByText(/Reader/)).toBeNull()
 
@@ -105,5 +109,19 @@ describe('General: Appearance and Session view', () => {
 
     expect(previews.contains(screen.getByRole('radio', { name: 'When I choose' }))).toBe(true)
     expect(useDisplayPrefsStore.getState().previewOpen).toBe('click')
+  })
+
+  it('sets the chat width, except on a phone, where the chat already fills the screen', async () => {
+    const user = userEvent.setup()
+    render(<ChatSettingsPage />)
+    const width = screen.getByRole('radiogroup', { name: 'Chat width' })
+    expect(within(width).getByRole('radio', { name: 'Standard' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(width).getByRole('radio', { name: 'Full' }))
+    expect(useDisplayPrefsStore.getState().chatWidth).toBe('full')
+
+    cleanup()
+    phone = true
+    render(<ChatSettingsPage />)
+    expect(screen.queryByRole('radiogroup', { name: 'Chat width' })).toBeNull()
   })
 })

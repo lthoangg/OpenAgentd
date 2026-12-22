@@ -361,6 +361,20 @@ describe("useAgentCommands — navigation", () => {
 //  Layout — find, text size, reset
 // ════════════════════════════════════════════════════════════════════════════
 describe("useAgentCommands — layout", () => {
+  it("switches the chat between standard and full width, saying which it is in", () => {
+    const { result } = renderHook(() => useAgentCommands(makeArgs()))
+    const width = () => byId(result.current, "chat-width")
+    expect(width().label).toBe("Full-width chat")
+    expect(width().description).toBe("Let the chat fill its panel")
+
+    act(() => width().action())
+    expect(useDisplayPrefsStore.getState().chatWidth).toBe("full")
+    expect(width().label).toBe("Standard-width chat")
+
+    act(() => width().action())
+    expect(useDisplayPrefsStore.getState().chatWidth).toBe("standard")
+  })
+
   it("lists the layout commands only when the shell can run them", () => {
     const none = renderHook(() => useAgentCommands(makeArgs()))
     for (const id of ["find-in-session"]) {

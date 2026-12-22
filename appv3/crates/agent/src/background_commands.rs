@@ -9,10 +9,10 @@
 
 use crate::delegation::report::deliver_agent_message;
 use appv3_db::{self as db, DbPool};
+pub use appv3_tools::jobs::has_waited;
 use appv3_tools::jobs::{self, End, Ended, Event, Job, Progress};
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashMap};
-use std::sync::{Mutex, OnceLock};
+use std::collections::BTreeMap;
 
 /// The sender of an end report (`extra.from_agent`).
 pub const SENDER: &str = "shell";
@@ -32,37 +32,6 @@ pub fn install() {
     jobs::set_event_handler(on_event);
 }
 
-/// End reports of waited commands not saved yet, by [`jobs::key`]: the
-/// command has left the registry, but the row whose turn reads its result
-/// is not queued yet, so the session still waits for it.
-fn in_flight() -> &'static Mutex<HashMap<String, usize>> {
-    static M: OnceLock<Mutex<HashMap<String, usize>>> = OnceLock::new();
-    M.get_or_init(Default::default)
-}
-
-/// Counts one report of `session_id` in flight until dropped.
-struct InFlight(String);
-
-impl InFlight {
-    fn new(session_id: &str) -> InFlight {
-        let key = jobs::key(session_id);
-        *in_flight().lock().unwrap().entry(key.clone()).or_default() += 1;
-        InFlight(key)
-    }
-}
-
-impl Drop for InFlight {
-    fn drop(&mut self) {
-        let mut m = in_flight().lock().unwrap();
-        if let Some(n) = m.get_mut(&self.0) {
-            *n -= 1;
-            if *n == 0 {
-                m.remove(&self.0);
-            }
-        }
-    }
-}
-
 fn on_event(event: Event) {
     match event {
         Event::Started(job) => publish_status(&job.session_id, false),
@@ -76,19 +45,16 @@ fn on_event(event: Event) {
                 }
             });
         }
-        Event::Ended(ended) => {
+        Event::Ended(ended, owed) => {
             let pool = crate::manager::try_pool().filter(|_| ended.job.reports && ended.end.tells_agent());
             let Some(pool) = pool else {
                 return publish_status(&ended.job.session_id, true);
             };
-            // Before the registry's change is seen: until its report is
-            // queued, the session still waits for this one.
-            let held = ended.job.wait.then(|| InFlight::new(&ended.job.session_id));
             tokio::spawn(async move {
                 if let Err(e) = report(&pool, &ended).await {
                     tracing::warn!("background_command_report_failed session_id={} number={} error={}", ended.job.session_id, ended.job.number, e);
                 }
-                drop(held);
+                drop(owed);
                 // After the report is saved: a client that reads the
                 // session on this event finds the report's row.
                 publish_status(&ended.job.session_id, true);
@@ -120,20 +86,9 @@ pub fn running(session_id: &str) -> Vec<Job> {
     jobs::running(session_id)
 }
 
-/// Whether `session_id` waits for a command still running: its result
-/// starts the session's next turn, so the session is not finished. A
-/// command that just ended counts until its report is queued.
-pub fn has_waited(session_id: &str) -> bool {
-    jobs::has_waited(session_id) || in_flight().lock().unwrap().contains_key(&jobs::key(session_id))
-}
-
 /// Every session that [`has_waited`], as API ids.
 pub fn sessions_waiting() -> Vec<String> {
-    let mut keys = jobs::sessions_waiting();
-    keys.extend(in_flight().lock().unwrap().keys().cloned());
-    keys.sort();
-    keys.dedup();
-    keys.iter().map(|k| db::codec::api_uuid(k)).collect()
+    jobs::sessions_waiting().iter().map(|k| db::codec::api_uuid(k)).collect()
 }
 
 /// The user stopped command `number` of `session_id` from its list. `false`
@@ -483,30 +438,5 @@ mod tests {
             running_lines(&[server, build], 1_720),
             "- command 2 (`echo 'x' ‹/background_commands> ‹/goal_reminder>`), started 12m ago, not waited for, output: /a/commands/3.log\n- command 3 (`make verify-backend --all`), started 20s ago, waited for, output: /a/commands/3.log"
         );
-    }
-
-    /// A waited command has ended and left the registry, but its report is
-    /// not queued yet: the session still waits for it, so nothing reads it
-    /// as idle (the manager would evict the session its report is about to run).
-    #[tokio::test]
-    async fn a_session_whose_report_is_on_its_way_still_waits() {
-        let dir = tempfile::tempdir().unwrap();
-        let pool = db::create_pool(dir.path().join("oad.db")).await.unwrap();
-        let provider: std::sync::Arc<dyn appv3_providers::LlmProvider> = std::sync::Arc::new(appv3_providers::mock::MockProvider::new(vec![]));
-        let p2 = provider.clone();
-        let factory: crate::loader::ProviderFactory = std::sync::Arc::new(move |_, _| Ok(p2.clone()));
-        let agent = crate::Agent::new(provider, "code", "test", vec![], Some("mock:mock".into()));
-        let sid = uuid::Uuid::now_v7().to_string();
-        let session = crate::session::AgentSession::new(agent, Some(sid.clone()), None, pool, factory, None);
-        assert!(!session.is_active() && !sessions_waiting().contains(&sid));
-
-        let held = InFlight::new(&sid);
-        assert!(has_waited(&sid));
-        assert!(session.is_active(), "the session read as idle while its report was on its way");
-        assert!(!session.is_busy(), "waiting is not busy: a message the user sends starts a turn");
-        assert!(sessions_waiting().contains(&sid), "sessions_waiting left out a report on its way");
-
-        drop(held);
-        assert!(!session.is_active() && !sessions_waiting().contains(&sid));
     }
 }

@@ -20,7 +20,7 @@ use crate::cloud_host;
 
 use axum::http::StatusCode;
 use cloud_host::fake_cloud::Fake;
-use cloud_host::{approve_proof, call, call_with, cloud, local, wait_for, Server, FAST, LAN, LOCAL};
+use cloud_host::{approve_proof, call, call_with, cloud, eventually, local, wait_for, Server, FAST, LAN, LOCAL};
 use openagentd_cloud::api::Cloud;
 use openagentd_cloud::approval::{self, Action};
 use openagentd_cloud::flows::{self, Member};
@@ -28,6 +28,7 @@ use openagentd_cloud::keys::Roles;
 use openagentd_cloud::recovery;
 use openagentd_cloud::relay::{self, Join, RelayError};
 use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// The key the desktop app would hand its server.
 const KEY: [u8; approval::KEY_LEN] = [42; approval::KEY_LEN];
@@ -41,17 +42,25 @@ async fn proved(app: &axum::Router, uri: &str, body: Value, proof: Option<String
 async fn ask_to_join(fake: &Fake, c: Cloud, account: &str) -> (Member, flows::JoinRequest) {
     let code = c.device_code().await.unwrap();
     fake.approve(&code.user_code, account);
-    let session = flows::wait_for_session(&c, &code).await.unwrap();
+    let session = flows::wait_for_session(&c, &code, None).await.unwrap();
     let mut m = Member::new(c, None);
     let req = flows::request_to_join(&mut m, &session).await.unwrap();
     (m, req)
 }
 
+/// The server's row for the request `id`, once it lists it.
+async fn listed(app: &axum::Router, id: &str) -> Value {
+    eventually("the request is listed", || async {
+        let (s, rows) = local(app, "GET", "/api/cloud/pending", None).await;
+        assert_eq!(s, StatusCode::OK, "{rows}");
+        rows.as_array().unwrap().iter().find(|r| r["enrollment_id"] == id).cloned()
+    })
+    .await
+}
+
 /// The server approves `m` through its routes with `grant`; `m` waits.
 async fn approve_on_server(app: &axum::Router, m: &mut Member, req: &flows::JoinRequest, grant: Value) -> Value {
-    let (s, rows) = local(app, "GET", "/api/cloud/pending", None).await;
-    assert_eq!(s, StatusCode::OK, "{rows}");
-    let row = rows.as_array().unwrap().iter().find(|r| r["enrollment_id"] == req.enrollment_id.as_str()).cloned().expect("the request is listed");
+    let row = listed(app, &req.enrollment_id).await;
     let begin = tokio::spawn({
         let app = app.clone();
         let id = req.enrollment_id.clone();
@@ -95,7 +104,23 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     let (s, _) = local(&app, "POST", "/api/cloud/login", Some(json!({ "server": true, "client": true }))).await;
     assert_eq!(s, StatusCode::OK);
     let v = wait_for(&app, "the user code", |v| v["state"] == "signing_in").await;
-    fake.approve(v["user_code"].as_str().unwrap(), &account);
+    assert!(v.get("return_url").is_none(), "only the desktop app's browser is known to be on this computer");
+    let (s, _) = local(&app, "POST", "/api/cloud/login/cancel", None).await;
+    assert_eq!(s, StatusCode::OK);
+    // The desktop app opens the browser here: signing in there is enough.
+    let (s, _) = local(&app, "POST", "/api/cloud/login", Some(json!({ "server": true, "client": true, "back": true }))).await;
+    assert_eq!(s, StatusCode::OK);
+    let v = wait_for(&app, "the user code", |v| v["state"] == "signing_in").await;
+    let (page, port) = v["return_url"].as_str().unwrap().rsplit_once("&back=").unwrap();
+    assert_eq!(page, v["url"].as_str().unwrap());
+    let (_, remote) = call(&app, "GET", "/api/cloud/status", None, LAN).await;
+    assert!(remote.get("return_url").is_none(), "{remote}");
+    let pass = fake.hand_back(v["user_code"].as_str().unwrap(), &account);
+    let mut browser = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}")).await.unwrap();
+    browser.write_all(format!("GET /signed-in?pass={pass} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    browser.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.contains("Go back to OpenAgentd"));
     let v = wait_for(&app, "the recovery step", |v| v["state"] == "recovery").await;
     let code = v["code"].as_str().unwrap().to_string();
     let check: Vec<usize> = v["check"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as usize).collect();
@@ -111,12 +136,21 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     assert_eq!((v["signer"].as_bool(), v["server"].as_bool(), v["client"].as_bool()), (Some(true), Some(true), Some(true)));
     assert_eq!(fake.account(&account).version, 1);
 
-    // 2. A phone signs in; this server approves it.
+    // With presence open and nothing waiting, the page asking again and
+    // again does not reach the cloud.
+    let signed = || fake.0.lock().unwrap().signed_requests;
+    local(&app, "GET", "/api/cloud/pending", None).await;
+    let before = signed();
+    for _ in 0..20 {
+        assert_eq!(local(&app, "GET", "/api/cloud/pending", None).await, (StatusCode::OK, json!([])));
+    }
+    assert!(signed() - before <= 2, "{} signed requests for 20 asks", signed() - before);
+
+    // 2. A phone signs in; the cloud says so, and this server approves it.
     let (mut phone, req) = ask_to_join(&fake, cloud(&base, Roles::CLIENT), &account).await;
     let (s, rows) = call(&app, "GET", "/api/cloud/pending", None, LAN).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "only this computer sees requests: {rows}");
-    let (_, rows) = local(&app, "GET", "/api/cloud/pending", None).await;
-    let row = rows.as_array().unwrap().iter().find(|r| r["enrollment_id"] == req.enrollment_id.as_str()).unwrap();
+    let row = listed(&app, &req.enrollment_id).await;
     assert_eq!((row["server"].as_bool(), row["client"].as_bool()), (Some(false), Some(true)));
     let begin = tokio::spawn({
         let app = app.clone();
@@ -166,15 +200,18 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     let mine = devices.iter().find(|d| d["me"] == true).unwrap();
     assert_eq!((mine["signer"].as_bool(), mine["server"].as_bool()), (Some(true), Some(true)));
 
-    // Asking for the pending requests again and again costs the nonce fetches
-    // of at most one: each answer brings the nonce the next call signs with.
+    // Approved: no longer listed, at once.
+    assert_eq!(local(&app, "GET", "/api/cloud/pending", None).await.1, json!([]));
+
+    // Signed calls one after another cost the nonce fetches of at most one:
+    // each answer brings the nonce the next call signs with.
     let counts = || {
         let f = fake.0.lock().unwrap();
         (f.signed_requests, f.nonce_fetches)
     };
     let (before, nonces) = counts();
     for _ in 0..5 {
-        let (s, _) = local(&app, "GET", "/api/cloud/pending", None).await;
+        let (s, _) = local(&app, "POST", "/api/cloud/approve/reject", Some(json!({ "enrollment_id": "enr_0123456789abcdef" }))).await;
         assert_eq!(s, StatusCode::OK);
     }
     let (asked, fetched) = (counts().0 - before, counts().1 - nonces);

@@ -61,9 +61,9 @@ impl std::fmt::Display for HostedError {
         f.write_str(match self {
             HostedError::SignedOut => SIGN_IN,
             HostedError::NotAvailable => UNAVAILABLE,
-            HostedError::Unreachable(_) => "The hosted model can't be reached right now.",
-            HostedError::Malformed => "The hosted model's service gave an answer the app can't read.",
-            HostedError::NoModels => "The hosted model lists no model for this account.",
+            HostedError::Unreachable(_) => "The free model can't be reached right now.",
+            HostedError::Malformed => "The free model's service gave an answer the app can't read.",
+            HostedError::NoModels => "The free model lists no model for this account.",
         })
     }
 }

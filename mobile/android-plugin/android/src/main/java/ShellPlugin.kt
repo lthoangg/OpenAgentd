@@ -15,6 +15,13 @@ import android.webkit.WebView
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.ActivityResultCallback
+import androidx.activity.result.ActivityResultCaller
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.browser.auth.AuthTabIntent
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.FileProvider
 import androidx.core.graphics.Insets
@@ -55,6 +62,12 @@ class CloudKeyArgs {
 class PushContextArgs {
     /** JSON, or null to forget it (signed out). */
     var json: String? = null
+}
+
+@InvokeArg
+class SignInWindowArgs {
+    lateinit var url: String
+    lateinit var scheme: String
 }
 
 @InvokeArg
@@ -567,6 +580,49 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
             backInApp = args.inApp
             backAtRoot = args.atRoot
             invoke.resolve()
+        }
+    }
+
+    /**
+     * Whether the default browser has Auth Tab. Without it the system would
+     * open a Custom Tab, whose link another app may claim.
+     */
+    @Command
+    fun signInWindowAvailable(invoke: Invoke) {
+        val browser = CustomTabsClient.getPackageName(host, emptyList())
+        val answer = JSObject()
+        answer.put("available", browser != null && CustomTabsClient.isAuthTabSupported(host, browser))
+        invoke.resolve(answer)
+    }
+
+    /** Shows the sign-in page; answers `{ link? }` when it closes, with the link the page went to. */
+    @Command
+    fun openSignInWindow(invoke: Invoke) {
+        val args = invoke.parseArgs(SignInWindowArgs::class.java)
+        host.runOnUiThread {
+            val owner = host as? ComponentActivity
+                ?: return@runOnUiThread invoke.reject("The sign-in page did not open")
+            // Registered per use: the plugin outlives an activity, and the
+            // library's own way must run before the activity starts.
+            var launcher: ActivityResultLauncher<Intent>? = null
+            val caller = object : ActivityResultCaller {
+                override fun <I, O> registerForActivityResult(contract: ActivityResultContract<I, O>, callback: ActivityResultCallback<O>) =
+                    registerForActivityResult(contract, owner.activityResultRegistry, callback)
+                override fun <I, O> registerForActivityResult(contract: ActivityResultContract<I, O>, registry: ActivityResultRegistry, callback: ActivityResultCallback<O>) =
+                    registry.register("openagentd-sign-in", contract, callback)
+            }
+            try {
+                launcher = AuthTabIntent.registerActivityResultLauncher(caller) { result ->
+                    launcher?.unregister()
+                    val answer = JSObject()
+                    if (result.resultCode == AuthTabIntent.RESULT_OK) result.resultUri?.let { answer.put("link", it.toString()) }
+                    invoke.resolve(answer)
+                }
+                AuthTabIntent.Builder().build().launch(launcher, Uri.parse(args.url), args.scheme)
+            } catch (ex: Exception) {
+                launcher?.unregister()
+                invoke.reject(ex.message ?: "The sign-in page did not open")
+            }
         }
     }
 

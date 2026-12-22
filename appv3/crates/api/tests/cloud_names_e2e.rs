@@ -55,7 +55,7 @@ async fn names_follow_the_account_and_departed_devices_are_hidden() {
     let mut phone = Member::new(cloud(&base, Roles::CLIENT), None);
     let code = phone.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&phone.cloud, &code).await.unwrap();
+    let session = flows::wait_for_session(&phone.cloud, &code, None).await.unwrap();
     assert!(matches!(flows::request_to_join(&mut phone, &session).await, Err(flows::FlowError::EmptyAccount)));
     flows::genesis(&mut phone, &session, GenesisDraft::new()).await.unwrap();
     let phone_id = phone.cloud.device_id();

@@ -316,17 +316,14 @@ fn allowance_name(error: &Value) -> Option<String> {
 pub fn hosted_final(refusal: &HostedRefusal) -> Option<AgentError> {
     let (message, code, resets_at): (String, _, _) = match refusal {
         HostedRefusal::Busy => return None,
-        HostedRefusal::UsageLimit { resets_at } => ("The hosted model's allowance is used up. Pick another model to keep working now.".into(), "usage_limit_reached", *resets_at),
+        HostedRefusal::UsageLimit { resets_at } => ("The free model's allowance is used up. Pick another model to keep working now.".into(), "usage_limit_reached", *resets_at),
         HostedRefusal::HighUsage { resets_at } => {
-            ("The hosted model is unavailable due to high usage. Pick another model to keep working now.".into(), "hosted_model_unavailable", *resets_at)
+            ("The free model is unavailable due to high usage. Pick another model to keep working now.".into(), "hosted_model_unavailable", *resets_at)
         }
-        HostedRefusal::NoAccess => ("This account doesn't have access to the hosted model. Pick another model to keep working.".into(), "model_access_required", None),
-        HostedRefusal::Off => ("The hosted model is off for now. Pick another model to keep working.".into(), "hosted_model_off", None),
+        HostedRefusal::NoAccess => ("This account doesn't have access to the free model. Pick another model to keep working.".into(), "model_access_required", None),
+        HostedRefusal::Off => ("The free model is off for now. Pick another model to keep working.".into(), "hosted_model_off", None),
         HostedRefusal::AllowanceEnded { name } => (
-            format!(
-                "{} ended. To keep working, add your own API key, sign in to a provider, or pick a local model.",
-                name.as_deref().unwrap_or("The hosted model's free allowance")
-            ),
+            format!("{} ended. To keep working, add your own API key, sign in to a provider, or pick a local model.", name.as_deref().unwrap_or("The free allowance")),
             "allowance_ended",
             None,
         ),
@@ -335,7 +332,7 @@ pub fn hosted_final(refusal: &HostedRefusal) -> Option<AgentError> {
 }
 
 /// What the user is told when the hosted model stayed busy through every retry.
-pub const HOSTED_BUSY_MESSAGE: &str = "The hosted model is busy right now. Try again in a moment, or pick another model.";
+pub const HOSTED_BUSY_MESSAGE: &str = "The free model is busy right now. Try again in a moment, or pick another model.";
 
 /// Upper bound on credential switches within one model call.
 pub const MAX_CREDENTIAL_SWITCHES: i64 = 16;

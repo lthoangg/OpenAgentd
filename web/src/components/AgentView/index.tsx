@@ -31,7 +31,7 @@ import { liveBlockTail } from '@/utils/blocks'
 import { useUIStore } from '@/stores/useUIStore'
 import { latestMCPAppResourceBlockIdsFromParts, latestMCPAppResources, mcpAppResourceUri } from '@/utils/mcp-app-artifacts'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { useChatColumn, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useTranscriptFollowStore } from '@/stores/useTranscriptFollowStore'
 import { usePromptStepKeys } from './usePromptStepKeys'
 import type { ContentBlock } from '@/api/types'
@@ -246,6 +246,7 @@ export function AgentView({
   // `[...blocks, ...liveTail]` copy is never needed here — nothing reads full
   // merged content, only counts and the last block).
   const liveTail = useMemo(() => liveBlockTail(blocks, currentBlocks), [blocks, currentBlocks])
+  const column = useChatColumn()
   const readerTranscript = useDisplayPrefsStore((s) => s.transcriptStyle === 'reader')
   const totalLen = blocks.length + liveTail.length
   // Reader mode folds a subagent's report into the turn it arrived in.
@@ -416,6 +417,7 @@ export function AgentView({
     sessionId,
     isUserMessage,
     isEmpty,
+    columnWidth: column,
     onLoadOlderTop: handleLoadOlderTopTrigger,
     topInset: runwayPx,
     onScrollRest,
@@ -839,7 +841,7 @@ export function AgentView({
         ref={contentRef}
         inert={hold !== null}
         data-session-hold={hold?.kind}
-        className={`mx-auto max-w-3xl px-3 py-5 transition-opacity duration-(--motion-fast) ease-(--ease-in-out) sm:px-4 sm:py-6${hold?.kind === 'outgoing' ? ' opacity-70' : ''}`}
+        className={`mx-auto ${column} px-3 py-5 transition-opacity duration-(--motion-fast) ease-(--ease-in-out) sm:px-4 sm:py-6${hold?.kind === 'outgoing' ? ' opacity-70' : ''}`}
       >
         {isEmpty && isLoadingHistory && <TranscriptSkeleton />}
         {/* Touch: room above the first turn for earlier ones to land in

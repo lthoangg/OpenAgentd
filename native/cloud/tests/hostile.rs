@@ -69,7 +69,7 @@ async fn bodies_over_one_mib_are_refused() {
         expires_in: 60,
         interval: 1,
     };
-    assert_eq!(c.device_token(&code).await.unwrap_err().code, "bad_response");
+    assert_eq!(c.device_token(&code, None).await.unwrap_err().code, "bad_response");
     // A refused relay upgrade with a huge error body: refused, code unknown.
     let c = cloud(&base, Some("acct"));
     match relay::open_socket(&c, &relay::http1_client(), "/big").await {

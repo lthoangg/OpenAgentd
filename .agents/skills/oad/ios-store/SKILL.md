@@ -111,7 +111,9 @@ build in.
 - Select a build by version and build number, never "latest": right after an
   upload, "latest" can still be the previous build.
 - Never create a second review submission for a version that already has one;
-  inspect the existing one.
+  inspect the existing one. To replace an older version still in review, run
+  `submit-app-store.yml` with `withdraw=true`: it withdraws that one once the
+  new build is there.
 - Contact details and other personal data go only into App Store Connect, never
   into the repository, commits, or CI logs.
 

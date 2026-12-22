@@ -15,9 +15,10 @@
  * It reads bottom-up there, so the toasts sit lowest and the newest one
  * nearest the bottom edge.
  */
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { ToastStack } from '@/components/ToastStack'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { isDesktopShell } from '@/lib/desktop-shell'
 import { lazySurface } from '@/lib/lazy-surface'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -25,6 +26,7 @@ import { useToastStore } from '@/stores/useToastStore'
 // out of the startup bundle and prefetched while the app is idle.
 const LspInstallPrompt = lazySurface(() => import('@/components/LspInstallPrompt'), 'LspInstallPrompt')
 const UpdateCard = lazySurface(() => import('@/components/UpdateCard'), 'UpdateCard')
+const AddPhoneOffer = lazySurface(() => import('@/components/account/AddPhoneOffer'), 'AddPhoneOffer')
 
 /** What a phone's notices stay above, on whichever page is in front. */
 const FLOOR_SELECTOR = '[data-composer-dock], [data-sessions-new-area]'
@@ -43,8 +45,11 @@ function measureFloor(): number | null {
   return top < height ? height - top + FLOOR_GAP : null
 }
 
-/** Measured when a notice appears and when the window or the keyboard resizes it. */
-function useNoticeFloor(on: boolean): number | null {
+/**
+ * Measured when a notice appears or leaves (a toast, or anything that
+ * changes the column's size) and when the window or the keyboard resizes it.
+ */
+function useNoticeFloor(on: boolean, column: RefObject<HTMLElement | null>): number | null {
   const count = useToastStore((s) => s.toasts.length)
   const [floor, setFloor] = useState<number | null>(null)
   useEffect(() => {
@@ -52,22 +57,27 @@ function useNoticeFloor(on: boolean): number | null {
     const update = () => setFloor(measureFloor())
     update()
     const viewport = window.visualViewport
+    const size = new ResizeObserver(update)
+    if (column.current) size.observe(column.current)
     window.addEventListener('resize', update)
     viewport?.addEventListener('resize', update)
     return () => {
+      size.disconnect()
       window.removeEventListener('resize', update)
       viewport?.removeEventListener('resize', update)
     }
-  }, [on, count])
+  }, [on, count, column])
   return on ? floor : null
 }
 
 export function FloatingNotices() {
   const phone = useIsPhone()
-  const floor = useNoticeFloor(phone)
+  const column = useRef<HTMLDivElement>(null)
+  const floor = useNoticeFloor(phone, column)
   const style = floor === null ? undefined : ({ '--notice-floor': `${floor}px` } as CSSProperties)
   return (
     <div
+      ref={column}
       data-floating-notices
       data-edge={phone ? 'bottom' : 'top'}
       style={style}
@@ -78,6 +88,7 @@ export function FloatingNotices() {
       <ToastStack edge={phone ? 'bottom' : 'top'} />
       <LspInstallPrompt />
       <UpdateCard />
+      {isDesktopShell() && <AddPhoneOffer />}
     </div>
   )
 }

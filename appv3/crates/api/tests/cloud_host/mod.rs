@@ -169,7 +169,7 @@ pub async fn phone_with_account(fake: &Fake, base: &str) -> (Member, String) {
     let c = cloud(base, Roles::CLIENT);
     let code = c.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&c, &code).await.unwrap();
+    let session = flows::wait_for_session(&c, &code, None).await.unwrap();
     let mut m = Member::new(c, None);
     flows::genesis(&mut m, &session, GenesisDraft::new()).await.unwrap();
     (m, account)

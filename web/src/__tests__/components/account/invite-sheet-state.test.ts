@@ -50,9 +50,10 @@ describe('invite sheet machine', () => {
     expect(run([{ type: 'start' }], ended)).toEqual({ kind: 'starting' })
   })
 
-  it('cancels on close unless it was added or already closed', () => {
-    const live: InviteSheetState[] = [INVITE_UNSTARTED, { kind: 'starting' }, OPEN, ADDING, { kind: 'ended', end: 'ended' }]
+  it('cancels on close unless none was asked for, it was added, or it already closed', () => {
+    const live: InviteSheetState[] = [{ kind: 'starting' }, OPEN, ADDING, { kind: 'ended', end: 'ended' }]
     for (const s of live) expect(cancelsOnClose(s)).toBe(true)
+    expect(cancelsOnClose(INVITE_UNSTARTED)).toBe(false)
     expect(cancelsOnClose({ kind: 'added' })).toBe(false)
     expect(cancelsOnClose({ kind: 'closed' })).toBe(false)
   })

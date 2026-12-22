@@ -1,3 +1,4 @@
+use super::handler::read_roster_note;
 use super::*;
 
 /// The presence client reports `appv3_core::VERSION` to the cloud, which

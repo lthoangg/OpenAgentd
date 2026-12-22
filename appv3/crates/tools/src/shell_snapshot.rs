@@ -3,18 +3,22 @@
 //! Without snapshots every `shell` call runs as a login shell that sources `.zshrc` /
 //! `.bashrc` so aliases, functions and PATH tweaks work. Typical rc files
 //! (oh-my-zsh, nvm, compinit) cost 100+ ms per call. Instead, one login+rc
-//! shell dumps its functions (minus `_*` completion functions), aliases,
-//! non-default options and the environment variables the rc changed into a
-//! script; each call then runs a plain `-c` shell that sources it.
+//! shell dumps its functions (minus zsh's unloaded `_*` completion stubs),
+//! aliases, umask, zsh's `fpath`, named directories, modules and disabled
+//! builtins, non-default options and the environment variables the rc changed
+//! into a script; each call then runs a plain `-c` shell that sources it.
+//! Variables the rc sets without exporting are not kept.
 //!
 //! Trade-offs: rc side effects are not re-run per call, and rc
 //! changes are picked up when an rc file's mtime/size changes or after
 //! [`MAX_AGE`] (for files the rc sources indirectly; an aged snapshot keeps
-//! serving while it rebuilds in the background). Any build failure falls
-//! back to the plain login+rc argv; `OPENAGENTD_SHELL_SNAPSHOT=false` disables snapshots.
+//! serving while it rebuilds in the background). Any build failure, or a
+//! snapshot that does not load to its last line, falls back to the plain
+//! login+rc argv; `OPENAGENTD_SHELL_SNAPSHOT=false` disables snapshots.
 //! The script can hold values the rc exports, so it is written owner-only.
 
 use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsStr;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -43,11 +47,11 @@ impl Kind {
         }
     }
 
-    /// rc files whose changes invalidate a snapshot.
-    fn rc_files(self, home: &Path, env: &HashMap<String, String>) -> Vec<PathBuf> {
+    /// rc files whose changes invalidate a snapshot; `zdotdir` is where zsh's are, if not in `home`.
+    fn rc_files(self, home: &Path, zdotdir: Option<&Path>) -> Vec<PathBuf> {
         match self {
             Kind::Zsh => {
-                let z = env.get("ZDOTDIR").map(PathBuf::from).unwrap_or_else(|| home.to_path_buf());
+                let z = zdotdir.unwrap_or(home);
                 let mut v: Vec<PathBuf> =
                     ["/etc/zshenv", "/etc/zprofile", "/etc/zshrc", "/etc/zlogin", "/etc/zsh/zshenv", "/etc/zsh/zprofile", "/etc/zsh/zshrc"].iter().map(PathBuf::from).collect();
                 v.push(home.join(".zshenv"));
@@ -62,14 +66,16 @@ impl Kind {
         }
     }
 
-    /// Run by a login+rc shell; `$1` = body file, `$2` = env file.
+    /// Run by a login+rc shell; `$1` = body file, `$2` = env file, `$3` = file for zsh's `ZDOTDIR`.
+    /// The line editor's and completion's modules are left out: a `-c` shell has no use for them.
+    /// `-FL` keeps which features were loaded: all of `zsh/files` would replace `rm` and `mv`.
     fn dump_script(self) -> &'static str {
         match self {
             Kind::Zsh => {
-                r#"{ for f in ${(k)functions}; do [[ $f == _* ]] || typeset -f -- "$f"; done; alias -L; echo '#__openagentd_options__'; setopt; } > "$1" 2>/dev/null; env -0 > "$2""#
+                r#"{ for f in ${(k)functions}; do [[ $f == _* && ${functions[$f]} == "builtin autoload -X"* ]] || typeset -f -- "$f"; done; alias -L; alias -sL; hash -dL; for m in ${(f)"$(zmodload -FL)"}; do [[ $m == *zsh/(main|zle|comp)* ]] || print -r -- "$m"; done; for b in ${(k)dis_builtins}; do print -r -- "disable $b"; done; print -r -- "fpath=(${(@q)fpath})"; echo "umask $(umask)"; echo '#__openagentd_options__'; setopt; } > "$1" 2>/dev/null; print -rn -- "$ZDOTDIR" > "$3"; command env -0 > "$2""#
             }
             Kind::Bash => {
-                r#"{ for f in $(compgen -A function); do [[ $f == _* ]] || declare -f -- "$f"; done; alias -p; echo '#__openagentd_options__'; shopt -p; } > "$1" 2>/dev/null; env -0 > "$2""#
+                r#"{ for f in $(compgen -A function); do declare -f -- "$f"; done; alias -p; echo "umask $(umask)"; echo '#__openagentd_options__'; shopt -p; } > "$1" 2>/dev/null; command env -0 > "$2""#
             }
         }
     }
@@ -101,9 +107,8 @@ fn fingerprint(files: &[PathBuf]) -> u64 {
 fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>, never_export: &[&str]) -> String {
     let mut out = String::from("# openagentd shell snapshot (generated; safe to delete)\n");
     let (defs, options) = body.split_once(&format!("{OPTIONS_MARKER}\n")).unwrap_or((body, ""));
-    out.push_str(defs);
-    if !defs.is_empty() && !defs.ends_with('\n') {
-        out.push('\n');
+    if kind == Kind::Zsh {
+        out.push_str(defs);
     }
     for line in options.lines().map(str::trim).filter(|l| !l.is_empty()) {
         match kind {
@@ -122,6 +127,11 @@ fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>,
             }
         }
     }
+    // After the options: bash cannot parse an `extglob` pattern in a function before
+    // `shopt -s extglob`.
+    if kind == Kind::Bash {
+        out.push_str(defs);
+    }
     let mut rc: BTreeMap<String, String> = BTreeMap::new();
     for kv in rc_env.split(|b| *b == 0) {
         let kv = String::from_utf8_lossy(kv);
@@ -138,22 +148,40 @@ fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>,
     for k in base.keys().filter(|k| !rc.contains_key(*k) && !skip(k)) {
         out.push_str(&format!("unset {k}\n"));
     }
+    // `source` returns the last command's status: 0 only when it got this far.
+    out.push_str(":\n");
     out
 }
 
 /// Build a snapshot with `shell_bin` (a login+rc shell using `rc_prefix`,
 /// the rc-sourcing prelude the plain argv runs before `eval`) under `env`.
-pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dest: &Path) -> Result<(), String> {
+/// Returns the `ZDOTDIR` the rc files left, which `~/.zshenv` may set without exporting.
+pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dest: &Path) -> Result<Option<PathBuf>, String> {
     let dir = dest.parent().ok_or("snapshot path has no parent")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let tmp = tempfile::Builder::new().prefix(".snapshot-").tempdir_in(dir).map_err(|e| e.to_string())?;
-    let (body_f, env_f) = (tmp.path().join("body"), tmp.path().join("env"));
+    let (body_f, env_f, zdotdir_f) = (tmp.path().join("body"), tmp.path().join("env"), tmp.path().join("zdotdir"));
     let script = format!("{rc_prefix} {}", kind.dump_script());
+    let args = [OsStr::new("-l"), OsStr::new("-c"), OsStr::new(&script), OsStr::new("openagentd"), body_f.as_os_str(), env_f.as_os_str(), zdotdir_f.as_os_str()];
+    run_shell(shell_bin, &args, env, dir).await?;
+    let body = std::fs::read_to_string(&body_f).map_err(|e| e.to_string())?;
+    let rc_env = std::fs::read(&env_f).map_err(|e| e.to_string())?;
+    if rc_env.is_empty() {
+        return Err("rc shell produced no environment".into());
+    }
+    let script_f = tmp.path().join("snapshot");
+    appv3_core::secret_files::write_secret_file(&script_f, &render(kind, &body, &rc_env, env, never_export)).map_err(|e| e.to_string())?;
+    // Commands hide what `source` prints, so a snapshot that stops half-way must not be used.
+    run_shell(shell_bin, &[OsStr::new("-c"), OsStr::new(&load(kind, &script_f))], env, dir).await.map_err(|e| format!("snapshot does not load: {e}"))?;
+    std::fs::rename(&script_f, dest).map_err(|e| e.to_string())?;
+    Ok(std::fs::read_to_string(&zdotdir_f).ok().filter(|z| !z.is_empty()).map(PathBuf::from))
+}
+
+/// Run `shell_bin` silently under exactly `env`; an error unless it exits with 0.
+async fn run_shell(shell_bin: &str, args: &[&OsStr], env: &HashMap<String, String>, dir: &Path) -> Result<(), String> {
     let mut cmd = tokio::process::Command::new(shell_bin);
     appv3_core::proctree::hide_window(&mut cmd)
-        .args(["-l", "-c", &script, "openagentd"])
-        .arg(&body_f)
-        .arg(&env_f)
+        .args(args)
         .env_clear()
         .envs(env)
         .current_dir(dir)
@@ -165,28 +193,39 @@ pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<S
     cmd.process_group(0);
     let status = tokio::time::timeout(BUILD_TIMEOUT, cmd.status()).await.map_err(|_| "timed out".to_string())?.map_err(|e| e.to_string())?;
     if !status.success() {
-        return Err(format!("rc shell exited with {status}"));
+        return Err(format!("shell exited with {status}"));
     }
-    let body = std::fs::read_to_string(&body_f).map_err(|e| e.to_string())?;
-    let rc_env = std::fs::read(&env_f).map_err(|e| e.to_string())?;
-    if rc_env.is_empty() {
-        return Err("rc shell produced no environment".into());
+    Ok(())
+}
+
+/// Script that sources `snapshot`; its status is 0 only if all of it ran.
+fn load(kind: Kind, snapshot: &Path) -> String {
+    let src = sh_quote(&snapshot.to_string_lossy());
+    match kind {
+        // A new zsh has aliases of its own (`run-help`); one named like a function in
+        // the snapshot is a parse error that stops the `source`. The snapshot holds
+        // every alias the rc files left, so clear them first.
+        Kind::Zsh => format!("unalias -a; source {src} >/dev/null 2>&1"),
+        Kind::Bash => format!("shopt -s expand_aliases; source {src} >/dev/null 2>&1"),
     }
-    appv3_core::secret_files::write_secret_file(dest, &render(kind, &body, &rc_env, env, never_export)).map_err(|e| e.to_string())
 }
 
 /// `-c` argv that sources `snapshot` and then runs `command` as the plain argv does.
 pub fn argv(kind: Kind, snapshot: &Path, command: &str) -> Vec<String> {
-    let src = sh_quote(&snapshot.to_string_lossy());
+    let load = load(kind, snapshot);
     let script = match kind {
-        Kind::Zsh => format!("source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; SAVEHIST=0; unsetopt appendhistory incappendhistory sharehistory 2>/dev/null; setopt nonomatch 2>/dev/null; eval \"$1\""),
-        Kind::Bash => format!("shopt -s expand_aliases; source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; HISTFILESIZE=0; set +o history 2>/dev/null; eval \"$1\""),
+        Kind::Zsh => {
+            format!("{load}; unset HISTFILE; HISTSIZE=0; SAVEHIST=0; unsetopt appendhistory incappendhistory sharehistory 2>/dev/null; setopt nonomatch 2>/dev/null; eval \"$1\"")
+        }
+        Kind::Bash => format!("{load}; unset HISTFILE; HISTSIZE=0; HISTFILESIZE=0; set +o history 2>/dev/null; eval \"$1\""),
     };
     vec!["-c".into(), script, "openagentd".into(), command.into()]
 }
 
 struct Entry {
     path: PathBuf,
+    /// The rc files `fingerprint` covers.
+    rc: Vec<PathBuf>,
     fingerprint: u64,
     built: Instant,
     ok: bool,
@@ -223,9 +262,7 @@ impl Cache {
     /// replaced atomically, so running commands never see a partial one.
     pub async fn get(&'static self, kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path) -> Option<PathBuf> {
         let home = appv3_core::home::home_dir_opt()?;
-        let rc = kind.rc_files(&home, env);
-        let fp = fingerprint(&rc);
-        match self.lookup(shell_bin, fp, true) {
+        match self.lookup(shell_bin, true) {
             Lookup::Fresh(p) => return p,
             Lookup::Aged(p) => {
                 let (bin, prefix, env, dir) = (shell_bin.to_string(), rc_prefix.to_string(), env.clone(), dir.to_path_buf());
@@ -233,7 +270,7 @@ impl Cache {
                 tokio::spawn(async move {
                     let _b = self.build_lock.lock().await;
                     let never: Vec<&str> = never.iter().map(String::as_str).collect();
-                    let entry = build_entry(kind, &bin, &prefix, &env, &never, &dir, fingerprint(&rc)).await;
+                    let entry = build_entry(kind, &bin, &prefix, &env, &never, &dir, &home).await;
                     self.entries.lock().unwrap().insert(bin, entry);
                 });
                 return p;
@@ -242,10 +279,10 @@ impl Cache {
         }
         let _b = self.build_lock.lock().await;
         // Another call may have built it while this one waited.
-        if let Lookup::Fresh(p) = self.lookup(shell_bin, fp, false) {
+        if let Lookup::Fresh(p) = self.lookup(shell_bin, false) {
             return p;
         }
-        let entry = build_entry(kind, shell_bin, rc_prefix, env, never_export, dir, fp).await;
+        let entry = build_entry(kind, shell_bin, rc_prefix, env, never_export, dir, &home).await;
         let path = entry.ok.then(|| entry.path.clone());
         self.entries.lock().unwrap().insert(shell_bin.to_string(), entry);
         path
@@ -253,9 +290,9 @@ impl Cache {
 
     /// `claim_refresh` marks an aged entry as refreshing and reports it as
     /// [`Lookup::Aged`] once; later lookups serve it as fresh until rebuilt.
-    fn lookup(&self, shell_bin: &str, fp: u64, claim_refresh: bool) -> Lookup {
+    fn lookup(&self, shell_bin: &str, claim_refresh: bool) -> Lookup {
         let mut entries = self.entries.lock().unwrap();
-        let Some(e) = entries.get_mut(shell_bin).filter(|e| e.fingerprint == fp && (!e.ok || e.path.is_file())) else {
+        let Some(e) = entries.get_mut(shell_bin).filter(|e| e.fingerprint == fingerprint(&e.rc) && (!e.ok || e.path.is_file())) else {
             return Lookup::Missing;
         };
         let current = e.ok.then(|| e.path.clone());
@@ -276,15 +313,23 @@ enum Lookup {
     Missing,
 }
 
-async fn build_entry(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path, fp: u64) -> Entry {
+async fn build_entry(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path, home: &Path) -> Entry {
     let name = crate::shell::shell_name_of(shell_bin);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     shell_bin.hash(&mut h);
     let path = dir.join(format!("{name}-{:016x}.sh", h.finish()));
+    // Taken before the build, so an edit made during it is noticed.
+    let mut rc = kind.rc_files(home, env.get("ZDOTDIR").map(Path::new));
+    let mut fp = fingerprint(&rc);
     let t = Instant::now();
     let ok = match build(kind, shell_bin, rc_prefix, env, never_export, &path).await {
-        Ok(()) => {
+        Ok(zdotdir) => {
             tracing::info!("shell_snapshot_built shell={} ms={}", name, t.elapsed().as_millis());
+            let used = kind.rc_files(home, zdotdir.as_deref());
+            if used != rc {
+                fp = fingerprint(&used);
+                rc = used;
+            }
             true
         }
         Err(e) => {
@@ -292,7 +337,7 @@ async fn build_entry(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap
             false
         }
     };
-    Entry { path, fingerprint: fp, built: Instant::now(), ok, refreshing: false }
+    Entry { path, rc, fingerprint: fp, built: Instant::now(), ok, refreshing: false }
 }
 
 #[cfg(test)]
@@ -341,6 +386,100 @@ mod tests {
         for absent in ["KEEP", "PWD", "SHLVL", "PYTHONPATH"] {
             assert!(!s.contains(&format!("export {absent}=")), "{absent}");
         }
+    }
+
+    /// Output of `cmd` run through a snapshot of `rc`, or `None` when this
+    /// machine lacks the shell. `~/fn` holds an autoloadable `lazy`.
+    #[cfg(unix)]
+    async fn run_with_rc(kind: Kind, rc: &str, cmd: &str) -> Option<Result<String, String>> {
+        let (name, rc_file) = if kind == Kind::Zsh { ("zsh", ".zshrc") } else { ("bash", ".bashrc") };
+        let bin = appv3_core::which::which(name)?.to_string_lossy().into_owned();
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join(rc_file), rc).unwrap();
+        std::fs::create_dir(home.path().join("fn")).unwrap();
+        std::fs::write(home.path().join("fn/lazy"), "echo loaded\n").unwrap();
+        let env: HashMap<String, String> = [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let plain = crate::shell::build_argv(&bin, "x");
+        let dest = home.path().join("snap/s.sh");
+        if let Err(e) = build(kind, &bin, plain[2].trim_end_matches("eval \"$1\""), &env, &[], &dest).await {
+            assert!(!dest.exists(), "a failed build left a snapshot");
+            return Some(Err(e));
+        }
+        let out = std::process::Command::new(&bin).args(argv(kind, &dest, cmd)).env_clear().envs(&env).output().unwrap();
+        Some(Ok(String::from_utf8_lossy(&out.stdout).into_owned()))
+    }
+
+    /// The rc redefines `run-help`, which every new zsh aliases to `man`.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn function_named_like_a_default_zsh_alias_loads() {
+        let rc = "unalias run-help\nrun-help() { echo \"help $1\"; }\nalias greet='echo hello'\nexport PATH=\"/oad/snap/bin:$PATH\"\n";
+        let Some(out) = run_with_rc(Kind::Zsh, rc, "run-help me; greet; echo \"${PATH%%:*}\"").await else { return };
+        assert_eq!(out.unwrap(), "help me\nhello\n/oad/snap/bin\n");
+    }
+
+    /// zoxide's `z`, `conda` and `sdk` call `__` functions of their own.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn functions_keep_their_underscore_helpers_and_the_umask() {
+        for kind in [Kind::Zsh, Kind::Bash] {
+            let Some(out) = run_with_rc(kind, "__go() { echo \"went $1\"; }\ngo() { __go \"$1\"; }\numask 027\n", "go home; umask").await else { continue };
+            assert_eq!(out.unwrap().replace("0027", "027"), "went home\n027\n", "{kind:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn zsh_autoloads_from_the_users_fpath() {
+        let Some(out) = run_with_rc(Kind::Zsh, "fpath=(~/fn '/a b' $fpath)\nautoload -Uz lazy\n", "lazy; echo \"${fpath[2]}\"").await else { return };
+        assert_eq!(out.unwrap(), "loaded\n/a b\n");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn bash_function_with_an_extglob_pattern_loads() {
+        let rc = "shopt -s extglob\npick() { case $1 in @(a|b)) echo hit;; esac; }\nexport PATH=\"/oad/snap/bin:$PATH\"\n";
+        let Some(out) = run_with_rc(Kind::Bash, rc, "pick a; echo \"${PATH%%:*}\"").await else { return };
+        assert_eq!(out.unwrap(), "hit\n/oad/snap/bin\n");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn zsh_keeps_suffix_aliases_named_dirs_modules_and_disabled_builtins() {
+        let rc = "alias -s txt='echo open'\nhash -d proj=/oad/proj\nzmodload zsh/datetime\nzmodload -F zsh/files b:zf_rm\nnow() { echo ${EPOCHSECONDS:+time}; }\ndisable r\n";
+        let Some(out) = run_with_rc(Kind::Zsh, rc, "a.txt; echo ~proj; now; whence -w r rm zf_rm").await else { return };
+        assert_eq!(out.unwrap(), "open a.txt\n/oad/proj\ntime\nr: none\nrm: command\nzf_rm: builtin\n");
+    }
+
+    /// `~/.zshenv` commonly moves the other rc files with an unexported `ZDOTDIR`.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn edit_under_a_zdotdir_set_in_zshenv_rebuilds() {
+        let Some(bin) = appv3_core::which::which("zsh") else { return };
+        let bin = bin.to_string_lossy().into_owned();
+        let home = tempfile::tempdir().unwrap();
+        let zshrc = home.path().join("z/.zshrc");
+        std::fs::create_dir(home.path().join("z")).unwrap();
+        std::fs::write(home.path().join(".zshenv"), "ZDOTDIR=$HOME/z\n").unwrap();
+        std::fs::write(&zshrc, "alias one='echo 1'\n").unwrap();
+        let env: HashMap<String, String> = [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let plain = crate::shell::build_argv(&bin, "x");
+        let prefix = plain[2].trim_end_matches("eval \"$1\"");
+        let dir = home.path().join("snap");
+        let cache: &'static Cache = Box::leak(Box::new(Cache::with_max_age(MAX_AGE)));
+        let first = cache.get(Kind::Zsh, &bin, prefix, &env, &[], &dir).await.expect("first build");
+        assert!(std::fs::read_to_string(first).unwrap().contains("alias one="));
+        std::fs::write(&zshrc, "alias one='echo 1'\nalias second='echo 2'\n").unwrap();
+        let after = cache.get(Kind::Zsh, &bin, prefix, &env, &[], &dir).await.expect("rebuild");
+        assert!(std::fs::read_to_string(after).unwrap().contains("alias second="), "the edit was not noticed");
+    }
+
+    /// zsh stops at an assignment to a read-only variable, losing what follows.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn snapshot_that_stops_half_way_is_refused() {
+        let Some(out) = run_with_rc(Kind::Zsh, "export PPID\nexport ZZ_LAST=1\n", "echo $ZZ_LAST").await else { return };
+        assert!(out.as_ref().is_err_and(|e| e.contains("does not load")), "{out:?}");
     }
 
     /// Commands see the same aliases, functions, env and cwd with and

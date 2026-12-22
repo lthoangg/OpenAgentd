@@ -36,7 +36,8 @@ export async function cloudStandIn(page, initial = { state: "guest", notice: nul
     cloud.calls.push({ key, body })
     if (cloud.on[key]) {
       const answer = cloud.on[key](body)
-      if (answer && answer.state) cloud.status = answer
+      // An invitation's answers have a state of their own, not the account's.
+      if (answer && answer.state && !path.startsWith("/invite/")) cloud.status = answer
       return route.fulfill({ json: answer ?? cloud.status })
     }
     if (key === "GET /status") return route.fulfill({ json: cloud.status })
@@ -48,9 +49,41 @@ export async function cloudStandIn(page, initial = { state: "guest", notice: nul
   return cloud
 }
 
-/** Settings → Remote control → Account devices, the way a person opens it at either width. */
-export async function openAccountDevices({ page, expect, open }) {
+/**
+ * Plays the desktop app's shell for what an account page asks of it: its
+ * account calls (answered by `cloudStandIn`) and the proof that a person
+ * approved. Turned on once the app has loaded, so the app starts as a page;
+ * `fromStart`: before the next page load, so the app starts as the desktop's.
+ */
+export async function desktopShellStandIn(page, { fromStart = false } = {}) {
+  const shell = () => {
+    Object.defineProperty(navigator, "platform", { configurable: true, get: () => "MacIntel" })
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} }
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 0,
+      invoke: async (command, args) => {
+        if (command === "cloud_approval_proof") return "drive-proof"
+        if (command === "app_backend_status") {
+          // The built-in server, which here is the one that serves the page.
+          return { base_url: window.location.origin, mode: "bundled", sidecar_running: true, external: false, supports_bundled: true, servers: [] }
+        }
+        if (command !== "desktop_cloud_call") return null
+        const res = await fetch(`/api/cloud${args.path}`, {
+          method: args.method,
+          headers: args.body == null ? {} : { "Content-Type": "application/json" },
+          body: args.body == null ? undefined : JSON.stringify(args.body),
+        })
+        return { status: res.status, body: await res.text() }
+      },
+    }
+  }
+  await (fromStart ? page.addInitScript(shell) : page.evaluate(shell))
+}
+
+/** Settings → Remote control → Account devices, the way a person opens it at either width; `loaded` runs once the app is up. */
+export async function openAccountDevices({ page, expect, open }, loaded) {
   await open("/")
+  await loaded?.()
   await page.getByRole("button", { name: "Settings", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "Settings" })
   await dialog.getByRole("button", { name: /^Account devices(?![\w])/ }).first().click()

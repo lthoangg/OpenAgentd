@@ -14,8 +14,11 @@ const MAX_RENDERED_MARKDOWN_BYTES = 512 * 1024
 /** Extensions previewed rendered by default (``.mdx`` carries JSX, so it stays source). */
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown'])
 
-/** How a markdown file is shown: rendered prose, or the line-numbered source. */
-export type MarkdownView = 'rendered' | 'source'
+/** Delimited text, shown as a table by default. */
+const TABLE_EXTENSIONS = new Set(['csv', 'tsv', 'psv'])
+
+/** How a file that can be rendered is shown: prose or a table, or the line-numbered source. */
+export type FileView = 'rendered' | 'source'
 
 export function extOf(name: string): string {
   const i = name.lastIndexOf('.')
@@ -25,4 +28,9 @@ export function extOf(name: string): string {
 /** A live markdown file small enough to preview, which can show rendered. */
 export function isMarkdownFile(file: WorkspaceFileInfo): boolean {
   return MARKDOWN_EXTENSIONS.has(extOf(file.name)) && file.deleted !== true && file.size <= MAX_RENDERED_MARKDOWN_BYTES
+}
+
+/** A live delimited file; its rows are windowed, so the text limit is its only one. */
+export function isTableFile(file: WorkspaceFileInfo): boolean {
+  return TABLE_EXTENSIONS.has(extOf(file.name)) && file.deleted !== true && file.size <= MAX_TEXT_PREVIEW_BYTES
 }

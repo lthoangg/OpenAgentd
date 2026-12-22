@@ -471,7 +471,7 @@ mod tests {
         let fp = || "fp".to_string();
         vec![
             Status::Guest { notice: Some(Notice::SignedOut), retry_after: None },
-            Status::SigningIn { user_code: "c".into(), url: "u".into(), fingerprint: fp(), expires_in: 1, add_link: None, recovering: false },
+            Status::SigningIn { user_code: "c".into(), url: "u".into(), return_url: None, fingerprint: fp(), expires_in: 1, add_link: None, recovering: false },
             Status::Recovery { code: "c".into(), check: [1, 2] },
             Status::Joining { fingerprint: fp(), code: None },
             Status::Invited { fingerprint: fp(), kind: None },

@@ -8,7 +8,8 @@
  *   path. A phone adds **Scan QR code** beside Sign in: the device already
  *   in the account shows the code, the new phone scans it.
  * - **Sign in:** the browser opens on the account page with the sign-in
- *   code filled in (in the apps by itself; in a browser tab from Open page,
+ *   code filled in (in the phone apps, in the system's sign-in window over
+ *   the app where there is one; in the apps by itself; in a browser tab from Open page,
  *   so nothing is blocked), and the screen moves on when it is done.
  * - **Add this device**, decided by the account: a new account saves its
  *   recovery code; an account with devices approves this one on one of
@@ -22,7 +23,7 @@
  * recovery code asked for while waiting opens when the sign-in is
  * cancelled back to step 1.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { Roles } from '@/api/cloud'
 import { deviceLabel } from '@/api/phone-cloud'
@@ -35,6 +36,7 @@ import {
   approveCopy,
   Body,
   FINISH_IN_BROWSER,
+  FINISH_SIGNING_IN,
   groupCode,
   NO_APPROVER_LINK,
   noticeCopy,
@@ -57,13 +59,15 @@ import { cn } from '@/lib/utils'
 /** The parts of a status the steps show; the desktop's and the phone's statuses both fit. */
 export type SetupStatusView =
   | { state: 'guest'; notice: string | null; retry_after?: number }
-  | { state: 'signing_in'; url: string; user_code: string; fingerprint: string; recovering?: boolean }
+  | { state: 'signing_in'; url: string; return_url?: string; user_code: string; fingerprint: string; recovering?: boolean }
   | { state: 'recovery'; code?: string; check?: [number, number] }
   | { state: 'joining'; code: string | null }
   | { state: 'invited'; fingerprint: string; kind: string | null }
   | { state: 'scanned' }
   | { state: 'confirming'; choices?: [string, string, string] }
   | { state: string }
+
+type SigningIn = Extract<SetupStatusView, { state: 'signing_in' }>
 
 export interface AccountSetupProps {
   status: SetupStatusView
@@ -77,6 +81,15 @@ export interface AccountSetupProps {
   readOnly?: boolean
   /** The apps open the browser by themselves; a browser tab opens it from Open page. */
   autoOpen: boolean
+  /**
+   * A phone: shows the page that returns in the system's sign-in window,
+   * over the app. Fails where it cannot; the code in the browser is next.
+   */
+  openWindow?: () => Promise<void>
+  /** The sign-in was started by a button outside this component: open its page once too. */
+  openFirst?: boolean
+  /** What "No device to approve with?" does where step 1 is not drawn here. */
+  onUseRecoveryCode?: () => void
   onSignIn: () => void
   onCancel: () => void
   onRecover: (code: string) => void
@@ -144,14 +157,29 @@ export function AccountSetup(props: AccountSetupProps) {
     }
   }
 
-  // The browser opens by itself once, after this screen's Sign in or recovery code.
-  const openNext = useRef(false)
-  const url = status.state === 'signing_in' && 'url' in status ? status.url : null
+  // The sign-in whose code the person asked for instead of the page that returns.
+  const [codeFor, setCodeFor] = useState<string | null>(null)
+
+  const { openWindow } = props
+  /** Opens the page that returns by itself; with `code`, or without such a page, the one that asks to approve. */
+  const openPage = useCallback((s: SigningIn, code = false) => {
+    const showCode = () => {
+      setCodeFor(s.user_code)
+      void openExternalUrl(s.url)
+    }
+    if (code || !s.return_url) showCode()
+    else if (openWindow) openWindow().catch(showCode)
+    else void openExternalUrl(s.return_url)
+  }, [openWindow])
+
+  // The page opens by itself once, after this screen's Sign in or recovery code.
+  const openNext = useRef(props.openFirst === true)
+  const signingIn = status.state === 'signing_in' && 'url' in status ? status : null
   useEffect(() => {
-    if (!url || !openNext.current || !autoOpen) return
+    if (!signingIn || !openNext.current || !autoOpen) return
     openNext.current = false
-    if (url.startsWith('https://')) void openExternalUrl(url)
-  }, [url, autoOpen])
+    if (signingIn.url.startsWith('https://')) openPage(signingIn)
+  }, [signingIn, autoOpen, openPage])
 
   const signIn = () => {
     openNext.current = true
@@ -163,6 +191,7 @@ export function AccountSetup(props: AccountSetupProps) {
   }
   /** From step 2: stop it, and open the recovery code on step 1. */
   const useRecoveryCode = () => {
+    if (props.onUseRecoveryCode) return props.onUseRecoveryCode()
     setMore(true)
     setWithCode(true)
     onCancel()
@@ -193,7 +222,7 @@ export function AccountSetup(props: AccountSetupProps) {
                   </Button>
                   {props.onScan ? (
                     <Button size={lg} disabled={busy} onClick={props.onScan}>Scan QR code</Button>
-                  ) : (
+                  ) : !props.openWindow && (
                     <span className="text-(--color-text-muted)">{OPENS_BROWSER}</span>
                   )}
                 </div>
@@ -245,25 +274,39 @@ export function AccountSetup(props: AccountSetupProps) {
   let body: ReactNode = null
   switch (step.kind) {
     case 'browser': {
-      const s = status as Extract<SetupStatusView, { state: 'signing_in' }>
+      const s = status as SigningIn
       const https = s.url.startsWith('https://')
+      // The page that returns by itself, until the person asks for the code.
+      const returns = codeFor === s.user_code ? undefined : s.return_url
       body = (
         <>
-          <h2 className={STEP_TITLE}><Waiting />{step.recovering ? 'Recovering your account' : FINISH_IN_BROWSER}</h2>
-          <p>{autoOpen ? 'The sign-in page opened in your browser.' : 'Open the sign-in page and sign in.'} This screen moves on when you are done.</p>
-          <p className="text-(--color-text-muted)">
-            Sign-in code <strong className="font-mono text-(--color-text)">{s.user_code}</strong> · The page shows Device ID{' '}
-            <strong className="font-mono text-(--color-text)">{s.fingerprint}</strong>. It should match.
-          </p>
+          <h2 className={STEP_TITLE}><Waiting />{step.recovering ? 'Recovering your account' : returns && openWindow ? FINISH_SIGNING_IN : FINISH_IN_BROWSER}</h2>
+          {returns ? (
+            <p>{openWindow ? 'Sign in on the page that opened. It closes by itself when you are done.' : 'The sign-in page opened in your browser. OpenAgentd comes back when you are done.'}</p>
+          ) : (
+            <>
+              <p>{autoOpen ? 'The sign-in page opened in your browser.' : 'Open the sign-in page and sign in.'} This screen moves on when you are done.</p>
+              <p className="text-(--color-text-muted)">
+                Sign-in code <strong className="font-mono text-(--color-text)">{s.user_code}</strong> · The page shows Device ID{' '}
+                <strong className="font-mono text-(--color-text)">{s.fingerprint}</strong>. It should match.
+              </p>
+            </>
+          )}
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
               {https && (autoOpen ? (
-                <Button size="sm" onClick={() => { void openExternalUrl(s.url) }}>Open page again</Button>
+                <Button size="sm" onClick={() => openPage(s, !returns)}>Open page again</Button>
               ) : (
                 <a href={s.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary', size: 'sm' })}>Open page</a>
               ))}
               {cancelButton}
             </div>
+          )}
+          {!readOnly && https && returns && (
+            <p className="text-(--color-text-muted)">
+              {openWindow ? 'Nothing happened?' : 'Browser on another device, or nothing happened?'}{' '}
+              <Button variant="link" size="inline" onClick={() => openPage(s, true)}>Use a code instead</Button>
+            </p>
           )}
         </>
       )

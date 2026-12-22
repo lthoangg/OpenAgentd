@@ -62,7 +62,7 @@ async fn phone_with_account(fake: &fake_cloud::Fake, base: &str) -> (Member, Str
     cloud.roles = Roles::CLIENT;
     let code = cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&cloud, &code).await.unwrap();
+    let session = flows::wait_for_session(&cloud, &code, None).await.unwrap();
     let mut phone = Member::new(cloud, None);
     flows::genesis(&mut phone, &session, GenesisDraft::new()).await.unwrap();
     assert!(phone.is_signer());

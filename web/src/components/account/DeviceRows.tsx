@@ -21,6 +21,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { isPhoneDevice } from '@/api/phone-cloud'
 import { ComputerDetailsDialog, deviceFacts, type ComputerFact } from '@/components/computers/ComputerDetails'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
@@ -230,7 +231,7 @@ export function DeviceRows({
   }
 
   // In a sentence: its name, else what it is (never its key).
-  const spoken = (device: ListedDevice) => (named(device) ? titleOf(device) : device.kind === 'ios' || device.kind === 'android' ? 'your phone' : 'your computer')
+  const spoken = (device: ListedDevice) => (named(device) ? titleOf(device) : isPhoneDevice(device) ? 'your phone' : 'your computer')
   const signers = approvers(list)
   const next = nextApprover(list)
   let note: ReactNode = null
@@ -270,7 +271,7 @@ export function DeviceRows({
   const lineOf = (device: ListedDevice) => {
     if (device.me) return [named(device) ? selfLabel : null, selfLine].filter(Boolean).join(' · ') || undefined
     if (part !== 'rows') return otherLine(device)
-    const kind = device.kind === 'ios' || device.kind === 'android' ? 'Phone' : device.server ? null : 'Computer'
+    const kind = isPhoneDevice(device) ? 'Phone' : device.server ? null : 'Computer'
     return [kind, otherLine(device)].filter(Boolean).join(' · ') || undefined
   }
   const showDetails = (device: ListedDevice) => { setDetailsId(device.device_id); setDetailsOpen(true) }

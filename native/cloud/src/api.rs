@@ -504,8 +504,9 @@ impl Cloud {
         })
     }
 
-    /// One poll for the device code's outcome.
-    pub async fn device_token(&self, code: &DeviceCode) -> ApiResult<TokenPoll> {
+    /// One poll for the device code's outcome, with the one-time `pass` a
+    /// browser brought back ([`crate::signed_in`]) when there is one.
+    pub async fn device_token(&self, code: &DeviceCode, pass: Option<&Secret>) -> ApiResult<TokenPoll> {
         #[derive(Deserialize)]
         struct Raw {
             access_token: Option<String>,
@@ -518,13 +519,9 @@ impl Cloud {
             account_id: String,
             slot_id: String,
         }
-        let resp = self
-            .http
-            .post(self.url("/v1/device/token"))
-            .form(&[("client_id", "agentd"), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", code.device_code.expose())])
-            .send()
-            .await
-            .map_err(|e| ApiError::network(&e))?;
+        let mut form = vec![("client_id", "agentd"), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", code.device_code.expose())];
+        form.extend(pass.map(|p| ("pass", p.expose())));
+        let resp = self.http.post(self.url("/v1/device/token")).form(&form).send().await.map_err(|e| ApiError::network(&e))?;
         match Self::answer::<Raw>(resp).await {
             Ok(Raw { access_token: Some(t), account_id: Some(account_id), invite: None, .. }) => Ok(TokenPoll::Session { session: Secret::new(t), account_id }),
             // The offer must name this device and well-formed ids.

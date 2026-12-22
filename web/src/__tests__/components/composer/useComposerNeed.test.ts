@@ -27,7 +27,7 @@ describe('runStoppedError', () => {
   it('leads a hosted model refusal with another model, with its reset time and no raw code', () => {
     const capped = {
       id: 'e2', type: 'provider_status', content: '',
-      extra: { status: 'error', title: 'Hosted model', message: "The hosted model's allowance is used up. Pick another model to keep working now.", code: 'usage_limit_reached', resets_at: 1797783068 },
+      extra: { status: 'error', title: 'Free model', message: "The free model's allowance is used up. Pick another model to keep working now.", code: 'usage_limit_reached', resets_at: 1797783068 },
     } as unknown as ContentBlock
     const stopped = runStoppedError(state('idle', [{ id: 'u', type: 'user', content: 'go' }, capped]))
     expect(stopped).toMatchObject({ id: 'e2', detail: null, switchFirst: true, resetsAt: 1797783068 })

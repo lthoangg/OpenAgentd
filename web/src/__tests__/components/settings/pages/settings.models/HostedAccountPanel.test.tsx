@@ -77,7 +77,7 @@ describe('HostedAccountPanel', () => {
   it('sends a signed-out person to the existing sign-in and asks the endpoint nothing', async () => {
     const calls = mockApi('ready', ['m1'])
     renderPanel(hosted({ is_configured: false, hosted_account: null }))
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in to check access' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(openSettings).toHaveBeenCalledWith('account_devices')
     expect(calls).toEqual([])
   })
@@ -86,7 +86,7 @@ describe('HostedAccountPanel', () => {
     const calls = mockApi('ready', ['m1'])
     const { invalidated } = renderPanel(hosted())
     await waitFor(() => expect(invalidated).toContainEqual(['settings', 'providers']))
-    expect(screen.queryByRole('button', { name: 'Use hosted model' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Use free model' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Stop using' })).toBeNull()
     expect(screen.queryByText(/runs online and receives your prompts/)).toBeNull()
     expect(calls.every((c) => c.method === 'GET' || c.path.endsWith('/models'))).toBe(true)
@@ -95,14 +95,14 @@ describe('HostedAccountPanel', () => {
   it('does not offer it to an account without access, and says why in its own words', async () => {
     mockApi('unavailable')
     renderPanel(hosted())
-    await screen.findByText("This account doesn't have access to the hosted model.")
-    expect(screen.queryByRole('button', { name: 'Use hosted model' })).toBeNull()
+    await screen.findByText("This account doesn't have access to the free model.")
+    expect(screen.queryByRole('button', { name: 'Use free model' })).toBeNull()
   })
 
   it('says it could not check, not that access is denied, when the service does not answer', async () => {
     mockApi('unreachable')
     renderPanel(hosted())
-    await screen.findByText("Can't check access to the hosted model right now.")
+    await screen.findByText("Can't check access to the free model right now.")
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     expect(screen.queryByText(/doesn't have access/)).toBeNull()
   })
@@ -112,7 +112,7 @@ describe('HostedAccountPanel', () => {
     renderPanel(hosted({ is_disconnected: true }))
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(screen.queryByText('Checking access…')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Use hosted model' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Use free model' })).toBeNull()
     expect(calls).toEqual([])
   })
 

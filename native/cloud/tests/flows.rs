@@ -13,6 +13,7 @@ use openagentd_cloud::endpoints::Endpoints;
 use openagentd_cloud::flows::{self, FlowError, GenesisDraft, Member, Pace};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::roster::{self, Body, Device};
+use openagentd_cloud::signed_in::{Passes, SCHEME};
 use openagentd_cloud::{letter, recovery};
 use serde_json::json;
 
@@ -23,7 +24,7 @@ async fn sign_in(fake: &Fake, c: &Cloud, account: &str) -> flows::Session {
     assert_eq!(code.url, format!("https://account.openagentd.dev/device?code={}", code.user_code));
     assert_eq!(code.fingerprint, c.keys.fingerprint());
     fake.approve(&code.user_code, account);
-    flows::wait_for_session(c, &code).await.unwrap()
+    flows::wait_for_session(c, &code, None).await.unwrap()
 }
 
 /// A phone that created `account`.
@@ -227,11 +228,83 @@ async fn denied_and_expired_codes() {
     let c = cloud(&base);
     let code = c.device_code().await.unwrap();
     fake.set_code(&code.user_code, CodeStatus::Denied);
-    assert!(matches!(flows::wait_for_session(&c, &code).await, Err(FlowError::Denied)));
+    assert!(matches!(flows::wait_for_session(&c, &code, None).await, Err(FlowError::Denied)));
     // A waiting account cannot approve: the code just expires.
     let code = c.device_code().await.unwrap();
     fake.set_code(&code.user_code, CodeStatus::Expired);
-    assert!(matches!(flows::wait_for_session(&c, &code).await, Err(FlowError::Expired)));
+    assert!(matches!(flows::wait_for_session(&c, &code, None).await, Err(FlowError::Expired)));
+}
+
+/// The browser at `target` on the app's listener.
+async fn browse(port: u16, target: &str) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    s.write_all(format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").as_bytes()).await.unwrap();
+    let mut page = Vec::new();
+    s.read_to_end(&mut page).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_browser_brings_the_sign_in_back_without_an_approval() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let account = fake.new_account();
+    let c = cloud(&base);
+    let mut code = c.device_code().await.unwrap();
+    // A poll interval no one waits out: only the pass can end this early.
+    code.interval = 60;
+    let (port, back) = Passes::listen().await.unwrap();
+    let waiting = async { flows::wait_for_session(&c, &code, Some(back)).await };
+    let browser = async {
+        // A page that guesses changes nothing, and a failed try is repeated.
+        browse(port, &format!("/signed-in?pass={}", "A".repeat(43))).await;
+        let pass = fake.hand_back(&code.user_code, &account);
+        browse(port, &format!("/signed-in?pass={pass}")).await;
+    };
+    let (session, ()) = tokio::time::timeout(Duration::from_secs(10), async { tokio::join!(waiting, browser) }).await.expect("the pass is presented at once");
+    assert_eq!(session.unwrap().account_id, account);
+}
+
+#[tokio::test]
+async fn a_phone_window_brings_the_sign_in_back() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let account = fake.new_account();
+    let c = cloud(&base);
+    let mut code = c.device_code().await.unwrap();
+    code.interval = 60;
+    let (window, back) = Passes::handed();
+    let pass = fake.hand_back(&code.user_code, &account);
+    assert!(window.bring(&format!("{SCHEME}://signed-in?pass={pass}")));
+    let session = tokio::time::timeout(Duration::from_secs(10), flows::wait_for_session(&c, &code, Some(back))).await.expect("the pass is presented at once");
+    assert_eq!(session.unwrap().account_id, account);
+}
+
+#[tokio::test]
+async fn a_pass_outlives_a_server_error() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let account = fake.new_account();
+    let c = cloud(&base);
+    let code = c.device_code().await.unwrap();
+    let (port, back) = Passes::listen().await.unwrap();
+    let pass = fake.hand_back(&code.user_code, &account);
+    fake.0.lock().unwrap().token_failures.extend([(503, "unknown", None), (503, "unknown", None)]);
+    let target = format!("/signed-in?pass={pass}");
+    let (session, ()) = tokio::join!(flows::wait_for_session(&c, &code, Some(back)), browse(port, &target));
+    assert_eq!(session.unwrap().account_id, account);
+}
+
+#[tokio::test]
+async fn a_code_can_still_be_approved_while_the_app_listens() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let account = fake.new_account();
+    let c = cloud(&base);
+    let code = c.device_code().await.unwrap();
+    let (_port, back) = Passes::listen().await.unwrap();
+    fake.approve(&code.user_code, &account);
+    assert_eq!(flows::wait_for_session(&c, &code, Some(back)).await.unwrap().account_id, account);
 }
 
 #[tokio::test]
@@ -244,7 +317,7 @@ async fn the_code_poll_rides_out_rate_limits_and_server_errors() {
     fake.approve(&code.user_code, &account);
     fake.0.lock().unwrap().token_failures.extend([(429, "rate_limited", Some(2)), (503, "unknown", None), (502, "unknown", None)]);
     let started = std::time::Instant::now();
-    let session = flows::wait_for_session(&c, &code).await.unwrap();
+    let session = flows::wait_for_session(&c, &code, None).await.unwrap();
     assert_eq!(session.account_id, account);
     // Retry-After (2 s) is longer than the 1 s interval: it was honoured.
     assert!(started.elapsed() >= Duration::from_secs(4), "{:?}", started.elapsed());
@@ -258,7 +331,7 @@ async fn the_code_poll_still_stops_on_a_refusal_that_will_not_change() {
     let c = cloud(&base);
     let code = c.device_code().await.unwrap();
     fake.0.lock().unwrap().token_failures.push_back((401, "invalid_client", None));
-    match flows::wait_for_session(&c, &code).await {
+    match flows::wait_for_session(&c, &code, None).await {
         Err(FlowError::Api(e)) => assert!(e.is("invalid_client"), "{e:?}"),
         other => panic!("expected invalid_client, got {other:?}"),
     }
@@ -466,7 +539,7 @@ async fn credentials_never_show_in_debug_output() {
     let c = cloud(&base);
     let code = c.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&c, &code).await.unwrap();
+    let session = flows::wait_for_session(&c, &code, None).await.unwrap();
     let shown = format!("{code:?} {session:?} {c:?}");
     assert!(!shown.contains(code.device_code.expose()));
     assert!(!shown.contains(session.session.expose()));

@@ -308,6 +308,24 @@ screen (a phone or the desktop app) is added as a signer by default; a
 computer that runs only the CLI is added as a member. The person approving
 may change that choice.
 
+**Back to the app.** An app that opens the browser on its own computer may
+finish the sign-in without the confirm page. It listens on a free port of
+`127.0.0.1` and opens the device page with `&back=<port>`. After sign-in the
+cloud sends the browser to `http://127.0.0.1:<port>/signed-in?pass=<pass>`,
+and the app presents `pass` with its `device_code` when it polls for the
+session. The pass is 32 random bytes, works once, for 2 minutes, and only for
+that device code. The app takes only that request, hands on at most five
+passes, never reports to another device that it is listening, and stops when
+the sign-in ends. Without a pass, the code and the confirm page work as
+before.
+
+A phone app does the same without a port. It opens the device page with
+`&back=app` in the system's sign-in window (`ASWebAuthenticationSession` on
+iOS, Auth Tab on Android), and the cloud sends the page to
+`openagentd-signin://signed-in?pass=<pass>`, which the window hands to the
+app that opened it. The app does not register the scheme. A phone whose
+browser has no such window uses the code and the confirm page.
+
 ### 4.1 First device (genesis)
 
 On an account with no roster (the confirm page told the user so), on any
@@ -496,10 +514,15 @@ When a pending enrollment is created, the cloud sends every signer that
 registered for push a notification with fixed text ("A device wants to
 join your account") and an approval category, and nothing else: no
 device name, no ids, no secrets. Tapping it opens the approval sheet,
-which reads the pending enrollments with signed requests. A desktop app
-that is a signer asks for pending enrollments every 30 seconds while it
-runs and shows a system notification for a new one. Neither path changes
-what is trusted: approval still needs the code comparison of section 4.2.
+which reads the pending enrollments with signed requests. A signer whose
+presence socket is open also gets the message `{"type":"pending"}` on it,
+with nothing about the device. The message is a hint and may be lost, so a
+desktop app that is a signer reads the pending enrollments, with a signed
+request, on that message, each time presence opens, and every 5 minutes
+while it runs; every 30 seconds while one is pending, after a failed read,
+or without a presence socket. It shows a system notification for a new
+one. No path changes what is trusted: approval still needs the code
+comparison of section 4.2.
 
 ## 5. Relay sessions
 

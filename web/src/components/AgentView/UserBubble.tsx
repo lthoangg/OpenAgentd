@@ -551,7 +551,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     >
       {/* One hover region: the prompt, what is attached to it, and its row. */}
       <div
-        className={cn('flex max-w-full flex-col items-end gap-1.5 md:max-w-[78%]', isPhone && '[-webkit-touch-callout:none]')}
+        className={cn('flex max-w-full flex-col items-end gap-1.5 md:max-w-[min(78%,38rem)]', isPhone && '[-webkit-touch-callout:none]')}
         onMouseEnter={() => setRowShown(true)}
         onMouseLeave={() => setRowShown(false)}
         {...(isPhone ? longPress : {})}

@@ -191,6 +191,48 @@ describe('the first screen of a new phone', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Connect on the local network instead' }))
     expect(await screen.findByRole('button', { name: 'Add by address' })).toBeTruthy()
   })
+
+  /** Joins from the first screen; the account then has these devices. */
+  const joinWith = async (devices: DeviceRow[]) => {
+    shell({ state: 'invited', fingerprint: 'AA11 BB22', kind: 'ios' }, {
+      cloud_devices: () => devices,
+      cloud_open_computer: () => { throw new Error('x') },
+    }, app({ servers: [] }))
+    render(<ServersScreen active />)
+    await screen.findByRole('heading', { name: 'Approve on the device that showed the code' })
+    status = CONNECTED
+    await act(async () => { await queryClient.invalidateQueries() })
+    await screen.findByText("You're all set. Your computers are below.")
+  }
+
+  it("opens the account's only computer once joined, once", async () => {
+    await joinWith([ME, MAC])
+    await waitFor(() => expect(ran('cloud_open_computer')).toHaveLength(1))
+    expect(ran('cloud_open_computer')[0].args).toEqual({ deviceId: 'dev-mac', lanBaseUrl: null })
+    // It failed: the row says why, and it is not tried again by itself.
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    await act(async () => { await queryClient.invalidateQueries() })
+    expect(ran('cloud_open_computer')).toHaveLength(1)
+  })
+
+  it('leaves the choice to the person with two computers, or one that cannot be reached', async () => {
+    for (const devices of [[ME, MAC, LINUX], [ME, LINUX]]) {
+      await joinWith(devices)
+      await screen.findByText('Linux · 9C02 E1B7')
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+      expect(ran('cloud_open_computer')).toHaveLength(0)
+      cleanup()
+      queryClient.clear()
+    }
+  })
+
+  it('opens nothing by itself on a phone that was already signed in', async () => {
+    shell(CONNECTED, { cloud_devices: () => [ME, MAC] }, app({ servers: [] }))
+    render(<ServersScreen active />)
+    await screen.findByText('macOS · 3F9A 21C4')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(ran('cloud_open_computer')).toHaveLength(0)
+  })
 })
 
 describe('Account section', () => {

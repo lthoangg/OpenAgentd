@@ -6,16 +6,18 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 
 ## Sub-features
 
-- **Signed out:** a **Hosted model** block says it needs an OpenAgentd account
-  with access to the beta; **Sign in to check access** opens Settings →
-  Account devices, the existing sign-in. Nothing is asked of the endpoint.
-- **Signed in:** the endpoint is asked for the account's models. Only a
-  catalog with a model gets the offer: **No API key needed.** and
-  **Use hosted model**. No models, no access or an answer that cannot be read
-  show nothing. A service that does not answer says it could not check, with
-  **Retry**: never a denial.
-- **Use hosted model** makes it the default model. Signed in, its models are
-  in every picker at once (first), with no other step.
+- **Signed out:** an **OpenAgentd free model** block offers **Sign in with
+  Google**. The sign-in steps (the browser, the recovery code or the approval)
+  take the card's place; **Cancel** brings the other ways in back. Nothing is
+  asked of the endpoint until then. A window on another computer opens
+  Settings → Account devices instead.
+- **After a sign-in started here** the model is chosen by itself.
+- **Signed in earlier:** the endpoint is asked for the account's models. A
+  catalog with a model gets **No API key needed.** and **Use free model**. No
+  access says free access isn't open yet, with **Join the waitlist** and
+  **Check again**. Anything else says the account is ready and the model could
+  not be reached, with **Retry**: never a denial.
+- Signed in, its models are in every picker at once (first), with no other step.
 - Every other way in (sign in with a subscription, paste a key, a detected
   model) is unchanged.
 - **Settings → Model providers:** signed in, the hosted model's card shows the
@@ -25,7 +27,7 @@ to: no key. The serving endpoint decides which models exist; the app invents non
   the reading away at once; another account starts with none and gets its
   own allowance.
 - **Connected only with access:** the card is under Connected once the
-  endpoint listed models for the account (after **Use hosted model**); signed
+  endpoint listed models for the account (after **Use free model**); signed
   in without access it is one of the providers to add, with no Connected chip,
   and shows no per-token price. **Refresh** also asks for access again, so a
   grant or a revoke shows without reopening the card.

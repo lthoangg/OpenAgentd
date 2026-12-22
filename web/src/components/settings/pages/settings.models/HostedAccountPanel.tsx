@@ -20,10 +20,10 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 
 /** What each answer that is no list of models says, in its own words. */
 const STATUS: Partial<Record<HostedModelsState, string>> = {
-  unavailable: "This account doesn't have access to the hosted model.",
-  empty: 'The hosted model lists no models for this account.',
-  malformed: "The hosted model's service gave an answer this app can't read.",
-  signed_out: 'Sign in to check access.',
+  unavailable: "This account doesn't have access to the free model.",
+  empty: 'The free model lists no models for this account.',
+  malformed: "The free model's service gave an answer this app can't read.",
+  signed_out: 'Sign in to use it.',
 }
 
 export function HostedAccountPanel({ provider }: { provider: ProviderInfo }) {
@@ -40,9 +40,9 @@ export function HostedAccountPanel({ provider }: { provider: ProviderInfo }) {
   if (!provider.is_configured) {
     return (
       <div className="space-y-2 pt-1">
-        <p className={TEXT.hint}>Needs an OpenAgentd account with access to the beta.</p>
+        <p className={TEXT.hint}>No API key or card. Needs an invited account.</p>
         <Button type="button" size="sm" variant="primary" onClick={() => openSettings('account_devices')}>
-          Sign in to check access
+          Sign in
         </Button>
       </div>
     )
@@ -53,7 +53,7 @@ export function HostedAccountPanel({ provider }: { provider: ProviderInfo }) {
   const unreachable = models.isError || models.data?.state === 'unreachable'
   let status: string | null = null
   if (models.isLoading) status = 'Checking access…'
-  else if (unreachable) status = "Can't check access to the hosted model right now."
+  else if (unreachable) status = "Can't check access to the free model right now."
   else if (models.data?.state) status = STATUS[models.data.state] ?? null
 
   return (

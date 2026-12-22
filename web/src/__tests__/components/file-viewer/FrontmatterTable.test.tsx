@@ -71,7 +71,7 @@ const withFrontmatter = '---\ntitle: Notes\ntags: [a, b]\n---\n# Heading\n\nBody
 describe('FilePreviewContent — frontmatter', () => {
   it('renders frontmatter as a table above the rendered body', async () => {
     globalThis.fetch = mock(async () => new Response(withFrontmatter)) as unknown as typeof fetch
-    const { container } = render(<FilePreviewContent workspace="/w" file={mdFile} markdownView="rendered" />)
+    const { container } = render(<FilePreviewContent workspace="/w" file={mdFile} view="rendered" />)
     await waitFor(() => expect(container.querySelector('.oa-prose')).not.toBeNull())
     const table = screen.getByRole('region', { name: 'Frontmatter' })
     expect(rows(table)).toEqual([['title', 'Notes'], ['tags', 'ab']])
@@ -84,7 +84,7 @@ describe('FilePreviewContent — frontmatter', () => {
 
   it('renders a file without frontmatter as before, with no table', async () => {
     globalThis.fetch = mock(async () => new Response('# Heading\n\nBody text.')) as unknown as typeof fetch
-    const { container } = render(<FilePreviewContent workspace="/w" file={mdFile} markdownView="rendered" />)
+    const { container } = render(<FilePreviewContent workspace="/w" file={mdFile} view="rendered" />)
     await waitFor(() => expect(container.querySelector('.oa-prose')).not.toBeNull())
     expect(screen.queryByRole('region', { name: 'Frontmatter' })).toBeNull()
     expect(container.querySelector('.oa-prose h1')?.textContent).toBe('Heading')
@@ -92,7 +92,7 @@ describe('FilePreviewContent — frontmatter', () => {
 
   it('keeps the YAML in the Source view', async () => {
     globalThis.fetch = mock(async () => new Response(withFrontmatter)) as unknown as typeof fetch
-    const { container } = render(<FilePreviewContent workspace="/w" file={mdFile} markdownView="source" />)
+    const { container } = render(<FilePreviewContent workspace="/w" file={mdFile} view="source" />)
     await waitFor(() => expect(container.textContent).toContain('title: Notes'))
     expect(screen.queryByRole('region', { name: 'Frontmatter' })).toBeNull()
   })

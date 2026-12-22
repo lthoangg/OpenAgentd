@@ -145,7 +145,7 @@ describe('AddDeviceSheet', () => {
     expect(ran('cloud_invite_add')).toHaveLength(0)
 
     poll = { state: 'waiting' }
-    fireEvent.click(screen.getByRole('button', { name: 'New invitation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show a new code' }))
     expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
     expect(ran('cloud_invite_start')).toHaveLength(2)
   })

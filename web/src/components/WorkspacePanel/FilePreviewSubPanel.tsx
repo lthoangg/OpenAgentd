@@ -9,7 +9,7 @@ import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { FilePreviewContent, CopyFileButton, canCopyFileContents } from '../FileViewerPanel'
-import { isMarkdownFile, type MarkdownView } from '../viewers/file-kind'
+import { isMarkdownFile, isTableFile, type FileView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { copyText } from '@/lib/copy-text'
 import { downloadWorkspaceFile } from '@/lib/workspace-download'
@@ -53,7 +53,7 @@ function fileDirName(path: string): string {
   return path.slice(0, Math.max(0, path.length - base.length)).replace(/[\\/]+$/, '')
 }
 
-const MARKDOWN_VIEW_OPTIONS: readonly SegmentedOption<MarkdownView>[] = [
+const FILE_VIEW_OPTIONS: readonly SegmentedOption<FileView>[] = [
   { value: 'rendered', label: 'Rendered' },
   { value: 'source', label: 'Source' },
 ]
@@ -192,24 +192,27 @@ export function FilePreviewSubPanel({
   const deleted = file.deleted === true
   const downloadLabel = deleted ? 'File deleted from workspace' : 'Download file'
   const markdown = isMarkdownFile(file)
+  const renderable = markdown || isTableFile(file)
   // A page is read here as source; it renders in the Preview tab.
   const page = onOpenPreview && !deleted && HTML_FILE.test(file.path)
-  // Markdown opens rendered; each file starts over when the tab shows another.
-  const [view, setView] = useState<{ path: string; value: MarkdownView }>({ path: file.path, value: 'rendered' })
-  let markdownView: MarkdownView = view.path === file.path ? view.value : 'rendered'
+  // Markdown and tables open rendered; each file starts over when the tab shows another.
+  const [choice, setChoice] = useState<{ path: string; value: FileView }>({ path: file.path, value: 'rendered' })
+  let view: FileView = choice.path === file.path ? choice.value : 'rendered'
   // A ``path:line`` reference needs line numbers: show the source.
   const revealing = useFileRevealStore((s) => s.request?.path === file.path)
-  if (markdown && revealing && markdownView !== 'source') {
-    markdownView = 'source'
-    setView({ path: file.path, value: 'source' })
+  if (renderable && revealing && view !== 'source') {
+    view = 'source'
+    setChoice({ path: file.path, value: 'source' })
   }
   const fileOpener = useMemo(
     () => (onOpenFile ? documentFileOpener(workspace, file.path, onOpenFile, isListed, listingTruncated, onOpenPreview) : null),
     [workspace, file.path, onOpenFile, isListed, listingTruncated, onOpenPreview],
   )
   // Find in file: the toolbar button (a phone has no ⌘F) opens the bar.
-  const [findRequest, setFindRequest] = useState(0)
-  const findable = canCopyFileContents(file) && !(markdown && markdownView === 'rendered')
+  // Counted per file, so the next file in this tab does not open with Find.
+  const [findRequest, setFindRequest] = useState({ path: file.path, count: 0 })
+  const findCount = findRequest.path === file.path ? findRequest.count : 0
+  const findable = canCopyFileContents(file) && !(markdown && view === 'rendered')
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -227,13 +230,13 @@ export function FilePreviewSubPanel({
                 Open in Preview
               </Button>
             ))}
-            {markdown && (
+            {renderable && (
               <SegmentedControl
-                label="Markdown view"
+                label="File view"
                 size="sm"
-                value={markdownView}
-                onChange={(value) => setView({ path: file.path, value })}
-                options={MARKDOWN_VIEW_OPTIONS}
+                value={view}
+                onChange={(value) => setChoice({ path: file.path, value })}
+                options={FILE_VIEW_OPTIONS}
                 className="mr-1"
               />
             )}
@@ -242,7 +245,7 @@ export function FilePreviewSubPanel({
             </IconButton>
             {canCopyFileContents(file) && <CopyFileButton workspace={workspace} file={file} />}
             {findable && (
-              <IconButton label="Find in file" shortcut={{ key: 'F', mod: true }} onClick={() => setFindRequest((n) => n + 1)}>
+              <IconButton label="Find in file" shortcut={{ key: 'F', mod: true }} onClick={() => setFindRequest({ path: file.path, count: findCount + 1 })}>
                 <Search aria-hidden="true" />
               </IconButton>
             )}
@@ -261,7 +264,7 @@ export function FilePreviewSubPanel({
       </CanvasToolbar>
       <div className="min-h-0 flex-1 overflow-hidden">
         <FileRefContext.Provider value={fileOpener}>
-          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} markdownView={markdownView} findRequest={findRequest} />
+          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} view={view} findRequest={findCount} />
         </FileRefContext.Provider>
       </div>
     </div>

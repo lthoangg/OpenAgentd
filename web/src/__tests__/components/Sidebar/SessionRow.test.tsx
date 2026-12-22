@@ -248,17 +248,29 @@ describe('SessionRow meta slot', () => {
   const idle: SessionResponse = { ...lead, created_at: created, last_message_at: lastUsed }
   const tooltipOf = (container: HTMLElement) => container.querySelector('[data-sidebar-session]')?.getAttribute('title') ?? ''
 
-  it('reads the age and nothing else at rest: the workspace and worktree are in the tooltip', () => {
+  it('names its folder beside the age, and keeps the workspace in the tooltip', () => {
     const { container } = render(row(() => {}, idle, { checkoutName: 'task-a', contextLabel: 'acme', isCurrent: false }))
 
     expect(screen.getByText('3h')).toBeTruthy()
-    expect(container.querySelector('[data-checkout-tag]')).toBeNull()
+    expect(container.querySelector('[data-checkout-tag]')?.textContent).toBe('task-a')
     expect(container.querySelector('[data-context-label]')).toBeNull()
     expect(tooltipOf(container)).toContain('acme')
-    expect(tooltipOf(container)).toContain('worktree task-a')
+    // The folder can be a subfolder, so it is not called a worktree.
+    expect(tooltipOf(container)).toContain('task-a')
+    expect(tooltipOf(container)).not.toContain('worktree')
     // Assistive tech still hears where it is.
-    expect(screen.getByText(', in worktree task-a')).toBeTruthy()
+    expect(screen.getByText(', in task-a')).toBeTruthy()
     expect(screen.getByText(', in acme')).toBeTruthy()
+  })
+
+  it('keeps the folder name on hover and on touch, opens from it, and hides it with "Show details" off', () => {
+    const { container, rerender } = render(row(() => {}, idle, { checkoutName: 'task-a' }))
+    const tag = () => container.querySelector('[data-checkout-tag]') as HTMLElement
+    expect(tag().className).not.toContain('hidden')
+    expect(tag().closest('[data-sidebar-session]')).toBeTruthy()
+
+    rerender(row(() => {}, idle, { checkoutName: 'task-a', showDetails: false }))
+    expect(tag()).toBeNull()
   })
 
   it('keeps the ! on a waiting row named by its workspace (Pinned, the Status view), with the state in the tooltip', () => {
@@ -267,7 +279,6 @@ describe('SessionRow meta slot', () => {
     expect(screen.getByRole('img', { name: 'Session needs your input' }).textContent).toBe('!')
     expect(screen.queryByText('Needs you')).toBeNull()
     expect(screen.getByText('3h')).toBeTruthy()
-    expect(container.querySelector('[data-checkout-tag]')).toBeNull()
     expect(container.querySelector('[data-context-label]')).toBeNull()
     expect(tooltipOf(container)).toContain('Needs you')
   })

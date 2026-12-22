@@ -170,6 +170,47 @@ describe('Account page', () => {
     expect(screen.getByRole('button', { name: 'Open page again' })).toBeTruthy()
   })
 
+  describe("the system's sign-in window", () => {
+    const page = 'https://account.openagentd.dev/device?code=ABCD-EFGH'
+    const signsIn = (openSignIn: () => unknown) => shell({ state: 'guest', notice: null, supported: true }, {
+      cloud_sign_in: () => {
+        status = { state: 'signing_in', user_code: 'ABCD-EFGH', url: page, return_url: `${page}&back=app`, fingerprint: 'AA11 BB22', expires_in: 600 }
+        return status
+      },
+      cloud_open_sign_in: openSignIn,
+    })
+    const opened: string[] = []
+    const realOpen = window.open
+    beforeEach(() => { opened.length = 0; window.open = ((url: string) => { opened.push(url); return null }) as typeof window.open })
+    afterEach(() => { window.open = realOpen })
+
+    it('opens over the app once, with no code to compare, and again when asked', async () => {
+      signsIn(() => null)
+      render(<PhoneAccountContent />)
+
+      const signIn = await screen.findByRole('button', { name: 'Sign in' })
+      expect(screen.queryByText('Opens your browser')).toBeNull()
+      fireEvent.click(signIn)
+      expect(await screen.findByRole('heading', { name: 'Finish signing in' })).toBeTruthy()
+      await waitFor(() => expect(ran('cloud_open_sign_in')).toHaveLength(1))
+      expect(screen.queryByText('ABCD-EFGH')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Open page again' }))
+      await waitFor(() => expect(ran('cloud_open_sign_in')).toHaveLength(2))
+      // The browser never opens.
+      expect(opened).toEqual([])
+    })
+
+    it('goes to the browser with the code where the window does not open', async () => {
+      signsIn(() => { throw new Error('The sign-in page did not open') })
+      render(<PhoneAccountContent />)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+      expect(await screen.findByText('ABCD-EFGH')).toBeTruthy()
+      expect(screen.getByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+      expect(opened).toEqual([page])
+    })
+  })
+
   it('says the account already has 3 devices waiting', async () => {
     shell({ state: 'guest', notice: 'too_many_pending', supported: true })
     render(<PhoneAccountContent />)

@@ -1,6 +1,6 @@
 /**
- * While this computer approves devices for the account, asks every 30 s
- * whether a device signed in and waits (spec 4.5). A new request shows a
+ * While this computer approves devices for the account, asks its server
+ * every few seconds whether a device signed in and waits (spec 4.5). A new request shows a
  * system notification with fixed text ("A device wants to join your
  * account", no device named) when the window is in the background, and a
  * prompt in the app; **Review** opens the approval sheet, which still needs
@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { ApiValidationError } from '@/api/client/_shared'
+import { isForbidden } from '@/api/client/_shared'
 import { pendingLabel } from '@/api/phone-cloud'
 import { DesktopApprovalSheet } from '@/components/account/DesktopApprovalSheet'
 import {
@@ -54,7 +54,7 @@ export function DesktopApprovalWatcher() {
   // Another computer's server (a window on a remote server): its account
   // routes answer only that computer, so stop asking.
   useEffect(() => {
-    if (pendingQ.error instanceof ApiValidationError && pendingQ.error.status === 403) moveIf({ type: 'forbidden' })
+    if (isForbidden(pendingQ.error)) moveIf({ type: 'forbidden' })
   }, [pendingQ.error])
 
   useEffect(() => {

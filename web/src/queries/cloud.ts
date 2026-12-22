@@ -29,13 +29,20 @@ import { cloudPollInterval } from './cloud-light'
 import { queryKeys } from './keys'
 
 export { cloudPollInterval } from './cloud-light'
-/** How often a signer asks for pending requests (the desktop notifies on a new one). */
-export const CLOUD_PENDING_POLL_MS = 30_000
+/**
+ * How often a signer asks for pending requests (the desktop notifies on a
+ * new one). This asks the computer's own server, which keeps the list and
+ * asks the cloud only when it has a reason to.
+ */
+export const CLOUD_PENDING_POLL_MS = 5000
+/** The same after a failed ask: another computer's server refuses, or the cloud was not reached. */
+const CLOUD_PENDING_RETRY_MS = 30_000
 
-export function useCloudStatusQuery() {
+export function useCloudStatusQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.cloud.status(),
     queryFn: getCloudStatus,
+    enabled,
     refetchInterval: (query) => cloudPollInterval(query.state.data),
   })
 }
@@ -46,7 +53,7 @@ export function useCloudDevicesQuery(enabled: boolean) {
 }
 
 /**
- * Requests to join, for a signer. Polled every 30 s while enabled and the
+ * Requests to join, for a signer. Polled every 5 s while enabled and the
  * window is visible (the client does not run a timer for a hidden page), and
  * read again at once when it is shown.
  */
@@ -56,7 +63,7 @@ export function useCloudPendingQuery(enabled: boolean) {
     queryFn: getCloudPending,
     enabled,
     staleTime: 0,
-    refetchInterval: CLOUD_PENDING_POLL_MS,
+    refetchInterval: (query) => (query.state.status === 'error' ? CLOUD_PENDING_RETRY_MS : CLOUD_PENDING_POLL_MS),
     retry: false,
   })
 }

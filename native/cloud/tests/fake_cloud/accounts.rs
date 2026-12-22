@@ -26,7 +26,7 @@ pub fn cloud_via(member: &Member, base: &str) -> Cloud {
 pub async fn sign_in(fake: &Fake, c: &Cloud, account: &str) -> flows::Session {
     let code = c.device_code().await.unwrap();
     fake.approve(&code.user_code, account);
-    flows::wait_for_session(c, &code).await.unwrap()
+    flows::wait_for_session(c, &code, None).await.unwrap()
 }
 
 /// A phone (signer, client) and a server (member, server only) in one account.

@@ -46,7 +46,7 @@ async fn a_signer_drops_departed_devices_and_the_recovery_code_brings_the_accoun
     let mut phone = Member::new(cloud(&base, Roles::CLIENT), None);
     let code = phone.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&phone.cloud, &code).await.unwrap();
+    let session = flows::wait_for_session(&phone.cloud, &code, None).await.unwrap();
     assert!(matches!(flows::request_to_join(&mut phone, &session).await, Err(FlowError::EmptyAccount)));
     let draft = GenesisDraft::new();
     let recovery_code = draft.code.to_string();

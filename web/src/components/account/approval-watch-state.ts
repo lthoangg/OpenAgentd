@@ -7,7 +7,7 @@ import { defineMachine } from '@/utils/machine'
  *
  * - ``off``: this computer does not approve for the account (or is not
  *   connected), so nothing is asked.
- * - ``watching``: asking every 30 s. ``seen`` is every request already
+ * - ``watching``: asking every few seconds. ``seen`` is every request already
  *   handled (notified, and prompted or queued), so a request is prompted once.
  * - ``prompting`` / ``reviewing``: the prompt, or the approval sheet, is for
  *   ``row``. ``later`` holds requests that arrived meanwhile and have not

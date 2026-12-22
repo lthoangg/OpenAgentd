@@ -89,13 +89,13 @@ function SessionRowView({
   isCurrent: boolean
   isEditing: boolean
   path: string
-  /** Worktree the session runs in, when the list spans several checkouts. */
+  /** Worktree or subfolder the session runs in, when the list spans several checkouts. */
   checkoutName: string | null
   /** Where the session lives (workspace name), for lists across workspaces. */
   contextLabel?: string | null
   /**
-   * Show the age at rest. The workspace and worktree are in the row's tooltip
-   * (on touch with long-press sheets, which has no tooltip, they stay on the row).
+   * Show the age at rest, and the checkout's name. The workspace is in the row's
+   * tooltip (on touch with long-press sheets, which has no tooltip, on the row).
    */
   showDetails?: boolean
   mobileLongPressActions: boolean
@@ -200,7 +200,7 @@ function SessionRowView({
         className={`group/row flex h-(--spacing-list-row) items-center rounded-control pr-1 transition-colors duration-(--motion-instant) ${listRowSurface(isCurrent)}`}
       >
         {/* The title keeps its natural width (basis auto) so, when space
-            runs out, the worktree tag beside it gives way first. */}
+            runs out, the names beside it give way first. */}
         <div className="min-w-0 flex-[1_1_auto]">
         {isEditing ? (
           <div className="flex h-(--spacing-list-row) min-w-0 items-center gap-1.5 px-1.5 text-xs">
@@ -217,7 +217,7 @@ function SessionRowView({
         // A ``title``, drawn by the app's title layer: a long session list
         // mounted a full tooltip component per row.
         <LongPressButton
-                title={[automation ? `${automation.name} · ${sessionTitle}` : rowTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(' · ')}
+                title={[automation ? `${automation.name} · ${sessionTitle}` : rowTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(' · ')}
                 enabled={mobileLongPressActions}
                 onLongPress={() => onSessionLongPress(session)}
                 type="button"
@@ -247,10 +247,18 @@ function SessionRowView({
                 <AnimatedTitle
                   text={rowTitle}
                   sessionId={session.id}
-                  className={`flex-1 ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
+                  className={`flex-auto ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
                 />
                 {handle && <span data-agent-handle className="max-w-[40%] shrink-0 truncate pl-1 font-mono phone:font-sans text-meta text-(--color-text-muted)">{handle}</span>}
-                {checkoutName && <span className="sr-only">{`, in worktree ${checkoutName}`}</span>}
+                {/* Inside the button, so a click on the name opens the row. It takes
+                    the width it needs up to a cap: beside a long title, a name that
+                    gave way was cut to about five letters. */}
+                {checkoutName && showDetails && (
+                  <span data-checkout-tag className="max-w-18 shrink-0 truncate font-mono phone:max-w-24 phone:font-sans text-meta text-(--color-text-muted)" aria-hidden="true">
+                    {checkoutName}
+                  </span>
+                )}
+                {checkoutName && <span className="sr-only">{`, in ${checkoutName}`}</span>}
                 {contextLabel && <span className="sr-only">{`, in ${contextLabel}`}</span>}
                 {sentFromName && <span className="sr-only">{`, sent from ${sentFromName}`}</span>}
                 {pinned && <span className="sr-only">, pinned</span>}
@@ -261,15 +269,10 @@ function SessionRowView({
         </div>
         {/* Meta slot: at rest it reads the age and nothing else; hover/focus
             swaps it for the row actions in the same place, so neither
-            covers the title. Where the session lives (its
-            workspace and worktree) is in the row's tooltip. Touch with
+            covers the title. The session's workspace is in the row's
+            tooltip. Touch with
             long-press sheets has no tooltip and no hover, so there the place
             stays on the row, after the title, giving way first when narrow. */}
-        {mobileLongPressActions && checkoutName && !isEditing && (
-          <span className={`ml-1 inline-flex min-w-12 max-w-24 shrink-2 items-center gap-0.5 text-meta text-(--color-text-muted) ${ageVisibility}`} aria-hidden="true">
-            <span data-checkout-tag className="truncate">{checkoutName}</span>
-          </span>
-        )}
         {mobileLongPressActions && contextLabel && !agentRow && !isEditing && (
           <span
             data-context-label
@@ -486,7 +489,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
     >
       <span className="size-3 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">New session</span>
-      {label && <span className="max-w-[40%] shrink-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{label}</span>}
+      {label && <span title={label} className="max-w-[40%] shrink-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{label}</span>}
     </div>
   )
 }

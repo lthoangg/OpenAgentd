@@ -208,7 +208,10 @@ pub async fn desktop_cloud_call(
     if crate::window::is_overlay_window(window.label()) {
         return Err("Only app windows can use the account.".into());
     }
-    builtin_call(
+    let returns = method == "POST"
+        && matches!(path.as_str(), "/login" | "/recover")
+        && body.as_ref().is_some_and(|b| b["back"] == true);
+    let answer = builtin_call(
         &app,
         &method,
         &path,
@@ -216,7 +219,41 @@ pub async fn desktop_cloud_call(
         proof.as_deref(),
         Duration::from_secs(200),
     )
-    .await
+    .await?;
+    if returns && (200..300).contains(&answer.status) {
+        tauri::async_runtime::spawn(come_back(app, window));
+    }
+    Ok(answer)
+}
+
+/// Whether an account state means the browser finished the sign-in. The
+/// others: still waiting (`Some(false)` keeps looking), or it ended.
+fn signed_in(state: &str) -> Option<bool> {
+    match state {
+        "signing_in" => Some(false),
+        "recovery" | "joining" | "connected" => Some(true),
+        _ => None,
+    }
+}
+
+/// Brings `window` to the front once the browser finished signing in. The
+/// web UI cannot: its timers stop while the browser covers the window. One
+/// sign-in is watched at a time, for the 10 minutes its code lives at most;
+/// a status that could not be read is read again.
+async fn come_back(app: AppHandle, window: tauri::WebviewWindow) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LATEST: AtomicU64 = AtomicU64::new(0);
+    let mine = LATEST.fetch_add(1, Ordering::Relaxed) + 1;
+    let started = std::time::Instant::now();
+    while LATEST.load(Ordering::Relaxed) == mine && started.elapsed() < Duration::from_secs(600) {
+        let answer = builtin_call(&app, "GET", "/status", None, None, Duration::from_secs(5)).await;
+        let status = answer.ok().and_then(|a| serde_json::from_str::<serde_json::Value>(&a.body).ok());
+        match status.as_ref().and_then(|s| s["state"].as_str()).map_or(Some(false), signed_in) {
+            Some(false) => tokio::time::sleep(Duration::from_millis(500)).await,
+            Some(true) => return crate::window::show_window(&window),
+            None => return,
+        }
+    }
 }
 
 /// Tells the links that the app came back or the network changed.
@@ -457,6 +494,18 @@ pub const NAME_NEEDS_UPDATE: &str = "Update OpenAgentd on this computer to name 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_comes_back_only_for_a_finished_sign_in() {
+        assert_eq!(signed_in("signing_in"), Some(false));
+        for state in ["recovery", "joining", "connected"] {
+            assert_eq!(signed_in(state), Some(true), "{state}");
+        }
+        // Cancelled, denied or expired; or a phone scanned the code instead.
+        for state in ["guest", "scanned", ""] {
+            assert_eq!(signed_in(state), None, "{state}");
+        }
+    }
 
     #[test]
     fn a_rename_answers_the_name_or_why_not() {

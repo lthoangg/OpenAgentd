@@ -343,6 +343,29 @@ describe('RemoteSettingsPage', () => {
     await waitFor(() => expect(sent).toEqual([{ server: true, client: true }, { server: true, client: false }]))
   })
 
+  it('shows no code to compare when the browser returns by itself, until it is asked for', async () => {
+    serveStatus({
+      state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device?code=BCDF-GHJK',
+      return_url: 'https://account.openagentd.dev/device?code=BCDF-GHJK&back=50123', fingerprint: '3F9A 21C4', expires_in: 600,
+    })
+    const opened: unknown[] = []
+    const open = window.open
+    window.open = ((url: unknown) => { opened.push(url); return null }) as typeof window.open
+    try {
+      renderPage()
+      expect(await screen.findByText(/OpenAgentd comes back when you are done/)).toBeTruthy()
+      expect(screen.queryByText('BCDF-GHJK')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Use a code instead' }))
+      expect(await screen.findByText('BCDF-GHJK')).toBeTruthy()
+      expect(screen.getByText('3F9A 21C4')).toBeTruthy()
+      expect(opened).toEqual(['https://account.openagentd.dev/device?code=BCDF-GHJK'])
+      expect(screen.queryByRole('button', { name: 'Use a code instead' })).toBeNull()
+    } finally {
+      window.open = open
+    }
+  })
+
   it('shows no scan code while signing in: the browser is the one way', async () => {
     serveStatus({
       state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device?code=BCDF-GHJK', fingerprint: '3F9A 21C4', expires_in: 600, add_link: ADD_LINK,
@@ -744,7 +767,8 @@ describe('a computer that creates the account or approves devices', () => {
     expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy()
     expect(screen.getByText('2 Recovery code').getAttribute('aria-current')).toBe('step')
     expect(screen.getByText('AAAA BBBB CCCC')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy instead' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'I saved it' }))
     fireEvent.change(screen.getByLabelText('Type group 1'), { target: { value: 'AAAA' } })
     fireEvent.change(screen.getByLabelText('Type group 3'), { target: { value: 'CCCC' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
@@ -1032,6 +1056,49 @@ describe('a computer that creates the account or approves devices', () => {
       )
     }
     const to = (path: string) => seen.filter((s) => s.url.endsWith(path))
+    /** Opens the sheet and passes its first part, where to get the app. */
+    const openCode = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'I have the app' }))
+    }
+
+    it('shows where to get the app first, and asks for no invitation until the phone has it', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      serveInvite()
+      renderPage()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
+      expect(await screen.findByRole('img', { name: 'QR code to get the app' })).toBeTruthy()
+      expect(screen.getByText('openagentd.dev/mobile')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(seen).toEqual([])
+    })
+
+    it('keeps the code when the window is hidden, and cancels it when the sheet closes', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      serveInvite()
+      server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'waiting' })))
+      renderPage()
+
+      await openCode()
+      expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      try {
+        fireEvent(document, new Event('visibilitychange'))
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState
+      }
+      expect(screen.getByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+      expect(to('/invite/cancel')).toHaveLength(0)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(to('/invite/cancel')).toHaveLength(1))
+    })
 
     it('shows the QR code with the app\'s proof, then adds the device that scanned it after Touch ID', async () => {
       inDesktopApp()
@@ -1039,7 +1106,7 @@ describe('a computer that creates the account or approves devices', () => {
       serveInvite()
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
+      await openCode()
       const sheet = await screen.findByRole('dialog')
       expect(screen.getByText('This computer checks every device before it joins.')).toBeTruthy()
       expect(await screen.findByText('iOS · 5D1E 0A77')).toBeTruthy()
@@ -1067,7 +1134,7 @@ describe('a computer that creates the account or approves devices', () => {
       serveInvite()
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
+      await openCode()
       expect(await screen.findByText('iOS · 5D1E 0A77')).toBeTruthy()
       proofAnswer = null
       fireEvent.click(screen.getByRole('button', { name: 'Add' }))
@@ -1086,7 +1153,7 @@ describe('a computer that creates the account or approves devices', () => {
       server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'waiting' })))
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
+      await openCode()
       expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
       expect(screen.queryByText(INVITE)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: "Can't scan? Use a link" }))
@@ -1106,9 +1173,9 @@ describe('a computer that creates the account or approves devices', () => {
       server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'compromised' })))
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
+      await openCode()
       expect(await screen.findByText(/Someone else has this invitation, so nobody was added/)).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'New invitation' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Show a new code' })).toBeTruthy()
     })
 
     it('is not offered in a plain browser, which has no proof to give', async () => {

@@ -508,7 +508,7 @@ describe('Markdown file preview', () => {
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Project title' })).toBeTruthy())
     expect(screen.queryByRole('button', { name: /select line 1/i })).toBeNull()
-    const view = screen.getByRole('radiogroup', { name: 'Markdown view' })
+    const view = screen.getByRole('radiogroup', { name: 'File view' })
     expect(view).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Rendered' }).getAttribute('aria-checked')).toBe('true')
   })
@@ -567,11 +567,42 @@ describe('Markdown file preview', () => {
     expect(document.querySelector('pre')).toBeNull()
   })
 
-  it('offers no markdown view switch for other text files', async () => {
+  it('offers no view switch for other text files', async () => {
     await renderViewer(readme)
 
     await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
-    expect(screen.queryByRole('radiogroup', { name: 'Markdown view' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'File view' })).toBeNull()
+  })
+})
+
+describe('Table file preview', () => {
+  const csv: WorkspaceFileInfo = { path: 'data/orders.csv', name: 'orders.csv', size: 24, mtime: 1, mime: 'text/csv' }
+
+  beforeEach(() => {
+    useFileRevealStore.setState({ request: null })
+    globalThis.fetch = mock(async () => new Response('item,price\nPen,2\n')) as unknown as typeof fetch
+  })
+
+  it('opens as a table that Find can search, and switches to its source', async () => {
+    const user = userEvent.setup()
+    await renderViewer(csv)
+    await waitFor(() => expect(screen.getByRole('table', { name: 'orders.csv' })).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'Find in file' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Find in file' }))
+    await user.type(await screen.findByRole('searchbox', { name: 'Find in file' }), '{Escape}')
+    await user.click(screen.getByRole('radio', { name: 'Source' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
+    expect(screen.queryByRole('table')).toBeNull()
+    // Closed is closed in both views.
+    expect(screen.queryByRole('searchbox', { name: 'Find in file' })).toBeNull()
+  })
+
+  it('shows the source when a reference names a line', async () => {
+    await renderViewer(csv)
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
+    await act(async () => { useFileRevealStore.getState().reveal(csv.path, 2) })
+    await waitFor(() => expect(document.querySelector('[data-line="2"]')?.className).toContain('bg-(--bg-key)'))
   })
 })
 

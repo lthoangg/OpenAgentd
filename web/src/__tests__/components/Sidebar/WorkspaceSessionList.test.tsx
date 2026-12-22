@@ -278,14 +278,14 @@ describe('WorkspaceSessionList — several checkouts', () => {
     agent_name: 'code',
   })
 
-  function renderCheckouts(rows: SessionResponse[], onSelect = mock(() => {})) {
+  function renderCheckouts(rows: SessionResponse[], onSelect = mock(() => {}), draftWorkspace: string | null = null) {
     const client = testQueryClient()
     const paths = ['/repo/project', '/wt/task-a']
     client.setQueryData(queryKeys.session.sessions.checkouts(paths, 'activity'), {
       pages: [{ data: rows, has_more: false, next_cursor: null }],
       pageParams: [null],
     })
-    renderList({ path: '/repo/project', paths, checkoutNames: new Map([['/wt/task-a', 'task-a']]), onSessionSelect: onSelect }, client)
+    renderList({ path: '/repo/project', paths, checkoutNames: new Map([['/wt/task-a', 'task-a']]), draftWorkspace, onSessionSelect: onSelect }, client)
     return onSelect
   }
 
@@ -297,12 +297,23 @@ describe('WorkspaceSessionList — several checkouts', () => {
 
     const worktreeRow = screen.getByText('Worktree work').closest('[data-session-row]') as HTMLElement
     const mainRow = screen.getByText('Main work').closest('[data-session-row]') as HTMLElement
-    // The worktree is in the row's tooltip, not drawn on the row at rest.
-    expect(worktreeRow.querySelector('[data-checkout-tag]')).toBeNull()
-    expect(worktreeRow.querySelector('[data-sidebar-session]')?.getAttribute('title')).toContain('worktree task-a')
-    expect(mainRow.querySelector('[data-sidebar-session]')?.getAttribute('title')).not.toContain('worktree')
+    expect(worktreeRow.querySelector('[data-checkout-tag]')?.textContent).toBe('task-a')
+    expect(mainRow.querySelector('[data-checkout-tag]')).toBeNull()
     // Screen readers hear the checkout as part of the row name.
-    expect(screen.getByText('Worktree work').closest('button')?.textContent).toContain('in worktree task-a')
+    expect(screen.getByText('Worktree work').closest('button')?.textContent).toContain('in task-a')
+  })
+
+  it('names the folder of a new-session draft, unless it is the main checkout', () => {
+    renderCheckouts([], undefined, '/wt/task-a')
+    expect(document.querySelector('[data-draft-session]')?.textContent).toBe('New sessiontask-a')
+    cleanup()
+
+    renderCheckouts([], undefined, '/repo/project')
+    expect(document.querySelector('[data-draft-session]')?.textContent).toBe('New session')
+    cleanup()
+
+    renderCheckouts([])
+    expect(document.querySelector('[data-draft-session]')).toBeNull()
   })
 
   it('drops rows from other workspaces when an older server ignores the filter', () => {

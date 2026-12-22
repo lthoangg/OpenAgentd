@@ -46,6 +46,7 @@ fn status_serializes_for_the_web_ui() {
     let signing_in = |recovering| Status::SigningIn {
         user_code: "ABCD".into(),
         url: "u".into(),
+        return_url: None,
         fingerprint: "f".into(),
         expires_in: 600,
         recovering,

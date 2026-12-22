@@ -43,7 +43,8 @@ export type PhoneCloudStatus =
    * absent on a recovery and from an older shell. A bearer secret: shown on
    * this step only.
    */
-  | { state: 'signing_in'; user_code: string; url: string; fingerprint: string; expires_in: number; recovering?: boolean; add_link?: string }
+  /** `return_url`: the system has a sign-in window for the page (`phoneCloudOpenSignIn`). */
+  | { state: 'signing_in'; user_code: string; url: string; return_url?: string; fingerprint: string; expires_in: number; recovering?: boolean; add_link?: string }
   /** A new account: the code is shown once, then groups `check` (1-based) are asked back. */
   | { state: 'recovery'; code: string; check: [number, number] }
   | { state: 'joining'; fingerprint: string; code: string | null }
@@ -142,6 +143,8 @@ export async function phoneAccountConnected(): Promise<boolean> {
 }
 
 export const phoneCloudSignIn = () => call<PhoneCloudStatus>('cloud_sign_in')
+/** Shows the waiting sign-in's page in the system's sign-in window, which closes by itself when it is done. */
+export const phoneCloudOpenSignIn = () => call<void>('cloud_open_sign_in')
 /** Joins with an invitation (scanned or pasted). The link works like a password. */
 export const phoneCloudJoinInvite = (link: string) => call<PhoneCloudStatus>('cloud_join_invite', { link })
 /** Scan to add: the number the person picked. One answer only; a wrong one leaves the account. */
@@ -151,10 +154,11 @@ export const phoneCloudConfirmRecovery = (first: string, second: string) =>
   call<PhoneCloudStatus>('cloud_confirm_recovery', { first, second })
 export const getPhoneCloudDevices = () => call<DeviceRow[]>('cloud_devices')
 export const getPhoneCloudPending = () => call<PendingRow[]>('cloud_pending')
+export const isPhoneDevice = ({ kind }: { kind: string | null }) => kind === 'ios' || kind === 'android'
 /** Whether a device of the account serves sessions: its roster role, or (older shells) not a phone. */
 export function isServer(device: DeviceRow): boolean {
   if (device.server !== undefined) return device.server
-  return device.kind !== 'ios' && device.kind !== 'android'
+  return !isPhoneDevice(device)
 }
 
 /** The six digits both screens show, and the roles asked for; may take minutes while the other device reveals. */

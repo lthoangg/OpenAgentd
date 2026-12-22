@@ -96,7 +96,7 @@ async fn this_server_opens_another_computer_of_its_account() {
     phone.cloud.roles = Roles::CLIENT;
     let code = phone.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&phone.cloud, &code).await.unwrap();
+    let session = flows::wait_for_session(&phone.cloud, &code, None).await.unwrap();
     assert!(matches!(flows::request_to_join(&mut phone, &session).await, Err(flows::FlowError::EmptyAccount)));
     flows::genesis(&mut phone, &session, GenesisDraft::new()).await.unwrap();
 
@@ -105,7 +105,7 @@ async fn this_server_opens_another_computer_of_its_account() {
     host.cloud.roles = Roles::SERVER;
     let code = host.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let s = flows::wait_for_session(&host.cloud, &code).await.unwrap();
+    let s = flows::wait_for_session(&host.cloud, &code, None).await.unwrap();
     let req = flows::request_to_join(&mut host, &s).await.unwrap();
     let p = phone.cloud.pending_list().await.unwrap().remove(0);
     let mut a = flows::begin_approval(&mut phone, p).await.unwrap();

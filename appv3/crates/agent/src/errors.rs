@@ -86,7 +86,7 @@ pub fn format_agent_error(e: &AgentError, agent: Option<&str>) -> Value {
             "provider",
         ),
         AgentError::Refusal { .. } => ("Model Declined to Continue".to_string(), "model_refusal", "provider"),
-        AgentError::Hosted { code, .. } => ("Hosted model".to_string(), *code, "provider"),
+        AgentError::Hosted { code, .. } => ("Free model".to_string(), *code, "provider"),
         AgentError::Unconfigured(_) => ("Agent Not Configured".to_string(), "agent_not_configured", "provider"),
         AgentError::Other(_) | AgentError::Cancelled => ("Agent Execution Error".to_string(), "agent_execution_failed", "system"),
     };

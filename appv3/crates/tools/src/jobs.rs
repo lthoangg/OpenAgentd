@@ -143,12 +143,27 @@ pub struct Progress {
     pub lines: usize,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum Event {
     Started(Job),
     /// It still runs: see [`Progress`].
     StillRunning(Arc<Progress>),
-    Ended(Arc<Ended>),
+    /// It ended. A waited command whose end is reported comes with the
+    /// [`Owed`] to keep until the report is where the session reads it.
+    Ended(Arc<Ended>, Option<Owed>),
+}
+
+/// A report on its way: its session still waits ([`has_waited`]) until this
+/// is dropped, though the command has left the list.
+#[derive(Debug)]
+pub struct Owed(String);
+
+impl Drop for Owed {
+    fn drop(&mut self) {
+        if let Some(s) = reg().lock().unwrap().get_mut(&self.0) {
+            s.owed = s.owed.saturating_sub(1);
+        }
+    }
 }
 
 type Handler = Box<dyn Fn(Event) + Send + Sync>;
@@ -190,6 +205,14 @@ struct Session {
     /// The last number given out; 0 until the folder was read.
     last: u64,
     live: BTreeMap<u64, Live>,
+    /// Reports on their way ([`Owed`]).
+    owed: usize,
+}
+
+impl Session {
+    fn waits(&self) -> bool {
+        self.owed > 0 || self.live.values().any(|l| l.state.waits())
+    }
 }
 
 fn reg() -> &'static Mutex<HashMap<String, Session>> {
@@ -208,14 +231,16 @@ pub fn running(session_id: &str) -> Vec<Job> {
     reg().lock().unwrap().get(&key(session_id)).map(|s| s.live.values().filter(|l| l.running()).map(|l| l.job.clone()).collect()).unwrap_or_default()
 }
 
-/// Whether `session_id` waits for a command still running.
+/// Whether `session_id` waits for a command still running: its result
+/// starts the session's next turn, so the session is not finished. A
+/// command that just ended counts until its report is queued ([`Owed`]).
 pub fn has_waited(session_id: &str) -> bool {
-    reg().lock().unwrap().get(&key(session_id)).is_some_and(|s| s.live.values().any(|l| l.state.waits()))
+    reg().lock().unwrap().get(&key(session_id)).is_some_and(Session::waits)
 }
 
 /// Every session that [`has_waited`], by [`key`].
 pub fn sessions_waiting() -> Vec<String> {
-    reg().lock().unwrap().iter().filter(|(_, s)| s.live.values().any(|l| l.state.waits())).map(|(id, _)| id.clone()).collect()
+    reg().lock().unwrap().iter().filter(|(_, s)| s.waits()).map(|(id, _)| id.clone()).collect()
 }
 
 /// Resolves to how command `number` of `session_id` ended; `None` when it
@@ -436,10 +461,11 @@ async fn supervise(s: Supervised) {
         (l.tail_text(), l.lines())
     };
     let ended = Arc::new(Ended { job, end, code, signal, ran: started.elapsed(), tail, lines });
-    // Ended before anyone hears of it: the session no longer waits, and a
-    // reader of the registry finds the command gone. The record says how it
-    // ended from the same state.
+    // Ended before anyone hears of it: a reader of the registry finds the
+    // command gone, and in the same step its report owed. The record says
+    // how it ended from the same state.
     let mut state = JobState::Running { wait: ended.job.wait, reports: ended.job.reports };
+    let mut owed = None;
     {
         let mut r = reg().lock().unwrap();
         if let Some(live) = r.get_mut(&key(&ended.job.session_id)).and_then(|s| s.live.get_mut(&ended.job.number)) {
@@ -448,12 +474,16 @@ async fn supervise(s: Supervised) {
         }
         if let Some(session) = r.get_mut(&key(&ended.job.session_id)) {
             session.live.remove(&ended.job.number);
+            if ended.job.wait && ended.job.reports && end.tells_agent() {
+                session.owed += 1;
+                owed = Some(Owed(key(&ended.job.session_id)));
+            }
         }
     }
     write_record(&record, &ended.job, &state, Some(&ended));
     tracing::info!("shell_background_ended session_id={} number={} end={} exit_code={:?} lines={}", ended.job.session_id, ended.job.number, end.as_str(), code, lines);
     let _ = done.send(Some(ended.clone()));
-    emit(Event::Ended(ended));
+    emit(Event::Ended(ended, owed));
 }
 
 /// How long a stop waits for the command to be gone: past the shell tool's

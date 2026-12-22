@@ -41,8 +41,12 @@
  * its "Connected to" card (`in_use`), the rest under "Account devices"
  * (`others`, with the notes above). Each row has one action, Use (or, in
  * use, Chats › on the phone and Details elsewhere), and ⋯ with Details.
+ *
+ * `openOnly` (a phone that just joined): the account's one computer is
+ * opened by itself, unless it is known to be offline. It is decided once,
+ * on the first loaded list, so nothing opens by itself later.
  */
-import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { approverPromotionMachine, PROMOTION_IDLE, type ApproverPromotionEvent } from './approver-promotion-state'
 import { computerRowsMachine, openingDevice, ROWS_IDLE, rowsError, type ComputerRowsEvent } from './computer-rows-state'
 import { ChevronRight, Laptop } from 'lucide-react'
@@ -102,6 +106,7 @@ export function AccountComputerRows({
   route,
   onOpenSessions,
   openChats = false,
+  openOnly = false,
   only,
   builtinStopped = false,
   onStartBuiltin,
@@ -120,6 +125,8 @@ export function AccountComputerRows({
   onOpenSessions?: () => void
   /** The row in use offers Chats › (the phone's Computers screen); elsewhere Details. */
   openChats?: boolean
+  /** Opens the account's only computer once the list is in (a phone that just joined). */
+  openOnly?: boolean
   /** Only the computer in use (`in_use`), or all the others with the notes (`others`); all when unset. */
   only?: 'in_use' | 'others'
   /** Desktop: the built-in server, which holds the account, is stopped. */
@@ -167,6 +174,35 @@ export function AccountComputerRows({
   const computers = only === 'in_use' ? allComputers.filter(isInUse)
     : only === 'others' ? allComputers.filter((computer) => !isInUse(computer))
     : allComputers
+
+  const open = async (computer: AccountComputer) => {
+    const deviceId = computer.device.device_id
+    if (!computerRowsMachine.can(rowsAction.current, { type: 'open', deviceId })) return
+    moveRows({ type: 'open', deviceId })
+    const result = await connectAccountComputer({
+      deviceId,
+      label: computer.label,
+      currentBaseUrl: currentBackendOrigin(app),
+    })
+    if (!result.ok) {
+      // Back on the switching screen: the list is as it was, free to pick another.
+      moveRows(result.cancelled ? { type: 'open_cancelled' } : { type: 'failed', error: result.error })
+      return
+    }
+    moveRows({ type: 'opened' })
+    if (result.reload) reloadForBackendSwitch()
+    // The same server, answering again: go on to its Sessions.
+    else onOpenSessions?.()
+  }
+
+  // ``open`` is new every render; the ref keeps this to one decision.
+  const openOnlyDecided = useRef(false)
+  useEffect(() => {
+    if (!openOnly || only === 'in_use' || !loaded || app === null || openOnlyDecided.current) return
+    openOnlyDecided.current = true
+    if (allComputers.length === 1 && computers.length === 1 && computers[0].device.online !== false) void open(computers[0])
+  })
+
   if (only === 'in_use' && computers.length === 0) return null
   // In the list's groups: the one in use in its outlined card, the rest under "Account devices".
   const group = (node: ReactNode) => only === 'in_use'
@@ -228,26 +264,6 @@ export function AccountComputerRows({
         />
       </div>,
     )
-  }
-
-  const open = async (computer: AccountComputer) => {
-    const deviceId = computer.device.device_id
-    if (!computerRowsMachine.can(rowsAction.current, { type: 'open', deviceId })) return
-    moveRows({ type: 'open', deviceId })
-    const result = await connectAccountComputer({
-      deviceId,
-      label: computer.label,
-      currentBaseUrl: currentBackendOrigin(app),
-    })
-    if (!result.ok) {
-      // Back on the switching screen: the list is as it was, free to pick another.
-      moveRows(result.cancelled ? { type: 'open_cancelled' } : { type: 'failed', error: result.error })
-      return
-    }
-    moveRows({ type: 'opened' })
-    if (result.reload) reloadForBackendSwitch()
-    // The same server, answering again: go on to its Sessions.
-    else onOpenSessions?.()
   }
 
   const showDetails = (computer: AccountComputer) => {

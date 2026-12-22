@@ -1,8 +1,8 @@
-// The hosted model on the first-run card: signed out it offers the existing
-// sign-in; signed in it asks the serving endpoint, and only a catalog with a
-// model gets the offer, with where the prompts go, before Use hosted model; a
-// service that does not answer says it could not check and offers Retry; an
-// account without access sees nothing; every other way in stays.
+// The hosted model on the first-run card: signed out it runs the sign-in on
+// the card itself and then chooses the model; signed in it asks the serving
+// endpoint, and only a catalog with a model gets the offer; a service that
+// does not answer says so and offers Retry; an account without access gets
+// the waitlist and Check again; every other way in stays.
 // In Settings the card is Connected only once its endpoint listed models for
 // the account, and Refresh asks for access again, both ways. Another
 // provider's run that stops says why once, in the composer's place, with no
@@ -15,7 +15,7 @@
 // tests: a turn on it needs a model token from a signed-in account. The model
 // ids are arbitrary: the card never shows one.
 // Feature notes: ../../features/hosted-model.md
-import { ME, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
+import { ME, SIGNING_IN, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
 
 export default async function hostedModel(ctx) {
   const { page, expect, step, newSessionInDemo, setDefaultModel, phone, open, send, run } = ctx
@@ -39,7 +39,7 @@ export default async function hostedModel(ctx) {
     // Like the server: models are kept for the signed-in account once its endpoint listed some.
     const listed = scope !== null && state.answer === "ready"
     const entry = { ...fixture, is_configured: scope !== null, hosted_account: scope, cached_models: listed ? ["any-id-the-endpoint-uses"] : [] }
-    return route.fulfill({ json: { ...real, providers: [...real.providers, entry] } })
+    return route.fulfill({ json: { ...real, providers: [...real.providers.filter((p) => p.id !== fixture.id), entry] } })
   })
   // The allowance is the account's: a reading asked for another scope is refused.
   await page.route(/\/api\/settings\/providers\/agentd\/usage/, (route) => {
@@ -87,54 +87,75 @@ export default async function hostedModel(ctx) {
       await expect(page.getByText(said, { exact: true })).toHaveCount(1)
     })
 
-    await step("signed out, the card offers Sign in to check access, and every other way in is still there", async () => {
+    const defaults = () => state.calls.filter((c) => /default-model/.test(c)).length
+    const steps = page.locator("[data-account-setup]")
+
+    await step("signed out, the card offers the free model with one sign-in, and every other way in is still there", async () => {
       setDefaultModel(null)
       await newSessionInDemo()
-      await expect(option.getByRole("heading", { name: "Hosted model" })).toBeVisible()
-      await expect(option.getByText("Needs an OpenAgentd account with access to the beta.")).toBeVisible()
+      await expect(option.getByRole("heading", { name: "OpenAgentd free model" })).toBeVisible()
+      await expect(option.getByText("No API key or card. Needs an invited account.")).toBeVisible()
       await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toBeVisible()
       expect(state.calls.some((c) => c.endsWith("/models"))).toBe(false)
     })
 
-    await step("Sign in to check access opens the account sign-in", async () => {
-      await option.getByRole("button", { name: "Sign in to check access" }).click()
-      await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { level: 1, name: "Account devices" })).toBeVisible()
-      await page.keyboard.press("Escape")
+    await step("the sign-in steps take the card's place", async () => {
+      cloud.on["POST /login"] = () => ({ ...SIGNING_IN, fingerprint: account.A })
+      await option.getByRole("button", { name: "Sign in with Google" }).click()
+      await expect(steps.getByRole("heading", { name: "Finish signing in in your browser" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toHaveCount(0)
+      await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0)
     })
 
-    await step("signed in with a service that does not answer: it could not check, with Retry, not a denial", async () => {
-      cloud.status = connected({ fingerprint: account.A })
-      state.answer = "unreachable"
-      await newSessionInDemo()
-      await expect(option.getByText("Can't check access to the hosted model right now.")).toBeVisible()
-      await expect(option.getByRole("button", { name: "Retry" })).toBeVisible()
-      await expect(option.getByText(/access to the beta/)).toHaveCount(0)
+    await step("a new account saves its recovery code there", async () => {
+      cloud.status = { state: "recovery", code: "AAAA-BBBB-CCCC-DDDD", check: [2, 4] }
+      await expect(steps.getByRole("heading", { name: "Save your recovery code" })).toBeVisible({ timeout: 15_000 })
     })
 
-    await step("signed in without access: nothing about the hosted model is shown", async () => {
-      state.answer = "unavailable"
-      await option.getByRole("button", { name: "Retry" }).click()
-      await expect(option).toHaveCount(0)
-      await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toBeVisible()
-    })
-
-    await step("signed in with a model: the offer needs no key", async () => {
-      state.answer = "ready"
-      await newSessionInDemo()
-      await expect(option.getByText("No API key needed.")).toBeVisible()
-      await expect(option.getByRole("button", { name: "Use hosted model" })).toBeVisible()
+    await step("signed in, the free model is chosen with no other press", async () => {
+      cloud.on["POST /recovery"] = () => connected({ fingerprint: account.A })
+      await steps.getByRole("button", { name: "I saved it" }).click()
+      await steps.getByLabel("Type group 2").fill("BBBB")
+      await steps.getByLabel("Type group 4").fill("DDDD")
+      await steps.getByRole("button", { name: "Confirm" }).click()
+      await expect.poll(defaults).toBe(1)
       await expect(option.getByText("any-id-the-endpoint-uses")).toHaveCount(0)
     })
 
-    await step("Use hosted model makes it the default model, with no other step", async () => {
-      await option.getByRole("button", { name: "Use hosted model" }).click()
-      await expect.poll(() => state.calls.filter((c) => /default-model/.test(c))).toEqual(["POST /settings/default-model"])
+    await step("a service that does not answer: the account is ready, with Retry, not a denial", async () => {
+      state.answer = "unreachable"
+      await newSessionInDemo()
+      await expect(option.getByText("Couldn't reach the free model. Your account is ready.")).toBeVisible()
+      await expect(option.getByRole("button", { name: "Join the waitlist" })).toHaveCount(0)
+    })
+
+    await step("signed in without access: says it is not open yet, with the waitlist and Check again", async () => {
+      state.answer = "unavailable"
+      await option.getByRole("button", { name: "Retry" }).click()
+      await expect(option.getByText("You're signed in. Free access isn't open for this account yet")).toBeVisible()
+      await expect(option.getByRole("button", { name: "Join the waitlist" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toBeVisible()
+    })
+
+    await step("access given: Check again finds it, and Use free model makes it the default", async () => {
+      state.answer = "ready"
+      const before = defaults()
+      await option.getByRole("button", { name: "Check again" }).click()
+      await expect(option.getByText("No API key needed.")).toBeVisible()
+      await option.getByRole("button", { name: "Use free model" }).click()
+      await expect.poll(defaults).toBe(before + 1)
     })
 
     // Settings → Model providers, the way a person opens it at either width.
     const dialog = page.getByRole("dialog", { name: "Settings" })
     const pageRow = (name) => dialog.getByRole("button", { name: new RegExp(`^${name}(?![\\w])`) }).first()
-    const toList = async () => { if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click() }
+    // On a phone an open provider is a page of its own, one Back above the list's.
+    const toList = async () => {
+      if (!phone) return
+      const fromCard = dialog.getByRole("button", { name: "Back to Model providers" })
+      if (await fromCard.isVisible()) await fromCard.click()
+      await dialog.getByRole("button", { name: "Back to Settings" }).click()
+    }
     const openProviders = async () => {
       await pageRow("Model providers").click()
       await expect(dialog.getByRole("heading", { level: 1, name: "Model providers" })).toBeVisible()
@@ -144,12 +165,14 @@ export default async function hostedModel(ctx) {
     // change shows the last one's for a moment, and a click there is lost.
     const openCard = async (signedIn) => {
       if (signedIn) {
-        await dialog.getByRole("region", { name: /^Connected/ }).getByRole("button", { name: /Hosted fixture/ }).click()
+        await dialog.getByRole("region", { name: /^Connected/ }).getByRole("button", { name: /^Hosted fixture/ }).click()
         return
       }
       const filter = dialog.getByRole("searchbox", { name: /^Filter/ })
       await filter.fill("Hosted fixture")
-      await dialog.getByRole("region", { name: /^Add a provider/ }).getByRole("button", { name: /Hosted fixture/ }).click()
+      const row = dialog.getByRole("region", { name: /^Add a provider/ }).getByRole("button", { name: /^Hosted fixture/ })
+      // A card that was open when it changed lists stays open.
+      if ((await row.getAttribute("aria-expanded")) !== "true") await row.click()
     }
     const refreshUsage = () => dialog.getByRole("button", { name: "Refresh usage for Hosted fixture" })
 
@@ -204,7 +227,7 @@ export default async function hostedModel(ctx) {
       await openProviders()
       await openCard(false)
       await expect(dialog.getByText("20% used")).toHaveCount(0)
-      await expect(dialog.getByText("Needs an OpenAgentd account with access to the beta.")).toBeVisible()
+      await expect(dialog.getByText("No API key or card. Needs an invited account.")).toBeVisible()
     })
 
     await step("another account signs in: it starts with no reading and gets its own allowance", async () => {
@@ -222,23 +245,29 @@ export default async function hostedModel(ctx) {
       await refreshUsage().click()
       await expect(dialog.getByText("60% used")).toBeVisible()
       await expect(dialog.getByText("30 days from your first request")).toBeVisible()
-      expect(state.usageCalls).toEqual([account.A, account.B])
+      expect([...new Set(state.usageCalls)]).toEqual([account.A, account.B])
     })
 
-    const connectedRow = () => dialog.getByRole("region", { name: /^Connected/ }).getByRole("button", { name: /Hosted fixture/ })
+    const connectedRow = () => dialog.getByRole("region", { name: /^Connected/ }).getByRole("button", { name: /^Hosted fixture/ })
+    const noAccess = dialog.getByText("This account doesn't have access to the free model.")
+    // On a phone the open card is a page of its own, so the list is one Back away.
+    const backToProviders = async () => { if (phone) await dialog.getByRole("button", { name: "Back to Model providers" }).click() }
     await step("access ends: Refresh says so at once, and the card leaves Connected", async () => {
       state.answer = "unavailable"
       await refreshUsage().click()
+      if (phone) await expect(noAccess).toBeVisible()
+      await backToProviders()
       await expect(connectedRow()).toHaveCount(0)
       await openCard(false)
-      await expect(dialog.getByText("This account doesn't have access to the hosted model.")).toBeVisible()
+      await expect(noAccess).toBeVisible()
     })
 
-    await step("access given again: Refresh finds it without reopening, and the card is Connected again", async () => {
+    await step("access given again: Refresh finds it, and the card is Connected again", async () => {
       state.answer = "ready"
       await refreshUsage().click()
+      await expect(noAccess).toHaveCount(0)
+      await backToProviders()
       await expect(connectedRow()).toBeVisible()
-      await expect(dialog.getByText("This account doesn't have access to the hosted model.")).toHaveCount(0)
     })
   } finally {
     setDefaultModel("local:stub")

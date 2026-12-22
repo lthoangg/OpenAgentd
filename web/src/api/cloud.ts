@@ -61,6 +61,8 @@ export type CloudStatus =
       state: 'signing_in'
       user_code: string
       url: string
+      /** The same page, which returns to the app by itself (desktop app only). */
+      return_url?: string
       fingerprint: string
       expires_in: number
       add_link?: string
@@ -187,8 +189,10 @@ export const APPROVE_ELSEWHERE = 'Approve in the OpenAgentd app on this computer
 export const REMOVE_ELSEWHERE = 'Remove devices in the OpenAgentd app on this computer.'
 
 export const getCloudStatus = () => cloudRequest('/status', 'GET')
+/** The desktop app opens the browser on this computer, so the page can return to it. */
+const withReturn = (roles: Roles) => (isDesktopShell() ? { ...roles, back: true } : roles)
 /** Signs in asking for `roles`; on an empty account this computer creates it. */
-export const cloudLogin = (roles: Roles) => cloudRequest('/login', 'POST', roles)
+export const cloudLogin = (roles: Roles) => cloudRequest('/login', 'POST', withReturn(roles))
 /** Joins with an invitation link from another device. The link works like a password. */
 export const cloudJoin = (link: string, roles: Roles) => cloudRequest('/join', 'POST', { link, ...roles })
 /** Two groups of the recovery code typed back: creates the account. */
@@ -224,7 +228,7 @@ export const cloudMakeApprover = (deviceId: string, proof: string) =>
  * the browser, then becomes the account's only device and approves the
  * next ones. The code works like a password.
  */
-export const cloudRecover = (code: string, roles: Roles) => cloudRequest('/recover', 'POST', { code, ...roles })
+export const cloudRecover = (code: string, roles: Roles) => cloudRequest('/recover', 'POST', { code, ...withReturn(roles) })
 /** The person read that the account was recovered. */
 export const cloudRecoveredAck = () => cloudRequest('/recovered/ack', 'POST')
 export const cloudLoginCancel = () => cloudRequest('/login/cancel', 'POST')

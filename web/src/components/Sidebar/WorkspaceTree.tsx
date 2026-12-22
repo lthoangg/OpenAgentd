@@ -273,7 +273,7 @@ export function WorkspaceTree({
                   elsewhereIds={elsewhereIds}
                   label={sourceLabel}
                   showDetails={showDetails}
-                  draftActive={draftWorkspace !== null && checkouts.listPaths.includes(draftWorkspace)}
+                  draftWorkspace={draftWorkspace}
                   mobileLongPressActions={mobileLongPressActions}
                   editingSessionId={editingSessionId}
                   className="space-y-px"
@@ -450,7 +450,7 @@ export function WorkspaceTree({
                   runningSessions={sourceRunningSessions}
                   collapsed={!sourceIsExpanded}
                   showDetails={showDetails}
-                  draftActive={draftWorkspace !== null && checkouts.listPaths.includes(draftWorkspace)}
+                  draftWorkspace={draftWorkspace}
                   mobileLongPressActions={mobileLongPressActions}
                   editingSessionId={editingSessionId}
                   {...sessionRowHandlers}

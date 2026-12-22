@@ -36,7 +36,11 @@ mod notifications;
 #[cfg(target_os = "macos")]
 mod notification_center;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
+// The force-reload path (Windows, Linux) injects and navigates windows
+// itself; macOS restarts the whole app instead.
+#[cfg(not(target_os = "macos"))]
+use anyhow::Context;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -47,8 +51,10 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use tauri::{
     menu::MenuItem,
-    AppHandle, Emitter, Manager, RunEvent, Runtime, WindowEvent, Wry,
+    AppHandle, Manager, RunEvent, Runtime, WindowEvent, Wry,
 };
+#[cfg(not(target_os = "macos"))]
+use tauri::Emitter;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tokio::sync::Mutex;
 
@@ -57,9 +63,10 @@ use crate::sidecar::Sidecar;
 use crate::config::save_window_state;
 use crate::window::{
     build_app_window, backend_unavailable_init_script_at, MAIN_WINDOW, SECONDARY_WINDOW_PREFIX,
-    ZOOM_DEFAULT, show_main_window, target_webview_window, frontend_init_script,
-    show_target_window,
+    ZOOM_DEFAULT, show_main_window, target_webview_window, show_target_window,
 };
+#[cfg(not(target_os = "macos"))]
+use crate::window::frontend_init_script;
 use crate::menu::{install_desktop_menus, update_tray_status, handle_desktop_menu};
 
 static LAUNCHED: OnceLock<Instant> = OnceLock::new();
@@ -318,14 +325,12 @@ pub fn force_reload_app(app: &AppHandle) {
             if let Err(e) = result {
                 log::error!("failed to force reload backend: {e:#}");
                 update_tray_status(&handle, crate::menu::TRAY_STATUS_FAILED);
-                handle
-                    .emit(
-                        "backend-error",
-                        BackendError {
-                            message: format!("{e:#}"),
-                        },
-                    )
-                    .ok();
+                crate::watchdog::notify_bundled_failure(
+                    &handle,
+                    BackendError {
+                        message: format!("{e:#}"),
+                    },
+                );
             }
             let state: tauri::State<'_, AppState> = handle.state();
             state.force_reloading.store(false, Ordering::SeqCst);
@@ -450,7 +455,9 @@ async fn restart_sidecar_and_reload_window(app: &AppHandle) -> Result<()> {
             tauri::EventTarget::WebviewWindow { label }
             | tauri::EventTarget::Window { label }
             | tauri::EventTarget::Webview { label }
-            | tauri::EventTarget::AnyLabel { label } => !restarted_windows.contains_key(label),
+            | tauri::EventTarget::AnyLabel { label } => {
+                crate::watchdog::follows_bundled_backend(label, &restarted_windows)
+            }
             _ => true,
         },
     )
@@ -579,23 +586,20 @@ async fn publish_backend(app: &AppHandle, started: StartedBackend) -> Result<()>
                 }
             }
             let token = handshake.token.clone();
-            let init_script = frontend_init_script(Some(&token), &base);
 
             let _ = state.desktop_token.lock().await.replace(handshake.token);
             let _ = state.backend_base_url.lock().await.replace(base.clone());
             *state.backend_mode.lock().await = BackendMode::Bundled;
             crate::network_access::reapply(app);
 
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-                window
-                    .eval(&init_script)
-                    .context("inject bundled backend config")?;
-            }
             update_tray_status(app, "Status: Running");
             log::info!("startup: bundled backend ready at_ms={}", launch_ms());
 
-            app.emit(
-                "backend-ready",
+            // Every window on the built-in server and no other: the same
+            // windows the crash watcher notifies, so a window the person
+            // pointed at another computer keeps its server through startup.
+            crate::watchdog::notify_bundled_windows(
+                app,
                 BackendReady {
                     port: handshake.port,
                     version: handshake.version,
@@ -603,15 +607,14 @@ async fn publish_backend(app: &AppHandle, started: StartedBackend) -> Result<()>
                     token: Some(token),
                     sidecar_running: true,
                 },
-            )
-            .ok();
+            );
         }
         StartedBackend::Superseded => {
             log::info!("startup: bundled backend stopped while it started");
         }
         StartedBackend::Failed(message) => {
             update_tray_status(app, crate::menu::TRAY_STATUS_FAILED);
-            app.emit("backend-error", BackendError { message }).ok();
+            crate::watchdog::notify_bundled_failure(app, BackendError { message });
         }
     }
     Ok(())
@@ -790,14 +793,12 @@ fn main() {
                 if let Err(e) = start_backend_and_window(handle.clone(), backend, !at_login).await {
                     log::error!("failed to start backend: {e:#}");
                     update_tray_status(&handle, crate::menu::TRAY_STATUS_FAILED);
-                    handle
-                        .emit(
-                            "backend-error",
-                            BackendError {
-                                message: format!("{e:#}"),
-                            },
-                        )
-                        .ok();
+                    crate::watchdog::notify_bundled_failure(
+                        &handle,
+                        BackendError {
+                            message: format!("{e:#}"),
+                        },
+                    );
                 }
             });
             match desktop_log_path(app.handle()) {

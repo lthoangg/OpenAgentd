@@ -120,12 +120,6 @@ fn duplicate_stdin() -> Option<std::fs::File> {
     Some(unsafe { std::fs::File::from(OwnedFd::from_raw_fd(fd)) })
 }
 
-/// The Windows watcher reads the process stdin handle; there is no copy.
-#[cfg(not(unix))]
-fn duplicate_stdin() -> Option<std::fs::File> {
-    None
-}
-
 /// Keeps the server's children from inheriting the desktop's stdin pipe on
 /// Windows: the handle stops being inheritable. The watcher keeps reading
 /// it; the flag governs only `CreateProcess` inheritance.

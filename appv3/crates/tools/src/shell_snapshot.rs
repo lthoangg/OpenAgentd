@@ -3,18 +3,21 @@
 //! Without snapshots every `shell` call runs as a login shell that sources `.zshrc` /
 //! `.bashrc` so aliases, functions and PATH tweaks work. Typical rc files
 //! (oh-my-zsh, nvm, compinit) cost 100+ ms per call. Instead, one login+rc
-//! shell dumps its functions (minus `_*` completion functions), aliases,
-//! non-default options and the environment variables the rc changed into a
-//! script; each call then runs a plain `-c` shell that sources it.
+//! shell dumps its functions (minus zsh's unloaded `_*` completion stubs),
+//! aliases, umask, zsh's `fpath`, non-default options and the environment
+//! variables the rc changed into a script; each call then runs a plain `-c`
+//! shell that sources it. Variables the rc sets without exporting are not kept.
 //!
 //! Trade-offs: rc side effects are not re-run per call, and rc
 //! changes are picked up when an rc file's mtime/size changes or after
 //! [`MAX_AGE`] (for files the rc sources indirectly; an aged snapshot keeps
-//! serving while it rebuilds in the background). Any build failure falls
-//! back to the plain login+rc argv; `OPENAGENTD_SHELL_SNAPSHOT=false` disables snapshots.
+//! serving while it rebuilds in the background). Any build failure, or a
+//! snapshot that does not load to its last line, falls back to the plain
+//! login+rc argv; `OPENAGENTD_SHELL_SNAPSHOT=false` disables snapshots.
 //! The script can hold values the rc exports, so it is written owner-only.
 
 use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsStr;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -66,10 +69,10 @@ impl Kind {
     fn dump_script(self) -> &'static str {
         match self {
             Kind::Zsh => {
-                r#"{ for f in ${(k)functions}; do [[ $f == _* ]] || typeset -f -- "$f"; done; alias -L; echo '#__openagentd_options__'; setopt; } > "$1" 2>/dev/null; env -0 > "$2""#
+                r#"{ for f in ${(k)functions}; do [[ $f == _* && ${functions[$f]} == "builtin autoload -X"* ]] || typeset -f -- "$f"; done; alias -L; print -r -- "fpath=(${(@q)fpath})"; echo "umask $(umask)"; echo '#__openagentd_options__'; setopt; } > "$1" 2>/dev/null; command env -0 > "$2""#
             }
             Kind::Bash => {
-                r#"{ for f in $(compgen -A function); do [[ $f == _* ]] || declare -f -- "$f"; done; alias -p; echo '#__openagentd_options__'; shopt -p; } > "$1" 2>/dev/null; env -0 > "$2""#
+                r#"{ for f in $(compgen -A function); do declare -f -- "$f"; done; alias -p; echo "umask $(umask)"; echo '#__openagentd_options__'; shopt -p; } > "$1" 2>/dev/null; command env -0 > "$2""#
             }
         }
     }
@@ -101,9 +104,8 @@ fn fingerprint(files: &[PathBuf]) -> u64 {
 fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>, never_export: &[&str]) -> String {
     let mut out = String::from("# openagentd shell snapshot (generated; safe to delete)\n");
     let (defs, options) = body.split_once(&format!("{OPTIONS_MARKER}\n")).unwrap_or((body, ""));
-    out.push_str(defs);
-    if !defs.is_empty() && !defs.ends_with('\n') {
-        out.push('\n');
+    if kind == Kind::Zsh {
+        out.push_str(defs);
     }
     for line in options.lines().map(str::trim).filter(|l| !l.is_empty()) {
         match kind {
@@ -122,6 +124,11 @@ fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>,
             }
         }
     }
+    // After the options: bash cannot parse an `extglob` pattern in a function before
+    // `shopt -s extglob`.
+    if kind == Kind::Bash {
+        out.push_str(defs);
+    }
     let mut rc: BTreeMap<String, String> = BTreeMap::new();
     for kv in rc_env.split(|b| *b == 0) {
         let kv = String::from_utf8_lossy(kv);
@@ -138,6 +145,8 @@ fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>,
     for k in base.keys().filter(|k| !rc.contains_key(*k) && !skip(k)) {
         out.push_str(&format!("unset {k}\n"));
     }
+    // `source` returns the last command's status: 0 only when it got this far.
+    out.push_str(":\n");
     out
 }
 
@@ -149,11 +158,24 @@ pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<S
     let tmp = tempfile::Builder::new().prefix(".snapshot-").tempdir_in(dir).map_err(|e| e.to_string())?;
     let (body_f, env_f) = (tmp.path().join("body"), tmp.path().join("env"));
     let script = format!("{rc_prefix} {}", kind.dump_script());
+    run_shell(shell_bin, &[OsStr::new("-l"), OsStr::new("-c"), OsStr::new(&script), OsStr::new("openagentd"), body_f.as_os_str(), env_f.as_os_str()], env, dir).await?;
+    let body = std::fs::read_to_string(&body_f).map_err(|e| e.to_string())?;
+    let rc_env = std::fs::read(&env_f).map_err(|e| e.to_string())?;
+    if rc_env.is_empty() {
+        return Err("rc shell produced no environment".into());
+    }
+    let script_f = tmp.path().join("snapshot");
+    appv3_core::secret_files::write_secret_file(&script_f, &render(kind, &body, &rc_env, env, never_export)).map_err(|e| e.to_string())?;
+    // Commands hide what `source` prints, so a snapshot that stops half-way must not be used.
+    run_shell(shell_bin, &[OsStr::new("-c"), OsStr::new(&load(kind, &script_f))], env, dir).await.map_err(|e| format!("snapshot does not load: {e}"))?;
+    std::fs::rename(&script_f, dest).map_err(|e| e.to_string())
+}
+
+/// Run `shell_bin` silently under exactly `env`; an error unless it exits with 0.
+async fn run_shell(shell_bin: &str, args: &[&OsStr], env: &HashMap<String, String>, dir: &Path) -> Result<(), String> {
     let mut cmd = tokio::process::Command::new(shell_bin);
     appv3_core::proctree::hide_window(&mut cmd)
-        .args(["-l", "-c", &script, "openagentd"])
-        .arg(&body_f)
-        .arg(&env_f)
+        .args(args)
         .env_clear()
         .envs(env)
         .current_dir(dir)
@@ -165,25 +187,31 @@ pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<S
     cmd.process_group(0);
     let status = tokio::time::timeout(BUILD_TIMEOUT, cmd.status()).await.map_err(|_| "timed out".to_string())?.map_err(|e| e.to_string())?;
     if !status.success() {
-        return Err(format!("rc shell exited with {status}"));
+        return Err(format!("shell exited with {status}"));
     }
-    let body = std::fs::read_to_string(&body_f).map_err(|e| e.to_string())?;
-    let rc_env = std::fs::read(&env_f).map_err(|e| e.to_string())?;
-    if rc_env.is_empty() {
-        return Err("rc shell produced no environment".into());
+    Ok(())
+}
+
+/// Script that sources `snapshot`; its status is 0 only if all of it ran.
+fn load(kind: Kind, snapshot: &Path) -> String {
+    let src = sh_quote(&snapshot.to_string_lossy());
+    match kind {
+        // A new zsh has aliases of its own (`run-help`); one named like a function in
+        // the snapshot is a parse error that stops the `source`. The snapshot holds
+        // every alias the rc files left, so clear them first.
+        Kind::Zsh => format!("unalias -a; source {src} >/dev/null 2>&1"),
+        Kind::Bash => format!("shopt -s expand_aliases; source {src} >/dev/null 2>&1"),
     }
-    appv3_core::secret_files::write_secret_file(dest, &render(kind, &body, &rc_env, env, never_export)).map_err(|e| e.to_string())
 }
 
 /// `-c` argv that sources `snapshot` and then runs `command` as the plain argv does.
 pub fn argv(kind: Kind, snapshot: &Path, command: &str) -> Vec<String> {
-    let src = sh_quote(&snapshot.to_string_lossy());
+    let load = load(kind, snapshot);
     let script = match kind {
-        // A new zsh has aliases of its own (`run-help`); one named like a function in
-        // the snapshot is a parse error that stops the `source`. The snapshot holds
-        // every alias the rc files left, so clear them first.
-        Kind::Zsh => format!("unalias -a; source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; SAVEHIST=0; unsetopt appendhistory incappendhistory sharehistory 2>/dev/null; setopt nonomatch 2>/dev/null; eval \"$1\""),
-        Kind::Bash => format!("shopt -s expand_aliases; source {src} >/dev/null 2>&1; unset HISTFILE; HISTSIZE=0; HISTFILESIZE=0; set +o history 2>/dev/null; eval \"$1\""),
+        Kind::Zsh => {
+            format!("{load}; unset HISTFILE; HISTSIZE=0; SAVEHIST=0; unsetopt appendhistory incappendhistory sharehistory 2>/dev/null; setopt nonomatch 2>/dev/null; eval \"$1\"")
+        }
+        Kind::Bash => format!("{load}; unset HISTFILE; HISTSIZE=0; HISTFILESIZE=0; set +o history 2>/dev/null; eval \"$1\""),
     };
     vec!["-c".into(), script, "openagentd".into(), command.into()]
 }
@@ -346,23 +374,67 @@ mod tests {
         }
     }
 
+    /// Output of `cmd` run through a snapshot of `rc`, or `None` when this
+    /// machine lacks the shell. `~/fn` holds an autoloadable `lazy`.
+    #[cfg(unix)]
+    async fn run_with_rc(kind: Kind, rc: &str, cmd: &str) -> Option<Result<String, String>> {
+        let (name, rc_file) = if kind == Kind::Zsh { ("zsh", ".zshrc") } else { ("bash", ".bashrc") };
+        let bin = appv3_core::which::which(name)?.to_string_lossy().into_owned();
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join(rc_file), rc).unwrap();
+        std::fs::create_dir(home.path().join("fn")).unwrap();
+        std::fs::write(home.path().join("fn/lazy"), "echo loaded\n").unwrap();
+        let env: HashMap<String, String> = [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let plain = crate::shell::build_argv(&bin, "x");
+        let dest = home.path().join("snap/s.sh");
+        if let Err(e) = build(kind, &bin, plain[2].trim_end_matches("eval \"$1\""), &env, &[], &dest).await {
+            assert!(!dest.exists(), "a failed build left a snapshot");
+            return Some(Err(e));
+        }
+        let out = std::process::Command::new(&bin).args(argv(kind, &dest, cmd)).env_clear().envs(&env).output().unwrap();
+        Some(Ok(String::from_utf8_lossy(&out.stdout).into_owned()))
+    }
+
     /// The rc redefines `run-help`, which every new zsh aliases to `man`.
     #[cfg(unix)]
     #[tokio::test]
     async fn function_named_like_a_default_zsh_alias_loads() {
-        let Some(bin) = appv3_core::which::which("zsh") else { return };
-        let bin = bin.to_string_lossy().into_owned();
-        let home = tempfile::tempdir().unwrap();
         let rc = "unalias run-help\nrun-help() { echo \"help $1\"; }\nalias greet='echo hello'\nexport PATH=\"/oad/snap/bin:$PATH\"\n";
-        std::fs::write(home.path().join(".zshrc"), rc).unwrap();
-        let env: HashMap<String, String> = [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        let plain = crate::shell::build_argv(&bin, "x");
-        let prefix = plain[2].trim_end_matches("eval \"$1\"");
-        let dest = home.path().join("snap/s.sh");
-        build(Kind::Zsh, &bin, prefix, &env, &[], &dest).await.unwrap();
-        let args = argv(Kind::Zsh, &dest, "run-help me; greet; echo \"${PATH%%:*}\"");
-        let out = std::process::Command::new(&bin).args(args).env_clear().envs(&env).output().unwrap();
-        assert_eq!(String::from_utf8_lossy(&out.stdout), "help me\nhello\n/oad/snap/bin\n");
+        let Some(out) = run_with_rc(Kind::Zsh, rc, "run-help me; greet; echo \"${PATH%%:*}\"").await else { return };
+        assert_eq!(out.unwrap(), "help me\nhello\n/oad/snap/bin\n");
+    }
+
+    /// zoxide's `z`, `conda` and `sdk` call `__` functions of their own.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn functions_keep_their_underscore_helpers_and_the_umask() {
+        for kind in [Kind::Zsh, Kind::Bash] {
+            let Some(out) = run_with_rc(kind, "__go() { echo \"went $1\"; }\ngo() { __go \"$1\"; }\numask 027\n", "go home; umask").await else { continue };
+            assert_eq!(out.unwrap().replace("0027", "027"), "went home\n027\n", "{kind:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn zsh_autoloads_from_the_users_fpath() {
+        let Some(out) = run_with_rc(Kind::Zsh, "fpath=(~/fn '/a b' $fpath)\nautoload -Uz lazy\n", "lazy; echo \"${fpath[2]}\"").await else { return };
+        assert_eq!(out.unwrap(), "loaded\n/a b\n");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn bash_function_with_an_extglob_pattern_loads() {
+        let rc = "shopt -s extglob\npick() { case $1 in @(a|b)) echo hit;; esac; }\nexport PATH=\"/oad/snap/bin:$PATH\"\n";
+        let Some(out) = run_with_rc(Kind::Bash, rc, "pick a; echo \"${PATH%%:*}\"").await else { return };
+        assert_eq!(out.unwrap(), "hit\n/oad/snap/bin\n");
+    }
+
+    /// zsh stops at an assignment to a read-only variable, losing what follows.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn snapshot_that_stops_half_way_is_refused() {
+        let Some(out) = run_with_rc(Kind::Zsh, "export PPID\nexport ZZ_LAST=1\n", "echo $ZZ_LAST").await else { return };
+        assert!(out.as_ref().is_err_and(|e| e.contains("does not load")), "{out:?}");
     }
 
     /// Commands see the same aliases, functions, env and cwd with and

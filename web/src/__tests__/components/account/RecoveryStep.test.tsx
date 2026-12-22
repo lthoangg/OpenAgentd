@@ -220,7 +220,7 @@ describe('RecoveryStep', () => {
       await waitFor(() => expect(confirmed).toHaveLength(1))
       view.rerender(element(new Error('cloud_signer_unreachable: {"status":503}')))
       expect(screen.getByRole('alert').textContent).toContain("Couldn't create the account.")
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
       expect(confirmed).toHaveLength(2)
       expect(calls).toHaveLength(1)
     })

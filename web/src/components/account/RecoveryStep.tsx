@@ -117,7 +117,7 @@ export function RecoveryStep({
           {savesFile ? (
             <>
               <Button variant="primary" size="sm" pending={saved && confirm.isPending} disabled={working} onClick={() => { if (saved) finish(); else void download() }}>
-                {saved && failed ? 'Try again' : 'Save recovery code'}
+                {saved && failed ? 'Retry' : 'Save recovery code'}
               </Button>
               {!saved && <Button size="sm" disabled={working} onClick={() => { void copy() }}>Copy instead</Button>}
               {(kept === 'copied' || kept === 'copy_failed') && <Button size="sm" onClick={() => setStep('check')}>I saved it</Button>}

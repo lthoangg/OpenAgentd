@@ -12,13 +12,14 @@ import { fileURLToPath } from 'node:url'
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url))
 
-/** Content that needs sideways room: code, diagrams, images, the terminal. */
+/** Content that needs sideways room: code, diagrams, images, tables, the terminal. */
 const SIDEWAYS = new Set([
   'components/CodeBlock.tsx',
   'components/FileViewerPanel.tsx',
   'components/composer/PastedTextViews.tsx',
   'components/WorkspacePanel/AttachmentTabView.tsx',
   'components/file-viewer/FrontmatterTable.tsx',
+  'components/viewers/DelimitedTable.tsx',
   'utils/MermaidBlock.tsx',
 ])
 

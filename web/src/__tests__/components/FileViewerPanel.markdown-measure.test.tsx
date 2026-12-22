@@ -16,7 +16,7 @@ describe('FilePreviewContent — rendered markdown', () => {
   it('sets prose in the reading column, so lines keep a readable measure', async () => {
     globalThis.fetch = mock(async () => new Response('# Notes\n\nA paragraph.')) as unknown as typeof fetch
     const file: WorkspaceFileInfo = { path: 'docs/notes.md', name: 'notes.md', size: 24, mtime: 1, mime: 'text/markdown' }
-    const { container } = render(<FilePreviewContent workspace="/w" file={file} markdownView="rendered" />)
+    const { container } = render(<FilePreviewContent workspace="/w" file={file} view="rendered" />)
 
     await waitFor(() => expect(container.querySelector('.oa-prose')).not.toBeNull())
     const column = container.querySelector('.oa-prose')?.closest('.oa-reading')
@@ -27,7 +27,7 @@ describe('FilePreviewContent — rendered markdown', () => {
   it("renders a README's HTML instead of showing its tags as text", async () => {
     globalThis.fetch = mock(async () => new Response('<p align="center"><img src="logo.png" alt="Logo"></p>\n\n# Project\n\n<details><summary>More</summary>\n\nBody\n\n</details>')) as unknown as typeof fetch
     const file: WorkspaceFileInfo = { path: 'README.md', name: 'README.md', size: 80, mtime: 1, mime: 'text/markdown' }
-    const { container } = render(<FilePreviewContent workspace="/w" file={file} markdownView="rendered" />)
+    const { container } = render(<FilePreviewContent workspace="/w" file={file} view="rendered" />)
 
     await waitFor(() => expect(container.querySelector('.oa-prose')).not.toBeNull())
     const prose = container.querySelector('.oa-prose') as HTMLElement

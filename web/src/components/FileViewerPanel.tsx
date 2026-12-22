@@ -23,8 +23,8 @@ import { useToastStore } from '@/stores/useToastStore'
 import { isVideoSrc } from '@/utils/workspace'
 import { PdfThumbnail } from './PdfThumbnail'
 import { DeletedFilePreview } from './viewers/DeletedFilePreview'
-import { extOf, isMarkdownFile, MAX_GUESSED_TEXT_BYTES, MAX_TEXT_PREVIEW_BYTES } from './viewers/file-kind'
-import type { MarkdownView } from './viewers/file-kind'
+import { extOf, isMarkdownFile, isTableFile, MAX_GUESSED_TEXT_BYTES, MAX_TEXT_PREVIEW_BYTES } from './viewers/file-kind'
+import type { FileView } from './viewers/file-kind'
 import { lazySurface } from '@/lib/lazy-surface'
 import type { WorkspaceFileInfo } from '@/api/types'
 
@@ -226,14 +226,14 @@ export function FilePreviewContent({
   workspace,
   file,
   onAddComment,
-  markdownView,
+  view,
   findRequest,
 }: {
   workspace: string
   file: WorkspaceFileInfo
   onAddComment?: (path: string, startLine: number, endLine: number) => void
-  /** For markdown files (``isMarkdownFile``); others always show source. */
-  markdownView?: MarkdownView
+  /** For markdown and table files; others always show source. */
+  view?: FileView
   /** Bumped to open Find in file (a toolbar button). */
   findRequest?: number
 }) {
@@ -249,7 +249,7 @@ export function FilePreviewContent({
         workspace={workspace}
         file={file}
         onAddComment={onAddComment}
-        markdownView={isMarkdownFile(file) ? markdownView : 'source'}
+        view={isMarkdownFile(file) || isTableFile(file) ? view : 'source'}
         findRequest={findRequest}
       />
     )

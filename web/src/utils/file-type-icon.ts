@@ -165,7 +165,7 @@ const ICON_BY_EXTENSION: Record<string, string> = {
   yml: yamlIcon, yaml: yamlIcon,
   toml: tomlIcon,
   xml: xmlIcon, xsd: xmlIcon, plist: xmlIcon,
-  csv: tableIcon, tsv: tableIcon, xlsx: tableIcon, xls: tableIcon,
+  csv: tableIcon, tsv: tableIcon, psv: tableIcon, xlsx: tableIcon, xls: tableIcon,
   ini: settingsIcon, cfg: settingsIcon, conf: settingsIcon, properties: settingsIcon,
   env: settingsIcon,
   lock: lockIcon,

@@ -9,15 +9,26 @@
 //! person approves with `agentd cloud approve` in a terminal instead.
 //!
 //! The app writes one line (the key, unpadded base64url) into a pipe that is
-//! the server's stdin, then closes it. The key is never in the environment,
-//! a file, the command line or a log. [`read_key_from_stdin`] reads it
-//! straight from the descriptor (not through `std::io::stdin()`, whose
-//! buffer would keep a copy for the life of the process) into memory
-//! zeroized on drop, then points stdin at `/dev/null`, which closes the
-//! pipe: nothing the server starts later (the agent's shell, a terminal, MCP
-//! or language servers) can inherit it. Every other descriptor Rust opens is
-//! close-on-exec. On Windows the pipe stays open but drained, and the app has
-//! closed its end, so a child that inherits it reads end-of-file.
+//! the server's stdin, then keeps the write end open: closing it later is the
+//! app's request for the server's normal shutdown (Windows has no SIGTERM;
+//! the watch lives in `crates/cli/src/cmd/serve.rs`). The key is never in the
+//! environment, a file, the command line or a log.
+//! [`read_key_from_stdin`] reads it straight from the descriptor (not through
+//! `std::io::stdin()`, whose buffer would keep a copy for the life of the
+//! process) into memory zeroized on drop, then detaches stdin.
+//!
+//! What the pipe becomes afterwards differs by platform. On Unix the detach
+//! points fd 0 at `/dev/null`, closing this process's end of the pipe:
+//! everything the server starts later (the agent's shell, a terminal, MCP or
+//! language servers) inherits `/dev/null`, and the shutdown watcher reads
+//! from a close-on-exec copy of the pipe taken before the `dup2`, so no
+//! child inherits the pipe. Every other descriptor Rust opens is
+//! close-on-exec. On Windows the detach does nothing: the read handle stays
+//! open, drained, and the app holds the write end until it stops the server.
+//! The server clears the handle's inherit flag at start, so `CreateProcess`
+//! does not pass it to children implicitly; a spawn with stdin unset is
+//! still explicitly given the handle by Rust's `Command::spawn`, so the
+//! server's spawns that must not hold the pipe pass `Stdio::null()`.
 
 use std::fs::File;
 use std::io::Read;
@@ -131,7 +142,8 @@ fn stdin_file() -> File {
     unsafe { File::from_raw_handle(std::io::stdin().as_raw_handle()) }
 }
 
-/// Points fd 0 at `/dev/null`, closing the pipe the key came through.
+/// Points fd 0 at `/dev/null`, closing this process's end of the pipe the
+/// key came through.
 #[cfg(unix)]
 #[allow(unsafe_code)]
 fn detach_stdin() {

@@ -120,9 +120,14 @@ fn duplicate_stdin() -> Option<std::fs::File> {
     Some(unsafe { std::fs::File::from(OwnedFd::from_raw_fd(fd)) })
 }
 
-/// Keeps the server's children from inheriting the desktop's stdin pipe on
-/// Windows: the handle stops being inheritable. The watcher keeps reading
-/// it; the flag governs only `CreateProcess` inheritance.
+/// Stops `CreateProcess` from implicitly handing the desktop's stdin pipe to
+/// the server's children on Windows: `bInheritHandles` duplicates every
+/// inheritable handle, and clearing this flag takes the pipe's out of that
+/// set. It does not stop a child explicitly given the handle — Rust's
+/// `Command::spawn` with stdin unset passes the parent's stdin handle as
+/// inheritable whatever this flag says — so callers that must not hold the
+/// pipe pass `Stdio::null()` themselves. The watcher keeps reading; the flag
+/// governs only `CreateProcess` inheritance.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 fn make_stdin_non_inheritable() {
@@ -221,10 +226,10 @@ async fn shutdown_signal() {
 
 pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
     // First, before any thread exists: the desktop's stop request (read and
-    // dropped from the environment), its approval key, then stdin goes to
-    // /dev/null so no child can inherit the pipe. With the stop request, a
-    // close-on-exec copy of the pipe is kept for the watcher started after
-    // the key read.
+    // dropped from the environment), its approval key, then stdin is
+    // detached — on Unix pointed at /dev/null, on Windows stripped of its
+    // inherit flag. With the stop request, a close-on-exec copy of the pipe
+    // is kept for the watcher started after the key read.
     let stop_on_stdin_close = std::env::var_os(STOP_ON_STDIN_CLOSE_ENV).is_some_and(|value| value == "1");
     std::env::remove_var(STOP_ON_STDIN_CLOSE_ENV);
     #[cfg(unix)]

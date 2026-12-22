@@ -369,7 +369,11 @@ async fn kill_group(pid: u32, sig: nix::sys::signal::Signal) {
 
 #[cfg(not(unix))]
 async fn kill_group(pid: u32, _sig: ()) {
-    let _ = appv3_core::proctree::hide_window(&mut tokio::process::Command::new("taskkill")).args(["/PID", &pid.to_string(), "/T", "/F"]).status().await;
+    let _ = appv3_core::proctree::hide_window(&mut tokio::process::Command::new("taskkill"))
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(std::process::Stdio::null())
+        .status()
+        .await;
 }
 
 /// End the process group of `child`: SIGTERM, then SIGKILL after
@@ -500,7 +504,10 @@ impl Drop for GroupGuard {
         }
         #[cfg(not(unix))]
         {
-            let _ = appv3_core::proctree::hide_window_std(&mut std::process::Command::new("taskkill")).args(["/PID", &self.pid.to_string(), "/T", "/F"]).status();
+            let _ = appv3_core::proctree::hide_window_std(&mut std::process::Command::new("taskkill"))
+                .args(["/PID", &self.pid.to_string(), "/T", "/F"])
+                .stdin(std::process::Stdio::null())
+                .status();
         }
     }
 }

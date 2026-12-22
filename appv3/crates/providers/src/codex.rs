@@ -711,7 +711,12 @@ pub fn open_browser(url: &str) {
     } else {
         "xdg-open"
     };
-    let _ = appv3_core::proctree::hide_window_std(&mut std::process::Command::new(cmd)).arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+    let _ = appv3_core::proctree::hide_window_std(&mut std::process::Command::new(cmd))
+        .arg(url)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
 }
 
 async fn exchange_json(url: &str, form: &[(&str, &str)]) -> Result<Map<String, Value>, String> {

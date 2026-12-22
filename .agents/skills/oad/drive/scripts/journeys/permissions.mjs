@@ -180,6 +180,20 @@ export default {
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeHidden()
     })
 
+    await step("the list keeps the session in Needs you while the card waits", async () => {
+      // Opening the session must not patch its row to merely running: the
+      // load's verdict leaves the row alone while an approval is open, and
+      // the stream's replay of the open card puts the needs-input mark back
+      // after the turn-start patch that follows the page. Both widths read
+      // the mark on the Sessions list.
+      if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+      // The same session can show in the Needs-you section and in its
+      // workspace's rows, so the region — not the mark's count — is checked.
+      const needsYou = page.getByRole("region", { name: "Needs you" })
+      await expect(needsYou.getByRole("button", { name: /asked-/ }).first()).toBeVisible()
+      if (phone) await page.getByRole("button", { name: /asked-/ }).first().click()
+    })
+
     await step("Allow once on the reopened card runs the command", async () => {
       await card.getByRole("button", { name: "Allow once" }).click()
       await expect(finished).toHaveCount(1)

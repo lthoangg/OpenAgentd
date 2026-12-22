@@ -8,6 +8,7 @@
 //! Run one file's tests with `cargo nextest run -p appv3-api <file_stem>::`.
 
 mod agent_profiles;
+mod approval_open_history;
 mod cloud_approval_key_stdin;
 mod cloud_client_only_e2e;
 mod cloud_controller_e2e;

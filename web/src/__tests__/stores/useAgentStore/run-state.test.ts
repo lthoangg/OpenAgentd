@@ -177,6 +177,7 @@ describe("reconcileSnapshot", () => {
   const base: SnapshotInput = {
     leadRunning: false,
     awaitingAnswer: false,
+    approvalOpen: false,
     leadKeepsLive: false,
     believedRunning: false,
     leadStatus: "idle",
@@ -194,6 +195,14 @@ describe("reconcileSnapshot", () => {
     expect(reconcileSnapshot({ ...base, awaitingAnswer: true })).toEqual({
       run: { type: "snapshot", live: true },
       leadStatus: "waiting_input",
+      row: null,
+    })
+  })
+
+  it("leaves the row alone while an approval waits: the turn runs and the lead works on", () => {
+    expect(reconcileSnapshot({ ...base, leadRunning: true, approvalOpen: true })).toEqual({
+      run: { type: "snapshot", live: true },
+      leadStatus: "working",
       row: null,
     })
   })

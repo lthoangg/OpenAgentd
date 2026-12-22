@@ -25,6 +25,8 @@ Command rules match text: the page says they are not a sandbox.
   Clicks and taps are unchanged.
 - A session opened while a card waits (a notification, a link, the Sessions
   list, a reload) shows the card: the stream replays it as it does a question.
+  The list keeps the session in Needs you while it waits: opening the chat
+  must not patch the row to merely running.
 - Scheduled tasks, goals that may not ask, one-shot runs and sub-agents have
   nobody to answer: an asked call is refused with why.
 

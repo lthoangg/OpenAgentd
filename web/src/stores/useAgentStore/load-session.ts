@@ -241,6 +241,12 @@ async function loadSessionImpl(
       const liveQuestionChanged = (shownQuestion?.id ?? null) !== questionIdAtFetch
       const restoredQuestion = liveQuestionChanged ? shownQuestion : historyQuestion
       const awaitingAnswer = restoredQuestion !== null
+      // The page's word on an open approval, so the row verdict below leaves
+      // the row alone while one waits. A prefetched page can predate an
+      // approval that opened since the fetch: the verdict then marks the row
+      // running, and the stream's ``approval_requested`` replay — which
+      // follows this page — puts the needs-input mark back.
+      const approvalOpen = history.approval_open === true
       if (!liveQuestionChanged) {
         // The server closed the card this client showed (another window, a
         // stop or dismissal whose event it missed): record that, or the card
@@ -260,6 +266,7 @@ async function loadSessionImpl(
       const verdict = reconcileSnapshot({
         leadRunning: turnStillRunning,
         awaitingAnswer,
+        approvalOpen,
         leadKeepsLive: leadHadNewerActivity,
         believedRunning,
         leadStatus: (leadName ? draft.agentStreams[leadName]?.status : undefined) ?? 'idle',
@@ -399,7 +406,8 @@ async function loadSessionImpl(
       // running, and one this store took for running is cleared when the page
       // says the turn is over: with the event feed down, this page is the
       // only word of that. A session waiting on an answer is left alone: the
-      // patch would clear the row's needs-input mark.
+      // patch would clear the row's needs-input mark. So is one waiting on a
+      // tool approval, whose card the server's list already marks.
       if (verdict.row === 'running') markRowRunning(draft)
       else if (verdict.row === 'stopped') markRowStopped(draft, sessionId)
     })

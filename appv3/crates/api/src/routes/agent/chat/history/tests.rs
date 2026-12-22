@@ -68,11 +68,12 @@ fn history_body_keeps_its_wire_shape() {
         next_cursor: Some("5|x".into()),
         truncated: false,
         pending_question: None,
+        approval_open: false,
         latest_prompt: None,
     };
     let msg = r#"{"id":"01234567-89ab-cdef-0123-456789abcdef","role":"assistant","tool_calls":[{"id": "c"}],"seq":5,"kind":"chat","created_at":"2026-09-23T06:56:28Z"}"#;
     let expected = format!(
-        r#"{{"lead":{{"id":"l","messages":[{msg}]}},"members":[{{"name":"m","session_id":"s","messages":[],"running":true,"estimated_cost_usd":0.5,"completion_tokens":3}}],"has_more":true,"next_cursor":"5|x","truncated":false,"pending_question":null}}"#
+        r#"{{"lead":{{"id":"l","messages":[{msg}]}},"members":[{{"name":"m","session_id":"s","messages":[],"running":true,"estimated_cost_usd":0.5,"completion_tokens":3}}],"has_more":true,"next_cursor":"5|x","truncated":false,"pending_question":null,"approval_open":false}}"#
     );
     assert_eq!(String::from_utf8(serde_json::to_vec(&body).unwrap()).unwrap(), expected);
     // A run longer than the page carries its prompt; the key is absent otherwise.
@@ -86,10 +87,11 @@ fn history_body_keeps_its_wire_shape() {
         next_cursor: None,
         truncated: true,
         pending_question: Some(json!({"id": "q"})),
+        approval_open: false,
         latest_prompt: None,
     };
     assert_eq!(
         serde_json::to_string(&delta).unwrap(),
-        r#"{"lead":{"messages":[]},"members":[],"has_more":false,"next_cursor":null,"truncated":true,"pending_question":{"id":"q"}}"#
+        r#"{"lead":{"messages":[]},"members":[],"has_more":false,"next_cursor":null,"truncated":true,"pending_question":{"id":"q"},"approval_open":false}"#
     );
 }

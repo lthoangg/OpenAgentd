@@ -72,6 +72,10 @@ pub fn router() -> Router<AppState> {
 struct RolesBody {
     server: Option<bool>,
     client: Option<bool>,
+    /// The caller opens the sign-in page in a browser on this computer (the
+    /// desktop app), so it can return by itself.
+    #[serde(default)]
+    back: bool,
 }
 
 impl RolesBody {
@@ -163,8 +167,8 @@ fn redact_for_remote(v: &mut serde_json::Value, local: bool) {
 
 async fn login(ext: Extensions, body: axum::body::Bytes) -> ApiResult<Response> {
     local_only(&ext)?;
-    let roles = body_or_default::<RolesBody>(&body)?.roles()?;
-    super::begin_sign_in(roles);
+    let asked = body_or_default::<RolesBody>(&body)?;
+    super::begin_sign_in(asked.roles()?, asked.back);
     // The first answer (the user code) usually arrives within a second.
     for _ in 0..30 {
         if !matches!(super::status(), super::Status::Guest { .. }) {
@@ -330,7 +334,7 @@ async fn recover(ext: Extensions, body: axum::body::Bytes) -> ApiResult<Response
         #[serde(flatten)]
         roles: RolesBody,
     }
-    if body.len() > MAX_RECOVERY_CODE + 64 {
+    if body.len() > MAX_RECOVERY_CODE + 80 {
         return Err(ApiError::new(400, NOT_A_RECOVERY_CODE));
     }
     let parsed: Body = serde_json::from_slice(&body).map_err(|_| ApiError::new(400, NOT_A_RECOVERY_CODE))?;
@@ -339,7 +343,7 @@ async fn recover(ext: Extensions, body: axum::body::Bytes) -> ApiResult<Response
         return Err(ApiError::new(400, NOT_A_RECOVERY_CODE));
     }
     let roles = parsed.roles.roles()?;
-    super::begin_recover(code, roles);
+    super::begin_recover(code, roles, parsed.roles.back);
     // The first answer (the user code) usually arrives within a second.
     for _ in 0..30 {
         if !matches!(super::status(), super::Status::Guest { .. }) {
@@ -656,6 +660,7 @@ mod tests {
         let signing = || Status::SigningIn {
             user_code: "ABCD-EFGH".into(),
             url: "https://account.openagentd.dev/device?code=ABCD-EFGH".into(),
+            return_url: Some("https://account.openagentd.dev/device?code=ABCD-EFGH&back=50123".into()),
             fingerprint: "3F9A".into(),
             expires_in: 600,
             add_link: Some("agentd://add?c=ABCDEFGH&d=x&k=y".into()),
@@ -663,7 +668,7 @@ mod tests {
         };
         assert_eq!(seen(signing(), true)["add_link"], "agentd://add?c=ABCDEFGH&d=x&k=y");
         let v = seen(signing(), false);
-        assert!(v.get("user_code").is_none() && v.get("url").is_none() && v.get("add_link").is_none(), "{v}");
+        assert!(v.get("user_code").is_none() && v.get("url").is_none() && v.get("return_url").is_none() && v.get("add_link").is_none(), "{v}");
         // The numbers to pick from stay on this computer too.
         let confirming = || Status::Confirming { fingerprint: "3F9A".into(), choices: ["12".into(), "47".into(), "83".into()] };
         assert_eq!(seen(confirming(), true)["choices"], serde_json::json!(["12", "47", "83"]));
@@ -678,6 +683,7 @@ mod tests {
         let recovering = || Status::SigningIn {
             user_code: "ABCD-EFGH".into(),
             url: "https://account.openagentd.dev/device?code=ABCD-EFGH".into(),
+            return_url: Some("https://account.openagentd.dev/device?code=ABCD-EFGH&back=50123".into()),
             fingerprint: "3F9A".into(),
             expires_in: 600,
             add_link: None,
@@ -696,8 +702,8 @@ mod tests {
         use super::RolesBody;
         use openagentd_cloud::keys::Roles;
         assert_eq!(RolesBody::default().roles().unwrap(), Roles::BOTH);
-        assert_eq!(RolesBody { server: Some(false), client: None }.roles().unwrap(), Roles::CLIENT);
-        assert!(RolesBody { server: Some(false), client: Some(false) }.roles().is_err());
+        assert_eq!(RolesBody { server: Some(false), client: None, back: false }.roles().unwrap(), Roles::CLIENT);
+        assert!(RolesBody { server: Some(false), client: Some(false), back: false }.roles().is_err());
     }
 
     #[test]

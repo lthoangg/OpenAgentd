@@ -343,6 +343,29 @@ describe('RemoteSettingsPage', () => {
     await waitFor(() => expect(sent).toEqual([{ server: true, client: true }, { server: true, client: false }]))
   })
 
+  it('shows no code to compare when the browser returns by itself, until it is asked for', async () => {
+    serveStatus({
+      state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device?code=BCDF-GHJK',
+      return_url: 'https://account.openagentd.dev/device?code=BCDF-GHJK&back=50123', fingerprint: '3F9A 21C4', expires_in: 600,
+    })
+    const opened: unknown[] = []
+    const open = window.open
+    window.open = ((url: unknown) => { opened.push(url); return null }) as typeof window.open
+    try {
+      renderPage()
+      expect(await screen.findByText(/OpenAgentd comes back when you are done/)).toBeTruthy()
+      expect(screen.queryByText('BCDF-GHJK')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Use a code instead' }))
+      expect(await screen.findByText('BCDF-GHJK')).toBeTruthy()
+      expect(screen.getByText('3F9A 21C4')).toBeTruthy()
+      expect(opened).toEqual(['https://account.openagentd.dev/device?code=BCDF-GHJK'])
+      expect(screen.queryByRole('button', { name: 'Use a code instead' })).toBeNull()
+    } finally {
+      window.open = open
+    }
+  })
+
   it('shows no scan code while signing in: the browser is the one way', async () => {
     serveStatus({
       state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device?code=BCDF-GHJK', fingerprint: '3F9A 21C4', expires_in: 600, add_link: ADD_LINK,

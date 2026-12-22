@@ -128,6 +128,10 @@ pub enum Status {
     SigningIn {
         user_code: String,
         url: String,
+        /// The same page for a browser on this computer, which returns here
+        /// by itself; `url` is the way without that.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        return_url: Option<String>,
         fingerprint: String,
         expires_in: u64,
         /// The scan code (spec 4.3.1), shown as a QR code: a bearer secret,
@@ -358,8 +362,9 @@ pub async fn reload() {
 }
 
 /// Starts sign-in in the background (`POST /api/cloud/login`), asking for
-/// `roles` when this computer joins or creates the account.
-pub fn begin_sign_in(roles: Roles) -> Status {
+/// `roles` when this computer joins or creates the account. `back`: the
+/// caller opens the page in a browser on this computer.
+pub fn begin_sign_in(roles: Roles, back: bool) -> Status {
     let mut slot = host().sign_in.lock().expect("cloud sign-in");
     if let Some(h) = slot.as_ref() {
         if !h.is_finished() {
@@ -372,7 +377,7 @@ pub fn begin_sign_in(roles: Roles) -> Status {
     let (pick, number) = oneshot::channel();
     *host().number.lock().expect("cloud number") = Some(pick);
     *slot = Some(tokio::spawn(async move {
-        let outcome = engine::sign_in(Endpoints::current(), http(), roles, Some(number), on_event).await;
+        let outcome = engine::sign_in(Endpoints::current(), http(), roles, Some(number), back, on_event).await;
         finish_join(outcome);
     }));
     drop(slot);
@@ -384,13 +389,13 @@ pub fn begin_sign_in(roles: Roles) -> Status {
 /// /api/cloud/recover`): signs in in the browser (no scan code), then the
 /// roster is rewritten with this computer alone as the device that
 /// approves. The caller checked the code's shape.
-pub fn begin_recover(code: zeroize::Zeroizing<String>, roles: Roles) -> Status {
+pub fn begin_recover(code: zeroize::Zeroizing<String>, roles: Roles, back: bool) -> Status {
     let mut slot = host().sign_in.lock().expect("cloud sign-in");
     if slot.as_ref().is_some_and(|h| !h.is_finished()) || !matches!(status(), Status::Guest { .. }) {
         return status();
     }
     *slot = Some(tokio::spawn(async move {
-        let outcome = engine::recover(Endpoints::current(), http(), roles, &code, |e| on_event_as(e, true)).await;
+        let outcome = engine::recover(Endpoints::current(), http(), roles, &code, back, |e| on_event_as(e, true)).await;
         drop(code);
         finish_join_as(outcome, true);
     }));
@@ -404,9 +409,10 @@ fn on_event(event: engine::Event<'_>) {
 
 fn on_event_as(event: engine::Event<'_>, recovering: bool) {
     match event {
-        engine::Event::Code { code, add_link } => set_status(Status::SigningIn {
+        engine::Event::Code { code, add_link, return_url } => set_status(Status::SigningIn {
             user_code: code.user_code.clone(),
             url: code.url.clone(),
+            return_url: return_url.map(String::from),
             fingerprint: code.fingerprint.clone(),
             expires_in: code.expires_in,
             add_link: add_link.map(String::from),

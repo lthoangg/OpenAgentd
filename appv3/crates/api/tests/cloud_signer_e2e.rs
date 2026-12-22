@@ -28,6 +28,7 @@ use openagentd_cloud::keys::Roles;
 use openagentd_cloud::recovery;
 use openagentd_cloud::relay::{self, Join, RelayError};
 use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// The key the desktop app would hand its server.
 const KEY: [u8; approval::KEY_LEN] = [42; approval::KEY_LEN];
@@ -103,7 +104,23 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     let (s, _) = local(&app, "POST", "/api/cloud/login", Some(json!({ "server": true, "client": true }))).await;
     assert_eq!(s, StatusCode::OK);
     let v = wait_for(&app, "the user code", |v| v["state"] == "signing_in").await;
-    fake.approve(v["user_code"].as_str().unwrap(), &account);
+    assert!(v.get("return_url").is_none(), "only the desktop app's browser is known to be on this computer");
+    let (s, _) = local(&app, "POST", "/api/cloud/login/cancel", None).await;
+    assert_eq!(s, StatusCode::OK);
+    // The desktop app opens the browser here: signing in there is enough.
+    let (s, _) = local(&app, "POST", "/api/cloud/login", Some(json!({ "server": true, "client": true, "back": true }))).await;
+    assert_eq!(s, StatusCode::OK);
+    let v = wait_for(&app, "the user code", |v| v["state"] == "signing_in").await;
+    let (page, port) = v["return_url"].as_str().unwrap().rsplit_once("&back=").unwrap();
+    assert_eq!(page, v["url"].as_str().unwrap());
+    let (_, remote) = call(&app, "GET", "/api/cloud/status", None, LAN).await;
+    assert!(remote.get("return_url").is_none(), "{remote}");
+    let pass = fake.hand_back(v["user_code"].as_str().unwrap(), &account);
+    let mut browser = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}")).await.unwrap();
+    browser.write_all(format!("GET /signed-in?pass={pass} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    browser.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.contains("Go back to OpenAgentd"));
     let v = wait_for(&app, "the recovery step", |v| v["state"] == "recovery").await;
     let code = v["code"].as_str().unwrap().to_string();
     let check: Vec<usize> = v["check"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as usize).collect();

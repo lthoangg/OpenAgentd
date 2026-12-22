@@ -57,7 +57,7 @@ import { cn } from '@/lib/utils'
 /** The parts of a status the steps show; the desktop's and the phone's statuses both fit. */
 export type SetupStatusView =
   | { state: 'guest'; notice: string | null; retry_after?: number }
-  | { state: 'signing_in'; url: string; user_code: string; fingerprint: string; recovering?: boolean }
+  | { state: 'signing_in'; url: string; return_url?: string; user_code: string; fingerprint: string; recovering?: boolean }
   | { state: 'recovery'; code?: string; check?: [number, number] }
   | { state: 'joining'; code: string | null }
   | { state: 'invited'; fingerprint: string; kind: string | null }
@@ -144,9 +144,12 @@ export function AccountSetup(props: AccountSetupProps) {
     }
   }
 
+  // The sign-in whose code the person asked for instead of the page that returns.
+  const [codeFor, setCodeFor] = useState<string | null>(null)
+
   // The browser opens by itself once, after this screen's Sign in or recovery code.
   const openNext = useRef(false)
-  const url = status.state === 'signing_in' && 'url' in status ? status.url : null
+  const url = status.state === 'signing_in' && 'url' in status ? status.return_url ?? status.url : null
   useEffect(() => {
     if (!url || !openNext.current || !autoOpen) return
     openNext.current = false
@@ -247,23 +250,37 @@ export function AccountSetup(props: AccountSetupProps) {
     case 'browser': {
       const s = status as Extract<SetupStatusView, { state: 'signing_in' }>
       const https = s.url.startsWith('https://')
+      // The page that returns by itself, until the person asks for the code.
+      const returns = codeFor === s.user_code ? undefined : s.return_url
       body = (
         <>
           <h2 className={STEP_TITLE}><Waiting />{step.recovering ? 'Recovering your account' : FINISH_IN_BROWSER}</h2>
-          <p>{autoOpen ? 'The sign-in page opened in your browser.' : 'Open the sign-in page and sign in.'} This screen moves on when you are done.</p>
-          <p className="text-(--color-text-muted)">
-            Sign-in code <strong className="font-mono text-(--color-text)">{s.user_code}</strong> · The page shows Device ID{' '}
-            <strong className="font-mono text-(--color-text)">{s.fingerprint}</strong>. It should match.
-          </p>
+          {returns ? (
+            <p>The sign-in page opened in your browser. OpenAgentd comes back when you are done.</p>
+          ) : (
+            <>
+              <p>{autoOpen ? 'The sign-in page opened in your browser.' : 'Open the sign-in page and sign in.'} This screen moves on when you are done.</p>
+              <p className="text-(--color-text-muted)">
+                Sign-in code <strong className="font-mono text-(--color-text)">{s.user_code}</strong> · The page shows Device ID{' '}
+                <strong className="font-mono text-(--color-text)">{s.fingerprint}</strong>. It should match.
+              </p>
+            </>
+          )}
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
               {https && (autoOpen ? (
-                <Button size="sm" onClick={() => { void openExternalUrl(s.url) }}>Open page again</Button>
+                <Button size="sm" onClick={() => { void openExternalUrl(returns ?? s.url) }}>Open page again</Button>
               ) : (
                 <a href={s.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary', size: 'sm' })}>Open page</a>
               ))}
               {cancelButton}
             </div>
+          )}
+          {!readOnly && https && returns && (
+            <p className="text-(--color-text-muted)">
+              Browser on another device, or nothing happened?{' '}
+              <Button variant="link" size="inline" onClick={() => { setCodeFor(s.user_code); void openExternalUrl(s.url) }}>Use a code instead</Button>
+            </p>
           )}
         </>
       )

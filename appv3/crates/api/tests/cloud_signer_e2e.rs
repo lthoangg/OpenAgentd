@@ -42,7 +42,7 @@ async fn proved(app: &axum::Router, uri: &str, body: Value, proof: Option<String
 async fn ask_to_join(fake: &Fake, c: Cloud, account: &str) -> (Member, flows::JoinRequest) {
     let code = c.device_code().await.unwrap();
     fake.approve(&code.user_code, account);
-    let session = flows::wait_for_session(&c, &code).await.unwrap();
+    let session = flows::wait_for_session(&c, &code, None).await.unwrap();
     let mut m = Member::new(c, None);
     let req = flows::request_to_join(&mut m, &session).await.unwrap();
     (m, req)

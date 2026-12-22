@@ -22,7 +22,7 @@ async fn a_client_only_computer_runs_no_connector() {
     let mut phone = Member::new(cloud(&base, Roles::CLIENT), None);
     let code = phone.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&phone.cloud, &code).await.unwrap();
+    let session = flows::wait_for_session(&phone.cloud, &code, None).await.unwrap();
     flows::genesis(&mut phone, &session, flows::GenesisDraft::new()).await.unwrap();
 
     // This computer signs in as a client only; the phone approves it.

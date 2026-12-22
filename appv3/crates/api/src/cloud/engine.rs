@@ -172,7 +172,7 @@ pub async fn sign_in(
     let return_url = return_url.as_deref();
     let Some(number) = number else {
         on(Event::Code { code: &code, add_link: None, return_url });
-        let session = flows::wait_for_session_at(&cloud, &code, listener).await?;
+        let session = flows::wait_for_session(&cloud, &code, listener).await?;
         return join_signed_in(cloud, session, &fingerprint, &mut on).await;
     };
     let scan = flows::scan_code(&cloud, &code);
@@ -180,7 +180,7 @@ pub async fn sign_in(
         let link = scan.link();
         on(Event::Code { code: &code, add_link: Some(&link), return_url });
     }
-    match flows::wait_for_sign_in_at(&cloud, &code, listener).await? {
+    match flows::wait_for_sign_in(&cloud, &code, listener).await? {
         SignIn::Session(session) => join_signed_in(cloud, session, &fingerprint, &mut on).await,
         SignIn::Offered(offer) => join_scanned(cloud, &scan, offer, number, &fingerprint, &mut on).await,
     }
@@ -222,7 +222,7 @@ pub async fn recover(endpoints: Endpoints, http: reqwest::Client, roles: Roles, 
     let device = cloud.device_code().await?;
     let (listener, return_url) = way_back(back, &cloud, &device).await;
     on(Event::Code { code: &device, add_link: None, return_url: return_url.as_deref() });
-    let session = flows::wait_for_session_at(&cloud, &device, listener).await?;
+    let session = flows::wait_for_session(&cloud, &device, listener).await?;
     let mut member = Member::new(cloud, None);
     match flows::recover(&mut member, &session, code).await {
         Ok(roster) => Ok(Outcome::Joined(identity_of(&member, &roster))),

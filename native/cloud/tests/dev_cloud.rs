@@ -34,7 +34,7 @@ fn endpoints() -> Endpoints {
 async fn sign_in(who: &str, cloud: &Cloud) -> flows::Session {
     let code = cloud.device_code().await.expect("device code");
     eprintln!("\n[{who}] open {} and approve {} (device {})\n", code.url, code.user_code, code.fingerprint);
-    flows::wait_for_session(cloud, &code).await.expect("approved")
+    flows::wait_for_session(cloud, &code, None).await.expect("approved")
 }
 
 struct Echo(std::sync::Mutex<openagentd_cloud::roster::Roster>, String);

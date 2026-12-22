@@ -172,14 +172,10 @@ pub struct Offer {
 /// A poll that gets no answer, `429 rate_limited` or a 5xx is tried again
 /// (after `Retry-After` when the cloud sends one) until the code expires;
 /// then the last such error is returned.
-pub async fn wait_for_sign_in(cloud: &Cloud, code: &DeviceCode) -> FlowResult<SignIn> {
-    wait_for_sign_in_at(cloud, code, None).await
-}
-
-/// [`wait_for_sign_in`], also taking what the browser brings `back`: a pass
-/// is presented at once. A pass the cloud does not take changes
-/// nothing, and the code can still be approved.
-pub async fn wait_for_sign_in_at(cloud: &Cloud, code: &DeviceCode, mut back: Option<Passes>) -> FlowResult<SignIn> {
+///
+/// A pass the browser brings `back` is presented at once. One the cloud
+/// does not take changes nothing, and the code can still be approved.
+pub async fn wait_for_sign_in(cloud: &Cloud, code: &DeviceCode, mut back: Option<Passes>) -> FlowResult<SignIn> {
     let deadline = Instant::now() + Duration::from_secs(code.expires_in);
     let mut interval = Duration::from_secs(code.interval);
     let mut pass: Option<Secret> = None;
@@ -223,13 +219,8 @@ pub async fn wait_for_sign_in_at(cloud: &Cloud, code: &DeviceCode, mut back: Opt
 
 /// [`wait_for_sign_in`] for a device that showed no scan code. An offer
 /// ends the sign-in: without the code's secret there is nothing to claim.
-pub async fn wait_for_session(cloud: &Cloud, code: &DeviceCode) -> FlowResult<Session> {
-    wait_for_session_at(cloud, code, None).await
-}
-
-/// [`wait_for_session`], also taking what the browser brings `back`.
-pub async fn wait_for_session_at(cloud: &Cloud, code: &DeviceCode, back: Option<Passes>) -> FlowResult<Session> {
-    match wait_for_sign_in_at(cloud, code, back).await? {
+pub async fn wait_for_session(cloud: &Cloud, code: &DeviceCode, back: Option<Passes>) -> FlowResult<Session> {
+    match wait_for_sign_in(cloud, code, back).await? {
         SignIn::Session(s) => Ok(s),
         SignIn::Offered(_) => Err(FlowError::JoinEnded),
     }

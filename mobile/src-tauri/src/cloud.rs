@@ -1042,8 +1042,8 @@ fn spawn_sign_in(recover: Option<Zeroizing<String>>) -> First {
         });
         drop(known);
         let session = match &scan {
-            None => flows::wait_for_session_at(&cloud, &code, back).await,
-            Some(scan) => match flows::wait_for_sign_in_at(&cloud, &code, back).await {
+            None => flows::wait_for_session(&cloud, &code, back).await,
+            Some(scan) => match flows::wait_for_sign_in(&cloud, &code, back).await {
                 Ok(SignIn::Session(s)) => Ok(s),
                 Ok(SignIn::Offered(offer)) => {
                     return join_scanned(cloud, scan, offer, fingerprint).await;

@@ -177,7 +177,7 @@ fn phone_account_end_to_end() {
         computer.cloud.roles = openagentd_cloud::keys::Roles::BOTH;
         let dc = computer.cloud.device_code().await.unwrap();
         fake.approve(&dc.user_code, &account);
-        let session = flows::wait_for_session(&computer.cloud, &dc).await.unwrap();
+        let session = flows::wait_for_session(&computer.cloud, &dc, None).await.unwrap();
         let req = flows::request_to_join(&mut computer, &session)
             .await
             .unwrap();
@@ -350,7 +350,7 @@ fn phone_account_end_to_end() {
         cloud::cloud_add_scanned(scan.link().to_string())
             .await
             .unwrap();
-        let flows::SignIn::Offered(offer) = flows::wait_for_sign_in(&scanned.cloud, &code)
+        let flows::SignIn::Offered(offer) = flows::wait_for_sign_in(&scanned.cloud, &code, None)
             .await
             .unwrap()
         else {
@@ -475,7 +475,7 @@ pub(crate) async fn signed_in_with_a_computer(fake: &fake_cloud::Fake, base: &st
     computer.cloud.roles = openagentd_cloud::keys::Roles::BOTH;
     let dc = computer.cloud.device_code().await.unwrap();
     fake.approve(&dc.user_code, &account);
-    let session = flows::wait_for_session(&computer.cloud, &dc).await.unwrap();
+    let session = flows::wait_for_session(&computer.cloud, &dc, None).await.unwrap();
     let req = flows::request_to_join(&mut computer, &session)
         .await
         .unwrap();
@@ -706,7 +706,7 @@ fn another_device(base: &str) -> Member {
 async fn account_created_by(fake: &fake_cloud::Fake, member: &mut Member, account: &str) -> String {
     let dc = member.cloud.device_code().await.unwrap();
     fake.approve(&dc.user_code, account);
-    let session = flows::wait_for_session(&member.cloud, &dc).await.unwrap();
+    let session = flows::wait_for_session(&member.cloud, &dc, None).await.unwrap();
     let draft = flows::GenesisDraft::new();
     let code = draft.code.to_string();
     flows::genesis(member, &session, draft).await.unwrap();
@@ -1035,7 +1035,7 @@ async fn signer_with_account(fake: &fake_cloud::Fake, base: &str) -> Member {
     );
     let code = cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
-    let session = flows::wait_for_session(&cloud, &code).await.unwrap();
+    let session = flows::wait_for_session(&cloud, &code, None).await.unwrap();
     let mut member = Member::new(cloud, None);
     flows::genesis(&mut member, &session, flows::GenesisDraft::new())
         .await

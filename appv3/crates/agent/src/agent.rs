@@ -475,6 +475,9 @@ impl Agent {
     ) -> Dispatch {
         let interrupted = || opts.interrupt.as_ref().is_some_and(|e| e.is_set());
         tracing::info!("tool_dispatch agent={} count={}", self.name, tc_list.len());
+        // Before any call runs, so a server killed during one keeps the reply,
+        // and a question's own row comes after the assistant row.
+        Self::sync(opts.checkpointer, ctx, state).await;
         // Calls that wait on a person run one at a time: `ask_human`
         // first, so its card is open while the others work, and the rest
         // last (a submitting `plan` ends the turn after the step). In a
@@ -494,15 +497,12 @@ impl Agent {
             base_ctx.messages = Some(Arc::new(state.messages_for_llm()));
         }
         let base_ctx = &base_ctx;
-        // The question opens now and the turn pauses on it only after the
-        // other calls finish; an answer given meanwhile is in its row by
-        // then. Saved first, so the assistant row precedes the row the
-        // question writes.
+        // The question opens now; the turn pauses on it only after the other
+        // calls finish, when an answer given meanwhile is in its row.
         let mut asked_early: Option<(ToolCall, Result<ToolRunResult, Suspension>)> = None;
         if let Some(first) = user_asks.first() {
             let mut primary = first.clone();
             merge_question_calls(&mut primary, &user_asks[1..]);
-            Self::sync(opts.checkpointer, ctx, state).await;
             let asked = self.run_tool(ctx, &meta, hooks, run_tools, base_ctx, &primary, sem, None).await;
             asked_early = Some((primary, asked));
         }

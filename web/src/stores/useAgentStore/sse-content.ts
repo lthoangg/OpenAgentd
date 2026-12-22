@@ -179,7 +179,12 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
     )
     // Confirmed card already carries its args (persisted with the
     // assistant row) — don't let addTool's fallback spawn a duplicate.
-    if (!hasLive && findConfirmedTool(draft, agent, toolCallId)) return
+    if (!hasLive && findConfirmedTool(draft, agent, toolCallId)) {
+      // Its clock starts here, as a live card's does.
+      const card = draft.agentStreams[agent].blocks.find((b) => b.type === 'tool' && b.toolCallId === toolCallId)
+      if (card && !card.toolDone) card.startedAt ??= Date.now()
+      return
+    }
     addToolInto(
       draft.agentStreams[agent].currentBlocks,
       d.name as string,

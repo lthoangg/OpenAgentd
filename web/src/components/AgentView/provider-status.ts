@@ -102,6 +102,17 @@ export function isBlankContentBlock(block: ContentBlock): boolean {
 }
 
 /**
+ * The confirmed rows end on a tool call that is still running: a reply is
+ * saved before its tools run, so a reload finds the call there, not live.
+ */
+export function endsOnRunningTool(blocks: ContentBlock[]): boolean {
+  for (let i = blocks.length - 1; i >= 0 && blocks[i].type === 'tool'; i--) {
+    if (!blocks[i].toolDone) return true
+  }
+  return false
+}
+
+/**
  * The retry notice still waiting on its call: the last thing the turn said.
  * Anything after it (the answer starting, an error card) means the retry is
  * over, so the notice goes.

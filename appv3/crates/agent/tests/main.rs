@@ -8,6 +8,7 @@
 //! Run one file's tests with `cargo nextest run -p appv3-agent <file_stem>::`.
 
 mod agent_profiles;
+mod assistant_saved_before_tools;
 mod background_commands;
 mod bench_turn;
 mod bundled_skill_references;

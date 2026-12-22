@@ -3,6 +3,7 @@
 //! grace period, and the turn still closes normally. Its own binary: the env
 //! and settings are process-global.
 
+use appv3_agent::history::INTERRUPTED_TOOL_RESULT;
 use appv3_agent::hooks::{Hook, RunContext};
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -87,8 +88,10 @@ async fn stop_ends_a_turn_whose_hook_hangs() {
     assert_eq!(session.state(), "idle");
 
     let rows = appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap();
-    // The tool call was never saved, so nothing is marked (in particular not
-    // an earlier turn's answer); the transcript ends on the prompt.
-    assert_eq!(rows.last().map(|r| r.role.as_str()), Some("user"));
-    assert!(rows.iter().all(|r| !r.extra.as_deref().unwrap_or_default().contains("interrupted")));
+    // The reply was saved before its tool ran: it is marked as cut off, and
+    // its call has a result, so it does not read as still running.
+    let [.., reply, result] = rows.as_slice() else { panic!("the reply and its result are saved") };
+    assert_eq!((reply.role.as_str(), result.role.as_str()), ("assistant", "tool"));
+    assert_eq!(reply.extra_json().unwrap()["interrupted"], Value::Bool(true));
+    assert_eq!((result.tool_call_id.as_deref(), result.content.as_deref()), (Some("call_1"), Some(INTERRUPTED_TOOL_RESULT)));
 }

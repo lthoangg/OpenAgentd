@@ -39,7 +39,7 @@ import type { OpenSessionHandler } from './UserBubble'
 import { sentFrom } from '@/utils/workspace-messages'
 import { isLeadMessage } from '@/utils/lead-messages'
 import { ErrorCard } from './ErrorCard'
-import { endingProviderError, isBlankContentBlock, isProviderErrorBlock, latestActiveRetryBlockId } from './provider-status'
+import { endingProviderError, endsOnRunningTool, isBlankContentBlock, isProviderErrorBlock, latestActiveRetryBlockId } from './provider-status'
 import { TranscriptSkeleton } from './TranscriptSkeleton'
 import { PendingDots } from './PendingDots'
 import { QuotaWaitNotice, useQuotaWait } from './QuotaWaitNotice'
@@ -928,7 +928,7 @@ export function AgentView({
 
             {/* Me show dots when:
              *   1. pending - user just sent, agent hasn't woken yet (no agent_status event yet), OR
-             *   2. working with no visible agent content yet (user bubbles don't count), OR
+             *   2. working, no visible agent content yet (not user bubbles), no saved call running, OR
              *   3. restarting after an answered question - no new user block, and
              *      currentBlocks still holds the turn being resumed, so neither
              *      of the above can see it.
@@ -938,7 +938,7 @@ export function AgentView({
              */}
             {((!isTurnOpen && !isError && currentBlocks.some(isTypedPromptBlock)) ||
               isAwaitingRestart ||
-              (isWorking && !answerHoldsReport && currentBlocks.every((b) => b.type === 'user' || isBlankContentBlock(b)))) && (
+              (isWorking && !answerHoldsReport && !endsOnRunningTool(blocks) && currentBlocks.every((b) => b.type === 'user' || isBlankContentBlock(b)))) && (
               <PendingDots />
             )}
 

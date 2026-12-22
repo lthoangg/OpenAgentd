@@ -28,3 +28,26 @@ describe("tool_end: notifications", () => {
     expect(mockSendDesktopNotification).not.toHaveBeenCalled()
   })
 })
+
+describe("tool_start: a call already in the confirmed rows", () => {
+  it("starts its clock there, and adds no second card", () => {
+    useAgentStore.setState({
+      sessionId: "session-a",
+      leadName: "lead",
+      agentStreams: {
+        lead: makeStream({
+          status: "working" as const,
+          blocks: [{ id: "c1", type: "tool", content: "", toolName: "shell", toolCallId: "c1", toolDone: false }],
+        }),
+      },
+    })
+    const before = Date.now()
+
+    useAgentStore.getState()._handleSSEEvent("tool_start", { agent: "lead", name: "shell", tool_call_id: "c1", arguments: "{}" })
+
+    const { blocks, currentBlocks } = useAgentStore.getState().agentStreams.lead
+    expect(currentBlocks).toHaveLength(0)
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].startedAt).toBeGreaterThanOrEqual(before)
+  })
+})

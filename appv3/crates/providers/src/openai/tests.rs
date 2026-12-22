@@ -268,6 +268,61 @@ fn output_limit_other_incomplete_reasons_stay_as_they_are() {
     assert!(!c.iter().any(|c| c.choices.iter().any(|ch| ch.finish_reason.is_some())), "content_filter set a finish reason");
 }
 
+/// An `error` event sent mid-stream is the provider's error: it reaches the
+/// retry logic with the provider's status and message, instead of being
+/// dropped and letting a partial reply end as complete.
+#[test]
+fn error_mid_stream_responses_error_event() {
+    let mut p = ResponsesStreamParser::new("m".into());
+    p.feed(&json!({"type": "response.created", "response": {"id": "r1"}}), "").unwrap();
+    let r = p.feed(&json!({"type": "error", "error": {"message": "rate limited", "code": "rate_limit_exceeded"}}), "");
+    let e = r.expect_err("the error event was dropped");
+    assert_eq!(e.status(), Some(429));
+    assert!(e.to_string().contains("rate limited"), "{e}");
+}
+
+/// Local SSE server: a content chunk, then a Chat Completions error chunk.
+async fn completions_error_server() -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut buf = vec![0u8; 65536];
+        let _ = s.read(&mut buf).await;
+        let body = concat!(
+            "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"error\":{\"message\":\"slow down\",\"code\":\"slow_down\"}}\n\n",
+        );
+        let head = format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+        let _ = s.write_all(head.as_bytes()).await;
+        let _ = s.write_all(body.as_bytes()).await;
+        let _ = s.shutdown().await;
+    });
+    format!("http://{addr}")
+}
+
+/// A Chat Completions stream that sends `{"error": …}` mid-reply: the error
+/// reaches the retry logic with the provider's status and message, instead
+/// of the chunk being dropped and the partial reply ending as complete.
+#[tokio::test]
+async fn error_mid_stream_completions_error_chunk() {
+    let base = completions_error_server().await;
+    let h = CompletionsHandler::new("m", &base, vec![], CompletionsDialect::OpenAi);
+    let client = shared_client();
+    let mut s = h.stream(&client, &[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap();
+    let mut err = None;
+    while let Some(c) = s.next().await {
+        if let Err(e) = c {
+            err = Some(e);
+            break;
+        }
+    }
+    let e = err.expect("the error chunk was dropped");
+    assert_eq!(e.status(), Some(503));
+    assert!(e.to_string().contains("slow down"), "{e}");
+}
+
 /// Local SSE server: records request heads, answers with a Codex-style
 /// stream and a sticky `x-codex-turn-state` header.
 async fn codex_server(turn: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {

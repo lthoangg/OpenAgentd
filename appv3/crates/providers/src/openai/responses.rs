@@ -680,6 +680,9 @@ impl ResponsesStreamParser {
                 }
             }
             "response.failed" => return Err(response_failed(event, url)),
+            // An `error` event mid-stream is the provider's error, not a
+            // reason to let a partial reply end as complete.
+            "error" => return Err(response_failed(event, url)),
             "response.function_call_arguments.delta" => {
                 let (cid, inline) = self.resolve(event);
                 let args = delta_text();
@@ -756,8 +759,10 @@ impl ResponsesStreamParser {
     }
 }
 
-fn response_failed(event: &Value, url: &str) -> ProviderError {
-    let error = event.pointer("/response/error").filter(|v| v.is_object()).or_else(|| event.get("error")).cloned().unwrap_or(json!({}));
+pub(crate) fn response_failed(event: &Value, url: &str) -> ProviderError {
+    // `response.failed` carries the error under `/response/error`; a stream
+    // `error` event may carry it top-level, or bare on the event itself.
+    let error = event.pointer("/response/error").or_else(|| event.get("error")).filter(|v| v.is_object()).cloned().unwrap_or_else(|| event.clone());
     let code = error.get("code").and_then(|v| v.as_str()).unwrap_or("");
     let etype = error.get("type").and_then(|v| v.as_str()).unwrap_or("");
     let message = error.get("message").and_then(|v| v.as_str()).unwrap_or("response.failed event received").to_string();

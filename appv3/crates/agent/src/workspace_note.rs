@@ -181,7 +181,7 @@ pub fn instructions_note(source: &str, body: &str, replaces: bool) -> String {
     format!("<project_instructions source=\"{source}\">\n{lead}{body}\n</project_instructions>")
 }
 
-fn is_chat(path: &str) -> bool {
+pub(crate) fn is_chat(path: &str) -> bool {
     appv3_core::settings::settings().workspace_mode(Some(Path::new(path))) == "chat"
 }
 

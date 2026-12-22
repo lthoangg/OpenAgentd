@@ -547,7 +547,7 @@ impl Agent {
                     // Only `ask_human` suspends, and it never runs here.
                     tracing::error!("tool_gather_error error=unexpected suspension tool={}", tc.function.name);
                 }
-                Some(Ok(r)) => state.messages.push(dispatch::result_msg(tc, r)),
+                Some(Ok(r)) => dispatch::push_result(state, tc, r, base_ctx),
             }
         }
         if interrupted() {

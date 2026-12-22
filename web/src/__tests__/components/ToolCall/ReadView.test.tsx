@@ -48,4 +48,15 @@ describe("ReadView", () => {
     // The header is filled with --bg-key; a skeleton in that fill is invisible.
     expect(screen.getByRole("status", { name: "Loading lines" }).className).not.toContain("bg-(--bg-key)")
   })
+
+  it("keeps the nested rules the agent appends for the model out of the view", () => {
+    render(
+      <ReadView
+        args={JSON.stringify({ path: "src/app.ts" })}
+        result={'const x = 1\n\n<project_instructions source="src/AGENTS.md">\nSrc rules\n</project_instructions>'}
+      />,
+    )
+    expect(screen.getByText("const x = 1")).toBeTruthy()
+    expect(screen.queryByText(/Src rules/)).toBeNull()
+  })
 })

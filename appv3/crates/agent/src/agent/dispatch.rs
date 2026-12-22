@@ -3,10 +3,11 @@
 //! nested calls of `script`.
 
 use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_HUMAN, SCRIPT};
-use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
+use crate::hooks::{AgentState, HookRef, RunContext, SharedMeta, ToolCallScope};
 use appv3_providers::{ChatMessage, ContentBlock, MessageMeta, ToolCall};
 use appv3_tools::{Suspension, ToolContext, ToolEffect, ToolSet};
 use serde_json::{json, Map, Value};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -49,6 +50,123 @@ pub(super) fn result_msg(tc: &ToolCall, r: ToolRunResult) -> ChatMessage {
     }
     let meta = MessageMeta { extra: (!e.is_empty()).then_some(e), ..MessageMeta::default() };
     ChatMessage::Tool { content: Some(r.text), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: r.parts, meta }
+}
+
+/// Push a call's result row, after appending the workspace's nested
+/// `AGENTS.md` rules a successful `read` or `patch` has not shown yet.
+pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunResult, base: &ToolContext) {
+    let coding = !crate::workspace_note::is_chat(&base.paths.workspace_root.display().to_string());
+    if coding && !crate::hooks::lsp::is_failed_result(&r.text) {
+        let rules = nested_rules(state, tc, base);
+        if !rules.is_empty() {
+            r.text = format!("{}\n\n{rules}", r.text);
+            // The parts stay in step with the text, as the hooks leave them.
+            if let Some(parts) = r.parts.as_mut() {
+                parts.retain(|b| !matches!(b, ContentBlock::Text { .. }));
+                parts.insert(0, ContentBlock::text(r.text.clone()));
+            }
+        }
+    }
+    state.messages.push(result_msg(tc, r));
+}
+
+/// The `AGENTS.md` files between the workspace root and a successful
+/// `read` or `patch` target that the conversation has not been shown yet,
+/// outermost first, as `<project_instructions>` blocks. "Shown" is decided
+/// from the live messages: a rule an earlier result carried or a direct
+/// `read` opened is not added again, and a compaction that dropped it lets
+/// it come back. Nested `script` calls do not go through here, so the
+/// script's string never carries the rules.
+fn nested_rules(state: &AgentState, tc: &ToolCall, base: &ToolContext) -> String {
+    let name = tc.function.name.to_ascii_lowercase();
+    let targets: Vec<PathBuf> = if name == "read" {
+        read_target(&tc.function.arguments).and_then(|p| base.paths.resolve_input(&p).ok()).into_iter().collect()
+    } else if name == "patch" {
+        patch_targets(&tc.function.arguments, base)
+    } else {
+        return String::new();
+    };
+    if targets.is_empty() {
+        return String::new();
+    }
+    let root = base.paths.workspace_root.clone();
+    // The paths the conversation's `read` calls resolved to: one that opened
+    // an `AGENTS.md` counts as having shown it.
+    let mut shown_reads: Vec<PathBuf> = Vec::new();
+    for m in &state.messages {
+        if let ChatMessage::Assistant(a) = m {
+            for t in a.tool_calls.iter().flatten().filter(|t| t.function.name.eq_ignore_ascii_case("read")) {
+                if let Some(p) = read_target(&t.function.arguments).and_then(|p| base.paths.resolve_input(&p).ok()) {
+                    shown_reads.push(p);
+                }
+            }
+        }
+    }
+    let mut blocks: Vec<String> = Vec::new();
+    let mut considered: Vec<String> = Vec::new();
+    for target in targets {
+        // A symlink that leaves the workspace gets no rules: only files
+        // inside the workspace root, and only real files.
+        if !target.is_file() || !target.starts_with(&root) {
+            continue;
+        }
+        // The file's own folder and its parents up to, not including, the root.
+        let mut chain: Vec<&Path> = Vec::new();
+        let mut cur = target.parent();
+        while let Some(d) = cur {
+            if d == root.as_path() {
+                break;
+            }
+            chain.push(d);
+            cur = d.parent();
+        }
+        chain.reverse();
+        for dir in chain {
+            let Ok(rel_dir) = dir.strip_prefix(&root) else { continue };
+            let rel = format!("{}/AGENTS.md", rel_dir.display()).replace('\\', "/");
+            if considered.contains(&rel) {
+                continue;
+            }
+            considered.push(rel.clone());
+            let path = dir.join("AGENTS.md");
+            let marker = format!("<project_instructions source=\"{rel}\">");
+            let shown = shown_reads.contains(&path)
+                || state.messages.iter().any(|m| !m.meta().exclude_from_context && !matches!(m, ChatMessage::System { .. }) && m.content().is_some_and(|c| c.contains(&marker)));
+            if shown {
+                continue;
+            }
+            let body = crate::hooks::basic::read_instructions_file(&path);
+            if body.is_empty() {
+                continue;
+            }
+            blocks.push(crate::workspace_note::instructions_note(&rel, &body, false));
+        }
+    }
+    blocks.join("\n\n")
+}
+
+/// The path a `read` call's arguments name, whichever key it used.
+fn read_target(arguments: &str) -> Option<String> {
+    let Ok(Value::Object(args)) = serde_json::from_str::<Value>(arguments) else { return None };
+    ["path", "file_path", "filename", "filepath"].iter().find_map(|k| args.get(*k).and_then(Value::as_str)).map(String::from)
+}
+
+/// The files a `patch` call adds or updates (a move's destination when it
+/// moves), resolved; an unparseable patch has none.
+fn patch_targets(arguments: &str, base: &ToolContext) -> Vec<PathBuf> {
+    let Ok(Value::Object(args)) = serde_json::from_str::<Value>(arguments) else { return Vec::new() };
+    let Some(Value::String(text)) = args.get("patch_text") else { return Vec::new() };
+    let Ok(patches) = appv3_tools::patch::parse_patch(text) else { return Vec::new() };
+    let mut out = Vec::new();
+    for p in patches {
+        if matches!(p.kind, appv3_tools::patch::Kind::Add | appv3_tools::patch::Kind::Update) {
+            let target = p.move_to.filter(|m| !m.is_empty()).unwrap_or(p.path);
+            if let Ok(resolved) = base.paths.resolve_input(&target) {
+                out.push(resolved);
+            }
+        }
+    }
+    out
 }
 
 /// The tool row of a call a stop dropped: what it had streamed, then the
@@ -347,6 +465,7 @@ fn strip_nested_shell_status(text: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use appv3_providers::AssistantMessage;
 
     #[test]
     fn the_nested_shell_status_line_goes_once() {
@@ -356,5 +475,108 @@ mod tests {
         // Output that itself starts with the text survives.
         assert_eq!(strip_nested_shell_status("[Succeeded]\n\n[Succeeded]\n\nx"), "[Succeeded]\n\nx");
         assert_eq!(strip_nested_shell_status("plain\n"), "plain\n");
+    }
+
+    fn ctx(ws: &Path) -> ToolContext {
+        ToolContext {
+            session_id: None,
+            agent_name: "code".into(),
+            tool_call_id: String::new(),
+            paths: Arc::new(appv3_tools::WorkspacePaths::new(ws, None)),
+            workspace: None,
+            output: None,
+            metadata: Arc::new(Mutex::new(Map::new())),
+            messages: None,
+        }
+    }
+
+    fn read_call(id: &str, path: &str) -> ToolCall {
+        ToolCall::new(id, "read", json!({ "path": path }).to_string())
+    }
+
+    /// A workspace with `crates/AGENTS.md`, `crates/one/AGENTS.md` and a file
+    /// in the inner folder.
+    fn nested_ws() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("crates/one")).unwrap();
+        std::fs::write(dir.path().join("crates/AGENTS.md"), "Crates rule.").unwrap();
+        std::fs::write(dir.path().join("crates/one/AGENTS.md"), "One rule.").unwrap();
+        std::fs::write(dir.path().join("crates/one/x.txt"), "hello").unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_reads_result_gains_the_folders_rules_outermost_first() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let rules = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        let crates = rules.find("<project_instructions source=\"crates/AGENTS.md\">").expect("the crates rule");
+        let one = rules.find("<project_instructions source=\"crates/one/AGENTS.md\">").expect("the one rule");
+        assert!(crates < one, "{rules}");
+        assert!(rules.contains("Crates rule.") && rules.contains("One rule."), "{rules}");
+    }
+
+    #[test]
+    fn a_rule_an_earlier_result_shown_is_not_added_again() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let shown = format!("hello\n\n{}", crate::workspace_note::instructions_note("crates/AGENTS.md", "Crates rule.", false));
+        let state = AgentState::new(vec![ChatMessage::tool("t0", Some("read".into()), shown)], String::new());
+        let rules = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        assert!(!rules.contains("source=\"crates/AGENTS.md\""), "{rules}");
+        assert!(rules.contains("source=\"crates/one/AGENTS.md\""), "{rules}");
+    }
+
+    #[test]
+    fn a_direct_read_of_the_file_counts_as_shown() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let call = ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() });
+        let state = AgentState::new(vec![call], String::new());
+        let rules = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        assert!(!rules.contains("source=\"crates/AGENTS.md\""), "{rules}");
+        assert!(rules.contains("source=\"crates/one/AGENTS.md\""), "{rules}");
+    }
+
+    #[test]
+    fn a_patch_result_gains_the_rules_of_its_targets() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let patch = json!({
+            "patch_text": "*** Begin Patch\n*** Update File: crates/one/x.txt\n@@\n-hello\n+hello there\n*** End Patch\n"
+        })
+        .to_string();
+        let rules = nested_rules(&state, &ToolCall::new("t1", "patch", patch), &base);
+        assert!(rules.contains("source=\"crates/AGENTS.md\"") && rules.contains("source=\"crates/one/AGENTS.md\""), "{rules}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_out_of_the_workspace_gets_no_rules() {
+        let dir = nested_ws();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("AGENTS.md"), "Out rule.").unwrap();
+        std::fs::write(outside.path().join("x.txt"), "hello").unwrap();
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let rules = nested_rules(&state, &read_call("t1", "link/x.txt"), &base);
+        assert!(rules.is_empty(), "{rules}");
+    }
+
+    #[test]
+    fn push_result_keeps_earlier_messages_and_carries_the_rules() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        assert_eq!(state.messages[0], ChatMessage::user("go"));
+        let ChatMessage::Tool { content, .. } = &state.messages[1] else { panic!("a tool row") };
+        let text = content.as_deref().unwrap();
+        assert!(text.starts_with("hello\n\n<project_instructions source=\"crates/AGENTS.md\">"), "{text}");
+        assert!(text.contains("Crates rule.") && text.contains("One rule."), "{text}");
     }
 }

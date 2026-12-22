@@ -36,6 +36,7 @@ mod lead_eviction_subagents;
 mod mcp_hub_tool;
 mod memory_note;
 mod model_facing_text;
+mod nested_rules;
 mod note_rows;
 mod one_shot_limits;
 mod one_shot_note;

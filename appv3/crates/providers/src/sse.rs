@@ -21,6 +21,13 @@ pub const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ERROR_BODY_BYTES: usize = 256 * 1024;
 const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long, and how far, a body is read after its sentinel. Only a
+/// connection whose body was read to the end goes back to the client's pool,
+/// and the end often arrives a packet later. It follows within milliseconds;
+/// a server that has not sent it by then costs one new connection, no more.
+const DRAIN_TIMEOUT: Duration = Duration::from_millis(250);
+const MAX_DRAIN_BYTES: usize = 64 * 1024;
+
 /// The payload of a `data:` line. The field name is followed by one optional
 /// space (the SSE spec), and some providers send none.
 pub fn data(line: &str) -> Option<&str> {
@@ -78,7 +85,13 @@ fn line_text(line: &[u8]) -> String {
 
 /// [`lines`] with an httpx-style read timeout between chunks (`None` = none).
 pub fn lines_idle(resp: reqwest::Response, idle: Option<Duration>) -> impl Stream<Item = ProviderResult<String>> + Send {
-    let mut bytes = resp.bytes_stream();
+    split_lines(resp.bytes_stream(), idle)
+}
+
+fn split_lines<B: AsRef<[u8]> + Send>(
+    mut bytes: impl Stream<Item = reqwest::Result<B>> + Send + Unpin,
+    idle: Option<Duration>,
+) -> impl Stream<Item = ProviderResult<String>> + Send {
     async_stream::stream! {
         let mut buf = LineBuf::default();
         let mut ready: Vec<String> = Vec::new();
@@ -92,7 +105,7 @@ pub fn lines_idle(resp: reqwest::Response, idle: Option<Duration>) -> impl Strea
             };
             match next {
                 Some(Ok(chunk)) => {
-                    buf.push(&chunk, &mut ready);
+                    buf.push(chunk.as_ref(), &mut ready);
                     for line in ready.drain(..) {
                         yield Ok(line);
                     }
@@ -119,26 +132,47 @@ pub fn data_json(resp: reqwest::Response, sentinel: Option<&'static str>, requir
 }
 
 pub fn data_json_idle(resp: reqwest::Response, sentinel: Option<&'static str>, require_sentinel: bool, idle: Option<Duration>) -> impl Stream<Item = ProviderResult<Value>> + Send {
-    let inner = lines_idle(resp, idle);
+    let mut bytes = resp.bytes_stream();
     async_stream::stream! {
-        futures::pin_mut!(inner);
         let mut got_sentinel = false;
-        while let Some(line) = inner.next().await {
-            let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
-            let line = line.trim();
-            let Some(data) = data(line) else { continue };
-            if let Some(s) = sentinel {
-                if data == s { got_sentinel = true; break; }
-            }
-            match serde_json::from_str::<Value>(data) {
-                Ok(v) => yield Ok(v),
-                Err(_) => { tracing::debug!("sse_invalid_json data={}", data.chars().take(200).collect::<String>()); continue; }
+        {
+            let inner = split_lines(&mut bytes, idle);
+            futures::pin_mut!(inner);
+            while let Some(line) = inner.next().await {
+                let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
+                let line = line.trim();
+                let Some(data) = data(line) else { continue };
+                if let Some(s) = sentinel {
+                    if data == s { got_sentinel = true; break; }
+                }
+                match serde_json::from_str::<Value>(data) {
+                    Ok(v) => yield Ok(v),
+                    Err(_) => { tracing::debug!("sse_invalid_json data={}", data.chars().take(200).collect::<String>()); continue; }
+                }
             }
         }
-        if require_sentinel && !got_sentinel {
+        if got_sentinel {
+            // On its own task: the turn goes on when this stream ends.
+            tokio::spawn(drain(bytes));
+        } else if require_sentinel {
             yield Err(ProviderError::Network(format!("SSE stream ended before terminal {:?} frame", sentinel.unwrap_or(""))));
         }
     }
+}
+
+/// Read and discard the rest of a body, within [`DRAIN_TIMEOUT`] and
+/// [`MAX_DRAIN_BYTES`]. Silent on failure: the reply is already complete.
+async fn drain<B: AsRef<[u8]>>(mut bytes: impl Stream<Item = reqwest::Result<B>> + Unpin) {
+    let read = async {
+        let mut seen = 0;
+        while let Some(Ok(chunk)) = bytes.next().await {
+            seen += chunk.as_ref().len();
+            if seen > MAX_DRAIN_BYTES {
+                break;
+            }
+        }
+    };
+    let _ = tokio::time::timeout(DRAIN_TIMEOUT, read).await;
 }
 
 /// Send a request and turn a >=400 status into `ProviderError::Http`.
@@ -315,5 +349,100 @@ mod tests {
         assert_eq!(items[0].as_ref().unwrap()["t"], 1);
         let err = items.last().unwrap().as_ref().unwrap_err();
         assert!(matches!(err, ProviderError::Network(_)), "expected a retryable Network error, got {err:?}");
+    }
+
+    /// Reads one request (head and body); false when the client closed.
+    async fn read_request(s: &mut tokio::net::TcpStream) -> bool {
+        let mut buf = Vec::new();
+        loop {
+            if tokio::io::AsyncReadExt::read_buf(s, &mut buf).await.unwrap_or(0) == 0 {
+                return false;
+            }
+            let text = String::from_utf8_lossy(&buf);
+            let Some(head) = text.find("\r\n\r\n") else { continue };
+            let length = text[..head].lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap())).unwrap_or(0);
+            if buf.len() >= head + 4 + length {
+                return true;
+            }
+        }
+    }
+
+    /// A streamed answer up to `[DONE]`, without the end of the chunked body.
+    async fn write_answer(s: &mut tokio::net::TcpStream) {
+        let body = "data: {\"id\":\"c\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+        let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n";
+        tokio::io::AsyncWriteExt::write_all(s, format!("{head}{:x}\r\n{body}\r\n", body.len()).as_bytes()).await.unwrap();
+    }
+
+    fn provider(addr: std::net::SocketAddr) -> crate::openai::OpenAiProvider {
+        crate::openai::OpenAiProvider::new("test", "m", &format!("http://{addr}/v1"), Default::default(), crate::openai::CompletionsDialect::OpenAi, false).unwrap()
+    }
+
+    #[tokio::test]
+    async fn streamed_calls_reuse_one_connection_when_the_body_ends_after_the_sentinel() {
+        use crate::types::{ChatMessage, LlmProvider};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let provider = provider(listener.local_addr().unwrap());
+        let connections = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let accepted = connections.clone();
+        let (ended, mut body_ended) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            loop {
+                let (mut s, _) = listener.accept().await.unwrap();
+                accepted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let ended = ended.clone();
+                tokio::spawn(async move {
+                    while read_request(&mut s).await {
+                        write_answer(&mut s).await;
+                        tokio::time::sleep(Duration::from_millis(30)).await;
+                        let _ = tokio::io::AsyncWriteExt::write_all(&mut s, b"0\r\n\r\n").await;
+                        let _ = ended.send(());
+                    }
+                });
+            }
+        });
+        for _ in 0..10 {
+            let chunks: Vec<_> = provider.stream(&[ChatMessage::user("hi")], None, &Default::default()).await.unwrap().collect().await;
+            assert_eq!(chunks.len(), 1);
+            assert_eq!(chunks[0].as_ref().unwrap().choices[0].delta.content.as_deref(), Some("hello"));
+            // The next call comes once the end is on the wire, plus a moment
+            // for the client to read it: nothing reports a pooled connection.
+            body_ended.recv().await.unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(connections.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn a_body_that_never_ends_does_not_hold_the_finished_reply() {
+        use crate::types::{ChatMessage, LlmProvider};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let provider = provider(listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            assert!(read_request(&mut s).await);
+            write_answer(&mut s).await;
+            // Returns once the client gives up on the body and closes.
+            assert!(!read_request(&mut s).await);
+        });
+        let mut stream = provider.stream(&[ChatMessage::user("hi")], None, &Default::default()).await.unwrap();
+        let chunk = stream.next().await.unwrap().unwrap();
+        assert_eq!(chunk.choices[0].delta.content.as_deref(), Some("hello"));
+        // `[DONE]` came with the chunk, so the end is ready without any wait.
+        assert!(matches!(futures::FutureExt::now_or_never(stream.next()), Some(None)), "the reply waited for the end of the body");
+        // The stream is still held: only the drain's own limit closes it.
+        tokio::time::timeout(Duration::from_secs(10), server).await.expect("the drain never gave up").unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_server_that_keeps_sending_after_the_sentinel_is_read_only_as_far_as_the_limit() {
+        let mut sent = 0;
+        // Always ready, so the time limit alone would never be checked.
+        drain(futures::stream::repeat_with(|| {
+            sent += 1024;
+            Ok([0u8; 1024])
+        }))
+        .await;
+        assert_eq!(sent, MAX_DRAIN_BYTES + 1024);
     }
 }

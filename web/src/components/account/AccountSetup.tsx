@@ -77,6 +77,10 @@ export interface AccountSetupProps {
   readOnly?: boolean
   /** The apps open the browser by themselves; a browser tab opens it from Open page. */
   autoOpen: boolean
+  /** The sign-in was started by a button outside this component: open its page once too. */
+  openFirst?: boolean
+  /** What "No device to approve with?" does where step 1 is not drawn here. */
+  onUseRecoveryCode?: () => void
   onSignIn: () => void
   onCancel: () => void
   onRecover: (code: string) => void
@@ -148,7 +152,7 @@ export function AccountSetup(props: AccountSetupProps) {
   const [codeFor, setCodeFor] = useState<string | null>(null)
 
   // The browser opens by itself once, after this screen's Sign in or recovery code.
-  const openNext = useRef(false)
+  const openNext = useRef(props.openFirst === true)
   const url = status.state === 'signing_in' && 'url' in status ? status.return_url ?? status.url : null
   useEffect(() => {
     if (!url || !openNext.current || !autoOpen) return
@@ -166,6 +170,7 @@ export function AccountSetup(props: AccountSetupProps) {
   }
   /** From step 2: stop it, and open the recovery code on step 1. */
   const useRecoveryCode = () => {
+    if (props.onUseRecoveryCode) return props.onUseRecoveryCode()
     setMore(true)
     setWithCode(true)
     onCancel()

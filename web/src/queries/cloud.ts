@@ -38,10 +38,11 @@ export const CLOUD_PENDING_POLL_MS = 5000
 /** The same after a failed ask: another computer's server refuses, or the cloud was not reached. */
 const CLOUD_PENDING_RETRY_MS = 30_000
 
-export function useCloudStatusQuery() {
+export function useCloudStatusQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.cloud.status(),
     queryFn: getCloudStatus,
+    enabled,
     refetchInterval: (query) => cloudPollInterval(query.state.data),
   })
 }

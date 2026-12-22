@@ -13,7 +13,7 @@
  * The card is the first thing a newcomer reads, so it says "model", never
  * "provider"; each group is named once instead of a tag on every tile.
  */
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 
@@ -123,7 +123,7 @@ export function ModelSetupCard({
     }
   }
 
-  // The hosted model, when the server has it on: its own offer, with the notice.
+  // The hosted model, when the server has it on: its own offer, which also signs in.
   const hosted = providers.find((provider) => provider.kind === 'account')
   const openSettings = useSettingsStore((state) => state.openSettings)
 
@@ -209,7 +209,7 @@ export function ModelSetupCard({
     </div>
   )
 
-  return (
+  const card = (offer: ReactNode) => (
     <section
       aria-label="Connect a model"
       data-testid="model-setup-card"
@@ -218,18 +218,7 @@ export function ModelSetupCard({
       <h2 className="text-xs font-semibold text-(--color-text)">{title}</h2>
       <p className="mt-0.5 text-xs text-(--color-text-muted)">{subtitle}</p>
 
-      {hosted && (!needsProvider || needsProvider.id === hosted.id) && (
-        <HostedModelOption
-          provider={hosted}
-          fillsDefault={!needsProvider}
-          disabled={pending !== null}
-          onChosen={() => {
-            announce()
-            return invalidateModelSetup(queryClient)
-          }}
-          onSignIn={() => openSettings('account_devices')}
-        />
-      )}
+      {offer}
 
       {detected.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1.5" aria-label="Ready to use">
@@ -357,5 +346,20 @@ export function ModelSetupCard({
         />
       )}
     </section>
+  )
+  if (!hosted || (needsProvider && needsProvider.id !== hosted.id)) return card(null)
+  return (
+    <HostedModelOption
+      provider={hosted}
+      fillsDefault={!needsProvider}
+      disabled={pending !== null}
+      onChosen={() => {
+        announce()
+        return invalidateModelSetup(queryClient)
+      }}
+      onOpenAccount={() => openSettings('account_devices')}
+    >
+      {card}
+    </HostedModelOption>
   )
 }

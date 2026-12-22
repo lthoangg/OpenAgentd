@@ -331,6 +331,11 @@ pub async fn desktop_token(policy: axum::extract::State<Policy>, mut req: Reques
             }
             None => {
                 tracing::warn!("desktop_token_rejected_ws path={} has_token={}", path, presented.is_some());
+                // A key that was presented but is not it waits; a missing
+                // key does not (see `wrong_key`).
+                if presented.is_some() {
+                    crate::wrong_key::wait().await;
+                }
                 return ws_reject();
             }
         }
@@ -352,6 +357,11 @@ pub async fn desktop_token(policy: axum::extract::State<Policy>, mut req: Reques
         }
         None => {
             tracing::warn!("desktop_token_rejected path={} has_token={}", path, presented.is_some());
+            // A key that was presented but is not it waits; a missing key
+            // does not (see `wrong_key`).
+            if presented.is_some() {
+                crate::wrong_key::wait().await;
+            }
             return detail(StatusCode::UNAUTHORIZED, "Unauthorized — OpenAgentd access key required.");
         }
     }

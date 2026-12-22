@@ -6,7 +6,7 @@ use crate::net::{display_host, http_get, is_port_reachable, require_loopback_or_
 use crate::paths::server_log;
 use crate::server_process::{self, probe, Phase, ServerProcess, StartLock};
 use crate::ui::{bold, dim, field, green, print_banner, red, yellow, Checks};
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::process::{Child, ExitCode};
@@ -57,11 +57,19 @@ fn log_tail(log: &std::path::Path, from: u64) -> Vec<String> {
 }
 
 fn prompt_access_key() -> Result<String> {
+    println!("At least 16 characters; `openssl rand -hex 16` generates one.");
     let key = crate::ui::read_secret("OpenAgentd LAN access key: ").context("read the access key")?.trim().to_string();
-    if key.is_empty() {
-        bail!("the access key cannot be empty");
-    }
-    Ok(key)
+    checked_access_key(&key)
+}
+
+/// A newly typed key follows the shape rule the desktop and the sidecar
+/// apply to theirs (16–512 characters, no spaces), with the generator
+/// named in the refusal. A key already set through config or the
+/// environment is not re-asked here; `serve` warns once at startup about
+/// a short one.
+fn checked_access_key(key: &str) -> Result<String> {
+    appv3_api::routes::desktop::validate_access_key(key).map_err(|e| anyhow::anyhow!("{e} Generate one with `openssl rand -hex 16`."))?;
+    Ok(key.to_string())
 }
 
 fn exe() -> std::path::PathBuf {
@@ -579,5 +587,15 @@ mod tests {
         emit_lines(&mut out, b"o\n", &mut pending).unwrap();
         assert_eq!(out, b"one\ntwo\n");
         assert!(pending.is_empty());
+    }
+
+    /// A newly typed LAN key follows the desktop's rule: at least 16
+    /// characters, and the refusal names the generator.
+    #[test]
+    fn a_new_access_key_needs_16_characters() {
+        assert!(checked_access_key(&"x".repeat(15)).is_err());
+        assert!(checked_access_key(&"x".repeat(16)).is_ok());
+        let err = checked_access_key("short").unwrap_err().to_string();
+        assert!(err.contains("openssl rand -hex 16"), "{err}");
     }
 }

@@ -41,7 +41,7 @@ describe("AgentView — UserBubble collapse feature", () => {
 
     const { container } = renderView(blocks)
 
-    const wrapper = container.querySelector("div[class*='max-w-full'][class*='md:max-w-[78%]']")
+    const wrapper = container.querySelector("div[class*='max-w-full'][class*='md:max-w-[min(78%,38rem)]']")
     expect(wrapper).toBeTruthy()
   })
 

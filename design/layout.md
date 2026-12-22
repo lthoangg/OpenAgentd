@@ -48,6 +48,9 @@ desktop-first and walk styles back down.
 - `mac-traffic-inset` (82px) — left inset, from the stage panel's edge, that
   clears the macOS traffic lights (they end 74px in, plus an 8px gap).
 - `content-max` (768px) — reading measure for transcripts and prose.
+  Settings → Session view → Chat width: Full lifts it for the transcript only,
+  which then fills the chat panel, text included; a prompt stays within 38rem,
+  a tool row (not its open output) within the measure, and the composer and its cards keep the measure.
   The Plan tab's review footer (comments, Approve and Reply in chat) keeps
   the plan's text column (`oa-review-column`), not the canvas's
   width: its band and top line run full width, its content lines up with

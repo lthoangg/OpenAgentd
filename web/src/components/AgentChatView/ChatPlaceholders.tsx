@@ -16,6 +16,7 @@ import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, dispatchAppShortcut } from '@/lib/app-shortcuts'
 import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { useChatColumn } from '@/stores/useDisplayPrefsStore'
 import { isHistoryKnown } from '@/stores/useAgentStore/history-load-state'
 
 /** The URL names a session the server does not have. */
@@ -64,10 +65,11 @@ export function useTitlePending(sessionId: string | null | undefined, sessionTit
  * composer's place too, for when the real one cannot mount yet (no workspace).
  */
 export function OpeningScreen({ title, withComposer = false }: { title: string; withComposer?: boolean }) {
+  const column = useChatColumn()
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-hidden">
-        <div className="mx-auto max-w-3xl px-3 py-5 sm:px-4 sm:py-6">
+        <div className={`mx-auto px-3 py-5 sm:px-4 sm:py-6 ${column}`}>
           <TranscriptSkeleton label={title} />
         </div>
       </div>

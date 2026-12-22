@@ -25,6 +25,9 @@
  * ``diffLayout``: a diff tab's layout on desktop, ``unified`` or ``split``
  * (side by side, which falls back to unified in a narrow panel).
  *
+ * ``chatWidth``: ``full`` lets a transcript fill its panel, for wide tables and
+ * code; ``standard`` keeps the 768px reading measure (``useChatColumn``).
+ *
  * ``keyHintViews``: how many new-session screens showed the line of keys
  * under the composer (``NewSession/KeyHintsLine``); it stops at
  * ``KEY_HINT_VIEWS``, and ``endKeyHints`` ends it early.
@@ -42,6 +45,7 @@ export type TranscriptStyle = 'detailed' | 'reader'
 export type TextSize = 'compact' | 'default' | 'large'
 export type PreviewOpen = 'panel' | 'click'
 export type DiffLayout = 'unified' | 'split'
+export type ChatWidth = 'standard' | 'full'
 
 /** A new install's style. */
 const NEW_INSTALL_TRANSCRIPT_STYLE: TranscriptStyle = 'reader'
@@ -50,6 +54,7 @@ const EXISTING_INSTALL_TRANSCRIPT_STYLE: TranscriptStyle = 'detailed'
 const DEFAULT_TEXT_SIZE: TextSize = 'default'
 const DEFAULT_PREVIEW_OPEN: PreviewOpen = 'panel'
 const DEFAULT_DIFF_LAYOUT: DiffLayout = 'unified'
+const DEFAULT_CHAT_WIDTH: ChatWidth = 'standard'
 /** New-session screens that show the line of keys before it stops. */
 export const KEY_HINT_VIEWS = 5
 
@@ -67,6 +72,11 @@ export const TEXT_SIZES: readonly { value: TextSize; label: string }[] = [
 export const PREVIEW_OPENS: readonly { value: PreviewOpen; label: string }[] = [
   { value: 'panel', label: 'Automatically' },
   { value: 'click', label: 'When I choose' },
+]
+
+export const CHAT_WIDTHS: readonly { value: ChatWidth; label: string }[] = [
+  { value: 'standard', label: 'Standard' },
+  { value: 'full', label: 'Full' },
 ]
 
 /** Put ``size`` on <html> as ``data-text-size`` (index.css maps it to a scale). */
@@ -94,6 +104,8 @@ interface DisplayPrefsState {
   setPreviewOpen: (where: PreviewOpen) => void
   diffLayout: DiffLayout
   setDiffLayout: (layout: DiffLayout) => void
+  chatWidth: ChatWidth
+  setChatWidth: (width: ChatWidth) => void
   keyHintViews: number
   /** A new-session screen showed the line of keys. */
   countKeyHintView: () => void
@@ -115,6 +127,10 @@ function isPreviewOpen(value: unknown): value is PreviewOpen {
 
 function isDiffLayout(value: unknown): value is DiffLayout {
   return value === 'unified' || value === 'split'
+}
+
+function isChatWidth(value: unknown): value is ChatWidth {
+  return CHAT_WIDTHS.some((width) => width.value === value)
 }
 
 export const useDisplayPrefsStore = create<DisplayPrefsState>()(
@@ -139,6 +155,8 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
       setPreviewOpen: (where) => set({ previewOpen: where }),
       diffLayout: DEFAULT_DIFF_LAYOUT,
       setDiffLayout: (layout) => set({ diffLayout: layout }),
+      chatWidth: DEFAULT_CHAT_WIDTH,
+      setChatWidth: (width) => set({ chatWidth: width }),
       keyHintViews: 0,
       countKeyHintView: () => set({ keyHintViews: Math.min(get().keyHintViews + 1, KEY_HINT_VIEWS) }),
       endKeyHints: () => set({ keyHintViews: KEY_HINT_VIEWS }),
@@ -146,12 +164,12 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
     {
       name: DISPLAY_PREFS_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews }),
+      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, chatWidth, keyHintViews }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, chatWidth, keyHintViews }),
       // Stored without a schema: an unknown value from another build reads
       // as the default rather than as a transcript that renders nothing.
       // Only known keys are kept, which drops v3.18.0's `newSessionComposer`.
       merge: (persisted, current) => {
-        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; keyHintViews?: unknown } | undefined
+        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; chatWidth?: unknown; keyHintViews?: unknown } | undefined
         const style = stored?.transcriptStyle
         const size = stored?.textSize
         // Nothing stored: a new install, or one that never changed a display
@@ -168,6 +186,7 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
           textSize: isTextSize(size) ? size : DEFAULT_TEXT_SIZE,
           previewOpen: isPreviewOpen(stored?.previewOpen) ? stored.previewOpen : DEFAULT_PREVIEW_OPEN,
           diffLayout: isDiffLayout(stored?.diffLayout) ? stored.diffLayout : DEFAULT_DIFF_LAYOUT,
+          chatWidth: isChatWidth(stored?.chatWidth) ? stored.chatWidth : DEFAULT_CHAT_WIDTH,
           keyHintViews: typeof stored?.keyHintViews === 'number' && stored.keyHintViews >= 0 ? Math.min(Math.floor(stored.keyHintViews), KEY_HINT_VIEWS) : 0,
         }
       },
@@ -178,4 +197,9 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
 /** Simple detail is on: the numbers around the chat fold away (see the file header). */
 export function useSimpleDetail(): boolean {
   return useDisplayPrefsStore((s) => s.transcriptStyle === 'reader')
+}
+
+/** The transcript column's width class: the reading measure, or none at full width. */
+export function useChatColumn(): string {
+  return useDisplayPrefsStore((s) => (s.chatWidth === 'full' ? 'max-w-none' : 'max-w-3xl'))
 }

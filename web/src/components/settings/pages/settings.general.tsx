@@ -17,8 +17,9 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { ThemePickers } from '@/components/settings/ThemePickers'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { useThemePreference } from '@/hooks/useThemePreference'
-import { PREVIEW_OPENS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { CHAT_WIDTHS, PREVIEW_OPENS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 /** A choice in words only: segments carry no icons (design/redesign.md, icons only on buttons without words). */
 function SegmentedChoice<T extends string>({ label, options, value, onChange }: {
@@ -66,6 +67,10 @@ export function AppearanceSettingsPage() {
 }
 
 export function ChatSettingsPage() {
+  const chatWidth = useDisplayPrefsStore((s) => s.chatWidth)
+  const setChatWidth = useDisplayPrefsStore((s) => s.setChatWidth)
+  // A phone's chat already fills its screen.
+  const phone = useIsPhone()
   const transcriptStyle = useDisplayPrefsStore((s) => s.transcriptStyle)
   const setTranscriptStyle = useDisplayPrefsStore((s) => s.setTranscriptStyle)
   const previewOpen = useDisplayPrefsStore((s) => s.previewOpen)
@@ -76,6 +81,11 @@ export function ChatSettingsPage() {
         <PanelRow label="Detail" description="Simple shows answers and folds the work. Full shows every step and number.">
           <SegmentedChoice label="Detail" options={TRANSCRIPT_STYLES} value={transcriptStyle} onChange={setTranscriptStyle} />
         </PanelRow>
+        {!phone && (
+          <PanelRow label="Chat width" description="Full lets sessions fill their panel, for wide tables and code.">
+            <SegmentedChoice label="Chat width" options={CHAT_WIDTHS} value={chatWidth} onChange={setChatWidth} />
+          </PanelRow>
+        )}
         <PanelRow label="Open the Preview tab" description="When the agent shows a page.">
           <SegmentedChoice label="Open the Preview tab" options={PREVIEW_OPENS} value={previewOpen} onChange={setPreviewOpen} />
         </PanelRow>

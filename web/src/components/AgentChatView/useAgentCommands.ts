@@ -114,6 +114,8 @@ export function useAgentCommands({
   const toggleReaderMode = useDisplayPrefsStore((s) => s.toggleTranscriptStyle)
   const textSize = useDisplayPrefsStore((s) => s.textSize)
   const setTextSize = useDisplayPrefsStore((s) => s.setTextSize)
+  const fullWidth = useDisplayPrefsStore((s) => s.chatWidth === 'full')
+  const setChatWidth = useDisplayPrefsStore((s) => s.setChatWidth)
   const { isTauri } = usePlatform()
   const shortcut = useShortcutLabel()
   const router = useRouter()
@@ -213,6 +215,17 @@ export function useAgentCommands({
       action: () => {},
     },
     { id: 'reset-layout', group: 'View', label: 'Reset layout', description: 'Sidebar and canvas sizes back to their defaults', keywords: 'restore default width panels', action: () => useLayoutStore.getState().resetLayout() },
+    // A phone's chat already fills its screen.
+    ...(isPhone
+      ? []
+      : [{
+          id: 'chat-width',
+          group: 'View' as const,
+          label: fullWidth ? 'Standard-width chat' : 'Full-width chat',
+          description: fullWidth ? 'Back to the reading width' : 'Let the chat fill its panel',
+          keywords: 'chat width full wide standard narrow column table',
+          action: () => setChatWidth(fullWidth ? 'standard' : 'full'),
+        }]),
     {
       id: 'toggle-reader-mode',
       group: 'View',
@@ -229,5 +242,5 @@ export function useAgentCommands({
     ...(isTauri
       ? [{ id: 'reload-window', group: 'View', label: 'Reload window', description: 'Reload the app UI (the server and running turns are unaffected)', action: () => window.location.reload() }]
       : []),
-  ], [shortcut, isTauri, isPhone, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
+  ], [shortcut, isTauri, isPhone, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize, fullWidth, setChatWidth])
 }

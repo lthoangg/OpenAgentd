@@ -19,6 +19,10 @@ Command rules match text: the page says they are not a sandbox.
   "Waiting for approval", then Allowed once, Denied by you, Denied by your
   rule or Not run.
 - A plugin's ask names the plugin and has no Always allow.
+- ⌘↵ on a waiting card is two presses: the first moves focus to Allow once
+  (the card then hints the key), the second allows; a phone shows no key
+  hint. A held key never allows: the repeats of one hold send nothing.
+  Clicks and taps are unchanged.
 - A session opened while a card waits (a notification, a link, the Sessions
   list, a reload) shows the card: the stream replays it as it does a question.
 - Scheduled tasks, goals that may not ask, one-shot runs and sub-agents have

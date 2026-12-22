@@ -5,9 +5,23 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
+import { getPlatform } from '@/hooks/use-platform'
+import { ariaChord, formatChord } from '@/lib/keyboard/chord'
+import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
+
+// The card hints the key only where a keyboard exists.
+let phone = false
+mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
+
 const { ApprovalCard, approvalTitle } = await import('@/components/Approval/ApprovalCard')
 const { approvalAnswerMachine, CHOOSING } = await import('@/components/Approval/approval-answer-state')
 import type { ApprovalCard as Card } from '@/stores/useApprovalStore'
+
+const MOD = getPlatform().os === 'macos' ? { metaKey: true } : { ctrlKey: true }
+
+function sendEnter(target: EventTarget, init: KeyboardEventInit = {}): void {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...MOD, ...init }))
+}
 
 const REAL_FETCH = globalThis.fetch
 let posts: { url: string; body: unknown }[] = []
@@ -30,6 +44,7 @@ const card = (over: Partial<Card> = {}): Card => ({
 
 beforeEach(() => {
   posts = []
+  phone = false
   reply = () => new Response(JSON.stringify({ outcome: 'allowed', rule: null, rule_error: null }))
   globalThis.fetch = mock((...args: unknown[]) => {
     const [input, init] = args as [unknown, RequestInit | undefined]
@@ -39,6 +54,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  _resetKeyboardForTests()
   globalThis.fetch = REAL_FETCH
 })
 
@@ -165,6 +181,74 @@ describe('ApprovalCard', () => {
     expect(approvalTitle({ tool: 'shell', subject: 'ls' })).toBe('Allow shell command?')
     expect(approvalTitle({ tool: 'mcp', subject: 'gmail / send_email' })).toBe('Allow gmail / send_email?')
     expect(approvalTitle({ tool: 'web_fetch', subject: 'https://x' })).toBe('Allow web_fetch?')
+  })
+})
+
+describe('ApprovalCard keys', () => {
+  it('moves focus to Allow once on the first ⌘↵ and sends nothing', () => {
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    act(() => { sendEnter(document.body) })
+    expect(posts).toHaveLength(0)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Allow once' }))
+  })
+
+  it('sends allow_once on the second ⌘↵, made while Allow once is focused', async () => {
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    const allow = screen.getByRole('button', { name: 'Allow once' })
+    act(() => { sendEnter(document.body) })
+    expect(posts).toHaveLength(0)
+    await act(async () => { sendEnter(allow) })
+    expect(posts).toHaveLength(1)
+    expect(posts[0].url.endsWith('/agent/s1/approval/a1')).toBe(true)
+    expect(posts[0].body).toEqual({ decision: 'allow_once' })
+  })
+
+  it('gives a replacement approval its own two presses', () => {
+    const { rerender } = render(<ApprovalCard key="a1" card={card()} onReply={() => {}} />)
+    act(() => { sendEnter(screen.getByRole('button', { name: 'Allow once' })) })
+    expect(posts).toHaveLength(0)
+    // The queue moves on: the slot keys the card by approval id, so the
+    // replacement is a new card that has not been read or focused yet.
+    rerender(<ApprovalCard key="a2" card={card({ approvalId: 'a2' })} onReply={() => {}} />)
+    act(() => { sendEnter(document.body) })
+    expect(posts).toHaveLength(0)
+    act(() => { sendEnter(screen.getByRole('button', { name: 'Allow once' })) })
+    expect(posts).toHaveLength(1)
+    expect(posts[0].url.endsWith('/agent/s1/approval/a2')).toBe(true)
+  })
+
+  it('hints the key while Allow once is focused, and never on a phone', () => {
+    const { os } = getPlatform()
+    const hint = () => screen.queryByText(`${formatChord({ key: 'Enter', mod: true }, os)} again to allow`)
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    expect(hint()).toBeNull()
+    const allow = screen.getByRole('button', { name: 'Allow once' })
+    act(() => { allow.focus() })
+    expect(hint() !== null).toBe(true)
+    // The button names its key, and the hint reaches a screen reader with it.
+    expect(allow.getAttribute('aria-keyshortcuts')).toBe(ariaChord({ key: 'Enter', mod: true }, os))
+    expect(allow.getAttribute('aria-describedby')).toBe(hint()?.id)
+    act(() => { allow.blur() })
+    expect(hint()).toBeNull()
+    expect(allow.getAttribute('aria-describedby')).toBeNull()
+    phone = true
+    cleanup()
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    act(() => { screen.getByRole('button', { name: 'Allow once' }).focus() })
+    expect(hint()).toBeNull()
+  })
+
+  it('drops the hint when the actions row swaps Allow once away', () => {
+    const { os } = getPlatform()
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    const allow = screen.getByRole('button', { name: 'Allow once' })
+    act(() => { allow.focus() })
+    expect(screen.getByText(`${formatChord({ key: 'Enter', mod: true }, os)} again to allow`)).toBeTruthy()
+    // Deny… swaps the actions row: Allow once unmounts, and removing a
+    // focused button fires no blur, so the focus state has to go with it.
+    fireEvent.click(screen.getByRole('button', { name: 'Deny…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByText(/again to allow/)).toBeNull()
   })
 })
 

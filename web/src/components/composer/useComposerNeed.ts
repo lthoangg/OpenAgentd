@@ -7,7 +7,7 @@
  * new need, so a "Reply in chat" for one does not hide the next.
  */
 import type { ContentBlock } from '@/api/types'
-import { endingProviderError, providerErrorDetails } from '@/components/AgentView/provider-status'
+import { endingProviderError, isAuthFailureMessage, messageProviderId, providerErrorDetails } from '@/components/AgentView/provider-status'
 import { useAgentStore, type AgentStoreState } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useShallow } from 'zustand/react/shallow'
@@ -25,6 +25,11 @@ export interface RunStoppedError {
   resetsAt: number | null
   /** What Copy details copies; only a hosted refusal, whose card shows no raw detail. */
   copyText: string | null
+  /** The error's code (`provider_auth_failed`…), when the block carries one. */
+  code: string | null
+  /** The provider an authentication failure went to (its registry id),
+   * parsed from the message the server writes; null when not named. */
+  provider: string | null
 }
 
 export type ComposerNeed =
@@ -56,6 +61,7 @@ export function runStoppedError(state: AgentStoreState): RunStoppedError | null 
     const custom = typeof extra.message === 'string' ? extra.message : ''
     const message = custom || ending.content || 'The model provider returned an error.'
     const hosted = typeof extra.code === 'string' && HOSTED_REFUSALS.has(extra.code)
+    const code = typeof extra.code === 'string' && extra.code !== '' ? extra.code : null
     return {
       id: ending.id,
       message,
@@ -63,11 +69,25 @@ export function runStoppedError(state: AgentStoreState): RunStoppedError | null 
       switchFirst: hosted,
       resetsAt: hosted && typeof extra.resets_at === 'number' ? extra.resets_at : null,
       copyText: hosted ? providerErrorDetails({ title: typeof extra.title === 'string' ? extra.title : undefined, message, extra }) : null,
+      code,
+      provider: code === 'provider_auth_failed' ? messageProviderId(message) : null,
     }
   }
   if (stream.status === 'error' && stream.lastError) {
     // The session in the id: a reply to one session's failure does not set aside another's with the same text.
-    return { id: `last:${state.sessionId}:${stream.lastError}`, message: stream.lastError, detail: null, switchFirst: false, resetsAt: null, copyText: null }
+    // After a reload the stored error is its text alone: the auth failure's
+    // own sentence still says what it was, so Fix key leads there too.
+    const auth = isAuthFailureMessage(stream.lastError)
+    return {
+      id: `last:${state.sessionId}:${stream.lastError}`,
+      message: stream.lastError,
+      detail: null,
+      switchFirst: false,
+      resetsAt: null,
+      copyText: null,
+      code: auth ? 'provider_auth_failed' : null,
+      provider: auth ? messageProviderId(stream.lastError) : null,
+    }
   }
   return null
 }

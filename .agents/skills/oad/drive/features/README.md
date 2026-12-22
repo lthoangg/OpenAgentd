@@ -85,6 +85,7 @@ view; find code paths in the source when you need them.
 | [Connection strip](connection-strip.md) | `connection-strip` | The strip appears when the network drops and leaves within seconds of it returning, with no Retry or reload |
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 | [A first message that never lands](failed-first-message.md) | `failed-first-message` | A dropped first send brings the text and an attached file back into the draft's box with no session created; what is typed since stays, a second Send works, and a slow failure never overwrites text typed meanwhile |
+| [A rejected key's notice](provider-auth-notice.md) | `provider-auth-notice` | A 401 from the provider stops the run with a notice that names the provider and leads with Fix key (Settings at that provider); Retry stays secondary, ⌘↵ follows the lead, and it all survives a reload |
 
 Not mapped yet: the command palette, attachments,
 undo, and everything native. Add a file and a journey when you change one of

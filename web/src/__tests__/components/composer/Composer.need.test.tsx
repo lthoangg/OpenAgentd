@@ -1,7 +1,10 @@
 /** A need (question, plan, stopped run) takes the composer's place; the draft waits, hidden. */
 import { afterEach, describe, expect, it, jest, mock } from 'bun:test'
 import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
+import { agentStream } from '@/__tests__/helpers/agent-stream'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 
 mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUERY: '(max-width: 767px)' }))
@@ -9,6 +12,13 @@ mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUER
 const { Composer } = await import('@/components/composer/Composer')
 const { ComposerError } = await import('@/components/ErrorNotice')
 const { _resetKeyboardForTests } = await import('@/lib/keyboard/dispatcher')
+
+/** A stopped run whose error the store carries, as the server sends it. */
+function stopRunOn(message: string, code: string) {
+  useAgentStore.setState({ leadName: 'code', agentStreams: { code: agentStream({ status: 'working' }) } })
+  useAgentStore.getState()._handleSSEEvent('error', { title: 'Provider Authentication Failed', message, code, category: 'provider' })
+  useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null })
+}
 
 afterEach(() => {
   cleanup()
@@ -119,5 +129,56 @@ describe('Composer with a need', () => {
     unmount()
     render(<ComposerError message="Rate limit reached." detail={null} copyText={null} onReply={() => {}} />)
     expect(screen.getByText('Your work so far is kept')).toBeTruthy()
+  })
+
+  // An authentication failure cannot be retried into working with the same
+  // key: Fix key leads, opens Settings → Model providers at the provider
+  // the error names, and Retry stays the secondary way on.
+  it('leads an authentication failure with Fix key, opening the provider\'s settings', () => {
+    stopRunOn('openrouter:anthropic/claude-sonnet rejected the request — authentication failed (HTTP 401): invalid key.', 'provider_auth_failed')
+    const onRetry = mock(() => {})
+    render(<ComposerError message="openrouter:anthropic/claude-sonnet rejected the request — authentication failed (HTTP 401): invalid key." detail={null} copyText={null} onRetry={onRetry} onSwitchModel={() => {}} onReply={() => {}} />)
+    const primary = (name: string) => screen.getByRole('button', { name }).className.includes('bg-(--color-accent)')
+    expect(primary('Fix key')).toBe(true)
+    expect(primary('Retry')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fix key' }))
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'models-edit', selectedName: 'openrouter' })
+
+    // ⌘↵ follows the primary button, not Retry.
+    useSettingsStore.setState({ open: false, selectedName: null })
+    fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
+    expect(onRetry).not.toHaveBeenCalled()
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'models-edit', selectedName: 'openrouter' })
+  })
+
+  it('opens the provider list when an authentication failure names no provider', () => {
+    stopRunOn('The model rejected the request — authentication failed (HTTP 401).', 'provider_auth_failed')
+    render(<ComposerError message="The model rejected the request — authentication failed (HTTP 401)." detail={null} copyText={null} onRetry={() => {}} onReply={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Fix key' }))
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'models', selectedName: null })
+  })
+
+  it('keeps Retry leading for a failure that is not an authentication one', () => {
+    stopRunOn('It answered with an error 5 times in a row (HTTP 503).', 'provider_unavailable')
+    render(<ComposerError message="It answered with an error 5 times in a row (HTTP 503)." detail={null} copyText={null} onRetry={() => {}} onReply={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Fix key' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' }).className).toContain('bg-(--color-accent)')
+  })
+
+  // After a reload the stored error is its text alone, with no code beside
+  // it: the auth failure's own sentence still says what it was.
+  it('leads the reloaded authentication failure with Fix key too', () => {
+    useAgentStore.setState({
+      leadName: 'code',
+      agentStreams: {
+        code: agentStream({ status: 'error', lastError: 'openrouter:anthropic/claude rejected the request — authentication failed (HTTP 401): invalid key.' }),
+      },
+    })
+    useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null })
+    render(<ComposerError message="openrouter:anthropic/claude rejected the request — authentication failed (HTTP 401): invalid key." detail={null} copyText={null} onRetry={() => {}} onReply={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Fix key' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Fix key' }))
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'models-edit', selectedName: 'openrouter' })
   })
 })

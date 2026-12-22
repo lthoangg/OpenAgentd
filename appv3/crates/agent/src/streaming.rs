@@ -162,7 +162,24 @@ fn final_error(err: &ProviderError, label: &str) -> ModelError {
         Some(said) => format!("{err}\n{said}"),
         None => err.to_string(),
     };
-    AgentError::Unavailable { message: format!("It answered with an error {MAX_RETRIES} times in a row{http}. {KEPT}"), details, status, provider: Some(label.to_string()) }.into()
+    // The sentence names the provider that kept failing, so the card says
+    // who failed even after a reload, when only the stored text is left.
+    let who = provider_display(label).unwrap_or_else(|| "It".to_string());
+    AgentError::Unavailable { message: format!("{who} answered with an error {MAX_RETRIES} times in a row{http}. {KEPT}"), details, status, provider: Some(label.to_string()) }
+        .into()
+}
+
+/// The provider's display name from a "provider:model" label, for the
+/// sentence a person reads: the catalog's name when it knows the provider,
+/// else the id. `None` when the label names no provider (a model the
+/// provider picks itself).
+fn provider_display(label: &str) -> Option<String> {
+    let (id, _) = label.split_once(':')?;
+    if id.is_empty() {
+        return None;
+    }
+    let name = appv3_providers::catalog::find(id).and_then(|e| e.get("label").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string));
+    Some(name.unwrap_or_else(|| id.to_string()))
 }
 
 /// Decides how a call recovers from `err`, given what it has `spent`. Pure

@@ -11,8 +11,10 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { NeedFrame } from '@/components/composer/NeedFrame'
+import { useComposerNeed } from '@/components/composer/useComposerNeed'
 import { CopyDetailsButton } from '@/components/AgentView/ErrorCard'
 import { useNowMs } from '@/hooks/use-now-ms'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { formatResetIn } from '@/lib/usage/time-left'
 
 export function errorOf(value: unknown): Error {
@@ -69,6 +71,11 @@ export function ErrorNotice({ title, description, error, actions, heading: Headi
  * `switchFirst`: retrying now meets the same answer (the hosted model
  * refused), so Switch model leads until `resetsAt` (unix seconds) passes,
  * counted down live; then Retry leads again.
+ *
+ * An authentication failure (`provider_auth_failed`) leads with Fix key
+ * instead: retrying meets the same refusal with the same key. The stop
+ * error in the store says which; the notice reads it there because the
+ * slot that renders this notice passes only the run's own words.
  */
 export function ComposerError({ message, detail, copyText = null, switchFirst = false, resetsAt = null, onRetry, onSwitchModel, onReply }: {
   message: string
@@ -84,6 +91,13 @@ export function ComposerError({ message, detail, copyText = null, switchFirst = 
   const now = useNowMs(resetMs !== undefined, 1000, resetMs)
   const reset = resetMs !== undefined && now >= resetMs
   const switchLeads = switchFirst && !reset && Boolean(onSwitchModel)
+  // The stopped run's own code and provider: an authentication failure
+  // cannot be retried into working, so Fix key leads and ⌘↵ follows it.
+  const need = useComposerNeed()
+  const authFailed = need?.kind === 'error' && need.code === 'provider_auth_failed'
+  const authProvider = need?.kind === 'error' ? need.provider : null
+  const fixKey = () => useSettingsStore.getState().openSettings(authProvider === null ? 'models' : 'models-edit', authProvider)
+  const yes = authFailed ? fixKey : switchLeads ? onSwitchModel : onRetry
   // Provider errors already end with "...so far are kept." (streaming.rs KEPT).
   const kept = /\bkept\.?\s*$/.test(message) ? null : 'Your work so far is kept'
   const when = resetMs === undefined ? null : reset ? 'You can retry now' : formatResetIn(resetsAt, now)
@@ -94,12 +108,18 @@ export function ComposerError({ message, detail, copyText = null, switchFirst = 
       caption="The run stopped"
       title={message}
       hint={hint}
-      onYes={switchLeads ? onSwitchModel : onRetry}
+      onYes={yes}
       actions={(
         <>
           <Button type="button" size="sm" variant="quiet" onClick={onReply}>Reply in chat</Button>
           {copyText && <CopyDetailsButton text={copyText} size="sm" />}
-          {switchLeads ? (
+          {authFailed ? (
+            <>
+              {onRetry && <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
+              {onSwitchModel && <Button type="button" size="sm" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
+              <Button type="button" size="sm" variant="primary" onClick={fixKey}>Fix key</Button>
+            </>
+          ) : switchLeads ? (
             <>
               {onRetry && <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
               <Button type="button" size="sm" variant="primary" onClick={onSwitchModel}>Switch model</Button>

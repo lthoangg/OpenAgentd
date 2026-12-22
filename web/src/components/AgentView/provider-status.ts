@@ -42,6 +42,29 @@ export function switchedAccount(extra: Extra | undefined): { account?: string; r
 }
 
 /**
+ * The provider id an authentication failure names. The server's sentence
+ * starts "{provider}:{model} rejected the request — authentication
+ * failed…", and the error block carries no structured provider field, so
+ * the message is read the same way the account names above are. Null when
+ * the sentence names no provider.
+ */
+export function messageProviderId(message: string): string | null {
+  const named = /^([a-z0-9][a-z0-9-]*):[^\s]+ rejected the request\b/i.exec(message)
+  return named?.[1] ?? null
+}
+
+/**
+ * Whether a message is the server's authentication-failure sentence
+ * ("{provider}:{model} rejected the request — authentication failed
+ * (HTTP 401)…"). After a reload the stored error is its text alone, with
+ * no code beside it, so the sentence is read back the same way the
+ * provider above is.
+ */
+export function isAuthFailureMessage(message: string): boolean {
+  return / rejected the request — authentication failed \(HTTP \d{3}\)/.test(message)
+}
+
+/**
  * An error's title, message, code, status and model as lines of plain text,
  * for support. The transport's own text (``details``: the URL, the status
  * line) comes last; the card never shows it.

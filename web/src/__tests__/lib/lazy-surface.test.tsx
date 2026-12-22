@@ -1,5 +1,6 @@
+import { Component, type ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'bun:test'
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 
 import { lazySurface, prefetchSurfaces, resetSurfacesForTest, useSurfaceMounted } from '@/lib/lazy-surface'
 
@@ -16,6 +17,24 @@ function deferred<T>() {
 
 function Hello({ name }: { name: string }) {
   return <p>Hello {name}</p>
+}
+
+/** What the app does with a failed surface: a boundary whose Retry mounts it again. */
+class RetryBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <button type="button" onClick={() => this.setState({ failed: false })}>
+          Retry
+        </button>
+      )
+    }
+    return this.props.children
+  }
 }
 
 describe('lazySurface', () => {
@@ -59,6 +78,53 @@ describe('lazySurface', () => {
     await expect(Surface.preload()).rejects.toThrow('offline')
     await Surface.preload()
     expect(loads).toBe(2)
+  })
+
+  it('loads once more for every Retry after a failed render', async () => {
+    let loads = 0
+    const Surface = lazySurface(() => {
+      loads += 1
+      return loads === 1 ? Promise.reject(new Error('offline')) : Promise.resolve({ Hello })
+    }, 'Hello')
+    render(
+      <RetryBoundary>
+        <Surface name="Ada" />
+      </RetryBoundary>,
+    )
+    await screen.findByRole('button', { name: 'Retry' })
+    expect(loads).toBe(1)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    })
+
+    expect(await screen.findByText('Hello Ada')).toBeTruthy()
+    expect(loads).toBe(2)
+  })
+
+  it('does not load again on its own while the module keeps failing', async () => {
+    let loads = 0
+    const fail = (): Promise<{ Hello: typeof Hello }> => Promise.reject(new Error('offline'))
+    const Surface = lazySurface(() => {
+      loads += 1
+      return fail()
+    }, 'Hello')
+    render(
+      <RetryBoundary>
+        <Surface name="Ada" />
+      </RetryBoundary>,
+    )
+    await screen.findByRole('button', { name: 'Retry' })
+    // Nothing re-renders the surface by itself: one failed load, no loop.
+    await act(async () => {})
+    expect(loads).toBe(1)
+
+    // Each Retry is one more load, and a failure lands back on the boundary.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    })
+    expect(loads).toBe(2)
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
   })
 })
 

@@ -22,12 +22,12 @@ import { apiUrl } from '@/api/base-url'
 import { withTokenParam } from '@/api/auth'
 import { cn } from '@/lib/utils'
 import { useImageBox } from '@/lib/image-size'
+import { lazySurface } from '@/lib/lazy-surface'
 import { useImageReveal } from '@/hooks/useImageReveal'
 import { ImageLightbox } from '@/components/ImageLightbox'
 import { CodeBlock } from '@/components/CodeBlock'
 import { FileRefCode, MarkdownLink } from '@/components/FileRefLink'
 import { tokenizeCode } from '@/utils/code-highlight'
-import { MermaidBlock } from '@/utils/MermaidBlock'
 import { type SafeHtmlOptions, renderSafeHtml, renderSafeWrapper, safeHtmlMarkdownExtension } from '@/utils/readme-html'
 import { isVideoSrc } from '@/utils/workspace'
 import { isRemoteMediaSrc, useRemoteMediaAsked } from '@/utils/remote-media'
@@ -130,6 +130,8 @@ export function fixNestedFences(content: string): string {
 }
 
 const STREAMING_MERMAID_LANGUAGE = 'mermaid-complete'
+// Out of the startup bundle, like the renderer it loads to draw with.
+const MermaidBlock = lazySurface(() => import('@/utils/MermaidBlock'), 'MermaidBlock')
 
 /**
  * Mark only closed Mermaid fences during a stream, so a finished diagram is

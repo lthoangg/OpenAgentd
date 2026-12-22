@@ -7,13 +7,23 @@
 // brings the question and the card back; on either width Settings → About →
 // Show again does too, with the current choice marked.
 // Feature notes: ../../features/getting-started.md
-export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone, run, sessionId, setDefaultModel }) {
+export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone, run, sessionId, setDefaultModel, seedSession }) {
   const card = page.getByRole("region", { name: "You're set" })
   const question = page.getByRole("region", { name: "How will you use OpenAgentd?" })
 
-  await step("with no default model the new session offers to connect one", async () => {
+  // A new session keeps the model of the chat it was started from, and a
+  // desktop `/` can restore the last one: make that a chat with none of its own.
+  // The empty `model` is what the composer sends when none was picked; without
+  // the field the server saves the default on the chat.
+  const newSessionWithNoModel = async () => {
+    setDefaultModel("local:stub")
+    await seedSession(`on the default model ${run}`, { model: "" })
     setDefaultModel(null)
     await newSessionInDemo()
+  }
+
+  await step("with no default model the new session offers to connect one", async () => {
+    await newSessionWithNoModel()
     await expect(page.getByRole("button", { name: /^Use / }).first()).toBeVisible()
   })
 
@@ -115,8 +125,7 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
 
   try {
     await step("Other work starts the user on Ask first, and the tips follow", async () => {
-      setDefaultModel(null)
-      await newSessionInDemo()
+      await newSessionWithNoModel()
       await page.getByRole("button", { name: /^Use / }).first().click()
       await question.getByRole("button", { name: /^Other work/ }).click()
       await expect(question).toHaveCount(0)
@@ -149,8 +158,7 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     })
 
     await step("Send with no model is blocked with the reason, and the same text sends once a model is connected", async () => {
-      setDefaultModel(null)
-      await newSessionInDemo()
+      await newSessionWithNoModel()
       const box = page.getByRole("textbox", { name: "Message input" })
       const text = `first message ${run}`
       await box.fill(text)

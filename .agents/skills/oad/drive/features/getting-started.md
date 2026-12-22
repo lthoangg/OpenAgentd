@@ -41,4 +41,6 @@ What a newcomer sees after connecting a model, and how to see it again.
 
 ## Gotchas
 
-- None yet.
+- A new session keeps the model of the chat it was started from, so it can
+  have one with no default model set. A desktop `/` can restore the last chat,
+  so the journey first seeds one that ran on the default and has none.

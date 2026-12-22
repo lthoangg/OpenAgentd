@@ -178,13 +178,16 @@ describe("MarkdownBlock video rendering", () => {
     );
   });
 
-  it("passes http(s) video URLs through unchanged", () => {
+  it("passes http(s) video URLs through unchanged, once the click gate loads them", () => {
     render(
       <MarkdownBlock
         content="![demo](https://example.com/clip.mp4)"
         sessionId={sid}
       />,
     );
+    // Media from another site loads only when the person asks (remote-media).
+    expect(document.querySelector("video")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Load video" }));
     const video = document.querySelector("video");
     expect(video).toHaveAttribute("src", "https://example.com/clip.mp4");
   });

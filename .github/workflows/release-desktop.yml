@@ -64,10 +64,10 @@ jobs:
     timeout-minutes: 120
     if: github.event.inputs.confirm == 'release-desktop'
     # The CI gate below lists workflow runs, which needs actions: read; a
-    # job-level permissions block replaces the workflow's, so this job
-    # keeps its contents scope too.
+    # job-level permissions block replaces the workflow's. Nothing in this
+    # job writes, so contents stays read.
     permissions:
-      contents: write
+      contents: read
       actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -77,11 +77,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Past releases shipped on commits whose CI failed: the dispatch
-      # never looked. The gate checks the checked-out commit's push runs.
+      # never looked. The gate checks the checked-out commit's push runs;
+      # a ``run_id`` publish ships another run's artifacts, so it gates
+      # that run's head commit instead. The input reaches the shell only
+      # through env, never interpolated.
       - name: Refuse to release a commit whose CI did not pass
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/check_release_ci.sh
+          RUN_ID: ${{ github.event.inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          COMMIT=""
+          if [ -n "$RUN_ID" ]; then
+            case "$RUN_ID" in
+              *[!0-9]*)
+                echo "error: run_id must be a numeric run id, got '$RUN_ID'" >&2
+                exit 1
+                ;;
+            esac
+            NAME=$(gh run view "$RUN_ID" --repo "$REPO" --json name --jq .name)
+            if [ "$NAME" != "Release Desktop" ]; then
+              echo "error: run $RUN_ID is not a Release Desktop run of $REPO (it is a '$NAME' run)" >&2
+              exit 1
+            fi
+            COMMIT=$(gh run view "$RUN_ID" --repo "$REPO" --json headSha --jq .headSha)
+            case "$COMMIT" in
+              *[!0-9a-f]*)
+                echo "error: run $RUN_ID has no usable head commit ('$COMMIT')" >&2
+                exit 1
+                ;;
+            esac
+          fi
+          if [ -n "$COMMIT" ]; then
+            exec scripts/check_release_ci.sh "$COMMIT"
+          fi
+          exec scripts/check_release_ci.sh
 
       - id: version
         # Use the same ``v<X.Y.Z>`` tag as ``release.yml``. Both

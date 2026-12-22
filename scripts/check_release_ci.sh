@@ -19,10 +19,14 @@
 #     commit that changed one of the workflow's paths always gets a run
 #     (cancelled or not), so a missing run means the commit changed
 #     nothing the workflow covers — a version bump touches every filter.
-#     Then the newest push run on main decides: older than the commit and
-#     successful, the workflow's paths are unchanged since it ran and its
-#     result still covers the commit (allowed, with a note); failed, or
-#     newer than the commit (a dispatch on a stale main), refused.
+#     Then the newest push run on main decides. The checkout holds one
+#     commit (actions/checkout), so local history cannot relate the two:
+#     GitHub's compare endpoint does, describing the release commit
+#     relative to the run's commit. "ahead" or "identical" (the run is
+#     older than or at the commit) with a successful run: allowed, with a
+#     note — a still-running or failed run refuses, strict like the direct
+#     path; "behind" (the run is newer, a dispatch on a stale main):
+#     refused; "diverged" or an API error: refused.
 #
 # Usage: scripts/check_release_ci.sh [commit]
 set -eu
@@ -117,20 +121,31 @@ for wf in $WORKFLOWS; do
     nstatus=$(json_field status "$newest")
     nconclusion=$(json_field conclusion "$newest")
     nsha=$(json_field headSha "$newest")
-    if git merge-base --is-ancestor "$nsha" "$COMMIT"; then
-        # The newest run predates the commit: the workflow's paths did not
-        # change in it (a change would have started a run), so a successful
-        # run still covers the release commit.
-        if [ "$nconclusion" = "success" ]; then
-            echo "$wf did not run for $(short "$COMMIT") (its path filters skip this commit); the older run $noid ($(short "$nsha")) passed and covers it."
-        else
-            fail "$wf did not run for $(short "$COMMIT") and its newest run $noid ($(short "$nsha")) concluded ${nconclusion:-$nstatus}. Rerun $wf on main so the release commit is covered."
-        fi
-    elif git merge-base --is-ancestor "$COMMIT" "$nsha"; then
-        fail "$wf has no run for the release commit $(short "$COMMIT") and main has moved past it (newest run $noid is at $(short "$nsha")). Dispatch the release from the current main tip, or rerun $wf for this commit."
-    else
-        fail "$wf cannot relate its newest run ($noid at $(short "$nsha")) to the release commit $(short "$COMMIT"). Rerun $wf on main."
-    fi
+    # Relate the run's commit to the release commit through GitHub: the
+    # checkout has one commit, so local history answers nothing. The
+    # compare endpoint describes $COMMIT relative to $nsha.
+    cmp_status=$(gh api "repos/${GITHUB_REPOSITORY:?}/compare/${nsha}...${COMMIT}" \
+        --jq .status 2>/dev/null) || cmp_status=""
+    case "$cmp_status" in
+        ahead | identical)
+            # The run predates (or is at) the release commit: the
+            # workflow's paths did not change in it (a change would have
+            # started a run), so a successful run still covers it.
+            if [ "$nstatus" != "completed" ]; then
+                fail "$wf did not run for $(short "$COMMIT") and its newest run $noid ($(short "$nsha")) is still $nstatus. Wait for it to finish (gh run watch $noid), then release."
+            elif [ "$nconclusion" = "success" ]; then
+                echo "$wf did not run for $(short "$COMMIT") (its path filters skip this commit); the older run $noid ($(short "$nsha")) passed and covers it."
+            else
+                fail "$wf did not run for $(short "$COMMIT") and its newest run $noid ($(short "$nsha")) concluded ${nconclusion:-unknown}. Rerun $wf on main so the release commit is covered."
+            fi
+            ;;
+        behind)
+            fail "$wf has no run for the release commit $(short "$COMMIT") and main has moved past it (newest run $noid is at $(short "$nsha")). Dispatch the release from the current main tip, or rerun $wf for this commit."
+            ;;
+        *)
+            fail "$wf cannot relate its newest run ($noid at $(short "$nsha")) to the release commit $(short "$COMMIT") (GitHub compare said ${cmp_status:-nothing}). Rerun $wf on main."
+            ;;
+    esac
 done
 
 if [ -n "$errors" ]; then

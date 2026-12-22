@@ -196,7 +196,7 @@ jobs:
         run: $env:TAURI_CONFIG = Get-Content tauri.dev.conf.json -Raw; cargo clippy --locked --all-targets -- -D warnings
 
   mobile:
-    name: Cargo check (mobile)
+    name: Cargo test (mobile)
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-22.04

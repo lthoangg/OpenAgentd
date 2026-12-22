@@ -149,8 +149,10 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
   Signing secrets, renewal, revocation and Windows signing (SignPath):
   [references/desktop-signing.md](references/desktop-signing.md).
 - `release-desktop.yml` also takes `platform` (`all`, `windows`, `macos`, `linux`) and
-  `run_id` (republish artifacts of an earlier run). It bundles the CLI archive
-  `release.yml` published, so run it second.
+  `run_id` (republish artifacts of an earlier run). The CI gate checks that
+  run's head commit, not the dispatch commit, so a republish is only accepted
+  for a commit whose CI passed. It bundles the CLI archive `release.yml`
+  published, so run it second.
 - It uploads the installers and `latest.json` to the same tag and mirrors
   `latest.json` to the rolling `latest-desktop` release the updater reads.
 - It also uploads `<installer>.sha256` for the `.deb` and `.msi`; `install.sh` and

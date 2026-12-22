@@ -242,6 +242,32 @@ fn responses_stream_reads_usage_from_an_incomplete_response() {
     assert!(c.iter().any(|c| c.usage.is_some()), "usage chunk missing");
 }
 
+/// A reply cut at the output limit must end the stream as `length`, winning
+/// over the `stop` an earlier `response.output_text.done` already sent: the
+/// agent continues a cut-off reply only when the last finish reason says so.
+#[test]
+fn output_limit_responses_incomplete_ends_as_length() {
+    let mut p = ResponsesStreamParser::new("m".into());
+    p.feed(&json!({"type": "response.created", "response": {"id": "r1"}}), "").unwrap();
+    p.feed(&json!({"type": "response.output_text.done", "item_id": "msg_1", "text": "Hello"}), "").unwrap();
+    let c = p
+        .feed(&json!({"type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}}}), "")
+        .unwrap();
+    let finish: Vec<_> = c.iter().filter_map(|c| c.choices.first()).filter_map(|ch| ch.finish_reason.as_deref()).collect();
+    assert_eq!(finish.last(), Some(&"length"), "incomplete ended as {finish:?}");
+}
+
+/// Another `incomplete_details.reason` (a content filter, say) is not an
+/// output limit: it keeps the finish reason the stream already ended with.
+#[test]
+fn output_limit_other_incomplete_reasons_stay_as_they_are() {
+    let mut p = ResponsesStreamParser::new("m".into());
+    let c = p
+        .feed(&json!({"type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "content_filter"}}}), "")
+        .unwrap();
+    assert!(!c.iter().any(|c| c.choices.iter().any(|ch| ch.finish_reason.is_some())), "content_filter set a finish reason");
+}
+
 /// Local SSE server: records request heads, answers with a Codex-style
 /// stream and a sticky `x-codex-turn-state` header.
 async fn codex_server(turn: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {

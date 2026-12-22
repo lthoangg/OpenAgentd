@@ -742,6 +742,13 @@ impl ResponsesStreamParser {
                 if let Some(u) = event.pointer("/response/usage").filter(|u| u.as_object().map(|o| !o.is_empty()).unwrap_or(false)) {
                     out.push(ChatCompletionChunk::usage_only(&self.response_id, &self.model, ResponsesHandler::usage_of(u)));
                 }
+                // A reply cut at the output limit ends as `length`, winning
+                // over the `stop` an earlier `response.output_text.done`
+                // already sent: the assembler keeps the last finish reason,
+                // and the agent continues a cut-off reply only when it says so.
+                if etype == "response.incomplete" && event.pointer("/response/incomplete_details/reason").and_then(|v| v.as_str()) == Some("max_output_tokens") {
+                    out.push(self.chunk(ChatCompletionDelta::default(), Some("length")));
+                }
             }
             _ => {}
         }

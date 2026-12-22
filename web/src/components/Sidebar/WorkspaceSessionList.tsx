@@ -34,7 +34,7 @@ export function WorkspaceSessionList({
   editingSessionId = null,
   collapsed: collapsedProp = false,
   showDetails = true,
-  draftActive = false,
+  draftWorkspace = null,
   mobileLongPressActions = false,
   className = 'space-y-px py-0.5',
   limit,
@@ -55,7 +55,7 @@ export function WorkspaceSessionList({
    * a single workspace, which lists ``path`` alone.
    */
   paths?: readonly string[]
-  /** Worktree names by path; sessions there carry the name as a tag. */
+  /** Worktree and subfolder names by path; rows there carry the name. */
   checkoutNames?: ReadonlyMap<string, string>
   currentSessionId?: string
   runningSessions?: SessionResponse[]
@@ -63,8 +63,8 @@ export function WorkspaceSessionList({
   editingSessionId?: string | null
   collapsed?: boolean
   showDetails?: boolean
-  /** A new-session draft for this workspace is open: show it on top. */
-  draftActive?: boolean
+  /** Where the open new-session draft is; it shows on top when the list covers that path. */
+  draftWorkspace?: string | null
   mobileLongPressActions?: boolean
   className?: string
   /**
@@ -90,6 +90,7 @@ export function WorkspaceSessionList({
   onSessionPinToggle?: (session: SessionResponse) => void
 }) {
   const multiCheckout = paths !== undefined && paths.length > 1
+  const draftActive = draftWorkspace !== null && (paths ?? [path]).includes(draftWorkspace)
   const collapsed = collapsedProp
   const sessions = useWorkspaceSessionsQuery(multiCheckout ? paths : path, !collapsed)
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = sessions
@@ -158,7 +159,7 @@ export function WorkspaceSessionList({
 
   return (
     <div ref={listRef} className={className ? `relative ${className}` : 'relative'}>
-      {draftActive && <DraftSessionRow />}
+      {draftActive && <DraftSessionRow label={checkoutNames?.get(draftWorkspace)} />}
       {!collapsed && sessions.isLoading && (limit === undefined
         ? <SessionRowsSkeleton />
         // On the page the whole tree waits behind one placeholder (index.css).

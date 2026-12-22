@@ -9,6 +9,8 @@ disk decide, not old records.
   folder) drops off the repository's checkout menu on the next load.
 - Its sessions stay listed under the repository.
 - A worktree made with plain git is listed, marked external.
+- A session or new-session draft in a worktree or subfolder names it on its
+  row; one in the repository's own folder does not.
 
 ## How to get to it (user POV)
 

@@ -124,8 +124,6 @@ describe('Sidebar workspace tree', () => {
       workspace: '/data/worktrees/project/task-a',
     })
 
-    // The row's tag is gone (the worktree is in its tooltip), so wait on the
-    // row itself and the repository's worktree pill.
     await waitFor(() => expect(screen.getByText('Worktree session')).toBeTruthy())
     expect(worktreeChip()).toBeTruthy()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -135,9 +133,8 @@ describe('Sidebar workspace tree', () => {
     // No nested worktree row: its sessions sit in the repository list, tagged.
     expect(screen.queryByLabelText(/(Expand|Collapse) worktree/)).toBeNull()
     const row = screen.getByText('Worktree session').closest('[data-session-row]')
-    // The worktree is in the row's tooltip, not drawn on the row at rest.
-    expect(row?.querySelector('[data-checkout-tag]')).toBeNull()
-    expect(screen.getByText('Worktree session').closest('button')?.getAttribute('title')).toContain('worktree task-a')
+    expect(row?.querySelector('[data-checkout-tag]')?.textContent).toBe('task-a')
+    expect(screen.getByText('Worktree session').closest('button')?.getAttribute('title')).toContain('task-a')
     // The repository's guide sits at the tree's one indent, the same constant
     // a session's subagent rows are inset by.
     expect(row).toBeTruthy()

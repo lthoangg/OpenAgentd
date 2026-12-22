@@ -5,7 +5,7 @@
  * not this client is still open. Queued messages go back to the composer
  * whenever sending them would no longer be what the user asked for.
  */
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { haptic, outcomeHapticFeedback } from '@/lib/haptics'
 import { pauseSessionGoal } from '@/api/client'
 import { useAgentStore, type PendingMessage } from '@/stores/useAgentStore'
@@ -41,6 +41,69 @@ export function returnToComposer(composer: InputComposerHandle | null, held: Ret
   const files = held.flatMap((message) => message.files ?? [])
   if (files.length > 0) composer.addFiles(files)
   composer.focus()
+}
+
+/**
+ * Failed sends from a new-session draft, waiting for the draft's composer:
+ * a list per workspace, in the order they failed — two drafts whose sends
+ * both fail keep both messages. The send remounts the composer — the draft
+ * screen hands the chat over, and the failure brings the draft back — so
+ * the handle captured at Send belongs to a component that is gone by the
+ * time the POST fails. The messages cannot go back through it; they wait
+ * here, keyed to the draft's workspace, so they only ever return to the
+ * screen they came from and never to another session's composer. In memory
+ * only, as ``restoreLastSubmission`` is.
+ */
+const failedDraftSends = new Map<string, Returned[]>()
+const failedDraftListeners = new Set<() => void>()
+
+/** Remember a failed draft send for the draft screen to take back. */
+export function holdFailedDraftSend(workspace: string, message: Returned): void {
+  const held = failedDraftSends.get(workspace)
+  if (held) held.push(message)
+  else failedDraftSends.set(workspace, [message])
+  for (const listener of failedDraftListeners) listener()
+}
+
+/** Take the failed draft sends waiting for ``workspace``, in order. */
+export function takeFailedDraftSend(workspace: string): Returned[] {
+  const held = failedDraftSends.get(workspace)
+  if (!held) return []
+  failedDraftSends.delete(workspace)
+  return held
+}
+
+/** Hear about a failed draft send being held, on any workspace. */
+export function subscribeFailedDraftSends(listener: () => void): () => void {
+  failedDraftListeners.add(listener)
+  return () => { failedDraftListeners.delete(listener) }
+}
+
+/**
+ * Puts a failed send from a new-session draft back into the draft's composer.
+ * The restore waits for the composer that is on screen once the failure has
+ * rendered — the send remounted it — and goes in after anything already
+ * typed there (``returnToComposer`` appends, it never overwrites). While the
+ * draft is off screen (the user moved to a session), the message stays held
+ * for it.
+ */
+export function useRestoreFailedDraftSend({ isDraft, workspace, composerRef }: {
+  isDraft: boolean
+  workspace: string | null
+  composerRef: RefObject<InputComposerHandle | null>
+}) {
+  const [heldCount, setHeldCount] = useState(0)
+  useEffect(() => subscribeFailedDraftSends(() => setHeldCount((count) => count + 1)), [])
+  useEffect(() => {
+    if (!isDraft || !workspace) return
+    // The next task, after this commit's own effects: a draft screen coming
+    // back sets the box to its saved text first, and the message follows it.
+    const timer = setTimeout(() => {
+      const held = takeFailedDraftSend(workspace)
+      if (held.length > 0) returnToComposer(composerRef.current, held)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [isDraft, workspace, heldCount, composerRef])
 }
 
 /** Delivery intent stays separate from the server's accepted-message queue. */
@@ -167,6 +230,11 @@ export async function deliverFromComposer(
   // Loaded on demand: the notification code stays out of the startup bundle.
   void import('@/lib/desktop-notifications').then((m) => m.askNotificationsOnFirstSend())
   const { sessionRun, sessionId } = useAgentStore.getState()
+  // A send with no session is the new-session draft's first message: its
+  // composer is remounted while the send is in flight (see
+  // ``holdFailedDraftSend``), so a failure cannot restore through the
+  // handle captured at Send.
+  const fromDraft = sessionId === null
   const plan = planComposerDelivery({ working: isRunLive(sessionRun), sessionId, delivery })
   let calledOff: Returned[] = []
   const stoppedForSend = plan.kind === 'stop_then_send'
@@ -186,7 +254,8 @@ export async function deliverFromComposer(
   // draft and attachments back instead of vanishing behind an error banner.
   if (!delivered) {
     outcomeHapticFeedback('error')
-    composer?.restoreLastSubmission()
+    if (fromDraft) holdFailedDraftSend(workspace, message)
+    else composer?.restoreLastSubmission()
     // Nothing is left to run the goal's next turn: pause it, as a plain Stop
     // would have (a session without a goal answers with an error, ignored).
     if (stoppedForSend && sessionId) void pauseSessionGoal(sessionId).catch(() => {})

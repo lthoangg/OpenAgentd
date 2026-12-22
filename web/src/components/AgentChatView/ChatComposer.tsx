@@ -29,7 +29,7 @@ import { ComposerNeedSlot, useNeedReply } from './ComposerNeedSlot'
 import { PlanWaitingStrip } from '../PlanReview/PlanWaitingStrip'
 import { HandledByStrip } from './HandledByStrip'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { deliverFromComposer, pushStoppedToast, stopTurn } from './heldMessages'
+import { deliverFromComposer, pushStoppedToast, stopTurn, useRestoreFailedDraftSend } from './heldMessages'
 import { btwSubmit, newestUserBlockId, parseBuiltInSlashCommand } from './helpers'
 import type { DraftHandoff } from './useDraftHandoff'
 
@@ -149,6 +149,10 @@ export function ChatComposer({
 
   // The child composer's ref is set before this runs.
   useEffect(() => { onMount?.() }, [onMount])
+
+  // A failed send from a new-session draft: the send remounted this
+  // composer, so the message waits in heldMessages and comes back here.
+  useRestoreFailedDraftSend({ isDraft, workspace, composerRef })
 
   // A question or a stopped run takes the box's place; Reply in chat gives
   // it back (ComposerNeedSlot). A plan to approve leaves the box alone and

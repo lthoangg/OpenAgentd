@@ -336,9 +336,19 @@ async fn a_user_message_superseding_a_paused_question_reports_the_old_turn_stopp
     let ask_human = Arc::new(AskHumanTool { session_id: sid.clone(), pool: pool.clone() });
     let session = session_with(pool.clone(), &ws, provider, vec![ask_human], None);
 
+    // The message is first in line for the senders' lock, ahead of the turn
+    // that needs it to let go of the session: it finds the question open and
+    // the turn still pausing on it.
+    let held = session.user_message_lock.lock().await;
+    let mut send = std::pin::pin!(async {
+        let _guard = session.lock_to_send().await;
+        session.handle_user_message(UserMessage { content: "do this instead".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await
+    });
+    assert!(futures::poll!(send.as_mut()).is_pending());
     session.handle_user_message(UserMessage { content: "pick one".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     common::wait_until_async("the question to open", async || session.state() == "waiting_input").await;
-    session.handle_user_message(UserMessage { content: "do this instead".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    drop(held);
+    tokio::time::timeout(std::time::Duration::from_secs(10), send).await.expect("the message is not stuck behind the pause").unwrap();
     session.wait_turn_finished().await;
 
     let done = completions().await;

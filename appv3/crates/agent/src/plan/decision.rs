@@ -136,7 +136,7 @@ impl AgentSession {
     /// that runs the plan to its Done when, so that turn is the goal's first.
     /// Returns the approval message's id.
     pub async fn approve_plan(&self, session_id: &str, revision: u64, keep_going: Option<Option<i64>>) -> Result<String, ApproveError> {
-        let _guard = self.user_message_lock.lock().await;
+        let _guard = self.lock_to_send().await;
         // The plan's own question holds the turn; any other work refuses.
         let held = db::get_pending_question(&self.pool, session_id).await.ok().flatten().filter(is_plan_question);
         if self.is_busy() && !(held.is_some() && self.is_awaiting_question_answer()) {

@@ -11,6 +11,23 @@ impl AgentSession {
         db::get_pending_question(&self.pool, &self.session_id()).await.ok().flatten().is_some()
     }
 
+    /// The senders' lock, for a message that may replace the open question. A
+    /// turn that just paused on one still owns the session for a moment, and
+    /// refuses the turn the message starts. Waited out with the lock free:
+    /// the turn needs it to let go.
+    pub async fn lock_to_send(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        loop {
+            let mut turn = self.turn_generation.subscribe();
+            let guard = self.user_message_lock.lock().await;
+            if !(self.owns_turn() && self.is_awaiting_question_answer()) {
+                return guard;
+            }
+            drop(guard);
+            // Any move of the turn: let go, resumed by an answer, or stopped.
+            let _ = turn.changed().await;
+        }
+    }
+
     pub async fn dismiss_pending_question(&self, reason: &str, session_id: Option<&str>) {
         let sid = session_id.map(String::from).unwrap_or_else(|| self.session_id());
         if sid.is_empty() {

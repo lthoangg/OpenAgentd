@@ -260,7 +260,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     };
     // `/name args` runs that skill: it is loaded for the model's first step.
     let skill = crate::routes::library::skill_for_message(&message, ws.as_deref().map(std::path::Path::new)).await;
-    let _guard = agent.user_message_lock.lock().await;
+    let _guard = agent.lock_to_send().await;
     if resolved.existed_id.is_some() {
         db::cleanup_reverted_tail(&st.pool, &sid).await?;
     }

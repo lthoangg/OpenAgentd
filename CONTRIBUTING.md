@@ -103,6 +103,14 @@ read them. `make verify` runs the whole portable set (`verify-backend`,
 targets require local platform dependencies. Check the nearest `AGENTS.md`
 before changing a subsystem.
 
+Each checkout builds into its own Rust target folder inside the checkout, and
+an inherited `CARGO_TARGET_DIR` is ignored so a worktree cannot share or
+misplace another checkout's build. To put build output on another disk, set
+`OPENAGENTD_TARGET_ROOT` to an absolute folder: each checkout then builds in
+its own folder beneath that path, named after the checkout's absolute path.
+For example, `OPENAGENTD_TARGET_ROOT=/mnt/build-disk/oad-target make verify-changed`
+keeps a gate run off a nearly full internal disk.
+
 ### Backend (Rust)
 
 ```bash

@@ -27,6 +27,11 @@ implementation, fix the root cause, then run the surface's full suite.
 | Mobile shell | — | `make verify-mobile` (clippy `-D warnings`) |
 | Scripts, installers, workflows | `.venv/bin/python -m pytest scripts/tests/<file> -q` | `make verify-scripts` |
 
+Rust builds run by the root Makefile stay in the checkout's own target folder.
+When the checkout sits on a disk without room for build output, set
+`OPENAGENTD_TARGET_ROOT` to a folder on another disk: each checkout builds in
+its own folder beneath it, and `drive.sh` uses the same folder.
+
 Crates are named `appv3-<dir>` (`appv3-api`, `appv3-agent`, `appv3-tools`, …);
 integration files run with `--test <file_stem>`, except in `appv3-agent`,
 `appv3-api`, `appv3-cli` and `appv3-mcp`, whose files build as one binary per crate

@@ -40,7 +40,16 @@ export CARGO_BUILD_JOBS := $(JOBS)
 # Each checkout builds into its own target folder. A target folder shared
 # with a worktree reuses test binaries that compiled the worktree's path in
 # (`env!("CARGO_MANIFEST_DIR")`), and they fail once that worktree is gone.
+# An inherited CARGO_TARGET_DIR is ignored for the same reason. To put build
+# output on another disk (say, an external one that has room), set
+# OPENAGENTD_TARGET_ROOT: each checkout then builds in its own folder beneath
+# that path, named after the checkout's absolute path.
 unexport CARGO_TARGET_DIR
+TARGET_ROOT := $(patsubst %/,%,$(strip $(OPENAGENTD_TARGET_ROOT)))
+ifneq ($(TARGET_ROOT),)
+CARGO_TARGET_DIR := $(TARGET_ROOT)/$(subst :,_,$(patsubst /%,%,$(CURDIR)))
+export CARGO_TARGET_DIR
+endif
 
 # verify_changed.py narrows these to the changed crates and their dependents.
 BACKEND_PACKAGES ?= --workspace

@@ -24,8 +24,18 @@ EVIDENCE_ROOT=${EVIDENCE_ROOT:-$ROOT/.openagentd/drive}
 # DRIVE_PROFILE=release runs an optimized backend (scripts/perf measures against one).
 DRIVE_PROFILE=${DRIVE_PROFILE:-debug}
 case "$DRIVE_PROFILE" in debug|release) ;; *) echo "[drive] DRIVE_PROFILE must be debug or release" >&2; exit 1 ;; esac
-# cargo builds into CARGO_TARGET_DIR when it is set, so the binary is there too.
-AGENTD="${CARGO_TARGET_DIR:-$ROOT/appv3/target}/$DRIVE_PROFILE/agentd"
+# Use the same target folder as the root Makefile: beneath
+# OPENAGENTD_TARGET_ROOT when set, otherwise CARGO_TARGET_DIR or appv3/target.
+if [[ -n "${OPENAGENTD_TARGET_ROOT:-}" ]]; then
+  target_root=${OPENAGENTD_TARGET_ROOT%/}
+  checkout=$(cd "$ROOT" && pwd -P)
+  target_dir="$target_root/${checkout#/}"
+  target_dir=${target_dir//:/_}
+  export CARGO_TARGET_DIR="$target_dir"
+else
+  target_dir="${CARGO_TARGET_DIR:-$ROOT/appv3/target}"
+fi
+AGENTD="$target_dir/$DRIVE_PROFILE/agentd"
 API="http://127.0.0.1:$API_PORT/api"
 WEB="http://localhost:$WEB_PORT"
 

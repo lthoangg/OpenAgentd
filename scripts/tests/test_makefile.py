@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -36,6 +37,43 @@ def _dry_run(*args: str, env: dict[str, str] | None = None) -> str:
         text=True,
         env={**os.environ, **(env or {})},
     ).stdout
+
+
+def _recipe_cargo_target_dir(env: dict[str, str] | None = None) -> str:
+    clean = {k: v for k, v in os.environ.items() if k not in ("CARGO_TARGET_DIR", "OPENAGENTD_TARGET_ROOT")}
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = Path(tmp) / "probe.mk"
+        probe.write_text(
+            f"include {Path('Makefile').resolve()}\nprobe:\n\t@printf '%s\\n' \"$$CARGO_TARGET_DIR\"\n",
+            encoding="utf-8",
+        )
+        return subprocess.run(
+            ["make", "-s", "--no-print-directory", "-f", str(probe), "probe"],
+            check=True,
+            capture_output=True,
+            text=True,
+            env={**clean, **(env or {})},
+        ).stdout.strip()
+
+
+def test_gate_cargo_target_ignores_an_inherited_value():
+    # A shell CARGO_TARGET_DIR shared by several worktrees, or pointing at a
+    # small temp disk, must not move a gate's build output out of the checkout.
+    assert _recipe_cargo_target_dir({"CARGO_TARGET_DIR": "/tmp/oad-target"}) == ""
+
+
+def test_target_root_gives_each_checkout_its_own_folder_on_the_chosen_disk():
+    checkout = Path.cwd().resolve().as_posix()
+    expected = "/mnt/build-disk/oad-target/" + checkout.lstrip("/").replace(":", "_")
+    assert (
+        _recipe_cargo_target_dir(
+            {
+                "OPENAGENTD_TARGET_ROOT": "/mnt/build-disk/oad-target/",
+                "CARGO_TARGET_DIR": "/tmp/oad-target",
+            }
+        )
+        == expected
+    )
 
 
 def test_dev_takes_its_ports_so_checkouts_can_run_side_by_side():

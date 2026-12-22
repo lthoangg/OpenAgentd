@@ -55,10 +55,85 @@ fn terminate(child: &mut Child) {
     let _ = child.wait();
 }
 
+/// The desktop's clean stop on Windows: it holds its end of the
+/// approval-key pipe open for the server's life and closes it to ask for
+/// the normal graceful shutdown, instead of the kill a parent has to resort
+/// to. The watcher runs only with the desktop's own request
+/// (`--approval-key-stdin` plus the stop environment), and only on a pipe:
+/// a start without them never stops because of its input closing.
+#[test]
+fn stops_when_input_closes() {
+    let root = tempfile::tempdir().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
+    cmd.args(["server", "serve", "--host", "127.0.0.1", "--port", "0", "--handshake", "--approval-key-stdin"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    sandbox(&mut cmd, root.path());
+    cmd.env("OPENAGENTD_STOP_ON_STDIN_CLOSE", "1");
+    let mut child = cmd.spawn().expect("spawn agentd");
+    let mut stdin = child.stdin.take().unwrap();
+    // The key line the desktop writes first; the watcher starts after it.
+    stdin.write_all(b"not-a-real-approval-key\n").unwrap();
+    let (_stdout, port) = handshake(&mut child);
+    assert_eq!(http_get(port, "/api/health/live", None).0, 200);
+
+    // The pipe stays open: the server keeps running.
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(child.try_wait().unwrap().is_none(), "the server stopped while its input was open");
+    assert_eq!(http_get(port, "/api/health/live", None).0, 200);
+
+    // Closing the desktop's end runs the normal shutdown.
+    drop(stdin);
+    let (status, elapsed, stderr) = wait_for_exit(&mut child);
+    assert!(status.success(), "{status:?}\n{stderr}");
+    assert!(elapsed < Duration::from_secs(5), "shutdown took {elapsed:?}\n{stderr}");
+    assert!(stderr.contains("server_shutdown"), "shutdown hooks did not run:\n{stderr}");
+}
+
+#[test]
+fn the_input_close_does_not_stop_a_server_without_the_desktop_stop_request() {
+    // No stop environment: the pipe close means nothing. A server started
+    // by a person, a service manager or an older desktop runs on.
+    let root = tempfile::tempdir().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
+    cmd.args(["server", "serve", "--host", "127.0.0.1", "--port", "0", "--handshake", "--approval-key-stdin"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    sandbox(&mut cmd, root.path());
+    let mut child = cmd.spawn().expect("spawn agentd");
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(b"not-a-real-approval-key\n").unwrap();
+    let (_stdout, port) = handshake(&mut child);
+    drop(stdin);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(child.try_wait().unwrap().is_none(), "the server stopped although the desktop never asked");
+    assert_eq!(http_get(port, "/api/health/live", None).0, 200);
+    terminate(&mut child);
+}
+
+#[test]
+fn the_input_close_does_not_stop_a_server_whose_input_was_closed_at_start() {
+    // The stop request with stdin already closed (a service manager): the
+    // watch is for a pipe only; /dev/null answers end-of-file at once and
+    // must not stop the server.
+    let root = tempfile::tempdir().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
+    cmd.args(["server", "serve", "--host", "127.0.0.1", "--port", "0", "--handshake", "--approval-key-stdin"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    sandbox(&mut cmd, root.path());
+    cmd.env("OPENAGENTD_STOP_ON_STDIN_CLOSE", "1");
+    let mut child = cmd.spawn().expect("spawn agentd");
+    let (_stdout, port) = handshake(&mut child);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(child.try_wait().unwrap().is_none(), "the server stopped although its input was never a pipe");
+    assert_eq!(http_get(port, "/api/health/live", None).0, 200);
+    terminate(&mut child);
+}
+
 /// Sends SIGTERM and waits for the exit; its status, how long it took, and stderr.
 fn sigterm_and_wait(child: &mut Child) -> (ExitStatus, Duration, String) {
-    let started = Instant::now();
     nix::sys::signal::kill(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGTERM).unwrap();
+    wait_for_exit(child)
+}
+
+/// Waits for the exit; its status, how long it took, and stderr.
+fn wait_for_exit(child: &mut Child) -> (ExitStatus, Duration, String) {
+    let started = Instant::now();
     let status = loop {
         if let Some(st) = child.try_wait().unwrap() {
             break st;

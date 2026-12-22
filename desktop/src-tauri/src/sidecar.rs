@@ -1,4 +1,4 @@
-// size-ceiling: 1247 — move the inline tests (345 lines) to a sibling file
+// size-ceiling: 1268 — move the inline tests (345 lines) to a sibling file
 //! Backend sidecar supervisor for the native `agentd` binary.
 //!
 //! Spawns `<runtime> server serve --handshake --generate-token
@@ -19,6 +19,12 @@
 //! combination has failed to deliver the stdout handshake line on real
 //! user installs (v1.22.8). The spawn path also strips the verbatim
 //! ``\\?\`` prefix from the resolved binary path (see ``strip_unc_prefix``).
+//!
+//! The app also holds the child's stdin — the approval-key pipe — open for
+//! the child's life and closes it to ask for the server's normal shutdown
+//! (Windows has no SIGTERM): the server watches the pipe with the
+//! ``OPENAGENTD_STOP_ON_STDIN_CLOSE`` request (``crates/cli/src/cmd/serve.rs``).
+//! The kill after the grace and the Job Object stay the backstop.
 
 use anyhow::{anyhow, Context, Result};
 use serde::Deserialize;
@@ -98,7 +104,8 @@ pub async fn start_ready(
     desktop_token: Option<&str>,
     superseded: impl Future<Output = ()>,
 ) -> Result<Option<Ready>, StartFailure> {
-    let sidecar = Sidecar::spawn_with_desktop_token(app, desktop_token).map_err(StartFailure::Spawn)?;
+    let mut sidecar = Sidecar::spawn_with_desktop_token(app, desktop_token).map_err(StartFailure::Spawn)?;
+    sidecar.deliver_approval_key().await;
     log::info!("sidecar spawned at_ms={}", crate::launch_ms());
     bring_up(sidecar, &START_LIMITS, superseded).await
 }
@@ -197,6 +204,10 @@ pub struct Sidecar {
     handshake: Option<Handshake>,
     stdout_reader: Option<BufReader<tokio::process::ChildStdout>>,
     log_path: PathBuf,
+    /// The approval-key pipe, kept open after the key line: closing it asks
+    /// the server for its normal shutdown (see the module docs). `None`
+    /// once delivered or when the write failed.
+    stdin: Option<tokio::process::ChildStdin>,
     /// Windows-only fallback channel: the child also writes the handshake
     /// JSON to this path (see ``OPENAGENTD_HANDSHAKE_FILE``). ``None`` on
     /// other platforms.
@@ -329,6 +340,11 @@ impl Sidecar {
         if let Some(ref path) = handshake_file {
             cmd.env("OPENAGENTD_HANDSHAKE_FILE", path.as_os_str());
         }
+        // The server watches the approval-key pipe for the app's close and
+        // then runs its normal shutdown (Windows has no SIGTERM; see the
+        // stop request in ``crates/cli/src/cmd/serve.rs``). Only the
+        // desktop sets it.
+        cmd.env("OPENAGENTD_STOP_ON_STDIN_CLOSE", "1");
 
         // Path resolution is delegated to the backend. It already
         // resolves the XDG-spec directories
@@ -358,21 +374,6 @@ impl Sidecar {
 
         #[cfg_attr(not(windows), allow(unused_mut))]
         let mut child = cmd.spawn().context("spawn backend sidecar")?;
-
-        // Hand over the approval key, then close our end: the server reads
-        // one line, and an inherited copy would only ever see end-of-file.
-        // The line fits a pipe's buffer, so this never waits on the child
-        // (still suspended on Windows).
-        if let Some(mut stdin) = child.stdin.take() {
-            tauri::async_runtime::spawn(async move {
-                use tokio::io::AsyncWriteExt;
-                let line = crate::approval::key_line();
-                if let Err(e) = stdin.write_all(line.as_bytes()).await {
-                    log::warn!("sidecar approval key not delivered: {e}");
-                }
-                drop(stdin);
-            });
-        }
 
         #[cfg(windows)]
         {
@@ -411,9 +412,26 @@ impl Sidecar {
             handshake: None,
             stdout_reader: Some(BufReader::new(stdout)),
             log_path,
+            stdin: None,
             handshake_file,
             unpublished: true,
         })
+    }
+
+    /// Hands the approval key to the server as one line on its stdin, then
+    /// keeps the pipe open. The line fits a pipe's buffer, so this never
+    /// waits on the child. A failed write drops the handle: the server sees
+    /// end-of-file and, with the stop request, shuts down cleanly.
+    async fn deliver_approval_key(&mut self) {
+        let Some(mut stdin) = self.child.stdin.take() else {
+            return;
+        };
+        use tokio::io::AsyncWriteExt;
+        let line = crate::approval::key_line();
+        match stdin.write_all(line.as_bytes()).await {
+            Ok(()) => self.stdin = Some(stdin),
+            Err(e) => log::warn!("sidecar approval key not delivered: {e}"),
+        }
     }
 
     pub async fn read_handshake(&mut self, max_wait: Duration) -> Result<Handshake> {
@@ -611,12 +629,13 @@ impl Sidecar {
         }
         #[cfg(windows)]
         {
-            // Windows has no SIGTERM equivalent. ``start_kill`` issues a
-            // non-blocking ``TerminateProcess`` immediately so we don't sit on
-            // a 5-second timeout in the common clean-exit path. The Job
-            // Object's ``KILL_ON_JOB_CLOSE`` is still our backstop if Tauri
-            // itself dies without running this code.
-            let _ = self.child.start_kill();
+            // Windows has no SIGTERM equivalent: closing our end of the
+            // approval-key pipe asks the server for its normal shutdown,
+            // which finishes within the grace in the common case. The kill
+            // after the grace and the Job Object's ``KILL_ON_JOB_CLOSE``
+            // stay the backstop (an older server that does not watch the
+            // pipe is killed once the grace runs out).
+            drop(self.stdin.take());
         }
         match timeout(grace, self.child.wait()).await {
             Ok(Ok(status)) => log::info!("sidecar exited: {status}"),
@@ -646,7 +665,9 @@ impl Drop for Sidecar {
         // Normal paths shut the child down (and reap it) first, so this only
         // acts when a start was dropped mid-flight. It cannot wait; tokio
         // reaps the killed child in the background. Windows terminates it
-        // the same way; it stays in the Job Object either way.
+        // the same way; it stays in the Job Object either way. The stdin
+        // handle drops with it: the server sees end-of-file and, with the
+        // stop request, shuts down cleanly.
         if self.unpublished && matches!(self.child.try_wait(), Ok(None)) {
             log::info!("killing the child of an abandoned sidecar start");
             let _ = self.child.start_kill();

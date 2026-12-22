@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { ToastStack } from '@/components/ToastStack'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { isDesktopShell } from '@/lib/desktop-shell'
 import { lazySurface } from '@/lib/lazy-surface'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -25,6 +26,7 @@ import { useToastStore } from '@/stores/useToastStore'
 // out of the startup bundle and prefetched while the app is idle.
 const LspInstallPrompt = lazySurface(() => import('@/components/LspInstallPrompt'), 'LspInstallPrompt')
 const UpdateCard = lazySurface(() => import('@/components/UpdateCard'), 'UpdateCard')
+const AddPhoneOffer = lazySurface(() => import('@/components/account/AddPhoneOffer'), 'AddPhoneOffer')
 
 /** What a phone's notices stay above, on whichever page is in front. */
 const FLOOR_SELECTOR = '[data-composer-dock], [data-sessions-new-area]'
@@ -86,6 +88,7 @@ export function FloatingNotices() {
       <ToastStack edge={phone ? 'bottom' : 'top'} />
       <LspInstallPrompt />
       <UpdateCard />
+      {isDesktopShell() && <AddPhoneOffer />}
     </div>
   )
 }

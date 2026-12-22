@@ -52,16 +52,21 @@ export async function cloudStandIn(page, initial = { state: "guest", notice: nul
 /**
  * Plays the desktop app's shell for what an account page asks of it: its
  * account calls (answered by `cloudStandIn`) and the proof that a person
- * approved. Turned on once the app has loaded, so the app starts as a page.
+ * approved. Turned on once the app has loaded, so the app starts as a page;
+ * `fromStart`: before the next page load, so the app starts as the desktop's.
  */
-export async function desktopShellStandIn(page) {
-  await page.evaluate(() => {
+export async function desktopShellStandIn(page, { fromStart = false } = {}) {
+  const shell = () => {
     Object.defineProperty(navigator, "platform", { configurable: true, get: () => "MacIntel" })
     window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} }
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 0,
       invoke: async (command, args) => {
         if (command === "cloud_approval_proof") return "drive-proof"
+        if (command === "app_backend_status") {
+          // The built-in server, which here is the one that serves the page.
+          return { base_url: window.location.origin, mode: "bundled", sidecar_running: true, external: false, supports_bundled: true, servers: [] }
+        }
         if (command !== "desktop_cloud_call") return null
         const res = await fetch(`/api/cloud${args.path}`, {
           method: args.method,
@@ -71,7 +76,8 @@ export async function desktopShellStandIn(page) {
         return { status: res.status, body: await res.text() }
       },
     }
-  })
+  }
+  await (fromStart ? page.addInitScript(shell) : page.evaluate(shell))
 }
 
 /** Settings → Remote control → Account devices, the way a person opens it at either width; `loaded` runs once the app is up. */

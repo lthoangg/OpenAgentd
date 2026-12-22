@@ -19,6 +19,9 @@ the computers saved by address, and the local network.
 - Add a device on a computer (`devices-add-phone`): a QR code for the app's
   page, "I have the app", then the code to scan, which stays while the
   window is hidden; the phone's Device ID, then Add.
+- The offer to add a phone (`devices-phone-offer`): one notice line after the
+  first reply in the desktop app, while the account has no phone; answered
+  once, it does not come back.
 - Account devices: signed out, Sign in and no list; signed in, one sentence
   above the list, the phone is a row of it (Details opens its Device ID), and
   Sign out is at the foot. Local servers shows nothing of the account. The

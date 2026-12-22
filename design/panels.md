@@ -80,7 +80,9 @@ primitives in `components/ui/`:
   Done on a computer offers to add a phone in place, in two parts: a QR code
   for the app's page, then ("I have the app") the invitation code, which
   stays while the person switches windows. The two codes are never shown
-  together. Scanning goes one way: the device already in the account shows the
+  together. The desktop app also offers it once, as a notice line after a
+  reply finishes, while the account has no phone; either button ends it for
+  good. Scanning goes one way: the device already in the account shows the
   code and the new phone scans it (the phone's Sign in sits beside Scan QR
   code); a new device never shows a code for another phone. The roles, a
   recovery code and an invitation link wait under More options.

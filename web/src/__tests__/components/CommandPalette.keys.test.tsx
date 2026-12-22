@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ComponentProps } from "react"
 import { CommandPalette, type Command, type PaletteSession } from "@/components/CommandPalette"
@@ -94,5 +94,42 @@ describe("CommandPalette — results that arrive late", () => {
     view.rerender(palette())
     fireEvent.keyDown(input(), { key: "Enter" })
     expect(ran).toHaveLength(1)
+  })
+})
+
+describe("CommandPalette — the highlighted row for a screen reader", () => {
+  const announced = () => document.getElementById(input().getAttribute("aria-activedescendant") ?? "")
+
+  it("names the row the arrows are on", () => {
+    render(palette({ commands: [command("open-terminal", "Open Terminal")], sessions: [session("s1", "Terminal output")] }))
+    expect(input().getAttribute("role")).toBe("combobox")
+    expect(announced()?.textContent).toContain("Open Terminal")
+    fireEvent.keyDown(input(), { key: "ArrowDown" })
+    expect(announced()?.textContent).toContain("Terminal output")
+    fireEvent.keyDown(input(), { key: "ArrowUp" })
+    expect(announced()?.textContent).toContain("Open Terminal")
+  })
+
+  it("marks that row, and only it, as selected in the results list", () => {
+    render(palette())
+    fireEvent.keyDown(input(), { key: "ArrowDown" })
+    const list = screen.getByRole("listbox", { name: "Results" })
+    expect(input().getAttribute("aria-controls")).toBe(list.id)
+    expect(within(list).getAllByRole("option", { selected: true })).toEqual([announced()!])
+  })
+
+  it("follows the row when results arrive above it", () => {
+    const view = render(palette())
+    const row = announced()
+    expect(row?.textContent).toContain("terms.md")
+    view.rerender(palette({ sessions: [session("s1", "Terminal output")] }))
+    expect(announced()).toBe(row)
+  })
+
+  it("points at nothing when nothing matches", () => {
+    render(palette({ initialQuery: "zzzzqqq" }))
+    expect(input().hasAttribute("aria-activedescendant")).toBe(false)
+    expect(input().getAttribute("aria-expanded")).toBe("false")
+    expect(screen.queryByRole("listbox")).toBeNull()
   })
 })

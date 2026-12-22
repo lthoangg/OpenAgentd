@@ -60,7 +60,7 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
       await menu.or(sheet).first().click()
     }
     await page.getByRole("textbox", { name: "Find file" }).fill(b)
-    await page.getByRole("dialog", { name: "Command palette" }).getByRole("button", { name: b, exact: true }).click()
+    await page.getByRole("dialog", { name: "Command palette" }).getByRole("option", { name: b, exact: true }).click()
     await expect(canvas.getByText(`Page B ${run}`).first()).toBeVisible()
     await expect(page.getByRole("radio", { name: "Rendered" })).toHaveCount(0)
     // The Preview tab stays mounted behind it with its own page; no frame shows this file.

@@ -106,7 +106,7 @@ describe('PaletteHost — Sessions group', () => {
       copy.querySelectorAll('.sr-only').forEach((node) => node.remove())
       return copy.textContent
     }
-    expect(within(group).getAllByRole('button').map(shown)).toEqual([
+    expect(within(group).getAllByRole('option').map(shown)).toEqual([
       'Login helperapp · 3h',
       'Login pagedocs · 2d',
       'Fix login bugapp · 3h',

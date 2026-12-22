@@ -36,13 +36,13 @@ describe('CommandPalette — Recent', () => {
     fireEvent.click(screen.getByText('Agent Info'))
     cleanup()
     open()
-    const input = screen.getByRole('textbox')
+    const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'flaky' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     cleanup()
 
     open()
-    const rows = within(recent()!).getAllByRole('button')
+    const rows = within(recent()!).getAllByRole('option')
     expect(rows.map((row) => row.querySelector('span')?.textContent)).toEqual(['Fix flaky auth test', 'Agent Info'])
     // Recent leads the list: the first row is the one Enter runs.
     expect(rows[0].getAttribute('data-idx')).toBe('0')
@@ -53,23 +53,23 @@ describe('CommandPalette — Recent', () => {
     fireEvent.click(screen.getByText('Agent Info'))
     cleanup()
     open()
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'tog' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'tog' } })
     expect(recent()).toBeNull()
   })
 
   it('drops a recent command that no longer exists', () => {
     localStorage.setItem(PALETTE_RECENTS_KEY, JSON.stringify(['gone', 'new-chat']))
     open()
-    expect(within(recent()!).getAllByRole('button').map((row) => row.querySelector('span')?.textContent)).toEqual(['New session'])
+    expect(within(recent()!).getAllByRole('option').map((row) => row.querySelector('span')?.textContent)).toEqual(['New session'])
   })
 })
 
 describe('CommandPalette — match marks', () => {
   it("marks the query's words in each matching row", () => {
     open()
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'tog side' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'tog side' } })
 
-    const row = screen.getByRole('button', { name: /Toggle sidebar/ })
+    const row = screen.getByRole('option', { name: /Toggle sidebar/ })
     expect(Array.from(row.querySelectorAll('mark')).map((mark) => mark.textContent)).toEqual(['Tog', 'side'])
   })
 })

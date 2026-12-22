@@ -68,8 +68,8 @@ export default async function chatWidth({ page, expect, step, phone, open, seedS
   const toggle = async (name) => {
     await page.keyboard.press("ControlOrMeta+k")
     const palette = page.getByRole("dialog", { name: "Command palette" })
-    await palette.getByRole("textbox").fill(name)
-    await palette.getByRole("button", { name: new RegExp(`^${name}`) }).click()
+    await palette.getByRole("combobox").fill(name)
+    await palette.getByRole("option", { name: new RegExp(`^${name}`) }).click()
   }
 
   await step("switching from ⌘K keeps the turn being read where it is", async () => {

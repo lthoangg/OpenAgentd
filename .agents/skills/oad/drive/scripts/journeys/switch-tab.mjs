@@ -49,16 +49,16 @@ export default async function switchTab({ page, expect, step, seedSession, open,
     await page.keyboard.press("ControlOrMeta+k")
     await page.keyboard.type("Switch tab")
     await page.keyboard.press("Enter")
-    await expect(palette.getByRole("textbox", { name: "Switch tab" })).toBeFocused()
-    await expect(palette.getByRole("button", { name: /^Changes\s*Current tab$/ })).toBeVisible()
-    await expect(palette.getByRole("button", { name: /Terminal$/ })).toHaveCount(1)
+    await expect(palette.getByRole("combobox", { name: "Switch tab" })).toBeFocused()
+    await expect(palette.getByRole("option", { name: /^Changes\s*Current tab$/ })).toBeVisible()
+    await expect(palette.getByRole("option", { name: /Terminal$/ })).toHaveCount(1)
     // Only tabs: no commands, sessions or files.
-    await expect(palette.getByRole("button", { name: /^Open Settings/ })).toHaveCount(0)
+    await expect(palette.getByRole("option", { name: /^Open Settings/ })).toHaveCount(0)
   })
 
   await step("typing filters the tabs and Enter shows the pick", async () => {
     await page.keyboard.type("term")
-    await expect(palette.getByRole("button", { name: /^Changes/ })).toHaveCount(0)
+    await expect(palette.getByRole("option", { name: /^Changes/ })).toHaveCount(0)
     await page.keyboard.press("Enter")
     await expect(palette).toHaveCount(0)
     await expect(canvas.getByRole("textbox", { name: "Terminal input" })).toBeVisible()

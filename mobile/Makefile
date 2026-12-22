@@ -136,7 +136,7 @@ android-init: ## Initialize Tauri Android (Gradle) project files
 	$(MAKE) android-icons
 
 # The shared icon script writes the launcher icons (adaptive foreground on a
-# #FAF6EC background) to src-tauri/icons/android/ from the brand masters.
+# #1C1712 background) to src-tauri/icons/android/ from the brand masters.
 android-icons: ## Generate OpenAgentd launcher icons into the Android project
 	@[ -d $(ANDROID_RES) ] || { echo "Run 'make android-init' first"; exit 2; }
 	python3 ../scripts/generate_icons.py

@@ -1,5 +1,5 @@
 {
   "default": "../openagentd-app-icon.png",
-  "bg_color": "#FAF6EC",
+  "bg_color": "#1C1712",
   "android_fg": "openagentd-icon-android-foreground.png"
 }

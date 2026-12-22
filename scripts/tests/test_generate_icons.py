@@ -81,7 +81,7 @@ def test_mobile_manifest_points_at_existing_masters():
     with open(MOBILE_MANIFEST, encoding="utf-8") as f:
         manifest = json.load(f)
     base = Path(MOBILE_MANIFEST).parent
-    assert manifest["bg_color"].upper() == "#FAF6EC"
+    assert manifest["bg_color"].upper() == "#1C1712"
     for key in ("default", "android_fg"):
         assert (base / manifest[key]).resolve().exists(), key
 

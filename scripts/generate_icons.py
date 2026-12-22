@@ -3,7 +3,7 @@
 Centralized icon generator and synchronizer for OpenAgentd.
 
 Turns the logo's platform masters into every native icon. The masters are
-1024 px PNGs rendered from the Seal by scripts/brand/brand.ts:
+1024 px PNGs rendered from the logo by scripts/brand/brand.ts:
 
 - documents/assets/brand/icons/openagentd-icon-macos.png    (macOS, Linux)
 - documents/assets/brand/icons/openagentd-icon-windows.png  (.ico, Store logos)
@@ -215,7 +215,7 @@ def main():
         copy_files(windows, DESKTOP_FROM_WINDOWS, DESKTOP_ICONS)
 
         # Mobile: the manifest sets the opaque iOS source, the Android
-        # adaptive foreground, and the Paper background color.
+        # adaptive foreground, and the Ink background color.
         mobile = tauri_icon(tauri_cmd, MOBILE_MANIFEST, os.path.join(scratch, "mobile"), MOBILE_TAURI)
         copy_files(mobile, MOBILE_BUNDLE, MOBILE_ICONS)
         ios_dir = os.path.join(MOBILE_ICONS, "ios")

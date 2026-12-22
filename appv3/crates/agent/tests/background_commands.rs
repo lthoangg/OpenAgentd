@@ -125,6 +125,30 @@ async fn a_waited_command_brings_the_lead_back_with_its_result() {
     assert_eq!((exit["number"].as_u64(), exit["exit_code"].as_i64(), exit["succeeded"].as_bool(), exit["end"].as_str()), (Some(1), Some(0), Some(true), Some("exited")), "{exit}");
 }
 
+/// From the command's end to the start of the turn its report brings, no
+/// look at the session finds it idle: `agentd run` ends at the first one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_never_reads_idle_between_its_commands_end_and_the_next_turn() {
+    use appv3_agent::session_activity::{current, SessionActivity};
+    let tmp = tempfile::tempdir().unwrap();
+    let l = lead(tmp.path(), vec![]).await;
+    for round in 1..=20 {
+        let release = tmp.path().join(format!("release-{round}"));
+        l.script(l.background("c", &release, "built", true));
+        l.script(MockProvider::text("The build is running."));
+        l.script(MockProvider::text("It passed."));
+        l.send("run the build").await;
+        l.turn_ends().await;
+        std::fs::write(&release, "").unwrap();
+        while l.calls() < round * 3 {
+            let seen = current(&l.pool, &l.sid).await;
+            assert!(seen != SessionActivity::Idle || l.calls() == round * 3, "round {round}: read idle before the report's turn");
+            assert!(l.session.is_active() || l.calls() == round * 3, "round {round}: could be unloaded before the report's turn");
+        }
+        l.turn_ends().await;
+    }
+}
+
 /// The user's case: the final answer is in, but the build the lead waits
 /// for still runs. Every client is told the session is `waiting` (it keeps
 /// its spinner and no Done is drawn); the turn its report starts ends `idle`.

@@ -132,11 +132,14 @@ pub struct Snapshot {
 impl Snapshot {
     pub async fn read(pool: &DbPool) -> anyhow::Result<Self> {
         let api = |ids: Vec<String>| ids.iter().map(|id| db::codec::api_uuid(id)).collect::<HashSet<_>>();
+        // Before `running`: work that is owed turns into a turn, so one that
+        // starts between the two reads is in both, never in neither.
+        let owed = api(crate::delegation::sessions_with_pending_work(pool).await.into_iter().collect());
         Ok(Self {
             running: api(store().running_session_ids()),
             awaiting: api(db::sessions_awaiting_input(pool).await?.into_iter().chain(crate::approvals::sessions_with_open()).collect()),
             plans: crate::plan::sessions_in_review(),
-            owed: api(crate::delegation::sessions_with_pending_work(pool).await.into_iter().collect()),
+            owed,
         })
     }
 

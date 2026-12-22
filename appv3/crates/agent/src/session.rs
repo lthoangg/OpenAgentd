@@ -965,6 +965,9 @@ impl AgentSession {
         let ids: Vec<String> = visible.iter().map(|r| db::codec::api_uuid(&r.id)).collect();
         let data: Vec<Value> =
             visible.iter().map(|r| json!({"id": db::codec::api_uuid(&r.id), "content": r.content.clone().unwrap_or_default(), "extra": r.extra_json()})).collect();
+        // Running from here, not from when the task starts: its sender stops
+        // waiting for it once this returns.
+        store().init_turn(session_id, true);
         self.spawn_turn(TurnOptions {
             queued_activation_event: Some(json!({"type": "queued_turn_start", "agent": self.name(), "message_ids": ids, "messages": data})),
             ..TurnOptions::of(origin)

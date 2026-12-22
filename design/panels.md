@@ -72,8 +72,9 @@ primitives in `components/ui/`:
   Setting it up is one flow on every device (`AccountSetup`): **Sign in →
   Add this device → Done**, with a step bar. Sign in opens the browser on
   the account page with the sign-in code filled in. The account decides the
-  second step: a new account saves its recovery code (Download, Copy code,
-  then two groups typed back); an account with devices approves this one on
+  second step: a new account saves its recovery code (one Save
+  in the desktop app, which goes on by itself; elsewhere, or after a copy,
+  two groups typed back); an account with devices approves this one on
   a device that can add devices, with the matching code shown large, and
   "No device to approve with? Use your recovery code" as the one fallback.
   Done on a computer offers to add a phone with an invitation code in

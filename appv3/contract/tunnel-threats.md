@@ -328,8 +328,11 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   be first; `agentd cloud login` asks the person to confirm before it
   creates the account from a computer. Adding a phone later and approving
   from it keeps a signer behind biometrics.
-- **Recovery code.** It is shown once. The person must type two groups back
-  before genesis continues. The seed is zeroized after `recovery_sig`.
+- **Recovery code.** It is shown once. Before genesis continues, the person
+  must save it to a file in the desktop app, or type two groups back. The
+  saved file proves only that it was written, not that it will be kept: the
+  price of a step people finish. A browser cannot tell even that, so a
+  download there still asks for the groups. The seed is zeroized after `recovery_sig`.
   The code may be selected, copied (**Copy code**) and screenshotted, and
   the step says to keep it in a password manager, a screenshot or on paper.
   Allowed because the code alone does not open the account: recovery

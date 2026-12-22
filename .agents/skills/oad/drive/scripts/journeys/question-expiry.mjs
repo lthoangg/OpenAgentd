@@ -45,6 +45,12 @@ export default async function questionExpiry({ page, expect, step, open, phone, 
     await expect(card.or(fold).first()).toBeVisible()
     if (!(await card.isVisible())) await fold.click()
     await expect(card).toBeVisible()
+    // `toBeVisible` passes at opacity 0: wait until the opened group has faded in.
+    await expect.poll(() => card.evaluate((el) => {
+      let opacity = 1
+      for (let node = el; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+      return opacity
+    })).toBe(1)
   }
 
   await step("Settings → Sessions → Questions: Stop where it blocks is the default", async () => {

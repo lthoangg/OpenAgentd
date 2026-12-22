@@ -175,6 +175,11 @@ when formatted. The HTTP trace layer drops `Authorization` and every
   five only the sign-in code works. A program that takes the port over
   after the app closed it still lacks the device code. The port and page
   are shown only to this computer's own callers.
+- **A phone's way back** (`sign_in_window`, spec §4). The link with the pass
+  goes to the app that opened the sign-in window, never through a scheme any
+  app may claim: Android falls back to the sign-in code where the browser
+  has no Auth Tab, not to a Custom Tab. An app that got the link anyway
+  still lacks the device code.
 - **Tampering with rosters.** Every roster is verified (spec §3.2) before
   it is used or stored, and `K` is replaced only by a roster valid after
   it. Parsing is strict: base64url without padding and with canonical

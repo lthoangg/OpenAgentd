@@ -29,6 +29,7 @@ mod preview_account_tests;
 mod push;
 #[cfg(target_os = "android")]
 mod push_android;
+mod sign_in_window;
 mod taps;
 mod theme;
 mod updater;
@@ -618,6 +619,16 @@ fn dispatch_main<F: FnOnce() + Send + 'static>(f: F) {
     dispatch2::DispatchQueue::main().exec_sync(f);
 }
 
+/// The window on screen: where a sheet or the sign-in page is shown.
+#[cfg(target_os = "ios")]
+pub(crate) fn key_window(mtm: objc2::MainThreadMarker) -> Option<objc2::rc::Retained<objc2_ui_kit::UIWindow>> {
+    use objc2_ui_kit::{UIApplication, UIWindowScene};
+    UIApplication::sharedApplication(mtm)
+        .connectedScenes()
+        .iter()
+        .find_map(|scene| scene.downcast::<UIWindowScene>().ok().and_then(|ws| ws.keyWindow()))
+}
+
 #[cfg(target_os = "ios")]
 fn share_file_ios(path: &str) -> Result<(), String> {
     use objc2::rc::Retained;
@@ -625,8 +636,7 @@ fn share_file_ios(path: &str) -> Result<(), String> {
     use objc2_core_foundation::{CGPoint, CGRect, CGSize};
     use objc2_foundation::{NSArray, NSString, NSURL};
     use objc2_ui_kit::{
-        UIActivityViewController, UIApplication, UIPopoverArrowDirection,
-        UIViewController, UIWindowScene,
+        UIActivityViewController, UIPopoverArrowDirection, UIViewController,
     };
 
     unsafe {
@@ -651,18 +661,8 @@ fn share_file_ios(path: &str) -> Result<(), String> {
             None,
         );
 
-        // Find root view controller: UIApplication → connectedScenes → UIWindowScene → keyWindow
-        let app = UIApplication::sharedApplication(mtm);
-        let root_vc: Retained<UIViewController> = app
-            .connectedScenes()
-            .iter()
-            .find_map(|scene| {
-                scene
-                    .downcast::<UIWindowScene>()
-                    .ok()
-                    .and_then(|ws| ws.keyWindow())
-                    .and_then(|w| w.rootViewController())
-            })
+        let root_vc: Retained<UIViewController> = key_window(mtm)
+            .and_then(|w| w.rootViewController())
             .ok_or("Root view controller not found")?;
 
         // On iPad, anchor the popover to the centre of the root view
@@ -792,6 +792,7 @@ pub fn run() {
             theme::set_app_theme,
             cloud::cloud_status,
             cloud::cloud_sign_in,
+            sign_in_window::cloud_open_sign_in,
             cloud::cloud_pick_number,
             cloud::cloud_recover,
             cloud::cloud_recovered_ack,

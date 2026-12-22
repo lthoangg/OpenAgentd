@@ -14,7 +14,7 @@ use openagentd_cloud::api::{Cloud, DeviceCode, Refusal};
 use openagentd_cloud::endpoints::Endpoints;
 use openagentd_cloud::flows::{self, FlowError, JoinStep, Member, Offer, Pace, ScanCode, Session, SignIn, Withdraw};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
-use openagentd_cloud::signed_in::Listener;
+use openagentd_cloud::signed_in::Passes;
 use openagentd_cloud::store::Identity;
 use tokio::sync::oneshot;
 
@@ -37,7 +37,7 @@ pub enum Event<'a> {
     /// scan code as a QR code when there is one. The scan code is a bearer
     /// secret: shown on this step only, never logged.
     /// `return_url` is the same page for a browser on this computer: it
-    /// comes back by itself after sign-in ([`Listener`]).
+    /// comes back by itself after sign-in ([`Passes`]).
     Code { code: &'a DeviceCode, add_link: Option<&'a str>, return_url: Option<&'a str> },
     /// Waiting for a phone to approve; `code` once the 6 digits are known.
     Joining { fingerprint: String, code: Option<String> },
@@ -137,15 +137,12 @@ pub fn wait_text(secs: u64) -> String {
 
 /// The listener the browser returns to and the page that sends it there;
 /// neither when nothing asked for it or no port opened (the code works).
-async fn way_back(back: bool, cloud: &Cloud, code: &DeviceCode) -> (Option<Listener>, Option<String>) {
+async fn way_back(back: bool, cloud: &Cloud, code: &DeviceCode) -> (Option<Passes>, Option<String>) {
     if !back {
         return (None, None);
     }
-    match Listener::bind().await {
-        Ok(l) => {
-            let page = cloud.endpoints.return_page(&code.user_code, l.port());
-            (Some(l), page)
-        }
+    match Passes::listen().await {
+        Ok((port, passes)) => (Some(passes), cloud.endpoints.return_page(&code.user_code, port)),
         Err(e) => {
             tracing::warn!(error = %e, "cloud: no port for the browser to return to; the sign-in code still works");
             (None, None)

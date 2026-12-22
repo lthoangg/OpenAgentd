@@ -319,6 +319,13 @@ passes, never reports to another device that it is listening, and stops when
 the sign-in ends. Without a pass, the code and the confirm page work as
 before.
 
+A phone app does the same without a port. It opens the device page with
+`&back=app` in the system's sign-in window (`ASWebAuthenticationSession` on
+iOS, Auth Tab on Android), and the cloud sends the page to
+`openagentd-signin://signed-in?pass=<pass>`, which the window hands to the
+app that opened it. The app does not register the scheme. A phone whose
+browser has no such window uses the code and the confirm page.
+
 ### 4.1 First device (genesis)
 
 On an account with no roster (the confirm page told the user so), on any

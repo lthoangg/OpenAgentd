@@ -84,6 +84,8 @@ export function welcomeTitle(self = thisDeviceName()): string {
 export const OPENS_BROWSER = 'Opens your browser'
 /** Step 1, waiting for the browser. */
 export const FINISH_IN_BROWSER = 'Finish signing in in your browser'
+/** The same step where the page opens over the app (a phone's sign-in window). */
+export const FINISH_SIGNING_IN = 'Finish signing in'
 /** The one fallback when no device can approve. */
 export const NO_APPROVER_LINK = 'No device to approve with? Use your recovery code'
 

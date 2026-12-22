@@ -47,10 +47,11 @@ impl Endpoints {
         valid_user_code(user_code).then(|| format!("{}/device?code={}", self.account, user_code))
     }
 
-    /// The same page for a browser on this computer: after sign-in it goes
-    /// back to `port` ([`crate::signed_in`]) instead of asking to approve.
-    pub fn return_page(&self, user_code: &str, port: u16) -> Option<String> {
-        self.device_page(user_code).map(|page| format!("{page}&back={port}"))
+    /// The same page, which goes `back` after sign-in instead of asking to
+    /// approve ([`crate::signed_in`]): to a port of this computer, or to
+    /// `app`, a phone's sign-in window.
+    pub fn return_page(&self, user_code: &str, back: impl std::fmt::Display) -> Option<String> {
+        self.device_page(user_code).map(|page| format!("{page}&back={back}"))
     }
 
     /// The account pages' home, for "Keep account" while an account is
@@ -88,6 +89,7 @@ mod tests {
         let e = Endpoints::production();
         assert_eq!(e.device_page("BCDF-GHJK").unwrap(), "https://account.openagentd.dev/device?code=BCDF-GHJK");
         assert_eq!(e.return_page("BCDF-GHJK", 50123).unwrap(), "https://account.openagentd.dev/device?code=BCDF-GHJK&back=50123");
+        assert_eq!(e.return_page("BCDF-GHJK", "app").unwrap(), "https://account.openagentd.dev/device?code=BCDF-GHJK&back=app");
         assert_eq!(e.device_page("BCDF-GHJA"), None, "A is not in the alphabet");
         assert_eq!(e.device_page("BCDF-GHJK&next=https://evil.example"), None);
         assert_eq!(e.relay_base(), "wss://api.openagentd.dev");

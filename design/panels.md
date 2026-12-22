@@ -71,7 +71,8 @@ primitives in `components/ui/`:
 
   Setting it up is one flow on every device (`AccountSetup`): **Sign in →
   Add this device → Done**, with a step bar. Sign in opens the browser on
-  the account page with the sign-in code filled in. The account decides the
+  the account page with the sign-in code filled in; on a phone the page opens
+  over the app and closes by itself. The account decides the
   second step: a new account saves its recovery code (one Save
   in the desktop app, which goes on by itself; elsewhere, or after a copy,
   two groups typed back); an account with devices approves this one on

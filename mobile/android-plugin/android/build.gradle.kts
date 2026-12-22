@@ -65,5 +65,7 @@ dependencies {
     compileOnly("androidx.appcompat:appcompat:1.6.0")
     // Push for the account (Remote control); idle in a build without settings.
     implementation("com.google.firebase:firebase-messaging:24.1.2")
+    // The sign-in window: Auth Tab (ShellPlugin.openSignInWindow).
+    implementation("androidx.browser:browser:1.9.0")
     implementation(project(":tauri-android"))
 }

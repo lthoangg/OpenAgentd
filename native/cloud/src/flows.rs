@@ -13,7 +13,7 @@ use crate::code::{self, CodeInput, Joiner, Signer};
 use crate::encoding::{b64, from_b64};
 use crate::keys::{self, random_bytes, Ed25519, Roles, Seed};
 use crate::roster::{self, Chain, Device, Roster};
-use crate::signed_in::Listener;
+use crate::signed_in::Passes;
 use crate::{invite, lines, recovery};
 
 /// Why a flow stopped.
@@ -176,10 +176,10 @@ pub async fn wait_for_sign_in(cloud: &Cloud, code: &DeviceCode) -> FlowResult<Si
     wait_for_sign_in_at(cloud, code, None).await
 }
 
-/// [`wait_for_sign_in`], also listening for the browser at `back`: the pass
-/// it brings is presented at once. A pass the cloud does not take changes
+/// [`wait_for_sign_in`], also taking what the browser brings `back`: a pass
+/// is presented at once. A pass the cloud does not take changes
 /// nothing, and the code can still be approved.
-pub async fn wait_for_sign_in_at(cloud: &Cloud, code: &DeviceCode, mut back: Option<Listener>) -> FlowResult<SignIn> {
+pub async fn wait_for_sign_in_at(cloud: &Cloud, code: &DeviceCode, mut back: Option<Passes>) -> FlowResult<SignIn> {
     let deadline = Instant::now() + Duration::from_secs(code.expires_in);
     let mut interval = Duration::from_secs(code.interval);
     let mut pass: Option<Secret> = None;
@@ -214,7 +214,7 @@ pub async fn wait_for_sign_in_at(cloud: &Cloud, code: &DeviceCode, mut back: Opt
         match back.as_mut() {
             Some(back) => tokio::select! {
                 () = tokio::time::sleep(wait) => {}
-                brought = back.pass() => pass = Some(brought),
+                brought = back.next() => pass = Some(brought),
             },
             None => tokio::time::sleep(wait).await,
         }
@@ -227,8 +227,8 @@ pub async fn wait_for_session(cloud: &Cloud, code: &DeviceCode) -> FlowResult<Se
     wait_for_session_at(cloud, code, None).await
 }
 
-/// [`wait_for_session`], also listening for the browser at `back`.
-pub async fn wait_for_session_at(cloud: &Cloud, code: &DeviceCode, back: Option<Listener>) -> FlowResult<Session> {
+/// [`wait_for_session`], also taking what the browser brings `back`.
+pub async fn wait_for_session_at(cloud: &Cloud, code: &DeviceCode, back: Option<Passes>) -> FlowResult<Session> {
     match wait_for_sign_in_at(cloud, code, back).await? {
         SignIn::Session(s) => Ok(s),
         SignIn::Offered(_) => Err(FlowError::JoinEnded),

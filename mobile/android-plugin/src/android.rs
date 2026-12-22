@@ -103,6 +103,22 @@ struct SharePayload<'a> {
     path: &'a str,
 }
 
+/// What the sign-in window's commands answer.
+#[derive(Deserialize)]
+struct SignInWindow {
+    #[serde(default)]
+    available: bool,
+    #[serde(default)]
+    link: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SignInWindowPayload<'a> {
+    url: &'a str,
+    scheme: &'a str,
+}
+
 /// What `takeLaunchNotification` answers.
 #[derive(Deserialize)]
 pub struct LaunchTaps {
@@ -143,6 +159,24 @@ impl<R: Runtime> AndroidShell<R> {
             .run_mobile_plugin::<serde::de::IgnoredAny>("setBackState", BackStatePayload { in_app, at_root })
             .map(|_| ())
             .map_err(|e| format!("Set back state: {e}"))
+    }
+
+    /// Whether the default browser has a sign-in window (Auth Tab). Blocks on
+    /// the JNI call; call it off the async runtime.
+    pub fn sign_in_window_available(&self) -> bool {
+        self.0
+            .run_mobile_plugin::<SignInWindow>("signInWindowAvailable", ())
+            .is_ok_and(|w| w.available)
+    }
+
+    /// Show `url` in it, and return the `scheme` link the page went to, or
+    /// `None` when the person closed it. Blocks until then; call it off the
+    /// async runtime.
+    pub fn open_sign_in_window(&self, url: &str, scheme: &str) -> Result<Option<String>, String> {
+        self.0
+            .run_mobile_plugin::<SignInWindow>("openSignInWindow", SignInWindowPayload { url, scheme })
+            .map(|w| w.link)
+            .map_err(|e| format!("{e}"))
     }
 
     /// The id of the app's notification whose tap started the app, once

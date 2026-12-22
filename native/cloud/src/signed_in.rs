@@ -1,18 +1,22 @@
 //! The browser's way back to the app that opened the sign-in page (spec
-//! section 4.1.1): a listener on this computer that takes one request,
-//! `GET /signed-in?pass=<pass>`, for as long as one sign-in waits.
+//! section 4, "Back to the app"), for as long as one sign-in waits.
+//!
+//! - On a computer, a listener that takes one request,
+//!   `GET /signed-in?pass=<pass>` ([`Passes::listen`]).
+//! - On a phone, the system's sign-in window, which gives the app the
+//!   [`SCHEME`] link the page went to ([`Passes::handed`]).
 //!
 //! The pass is worthless without the device code this process holds, and the
-//! cloud checks it, so the listener trusts nobody: any page or program on
-//! this computer may call it. It reads a bounded request line, hands on at
-//! most [`TRIES`] well-formed passes, and answers with fixed text.
+//! cloud checks it, so neither way trusts who brings it: on a computer any
+//! page or program may. Only well-formed passes are handed on, at most
+//! [`TRIES`]; the listener reads a bounded request and answers fixed text.
 
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
-use tokio::task::{JoinHandle, JoinSet};
+use tokio::task::JoinSet;
 
 use crate::api::Secret;
 
@@ -29,40 +33,53 @@ const MAX_REQUEST: usize = 16 * 1024;
 
 const DONE: &str = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><meta name=\"color-scheme\" content=\"light dark\"><title>Go back to OpenAgentd</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:28rem;margin:20vh auto 0;padding:0 1.5rem}h1{font-size:1.375rem}</style><h1>Go back to OpenAgentd</h1><p>It is finishing your sign-in. You can close this tab.</p></html>";
 
-/// Listens while it lives; dropping it closes the port.
-#[derive(Debug)]
-pub struct Listener {
-    port: u16,
-    passes: mpsc::Receiver<Secret>,
-    task: JoinHandle<()>,
-}
+/// The scheme a phone's sign-in window watches for. No app registers it: the
+/// window alone hands it over, so a link opened anywhere else reaches no app.
+pub const SCHEME: &str = "openagentd-signin";
 
-impl Listener {
-    /// Listens on a free port of this computer's loopback address only.
-    pub async fn bind() -> std::io::Result<Self> {
+/// The passes browsers bring while one sign-in waits. Dropping it closes the
+/// port, if there is one.
+#[derive(Debug)]
+pub struct Passes(mpsc::Receiver<Secret>);
+
+impl Passes {
+    /// Listens on a free port of this computer's loopback address only, and
+    /// says which: the sign-in page sends the browser back to it.
+    pub async fn listen() -> std::io::Result<(u16, Self)> {
         let socket = TcpListener::bind(("127.0.0.1", 0)).await?;
         let port = socket.local_addr()?.port();
-        let (send, passes) = mpsc::channel(TRIES);
-        Ok(Listener { port, passes, task: tokio::spawn(serve(socket, send)) })
+        let (send, brought) = mpsc::channel(TRIES);
+        tokio::spawn(serve(socket, send));
+        Ok((port, Passes(brought)))
     }
 
-    /// The port the sign-in page sends the browser back to.
-    pub fn port(&self) -> u16 {
-        self.port
+    /// For a phone: its sign-in window's links go through the [`Handover`].
+    pub fn handed() -> (Handover, Self) {
+        let (send, brought) = mpsc::channel(TRIES);
+        (Handover(send), Passes(brought))
     }
 
-    /// The next pass a browser brought. Never answers once [`TRIES`] came.
-    pub async fn pass(&mut self) -> Secret {
-        match self.passes.recv().await {
+    /// The next pass a browser brought. Never answers once no more can come.
+    pub async fn next(&mut self) -> Secret {
+        match self.0.recv().await {
             Some(pass) => pass,
             None => std::future::pending().await,
         }
     }
 }
 
-impl Drop for Listener {
-    fn drop(&mut self) {
-        self.task.abort();
+/// Gives the waiting sign-in the link a phone's sign-in window returned.
+#[derive(Debug)]
+pub struct Handover(mpsc::Sender<Secret>);
+
+impl Handover {
+    /// Hands on the pass of exactly `openagentd-signin://signed-in?pass=<pass>`.
+    /// False when the link holds none, or no sign-in waits any more.
+    pub fn bring(&self, link: &str) -> bool {
+        link.strip_prefix(SCHEME)
+            .and_then(|rest| rest.strip_prefix("://signed-in?pass="))
+            .and_then(|pass| well_formed(pass.as_bytes()))
+            .is_some_and(|pass| self.0.try_send(pass).is_ok())
     }
 }
 
@@ -71,6 +88,8 @@ async fn serve(socket: TcpListener, send: mpsc::Sender<Secret>) {
     let mut taken = 0;
     while taken < TRIES {
         tokio::select! {
+            // No sign-in waits any more.
+            () = send.closed() => return,
             Some(done) = open.join_next() => {
                 if let Ok(Some(pass)) = done {
                     taken += 1;
@@ -116,6 +135,10 @@ async fn answer(mut stream: TcpStream) -> Option<Secret> {
 fn pass_in(request: &[u8]) -> Option<Secret> {
     let line = request.split(|b| *b == b'\r').next()?;
     let pass = line.strip_prefix(b"GET /signed-in?pass=")?.strip_suffix(b" HTTP/1.1")?;
+    well_formed(pass)
+}
+
+fn well_formed(pass: &[u8]) -> Option<Secret> {
     let ok = pass.len() == PASS_LEN && pass.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
     ok.then(|| Secret::new(String::from_utf8_lossy(pass)))
 }
@@ -136,45 +159,61 @@ mod tests {
 
     #[tokio::test]
     async fn a_browser_brings_the_pass_while_spare_connections_sit_open() {
-        let mut l = Listener::bind().await.unwrap();
-        let _spare = TcpStream::connect(("127.0.0.1", l.port())).await.unwrap();
-        let page = get(l.port(), &format!("/signed-in?pass={PASS}")).await;
+        let (port, mut l) = Passes::listen().await.unwrap();
+        let _spare = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let page = get(port, &format!("/signed-in?pass={PASS}")).await;
         assert!(page.starts_with("HTTP/1.1 200 OK") && page.contains("Go back to OpenAgentd"), "{page}");
         assert!(!page.contains(PASS), "the page never repeats the pass");
-        assert_eq!(l.pass().await.expose(), PASS);
+        assert_eq!(l.next().await.expose(), PASS);
     }
 
     #[tokio::test]
     async fn anything_else_is_not_found() {
-        let l = Listener::bind().await.unwrap();
+        let (port, l) = Passes::listen().await.unwrap();
         for target in ["/", "/favicon.ico", "/signed-in", "/signed-in?pass=short", &format!("/signed-in?pass={PASS}&x=1"), &format!("/signed-in?pass={}%", &PASS[1..])] {
-            let page = get(l.port(), target).await;
+            let page = get(port, target).await;
             assert!(page.starts_with("HTTP/1.1 404"), "{target}: {page}");
         }
-        assert!(l.passes.is_empty());
+        assert!(l.0.is_empty());
     }
 
     #[tokio::test]
     async fn it_stops_after_a_few_passes_and_when_dropped() {
-        let mut l = Listener::bind().await.unwrap();
-        let port = l.port();
+        let (port, mut l) = Passes::listen().await.unwrap();
         for _ in 0..TRIES {
             get(port, &format!("/signed-in?pass={PASS}")).await;
-            l.pass().await;
+            l.next().await;
         }
-        assert!(tokio::time::timeout(Duration::from_millis(50), l.pass()).await.is_err(), "no more passes, no busy loop");
+        assert!(tokio::time::timeout(Duration::from_millis(50), l.next()).await.is_err(), "no more passes, no busy loop");
         assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err(), "the port is closed");
-        let l = Listener::bind().await.unwrap();
-        let port = l.port();
+        let (port, l) = Passes::listen().await.unwrap();
         drop(l);
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
     }
 
     #[tokio::test]
+    async fn a_phone_window_hands_over_only_its_own_link() {
+        let (window, mut passes) = Passes::handed();
+        for link in [
+            format!("openagentd://signed-in?pass={PASS}"),
+            format!("{SCHEME}://other?pass={PASS}"),
+            format!("{SCHEME}://signed-in?pass={PASS}&x=1"),
+            format!("{SCHEME}://signed-in?pass=short"),
+            String::new(),
+        ] {
+            assert!(!window.bring(&link), "{link}");
+        }
+        assert!(window.bring(&format!("{SCHEME}://signed-in?pass={PASS}")));
+        assert_eq!(passes.next().await.expose(), PASS);
+        drop(passes);
+        assert!(!window.bring(&format!("{SCHEME}://signed-in?pass={PASS}")), "no sign-in waits");
+    }
+
+    #[tokio::test]
     async fn an_endless_request_is_dropped() {
-        let l = Listener::bind().await.unwrap();
-        let mut s = TcpStream::connect(("127.0.0.1", l.port())).await.unwrap();
+        let (port, _l) = Passes::listen().await.unwrap();
+        let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
         let _ = s.write_all(&vec![b'a'; MAX_REQUEST + 1]).await;
         let mut out = Vec::new();
         let _ = tokio::time::timeout(Duration::from_secs(2), s.read_to_end(&mut out)).await.expect("closed");

@@ -129,18 +129,18 @@ fn phone_account_end_to_end() {
         );
         let account = fake.new_account();
 
-        // Sign in; the person approves the code in the browser.
-        cloud::cloud_sign_in().unwrap();
-        let Status::SigningIn { user_code, url, .. } =
-            wait("the user code", |s| matches!(s, Status::SigningIn { .. })).await
-        else {
+        // Sign in; the sign-in window brings the pass back, and nobody approves.
+        // The answer is the started sign-in: the page polls only one that waits.
+        let Status::SigningIn { user_code, url, return_url, .. } = cloud::cloud_sign_in().await.unwrap() else {
             unreachable!()
         };
         assert_eq!(
             url,
             format!("https://account.openagentd.dev/device?code={user_code}")
         );
-        fake.approve(&user_code, &account);
+        assert_eq!(return_url, Some(format!("{url}&back=app")));
+        let pass = fake.hand_back(&user_code, &account);
+        crate::sign_in_window::brought(&format!("openagentd-signin://signed-in?pass={pass}"));
 
         // An empty account: this phone sets it up after the recovery code.
         let Status::Recovery {
@@ -440,7 +440,7 @@ fn phone_account_end_to_end() {
 /// it; the computer's member.
 pub(crate) async fn signed_in_with_a_computer(fake: &fake_cloud::Fake, base: &str) -> Member {
     let account = fake.new_account();
-    cloud::cloud_sign_in().unwrap();
+    cloud::cloud_sign_in().await.unwrap();
     let Status::SigningIn { user_code, .. } =
         wait("the user code", |s| matches!(s, Status::SigningIn { .. })).await
     else {
@@ -829,14 +829,14 @@ fn the_recovery_code_takes_the_account_over_on_the_phone() {
         let code = account_created_by(&fake, &mut lost, &account).await;
 
         // Not a recovery code at all: nothing starts.
-        let bad = cloud::cloud_recover("ABCD".into());
+        let bad = cloud::cloud_recover("ABCD".into()).await;
         assert_eq!(
             bad.unwrap_err(),
             "That is not a recovery code. Check it and type it again."
         );
         assert!(matches!(cloud::cloud_status().await, Status::Guest { .. }));
 
-        cloud::cloud_recover(code).unwrap();
+        cloud::cloud_recover(code).await.unwrap();
         let Status::SigningIn {
             user_code,
             recovering,
@@ -911,7 +911,7 @@ fn a_wrong_recovery_code_leaves_the_account_alone_and_an_empty_account_sets_up()
 
         // A well-formed code that is not this account's.
         let stranger = flows::GenesisDraft::new().code.to_string();
-        cloud::cloud_recover(stranger).unwrap();
+        cloud::cloud_recover(stranger).await.unwrap();
         let Status::SigningIn { user_code, .. } =
             wait("the user code", |s| matches!(s, Status::SigningIn { .. })).await
         else {
@@ -940,7 +940,7 @@ fn a_wrong_recovery_code_leaves_the_account_alone_and_an_empty_account_sets_up()
         // its recovery code shown first (the recovery code typed is unused).
         let empty = fake.new_account();
         let typed = flows::GenesisDraft::new().code.to_string();
-        cloud::cloud_recover(typed).unwrap();
+        cloud::cloud_recover(typed).await.unwrap();
         let Status::SigningIn { user_code, .. } =
             wait("the user code", |s| matches!(s, Status::SigningIn { .. })).await
         else {
@@ -978,7 +978,7 @@ fn a_wrong_recovery_code_leaves_the_account_alone_and_an_empty_account_sets_up()
         cloud::cloud_sign_out().await.unwrap();
 
         // Cancelling a recovering sign-in stops it.
-        cloud::cloud_recover(flows::GenesisDraft::new().code.to_string()).unwrap();
+        cloud::cloud_recover(flows::GenesisDraft::new().code.to_string()).await.unwrap();
         wait("the user code", |s| matches!(s, Status::SigningIn { .. })).await;
         let s = cloud::cloud_cancel().unwrap();
         assert!(matches!(s, Status::Guest { notice: None, .. }), "{s:?}");
@@ -1077,7 +1077,7 @@ fn a_new_phone_joins_when_another_phone_scans_its_code() {
         let mut signer = signer_with_account(&fake, &base).await;
 
         // The new phone shows its code; the other phone scans it and adds it.
-        cloud::cloud_sign_in().unwrap();
+        cloud::cloud_sign_in().await.unwrap();
         let Status::SigningIn { add_link: Some(link), .. } =
             wait("the scan code", |s| matches!(s, Status::SigningIn { .. })).await
         else {
@@ -1101,7 +1101,7 @@ fn a_new_phone_joins_when_another_phone_scans_its_code() {
         cloud::cloud_sign_out().await.unwrap();
 
         // A wrong pick: the phone leaves again and keeps nothing.
-        cloud::cloud_sign_in().unwrap();
+        cloud::cloud_sign_in().await.unwrap();
         let Status::SigningIn { add_link: Some(link), .. } =
             wait("the scan code", |s| matches!(s, Status::SigningIn { add_link: Some(_), .. })).await
         else {
@@ -1129,7 +1129,7 @@ fn a_new_phone_joins_when_another_phone_scans_its_code() {
         assert!(cloud::cloud_pick_number("00".into()).await.is_err(), "one answer only");
 
         // Cancel while the number shows: not added either.
-        cloud::cloud_sign_in().unwrap();
+        cloud::cloud_sign_in().await.unwrap();
         let Status::SigningIn { add_link: Some(link), .. } =
             wait("the scan code", |s| matches!(s, Status::SigningIn { add_link: Some(_), .. })).await
         else {

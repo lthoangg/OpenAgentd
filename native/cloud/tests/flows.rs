@@ -13,7 +13,7 @@ use openagentd_cloud::endpoints::Endpoints;
 use openagentd_cloud::flows::{self, FlowError, GenesisDraft, Member, Pace};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::roster::{self, Body, Device};
-use openagentd_cloud::signed_in::Listener;
+use openagentd_cloud::signed_in::{Passes, SCHEME};
 use openagentd_cloud::{letter, recovery};
 use serde_json::json;
 
@@ -253,8 +253,7 @@ async fn the_browser_brings_the_sign_in_back_without_an_approval() {
     let mut code = c.device_code().await.unwrap();
     // A poll interval no one waits out: only the pass can end this early.
     code.interval = 60;
-    let back = Listener::bind().await.unwrap();
-    let port = back.port();
+    let (port, back) = Passes::listen().await.unwrap();
     let waiting = async { flows::wait_for_session_at(&c, &code, Some(back)).await };
     let browser = async {
         // A page that guesses changes nothing, and a failed try is repeated.
@@ -267,17 +266,31 @@ async fn the_browser_brings_the_sign_in_back_without_an_approval() {
 }
 
 #[tokio::test]
+async fn a_phone_window_brings_the_sign_in_back() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let account = fake.new_account();
+    let c = cloud(&base);
+    let mut code = c.device_code().await.unwrap();
+    code.interval = 60;
+    let (window, back) = Passes::handed();
+    let pass = fake.hand_back(&code.user_code, &account);
+    assert!(window.bring(&format!("{SCHEME}://signed-in?pass={pass}")));
+    let session = tokio::time::timeout(Duration::from_secs(10), flows::wait_for_session_at(&c, &code, Some(back))).await.expect("the pass is presented at once");
+    assert_eq!(session.unwrap().account_id, account);
+}
+
+#[tokio::test]
 async fn a_pass_outlives_a_server_error() {
     let fake = Fake::new();
     let base = fake.serve().await;
     let account = fake.new_account();
     let c = cloud(&base);
     let code = c.device_code().await.unwrap();
-    let back = Listener::bind().await.unwrap();
+    let (port, back) = Passes::listen().await.unwrap();
     let pass = fake.hand_back(&code.user_code, &account);
     fake.0.lock().unwrap().token_failures.extend([(503, "unknown", None), (503, "unknown", None)]);
     let target = format!("/signed-in?pass={pass}");
-    let port = back.port();
     let (session, ()) = tokio::join!(flows::wait_for_session_at(&c, &code, Some(back)), browse(port, &target));
     assert_eq!(session.unwrap().account_id, account);
 }
@@ -289,7 +302,7 @@ async fn a_code_can_still_be_approved_while_the_app_listens() {
     let account = fake.new_account();
     let c = cloud(&base);
     let code = c.device_code().await.unwrap();
-    let back = Listener::bind().await.unwrap();
+    let (_port, back) = Passes::listen().await.unwrap();
     fake.approve(&code.user_code, &account);
     assert_eq!(flows::wait_for_session_at(&c, &code, Some(back)).await.unwrap().account_id, account);
 }

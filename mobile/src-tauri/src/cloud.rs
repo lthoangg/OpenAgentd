@@ -258,6 +258,9 @@ pub enum Status {
     SigningIn {
         user_code: String,
         url: String,
+        /// The page for the system's sign-in window (`cloud_open_sign_in`).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        return_url: Option<String>,
         fingerprint: String,
         expires_in: u64,
         /// True while this sign-in ends in recovery with the recovery
@@ -474,6 +477,8 @@ pub fn init(
     let keys: Box<dyn PhoneKeys> = Box::new(ios_keys::Keychain);
     #[cfg(all(target_os = "android", debug_assertions))]
     android_keys::load_dev_env(&data_dir);
+    #[cfg(target_os = "android")]
+    crate::sign_in_window::init(shell.clone());
     #[cfg(target_os = "android")]
     let keys: Box<dyn PhoneKeys> = android_keys::install(shell);
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -945,9 +950,14 @@ fn refusal_message(a: &openagentd_cloud::api::ApiError) -> Option<String> {
     })
 }
 
+/// Ends once a started sign-in or join has set its first state. The commands
+/// wait for it: the page polls only a state that waits, never a `Guest`.
+type First = tokio::sync::oneshot::Receiver<()>;
+
 /// Joins with an invitation another phone shows (scanned or pasted). The
 /// link is a bearer secret: it is dropped once claimed.
-fn spawn_join(link: Zeroizing<String>) {
+fn spawn_join(link: Zeroizing<String>) -> First {
+    let (known, first) = tokio::sync::oneshot::channel::<()>();
     let task = tauri::async_runtime::spawn(async move {
         let (cloud, fingerprint) = new_cloud();
         let mut member = Member::new(cloud, None);
@@ -964,6 +974,7 @@ fn spawn_join(link: Zeroizing<String>) {
             fingerprint,
             kind: openagentd_cloud::api::this_kind().map(String::from),
         });
+        drop(known);
         if let Err(e) = flows::await_invited(&mut member, claim, Pace::default()).await {
             withdraw.now().await;
             return end(e);
@@ -979,11 +990,12 @@ fn spawn_join(link: Zeroizing<String>) {
             old.abort();
         }
     }
+    first
 }
 
 /// Joins with an invitation link (the default way for a second phone).
 #[tauri::command]
-pub fn cloud_join_invite(link: String) -> Result<Status, String> {
+pub async fn cloud_join_invite(link: String) -> Result<Status, String> {
     let link = Zeroizing::new(link);
     if let Some(why) = keys_unavailable() {
         return Err(why);
@@ -994,7 +1006,7 @@ pub fn cloud_join_invite(link: String) -> Result<Status, String> {
     }
     match status() {
         Status::Guest { .. } => {
-            spawn_join(link);
+            let _ = spawn_join(link).await;
             Ok(status())
         }
         s => Ok(s),
@@ -1005,7 +1017,8 @@ pub fn cloud_join_invite(link: String) -> Result<Status, String> {
 /// the phone then takes the account over with it instead of joining (every
 /// other device is signed out). The code stays in this task and is wiped
 /// with it; it is never logged.
-fn spawn_sign_in(recover: Option<Zeroizing<String>>) {
+fn spawn_sign_in(recover: Option<Zeroizing<String>>) -> First {
+    let (known, first) = tokio::sync::oneshot::channel::<()>();
     let task = tauri::async_runtime::spawn(async move {
         let (cloud, fingerprint) = new_cloud();
         let end = |e: FlowError| set_status(guest_after(&e));
@@ -1017,17 +1030,20 @@ fn spawn_sign_in(recover: Option<Zeroizing<String>>) {
         // phone of the account scans (spec 4.3.1). A recovery shows none:
         // the person is here because no such phone is left.
         let scan = recover.is_none().then(|| flows::scan_code(&cloud, &code));
+        let (back, return_url) = crate::sign_in_window::way_back(&cloud, &code).await;
         set_status(Status::SigningIn {
             user_code: code.user_code.clone(),
             url: code.url.clone(),
+            return_url,
             fingerprint: fingerprint.clone(),
             expires_in: code.expires_in,
             recovering: recover.is_some(),
             add_link: scan.as_ref().map(|s| s.link().to_string()),
         });
+        drop(known);
         let session = match &scan {
-            None => flows::wait_for_session(&cloud, &code).await,
-            Some(scan) => match flows::wait_for_sign_in(&cloud, &code).await {
+            None => flows::wait_for_session_at(&cloud, &code, back).await,
+            Some(scan) => match flows::wait_for_sign_in_at(&cloud, &code, back).await {
                 Ok(SignIn::Session(s)) => Ok(s),
                 Ok(SignIn::Offered(offer)) => {
                     return join_scanned(cloud, scan, offer, fingerprint).await;
@@ -1096,6 +1112,7 @@ fn spawn_sign_in(recover: Option<Zeroizing<String>>) {
             old.abort();
         }
     }
+    first
 }
 
 /// Scan to add on this device (spec 4.3.1): another phone scanned its code
@@ -1203,14 +1220,14 @@ pub async fn cloud_status() -> Status {
 }
 
 #[tauri::command]
-pub fn cloud_sign_in() -> Result<Status, String> {
+pub async fn cloud_sign_in() -> Result<Status, String> {
     if let Some(why) = keys_unavailable() {
         return Err(why);
     }
     phone()?;
     match status() {
         Status::Guest { .. } => {
-            spawn_sign_in(None);
+            let _ = spawn_sign_in(None).await;
             Ok(status())
         }
         s => Ok(s),
@@ -1224,7 +1241,7 @@ pub fn cloud_sign_in() -> Result<Status, String> {
 /// mistyped one) and is never logged. A wrong one ends as the guest notice
 /// `wrong_recovery_code`.
 #[tauri::command]
-pub fn cloud_recover(code: String) -> Result<Status, String> {
+pub async fn cloud_recover(code: String) -> Result<Status, String> {
     let code = Zeroizing::new(code);
     if let Some(why) = keys_unavailable() {
         return Err(why);
@@ -1235,7 +1252,7 @@ pub fn cloud_recover(code: String) -> Result<Status, String> {
     }
     match status() {
         Status::Guest { .. } => {
-            spawn_sign_in(Some(code));
+            let _ = spawn_sign_in(Some(code)).await;
             Ok(status())
         }
         s => Ok(s),

@@ -16,7 +16,7 @@
  */
 import { useState, type ReactNode } from 'react'
 
-import { isServer, pendingLabel, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
+import { phoneCloudOpenSignIn, isServer, pendingLabel, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
 import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { RecoveredNote } from '@/components/account/RecoverWithCode'
 import { SignOutDialog } from '@/components/account/SignOutDialog'
@@ -171,6 +171,7 @@ export function PhoneAccountContent({ onScan, large = false }: {
         intro={{ title: large ? null : welcomeTitle(self), body: SETUP_INTRO_PHONE }}
         busy={busy}
         autoOpen
+        openWindow={phoneCloudOpenSignIn}
         large={large}
         onSignIn={() => signIn.mutate()}
         onCancel={() => cancel.mutate()}

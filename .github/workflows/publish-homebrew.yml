@@ -1,13 +1,18 @@
 name: Update Homebrew Tap
 
 # Publishes the CLI formula (`brew install lthoangg/tap/openagentd`) from the
-# prebuilt archives release.yml attaches to the latest `v<X.Y.Z>` release.
+# prebuilt archives release.yml attaches to the `v<X.Y.Z>` release the
+# Release run built.
 # No Python or Rust toolchain is needed on the user's machine, and v2
 # formula installs move to v3 with a plain `brew upgrade`.
 #
-# The release is GitHub's "latest", which the final v2 release (2.27.0,
-# created with --latest=false) never becomes. Anything below 3.x is refused
-# so the formula cannot fall back to the Python package.
+# The version published is the one the triggering Release run built, found
+# by the commit its tag points at: a release only becomes GitHub's
+# "latest" once its full asset set is on it (scripts/mark_release_latest.sh),
+# so releases/latest still names the previous version while the desktop
+# installers are building. Anything below 3.x is refused so the formula
+# cannot fall back to the Python package (the final v2 release, 2.27.0, is
+# PyPI-only and carries no CLI archives either).
 
 on:
   workflow_run:
@@ -31,16 +36,50 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
 
     steps:
-      - name: Resolve latest release
+      - name: Resolve the release to publish
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The Release run this was triggered by: the versioned release it
+          # created points at this commit. Empty on a manual dispatch.
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          TAG=$(gh api repos/lthoangg/openagentd/releases/latest --jq .tag_name)
+          TAGS=$(gh release list --repo lthoangg/openagentd --limit 20 --json tagName --jq '.[].tagName')
+          TAG=""
+          if [ -n "$HEAD_SHA" ]; then
+            # The Release run completed: publish the version it built.
+            for candidate in $TAGS; do
+              case "$candidate" in v[0-9]*) ;; *) continue ;; esac
+              if [ "$(gh api "repos/lthoangg/openagentd/commits/$candidate" --jq .sha 2>/dev/null || true)" = "$HEAD_SHA" ]; then
+                TAG="$candidate"
+                break
+              fi
+            done
+            if [ -z "$TAG" ]; then
+              echo "::error::no v<X.Y.Z> release points at the Release run's commit $(printf '%s' "$HEAD_SHA" | cut -c1-7); refusing to publish"
+              exit 1
+            fi
+          else
+            # Manual re-run (e.g. after fixing the formula): the newest
+            # versioned release that carries the CLI checksums the formula
+            # needs, the same walk the cask workflow uses.
+            for candidate in $TAGS; do
+              case "$candidate" in v[0-9]*) ;; *) continue ;; esac
+              if gh release view "$candidate" --repo lthoangg/openagentd --json assets \
+                   --jq '.assets[].name' | grep -q '^openagentd-.*-aarch64-apple-darwin\.tar\.gz\.sha256$'; then
+                TAG="$candidate"
+                break
+              fi
+            done
+            if [ -z "$TAG" ]; then
+              echo "::error::no release with the CLI archives found; refusing to publish"
+              exit 1
+            fi
+          fi
           VERSION="${TAG#v}"
           case "$VERSION" in
-            [0-2].*) echo "::error::latest release $TAG is not v3+; refusing to publish"; exit 1 ;;
+            [0-2].*) echo "::error::release $TAG is not v3+; refusing to publish"; exit 1 ;;
           esac
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"

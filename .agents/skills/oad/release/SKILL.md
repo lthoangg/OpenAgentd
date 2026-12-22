@@ -126,6 +126,14 @@ commit: it refuses when the newest push run of appv3.yml, web.yml or tauri.yml
 did not succeed (fix or rerun the CI run on `main`, then dispatch again; there
 is no bypass input).
 
+The release is created with `--latest=false`: it becomes
+GitHub's "latest" only when its full asset set — every CLI archive with its
+`.sha256`, plus the `.dmg`, `.msi` and `.deb` with theirs — is on the tag,
+marked by `scripts/mark_release_latest.sh` from whichever workflow finishes
+last. Until then `install.sh`, `install.ps1`, `agentd upgrade` and
+`releases/latest` still resolve the previous version, which is the point:
+never advertise a release whose installers are not there yet.
+
 Write the notes (step 5) and apply them before the desktop build:
 
 ```bash
@@ -147,7 +155,11 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
   `latest.json` to the rolling `latest-desktop` release the updater reads.
 - It also uploads `<installer>.sha256` for the `.deb` and `.msi`; `install.sh` and
   `install.ps1` refuse a package without a matching one, so check both exist on the tag.
-- Homebrew formula and cask publish automatically after each workflow completes.
+  `scripts/mark_release_latest.sh` requires them to mark the release latest.
+- The Homebrew formula publishes when Release completes, for the version that
+  run built (it finds the release by the run's commit, because
+  `releases/latest` still names the previous version until the desktop
+  installers land); the cask publishes when Release Desktop completes.
 - If the push-triggered `tauri.yml` fails after the bump, the usual cause is a
   stale desktop or mobile `Cargo.lock`: fix it on `main` before rerunning.
 

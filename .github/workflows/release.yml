@@ -270,5 +270,18 @@ jobs:
             gh release create "$TAG" _artifacts/* \
               --title "$TAG" \
               --generate-notes \
-              --verify-tag
+              --verify-tag \
+              --latest=false
           fi
+
+      # ``gh release create`` would mark the release latest at once, ~15
+      # minutes before release-desktop.yml attaches the installers, and
+      # install.sh, install.ps1, `agentd upgrade` and the Homebrew formula
+      # all resolve releases/latest. The shared script marks it latest only
+      # once the full asset set (CLI archives + installers) is on the
+      # release; with the installers still missing here it exits 0.
+      - name: Mark the release latest once its full asset set is present
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: scripts/mark_release_latest.sh "$TAG"

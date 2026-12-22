@@ -679,7 +679,8 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --title "$TAG" \
-              --generate-notes
+              --generate-notes \
+              --latest=false
           fi
           for file in _release/*; do
             [ -f "$file" ] || continue
@@ -724,5 +725,19 @@ jobs:
             gh release create "$ROLLING_TAG" _release/latest.json \
               --title "Desktop updater manifest (rolling)" \
               --notes "$NOTES" \
-              --prerelease
+              --prerelease \
+              --latest=false
           fi
+
+      # ``gh release create`` would mark the release latest at once, before
+      # the other workflow's files land (or while this run builds only one
+      # platform). The shared script marks it latest only once the full set
+      # (CLI archives + installers, with checksums) is on the release; an
+      # incomplete set exits 0, which is the expected state of whichever
+      # workflow finishes first. Runs last so the updater feed above is
+      # never held up by it.
+      - name: Mark the release latest once its full asset set is present
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: scripts/mark_release_latest.sh "$TAG"

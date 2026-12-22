@@ -43,6 +43,8 @@ export interface MessageResponse {
   result_bytes?: number
   /** What a ``script`` call's closed row says, when ``result_omitted``. */
   script_run?: ScriptRunSummary
+  /** A failed ``shell`` call's exit code, when ``result_omitted``. */
+  exit_code?: number
 }
 
 /** A finished ``script`` call in short: what its row shows before its result is fetched. */
@@ -276,6 +278,12 @@ export interface ContentBlock {
   toolResultBytes?: number
   /** With ``toolResultBytes``, on a ``script`` call: what its closed row says. */
   toolScriptRun?: ScriptRunSummary
+  /**
+   * With ``toolResultBytes``, on a failed ``shell`` call: the exit code the
+   * server sent with the call, so the collapsed row says it before the
+   * output is fetched.
+   */
+  toolExitCode?: number
   durationMs?: number         // client-side elapsed since first chunk (what the live timer shows, frozen on completion)
   serverDurationMs?: number   // server-measured execution time from tool_end duration_ms
   startedAt?: number          // client timestamp when block was first created (for live elapsed display)

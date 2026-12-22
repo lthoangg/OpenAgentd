@@ -378,6 +378,7 @@ function completedTool(
     toolResult: omitted ? undefined : toolResult,
     ...(omitted ? { toolResultBytes: toolResult.omittedBytes } : {}),
     ...(omitted && toolResult.scriptRun ? { toolScriptRun: toolResult.scriptRun } : {}),
+    ...(omitted && toolResult.exitCode !== undefined ? { toolExitCode: toolResult.exitCode } : {}),
     durationMs: clientElapsedMs ?? block.durationMs,
     serverDurationMs: serverDurationMs ?? block.serverDurationMs,
     extra: extra ? { ...(block.extra ?? {}), ...extra } : block.extra,
@@ -387,9 +388,10 @@ function completedTool(
 /**
  * What a finished call brought: its result text, or how many bytes of it
  * stayed on the server (``result_omitted``) for the card to fetch, with
- * what a script's closed row says meanwhile.
+ * what a script's closed row says and a failed shell command's exit code
+ * meanwhile.
  */
-export type ToolResultArrival = string | { omittedBytes: number; scriptRun?: ScriptRunSummary } | undefined
+export type ToolResultArrival = string | { omittedBytes: number; scriptRun?: ScriptRunSummary; exitCode?: number } | undefined
 
 /** tool_end event — the call finished. See ``initToolInto``. */
 export function completeToolInto(

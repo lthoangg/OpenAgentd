@@ -206,7 +206,13 @@ pub(super) async fn git_diff(q: Qs) -> ApiResult<Response> {
     let (head, listed) = tokio::join!(git(&resolved, &["rev-parse", "--verify", "HEAD"]), git(&resolved, &["ls-files", "-z", "--others", "--exclude-standard"]));
     let has_head = head.is_some();
     // A scoped path is a file name, not a pattern (`app/[id].tsx`).
-    let mut args: Vec<&str> = if has_head { vec!["--literal-pathspecs", "diff", "HEAD"] } else { vec!["--literal-pathspecs", "diff"] };
+    // `--no-ext-diff --no-textconv`: the repo's own config must not command
+    // a program from a read-only call (see `READ_ONLY_GIT`).
+    let mut args: Vec<&str> = if has_head {
+        vec!["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "HEAD"]
+    } else {
+        vec!["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv"]
+    };
     args.push("--");
     args.extend(diff_paths.iter().map(String::as_str));
     let (tracked, stderr, code, tracked_trunc) = bounded_git_diff(&resolved, &args, max_chars).await?;
@@ -246,7 +252,8 @@ pub(super) async fn git_diff_files(q: Qs) -> ApiResult<Response> {
     let (head, untracked) = tokio::join!(git(&resolved, &["rev-parse", "--verify", "HEAD"]), git(&resolved, &["ls-files", "-z", "--others", "--exclude-standard"]));
     // `--no-renames`: a rename lists as a delete plus an add, as the diff
     // bodies show it.
-    let base: &[&str] = if head.is_some() { &["diff", "HEAD", "--no-renames", "-z"] } else { &["diff", "--no-renames", "-z"] };
+    let base: &[&str] =
+        if head.is_some() { &["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--no-renames", "-z"] } else { &["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "-z"] };
     let with = |flag: &'static str| -> Vec<&'static str> { base.iter().copied().chain([flag]).collect() };
     let (name_args, count_args) = (with("--name-status"), with("--numstat"));
     let (names, counts) = tokio::join!(git(&resolved, &name_args), git(&resolved, &count_args));
@@ -553,26 +560,77 @@ pub(super) async fn git_discard(raw: Bytes) -> ApiResult<Response> {
     if !root.join(".git").exists() {
         return Err(ApiError::bad_request("Not a git repository."));
     }
-    if rel.starts_with('/') || rel.split('/').any(|p| p == "..") {
+    if rel.starts_with('/') || rel.ends_with('/') || rel.split('/').any(|p| p == ".." || p.eq_ignore_ascii_case(".git")) {
         return Err(ApiError::bad_request("Invalid file path."));
     }
-    let abs = resolve(&root.join(rel));
-    if !abs.starts_with(resolve(&root)) {
-        return Err(ApiError::bad_request("Path escapes workspace root."));
-    }
+    // Before git changes anything. The entry discarded is the path itself,
+    // even when it is a symlink: only its parent is resolved.
+    resolve_parent(&root, rel)?;
     if status == "A" {
-        match std::fs::remove_file(&abs) {
+        // A file staged as new is in the index but not in HEAD, so
+        // discarding it removes it from the index too, not just the work
+        // tree. An untracked file is not in the index: nothing to remove. A
+        // lookup that fails (an unreadable or corrupt index) must not read
+        // as "not in the index": refuse, and delete nothing. `-f` because git
+        // refuses a file staged as new and then edited again.
+        let listed = match git(&rw, &["--literal-pathspecs", "ls-files", "-z", "--", rel]).await {
+            Some(s) => s,
+            None => return Err(ApiError::new(500, "Could not read the git index; nothing was discarded.")),
+        };
+        if !listed.trim_end_matches('\0').is_empty() {
+            let o = run_git_timeout(&root, &["--literal-pathspecs", "rm", "--cached", "-f", "-q", "--", rel], Duration::from_secs(10)).await?;
+            if o.code != 0 {
+                return Err(ApiError::new(500, format!("git rm failed: {}", o.stderr.trim())));
+            }
+        }
+        // Delete the entry itself, its parent resolved again right before:
+        // resolving the whole path would follow a symlink to its target
+        // and delete that instead.
+        let joined = root.join(rel);
+        let name = joined.file_name().ok_or_else(|| ApiError::bad_request("Invalid file path."))?;
+        let parent = resolve_parent(&root, rel)?;
+        match std::fs::remove_file(parent.join(name)) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(ApiError::new(500, format!("Could not delete file: {e}"))),
         }
     } else {
-        let o = run_git_timeout(&root, &["checkout", "--", rel], Duration::from_secs(10)).await?;
+        // Restore the file fully from HEAD and treat its name literally:
+        // `git checkout -- <rel>` restores from the index (staged edits
+        // stay) and reads the name as a pathspec pattern.
+        if git(&rw, &["rev-parse", "--verify", "--quiet", "HEAD"]).await.is_none() {
+            return Err(ApiError::bad_request("The repository has no commits to restore from yet."));
+        }
+        let o = run_git_timeout(&root, &["--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree", "--", rel], Duration::from_secs(10)).await?;
         if o.code != 0 {
-            return Err(ApiError::new(500, format!("git checkout failed: {}", o.stderr.trim())));
+            return Err(ApiError::new(500, format!("git restore failed: {}", o.stderr.trim())));
+        }
+        // A conflicted path (a merge left it `UU`) comes back as HEAD's
+        // version with every conflict stage gone; a stage that survived
+        // would leave the file half done, so say so.
+        let stages = match git(&rw, &["--literal-pathspecs", "ls-files", "-u", "-z", "--", rel]).await {
+            Some(s) => s,
+            None => return Err(ApiError::new(500, "Could not read the git index after restoring; the file may be half done.")),
+        };
+        if !stages.trim_end_matches('\0').is_empty() {
+            return Err(ApiError::new(500, format!("git restore left {rel} conflicted.")));
         }
     }
     Ok(json(json!({"workspace": workspace, "path": rel, "status": status})))
+}
+
+/// The workspace-root-relative `rel`'s parent directory, resolved: symlinks
+/// in it are followed, and the result must stay inside the workspace root.
+/// The last component is not resolved: a symlink there is the entry itself,
+/// and following it would act on — or refuse — its target.
+fn resolve_parent(root: &Path, rel: &str) -> ApiResult<PathBuf> {
+    let joined = root.join(rel);
+    let parent = joined.parent().ok_or_else(|| ApiError::bad_request("Invalid file path."))?;
+    let parent = resolve(parent);
+    if !parent.starts_with(resolve(root)) {
+        return Err(ApiError::bad_request("Path escapes workspace root."));
+    }
+    Ok(parent)
 }
 
 pub(super) async fn commit_diff(q: Qs) -> ApiResult<Response> {
@@ -585,7 +643,9 @@ pub(super) async fn commit_diff(q: Qs) -> ApiResult<Response> {
     if !Path::new(&resolved).join(".git").exists() {
         return Err(ApiError::bad_request("Not a git repository."));
     }
-    let diff = git(&resolved, &["show", "--no-notes", "--pretty=format:", &sha]).await.ok_or_else(|| ApiError::not_found("Commit not found or failed to retrieve diff."))?;
+    let diff = git(&resolved, &["show", "--no-notes", "--no-ext-diff", "--no-textconv", "--pretty=format:", &sha])
+        .await
+        .ok_or_else(|| ApiError::not_found("Commit not found or failed to retrieve diff."))?;
     Ok(json(json!({"sha": sha, "diff": diff})))
 }
 

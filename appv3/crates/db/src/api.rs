@@ -198,6 +198,67 @@ pub fn script_run(tool: &str, content: &str) -> Option<Value> {
     Some(Value::Object(run))
 }
 
+/// What a failed `shell` row says while its result stays on the server:
+/// the exit code from the result's own status line (`[Failed — exit code 3]`,
+/// written by `appv3_tools::shell`). It follows the web's `parseShellOutcome`
+/// (`web/src/components/ToolCall/summary.ts`) rule for rule, so the row says
+/// the same code live and after its result is fetched; the two share one
+/// table of inputs in their tests. A signal kill's code
+/// (`[Failed — exit code 137 (SIGKILL)]`) reads as its number. `None` for
+/// another tool, a first line that is not a `[Failed …]`/`[Error …]` status,
+/// or one without a numeric code — a success carries no code to send (the
+/// web's own parser reads 0 there, which its row treats as no code).
+/// Sessions saved before this read the same: the code comes from the stored
+/// result's text, with no migration.
+pub fn shell_exit_code(tool: &str, content: &str) -> Option<i64> {
+    if tool != "shell" {
+        return None;
+    }
+    // The web reads the first line, trimmed, against
+    // `/^\[(Succeeded|Failed|Error|Timed out)([^\]]*)\]/i`.
+    let first = content.split('\n').next().unwrap_or_default().trim();
+    let (inside, _) = first.strip_prefix('[')?.split_once(']')?;
+    let lower = inside.to_ascii_lowercase();
+    // Only a Failed or Error line carries a code; Succeeded and Timed out do not.
+    let tail = lower.strip_prefix("failed").map(|_| &inside["failed".len()..]).or_else(|| lower.strip_prefix("error").map(|_| &inside["error".len()..]))?;
+    scan_exit_code(&tail.to_ascii_lowercase())
+}
+
+/// The web's `/exit(?: code)?\s*(-?\d+)/i` on the status line's inside: the
+/// first full match left to right — `exit`, an optional ` code` (with its
+/// space), any whitespace, then an optional `-` and digits. `exitcode 3`
+/// matches nothing there, and here.
+fn scan_exit_code(lower: &str) -> Option<i64> {
+    let mut i = 0;
+    while let Some(off) = lower[i..].find("exit") {
+        let mut j = i + off + "exit".len();
+        if lower[j..].starts_with(" code") {
+            j += " code".len();
+        }
+        while j < lower.len() {
+            let c = lower[j..].chars().next().unwrap();
+            if !c.is_whitespace() {
+                break;
+            }
+            j += c.len_utf8();
+        }
+        let mut digits = String::new();
+        if lower.as_bytes().get(j) == Some(&b'-') {
+            digits.push('-');
+            j += 1;
+        }
+        while matches!(lower.as_bytes().get(j), Some(b) if b.is_ascii_digit()) {
+            digits.push(lower.as_bytes()[j] as char);
+            j += 1;
+        }
+        if !digits.is_empty() {
+            return digits.parse().ok();
+        }
+        i += off + 1;
+    }
+    None
+}
+
 /// `extra` keys no client reads: a tool result's image `parts`, the
 /// provider replay state (Anthropic raw blocks and thinking signatures,
 /// OpenAI reasoning items), which the agent reads from the database, and
@@ -461,6 +522,9 @@ impl Serialize for View<'_> {
                 if let Some(run) = r.name.as_deref().and_then(|n| script_run(n, v)) {
                     m.serialize_entry("script_run", &run)?;
                 }
+                if let Some(code) = r.name.as_deref().and_then(|n| shell_exit_code(n, v)) {
+                    m.serialize_entry("exit_code", &code)?;
+                }
             } else {
                 m.serialize_entry("content", v)?;
             }
@@ -679,6 +743,42 @@ mod tests {
         assert_eq!(message_response(&user)["content"], json!("hi"));
     }
 
+    /// A failed shell command's row says its exit code while the output
+    /// stays on the server, so the collapsed row shows `exit 3`; a
+    /// successful one keeps showing its time. Sessions saved before this
+    /// read the same: the code comes from the stored result's own text,
+    /// with no migration.
+    #[test]
+    fn exit_code_inline_marks_a_failed_shell_row() {
+        let mut r = row("tool");
+        r.name = Some("shell".into());
+        r.tool_call_id = Some("c1".into());
+        r.content = Some("[Failed — exit code 3]\n\nboom".into());
+        let m = message_response(&r);
+        assert!(!m.contains_key("content"));
+        assert_eq!(m["result_omitted"], json!(true));
+        assert_eq!(m["exit_code"], json!(3));
+        // A signal kill carries its code, with or without the signal name.
+        r.content = Some("[Failed — exit code 137 (SIGKILL)]".into());
+        assert_eq!(message_response(&r)["exit_code"], json!(137));
+        // A success, a timeout and another tool carry no code.
+        r.content = Some("[Succeeded]\n\nall green".into());
+        let m = message_response(&r);
+        assert_eq!(m["result_omitted"], json!(true));
+        assert!(!m.contains_key("exit_code"));
+        r.content = Some("[Timed out after 30s]".into());
+        assert!(!message_response(&r).contains_key("exit_code"));
+        r.name = Some("read".into());
+        r.content = Some("[Failed — exit code 3]".into());
+        assert!(!message_response(&r).contains_key("exit_code"));
+        // A result that rides with the call keeps its text and no code.
+        r.name = Some("shell".into());
+        r.content = Some("[Started in the background: command 3]".into());
+        let m = message_response(&r);
+        assert_eq!(m["content"], json!("[Started in the background: command 3]"));
+        assert!(!m.contains_key("exit_code"));
+    }
+
     #[test]
     fn a_script_result_gives_what_its_closed_row_says() {
         let run = |text: &str| script_run("script", text);
@@ -695,6 +795,32 @@ mod tests {
         assert_eq!(run("calls (two, 1.0 s):\noutput:\n"), None);
         assert_eq!(run("calls (2, 1.0 s):\n→ read a · 1 ms · 1 chars"), None, "no output section");
         assert_eq!(script_run("read", "calls (3, 1.8 s):\noutput:\nhi"), None);
+    }
+
+    /// The same table the web's `parseShellOutcome` reads
+    /// (`web/src/__tests__/components/ToolCall.shell-outcome.test.ts`): the
+    /// collapsed row must say the same code here and there.
+    #[test]
+    fn shell_exit_code_matches_the_web_parser_on_one_table() {
+        let table = [
+            ("[Failed — exit code 3]", Some(3)),
+            ("[Failed — exit code 3]\n\nboom", Some(3)),
+            ("[Failed — exit code 137 (SIGKILL)]", Some(137)),
+            ("[Failed — exit  3]", Some(3)),
+            ("[Failed — exit code -1]", Some(-1)),
+            ("[Failed — exitcode 3]", None),
+            ("[Failed — killed]", None),
+            ("[Failed]", None),
+            ("  [Failed — exit code 3]", Some(3)),
+            ("\n[Failed — exit code 3]", None),
+            ("[Timed out after 30s]", None),
+            ("boom with no status line", None),
+        ];
+        for (input, expected) in table {
+            assert_eq!(shell_exit_code("shell", input), expected, "{input:?}");
+        }
+        // Another tool never carries one.
+        assert_eq!(shell_exit_code("read", "[Failed — exit code 3]"), None);
     }
 
     /// Some cards read one kind of answer only (an opened preview, the

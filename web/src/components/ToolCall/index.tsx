@@ -92,6 +92,8 @@ interface ToolCallProps {
   resultBytes?: number
   /** A finished ``script`` call whose result stayed on the server: what its closed row says. */
   scriptRun?: ScriptRunSummary
+  /** A failed ``shell`` call whose result stayed on the server: the exit code the server sent with it, shown on the collapsed row. */
+  exitCode?: number
   /**
    * Set when ``args`` is the short form history sends (a shell call without
    * its command, a patch's files, a plan without its Markdown): the full
@@ -163,7 +165,7 @@ const APPROVAL_TONE = {
   muted: '',
 } as const
 
-export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, result: inlineResult, resultBytes, scriptRun: sentScriptRun, argsBytes, durationMs, startedAt, toolCallId, permission }: ToolCallProps) {
+export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, result: inlineResult, resultBytes, scriptRun: sentScriptRun, exitCode: sentExitCode, argsBytes, durationMs, startedAt, toolCallId, permission }: ToolCallProps) {
   // Hooks must be called unconditionally — before any early returns
   // Closed until the user opens it; nothing opens the row on its own.
   const [expanded, setManualExpanded] = useState(false)
@@ -424,6 +426,10 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
               <span className={APPROVAL_TONE[approvalLabel.tone]}>{approvalLabel.text}</span>
             ) : shellParsed?.exitCode ? (
               <span className="text-(--color-diff-del-text)">exit {shellParsed.exitCode}</span>
+            ) : sentExitCode ? (
+              // The output stayed on the server: the exit code came with
+              // the call, so the row says it before the output is fetched.
+              <span className="text-(--color-diff-del-text)">exit {sentExitCode}</span>
             ) : memoryOutcome && memoryRoom(memoryOutcome) ? (
               <span>{memoryRoom(memoryOutcome)}</span>
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null

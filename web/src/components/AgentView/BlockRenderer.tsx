@@ -189,6 +189,7 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
             result={block.toolResult}
             resultBytes={block.toolResultBytes}
             scriptRun={block.toolScriptRun}
+            exitCode={block.toolExitCode}
             argsBytes={block.toolArgsBytes}
             durationMs={block.durationMs}
             startedAt={block.startedAt}

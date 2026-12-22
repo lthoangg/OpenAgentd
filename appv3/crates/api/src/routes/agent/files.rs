@@ -43,7 +43,13 @@ fn is_unlisted_ignored_name(name: &str) -> bool {
 /// `.git/index.lock` to save a refreshed index, so the agent's own `git
 /// add`/`commit` collides with them, and a killed call strands the lock.
 /// `git diff` ignores `--no-optional-locks`, hence `diff.autoRefreshIndex`.
-const READ_ONLY_GIT: [&str; 3] = ["--no-optional-locks", "-c", "diff.autoRefreshIndex=false"];
+/// `core.fsmonitor=false` and `log.showSignature=false`: a repo's own config
+/// must not command a program from these calls; the diff-producing ones add
+/// `--no-ext-diff --no-textconv` for the same reason. The boundary, by
+/// decision: a `filter.*.clean` the repo configures still runs, because Git
+/// LFS needs it, and the user's own discard, undo and revert run git as the
+/// user would, hooks included.
+const READ_ONLY_GIT: [&str; 7] = ["--no-optional-locks", "-c", "diff.autoRefreshIndex=false", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false"];
 
 pub fn router() -> Router<AppState> {
     Router::new()

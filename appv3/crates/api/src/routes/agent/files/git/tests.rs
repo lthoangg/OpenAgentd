@@ -409,6 +409,38 @@ async fn discard_symlink_refuses_a_parent_directory_that_links_outside() {
     assert_eq!(std::fs::read_to_string(outside.path().join("f.txt")).unwrap(), "x\n");
 }
 
+/// A refused discard changes nothing: here the file was staged before its
+/// directory became a link to somewhere outside.
+#[cfg(unix)]
+#[tokio::test]
+async fn discard_symlink_refusal_leaves_the_index_alone() {
+    let d = repo_on_main();
+    let outside = tempfile::tempdir().unwrap();
+    let dir = d.path().join("sub");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("f.txt"), "x\n").unwrap();
+    git_ok(d.path(), &["add", "sub/f.txt"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::os::unix::fs::symlink(outside.path(), &dir).unwrap();
+    let refused = git_discard(ws_body(d.path(), json!({"path": "sub/f.txt", "status": "A"}))).await;
+    assert_eq!(refused.err().map(|e| e.into_response().status().as_u16()), Some(400));
+    let listed = git_stdout(d.path(), &["ls-files", "--", "sub/f.txt"]).unwrap();
+    assert_eq!(listed.trim(), "sub/f.txt", "the refused discard took it out of the index");
+}
+
+/// Git's own files are not changes, and a trailing slash names a folder.
+#[tokio::test]
+async fn discard_refuses_git_files_and_folder_paths() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+    for path in [".git/config", ".GIT/config", "new.txt/"] {
+        let refused = git_discard(ws_body(d.path(), json!({"path": path, "status": "A"}))).await;
+        assert_eq!(refused.err().map(|e| e.into_response().status().as_u16()), Some(400), "{path}");
+    }
+    assert!(d.path().join(".git/config").exists());
+    assert!(d.path().join("new.txt").exists());
+}
+
 /// Discard restores a file fully from HEAD and treats its name literally:
 /// `git checkout -- <rel>` restores from the index (staged edits stay) and
 /// reads the name as a pathspec pattern.

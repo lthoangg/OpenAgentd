@@ -560,9 +560,12 @@ pub(super) async fn git_discard(raw: Bytes) -> ApiResult<Response> {
     if !root.join(".git").exists() {
         return Err(ApiError::bad_request("Not a git repository."));
     }
-    if rel.starts_with('/') || rel.split('/').any(|p| p == "..") {
+    if rel.starts_with('/') || rel.ends_with('/') || rel.split('/').any(|p| p == ".." || p.eq_ignore_ascii_case(".git")) {
         return Err(ApiError::bad_request("Invalid file path."));
     }
+    // Before git changes anything. The entry discarded is the path itself,
+    // even when it is a symlink: only its parent is resolved.
+    resolve_parent(&root, rel)?;
     if status == "A" {
         // A file staged as new is in the index but not in HEAD, so
         // discarding it removes it from the index too, not just the work
@@ -580,7 +583,7 @@ pub(super) async fn git_discard(raw: Bytes) -> ApiResult<Response> {
                 return Err(ApiError::new(500, format!("git rm failed: {}", o.stderr.trim())));
             }
         }
-        // Delete the entry itself, resolved right before the delete:
+        // Delete the entry itself, its parent resolved again right before:
         // resolving the whole path would follow a symlink to its target
         // and delete that instead.
         let joined = root.join(rel);
@@ -592,9 +595,6 @@ pub(super) async fn git_discard(raw: Bytes) -> ApiResult<Response> {
             Err(e) => return Err(ApiError::new(500, format!("Could not delete file: {e}"))),
         }
     } else {
-        // The entry git restores is the path itself, even when it is a
-        // symlink or a type change to one: only the parent is resolved.
-        resolve_parent(&root, rel)?;
         // Restore the file fully from HEAD and treat its name literally:
         // `git checkout -- <rel>` restores from the index (staged edits
         // stay) and reads the name as a pathspec pattern.

@@ -634,3 +634,161 @@ fn a_plugins_server_gets_no_secret_references_filled_in() {
     assert_eq!(launch_values("plug/srv", Some("plug"), &values), values);
     assert_eq!(launch_values("srv", None, &values)["Authorization"], "Bearer s3cret");
 }
+
+/// A Streamable HTTP server that keeps sessions, with two switches: `drop`
+/// ends the live session on the next request that carries it (answering
+/// 404), and `broken` answers 404 to every request. Returns the URL, the
+/// request log, and the two switches.
+async fn dropping_session_server() -> (String, Arc<Mutex<Vec<String>>>, Arc<std::sync::atomic::AtomicBool>, Arc<std::sync::atomic::AtomicBool>) {
+    use axum::http::{HeaderMap, Method, StatusCode};
+    use axum::response::IntoResponse;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let drop = Arc::new(AtomicBool::new(false));
+    let broken = Arc::new(AtomicBool::new(false));
+    let open: Arc<Mutex<Vec<String>>> = Arc::default();
+    let opened = Arc::new(AtomicUsize::new(0));
+    let handle = {
+        let (log, drop, broken, open, opened) = (log.clone(), drop.clone(), broken.clone(), open.clone(), opened.clone());
+        move |method: Method, headers: HeaderMap, body: String| {
+            let (log, drop, broken, open, opened) = (log.clone(), drop.clone(), broken.clone(), open.clone(), opened.clone());
+            async move {
+                let session = headers.get("mcp-session-id").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                let known = open.lock().unwrap().contains(&session);
+                if broken.load(Ordering::SeqCst) {
+                    log.lock().unwrap().push(format!("404 {method} {session}"));
+                    return StatusCode::NOT_FOUND.into_response();
+                }
+                if method == Method::DELETE {
+                    log.lock().unwrap().push(format!("DELETE {session}"));
+                    open.lock().unwrap().retain(|s| *s != session);
+                    return StatusCode::OK.into_response();
+                }
+                if method != Method::POST {
+                    return StatusCode::METHOD_NOT_ALLOWED.into_response();
+                }
+                let msg: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                let (Some(id), Some(what)) = (msg.get("id").cloned(), msg["method"].as_str()) else { return StatusCode::ACCEPTED.into_response() };
+                if what == "initialize" {
+                    let session = format!("s-{}", opened.fetch_add(1, Ordering::SeqCst) + 1);
+                    log.lock().unwrap().push(format!("initialize {session}"));
+                    open.lock().unwrap().push(session.clone());
+                    let result = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "fake", "version": "1"}});
+                    return ([("mcp-session-id", session)], axum::Json(json!({"jsonrpc": "2.0", "id": id, "result": result}))).into_response();
+                }
+                log.lock().unwrap().push(format!("{what} {session}"));
+                if !known || drop.swap(false, Ordering::SeqCst) {
+                    if known {
+                        open.lock().unwrap().retain(|s| *s != session);
+                    }
+                    return StatusCode::NOT_FOUND.into_response();
+                }
+                let result = match msg["method"].as_str() {
+                    Some("tools/call") => json!({"content": [{"type": "text", "text": "drawn"}]}),
+                    _ => json!({"tools": [{"name": "draw", "description": "Draw on the canvas"}]}),
+                };
+                axum::Json(json!({"jsonrpc": "2.0", "id": id, "result": result})).into_response()
+            }
+        }
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, axum::Router::new().fallback(axum::routing::any(handle))).await.unwrap() });
+    (url, log, drop, broken)
+}
+
+/// A ready server's session manager for the session-drop tests.
+async fn dropped_session_manager(url: String) -> (Arc<McpManager>, Arc<Runner>, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = config::parse_config(&json!({"servers": {"t-dropped": {"url": url}}})).unwrap();
+    let m = Arc::new(McpManager { sessions: Arc::new(sessions::SessionStore::at(dir.path().join("mcp-sessions.json"))), ..Default::default() });
+    m.spawn_runner("t-dropped", &cfg.servers["t-dropped"]);
+    m.wait_until_ready(Duration::from_secs(20)).await;
+    let runner = m.runners.read().unwrap().get("t-dropped").cloned().expect("spawned above");
+    assert_eq!(m.get_status("t-dropped").unwrap().state.as_str(), "ready", "the server did not become ready: {:?}", m.get_status("t-dropped"));
+    (m, runner, dir)
+}
+
+/// A remote server that drops its session: the loss is signalled and the
+/// runner reconnects through its backoff, and the next call works. The call
+/// that met the 404 is not repeated — it may have taken effect — and its
+/// error tells the model to check before repeating it.
+#[tokio::test]
+async fn session_dropped_reconnects_without_repeating_the_call() {
+    let (url, log, drop, _broken) = dropping_session_server().await;
+    let (m, runner, _dir) = dropped_session_manager(url).await;
+    let client = runner.client().expect("ready");
+    drop.store(true, std::sync::atomic::Ordering::SeqCst);
+    let e = client.call_tool("draw", json!({})).await.unwrap_err();
+    let msg = e.to_string();
+    assert!(msg.contains("dropped"), "{msg}");
+    assert!(msg.contains("Check before repeating"), "{msg}");
+    let back = tokio::time::timeout(Duration::from_secs(20), async {
+        while !log.lock().unwrap().iter().any(|l| l.starts_with("initialize s-2")) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(back.is_ok(), "not reconnected: {:?}", log.lock().unwrap());
+    m.wait_until_ready(Duration::from_secs(20)).await;
+    assert_eq!(m.get_status("t-dropped").unwrap().state.as_str(), "ready");
+    let out = runner.client().expect("ready again").call_tool("draw", json!({})).await.unwrap();
+    assert!(out.get("content").is_some());
+    // The failed call is not repeated: it went out once, against the dropped
+    // session. (The `tools/call s-2` above is this test checking the new one.)
+    let log = log.lock().unwrap().clone();
+    assert_eq!(log.iter().filter(|l| l.starts_with("tools/call s-1")).count(), 1, "{log:?}");
+    m.stop_all().await;
+}
+
+/// Several calls meeting the dropped session's 404 at once cause one
+/// reconnect, not one per call.
+#[tokio::test]
+async fn session_dropped_parallel_calls_reconnect_once() {
+    let (url, log, drop, _broken) = dropping_session_server().await;
+    let (m, runner, _dir) = dropped_session_manager(url).await;
+    let client = runner.client().expect("ready");
+    drop.store(true, std::sync::atomic::Ordering::SeqCst);
+    let (a, b) = tokio::join!(client.call_tool("draw", json!({})), client.call_tool("draw", json!({})));
+    assert!(a.is_err(), "{a:?}");
+    assert!(b.is_err(), "{b:?}");
+    let back = tokio::time::timeout(Duration::from_secs(20), async {
+        while log.lock().unwrap().iter().filter(|l| l.starts_with("initialize s-")).count() < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        // A second reconnect would show up as one more handshake.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    })
+    .await;
+    assert!(back.is_ok(), "not reconnected: {:?}", log.lock().unwrap());
+    let log = log.lock().unwrap().clone();
+    assert_eq!(log.iter().filter(|l| l.starts_with("initialize ")).count(), 2, "{log:?}");
+    m.wait_until_ready(Duration::from_secs(20)).await;
+    assert_eq!(m.get_status("t-dropped").unwrap().state.as_str(), "ready");
+    m.stop_all().await;
+}
+
+/// A server that answers 404 to every session: the runner tries again up to
+/// its limit and then ends in `error`, not going for ever.
+#[tokio::test]
+async fn session_dropped_never_coming_back_ends_in_failed() {
+    let (url, log, _drop, broken) = dropping_session_server().await;
+    let (m, runner, _dir) = dropped_session_manager(url).await;
+    broken.store(true, std::sync::atomic::Ordering::SeqCst);
+    let client = runner.client().expect("ready");
+    let call = tokio::time::timeout(Duration::from_secs(10), client.call_tool("draw", json!({}))).await;
+    assert!(call.is_ok(), "the call that meets the dropped session did not answer within 10 s");
+    let mut state = runner.state.subscribe();
+    // The wait's `Ref` holds the channel's read lock: it must drop before
+    // anything writes the state again (a later `stop_all` would deadlock).
+    let reached_error = tokio::time::timeout(Duration::from_secs(30), async { state.wait_for(|s| *s == Error).await.is_ok() }).await;
+    assert_eq!(reached_error, Ok(true), "waited 30 s for the runner to fail; still {:?}", runner.state());
+    let st = m.get_status("t-dropped").unwrap();
+    assert_eq!(st.state.as_str(), "error");
+    assert!(st.error.as_deref().is_some_and(|e| e.contains("did not come back")), "{st:?}");
+    // The attempts stopped: the log no longer grows.
+    let n = log.lock().unwrap().len();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(log.lock().unwrap().len(), n, "the runner kept going after it failed: {:?}", log.lock().unwrap());
+    m.stop_all().await;
+}

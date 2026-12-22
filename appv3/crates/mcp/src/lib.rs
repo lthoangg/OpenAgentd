@@ -593,7 +593,15 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
             return;
         }
         tracing::warn!("mcp_server_reconnecting name={} transport={} try={} err={}", name, cfg.transport(), tries, error);
-        if !runner.lose(format!("{error} Reconnecting.")) {
+        // A ready server goes back to `starting`; a start already being
+        // retried (a lost connection, or a first start worth trying again)
+        // is there already. A stop that got there first ends the runner.
+        let reconnecting = match runner.state() {
+            RunnerState::Ready => runner.lose(format!("{error} Reconnecting.")),
+            RunnerState::Starting => true,
+            _ => false,
+        };
+        if !reconnecting {
             wait_stopping(runner.state.subscribe()).await;
             runner.settle(RunnerEvent::Finished, None);
             return;

@@ -1,4 +1,4 @@
-// size-ceiling: 1140 — split the request handler from connection start and stop
+// size-ceiling: 1030 — split the connection loop from sign-in and sign-out
 //! OpenAgentd Cloud accounts on a host (the desktop sidecar or a CLI
 //! server): sign-in, the presence socket, relay sessions into this server,
 //! and links out to the account's other computers ([`controller`]).
@@ -14,6 +14,7 @@ pub mod connector;
 pub mod controller;
 pub mod direct;
 pub mod engine;
+mod handler;
 pub mod invite;
 pub mod ledger;
 pub mod letters;
@@ -25,6 +26,7 @@ mod state;
 
 pub use clients::set_clients_for_tests;
 pub(crate) use clients::{http, http1};
+use handler::{note_departed, persist_ledger, Handler, RosterNote};
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -36,7 +38,7 @@ use openagentd_cloud::api::Cloud;
 use openagentd_cloud::endpoints::Endpoints;
 use openagentd_cloud::flows::{FlowError, GenesisDraft, Member, Removal, Session};
 use openagentd_cloud::keys::Roles;
-use openagentd_cloud::relay::{self, HostHandler, HostOptions, RelayError, Sessions, TunnelEnd};
+use openagentd_cloud::relay::{self, HostHandler, HostOptions, RelayError, Sessions};
 use openagentd_cloud::roster::{self, Roster};
 use openagentd_cloud::store::{self as idstore, FileStore, Identity};
 use serde::Serialize;
@@ -580,128 +582,6 @@ fn spawn_run(identity: Identity, recovered: bool) {
     let handle = tokio::spawn(run(identity));
     if let Some(old) = host().run.lock().expect("cloud run").replace(handle) {
         old.abort();
-    }
-}
-
-/// What the host does with relay sessions, from its verified roster.
-struct Handler {
-    roster: Arc<RwLock<Roster>>,
-    me: String,
-    /// Devices the cloud said were removed or left, and the last contact
-    /// with the cloud ([`ledger::Ledger`], spec 3.3). A device that left
-    /// stays in the signed roster until a signer rewrites it, so the roster
-    /// alone would still admit it. Saved on disk with `K`.
-    ledger: Arc<RwLock<ledger::Ledger>>,
-    resync: mpsc::UnboundedSender<RosterNote>,
-}
-
-impl Handler {
-    fn departed(&self, device_id: &str) -> bool {
-        self.ledger.read().map(|l| l.is_departed(device_id)).unwrap_or(true)
-    }
-}
-
-/// What a presence `roster` message asks of the host.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RosterNote {
-    /// This host is listed as revoked. The list is unsigned: stop relaying
-    /// and confirm with a signed roster fetch before erasing anything.
-    Check,
-    /// The stored version is newer than ours: fetch and verify it.
-    Fetch,
-    /// Nothing new to fetch (a repeat, or a leave, which changes no version).
-    Nothing,
-    /// Check in with the cloud (the device list) if a minute has passed.
-    Contact,
-}
-
-/// Reads a presence `roster` message. `revoked` repeats devices for about
-/// 16 minutes, so this is idempotent; only a newer `version` is fetched.
-fn read_roster_note(me: &str, known_version: u64, version: u64, revoked: &[String]) -> RosterNote {
-    if revoked.iter().any(|d| d == me) {
-        RosterNote::Check
-    } else if version > known_version {
-        RosterNote::Fetch
-    } else {
-        RosterNote::Nothing
-    }
-}
-
-/// Saves the ledger next to `K`.
-fn persist_ledger(l: &ledger::Ledger) {
-    if let Err(e) = state::update_identity(&identity_store(), |id| {
-        l.write_into(id);
-        true
-    }) {
-        tracing::warn!("cloud_ledger_save_failed error={e}");
-    }
-}
-
-/// Notes departed devices (from the relay or the device list), saves the
-/// ledger when it changed, and closes the new ones' sessions everywhere.
-fn note_departed(ledger: &RwLock<ledger::Ledger>, roster: &RwLock<Roster>, me: &str, ids: &[String]) {
-    let (Ok(mut l), Ok(r)) = (ledger.write(), roster.read()) else { return };
-    let before = l.clone();
-    let added = l.note(&r, me, ids);
-    if *l != before {
-        persist_ledger(&l);
-    }
-    drop((l, r));
-    for d in added {
-        revoke_everywhere(&d);
-    }
-}
-
-impl HostHandler for Handler {
-    fn controller_box(&self, device_id: &str) -> Option<[u8; 32]> {
-        if device_id == self.me || self.departed(device_id) {
-            return None;
-        }
-        // Only a device the roster lets open sessions (`client`, spec 3.4).
-        self.roster.read().ok()?.body.client(device_id).map(|d| d.box_key())
-    }
-
-    fn serve(&self, stream: openagentd_cloud::mux::Stream, from: String) {
-        tokio::spawn(connector::serve(stream, from));
-    }
-
-    fn admit_direct(&self, static_key: &[u8; 32]) -> Option<String> {
-        if !direct_admits() || !direct::setting().on {
-            return None;
-        }
-        if !self.ledger.read().ok()?.fresh(now_ms()) {
-            return None;
-        }
-        let roster = self.roster.read().ok()?;
-        // This host takes sessions only while its own entry is a server.
-        if !roster.body.device(&self.me).is_some_and(|d| d.server) {
-            return None;
-        }
-        let d = roster.body.by_box(static_key)?;
-        let id = d.id.clone();
-        drop(roster);
-        // The same question as a relay offer: active, `client`, not departed.
-        self.controller_box(&id).map(|_| id)
-    }
-
-    fn on_session_end(&self, _from: &str, end: &TunnelEnd) {
-        // Why a phone's session ended: `cause=deadline` is this host giving
-        // up a socket that went quiet; `cause=closed` came from the relay.
-        tracing::info!("cloud_session_ended {end}");
-    }
-
-    fn on_roster(&self, version: u64, revoked: Vec<String>) {
-        // The relay already closed the listed devices' relay sessions; the
-        // ledger closes their direct ones and keeps them out.
-        note_departed(&self.ledger, &self.roster, &self.me, &revoked);
-        // A roster message is a reason to check in with the cloud (the
-        // contact is limited to once a minute).
-        let _ = self.resync.send(RosterNote::Contact);
-        let known = self.roster.read().map(|r| r.version()).unwrap_or(0);
-        let note = read_roster_note(&self.me, known, version, &revoked);
-        if note != RosterNote::Nothing {
-            let _ = self.resync.send(note);
-        }
     }
 }
 

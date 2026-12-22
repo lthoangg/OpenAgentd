@@ -46,6 +46,7 @@ pub mod nonce;
 pub mod recovery;
 pub mod relay;
 pub mod roster;
+pub mod send_rule;
 pub mod store;
 pub mod tokens;
 

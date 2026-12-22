@@ -1,7 +1,7 @@
 // Not compiled: the React Compiler skipped InputComposer (a ref read in
 // render) before its split; compiling it is a change of its own to verify.
 'use no memo'
-import { useRef, useState, useCallback, forwardRef, useEffect, type ReactNode } from 'react'
+import { useId, useRef, useState, useCallback, forwardRef, useEffect, type ReactNode } from 'react'
 import { Paperclip } from 'lucide-react'
 import { FilePreviewStrip } from '../FilePreviewStrip'
 import { Collapsible } from '@/components/ui/collapsible'
@@ -50,7 +50,12 @@ const MIN_LINES_CLASS = { 1: '', 2: 'min-h-[2lh]', 3: 'min-h-[3lh]', 4: 'min-h-[
 export type { FileRef } from './mentions'
 
 export interface InputComposerProps {
-  onSubmit: (message: string, files?: File[], mentionedFiles?: string[], delivery?: SendDelivery) => void
+  /**
+   * Resolves (or answers) ``true`` when a blocked send's text was handled —
+   * a command or a form — so the box clears for it, as a send that goes out
+   * does. Anything else leaves the draft whole.
+   */
+  onSubmit: (message: string, files?: File[], mentionedFiles?: string[], delivery?: SendDelivery) => void | boolean | Promise<void | boolean>
   onStop?: () => void
   onSlashCommand?: (id: string) => void
   onSnippetCommand?: (id: string) => Promise<string | null> | string | null
@@ -218,6 +223,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   // The Plan tab's comments: one chip, written after the design feedback.
   const [planComments, setPlanComments] = useState<PlanCommentsBlock | null>(null)
   const [isComposing, setIsComposing] = useState(false)
+  // The blocked reason's id, so the box can point a screen reader at it.
+  const blockedReasonId = useId()
 
   /** Last submitted draft, held only until the send is confirmed or restored. */
   const lastSubmissionRef = useRef<ComposerSubmission | null>(null)
@@ -327,6 +334,24 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     setSnippetRange(null)
   }, [setHistoryIndex, setMentionRange, setSnippetRange])
 
+  // What a send leaves behind: the prompt joins the history and the box
+  // clears. A send that goes out always ends here; a blocked send ends here
+  // only when its text was a command or form the parent handled.
+  const clearAfterSubmit = useCallback((message: string) => {
+    rememberPrompt(message)
+    setValue('')
+    setFiles([])
+    setMentions([])
+    setPastedTexts([])
+    setDesignFeedback([])
+    setPlanComments(null)
+    resetDraftState()
+    setMenuIndex(0)
+    // Reset the visible height synchronously — see ``resetHeightNow`` for
+    // why this can't wait for the next animation frame.
+    resetHeightNow()
+  }, [rememberPrompt, resetDraftState, resetHeightNow, setMenuIndex, setValue, setFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments])
+
   // What the parent may do to the draft (handle.ts).
   useComposerHandle(ref, {
     textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
@@ -339,11 +364,30 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   }, [])
 
   const submit = useCallback((delivery: SendDelivery = 'steer') => {
-    if (disabled || sendBlockedReason) return
+    if (disabled) return
     const trimmed = value.trim()
     const hasFeedback = pastedTexts.length > 0 || designFeedback.length > 0 || planComments !== null
     if (trimmed.length === 0 && files.length === 0 && !hasFeedback) return
     if (isStreaming && trimmed.length === 0 && !hasFeedback) return
+
+    // A blocked send never clears or sends the box. A draft that starts with
+    // "/" still reaches the parent: a slash command in it (``/model``,
+    // ``/btw …``) runs without a send, and the parent drops a plain message
+    // that is not one — the draft stays either way.
+    if (sendBlockedReason) {
+      if (!trimmed.startsWith('/')) return
+      const blockedMessage = composeMessageBlocks(trimmed, designFeedback, planComments, pastedTexts)
+      const blockedMentions = [...new Set([...mentions, ...designFeedback.flatMap(designFeedbackMentions)])]
+      void Promise.resolve(onSubmit(
+        blockedMessage,
+        files.length > 0 ? files : undefined,
+        blockedMentions.length > 0 ? blockedMentions : undefined,
+        delivery,
+      )).then((handled) => {
+        if (handled) clearAfterSubmit(blockedMessage)
+      })
+      return
+    }
 
     // Snapshot everything the clear below is about to throw away, so a
     // failed send can hand it back (see ``restoreLastSubmission``).
@@ -366,20 +410,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       allMentions.length > 0 ? allMentions : undefined,
       delivery,
     )
-    rememberPrompt(message)
-    setValue('')
-    setFiles([])
-    setMentions([])
-    setPastedTexts([])
-    setDesignFeedback([])
-    setPlanComments(null)
-    resetDraftState()
-    setMenuIndex(0)
-
-    // Reset the visible height synchronously — see ``resetHeightNow`` for
-    // why this can't wait for the next animation frame.
-    resetHeightNow()
-  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, setPastedTexts, designFeedback, planComments, onValueChange, rememberPrompt, resetDraftState, resetHeightNow, setFiles, setMentions, setMenuIndex])
+    clearAfterSubmit(message)
+  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, designFeedback, planComments, onValueChange, clearAfterSubmit])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
@@ -601,6 +633,9 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         placeholder={effectivePlaceholder}
         rows={1}
         autoFocus={autoFocus}
+        // The blocked reason sits beside a Send button that cannot take
+        // focus while disabled: the box points a screen reader at it.
+        aria-describedby={sendBlockedReason ? blockedReasonId : undefined}
         // ``p-0`` zeroes WebKit's asymmetric default textarea padding (WKWebView
         // in the macOS Tauri shell ships ~2px top + ~1px bottom that bias the
         // single-line baseline upward). ``align-middle`` keeps the textarea's
@@ -691,6 +726,13 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         {deck}
         {deckEnd}
         <div className="min-w-0 flex-1" />
+        {sendBlockedReason && (
+          // Why Send is off, beside it (mockup 4). Not a live region: the
+          // box's ``aria-describedby`` is what announces it.
+          <span id={blockedReasonId} data-composer-blocked-reason="" className="min-w-0 text-meta text-(--color-text-muted)">
+            {sendBlockedReason}
+          </span>
+        )}
         {escStop.hint && <span role="status" className="oa-stage-fade shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
         <SendButton
           hasMessage={hasMessage}

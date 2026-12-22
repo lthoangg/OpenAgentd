@@ -7,7 +7,7 @@
 // brings the question and the card back; on either width Settings → About →
 // Show again does too, with the current choice marked.
 // Feature notes: ../../features/getting-started.md
-export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone, run, setDefaultModel }) {
+export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone, run, sessionId, setDefaultModel }) {
   const card = page.getByRole("region", { name: "You're set" })
   const question = page.getByRole("region", { name: "How will you use OpenAgentd?" })
 
@@ -146,6 +146,29 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     await step("Done closes the tips again", async () => {
       await card.getByRole("button", { name: "Done" }).click()
       await expect(card).toHaveCount(0)
+    })
+
+    await step("Send with no model is blocked with the reason, and the same text sends once a model is connected", async () => {
+      setDefaultModel(null)
+      await newSessionInDemo()
+      const box = page.getByRole("textbox", { name: "Message input" })
+      const text = `first message ${run}`
+      await box.fill(text)
+      await expect(page.getByText("Connect a model above to send this.")).toBeVisible()
+      const send = page.getByRole("button", { name: "Send message" })
+      await expect(send).toBeDisabled()
+      // A press does nothing: no session is created and the text stays.
+      await send.dispatchEvent("click")
+      expect(new URL(page.url()).pathname).toBe("/")
+      await expect(box).toHaveValue(text)
+      // Connecting the detected model unblocks Send with the same text, no reload.
+      await page.getByRole("button", { name: /^Use / }).first().click()
+      await expect(send).toBeEnabled()
+      await expect(page.getByText("Connect a model above to send this.")).toHaveCount(0)
+      await send.click()
+      // The connected model may answer over either wire protocol.
+      await expect(page.getByLabel("Transcript").getByText(new RegExp(`Stub reply \\(\\w+\\): ${text}`))).toBeVisible()
+      expect(sessionId()).toBeTruthy()
     })
   } finally {
     // For the journeys after this one: the stub model, and Developer.

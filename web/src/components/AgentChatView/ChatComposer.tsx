@@ -30,6 +30,8 @@ import { PlanWaitingStrip } from '../PlanReview/PlanWaitingStrip'
 import { HandledByStrip } from './HandledByStrip'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { deliverFromComposer, pushStoppedToast, stopTurn, useRestoreFailedDraftSend } from './heldMessages'
+import { modelNeedsSetup } from './useLeadModel'
+import type { ModelReadiness } from '@/lib/model-readiness'
 import { btwSubmit, newestUserBlockId, parseBuiltInSlashCommand } from './helpers'
 import type { DraftHandoff } from './useDraftHandoff'
 
@@ -55,7 +57,8 @@ interface ChatComposerProps {
   isAgentWorking: boolean
   isPhone: boolean
   serverDown: boolean
-  needsModelSetup: boolean
+  /** The model's readiness: what blocks Send on a draft, and why. */
+  modelReady: ModelReadiness
   capabilities: AgentCapabilities | undefined
   slashCommands: NonNullable<ComposerProps['slashCommands']>
   snippetCommands: NonNullable<ComposerProps['snippetCommands']>
@@ -109,7 +112,7 @@ export function ChatComposer({
   isAgentWorking,
   isPhone,
   serverDown,
-  needsModelSetup,
+  modelReady,
   capabilities,
   slashCommands,
   snippetCommands,
@@ -149,6 +152,7 @@ export function ChatComposer({
 
   // The child composer's ref is set before this runs.
   useEffect(() => { onMount?.() }, [onMount])
+  const needsModelSetup = modelNeedsSetup(modelReady)
 
   // A failed send from a new-session draft: the send remounted this
   // composer, so the message waits in heldMessages and comes back here.
@@ -239,6 +243,22 @@ export function ChatComposer({
     />
   ), [workspace, isSessionLoading, canAskSideQuestion, snippetCommands.length])
 
+  // Desktop: Send says the server is gone instead of looking ready; the
+  // draft stays (desktop mockup 12.1). A phone keeps its send-and-restore.
+  // A new-session draft with no model connected is blocked on every width:
+  // sending would create a session that fails with agent_not_configured and
+  // a Retry that cannot work. The server's message wins when both apply.
+  // With a model chosen but its provider disconnected, the reason names the
+  // provider as the setup card above does.
+  const disconnectedProvider = modelReady.status === 'needs-provider' ? modelReady.provider.label : null
+  const sendBlockedReason = serverDown && !isPhone
+    ? "Can't reach the server. Your message stays here until it is back."
+    : isDraft && disconnectedProvider
+      ? `Connect ${disconnectedProvider} above to send this.`
+      : isDraft && needsModelSetup
+        ? 'Connect a model above to send this.'
+        : null
+
   // Desktop with a workspace: the dock's BTW tab shows side questions, and
   // here only the chip reopens it while that tab is not on screen. A phone
   // shows it as the "btw" pill in the status line above the composer.
@@ -262,15 +282,20 @@ export function ChatComposer({
       enterFrom={draftHandoff.active ? draftHandoff.snapshot : null}
       onSubmit={async (content, files, mentions, delivery) => {
         if (!workspace) return
-        if (handleBtwSubmit(content, files)) return
+        // True when the text was a command or form the parent handled: a
+        // blocked send clears its box for those, as a send that goes out does.
+        if (handleBtwSubmit(content, files)) return true
         if (!files || files.length === 0) {
           const builtInCmd = parseBuiltInSlashCommand(content)
           if (builtInCmd) {
             onSlashCommand(builtInCmd)
-            return
+            return true
           }
-          if (openFormFor(content)) return
+          if (openFormFor(content)) return true
         }
+        // A blocked send never goes out. A "/"-led draft reaches here only
+        // so a command in it can run above; a plain message stays in the box.
+        if (sendBlockedReason) return
         await steer.submit({ workspace, content, files, mentions, delivery })
       }}
       onStop={() => {
@@ -292,9 +317,7 @@ export function ChatComposer({
       isStreaming={isAgentWorking}
       stopPhase={stopKind}
       disabled={isSessionLoading}
-      // Desktop: Send says the server is gone instead of looking ready; the
-      // draft stays (desktop mockup 12.1). A phone keeps its send-and-restore.
-      sendBlockedReason={serverDown && !isPhone ? "Can't reach the server. Your message stays here until it is back." : null}
+      sendBlockedReason={sendBlockedReason}
       placeholder={
         // While a turn runs the composer shows its own queue/stop hint.
         isDraft && needsModelSetup

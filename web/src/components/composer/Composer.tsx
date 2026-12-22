@@ -49,7 +49,8 @@ export interface ComposerHandoff {
 }
 
 export interface ComposerProps {
-  onSubmit: (message: string, files?: File[], mentions?: string[], delivery?: SendDelivery) => void
+  /** See ``InputComposerProps.onSubmit``: ``true`` answers a blocked send that was handled. */
+  onSubmit: (message: string, files?: File[], mentions?: string[], delivery?: SendDelivery) => void | boolean | Promise<void | boolean>
   onStop?: () => void
   onSlashCommand?: (id: string) => void
   onSnippetCommand?: (id: string) => Promise<string | null> | string | null

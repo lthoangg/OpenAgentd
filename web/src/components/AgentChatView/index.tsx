@@ -493,7 +493,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       isAgentWorking={isAgentWorking}
       isPhone={isPhone}
       serverDown={serverDown}
-      needsModelSetup={needsModelSetup}
+      modelReady={modelReady}
       capabilities={leadCapabilities}
       slashCommands={slashCommands}
       snippetCommands={snippetCommands}

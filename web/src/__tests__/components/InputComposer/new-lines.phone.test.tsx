@@ -15,7 +15,7 @@ afterEach(cleanup)
 
 function setup(value: string) {
   const sent: string[] = []
-  render(<InputComposer onSubmit={(content) => sent.push(content)} />)
+  render(<InputComposer onSubmit={(content) => { sent.push(content) }} />)
   const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
   fireEvent.change(box, { target: { value } })
   box.setSelectionRange(value.length, value.length)

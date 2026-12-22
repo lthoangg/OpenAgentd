@@ -5,10 +5,15 @@
  */
 import { useMemo } from 'react'
 import type { AgentCapabilities as AgentCapabilitiesType } from '@/api/types'
-import { modelReadiness } from '@/lib/model-readiness'
+import { modelReadiness, type ModelReadiness } from '@/lib/model-readiness'
 import { useProvidersQuery } from '@/queries'
 import { useRegistryQuery } from '@/queries/useAgentSettingsQueries'
 import { useAgentsQuery } from '@/queries/useAgentsQuery'
+
+/** Whether the model cannot run yet: none chosen, or its provider not connected. */
+export function modelNeedsSetup(modelReady: ModelReadiness): boolean {
+  return modelReady.status === 'needs-model' || modelReady.status === 'needs-provider'
+}
 
 export function useLeadModel(workspace: string | null, sessionModel: string | null) {
   const providersQ = useProvidersQuery()
@@ -21,7 +26,7 @@ export function useLeadModel(workspace: string | null, sessionModel: string | nu
     providersQ.data?.providers,
     agentRegistryData ? (sessionModel || leadAgent?.model || null) : undefined,
   )
-  const needsModelSetup = modelReady.status === 'needs-model' || modelReady.status === 'needs-provider'
+  const needsModelSetup = modelNeedsSetup(modelReady)
 
   // When the session overrides the agent's model (e.g. user switches from
   // model A to model B mid-session), the trigger threshold must reflect the

@@ -17,7 +17,7 @@ const log = Array.from({ length: 312 }, (_, i) => `2026-12-14T09:12:${String(i %
 function setup() {
   const ref = createRef<InputComposerHandle>()
   const sent: string[] = []
-  render(<InputComposer ref={ref} onSubmit={(content) => sent.push(content)} />)
+  render(<InputComposer ref={ref} onSubmit={(content) => { sent.push(content) }} />)
   const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
   return { ref, sent, box }
 }

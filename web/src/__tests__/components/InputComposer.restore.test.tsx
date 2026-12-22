@@ -18,7 +18,7 @@ function setup() {
   render(
     <InputComposer
       ref={ref}
-      onSubmit={(content, files) => submissions.push({ content, files })}
+      onSubmit={(content, files) => { submissions.push({ content, files }) }}
     />,
   )
   return { ref, submissions }

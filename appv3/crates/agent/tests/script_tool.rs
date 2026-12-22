@@ -260,6 +260,31 @@ console.log("hits:", hits.join("|"));
     assert!(text.contains("hits: src/b.txt:") && text.contains("TODO three"), "{text}");
 }
 
+/// The example in the `script` description runs as written: a nested shell
+/// result carries no status line, and a nested command that exits non-zero
+/// because it matched nothing does not fail the script. The example is taken
+/// from the tool definition itself, so the two cannot drift.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn script_example_in_the_tool_description_runs_as_written() {
+    let defs: Value = serde_json::from_str(include_str!("../../tools/data/tool_definitions.json")).unwrap();
+    let desc = defs["script"]["function"]["description"].as_str().expect("the script description");
+    let start = desc.find("Example: `").map(|i| i + "Example: `".len()).expect("an example");
+    let end = start + desc[start..].find("` Globals").expect("where the example ends");
+    let ws = workspace("example");
+    std::fs::create_dir_all(ws.join("crates/one")).unwrap();
+    std::fs::write(ws.join("crates/one/x.txt"), "TODO one\nfine\n").unwrap();
+    std::fs::create_dir_all(ws.join("crates/two")).unwrap();
+    std::fs::write(ws.join("crates/two/y.txt"), "fine\n").unwrap();
+    let mut with_shell = tools();
+    with_shell.push(Arc::new(appv3_tools::shell::ShellTool));
+    let run = turn_with_tools("example", &ws, with_shell, &[("s1", "script", &script(&desc[start..end]))]).await;
+    let text = run.result("s1");
+    assert!(!text.contains("error:"), "{text}");
+    assert!(!text.contains("[Succeeded]"), "{text}");
+    assert!(text.contains("output:\n[\n  [\n    \"crates/one/\",\n    1\n  ],\n  [\n    \"crates/two/\",\n    0\n  ]\n]"), "{text}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn plugin_hooks_see_and_can_block_nested_calls() {
     let rec = recorder();

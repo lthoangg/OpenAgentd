@@ -311,6 +311,7 @@ impl Agent {
                         return Err(format!("{name} cannot be called from a script: {why}"));
                     }
                 }
+                let is_shell = name == "shell";
                 let tc = ToolCall::new(id, name, raw);
                 let r = env.agent.run_tool(&env.ctx, &env.meta, &env.hooks, &env.tools, &env.base, &tc, &env.sem, None).await;
                 if r.is_ok() {
@@ -320,10 +321,40 @@ impl Agent {
                 }
                 match r {
                     Ok(r) if crate::hooks::lsp::is_failed_result(&r.text) => Err(r.text.trim_start().strip_prefix("Error:").unwrap_or(&r.text).trim().to_string()),
+                    // The script's own code parses a nested shell's output
+                    // (the `script` description's example counts its lines),
+                    // so the success status line is not part of what it sees.
+                    Ok(r) if is_shell => Ok(crate::tools::script::NestedOutput { text: strip_nested_shell_status(&r.text).to_string(), parts: r.parts }),
                     Ok(r) => Ok(crate::tools::script::NestedOutput { text: r.text, parts: r.parts }),
                     Err(_) => Err("the call paused for an answer, which a script cannot give".to_string()),
                 }
             })
         })
+    }
+}
+
+/// The `[Succeeded]` status line a nested shell result starts with. Only
+/// the status line goes: output that itself starts with the text survives,
+/// and a failed result never reaches here (it throws above).
+fn strip_nested_shell_status(text: &str) -> &str {
+    match text.strip_prefix("[Succeeded]\n\n") {
+        Some(rest) => rest,
+        None if text == "[Succeeded]" => "",
+        None => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_nested_shell_status_line_goes_once() {
+        assert_eq!(strip_nested_shell_status("[Succeeded]\n\nhi\n"), "hi\n");
+        assert_eq!(strip_nested_shell_status("[Succeeded]\n\n"), "");
+        assert_eq!(strip_nested_shell_status("[Succeeded]"), "");
+        // Output that itself starts with the text survives.
+        assert_eq!(strip_nested_shell_status("[Succeeded]\n\n[Succeeded]\n\nx"), "[Succeeded]\n\nx");
+        assert_eq!(strip_nested_shell_status("plain\n"), "plain\n");
     }
 }

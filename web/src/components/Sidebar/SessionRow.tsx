@@ -250,9 +250,11 @@ function SessionRowView({
                   className={`flex-auto ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
                 />
                 {handle && <span data-agent-handle className="max-w-[40%] shrink-0 truncate pl-1 font-mono phone:font-sans text-meta text-(--color-text-muted)">{handle}</span>}
-                {/* Inside the button, so a click on the name opens the row. */}
+                {/* Inside the button, so a click on the name opens the row. It takes
+                    the width it needs up to a cap: beside a long title, a name that
+                    gave way was cut to about five letters. */}
                 {checkoutName && showDetails && (
-                  <span data-checkout-tag className="min-w-12 max-w-24 shrink-2 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)" aria-hidden="true">
+                  <span data-checkout-tag className="max-w-18 shrink-0 truncate font-mono phone:max-w-24 phone:font-sans text-meta text-(--color-text-muted)" aria-hidden="true">
                     {checkoutName}
                   </span>
                 )}

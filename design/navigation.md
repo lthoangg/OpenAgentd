@@ -135,7 +135,8 @@ Rows in the Status view and Pinned name their workspace in mono 11px subtle text
 which gives way first when the row is narrow.
 Under a workspace, a session or new-session draft names its folder the same
 way when it is a worktree or subfolder; one in the workspace's own folder does
-not, and nor does a list filtered to one checkout. The name stays on hover.
+not, and nor does a list filtered to one checkout. The name stays on hover and
+takes the width it needs up to 72px (96px on a phone); the title gives way first.
 
 ## Sidebar row actions
 

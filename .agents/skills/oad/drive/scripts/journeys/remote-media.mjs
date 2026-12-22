@@ -43,6 +43,14 @@ export default async function remoteMedia({ page, expect, step, phone, newSessio
     expect(hits[1]).toBe(clip)
   })
 
+  await step("the next message leaves both loaded: nothing asks again", async () => {
+    await send(`thanks ${run}`)
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): thanks ${run}`)).toBeVisible()
+    await expect(page.getByRole("button", { name: /^Load (image|video)$/ })).toHaveCount(0)
+    expect(hits.filter((url) => url !== chart && url !== clip)).toEqual([])
+    hits.length = 2 // the redraw may fetch the same two again; nothing listens, so no cache holds them
+  })
+
   await step("a workspace image still loads at once, with no placeholder", async () => {
     // A real file, so the image loads instead of ending in the broken one.
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64")

@@ -92,12 +92,31 @@ describe('MarkdownBlock with media from another site', () => {
   })
 
   it('keeps the loaded item while the reply keeps streaming', () => {
-    const { rerender } = render(<MarkdownBlock content={'![a](https://example.com/a.png)'} />)
+    const { rerender } = render(<MarkdownBlock content={'![a](https://example.com/streamed.png)'} />)
     fireEvent.click(screen.getByRole('button', { name: 'Load image' }))
     expect(screen.getByRole('img')).toBeTruthy()
-    rerender(<MarkdownBlock content={'![a](https://example.com/a.png)\n\nand more text arrives'} />)
+    rerender(<MarkdownBlock content={'![a](https://example.com/streamed.png)\n\nand more text arrives'} />)
     expect(screen.getByRole('img')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Load image' })).toBeNull()
+  })
+
+  it('keeps the loaded item when the message is drawn again', () => {
+    // The next message redraws the reply from the saved history.
+    const reply = <MarkdownBlock content={'![a](https://example.com/redrawn.png)'} />
+    const { unmount } = render(reply)
+    fireEvent.click(screen.getByRole('button', { name: 'Load image' }))
+    unmount()
+    render(reply)
+    expect(screen.getByRole('img').getAttribute('src')).toBe('https://example.com/redrawn.png')
+    expect(screen.queryByRole('button', { name: 'Load image' })).toBeNull()
+  })
+
+  it('asks again when a loaded item comes to point at another address', () => {
+    const { rerender } = render(<MarkdownBlock content={'![a](https://example.com/asked.png)'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Load image' }))
+    rerender(<MarkdownBlock content={'![a](https://other.example/asked.png)'} />)
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByText('Image from other.example: a')).toBeTruthy()
   })
 
   it('leaves resolveImageSrc passing remote URLs through: the gate is where they render', () => {
@@ -120,7 +139,7 @@ describe('raw HTML with media from another site (allowHtml)', () => {
   })
 
   it('RemoteHtmlImage loads on click', () => {
-    render(<RemoteHtmlImage src="https://example.com/a.png" alt="logo" />)
+    render(<RemoteHtmlImage src="https://example.com/logo.png" alt="logo" />)
     expect(screen.getByText('Image from example.com: logo')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Load image' }))
     expect(screen.getByRole('img').getAttribute('alt')).toBe('logo')

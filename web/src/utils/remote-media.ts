@@ -8,13 +8,32 @@
  * every reader's address in the request itself. So an http(s) source
  * outside this server shows a compact placeholder — "Image from
  * example.com" with a Load button — and fetches only what the person
- * asks for, one item at a time; the loaded item stays for as long as
- * the component does, without a flicker while the reply streams.
+ * asks for, one address at a time. The page remembers the addresses asked
+ * for until it is reloaded, so an item stays loaded when its message is
+ * drawn again, and one that changes address asks again.
  * Workspace files, `data:`, `blob:` and this server's own `/api/` URLs
  * never reach it. The host shown is the URL parser's hostname: punycode
  * for lookalike scripts, userinfo and the port left out.
  */
+import { useSyncExternalStore } from 'react'
 import { apiUrl } from '@/api/base-url'
+
+const askedFor = new Set<string>()
+const listeners = new Set<() => void>()
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+/** Whether the person asked to load `src`, and how to record that they did. */
+export function useRemoteMediaAsked(src: string): [asked: boolean, ask: () => void] {
+  const asked = useSyncExternalStore(subscribe, () => askedFor.has(src))
+  return [asked, () => {
+    askedFor.add(src)
+    listeners.forEach((listener) => listener())
+  }]
+}
 
 /** Whether `src` is an absolute http(s) (or protocol-relative) URL. */
 export function isAbsoluteUrl(src: string): boolean {

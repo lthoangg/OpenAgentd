@@ -338,8 +338,8 @@ describe("MarkdownBlock image box", () => {
     load(screen.getByRole("img", { name: /plot/i }), 800, 600);
     first.unmount();
 
+    // Asked for once, so it renders at once the second time.
     render(<MarkdownBlock content="![plot](https://example.com/box-again.png)" />);
-    fireEvent.click(screen.getByRole("button", { name: "Load image" }));
     const img = screen.getByRole("img", { name: /plot/i });
     expect(img).toHaveAttribute("width", "800");
     expect(img).toHaveAttribute("height", "600");

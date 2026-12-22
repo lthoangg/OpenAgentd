@@ -12,7 +12,8 @@ and this server's own `/api/` URLs load as before.
 - The placeholder names the kind, the real host and the alt text.
 - Nothing is fetched from the other host before the click.
 - One click loads that one item; the keyboard loads it too.
-- The loaded item stays while the chat is on screen.
+- An address stays loaded until the page is reloaded, also when the next
+  message redraws the reply; an item that changes address asks again.
 - Markdown images, reference-style images, videos (extension routing),
   raw HTML images (`allowHtml`) and a `<picture>`'s remote `srcset`
   candidate are all covered; a remote `srcset` candidate is dropped.

@@ -126,6 +126,11 @@ describe("CommandPalette — the highlighted row for a screen reader", () => {
     expect(announced()).toBe(row)
   })
 
+  it("names the group its rows are in, a name of two words too", () => {
+    render(palette({ commands: [{ ...command("terminal-text", "Terminal text"), group: "Text size" }], initialQuery: "" }))
+    expect(within(screen.getByRole("group", { name: "Text size" })).getByRole("option", { name: /Terminal text/ })).toBeTruthy()
+  })
+
   it("points at nothing when nothing matches", () => {
     render(palette({ initialQuery: "zzzzqqq" }))
     expect(input().hasAttribute("aria-activedescendant")).toBe(false)

@@ -59,6 +59,12 @@ describe('RunStatusAnnouncer', () => {
     expect(screen.getByRole('status').textContent).toBe('Needs you: Allow shell command? git push origin main')
   })
 
+  it('cuts a very long command short', () => {
+    render(<RunStatusAnnouncer />)
+    act(() => useApprovalStore.getState().requested(approval('a1', `echo ${'x'.repeat(3000)}`)))
+    expect(screen.getByRole('status').textContent).toMatch(/^Needs you: Allow shell command\? echo x{195}…$/)
+  })
+
   it('announces a plan the turn ended on, once the agent stops', () => {
     plan = { content: '# P', updated_at: '', revision: 3, approved_revision: null, review: { state: 'in_review', revision: 3 } }
     useAgentStore.setState({ sessionRun: runOf(true) })

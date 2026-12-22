@@ -610,8 +610,9 @@ export function CommandPalette({
     : hasSessions ? 'Search commands and sessions' : 'Search commands'
   const searchLabel = page ? page.title : filesScoped ? 'Find file' : allPrompt
   const placeholder = page ? page.page.placeholder : filesScoped ? 'Find file…' : `${allPrompt}…`
-  // Ids hold no spaces, which paths and titles do.
-  const rowId = (row: PaletteRow) => `${paletteId}-${encodeURIComponent(row.key)}`
+  // Ids hold no spaces, which paths, titles and group names do.
+  const domId = (key: string) => `${paletteId}-${encodeURIComponent(key)}`
+  const rowId = (row: PaletteRow) => domId(row.key)
   const activeRow = byIdx.get(activeIdx)
   const activeOpensPage = activeRow?.type === 'cmd' && Boolean(activeRow.cmd.page)
   const searchesFiles = hasFiles && (mode === 'files' || mode === 'all')
@@ -702,11 +703,11 @@ export function CommandPalette({
                 <div
                   key={section.key}
                   role={section.heading ? 'group' : undefined}
-                  aria-labelledby={section.heading ? `${paletteId}-${section.key}` : undefined}
+                  aria-labelledby={section.heading ? domId(section.key) : undefined}
                 >
                   {section.heading && (
                     <p
-                      id={`${paletteId}-${section.key}`}
+                      id={domId(section.key)}
                       role="presentation"
                       className="px-2.5 pb-1 pt-2 text-meta text-(--color-text-subtle) select-none"
                     >

@@ -1,7 +1,7 @@
 /** A need takes the keyboard from the message box, and gives it back when it is answered. */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import type { ReactElement } from 'react'
 import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 
 let mobile = false
@@ -17,7 +17,7 @@ afterEach(cleanup)
 const need = (id: string) => (
   <NeedFrame key={id} tone="ask" label={`Approval ${id}`} actions={<button type="button">Allow {id}</button>} />
 )
-const ui = (shown: ReactNode) => (
+const ui = (shown: ReactElement | null) => (
   <>
     <button type="button">Elsewhere</button>
     <Composer onSubmit={() => {}} need={shown} />
@@ -59,6 +59,14 @@ describe('Composer focus around a need', () => {
     expect(document.activeElement).toBe(card('a2'))
     rerender(ui(null))
     expect(document.activeElement).toBe(box())
+  })
+
+  it('stays where the user put it while the same card keeps showing', () => {
+    const { rerender } = render(ui(need('a1')))
+    focus(card('a1'))
+    act(() => { card('a1').blur() })
+    rerender(ui(need('a1')))
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('does not reopen a phone keyboard after an answer', () => {

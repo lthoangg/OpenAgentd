@@ -13,7 +13,7 @@
  * first message hands off to the docked composer with a short glide from
  * where it sat (skipped under reduced motion).
  */
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import {
   InputComposer,
@@ -89,8 +89,9 @@ export interface ComposerProps {
   /**
    * What the agent needs (a question, a plan, a stopped run) in the box's
    * place (``NeedFrame``). The box stays mounted, hidden, so the draft waits.
+   * Its ``key`` tells one need from the next.
    */
-  need?: ReactNode
+  need?: ReactElement | null
   placement?: 'docked' | 'inline'
   /** A new chat with nothing sent yet: a phone, whose new chat is docked, opens the box taller. */
   fresh?: boolean
@@ -264,20 +265,23 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   // Not on a phone, where focusing the box would raise the keyboard.
   const stageRef = useRef<HTMLDivElement>(null)
   const needFocused = useRef(false)
+  // By key: the element is new on every render, and focus moves only when
+  // the need itself changes.
+  const needKey = need ? need.key ?? '' : null
   useLayoutEffect(() => {
     const active = document.activeElement
     // An answered need, or a button it disabled, leaves the focus on the page.
     const lost = needFocused.current && (active === null || active === document.body)
     const inside = active !== null && stageRef.current?.contains(active)
     const frame = stageRef.current?.querySelector<HTMLElement>('[data-stage-swap="in"] [data-composer-need]')
-    if (need) {
+    if (needKey !== null) {
       if (lost || (inside && active.closest('[data-composer-box]'))) frame?.focus({ preventScroll: true })
       return
     }
     const wasFocused = needFocused.current
     needFocused.current = false
     if (wasFocused && (lost || inside) && !isMobile) innerRef.current?.focus({ expand: false })
-  }, [need, isMobile])
+  }, [needKey, isMobile])
   const composer = (
     <div
       ref={stageRef}

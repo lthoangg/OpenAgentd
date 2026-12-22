@@ -15,6 +15,14 @@ import { planReviewLabel } from '@/lib/status'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { planSubmitted } from '@/lib/plan'
 
+/** The most of a command that is read out; the card shows the rest. */
+const SUBJECT_CHARS = 200
+
+function spokenSubject(subject: string): string {
+  const line = subject.split('\n', 1)[0]
+  return line.length > SUBJECT_CHARS ? `${line.slice(0, SUBJECT_CHARS)}…` : line
+}
+
 export function RunStatusAnnouncer() {
   const sessionId = useAgentStore((s) => s.sessionId)
   const working = useAgentStore((s) => isRunLive(s.sessionRun))
@@ -34,7 +42,7 @@ export function RunStatusAnnouncer() {
     last.current = { sessionId, working, approvalId, questionId, planWaits }
     if (prev.sessionId !== sessionId) return
     if (approval && approvalId !== prev.approvalId) {
-      setMessage(`Needs you: ${approvalTitle(approval)} ${approval.subject.split('\n', 1)[0]}`)
+      setMessage(`Needs you: ${approvalTitle(approval)} ${spokenSubject(approval.subject)}`)
       return
     }
     if (questionId && questionId !== prev.questionId) {

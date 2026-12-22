@@ -17,9 +17,11 @@ this repository. Files and regeneration: `documents/assets/brand/README.md`.
   line on 2 whole pixels with a gap of 1. Used wherever the app shows its
   mark: the boot and loading screens, the crash screen, the empty session, the
   QR codes, and Settings → About.
-- **The wordmark**: the mark beside "OpenAgentd", as tall as its capitals.
-  Used in the tray popup. Settings → About shows the large mark, so it draws
-  the name alone.
+- **The wordmark**: "OpenAgentd" with the mark as its A, as tall as the
+  capitals. For 20px and taller: the website, the README banner, videos. Below
+  that its lines blur, so the mark stands beside the plain name instead, as in
+  the tray popup (a 16px mark, a 14px name). Settings → About also sets the
+  plain name, beside its large mark.
 - **Color**: the ink is `currentColor`, set to `--color-text`; the running
   line is `--logo-signal` (`#3B82C2` light, `#7CC2F0` dark), at least 3:1 on
   the page. Both follow the theme. In one color all five lines are ink. No
@@ -27,8 +29,8 @@ this repository. Files and regeneration: `documents/assets/brand/README.md`.
 - **Type**: the wordmark is outlines, so the app needs no extra font. The OS's UI
   font and JetBrains Mono stay the only UI faces; Schibsted Grotesk appears only inside
   the wordmark (and in marketing headlines outside the app).
-- **Motion**: the 2.4s intro (the lines write in, then the name) is
-  for the website and media, never the app. In the app the boot loader writes
+- **Motion**: the 2.4s intro (the A's lines write in, then the letters
+  outward from it) is for the website and media, never the app. In the app the boot loader writes
   the five lines in once (420ms each, 140ms apart); then, and on every other
   loading screen, only the running line pulses (`oa-mark-pulse`, opacity only,
   `glacial` 800ms alternating). With reduced motion it stays still. Everywhere

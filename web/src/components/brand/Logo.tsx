@@ -5,8 +5,9 @@
  *
  * - `Mark`: an A built from five lines of a transcript. The crossbar is Signal
  *   Blue: the line running now. `pulse` slowly pulses it; loaders only.
- * - `Wordmark`: the mark beside "OpenAgentd". `mark={false}` leaves the name
- *   alone, for a place that already shows the mark.
+ * - `Name`: "OpenAgentd" in letters, for beside the mark. The wordmark with the
+ *   mark as its A blurs below 20 px, so only the website and media draw it
+ *   (`wordmarkSvg` in `lib/brand/logo-svg.ts`).
  *
  * The ink is `currentColor` (callers set it, usually `--color-text`) and the
  * running line is `--logo-signal` (Signal Blue in `index.css` and `tray.css`). No
@@ -58,28 +59,17 @@ export function Mark({
   )
 }
 
-export function Wordmark({
-  height = 20,
-  mark = true,
-  title,
-  className,
-}: {
-  height?: number
-  mark?: boolean
-  title?: string
-  className?: string
-}) {
-  const [x, y, w, h] = mark ? LOGO.viewBox : LOGO.nameBox
+export function Name({ height = 20, title, className }: { height?: number; title?: string; className?: string }) {
+  const [x, y, w, h] = LOGO.nameBox
   return (
     <svg
       viewBox={`${x} ${y} ${w} ${h}`}
       height={height}
       width={Math.round((height * w) / h * 10) / 10}
       className={className}
-      data-logo="wordmark"
+      data-logo="name"
       {...a11y(title)}
     >
-      {mark && <Lines paths={LOGO.wordmarkLines} />}
       {LOGO.letters.map((d) => (
         <path key={d} d={d} fill="currentColor" />
       ))}

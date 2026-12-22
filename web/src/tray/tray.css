@@ -107,6 +107,9 @@ button:focus-visible {
 
 .brand {
   display: inline-flex;
+  /* The name's box ends below its baseline, so this centres its capitals on the mark. */
+  align-items: flex-end;
+  gap: 6px;
   color: var(--color-text);
 }
 

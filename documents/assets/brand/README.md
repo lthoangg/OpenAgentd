@@ -10,11 +10,12 @@ brand`); never redraw it by hand anywhere.
 - **The mark**: an A built from five level lines, like lines of a transcript.
   The fourth, the crossbar, is Signal Blue: the line running now. The geometry
   is in `design/brand.md`.
-- **The wordmark**: the mark beside "OpenAgentd" in Schibsted Grotesk 600.
+- **The wordmark**: "OpenAgentd" in Schibsted Grotesk 600 with the mark as
+  its A, for 20 px and taller. Below that, set the mark beside the plain name.
 - **Colours**: ink is the Paper text colour (`#1A1714` light, `#F5EBD8` dark);
   the running line is Signal Blue (`#3B82C2` light, `#7CC2F0` dark).
-- **The intro** (2.4s): the five lines write in, then the name, and the
-  running line blinks once.
+- **The intro** (2.4s): the five lines of the A write in, then the letters
+  outward from it, and the running line blinks once.
 
 All of it is built by `scripts/brand/brand.ts` from the font in
 `scripts/brand/fonts/` (OFL). The markup and the intro's CSS live in

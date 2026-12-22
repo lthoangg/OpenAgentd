@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { render, screen } from '@testing-library/react'
-import { Mark, Wordmark } from '@/components/brand/Logo'
+import { Mark, Name } from '@/components/brand/Logo'
 import { LOGO } from '@/lib/brand/logo-data'
+import { wordmarkSvg } from '@/lib/brand/logo-svg'
 
 const outlines = (svg: Element) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d'))
 const blue = (svg: Element) => [...svg.querySelectorAll('[fill="var(--logo-signal)"]')].map((path) => path.getAttribute('d'))
@@ -48,20 +49,25 @@ describe('Mark', () => {
   })
 })
 
-describe('Wordmark', () => {
-  it('draws the mark beside the whole name', () => {
-    render(<Wordmark height={20} title="OpenAgentd" />)
+describe('Name', () => {
+  it('sets the whole name in letters', () => {
+    render(<Name title="OpenAgentd" />)
     const svg = screen.getByRole('img', { name: 'OpenAgentd' })
     expect(LOGO.letters).toHaveLength('OpenAgentd'.length)
-    expect(outlines(svg)).toEqual([...LOGO.wordmarkLines, ...LOGO.letters])
-    expect(blue(svg)).toEqual([LOGO.wordmarkLines[LOGO.run]])
-    expect(svg.getAttribute('viewBox')).toBe(LOGO.viewBox.join(' '))
-  })
-
-  it('draws the name alone where the mark already stands beside it', () => {
-    render(<Wordmark mark={false} title="OpenAgentd" />)
-    const svg = screen.getByRole('img', { name: 'OpenAgentd' })
     expect(outlines(svg)).toEqual([...LOGO.letters])
     expect(svg.getAttribute('viewBox')).toBe(LOGO.nameBox.join(' '))
+  })
+})
+
+describe('wordmarkSvg', () => {
+  it('draws the mark in place of the A and moves the letters after it', () => {
+    const { container } = render(<div dangerouslySetInnerHTML={{ __html: wordmarkSvg({ title: 'OpenAgentd' }) }} />)
+    const svg = screen.getByRole('img', { name: 'OpenAgentd' })
+    const after = LOGO.letters.slice(LOGO.a + 1)
+    expect('OpenAgentd'[LOGO.a]).toBe('A')
+    expect(outlines(svg)).toEqual([...LOGO.letters.slice(0, LOGO.a), ...LOGO.wordmarkLines, ...after])
+    expect(outlines(container.querySelector(`[transform="translate(${LOGO.shift} 0)"]`)!)).toEqual([...after])
+    expect(outlines(svg).indexOf(container.querySelector('.oad-signal')!.getAttribute('d'))).toBe(LOGO.a + LOGO.run)
+    expect(svg.getAttribute('viewBox')).toBe(LOGO.viewBox.join(' '))
   })
 })

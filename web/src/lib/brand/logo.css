@@ -9,8 +9,8 @@
    The intro (2.4s) writes the logo the way a session is written. Purpose:
    brand storytelling, shown once where the logo is the subject (the home
    page's nav on load, the closing band and the 404 page).
-     0.00-0.98s  the mark's five lines write in, top to bottom
-     0.80-1.60s  the name writes in after them
+     0.00-0.98s  the five lines of the A write in, top to bottom
+     0.80-1.60s  the letters write in on both sides, outward from the A
      1.80-2.40s  the running line blinks once, like a status light
    Only clip-path and opacity animate. With reduced motion, or
    before a "view" intro is seen, the logo shows its final state. */
@@ -48,7 +48,11 @@
       oad-blink 0.6s cubic-bezier(0.4, 0, 0.2, 1) 1.8s;
   }
 
-  .oad-logo:is([data-intro='load'], [data-intro='view'][data-seen]) .oad-name {
+  .oad-logo:is([data-intro='load'], [data-intro='view'][data-seen]) .oad-before {
+    animation: oad-write-back 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.8s both;
+  }
+
+  .oad-logo:is([data-intro='load'], [data-intro='view'][data-seen]) .oad-after {
     animation: oad-write 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.8s both;
   }
 }
@@ -56,6 +60,15 @@
 @keyframes oad-write {
   from {
     clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes oad-write-back {
+  from {
+    clip-path: inset(0 0 0 100%);
   }
   to {
     clip-path: inset(0 0 0 0);

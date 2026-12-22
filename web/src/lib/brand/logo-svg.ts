@@ -47,12 +47,14 @@ interface WordmarkOptions {
   pad?: boolean;
 }
 
-/** The wordmark: the mark beside the name. */
+/** The wordmark: the name with the mark as its A. */
 export function wordmarkSvg({ title, className = '', intro, pad = false }: WordmarkOptions): string {
   const [x, y, w, h] = LOGO.viewBox;
   const margin = pad ? 0.12 * LOGO.em : 0;
   const vb = [x - margin, y - margin, w + 2 * margin, h + 2 * margin].map((n) => Math.round(n * 10) / 10).join(' ');
-  const name = `<g class="oad-name">${LOGO.letters.map((d) => `<path d="${d}"/>`).join('')}</g>`;
+  const letters = (from: number, to?: number) => LOGO.letters.slice(from, to).map((d) => `<path d="${d}"/>`).join('');
+  const before = `<g class="oad-before">${letters(0, LOGO.a)}</g>`;
+  const after = `<g class="oad-after" transform="translate(${LOGO.shift} 0)">${letters(LOGO.a + 1)}</g>`;
   const play = intro ? ` data-intro="${intro}"${intro === 'view' ? ' data-animate' : ''}` : '';
-  return `<svg class="${`oad-logo ${className}`.trim()}" viewBox="${vb}"${play}${label(title)}>${lines(LOGO.wordmarkLines)}${name}</svg>`;
+  return `<svg class="${`oad-logo ${className}`.trim()}" viewBox="${vb}"${play}${label(title)}>${before}${lines(LOGO.wordmarkLines)}${after}</svg>`;
 }

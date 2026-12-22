@@ -9,8 +9,8 @@
 // The logo has two forms:
 // - The mark: an A built from five level lines, like lines of a transcript. The
 //   fourth, the crossbar, is Signal Blue: the line running now. Icons, cards.
-// - The wordmark: the mark beside "OpenAgentd" in Schibsted Grotesk 600.
-// In the intro the lines write in, then the name (logo.css).
+// - The wordmark: "OpenAgentd" in Schibsted Grotesk 600 with the mark as its A.
+// In the intro the A's lines write in, then the letters on both sides (logo.css).
 //
 // Writes:
 // - web/src/lib/brand/logo-data.ts: the outlines, used by the app's Logo.tsx
@@ -130,26 +130,34 @@ const placed = run.glyphs.map((glyph, i) => {
   return { glyph, x, box };
 });
 
-// --- The wordmark's mark: from the baseline to the capitals' height ----------
+// --- The wordmark's A: the mark, from the baseline to the capitals' height ----
 
 const markTop = MARK.top;
 const markHeight = (MARK.lines.length - 1) * MARK.pitch + MARK.height;
 const markLeft = MARK.lines.at(-1)![0]![0];
 const markWidth = GRID - 2 * markLeft;
 const scale = (font.capHeight * S) / markHeight;
-/** Between the mark and the name. */
-const GAP = 0.36 * EM;
-const left = minX - GAP - markWidth * scale;
+/** From the "n" to the mark, and from the mark to the "g", whose round side sits closer. */
+const BEFORE = 0.072 * EM;
+const AFTER = 0.059 * EM;
+const n = placed[A_INDEX - 1]!;
+const g = placed[A_INDEX + 1]!;
+const left = n.x + n.box.maxX * S + BEFORE;
+/** How far the letters after the A move to make room for the mark. */
+const shift = r1(left + markWidth * scale + AFTER - (g.x + g.box.minX * S));
 
-const box = (x: number) => [x, minY, maxX - x, maxY - minY].map(r1);
+const box = (right: number) => [minX, minY, right - minX, maxY - minY].map(r1);
 const data = {
   em: EM,
   // Ink boxes as [x, y, width, height], baseline at y = 0: the wordmark's, and
   // the name's alone.
-  viewBox: box(left),
-  nameBox: box(minX),
+  viewBox: box(maxX + shift),
+  nameBox: box(maxX),
   letters: placed.map(({ glyph, x }) => glyphPath(glyph, x)),
   wordmarkLines: drawLines(MARK, scale, left - markLeft * scale, -(markTop + markHeight) * scale),
+  // The wordmark leaves out the font's A and moves the letters after it.
+  a: A_INDEX,
+  shift,
   // Which line is Signal Blue, here and in the mark.
   run: RUN,
   // `small` is the mark at 16 px.

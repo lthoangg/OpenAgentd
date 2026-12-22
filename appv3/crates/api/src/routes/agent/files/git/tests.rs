@@ -451,6 +451,20 @@ async fn discard_literal_removes_a_staged_new_file_from_the_index_too() {
     assert!(listed.trim().is_empty(), "still in the index: {listed}");
 }
 
+/// Staged as new, then edited again: its staged content matches neither the
+/// file nor HEAD, which a plain `git rm --cached` refuses.
+#[tokio::test]
+async fn discard_literal_removes_a_staged_new_file_edited_again() {
+    let d = repo_on_main();
+    std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+    git_ok(d.path(), &["add", "new.txt"]);
+    std::fs::write(d.path().join("new.txt"), "n\nmore\n").unwrap();
+    body_of(git_discard(ws_body(d.path(), json!({"path": "new.txt", "status": "A"}))).await.unwrap()).await;
+    assert!(!d.path().join("new.txt").exists());
+    let listed = git_stdout(d.path(), &["ls-files", "--", "new.txt"]).unwrap();
+    assert!(listed.trim().is_empty(), "still in the index: {listed}");
+}
+
 #[tokio::test]
 async fn discard_literal_restores_a_deleted_file() {
     let d = repo_on_main();

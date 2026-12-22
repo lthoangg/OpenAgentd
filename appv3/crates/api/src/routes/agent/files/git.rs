@@ -568,13 +568,14 @@ pub(super) async fn git_discard(raw: Bytes) -> ApiResult<Response> {
         // discarding it removes it from the index too, not just the work
         // tree. An untracked file is not in the index: nothing to remove. A
         // lookup that fails (an unreadable or corrupt index) must not read
-        // as "not in the index": refuse, and delete nothing.
+        // as "not in the index": refuse, and delete nothing. `-f` because git
+        // refuses a file staged as new and then edited again.
         let listed = match git(&rw, &["--literal-pathspecs", "ls-files", "-z", "--", rel]).await {
             Some(s) => s,
             None => return Err(ApiError::new(500, "Could not read the git index; nothing was discarded.")),
         };
         if !listed.trim_end_matches('\0').is_empty() {
-            let o = run_git_timeout(&root, &["--literal-pathspecs", "rm", "--cached", "-q", "--", rel], Duration::from_secs(10)).await?;
+            let o = run_git_timeout(&root, &["--literal-pathspecs", "rm", "--cached", "-f", "-q", "--", rel], Duration::from_secs(10)).await?;
             if o.code != 0 {
                 return Err(ApiError::new(500, format!("git rm failed: {}", o.stderr.trim())));
             }

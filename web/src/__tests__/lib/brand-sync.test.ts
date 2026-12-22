@@ -20,17 +20,15 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('brand sync', () => {
-  it('boot loader carries the generated Seal', () => {
+  it('boot loader carries the generated mark', () => {
     const html = read('index.html')
-    const region = html.slice(html.indexOf('<!-- brand:seal:start -->'), html.indexOf('<!-- brand:seal:end -->'))
-    const { dot } = LOGO.seal
-    expect(region).toContain(`d="${LOGO.seal.disc}"`)
-    expect(region).toContain(`cx="${dot.cx}" cy="${dot.cy}" r="${dot.r}"`)
+    const region = html.slice(html.indexOf('<!-- brand:mark:start -->'), html.indexOf('<!-- brand:mark:end -->'))
+    for (const d of LOGO.mark.lines) expect(region).toContain(`d="${d}"`)
   })
 
-  it('favicon is the Seal and follows the color scheme', () => {
+  it('favicon is the mark and follows the color scheme', () => {
     const svg = read('public/favicon.svg')
-    expect(svg).toContain(`d="${LOGO.seal.disc}"`)
+    for (const d of LOGO.mark.small) expect(svg).toContain(`d="${d}"`)
     expect(svg).toContain('prefers-color-scheme:dark')
   })
 

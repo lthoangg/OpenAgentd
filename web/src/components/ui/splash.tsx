@@ -1,7 +1,7 @@
 /**
  * Splash — the whole-window screen with the logo: starting up, loading a
  * route, switching computers, a crash, a page that does not exist. One
- * layout for all of them (design/redesign.md → Stage parts): the Seal, one
+ * layout for all of them (design/redesign.md → Stage parts): the mark, one
  * live region holding the title and the status line, then the actions and
  * anything else outside it, so a screen reader hears the words once and
  * never the buttons. The phone's loading screens use PhoneShellSkeleton
@@ -13,14 +13,14 @@
  */
 import type { ReactNode } from 'react'
 
-import { Seal } from '@/components/brand/Logo'
+import { Mark } from '@/components/brand/Logo'
 import { cn } from '@/lib/utils'
 
 export interface SplashProps {
   /** What the screen waits for, for screen readers: "Loading OpenAgentd". Status screens only. */
   label?: string
   tone?: 'status' | 'alert'
-  /** The Seal's dot pulses while something is under way. */
+  /** The mark's running line pulses while something is under way. */
   pulse?: boolean
   title?: ReactNode
   /** The one status line: words, or a node that draws its own. */
@@ -37,7 +37,7 @@ export function Splash({ label, tone = 'status', pulse = false, title, message, 
   return (
     <div data-splash="" className={cn('mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)', className)}>
       <div className="flex max-w-sm flex-col items-center gap-5 px-6 text-center">
-        <Seal size={88} pulse={pulse} title="OpenAgentd" className="text-(--color-text)" />
+        <Mark size={88} pulse={pulse} title="OpenAgentd" className="text-(--color-text)" />
         <div
           role={tone}
           aria-label={status ? label : undefined}

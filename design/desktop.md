@@ -23,7 +23,7 @@ color. Four layers sit in front of the app, and each one must be paper:
 | Browser / OS chrome | `index.html` `theme-color` + `lib/theme.ts` | `#FBF9F5` / `#15110D` | ✓ correct |
 | Pre-paint CSS | `index.html` `<style>` | `#FBF9F5` / `#15110D` | ✓ correct |
 | Theme class | `public/theme-init.js` | sets `.light`/`.dark` on `<html>` | ✓ correct |
-| Boot loader | `index.html` inline Seal (generated) | ink (`#1C1712` / `#F5EBD8`) + Signal Blue | ✓ correct |
+| Boot loader | `index.html` inline mark (generated) | ink (`#1C1712` / `#F5EBD8`) + Signal Blue | ✓ correct |
 
 `lib/surface-parity.test.ts` (first paint) holds each layer, the tray's glass
 and the preview's loading page to `--bg-page` and the boot loader to the ink.

@@ -13,7 +13,7 @@ reserved almost entirely for *meaning*. Nothing is decorative.
   user's content, not the chrome.
 - **Secondary (#6B5F51) — "Sepia."** Utility text: metadata, timestamps,
   placeholders, inactive labels. Passes AA on every paper surface.
-- **Tertiary (#5AA8E2) — "Signal Blue."** The logo's dot (the agent), and in
+- **Tertiary (#3B82C2) — "Signal Blue."** The logo's running line, and in
   a deeper tone (`focus-outline`) keyboard focus, nothing else. Blue is used for the focus ring instead of
   Bark because a near-ink ring reads as a hard rectangle rather than an
   affordance. Links and file names are ink with a `border-strong` underline;
@@ -113,7 +113,7 @@ Front-matter tokens carry the canonical light values; substitute these when
 | `on-surface-muted` | `#6B5F51` | `#AF9F85` |
 | `on-surface-subtle` | `#75685A` | `#A4937B` |
 | `primary` (accent) | `#2A231C` | `#F5EBD8` |
-| `logo-signal` (Signal Blue: the logo dot, the island) | `#5AA8E2` | `#7CC2F0` |
+| `logo-signal` (Signal Blue: the logo's running line, the island) | `#3B82C2` | `#7CC2F0` |
 | `accent-blue` | `#3B82C2` | `#7CC2F0` |
 | `focus-ring` (= `focus-outline`) | `#174A73` | `#9DD0F5` |
 | `accent-green` (solid / soft / text) | `#368F5B` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |
@@ -163,7 +163,7 @@ each pair in both themes, and the lint enforces the rules below:
 - **Keyboard focus** is 3:1 on every surface, a chosen segment included: one
   colour, `focus-outline` (`#174A73` light, `#9DD0F5` dark; `#5AA8E2` was
   2.4:1 on paper). `focus-ring` is the same value under its older name, used
-  by the tray and island. The logo keeps `#5AA8E2`.
+  by the tray and island. The logo has its own blue, `#3B82C2`, 3.9:1 on paper.
 - **Terminal** output is whatever programs print (ANSI black is the dark
   background), so xterm's `minimumContrastRatio` (4.5) lifts any colour under
   AA against its cell, as VS Code does.

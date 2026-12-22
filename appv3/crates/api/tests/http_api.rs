@@ -137,7 +137,6 @@ async fn http_api_end_to_end() {
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_api::startup::startup(&pool).await.unwrap();
     let c = Client::new(create_app(AppState { pool: pool.clone() }, Policy::from_env()));
 

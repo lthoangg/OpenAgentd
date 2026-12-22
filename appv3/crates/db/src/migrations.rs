@@ -19,10 +19,14 @@
 //! alone. sqlx keeps each statement's column list, so a running older
 //! server whose `SELECT *` gains a column panics on its next read: an app
 //! update starts the new server while the old one is still saving its turns.
+//!
+//! An upgrade first keeps a copy of the database as it was (see [`backup`]).
 
 use anyhow::{bail, Context, Result};
-use sqlx::{Connection, SqliteConnection, SqlitePool};
+use sqlx::sqlite::SqliteConnectOptions;
+use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
 
+mod backup;
 mod lock;
 use lock::{hold_shared, migration_lock, wait_for_sole_use};
 
@@ -304,21 +308,51 @@ pub async fn upgrade(conn: &mut SqliteConnection) -> Result<SchemaState> {
     })
 }
 
+/// A database file ready for [`run_migrations`]: this process holds the locks
+/// an upgrade needs, and a database about to be upgraded has been copied.
+pub(crate) struct Prepared {
+    file: std::path::PathBuf,
+    lock: std::fs::File,
+    alone: Option<std::fs::File>,
+    /// Open while there is nothing to upgrade: closing a database's only
+    /// connection checkpoints its log, which the start does not wait for.
+    conn: Option<SqliteConnection>,
+}
+
+/// Look at the database `opts` opens, before any pool does: the copy needs
+/// every connection of this process closed (see [`backup`]), and a pool
+/// reopens the ones it loses.
+pub(crate) async fn prepare(opts: &SqliteConnectOptions) -> Result<Prepared> {
+    let mut conn = opts.connect().await?;
+    let file: String =
+        sqlx::query_as("PRAGMA database_list").fetch_all(&mut conn).await?.into_iter().find(|r: &(i64, String, String)| r.1 == "main").map(|r| r.2).unwrap_or_default();
+    let file = std::path::PathBuf::from(file);
+    let lock = migration_lock(&file)?;
+    if at_head(&mut conn).await? {
+        return Ok(Prepared { file, lock, alone: None, conn: Some(conn) });
+    }
+    let alone = wait_for_sole_use(&file).await?;
+    let from = upgradable_from(&mut conn).await?;
+    conn.close().await?;
+    if let Some(from) = from {
+        backup::before_upgrade(&file, &from).await;
+    }
+    Ok(Prepared { file, lock, alone: Some(alone), conn: None })
+}
+
 /// `run_migrations()`: upgrade to head with `foreign_keys=OFF` on one pooled
-/// connection, serialised by the sibling `.migrate.lock` file.
-pub async fn run_migrations(pool: &SqlitePool) -> Result<SchemaState> {
-    let db_file: Option<std::path::PathBuf> = {
-        let rows: Vec<(i64, String, String)> = sqlx::query_as("PRAGMA database_list").fetch_all(pool).await?;
-        rows.into_iter().find(|r| r.1 == "main").map(|r| r.2).filter(|f| !f.is_empty()).map(Into::into)
-    };
-    let _lock = match &db_file {
-        Some(f) => Some(migration_lock(f)?),
-        None => None,
-    };
+/// connection, serialised by the sibling `.migrate.lock` file. `prepared` is
+/// `None` for an in-memory database.
+pub(crate) async fn run_migrations(pool: &SqlitePool, prepared: Option<Prepared>) -> Result<SchemaState> {
     let mut conn = pool.acquire().await?;
-    let alone = match &db_file {
-        Some(f) if !at_head(&mut conn).await? => Some(wait_for_sole_use(f).await?),
-        _ => None,
+    let (db_file, _lock, alone) = match prepared {
+        Some(p) => {
+            if let Some(first) = p.conn {
+                first.close().await?;
+            }
+            (Some(p.file), Some(p.lock), p.alone)
+        }
+        None => (None, None, None),
     };
     sqlx::raw_sql("PRAGMA foreign_keys=OFF").execute(&mut *conn).await?;
     let res = upgrade(&mut conn).await;
@@ -330,6 +364,9 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<SchemaState> {
     let state = res.inspect_err(|e| tracing::error!("auto_migrate_failed error={}", e))?;
     if state != SchemaState::Current {
         tracing::info!("auto_migrate_complete");
+    }
+    if let Some(f) = &db_file {
+        backup::at_head(f);
     }
     if db_file.is_some() {
         // Optimise SQLite (best-effort).
@@ -365,6 +402,15 @@ async fn at_head(conn: &mut SqliteConnection) -> Result<bool> {
     }
     let v: Option<String> = sqlx::query_scalar("SELECT version_num FROM alembic_version LIMIT 1").fetch_optional(&mut *conn).await?;
     Ok(v.as_deref() == Some(ALEMBIC_HEAD))
+}
+
+/// The revision [`upgrade`] would bring the database up from, if it is one of ours.
+async fn upgradable_from(conn: &mut SqliteConnection) -> Result<Option<String>> {
+    if !table_exists(conn, "alembic_version").await? {
+        return Ok(None);
+    }
+    let v: Option<String> = sqlx::query_scalar("SELECT version_num FROM alembic_version LIMIT 1").fetch_optional(&mut *conn).await?;
+    Ok(v.filter(|v| v != ALEMBIC_HEAD && MIGRATIONS.iter().any(|(r, _)| r == v)))
 }
 
 #[cfg(test)]

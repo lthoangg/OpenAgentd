@@ -74,7 +74,6 @@ pub async fn start() -> Server {
     std::env::set_var("OPENAGENTD_CLOUD_API", &base);
     std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES);
     let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     let app = create_app(AppState { pool }, Policy::from_env());
     appv3_api::cloud::install(app.clone(), 8000);
     Server { temp, fake, base, app }

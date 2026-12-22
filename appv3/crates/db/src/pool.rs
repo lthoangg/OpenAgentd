@@ -41,9 +41,10 @@ pub async fn create_pool(db_path: impl AsRef<Path>) -> Result<DbPool> {
         opts = opts.journal_mode(SqliteJournalMode::Wal);
     }
 
+    let prepared = if in_memory { None } else { Some(crate::migrations::prepare(&opts).await?) };
     let pool = pool_options(in_memory).connect_with(opts).await?;
 
-    crate::migrations::run_migrations(&pool).await?;
+    crate::migrations::run_migrations(&pool, prepared).await?;
 
     Ok(pool)
 }

@@ -9,6 +9,11 @@ use std::io::Write;
 use std::sync::OnceLock;
 use tokio::sync::Notify;
 
+/// How long open requests may take to finish once the server is asked to
+/// quit. The sessions stop after this, and whoever asked kills the server
+/// 5 s after asking, so most of that time is theirs.
+const REQUEST_DRAIN: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// stderr at `OPENAGENTD_LOG_LEVEL`, `app.log` at `OPENAGENTD_FILE_LOG_LEVEL`. The daemon's stderr
 /// is appended to `app.log` too, so it keeps log records off stderr (the
 /// file sink already has them) and only stray output such as a fatal
@@ -199,7 +204,7 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
             r = server => r?,
             _ = async {
                 let _ = rx.wait_for(|v| *v).await;
-                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                tokio::time::sleep(REQUEST_DRAIN).await;
             } => tracing::info!("graceful_shutdown_timeout"),
         }
         appv3_api::startup::shutdown().await;

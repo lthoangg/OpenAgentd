@@ -101,6 +101,23 @@ fn sigterm_with_an_open_event_stream_exits_promptly_after_shutdown_hooks() {
     assert!(stderr.contains("server_shutdown"), "shutdown hooks did not run:\n{stderr}");
 }
 
+/// Whoever quits the server kills it after 5 s. A request that does not end
+/// must leave the sessions time to stop and save.
+#[test]
+fn sigterm_with_a_request_that_never_ends_still_runs_the_shutdown_hooks_soon() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut child, _stdout, port) = spawn_server(root.path(), None);
+    let mut stuck = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stuck.write_all(b"POST /api/agent/commands HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{").unwrap();
+    // Answered after the stuck one arrived, so the server has both.
+    assert_eq!(http_get(port, "/api/health/live", None).0, 200);
+    let (status, elapsed, stderr) = sigterm_and_wait(&mut child);
+
+    assert!(status.success(), "{status:?}\n{stderr}");
+    assert!(stderr.contains("server_shutdown"), "shutdown hooks did not run:\n{stderr}");
+    assert!(elapsed < Duration::from_millis(2500), "shutdown took {elapsed:?}\n{stderr}");
+}
+
 #[test]
 fn sigterm_right_after_the_handshake_still_runs_the_shutdown_hooks() {
     // The handshake tells the desktop app the server is up, so the app may

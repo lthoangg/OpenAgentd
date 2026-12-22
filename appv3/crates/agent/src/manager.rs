@@ -249,7 +249,7 @@ pub async fn stop() {
         m.start_locks.lock().unwrap().clear();
         v
     };
-    for s in all {
-        s.stop_for_shutdown().await;
-    }
+    // Side by side: the shell that asked the server to quit kills it after a
+    // few seconds, whatever the number of sessions.
+    futures::future::join_all(all.iter().map(|s| s.stop_for_shutdown())).await;
 }

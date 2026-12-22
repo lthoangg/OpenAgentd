@@ -6,6 +6,7 @@ mod key;
 mod origin;
 pub(crate) mod provider;
 mod questions;
+mod stopping;
 mod turn;
 
 use questions::Suspension;
@@ -230,16 +231,6 @@ pub async fn agent_only_since(pool: &DbPool, session_id: &str, after_seq: i64) -
     authors.workspace_agent || db::get_session(pool, session_id).await.ok().flatten().is_some_and(|s| s.sent_from_session_id.is_some())
 }
 
-/// A stopped turn that has not ended this long after Stop is force-ended:
-/// its remaining work (a hook or checkpoint that never returns) is dropped
-/// so the session cannot stay busy forever.
-const STOP_GRACE: Duration = Duration::from_secs(10);
-
-/// How long a Stop waits for a running summary before the grace period
-/// starts anyway: a summary that never answers must not keep the session
-/// busy forever.
-pub const COMPACTION_STOP_CAP: Duration = Duration::from_secs(300);
-
 impl AgentSession {
     pub fn new(
         agent: Agent,
@@ -276,7 +267,7 @@ impl AgentSession {
             idle_compaction_delay: Mutex::new(IDLE_COMPACTION_DELAY),
             question_timer: Mutex::new(None),
             question_reply_window: Mutex::new(crate::question_expiry::reply_window()),
-            stop_grace: Mutex::new(STOP_GRACE),
+            stop_grace: Mutex::new(stopping::STOP_GRACE),
             stop_settle: Mutex::new(crate::service::STOP_SETTLE_TIMEOUT),
             stop_announcer: Mutex::new(None),
             compaction: Arc::default(),
@@ -501,12 +492,6 @@ impl AgentSession {
         *self.turn_task.lock().unwrap() = Some(h);
     }
 
-    /// Override [`STOP_GRACE`] (tests only).
-    #[doc(hidden)]
-    pub fn set_stop_grace(&self, grace: Duration) {
-        *self.stop_grace.lock().unwrap() = grace;
-    }
-
     /// Override [`crate::service::STOP_SETTLE_TIMEOUT`] (tests only).
     #[doc(hidden)]
     pub fn set_stop_settle(&self, settle: Duration) {
@@ -536,63 +521,9 @@ impl AgentSession {
         self.test_hooks.lock().unwrap().push(hook);
     }
 
-    /// Resolves [`STOP_GRACE`] after a hard stop. A summary is not stoppable:
-    /// the grace period starts once it is saved (at most
-    /// [`COMPACTION_STOP_CAP`] later), except at shutdown, which a restart
-    /// does not continue a compaction after anyway.
-    async fn force_stop_due(&self) {
-        self.hard_cancel.wait().await;
-        loop {
-            if !self.stopped_for_shutdown() {
-                self.wait_for_compaction().await;
-            }
-            let grace = *self.stop_grace.lock().unwrap();
-            tokio::time::sleep(grace).await;
-            // A summary that began during the grace period gets its turn too.
-            if self.stopped_for_shutdown() || !self.compaction.is_active() {
-                return;
-            }
-        }
-    }
-
-    /// Wait, up to [`COMPACTION_STOP_CAP`], for a running summary to be saved.
-    pub(crate) async fn wait_for_compaction(&self) {
-        if self.compaction.is_active() && tokio::time::timeout(COMPACTION_STOP_CAP, self.compaction.wait_idle()).await.is_err() {
-            tracing::warn!("compaction_stop_cap_reached session_id={}", self.session_id());
-        }
-    }
-
     // ── lifecycle ──
     pub async fn start(&self) {
         tracing::info!("agent_session_started agent={} session_id={}", self.name(), self.session_id());
-    }
-
-    /// Unload the session: stop its turn and timers.
-    pub async fn stop(&self) {
-        self.stop_with(StopCause::User).await
-    }
-
-    /// The server shuts down: stop as [`Self::stop`], passing the shutdown
-    /// token, so a turn cut off here (the lead's and its members') is
-    /// continued by the next start.
-    pub async fn stop_for_shutdown(&self) {
-        self.stop_with(StopCause::Shutdown).await
-    }
-
-    async fn stop_with(&self, cause: StopCause) {
-        self.cancel_idle_timer();
-        self.try_transition(Transition::RequestStop(cause));
-        // The turn force-ends itself after the grace period; abort is the
-        // last resort for one stuck where no await is reached.
-        let limit = *self.stop_grace.lock().unwrap() + Duration::from_secs(5);
-        if !self.wait_for_stop(limit).await {
-            tracing::warn!("agent_turn_aborted session_id={}", self.session_id());
-            if let Some(h) = self.turn_task.lock().unwrap().take() {
-                h.abort();
-            }
-        }
-        self.transition(Transition::GoOffline);
-        tracing::info!("agent_session_stopped session_id={}", self.session_id());
     }
 
     /// `agent_status` with the status the machine is in now: the wire never

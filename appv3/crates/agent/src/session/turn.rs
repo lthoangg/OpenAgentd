@@ -182,15 +182,18 @@ impl AgentSession {
             // Dropping `execute` drops its tool calls (a shell's process
             // group is killed, an MCP call is cancelled); the `finally` below
             // still ends the turn. The saved reply is marked, and its calls
-            // get their results now, not when the next turn starts.
+            // get their results now, not when the next turn starts; after a
+            // shutdown the next start writes them, naming the restart.
             _ = self.force_stop_due() => {
                 tracing::warn!("agent_turn_force_stopped name={} session_id={}", self.name(), sid);
                 if !sid.is_empty() {
                     if let Err(e) = db::mark_turn_assistant_interrupted(&self.pool, &sid).await {
                         tracing::warn!("mark_interrupted_failed session_id={} error={}", sid, e);
                     }
-                    if let Err(e) = crate::history::heal_orphaned_tool_calls(&self.pool, &sid).await {
-                        tracing::warn!("force_stop_heal_failed session_id={} error={}", sid, e);
+                    if !self.stopped_for_shutdown() {
+                        if let Err(e) = crate::history::heal_orphaned_tool_calls(&self.pool, &sid).await {
+                            tracing::warn!("force_stop_heal_failed session_id={} error={}", sid, e);
+                        }
                     }
                 }
                 Err(AgentError::Cancelled)

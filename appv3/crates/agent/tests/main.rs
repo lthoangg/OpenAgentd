@@ -65,6 +65,7 @@ mod session_frozen;
 mod session_pin;
 mod session_turn;
 mod session_workspace_isolation;
+mod shutdown_stops_together;
 mod side_question;
 mod skills_note;
 mod snapshot_maintenance;

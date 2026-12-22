@@ -47,7 +47,7 @@ describe("CommandPalette highlight", () => {
 
   it("glides the highlight to the next row on an arrow key", () => {
     const { container } = render(<CommandPalette commands={commands} onClose={() => {}} />)
-    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" })
     expect(pill(container).style.top).toBe("32px")
     expect(glides.length).toBe(1)
     expect(glides[0][0].transform).toBe("translateY(-32px)")
@@ -55,16 +55,16 @@ describe("CommandPalette highlight", () => {
 
   it("lands at once when typing changes the rows", () => {
     const { container } = render(<CommandPalette commands={commands} onClose={() => {}} />)
-    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" })
     glides = []
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Char" } })
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Char" } })
     expect(glides.length).toBe(0)
     expect(pill(container).hidden).toBe(false)
   })
 
   it("hides the highlight when nothing matches", () => {
     const { container } = render(<CommandPalette commands={commands} onClose={() => {}} />)
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "zzzzqqq" } })
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "zzzzqqq" } })
     expect(pill(container).hidden).toBe(true)
   })
 })

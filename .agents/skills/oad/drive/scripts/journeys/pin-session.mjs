@@ -36,13 +36,33 @@ export default async function pinSession({ page, expect, step, seedSession, open
     return
   }
 
+  await step("in the palette the arrows name the row they are on, and Enter presses a focused button", async () => {
+    await page.getByRole("textbox", { name: "Message input" }).click()
+    await page.keyboard.press("ControlOrMeta+k")
+    const field = palette.getByRole("combobox", { name: /^Search commands/ })
+    await expect(field).toBeFocused()
+    await page.keyboard.type("open")
+    await page.keyboard.press("ArrowDown")
+    const row = palette.getByRole("option", { selected: true })
+    await expect(row).toHaveCount(1)
+    expect(await field.getAttribute("aria-activedescendant")).toBe(await row.getAttribute("id"))
+    await page.keyboard.press("Tab")
+    await expect(palette.getByRole("button", { name: "Clear" })).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(palette).toBeVisible()
+    await expect(field).toHaveValue("")
+    await expect(field).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(palette).toHaveCount(0)
+  })
+
   await step("⌘K, type pin: Pin session pins it", async () => {
     await page.getByRole("textbox", { name: "Message input" }).click()
     await page.keyboard.press("ControlOrMeta+k")
-    await expect(palette.getByRole("textbox", { name: /^Search commands/ })).toBeFocused()
+    await expect(palette.getByRole("combobox", { name: /^Search commands/ })).toBeFocused()
     await page.keyboard.type("pin session")
-    await expect(palette.getByRole("button", { name: /^Unpin session/ })).toHaveCount(0)
-    await palette.getByRole("button", { name: /^Pin session/ }).click()
+    await expect(palette.getByRole("option", { name: /^Unpin session/ })).toHaveCount(0)
+    await palette.getByRole("option", { name: /^Pin session/ }).click()
     await expect(palette).toHaveCount(0)
     await expect(pinned.getByText(title)).toBeVisible()
     await expect.poll(pinnedAt).not.toBeNull()
@@ -52,10 +72,10 @@ export default async function pinSession({ page, expect, step, seedSession, open
 
   await step("⌘K again now offers Unpin session, which unpins it", async () => {
     await page.keyboard.press("ControlOrMeta+k")
-    await expect(palette.getByRole("textbox", { name: /^Search commands/ })).toBeFocused()
+    await expect(palette.getByRole("combobox", { name: /^Search commands/ })).toBeFocused()
     await page.keyboard.type("pin session")
-    await expect(palette.getByRole("button", { name: /^Pin session/ })).toHaveCount(0)
-    await palette.getByRole("button", { name: /^Unpin session/ }).click()
+    await expect(palette.getByRole("option", { name: /^Pin session/ })).toHaveCount(0)
+    await palette.getByRole("option", { name: /^Unpin session/ }).click()
     await expect(palette).toHaveCount(0)
     await expect(pinned.getByText(title)).toHaveCount(0)
     await expect.poll(pinnedAt).toBeNull()

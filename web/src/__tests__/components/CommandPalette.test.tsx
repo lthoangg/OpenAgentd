@@ -451,7 +451,7 @@ describe("CommandPalette", () => {
     )
     await user.type(screen.getByPlaceholderText("Find file…"), "index.ts")
     // Both contain the subsequence; the exact match must rank first.
-    const rows = screen.getAllByRole('button').filter((b) => b.textContent?.includes('.ts'))
+    const rows = screen.getAllByRole('option').filter((b) => b.textContent?.includes('.ts'))
     expect(rows[0].textContent).toContain('index.ts')
   })
 
@@ -465,7 +465,7 @@ describe("CommandPalette", () => {
       <CommandPalette scope="files" commands={[]} workspaceFiles={files} onFileOpen={() => {}} onClose={() => {}} />,
     )
     await user.type(screen.getByPlaceholderText("Find file…"), "clip")
-    const rows = screen.getAllByRole('button').filter((b) => b.textContent?.includes('clip.mp4'))
+    const rows = screen.getAllByRole('option').filter((b) => b.textContent?.includes('clip.mp4'))
     expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('assets/media/'), expect.stringContaining('dist/')])
   })
 
@@ -1029,7 +1029,7 @@ const sessionRow = (id: string, title: string, over: Partial<PaletteSession> = {
 const sessionsOf = (items: PaletteSession[], over: Partial<PaletteSessions> = {}): PaletteSessions =>
   ({ items, loading: false, onSearch: () => {}, ...over })
 const rowTexts = () => Array.from(document.querySelectorAll("[data-idx]")).map((row) => row.textContent ?? "")
-const groupRows = (name: string) => within(screen.getByRole("group", { name })).getAllByRole("button")
+const groupRows = (name: string) => within(screen.getByRole("group", { name })).getAllByRole("option")
 const isActiveRow = (idx: number) => document.querySelector(`[data-idx='${idx}']`)?.hasAttribute("data-highlighted")
 
 describe("CommandPalette — names and placeholders", () => {

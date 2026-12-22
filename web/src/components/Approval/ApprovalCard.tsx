@@ -31,6 +31,7 @@ import { ariaChord, formatChord } from '@/lib/keyboard/chord'
 import { softHapticFeedback } from '@/lib/haptics'
 import type { ApprovalCard as Card, ApprovalReason } from '@/stores/useApprovalStore'
 import { CHOOSING, answerStep } from './approval-answer-state'
+import { approvalTitle } from './approval-title'
 
 /** Lines of a long subject shown before "Show all". */
 const SUBJECT_LINES = 6
@@ -38,13 +39,6 @@ const SUBJECT_LINES = 6
 const ALLOW_HINT_ID = 'approval-allow-once-hint'
 /** Longest reason the server takes. */
 const MAX_REASON_CHARS = 2000
-
-/** "Allow shell command?", "Allow gmail / send_email?", "Allow patch?" */
-export function approvalTitle(card: Pick<Card, 'tool' | 'subject'>): string {
-  if (card.tool === 'shell') return 'Allow shell command?'
-  if (card.tool === 'mcp' && card.subject.includes(' / ')) return `Allow ${card.subject}?`
-  return `Allow ${card.tool}?`
-}
 
 function reasonText(r: ApprovalReason): string {
   if (r.kind === 'rule') return `your rule ${r.rule}`
@@ -143,7 +137,7 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
       hint={hint}
       actions={actions}
     >
-      <div className="flex flex-col gap-2 px-1" aria-live="polite">
+      <div className="flex flex-col gap-2 px-1">
         {/* A shell command is code, as in the shell row; the other subjects (a server and tool, file operations, a URL) are plain words. */}
         <pre data-approval-subject="" className="max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere] text-(--color-text)">
           {card.tool === 'shell' ? <HighlightedCode code={subject} language="shell" /> : subject}

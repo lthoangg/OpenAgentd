@@ -51,16 +51,16 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
   await step("the user opens the .html file: a file tab shows its source, not the page", async () => {
     if (!(await canvas.isVisible())) await page.getByRole("button", { name: "Canvas", exact: true }).click()
     const plus = canvas.getByRole("button", { name: "Open in canvas", exact: true })
-    const launcherFind = canvas.getByRole("button", { name: /^Find file…/ })
+    const launcherFind = canvas.getByRole("button", { name: /^Find file/ })
     if (await launcherFind.isVisible()) await launcherFind.click()
     else {
       await plus.click()
-      const menu = page.getByRole("menu", { name: "Open in canvas" }).getByRole("menuitem", { name: /^Find file…/ })
-      const sheet = page.getByRole("dialog", { name: "Open in canvas" }).getByRole("button", { name: /^Find file…/ })
+      const menu = page.getByRole("menu", { name: "Open in canvas" }).getByRole("menuitem", { name: /^Find file/ })
+      const sheet = page.getByRole("dialog", { name: "Open in canvas" }).getByRole("button", { name: /^Find file/ })
       await menu.or(sheet).first().click()
     }
-    await page.getByRole("textbox", { name: "Find file" }).fill(b)
-    await page.getByRole("dialog", { name: "Command palette" }).getByRole("button", { name: b, exact: true }).click()
+    await page.getByRole("combobox", { name: "Find file" }).fill(b)
+    await page.getByRole("dialog", { name: "Command palette" }).getByRole("option", { name: b, exact: true }).click()
     await expect(canvas.getByText(`Page B ${run}`).first()).toBeVisible()
     await expect(page.getByRole("radio", { name: "Rendered" })).toHaveCount(0)
     // The Preview tab stays mounted behind it with its own page; no frame shows this file.

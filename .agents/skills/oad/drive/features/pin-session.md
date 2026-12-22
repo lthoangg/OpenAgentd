@@ -11,6 +11,8 @@ or leaves the sidebar's Pinned section.
   it, as in the session list.
 - No command on a new-session draft or a subagent's session (the sidebar
   has no Pin for them either).
+- The palette's field names the highlighted row for a screen reader; Tab
+  reaches its buttons (Clear, Back), and Enter there presses them.
 - A failed request shows "Couldn't pin session" (or unpin) and puts the row
   back.
 

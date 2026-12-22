@@ -8,7 +8,10 @@ mock.module('@/queries/useSessionPlanQuery', () => ({ useSessionPlanQuery: () =>
 const { RunStatusAnnouncer } = await import('@/components/RunStatusAnnouncer')
 const { useAgentStore } = await import('@/stores/useAgentStore')
 const { runOf } = await import('@/stores/useAgentStore/run-state')
+const { useApprovalStore } = await import('@/stores/useApprovalStore')
 const { questionCardOf } = await import('@/stores/useAgentStore/question-state')
+
+const approval = (id: string, subject: string) => ({ approval_id: id, session_id: 's1', tool: 'shell', subject })
 
 const question = {
   id: 'q1',
@@ -19,6 +22,7 @@ const question = {
 
 beforeEach(() => {
   plan = null
+  useApprovalStore.setState({ open: {} })
   useAgentStore.setState({ sessionId: 's1', sessionRun: runOf(false), questionCard: questionCardOf(null) })
 })
 afterEach(cleanup)
@@ -42,6 +46,23 @@ describe('RunStatusAnnouncer', () => {
     render(<RunStatusAnnouncer />)
     act(() => useAgentStore.setState({ questionCard: questionCardOf(question) }))
     expect(screen.getByRole('status').textContent).toBe('Needs you: Which branch?')
+  })
+
+  it('announces each tool call that waits for approval, by what it would run', () => {
+    render(<RunStatusAnnouncer />)
+    act(() => useApprovalStore.getState().requested(approval('a1', 'git push origin main\nsecond line')))
+    expect(screen.getByRole('status').textContent).toBe('Needs you: Allow shell command? git push origin main')
+    act(() => useApprovalStore.getState().resolved({ session_id: 's1', approval_id: 'a1' }))
+    expect(screen.getByRole('status').textContent).toBe('')
+    // The same words again are news only if the region was emptied between.
+    act(() => useApprovalStore.getState().requested(approval('a2', 'git push origin main')))
+    expect(screen.getByRole('status').textContent).toBe('Needs you: Allow shell command? git push origin main')
+  })
+
+  it('cuts a very long command short', () => {
+    render(<RunStatusAnnouncer />)
+    act(() => useApprovalStore.getState().requested(approval('a1', `echo ${'x'.repeat(3000)}`)))
+    expect(screen.getByRole('status').textContent).toMatch(/^Needs you: Allow shell command\? echo x{195}…$/)
   })
 
   it('announces a plan the turn ended on, once the agent stops', () => {

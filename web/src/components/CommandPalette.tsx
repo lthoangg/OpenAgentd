@@ -1,4 +1,3 @@
-// size-ceiling: 876 — move QuickOpen and the row components out
 /**
  * CommandPalette — the app's one search overlay: ⌘K / Ctrl+K searches
  * commands, sessions and files together; ⌘P / Ctrl+P opens the same overlay
@@ -29,10 +28,11 @@
 import { useState, useRef, useEffect, useCallback, useId, useMemo } from 'react'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import fuzzysort from 'fuzzysort'
-import { Search, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Search, ChevronLeft, X } from 'lucide-react'
+import { CommandRow, FileRow } from '@/components/CommandPaletteRows'
 import { PaletteLoadingRow } from '@/components/PaletteLoadingRow'
 import { AppOverlay } from '@/components/ui/app-overlay'
-import { Kbd, KeyHints } from '@/components/ui/kbd'
+import { KeyHints } from '@/components/ui/kbd'
 import { BACK_CHIP_CLASS } from '@/components/ui/menu/menu-styles'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -40,11 +40,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { isImeComposing } from '@/lib/keyboard/chord'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { IGNORED_FILE_PENALTY } from '@/components/InputComposer/mentions'
-import { hoverIntent } from '@/hooks/use-hover-intent'
 import { useHeightGlide } from '@/hooks/useHeightGlide'
 import { useSlidingHighlight } from '@/hooks/useSlidingHighlight'
-import { SessionStatusMark, type SessionStatus } from '@/components/Sidebar/SessionStatusMark'
-import { MatchMarks } from '@/components/ui/match-marks'
+import type { SessionStatus } from '@/components/Sidebar/SessionStatusMark'
 import { loadPaletteRecents, rememberPaletteRun } from '@/lib/palette-recents'
 
 /** Nested list a command opens in place of running. */
@@ -267,10 +265,15 @@ export function QuickOpen({ commands = [], ...props }: QuickOpenProps) {
   return <CommandPalette scope="files" commands={commands} {...props} />
 }
 
-/** One selectable row; ``idx`` is its place in the arrow-key order across groups. */
-type PaletteRow =
-  | { type: 'file'; file: WorkspaceFileInfo; idx: number }
-  | { type: 'cmd'; cmd: Command; idx: number }
+/**
+ * One selectable row; ``idx`` is its place in the arrow-key order across
+ * groups, ``key`` names it while results arrive around it (a command can be
+ * listed twice, under Recent and its own group).
+ */
+type PaletteRow = { idx: number; key: string } & ({ type: 'file'; file: WorkspaceFileInfo } | { type: 'cmd'; cmd: Command })
+
+/** The highlight before anything is typed or chosen: whatever is on top. */
+const TOP: { idx: number; key: string | null } = { idx: 0, key: null }
 
 /** A run of rows under an optional heading. */
 interface Section {
@@ -322,12 +325,12 @@ export function CommandPalette({
 
   const handleQueryChange = (val: string) => {
     setQuery(val)
-    setActiveIdx(0)
+    setActive(TOP)
     updateDebouncedQuery(val)
   }
 
-  // The row the user moved to; `activeIdx` below is where it lands in what is listed now.
-  const [wantedIdx, setActiveIdx] = useState(0)
+  // The highlighted row; `activeIdx` below is where it sits in what is listed now.
+  const [active, setActive] = useState(TOP)
   // What ran last, read once as the palette opens (``lib/palette-recents``).
   const [recentIds] = useState(loadPaletteRecents)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -335,7 +338,7 @@ export function CommandPalette({
   const listClipRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
   useHeightGlide(listClipRef, listRef)
-  const headingId = useId()
+  const paletteId = useId()
 
   const trail = useMemo(() => {
     const out: { id: string; title: string; page: CommandPage; cmd: Command }[] = []
@@ -400,8 +403,8 @@ export function CommandPalette({
     const fileText = query.trim() ? splitLine((debouncedQuery || query).trim()).text.toLowerCase() : ''
 
     let idx = 0
-    const cmdRows = (list: Command[]): PaletteRow[] => list.map((cmd) => ({ type: 'cmd', cmd, idx: idx++ }))
-    const fileRows = (list: WorkspaceFileInfo[]): PaletteRow[] => list.map((file) => ({ type: 'file', file, idx: idx++ }))
+    const cmdRows = (section: string, list: Command[]): PaletteRow[] => list.map((cmd) => ({ type: 'cmd', cmd, idx: idx++, key: `${section}/${cmd.id}` }))
+    const fileRows = (list: WorkspaceFileInfo[]): PaletteRow[] => list.map((file) => ({ type: 'file', file, idx: idx++, key: `files/${file.path}` }))
     const out: Section[] = []
 
     if (mode === 'page' || mode === 'commands' || (mode === 'all' && !text)) {
@@ -416,11 +419,11 @@ export function CommandPalette({
           .filter((entry): entry is Command | PaletteSession => entry !== undefined)
           .slice(0, MAX_RECENT_ROWS)
           .map((entry) => ('open' in entry ? sessionCommand(entry) : entry))
-        if (recent.length > 0) out.push({ key: 'recent', heading: 'Recent', rows: cmdRows(recent) })
+        if (recent.length > 0) out.push({ key: 'recent', heading: 'Recent', rows: cmdRows('recent', recent) })
       }
       if (text) {
         // A ranked search result is one list.
-        out.push({ key: 'commands', rows: cmdRows(rankCommands(list.filter((cmd) => !cmd.browseOnly), text)) })
+        out.push({ key: 'commands', rows: cmdRows('commands', rankCommands(list.filter((cmd) => !cmd.browseOnly), text)) })
       } else {
         // Browsing: commands under their group headers.
         const groups = new Map<string, Command[]>()
@@ -430,7 +433,7 @@ export function CommandPalette({
           groups.get(g)!.push(cmd)
         }
         for (const [group, cmds] of groups.entries()) {
-          out.push({ key: `group:${group}`, heading: group || undefined, rows: cmdRows(cmds) })
+          out.push({ key: `group:${group}`, heading: group || undefined, rows: cmdRows(`group:${group}`, cmds) })
         }
       }
       // A page opened once and fills in later: say so under what it has.
@@ -443,10 +446,10 @@ export function CommandPalette({
       out.push({ key: 'files', rows: fileRows(files), loading: files.length === 0 && filesLoading })
     } else {
       const found = rankCommands(commands.filter((cmd) => !cmd.browseOnly), text).slice(0, MAX_COMMAND_ROWS)
-      out.push({ key: 'commands', heading: 'Commands', rows: cmdRows(found) })
+      out.push({ key: 'commands', heading: 'Commands', rows: cmdRows('commands', found) })
       if (sessionItems) {
         const ranked = rankSessions(sessionItems, text).slice(0, MAX_SESSION_ROWS)
-        const rows = cmdRows(ranked.map(sessionCommand))
+        const rows = cmdRows('sessions', ranked.map(sessionCommand))
         out.push({ key: 'sessions', heading: 'Sessions', rows, loading: rows.length === 0 && sessionsLoading })
       }
       if (hasFiles && fileText) {
@@ -462,25 +465,24 @@ export function CommandPalette({
     for (const section of shown) for (const row of section.rows) byIdx.set(row.idx, row)
     return { sections: shown, totalCount: idx, byIdx }
   }, [commands, page, mode, workspaceFiles, hasFiles, filesLoading, sessionItems, sessionsLoading, query, debouncedQuery, recentIds])
-  // Rows can disappear under the highlight (a load finishes, a session ends).
-  const activeIdx = Math.min(wantedIdx, Math.max(totalCount - 1, 0))
+  // Results that arrive above the highlighted row move it down; one that
+  // disappears (a session ends) leaves the highlight at its place.
+  const activeIdx = useMemo(() => {
+    for (const row of byIdx.values()) if (row.key === active.key) return row.idx
+    return Math.min(active.idx, Math.max(totalCount - 1, 0))
+  }, [byIdx, active, totalCount])
+  const highlight = (idx: number) => setActive({ idx, key: byIdx.get(idx)?.key ?? null })
+  // The best match, once shown for the whole query, stays the one Enter opens.
+  if (active.key === null && totalCount > 0 && query.trim() && query === debouncedQuery) highlight(activeIdx)
   // The words a search marks in each row it lists (not the files' fuzzy matches).
   const searchWords = mode === 'files' ? [] : (mode === 'commands' ? query.slice(1) : query).trim().split(/\s+/).filter(Boolean)
 
-  // Reset active index whenever query changes.
-  const [prevQuery, setPrevQuery] = useState(query)
-  if (prevQuery !== query) {
-    setPrevQuery(query)
-    if (wantedIdx !== 0) setActiveIdx(0)
-  }
-
   // Back from a page: land on the command that opened it, not the top row.
-  // Runs after the query reset above, so this index wins.
   if (restoreId !== null) {
     setRestoreId(null)
     for (const row of byIdx.values()) {
       if (row.type === 'cmd' && row.cmd.id === restoreId) {
-        setActiveIdx(row.idx)
+        highlight(row.idx)
         break
       }
     }
@@ -508,13 +510,13 @@ export function CommandPalette({
     setPathSettled(true)
     setQuery('')
     setDebouncedQuery('')
-    setActiveIdx(0)
+    setActive(TOP)
     inputRef.current?.focus()
   }, [trail])
 
   const widenScope = useCallback(() => {
     setScope('all')
-    setActiveIdx(0)
+    setActive(TOP)
     inputRef.current?.focus()
   }, [])
 
@@ -578,18 +580,21 @@ export function CommandPalette({
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
+      inputRef.current?.focus()
       glideNext()
-      setActiveIdx(Math.min(activeIdx + 1, totalCount - 1))
+      highlight(Math.max(Math.min(activeIdx + 1, totalCount - 1), 0))
       return
     }
     if (e.key === 'ArrowUp') {
       e.preventDefault()
+      inputRef.current?.focus()
       glideNext()
-      setActiveIdx(Math.max(activeIdx - 1, 0))
+      highlight(Math.max(activeIdx - 1, 0))
       return
     }
     if (e.key === 'Enter') {
-      if (isImeComposing(e.nativeEvent)) return
+      // On a button (Clear, Back, the scope), Enter presses that button.
+      if (e.target !== inputRef.current || isImeComposing(e.nativeEvent)) return
       e.preventDefault()
       const row = byIdx.get(activeIdx)
       if (row?.type === 'cmd') runCmd(row.cmd)
@@ -605,6 +610,9 @@ export function CommandPalette({
     : hasSessions ? 'Search commands and sessions' : 'Search commands'
   const searchLabel = page ? page.title : filesScoped ? 'Find file' : allPrompt
   const placeholder = page ? page.page.placeholder : filesScoped ? 'Find file…' : `${allPrompt}…`
+  // Ids hold no spaces, which paths, titles and group names do.
+  const domId = (key: string) => `${paletteId}-${encodeURIComponent(key)}`
+  const rowId = (row: PaletteRow) => domId(row.key)
   const activeRow = byIdx.get(activeIdx)
   const activeOpensPage = activeRow?.type === 'cmd' && Boolean(activeRow.cmd.page)
   const searchesFiles = hasFiles && (mode === 'files' || mode === 'all')
@@ -653,6 +661,12 @@ export function CommandPalette({
             )}
             <input
               ref={inputRef}
+              type="text"
+              role="combobox"
+              aria-expanded={totalCount > 0}
+              aria-autocomplete="list"
+              aria-controls={`${paletteId}-list`}
+              aria-activedescendant={activeRow && rowId(activeRow)}
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder={placeholder}
@@ -664,7 +678,7 @@ export function CommandPalette({
               aria-label={searchLabel}
             />
             {query && (
-              <Button type="button" variant="quiet" size="xs" onClick={() => handleQueryChange('')}>
+              <Button type="button" variant="quiet" size="xs" onClick={() => { handleQueryChange(''); inputRef.current?.focus() }}>
                 Clear
               </Button>
             )}
@@ -674,7 +688,7 @@ export function CommandPalette({
           {/* The clip glides to the list's new height as results narrow or
               grow (useHeightGlide), so the card's edge never jumps per key. */}
           <div ref={listClipRef} className="flex min-h-0 flex-col overflow-hidden">
-          <div ref={listRef} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1.5 md:max-h-[28rem]">
+          <div ref={listRef} id={`${paletteId}-list`} role={totalCount > 0 ? 'listbox' : undefined} aria-label={totalCount > 0 ? 'Results' : undefined} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1.5 md:max-h-[28rem]">
             {/* The highlight: glides between rows on ↑↓ (useSlidingHighlight). */}
             <div ref={pillRef} hidden aria-hidden="true" className="oa-slide-pill pointer-events-none absolute rounded-control bg-(--color-fill-highlight)" />
             {sections.length === 0 ? (
@@ -689,11 +703,12 @@ export function CommandPalette({
                 <div
                   key={section.key}
                   role={section.heading ? 'group' : undefined}
-                  aria-labelledby={section.heading ? `${headingId}-${section.key}` : undefined}
+                  aria-labelledby={section.heading ? domId(section.key) : undefined}
                 >
                   {section.heading && (
                     <p
-                      id={`${headingId}-${section.key}`}
+                      id={domId(section.key)}
+                      role="presentation"
                       className="px-2.5 pb-1 pt-2 text-meta text-(--color-text-subtle) select-none"
                     >
                       {section.heading}
@@ -703,20 +718,22 @@ export function CommandPalette({
                     row.type === 'file' ? (
                       <FileRow
                         key={row.file.path}
+                        id={rowId(row)}
                         file={row.file}
                         idx={row.idx}
                         isActive={row.idx === activeIdx}
                         onRun={runFile}
-                        onActivate={setActiveIdx}
+                        onActivate={highlight}
                       />
                     ) : (
                       <CommandRow
                         key={row.cmd.id}
+                        id={rowId(row)}
                         cmd={row.cmd}
                         idx={row.idx}
                         isActive={row.idx === activeIdx}
                         onRun={runCmd}
-                        onActivate={setActiveIdx}
+                        onActivate={highlight}
                         words={searchWords}
                       />
                     ),
@@ -753,96 +770,5 @@ export function CommandPalette({
           </div>
       </div>
     </AppOverlay>
-  )
-}
-
-/**
- * A palette row: transparent at rest; the active row (keyboard, or a real
- * mouse move via ``hoverIntent``) fills with the theme accent and inverts
- * every word in it, like an OS menu (``.oa-menu-item`` in index.css). It is
- * keyed: a parked pointer does not light a second row (``oa-menu-item-keyed``).
- */
-const PALETTE_ROW_CLASS =
-  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-control px-2.5 py-1.5 text-left text-(--color-text-2) focus:outline-none pointer-coarse:min-h-9'
-
-interface FileRowProps {
-  file: WorkspaceFileInfo
-  idx: number
-  isActive: boolean
-  onRun: (file: WorkspaceFileInfo) => void
-  onActivate: (idx: number) => void
-}
-
-function FileRow({ file, idx, isActive, onRun, onActivate }: FileRowProps) {
-  return (
-    <button
-      data-idx={idx}
-      type="button"
-      onClick={() => onRun(file)}
-      {...hoverIntent(() => onActivate(idx))}
-      data-highlighted={isActive ? '' : undefined}
-      className={PALETTE_ROW_CLASS}
-    >
-      <div className="min-w-0 flex-1 overflow-hidden">
-        <span className={`block truncate font-mono text-xs ${file.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>
-          {file.name}
-        </span>
-        {file.path !== file.name && (
-          <span
-            className="block truncate font-mono text-xs md:text-meta text-(--color-text-muted)"
-            title={file.path}
-          >
-            {file.path}
-          </span>
-        )}
-      </div>
-    </button>
-  )
-}
-
-interface CommandRowProps {
-  cmd: Command
-  idx: number
-  isActive: boolean
-  onRun: (cmd: Command) => void
-  onActivate: (idx: number) => void
-  /** The query's words, marked in the label. */
-  words?: readonly string[]
-}
-
-function CommandRow({ cmd, idx, isActive, onRun, onActivate, words = [] }: CommandRowProps) {
-  return (
-    <button
-      data-idx={idx}
-      type="button"
-      onClick={() => onRun(cmd)}
-      {...hoverIntent(() => onActivate(idx))}
-      data-highlighted={isActive ? '' : undefined}
-      className={PALETTE_ROW_CLASS}
-    >
-      {cmd.status !== undefined && (
-        <span data-session-status-mark="" className="flex shrink-0 -mr-1">
-          <SessionStatusMark status={cmd.status} />
-        </span>
-      )}
-      <div className="min-w-0 flex-1 overflow-hidden">
-        <span className="block truncate text-xs text-(--color-text)">
-          <MatchMarks text={cmd.label} words={words} />
-        </span>
-        {cmd.description && (
-          <span className="block truncate text-meta text-(--color-text-muted)">
-            {cmd.description}
-          </span>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {cmd.shortcut && (
-          <Kbd>{cmd.shortcut}</Kbd>
-        )}
-        {/* No ↵ on the lit row: the footer says "↵ run" once, and a glyph that
-            comes and goes moved each row's key as the highlight passed. */}
-        {cmd.page && <ChevronRight size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
-      </div>
-    </button>
   )
 }

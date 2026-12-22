@@ -67,7 +67,15 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     // A phone has no keys: Find file is a row of the canvas's list.
     if (phone) {
       await page.getByRole("button", { name: "Canvas", exact: true }).click()
-      await page.getByRole("complementary", { name: "Canvas" }).getByRole("button", { name: /^Find file/ }).click()
+      const canvas = page.getByRole("complementary", { name: "Canvas" })
+      await expect(canvas.getByRole("button", { name: "Back to Chat" })).toBeVisible()
+      // A terminal an earlier journey left in demo opens in the list's place: "+" lists the same.
+      if (await canvas.getByRole("button", { name: "Close Terminal 1" }).isVisible()) {
+        await canvas.getByRole("button", { name: "Open in canvas" }).click()
+        await page.getByRole("dialog", { name: "Open in canvas" }).getByRole("button", { name: /^Find file/ }).click()
+      } else {
+        await canvas.getByRole("button", { name: /^Find file/ }).click()
+      }
     } else {
       await page.keyboard.press("ControlOrMeta+k")
     }

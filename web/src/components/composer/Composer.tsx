@@ -258,8 +258,32 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   const swapping = useToggleTween(Boolean(need), STAGE_SWAP_MS)
   const leavingNeed = !need && swapping ? lastNeed.current : null
   const boxLeaving = Boolean(need) && swapping
+  // The keyboard goes with the place: a need takes the focus the box had (on
+  // the frame, never a button, so a key being typed answers nothing), the
+  // next need takes it from the last, and the box gets it back at the end.
+  // Not on a phone, where focusing the box would raise the keyboard.
+  const stageRef = useRef<HTMLDivElement>(null)
+  const needFocused = useRef(false)
+  useLayoutEffect(() => {
+    const active = document.activeElement
+    // An answered need, or a button it disabled, leaves the focus on the page.
+    const lost = needFocused.current && (active === null || active === document.body)
+    const inside = active !== null && stageRef.current?.contains(active)
+    const frame = stageRef.current?.querySelector<HTMLElement>('[data-stage-swap="in"] [data-composer-need]')
+    if (need) {
+      if (lost || (inside && active.closest('[data-composer-box]'))) frame?.focus({ preventScroll: true })
+      return
+    }
+    const wasFocused = needFocused.current
+    needFocused.current = false
+    if (wasFocused && (lost || inside) && !isMobile) innerRef.current?.focus({ expand: false })
+  }, [need, isMobile])
   const composer = (
-    <>
+    <div
+      ref={stageRef}
+      className="contents"
+      onFocus={(e) => { needFocused.current = e.target.closest('[data-composer-box]') === null }}
+    >
       {need
         ? <div data-stage-swap="in" className="contents">{need}</div>
         : leavingNeed
@@ -274,7 +298,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       >
         {input}
       </div>
-    </>
+    </div>
   )
 
   if (placement === 'inline' && !isMobile) {

@@ -23,6 +23,9 @@ Command rules match text: the page says they are not a sandbox.
   (the card then hints the key), the second allows; a phone shows no key
   hint. A held key never allows: the repeats of one hold send nothing.
   Clicks and taps are unchanged.
+- The card takes the focus the message box had, on its frame and never on a
+  button, and the box gets it back after the answer (not on a phone, where
+  that would raise the keyboard). A screen reader hears the card once.
 - A session opened while a card waits (a notification, a link, the Sessions
   list, a reload) shows the card: the stream replays it as it does a question.
   The list keeps the session in Needs you while it waits: opening the chat

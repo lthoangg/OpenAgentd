@@ -153,6 +153,8 @@ export default {
       }
       expect(result).toContain("nobody is there to approve it (a scheduled task started this turn)")
       await page.reload()
+      // The folds to open are there only once the chat has loaded.
+      await expect(finished.last()).toBeVisible()
       await label("Not run · nobody to approve")
       await expect(card).toHaveCount(0)
     })
@@ -203,6 +205,9 @@ export default {
     await step("⌘↵ twice on a new card: the first press focuses Allow once, the second allows", async () => {
       await send(`drive:shell echo twice-${run}`)
       await expect(card.getByText("Allow shell command?")).toBeVisible()
+      // Said once to a screen reader; the message box's focus went to the card, not to a button.
+      await expect(page.getByRole("status").filter({ hasText: `Needs you: Allow shell command? echo twice-${run}` })).toHaveCount(1)
+      if (!phone) await expect(card).toBeFocused()
       const allow = card.getByRole("button", { name: "Allow once" })
       // The first press only moves focus into the card: nothing runs yet.
       await page.keyboard.press("ControlOrMeta+Enter")
@@ -216,6 +221,9 @@ export default {
       await expect(card).toHaveCount(0)
       await expect(finished).toHaveCount(2)
       expect(await toolResult(sessionId())).toContain(`twice-${run}`)
+      const input = page.getByRole("textbox", { name: "Message input" })
+      if (phone) await expect(input).not.toBeFocused()
+      else await expect(input).toBeFocused()
     })
 
     await step("a held ⌘↵ never allows: its repeats send nothing", async () => {

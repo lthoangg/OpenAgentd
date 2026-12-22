@@ -13,7 +13,8 @@ import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 let phone = false
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 
-const { ApprovalCard, approvalTitle } = await import('@/components/Approval/ApprovalCard')
+const { ApprovalCard } = await import('@/components/Approval/ApprovalCard')
+const { approvalTitle } = await import('@/components/Approval/approval-title')
 const { approvalAnswerMachine, CHOOSING } = await import('@/components/Approval/approval-answer-state')
 import type { ApprovalCard as Card } from '@/stores/useApprovalStore'
 
@@ -59,6 +60,11 @@ afterEach(() => {
 })
 
 describe('ApprovalCard', () => {
+  it('leaves announcing the card to RunStatusAnnouncer, so it is said once', () => {
+    const { container } = render(<ApprovalCard card={card()} onReply={() => {}} />)
+    expect(container.querySelectorAll('[aria-live], [role="status"], [role="alert"]')).toHaveLength(0)
+  })
+
   it('says what waits, why, and what Always allow adds', () => {
     render(<ApprovalCard card={card({ waiting: 2 })} onReply={() => {}} />)
     expect(screen.getByText('Allow shell command?')).toBeTruthy()

@@ -1,19 +1,6 @@
 use super::*;
 
 #[test]
-fn cache_files_keep_the_names_v2_stored_and_flatten_a_plugins_servers() {
-    assert_eq!(cache_file_name("docs"), "docs.json");
-    assert_eq!(cache_file_name("my_server-2"), "my_server-2.json");
-    assert_eq!(cache_file_name("changelog-tools/github"), "changelog-tools%2Fgithub.json");
-    assert_eq!(cache_file_name("lint/git.hub"), "lint%2Fgit.hub.json");
-    for hostile in ["../escape", "a/../../b", "a\\b", "/abs"] {
-        let file = cache_file_name(hostile);
-        assert!(!file.contains('/') && !file.contains('\\'), "{file}");
-    }
-    assert_ne!(cache_file_name("a/b"), cache_file_name("a_b"));
-}
-
-#[test]
 fn url_helpers() {
     assert_eq!(norm_http("https://Ex.COM").as_deref(), Some("https://ex.com"));
     assert_eq!(norm_http("https://ex.com/").as_deref(), Some("https://ex.com/"));

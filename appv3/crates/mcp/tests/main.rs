@@ -12,6 +12,7 @@ mod http_transports;
 mod plugin_servers;
 mod plugin_tools;
 mod project_servers;
+mod token_renewal;
 
 /// A file under `tests/` that is not a module above would never compile or run.
 #[test]

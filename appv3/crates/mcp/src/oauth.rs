@@ -1,14 +1,13 @@
-// size-ceiling: 1263 — holds discovery, token storage and the loopback listener: give one its own module
+// size-ceiling: 1263 — holds discovery and the loopback listener: give one its own module
 //! MCP OAuth, plus the subset of the
 //! `mcp` SDK (2.2) `OAuthClientProvider` auth flow it drives: PRM / AS
 //! metadata discovery, dynamic client registration, PKCE authorization-code
 //! grant over a loopback callback, token exchange and refresh.
 
 use crate::client::{transport_err, McpError};
-use crate::config::{resolve_secret_refs, resolve_secret_refs_with, url_for_log, OAuthConfig};
+use crate::config::{resolve_secret_refs, url_for_log, OAuthConfig};
 use appv3_providers::plugin::{b64url, pkce_challenge, random_bytes, urlencode};
 use serde_json::{json, Map, Value};
-use std::path::PathBuf;
 use std::time::Duration;
 
 mod callback;
@@ -17,6 +16,9 @@ pub use callback::{
     CLIENT_SIGN_IN_TIMEOUT,
 };
 use callback::{open_browser, Loopback, Mode};
+mod storage;
+pub use storage::{clear_cached_oauth, has_cached_oauth_tokens};
+use storage::{unresolved_secret_ref, FileTokenStorage, Renewal};
 
 /// URL-encoded form body as ordered (name, value) pairs.
 type FormPairs = Vec<(String, String)>;
@@ -43,38 +45,6 @@ fn token_err(m: String) -> McpError {
 }
 fn reg_err(m: String) -> McpError {
     McpError::Transport("OAuthRegistrationError", m)
-}
-
-// ── cache file ──────────────────────────────────────────────────────────────
-
-/// The cache file's name for server `name`. A name from `mcp.json` (letters,
-/// digits, `_`, `-`) is the file's stem, as earlier releases stored it. A byte outside
-/// `[A-Za-z0-9._~-]` is written as `%XX`: a plugin's server is
-/// `<plugin>/<server>`, and encoded (`<plugin>%2F<server>`) that stays one
-/// file in `mcp-oauth/` that no name from `mcp.json` can reach (it has
-/// neither a `/` nor a `%`), whatever the plugin calls itself.
-fn cache_file_name(name: &str) -> String {
-    format!("{}.json", quote_all(name))
-}
-
-fn cache_path(name: &str) -> PathBuf {
-    appv3_core::settings().cache_dir.join("mcp-oauth").join(cache_file_name(name))
-}
-
-pub fn has_cached_oauth_tokens(name: &str) -> bool {
-    let path = cache_path(name);
-    let Ok(text) = std::fs::read_to_string(&path) else { return false };
-    let Ok(data) = serde_json::from_str::<Value>(&text) else { return false };
-    data.get("tokens").map(appv3_core::pyjson::truthy).unwrap_or(false)
-}
-
-/// Remove cached OAuth state (tokens + dynamically registered client).
-pub fn clear_cached_oauth(name: &str) {
-    let _ = std::fs::remove_file(cache_path(name));
-}
-
-fn unresolved_secret_ref(raw: &str, resolved: &str) -> bool {
-    raw.starts_with('$') && raw == resolved
 }
 
 pub fn has_resolved_client_id(oauth: Option<&OAuthConfig>) -> bool {
@@ -506,77 +476,6 @@ impl Prm {
     }
 }
 
-// ── token storage ───────────────────────────────────────────────────────────
-
-struct FileTokenStorage {
-    path: PathBuf,
-    oauth: OAuthConfig,
-    /// Whether `${NAME}`s may resolve to stored model provider keys (not for a project's server).
-    providers: bool,
-}
-
-impl FileTokenStorage {
-    fn read(&self) -> Result<Map<String, Value>, McpError> {
-        if !self.path.is_file() {
-            return Ok(Map::new());
-        }
-        let text = std::fs::read_to_string(&self.path).map_err(|e| McpError::Transport("OSError", e.to_string()))?;
-        match serde_json::from_str::<Value>(&text) {
-            Ok(Value::Object(m)) => Ok(m),
-            Ok(other) => Err(McpError::Transport("AttributeError", format!("'{}' object has no attribute 'get'", appv3_core::pyjson::py_type_name(&other)))),
-            Err(e) => Err(McpError::Transport("JSONDecodeError", e.to_string())),
-        }
-    }
-
-    fn write(&self, data: &Map<String, Value>) -> Result<(), McpError> {
-        let text = appv3_core::pyjson::dumps_indent(&Value::Object(data.clone()), 2) + "\n";
-        appv3_core::secret_files::write_secret_file(&self.path, &text).map_err(|e| McpError::Transport("OSError", e.to_string()))
-    }
-
-    fn get_tokens(&self) -> Result<Option<Token>, McpError> {
-        let data = self.read()?;
-        match data.get("tokens") {
-            Some(raw) if appv3_core::pyjson::truthy(raw) => Token::validate(raw).map(Some).map_err(|e| McpError::Transport("ValidationError", e)),
-            _ => Ok(None),
-        }
-    }
-
-    fn set_tokens(&self, t: &Token) -> Result<(), McpError> {
-        let mut data = self.read()?;
-        data.insert("tokens".into(), t.dump());
-        self.write(&data)
-    }
-
-    fn get_client_info(&self) -> Result<Option<Map<String, Value>>, McpError> {
-        let data = self.read()?;
-        if let Some(raw) = data.get("client_info").filter(|r| appv3_core::pyjson::truthy(r)) {
-            return validate_client_info(raw).map(Some).map_err(|e| McpError::Transport("ValidationError", e));
-        }
-        let Some(raw_id) = self.oauth.client_id.as_deref().filter(|s| !s.is_empty()) else { return Ok(None) };
-        let client_id = resolve_secret_refs_with(raw_id, self.providers);
-        let raw_secret = self.oauth.client_secret.as_deref().filter(|s| !s.is_empty());
-        let mut secret = raw_secret.map(|s| resolve_secret_refs_with(s, self.providers));
-        if client_id.is_empty() || unresolved_secret_ref(raw_id, &client_id) {
-            return Ok(None);
-        }
-        if let (Some(raw), Some(s)) = (raw_secret, secret.as_deref()) {
-            if !s.is_empty() && unresolved_secret_ref(raw, s) {
-                secret = None;
-            }
-        }
-        let method = if secret.as_deref().map(|s| !s.is_empty()).unwrap_or(false) { "client_secret_post" } else { "none" };
-        validate_client_info(&json!({"client_id": client_id, "client_secret": secret, "redirect_uris": null, "token_endpoint_auth_method": method}))
-            .map(Some)
-            .map_err(|e| McpError::Transport("ValidationError", e))
-    }
-
-    fn set_client_info(&self, ci: &Map<String, Value>) -> Result<(), McpError> {
-        let mut data = self.read()?;
-        data.insert("client_info".into(), Value::Object(ci.clone()));
-        self.write(&data)
-    }
-}
-
 // ── auth-flow HTTP ──────────────────────────────────────────────────────────
 
 struct AuthReq {
@@ -660,6 +559,8 @@ struct Ctx {
     client_info: Option<Map<String, Value>>,
     tokens: Option<Token>,
     expiry: Option<f64>,
+    /// What the stored tokens need to renew, as the cache file held it.
+    stored: Renewal,
     initialized: bool,
 }
 
@@ -678,21 +579,13 @@ impl Ctx {
         self.tokens = None;
         self.expiry = None;
     }
-    fn set_tokens(&mut self, t: Token) {
-        self.expiry = t.expires_in.map(|s| now_f() + s as f64);
-        self.tokens = Some(t);
-    }
     fn include_resource(&self) -> bool {
         self.prm.is_some() || is_version_at_least(self.protocol_version.as_deref(), "2025-06-18")
     }
     fn resource_url(&self, server_url: &str) -> String {
         let resource = resource_url_from_server_url(server_url);
-        if let Some(p) = &self.prm {
-            if check_resource_allowed(&resource, &p.resource) {
-                return p.resource.clone();
-            }
-        }
-        resource
+        let mut named = self.prm.as_ref().map(|p| p.resource.as_str()).into_iter().chain(self.stored.resource.as_deref());
+        named.find(|r| check_resource_allowed(&resource, r)).map(str::to_string).unwrap_or(resource)
     }
     fn expected_issuer(&self, server_url: &str) -> String {
         self.auth_server_url.clone().unwrap_or_else(|| origin_issuer(server_url))
@@ -700,7 +593,11 @@ impl Ctx {
     fn token_endpoint(&self, server_url: &str) -> String {
         match &self.oauth_metadata {
             Some(m) => m.token_endpoint.clone(),
-            None => format!("{}/token", base_url(server_url)),
+            // A stored endpoint passed the same checks a discovered one gets.
+            None => match &self.stored.token_endpoint {
+                Some(e) => e.clone(),
+                None => format!("{}/token", base_url(server_url)),
+            },
         }
     }
     /// `prepare_token_auth`.
@@ -790,7 +687,7 @@ pub fn build_oauth_provider(name: &str, url: &str, oauth: Option<&OAuthConfig>) 
         name: name.to_string(),
         server_url: url.to_string(),
         auth_method,
-        storage: FileTokenStorage { path: cache_path(name), oauth: oauth.clone(), providers: !crate::project::is_project_key(name) },
+        storage: FileTokenStorage::at(name, oauth.clone(), !crate::project::is_project_key(name)),
         callback,
         http,
         ctx: tokio::sync::Mutex::new(Ctx {
@@ -802,6 +699,7 @@ pub fn build_oauth_provider(name: &str, url: &str, oauth: Option<&OAuthConfig>) 
             client_info: None,
             tokens: None,
             expiry: None,
+            stored: Renewal::default(),
             initialized: false,
         }),
     }))
@@ -861,7 +759,25 @@ impl OAuthProvider {
     fn initialize(&self, ctx: &mut Ctx) -> Result<(), McpError> {
         ctx.tokens = self.storage.get_tokens()?;
         ctx.client_info = self.storage.get_client_info()?;
+        ctx.stored = self.storage.get_renewal()?;
+        ctx.expiry = ctx.stored.expires_at;
         ctx.initialized = true;
+        Ok(())
+    }
+
+    /// Store the tokens with what renewing them needs, in one write, and
+    /// take them as this process's.
+    fn save_tokens(&self, ctx: &mut Ctx, t: Token) -> Result<(), McpError> {
+        let expires_at = t.expires_in.map(|s| now_f() + s as f64);
+        let renewal = Renewal {
+            expires_at,
+            token_endpoint: ctx.oauth_metadata.as_ref().map(|m| m.token_endpoint.clone()).or_else(|| ctx.stored.token_endpoint.clone()),
+            resource: ctx.prm.as_ref().map(|p| p.resource.clone()).or_else(|| ctx.stored.resource.clone()),
+        };
+        self.storage.set_tokens(&t, &renewal)?;
+        ctx.stored = renewal;
+        ctx.expiry = expires_at;
+        ctx.tokens = Some(t);
         Ok(())
     }
 
@@ -941,8 +857,7 @@ impl OAuthProvider {
                 t.refresh_token = prior.refresh_token.clone();
             }
         }
-        self.storage.set_tokens(&t)?;
-        ctx.set_tokens(t);
+        self.save_tokens(ctx, t)?;
         Ok(true)
     }
 
@@ -1116,8 +1031,7 @@ impl OAuthProvider {
         if t.scope.is_none() {
             t.scope = ctx.scope.clone();
         }
-        self.storage.set_tokens(&t)?;
-        ctx.set_tokens(t);
+        self.save_tokens(ctx, t)?;
         Ok(())
     }
 

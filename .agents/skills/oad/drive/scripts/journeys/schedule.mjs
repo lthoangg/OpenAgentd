@@ -2,9 +2,10 @@
 // script): a twice-daily task runs on this machine's clock in a fresh session
 // each run, and `trigger` from the task's own busy session says it did not
 // run instead of claiming it did.
+// Deleting a session names the automation that runs in it, and deletes both.
 // Feature notes: ../../features/schedule.md
 
-export default async function schedule({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId }) {
+export default async function schedule({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, seedSession, open, phone, hold }) {
   const finished = page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")
   const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const blog = `news-blog-${run}`
@@ -48,6 +49,41 @@ export default async function schedule({ page, expect, step, newSessionInDemo, s
     const t = await task(loop)
     expect(t.run_count).toBe(0)
     expect(t.session_id).toBe(sessionId())
+  })
+
+  const doomed = `Doomed ${run}`
+  const nightly = `nightly-${run}`
+  await step("deleting a session asks first, naming the automation that runs in it", async () => {
+    const id = await seedSession(doomed)
+    const { workspace } = await api("GET", `/agent/sessions/${id}`)
+    await api("POST", "/scheduler/tasks", { name: nightly, workspace, schedule_type: "every", every_seconds: 3600, prompt: "check", session_id: id })
+    await open("/")
+    const list = page.getByRole("complementary").first()
+    // The phone's row says "Unread session" before the title until it is opened.
+    const row = list.getByRole("button", { name: new RegExp(`^(Unread session )?${doomed}$`) })
+    if (phone) {
+      await hold(row)
+      await page.getByRole("dialog").getByRole("button", { name: "Delete session…" }).click()
+    } else {
+      // The app may unfold demo itself as it reopens the last chat: press only while the row is out of sight.
+      const expand = list.getByRole("button", { name: "Expand workspace demo" })
+      await expect(async () => {
+        if (!(await row.isVisible()) && (await expand.isVisible())) await expand.click()
+        await expect(row).toBeVisible({ timeout: 1000 })
+      }).toPass({ timeout: 10_000 })
+      await row.hover()
+      await list.getByRole("button", { name: `More actions for ${doomed}`, exact: true }).click()
+      await page.getByRole("menuitem", { name: "Delete session…" }).click()
+    }
+    await expect(page.getByText(`The automation "${nightly}" runs in "${doomed}" and is deleted too.`)).toBeVisible()
+  })
+
+  await step("confirming deletes the session, and its automation once Undo has passed", async () => {
+    await page.getByRole("button", { name: "Delete session", exact: true }).click()
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
+    expect(await task(nightly)).toBeDefined()
+    await expect.poll(() => task(nightly), { timeout: 20_000 }).toBeUndefined()
+    expect(await task(blog)).toBeDefined()
   })
 
   await step("clean up both tasks", async () => {

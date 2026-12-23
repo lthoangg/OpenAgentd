@@ -402,6 +402,8 @@ pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult
     }
     let tree = db::session_descendants(pool, session_id).await?;
     let ids: HashSet<String> = tree.iter().map(|(id, _)| db::codec::api_uuid(id)).collect();
+    // Its scheduled tasks go first, so none starts it again.
+    appv3_agent::scheduler::remove_for_deleted_sessions(pool, &ids).await?;
     for sid in &ids {
         // Its delegates stop with it, before it does, so none reports to it
         // and starts it again; their links go with its row.

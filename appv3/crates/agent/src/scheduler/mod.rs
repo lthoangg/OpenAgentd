@@ -11,7 +11,7 @@ use crate::session::SessionError;
 use appv3_db::{self as db, codec, DbPool, ScheduledTask};
 use chrono::{DateTime, Utc};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub use cron::{next_fire, validate_cron};
@@ -902,6 +902,18 @@ impl TaskScheduler {
         let _ = self.persist(&t, &from).await;
         tracing::info!("scheduler_fired task_slug={} name={} run_count={} error={:?}", task.slug, task.name, task.run_count + 1, error);
     }
+}
+
+/// Remove the tasks that run in one of `sessions` (ids in the API form),
+/// which are being deleted. A task that makes its own sessions stays.
+pub async fn remove_for_deleted_sessions(pool: &DbPool, sessions: &HashSet<String>) -> anyhow::Result<()> {
+    for t in db::list_tasks(pool).await? {
+        if t.session_id.as_deref().is_some_and(|sid| sessions.contains(&codec::api_uuid(sid))) {
+            scheduler().remove(&t.slug).await?;
+            tracing::info!("scheduler_task_deleted_with_session task_slug={} session_id={:?}", t.slug, t.session_id);
+        }
+    }
+    Ok(())
 }
 
 /// The IANA timezone this machine runs in, or UTC. A task the agent creates

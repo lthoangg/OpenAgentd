@@ -1,7 +1,8 @@
 /**
  * SidebarConfirmDialogs — the sidebar's destructive-action confirmations
- * (delete a running chat · delete a worktree), on the shared ConfirmDialog
- * so each one is busy after the first press and closes when the work is done.
+ * (delete a session that works or has automations · delete a worktree), on the
+ * shared ConfirmDialog so each one is busy after the first press and closes
+ * when the work is done.
  * Extracted from Sidebar.tsx as a purely presentational component driven by
  * props, so the main component stays focused on state/orchestration (house
  * pattern — see Sidebar.*.ts).
@@ -14,15 +15,45 @@ import { Callout } from '@/components/ui/callout'
 import { workspaceLabel } from '@/utils/workspace'
 import type { SessionResponse, WorktreeInfo, WorktreeRemoveResponse } from '@/api/types'
 
+/** A session waiting for its delete to be confirmed, and what the dialog says of it. */
+export interface SessionDeleteTarget {
+  session: SessionResponse
+  /** Its agent is still working. */
+  working: boolean
+  /** The names of the automations deleted with it. */
+  automations: string[]
+}
+
 interface SidebarConfirmDialogsProps {
-  deleteTarget: SessionResponse | null
-  setDeleteTarget: (value: SessionResponse | null) => void
+  deleteTarget: SessionDeleteTarget | null
+  setDeleteTarget: (value: SessionDeleteTarget | null) => void
   onConfirmSessionDelete: () => void | Promise<unknown>
   removeWorktreeTarget: WorktreeInfo | null
   /** What deleting it does to its branch, once the server has said. */
   removeWorktreePreview: WorktreeRemoveResponse | null
   setRemoveWorktreeTarget: (value: WorktreeInfo | null) => void
   onConfirmRemoveWorktree: () => void | Promise<unknown>
+}
+
+/** Names shown before the rest are counted. */
+const NAMED_AUTOMATIONS = 3
+
+/** What deleting the session does, beyond what its Undo toast says. */
+function sessionDeleteNote({ session, working, automations }: SessionDeleteTarget): string {
+  const title = `"${session.title || 'Untitled'}"`
+  const parts: string[] = []
+  if (working) parts.push(`The agent in ${title} is still working. Deleting stops it and deletes the session's messages.`)
+  if (automations.length > 0) {
+    const named = automations.slice(0, NAMED_AUTOMATIONS).map((name) => `"${name}"`)
+    const more = automations.length - named.length
+    if (more > 0) named.push(`${more} more`)
+    const list = named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : named[0]
+    const where = working ? 'here' : `in ${title}`
+    parts.push(automations.length === 1
+      ? `The automation ${list} runs ${where} and is deleted too.`
+      : `The automations ${list} run ${where} and are deleted too.`)
+  }
+  return parts.join(' ')
 }
 
 /** The branch line of the Delete worktree dialog; null when the branch is left alone. */
@@ -50,7 +81,7 @@ export function SidebarConfirmDialogs({
         open={deleteTarget !== null}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
         title="Delete this session?"
-        description={`The agent in "${deleteTarget?.title || 'Untitled'}" is still working. Deleting stops it and deletes the session's messages.`}
+        description={deleteTarget && sessionDeleteNote(deleteTarget)}
         confirmLabel="Delete session"
         onConfirm={onConfirmSessionDelete}
       />

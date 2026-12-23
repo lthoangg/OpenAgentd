@@ -311,6 +311,8 @@ export function useDeleteSessionMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all(), refetchType: 'none' })
       queryClient.invalidateQueries({ queryKey: ['session', 'team'] })
+      // The automations that ran in it went with it.
+      queryClient.invalidateQueries({ queryKey: queryKeys.scheduler.list() })
     },
   })
 }

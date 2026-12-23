@@ -7,6 +7,7 @@ import {
   cleanupSidebarHarness,
   codingSession,
   deleteSessionMutate,
+  fx,
   invokeMock,
   navigate,
   renderSidebarForSessions,
@@ -192,5 +193,25 @@ describe('Sidebar session actions', () => {
       expect.objectContaining({ id: 'session-1', holdMs: 10000 }),
       expect.objectContaining({ onError: expect.any(Function) }),
     )
+  })
+
+  it('names the automations deleted with a session before deleting it', async () => {
+    const user = userEvent.setup()
+    seedSessions(codingSession('session-1', 'Delete me'), codingSession('session-2', 'Other'))
+    fx.scheduledTasks = [
+      { name: 'Nightly', deleted_with: ['session-1'] },
+      { name: 'From an agent', deleted_with: ['agent-1', 'session-1'] },
+      { name: 'Elsewhere', deleted_with: ['session-3'] },
+    ]
+
+    await renderSidebarForSessions('session-1')
+    await user.click(screen.getByLabelText('More actions for Delete me'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete session…' }))
+
+    expect(deleteSessionMutate).not.toHaveBeenCalled()
+    expect(screen.getByText('The automations "Nightly" and "From an agent" run in "Delete me" and are deleted too.')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Delete session' }))
+    expect(deleteSessionMutate).toHaveBeenCalledWith(expect.objectContaining({ id: 'session-1' }), expect.anything())
   })
 })

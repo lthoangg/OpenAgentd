@@ -11,6 +11,8 @@ its job: that is `shell` with `background=true` and `wait=true`.
 - A task created without `session_id` starts a fresh session each run.
 - `trigger` from the session the task runs in, during the agent's own turn,
   starts nothing and says so ("busy with your turn"), with the next run time.
+- Deleting a session that a task runs in asks first and names the task; the
+  task goes with the session, once the 10-second Undo passes.
 
 ## How to get to it (user POV)
 

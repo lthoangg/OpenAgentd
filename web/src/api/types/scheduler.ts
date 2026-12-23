@@ -26,6 +26,12 @@ export interface ScheduledTaskResponse {
    * list only; absent on an older server).
    */
   runs?: { running?: boolean; needs_you?: boolean }
+  /**
+   * The sessions whose deletion deletes this task: the one it runs in and
+   * those above it (the list only; absent on an older server, which keeps
+   * the task).
+   */
+  deleted_with?: string[]
 }
 
 export interface ScheduledTaskCreate {

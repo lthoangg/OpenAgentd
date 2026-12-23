@@ -20,7 +20,9 @@ import {
   useSetSessionPinnedMutation,
   useUpdateSessionTitleMutation,
 } from '@/queries/useSessionsQuery'
+import { useScheduledTasksQuery } from '@/queries/useSchedulerQuery'
 import { useToastStore } from '@/stores/useToastStore'
+import type { SessionDeleteTarget } from './ConfirmDialogs'
 import { applySessionDelete, applySessionSelection } from './sessions'
 import {
   openSessionInNewWindow,
@@ -70,7 +72,8 @@ export function useSessionActions({
   const updateSessionTitle = useUpdateSessionTitleMutation()
   const setSessionPinned = useSetSessionPinnedMutation()
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<SessionResponse | null>(null)
+  const scheduledTasks = useScheduledTasksQuery().data?.tasks
+  const [deleteTarget, setDeleteTarget] = useState<SessionDeleteTarget | null>(null)
   const [mobileSessionActions, setMobileSessionActions] = useState<{ session: SessionResponse } | null>(null)
   const [desktopSessionActions, setDesktopSessionActions] = useState<{ session: SessionResponse; x: number; y: number } | null>(null)
 
@@ -161,22 +164,31 @@ export function useSessionActions({
       label: session.pinned_at ? 'Unpin' : 'Pin',
       run: () => toggleSessionPinned(session),
     })
-    // The ellipsis says a dialog follows, which only a working session gets.
-    actions.push({ id: 'delete', label: sessionWorking(session) ? 'Delete session…' : 'Delete session', danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
+    // The ellipsis says a dialog follows.
+    actions.push({ id: 'delete', label: deleteQuestion(session) ? 'Delete session…' : 'Delete session', danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
     return actions
   }
 
+  /** What to ask before deleting `session`; null when its toast says enough. */
+  function deleteQuestion(session: SessionResponse): SessionDeleteTarget | null {
+    const working = sessionWorking(session)
+    const automations = (scheduledTasks ?? []).filter((task) => task.deleted_with?.includes(session.id)).map((task) => task.name)
+    return working || automations.length > 0 ? { session, working, automations } : null
+  }
+
   // Undo or confirm, not both (DESIGN.md): the toast's Undo covers a delete,
-  // so only a session whose agent is still working asks first. Undo brings
-  // the session back but does not restart a stopped turn.
+  // so a session asks first only when more goes than its row shows: its agent
+  // is still working (Undo does not restart a stopped turn), or automations
+  // run in it.
   function requestSessionDelete(session: SessionResponse) {
-    if (sessionWorking(session)) setDeleteTarget(session)
+    const question = deleteQuestion(session)
+    if (question) setDeleteTarget(question)
     else deleteSessionNow(session)
   }
 
   const confirmSessionDelete = () => {
     if (!deleteTarget) return
-    deleteSessionNow(deleteTarget)
+    deleteSessionNow(deleteTarget.session)
     setDeleteTarget(null)
   }
 

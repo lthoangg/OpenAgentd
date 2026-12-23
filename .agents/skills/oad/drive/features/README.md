@@ -31,7 +31,7 @@ view; find code paths in the source when you need them.
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |
 | [Script tool row](script.md) | `script-effects` | A file a script's nested `patch` changes lists in an open Changes tab with no reload, under one script row |
 | [Memory saves in the transcript](memory.md) | `memory` | A `memory` call's row says what it saved and how full the page is; the open row shows the lines it changed, with no Undo; Open page shows it in Settings → Memory with its room; the model made one call, no read |
-| [Scheduling from the agent](schedule.md) | `schedule` | A twice-daily task the agent creates runs on this machine's clock in a fresh session each run; `trigger` from the task's own busy chat says it did not run |
+| [Scheduling from the agent](schedule.md) | `schedule` | A twice-daily task the agent creates runs on this machine's clock in a fresh session each run; `trigger` from the task's own busy chat says it did not run; deleting a chat names the automation that runs in it and deletes both |
 | [Automations](automations.md) | `automations` | The Automations tab names the computer, says what failed and recovers with Retry, makes one from the three questions, and reads its row as one line in words |
 | [Usage](usage.md) | `usage` | A `/telemetry?days=7` link opens the Usage canvas tab on 7 days; the spend tile, the breakdown switch, and a turn with Back to usage |
 | [Searching files](search.md) | `search` | A search through `shell` (`rg`) shows the matching line; a `grep` call reads as a plain row whose result points at `shell`, also after a reload |

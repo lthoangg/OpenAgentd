@@ -6,7 +6,8 @@ import type { SessionResponse } from '@/api/types'
 
 afterEach(cleanup)
 
-const running = { id: 's1', title: 'Fix the build' } as SessionResponse
+const session = { id: 's1', title: 'Fix the build' } as SessionResponse
+const running = { session, working: true, automations: [] as string[] }
 
 describe('SidebarConfirmDialogs', () => {
   // A hand-built dialog let a double click on Delete chat fire twice.
@@ -45,5 +46,20 @@ describe('SidebarConfirmDialogs', () => {
       />,
     )
     expect(screen.getByText(/Deleting stops it and deletes the session's messages/)).toBeTruthy()
+  })
+
+  it('counts the automations past the third, after what a working session loses', () => {
+    render(
+      <SidebarConfirmDialogs
+        deleteTarget={{ session, working: true, automations: ['A', 'B', 'C', 'D', 'E'] }}
+        setDeleteTarget={() => {}}
+        onConfirmSessionDelete={() => {}}
+        removeWorktreeTarget={null}
+        removeWorktreePreview={null}
+        setRemoveWorktreeTarget={() => {}}
+        onConfirmRemoveWorktree={() => {}}
+      />,
+    )
+    expect(screen.getByText(/is still working\..* The automations "A", "B", "C" and 2 more run here and are deleted too\.$/)).toBeTruthy()
   })
 })

@@ -872,6 +872,7 @@ describe('handleGlobalEvent', () => {
     const repo = queryKeys.session.sessions.workspace('/repo-b', 'activity')
     client.setQueryData(queryKeys.session.sessions.workspace('__all_coding__', 'activity'), page([row('x')]))
     client.setQueryData(repo, page([row('r1'), row('r2')]))
+    client.setQueryData(queryKeys.session.sessions.active(), page([row('x')]))
     const at = '2026-10-31T09:00:00.000000Z'
 
     expect(await handleGlobalEvent(client, 'session_activity', { session_id: 'x', last_message_at: at }, 1, () => 1)).toBe(true)
@@ -880,6 +881,8 @@ describe('handleGlobalEvent', () => {
     expect(data.pages[0].data.map((s) => s.id)).toEqual(['x', 'r1', 'r2'])
     expect(data.pages[0].data[0].last_message_at).toBe(at)
     expect(client.getQueryState(repo)?.isInvalidated).toBe(false)
+    // The Dashboard reads its clock again: the message may be the user's.
+    expect(client.getQueryState(queryKeys.session.sessions.active())?.isInvalidated).toBe(true)
   })
 
   it('refetches session lists when a queued-on session is not cached anywhere', async () => {
@@ -972,6 +975,22 @@ describe('handleGlobalEvent', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
     await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'current', status: 'completed' }, 1, () => 1)
     expect(useUnreadStore.getState().ids).toEqual(['current'])
+  })
+
+  // The kept chat is mounted under these screens, not seen.
+  it('marks the kept session unread while the Dashboard or Sessions covers it', async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'current', reconcileTurnTail: mock(async () => {}) })
+    try {
+      for (const path of ['/dashboard', '/sessions']) {
+        useUnreadStore.setState({ ids: [], failed: [] })
+        window.history.replaceState(null, '', path)
+        await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'current', status: 'completed' }, 1, () => 1)
+        expect(useUnreadStore.getState().ids).toEqual(['current'])
+      }
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
   })
 
   // The user's case: the final answer is in, a waited build still runs.

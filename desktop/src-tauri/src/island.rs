@@ -497,6 +497,9 @@ struct Shared {
     menu_open: bool,
     /// The session each app window shows, by window label ([`id_key`]s).
     viewing: HashMap<String, String>,
+    /// Windows whose session is covered (the Dashboard, a list): routed to
+    /// as shown, never read.
+    covered: HashSet<String>,
     /// The saved servers, as last read from the config file: which are
     /// enabled, and their names. Refreshed by [`servers_changed`].
     saved: Vec<crate::config::SavedAppServer>,
@@ -541,6 +544,7 @@ fn shared() -> &'static Mutex<Shared> {
             pointer: None,
             menu_open: false,
             viewing: HashMap::new(),
+            covered: HashSet::new(),
             saved: Vec::new(),
             names: Default::default(),
             refresh_requested: HashSet::new(),
@@ -786,7 +790,10 @@ pub fn on_app_focus_changed(app: &AppHandle) {
             };
             // Coming back to a window reads the session it shows.
             if let Some(window) = focused {
-                let shown = shared().lock().unwrap().viewing.get(window.label()).cloned();
+                let shown = {
+                    let s = shared().lock().unwrap();
+                    on_screen(&s.viewing, &s.covered, window.label())
+                };
                 if let Some(key) = shown {
                     mark_session_read(&handle, &key, Some(window.label()));
                 }
@@ -865,7 +872,12 @@ pub(crate) fn viewed_session(app: &AppHandle) -> Option<String> {
     if !s.frontmost {
         return None;
     }
-    s.viewing.get(&label).cloned()
+    on_screen(&s.viewing, &s.covered, &label)
+}
+
+/// The session the user can see in window `label`, so one they have read.
+fn on_screen(viewing: &HashMap<String, String>, covered: &HashSet<String>, label: &str) -> Option<String> {
+    viewing.get(label).filter(|_| !covered.contains(label)).cloned()
 }
 
 // ── Commands ────────────────────────────────────────────────────────────────
@@ -937,7 +949,9 @@ pub(crate) fn mark_answered(app: &AppHandle, session_id: &str) {
 
 /// A closed window shows nothing; its label may be reused by a new one.
 pub fn forget_window(label: &str) {
-    shared().lock().unwrap().viewing.remove(label);
+    let mut s = shared().lock().unwrap();
+    s.viewing.remove(label);
+    s.covered.remove(label);
 }
 
 #[cfg(test)]

@@ -344,6 +344,10 @@ impl Hook for QueuedInjectionHook {
         // The UI shows only what the user wrote.
         let visible: Vec<&appv3_db::SessionMessage> = queued.iter().filter(|r| !appv3_db::is_attached_row(r)).collect();
         self.switch_for(state, &visible).await;
+        // A steer of yours restarts the Dashboard's clock; no turn starts to say so.
+        if let Some(row) = visible.iter().rev().find(|r| r.is_from_user()) {
+            crate::broadcaster::publish_session_activity(&self.session_id, &row.created_at);
+        }
         let ids: Vec<String> = visible.iter().map(|r| appv3_db::codec::api_uuid(&r.id)).collect();
         let data: Vec<Value> =
             visible.iter().map(|r| json!({"id": appv3_db::codec::api_uuid(&r.id), "content": r.content.clone().unwrap_or_default(), "extra": r.extra_json()})).collect();

@@ -99,6 +99,12 @@ export interface SessionResponse {
    * model switches. Read it through ``sessionActivityTime``.
    */
   last_message_at?: string | null
+  /**
+   * The active list only: when the person wrote what this session works on
+   * (an agent's: the message its lead held when it sent the task). The
+   * Dashboard's clock.
+   */
+  prompted_at?: string | null
   scheduled_task_name?: string | null
   mode?: string
   workspace?: string | null

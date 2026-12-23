@@ -9,7 +9,7 @@
 import { sessionActivity } from '@/lib/active-sessions'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository, SessionNow, SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
-/** `done`: its work just ended; it stays a minute, then fades out. */
+/** `done`: its work ended; it stays a minute, or while it is unread. */
 export type DashboardState = 'working' | 'needs_input' | 'waiting' | 'done'
 
 /** What a session that needs you waits for: a plan to review, a question, an approval. */
@@ -25,7 +25,7 @@ export interface DashboardSession {
   ask: DashboardAsk | null
   /** What it does now (the server's `now`), when it says. */
   now: SessionNow | null
-  /** When it started its current work, for the elapsed time. */
+  /** When the message it works on was sent, for the elapsed time. */
   since: string | null
   workspace: string
   /** 0 for a session the user started, 1 for its agent, 2 for an agent's agent. */
@@ -178,8 +178,8 @@ const RANK: Record<DashboardState, number> = { needs_input: 0, working: 1, waiti
 
 /**
  * The Dashboard's model from the active sessions, the workspace tree and
- * each checkout's git status. `done`: sessions whose work just ended, shown
- * as Done where they were.
+ * each checkout's git status. `done`: sessions whose work ended (just now,
+ * or still unread), shown as Done where they were.
  */
 export function buildDashboard(
   active: SessionResponse[],
@@ -232,7 +232,7 @@ export function buildDashboard(
       state,
       ask: state === 'needs_input' ? askOf(session) : null,
       now: state === 'done' ? null : (session.now ?? null),
-      since: session.last_message_at ?? session.updated_at ?? session.created_at,
+      since: session.prompted_at ?? session.last_message_at ?? session.updated_at ?? session.created_at,
       workspace,
       depth,
       parent: parent?.id ?? null,

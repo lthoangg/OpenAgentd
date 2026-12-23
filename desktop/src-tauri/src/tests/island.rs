@@ -860,6 +860,7 @@ fn the_snapshot_changes_when_only_the_unreachable_servers_do() {
         pointer: None,
         menu_open: false,
         viewing: HashMap::new(),
+        covered: Default::default(),
         saved: Vec::new(),
         names: Default::default(),
         refresh_requested: HashSet::new(),
@@ -1281,4 +1282,13 @@ fn an_idle_hour_wakes_the_island_far_less() {
     println!("  pointer watch      {pointer_before:>6}  {pointer_after:>5}");
     assert!(stream_after * 10 < stream_before, "{stream_after} vs {stream_before}");
     assert!(pointer_after * 2 < pointer_before, "{pointer_after} vs {pointer_before}");
+}
+
+#[test]
+fn a_covered_window_shows_its_session_without_reading_it() {
+    let viewing = std::collections::HashMap::from([("main".to_string(), "aa".to_string())]);
+    let mut covered = std::collections::HashSet::new();
+    assert_eq!(on_screen(&viewing, &covered, "main").as_deref(), Some("aa"));
+    covered.insert("main".to_string());
+    assert_eq!(on_screen(&viewing, &covered, "main"), None);
 }

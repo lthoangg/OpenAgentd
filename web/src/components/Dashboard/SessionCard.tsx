@@ -22,6 +22,7 @@ import { MenuAction } from '@/components/ui/menu/menu-action'
 import { useLongPress } from '@/hooks/use-long-press'
 import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
+import { useUnreadStore } from '@/stores/useUnreadStore'
 import { ASK_LABEL, cardAction, type DashboardActions } from './actions'
 import { PRESS } from './BranchPill'
 import { elapsed, type DashboardSession } from './model'
@@ -79,9 +80,12 @@ export function SessionCard({
   }
   const needsYou = session.state === 'needs_input'
   const done = session.state === 'done'
+  const unread = useUnreadStore((s) => done && s.ids.includes(session.id))
+  const failed = useUnreadStore((s) => done && s.failed.includes(session.id))
+  const stateLabel = failed ? 'Failed' : STATE_LABEL[session.state]
   const act = cardAction(session, actions)
   const canStop = session.state === 'working' || session.state === 'waiting'
-  const nowLine = done ? 'Done' : session.now?.label ?? STATE_LABEL[session.state]
+  const nowLine = done ? stateLabel : session.now?.label ?? stateLabel
   const time = done ? '' : elapsed(session.since, now)
   const onKeyDown = (event: KeyboardEvent) => {
     if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') {
@@ -135,7 +139,7 @@ export function SessionCard({
           needsYou ? 'border-(--accent-orange-text)/60' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle) hover:border-(--color-border)',
           marked && 'outline-2 outline-offset-1 outline-(--focus-ring)',
           dimmed && 'opacity-55',
-          done && 'opacity-60',
+          done && !unread && 'opacity-60',
         )}
       >
       <button
@@ -143,14 +147,14 @@ export function SessionCard({
         type="button"
         data-dashboard-card=""
         data-state={session.state}
-        aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${STATE_LABEL[session.state]}${session.now ? `: ${session.now.label}` : ''}`}
+        aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${stateLabel}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
         aria-haspopup={touch ? 'dialog' : undefined}
         onClick={act}
         onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
         className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left phone:h-14 [-webkit-touch-callout:none]"
       >
-        <StatusRing state={session.state} />
+        <StatusRing state={session.state} failed={failed} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>

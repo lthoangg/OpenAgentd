@@ -1,3 +1,4 @@
+use super::messages::PROMPT;
 use crate::codec::{api_dt_from, db_id, dt_db, new_id, now_db, parse_dt, parse_uuid, uuid_db};
 use crate::models::ChatSession;
 use crate::pool::DbPool;
@@ -535,6 +536,39 @@ pub async fn delete_session_rows(pool: &DbPool, id: &str) -> Result<Vec<(String,
     }
     tx.commit().await?;
     Ok(tree)
+}
+
+/// When the person wrote what `session_id` works on: its newest prompt, or,
+/// where another agent sent that one (`extra.sent_from`), the person's
+/// prompt the sender held when it sent it. The Dashboard's clock counts from
+/// it: `last_message_at` moves with every step.
+pub async fn prompted_at(pool: &DbPool, session_id: &str) -> Result<Option<String>> {
+    let sql = format!(
+        "SELECT created_at, json_extract(extra, '$.sent_from.session_id') FROM session_messages \
+         WHERE session_id = ? AND (?2 IS NULL OR created_at <= ?2) AND {PROMPT} ORDER BY seq DESC, id DESC LIMIT 1"
+    );
+    let mut sid = db_id(session_id);
+    let mut sent_at: Option<String> = None;
+    // Bounded: two agents can write to each other.
+    for _ in 0..16 {
+        let row: Option<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql)).bind(&sid).bind(&sent_at).fetch_optional(pool).await?;
+        match row {
+            Some((at, None)) => return Ok(Some(at)),
+            Some((at, Some(sender))) => {
+                sid = db_id(&sender);
+                sent_at = Some(at);
+            }
+            // Nothing but runtime rows: look at the session that started it.
+            None => {
+                let parent: Option<Option<String>> = sqlx::query_scalar("SELECT parent_session_id FROM chat_sessions WHERE id = ?").bind(&sid).fetch_optional(pool).await?;
+                match parent.flatten() {
+                    Some(parent) => sid = parent,
+                    None => break,
+                }
+            }
+        }
+    }
+    Ok(sent_at)
 }
 
 #[cfg(test)]

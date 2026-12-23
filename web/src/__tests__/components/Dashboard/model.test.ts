@@ -71,6 +71,14 @@ describe('Dashboard model', () => {
     expect(sessions[1]!.title).toBe('Map canvas tabs')
   })
 
+  it('times a session from the message of yours it works on, not from its newest step', () => {
+    const model = buildDashboard([
+      row('a', '/r/oad', 'working', { prompted_at: '2026-12-14T10:05:00Z', last_message_at: '2026-12-14T10:09:00Z' }),
+      row('old-server', '/r/oad', 'working', { last_message_at: '2026-12-14T10:09:00Z' }),
+    ], tree, statusOf)
+    expect(model.repositories[0]!.nodes[0]!.sessions.map((s) => s.since)).toEqual(['2026-12-14T10:05:00Z', '2026-12-14T10:09:00Z'])
+  })
+
   it('shows every session that works, waits on you or waits on work, leads and agents alike', () => {
     const model = buildDashboard([
       row('plan', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Plan waits for your review' } }),

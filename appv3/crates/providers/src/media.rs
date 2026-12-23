@@ -7,11 +7,16 @@
 //! message. Every other encoder sends [`unavailable_note`] instead.
 //!
 //! [`refusal`] is the gate `read` applies first, from the registry's input
-//! flags and what this crate can encode per provider.
+//! flags and what this crate can encode per provider. A provider may still
+//! refuse a file it was sent: the agent then asks once more without it and
+//! remembers it here ([`mark_refused`]).
 
 use crate::types::{ChatMessage, ContentBlock};
 use base64::Engine;
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, RwLock};
+use std::time::SystemTime;
 
 /// The attachment limit; no provider route here takes more.
 pub const MAX_MEDIA_BYTES: u64 = 50 * 1024 * 1024;
@@ -125,12 +130,70 @@ pub fn has_media(messages: &[ChatMessage]) -> bool {
     })
 }
 
+/// A file as it was when the provider of a model refused it. Another model may
+/// take it, and a changed file is sent again: it may have been read while it
+/// was still being written.
+type FileVersion = (String, PathBuf, u64, Option<SystemTime>);
+
+/// Files a provider refused. In memory only: a restart tries them once more.
+static REFUSED: LazyLock<RwLock<HashSet<FileVersion>>> = LazyLock::new(Default::default);
+
+fn file_version(model: Option<&str>, path: &str) -> Option<FileVersion> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((model.unwrap_or("").to_lowercase(), path.into(), meta.len(), meta.modified().ok()))
+}
+
+/// The media files a refusal of `messages` is about: those new since the
+/// model's last message, as the ones before it went through with an earlier
+/// request. All of them when none is new.
+pub fn suspects(messages: &[ChatMessage]) -> Vec<String> {
+    let files = |messages: &[ChatMessage]| -> Vec<String> {
+        let parts = messages.iter().filter_map(|m| match m {
+            ChatMessage::User { parts: Some(p), .. } | ChatMessage::Tool { parts: Some(p), .. } => Some(p),
+            _ => None,
+        });
+        parts
+            .flatten()
+            .filter_map(|b| match b {
+                ContentBlock::MediaFile { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let answered = messages.iter().rposition(|m| matches!(m, ChatMessage::Assistant(_))).map_or(0, |i| i + 1);
+    let new = files(&messages[answered..]);
+    if new.is_empty() {
+        files(messages)
+    } else {
+        new
+    }
+}
+
+/// Leaves the files at `paths` out of later requests to `model`: its provider
+/// refused a request that carried them and took it without.
+pub fn mark_refused(model: Option<&str>, paths: &[String]) {
+    REFUSED.write().unwrap().extend(paths.iter().filter_map(|p| file_version(model, p)));
+}
+
+/// The note for a file `model`'s provider refused ([`mark_refused`]).
+pub fn refused(model: Option<&str>, path: &str, media_type: &str) -> Option<String> {
+    let version = file_version(model, path)?;
+    REFUSED.read().unwrap().contains(&version).then(|| refused_note(path, media_type))
+}
+
+/// What a model reads in place of a file its provider refused.
+pub fn refused_note(path: &str, media_type: &str) -> String {
+    let (noun, _, _) = words(media_type);
+    format!("[{noun}: {path}] The model's provider refused this file, so it was left out. Get what you need from it another way (for example a transcript, or frames cut with ffmpeg), or ask the user what it contains.")
+}
+
 /// The file inline for `model`, or the note to send instead: it is gone, the
-/// model cannot take it (the model changed since `read`), or it is too large.
+/// model cannot take it (the model changed since `read`), it is too large, or
+/// its provider refused it before.
 pub fn admit_inline(model: Option<&str>, flags: (bool, bool), path: &str, media_type: &str) -> Result<String, String> {
     let (noun, _, _) = words(media_type);
     let size = std::fs::metadata(path).map_err(|_| format!("[{noun}: {path}] The file is no longer there, so it was left out."))?.len();
-    if let Some(line) = refusal(model, flags, path, media_type, size) {
+    if let Some(line) = refused(model, path, media_type).or_else(|| refusal(model, flags, path, media_type, size)) {
         return Err(line);
     }
     load_inline(path, media_type, size)
@@ -259,5 +322,40 @@ mod tests {
         assert_eq!(out.len(), msgs.len());
         let ChatMessage::Tool { parts: Some(kept), .. } = &out[1] else { panic!() };
         assert!(matches!(&kept[1], ContentBlock::Text { text } if text.contains("can't hear")), "{kept:?}");
+    }
+
+    fn recording(dir: &Path, name: &str) -> ChatMessage {
+        let path = dir.join(name);
+        std::fs::write(&path, b"ID3").unwrap();
+        let parts = vec![ContentBlock::MediaFile { path: path.to_string_lossy().into_owned(), media_type: "audio/mpeg".into() }];
+        ChatMessage::Tool { content: None, tool_call_id: name.into(), name: Some("read".into()), parts: Some(parts), meta: Default::default() }
+    }
+
+    /// A file its provider refused stays out of later requests, until it
+    /// changes on disk (a recording read while it was still being written).
+    #[test]
+    fn a_refused_file_is_left_out_until_it_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let messages = [recording(dir.path(), "refused.mp3")];
+        // A file that is sent is lifted into a user message of its own.
+        let sent = |model| lift_to_user_turns(&messages, Some(model), (true, false)).len() == 2;
+        let (refuses, other) = ("openai:gpt-refuses", "openai:gpt-other");
+        assert!(sent(refuses));
+        mark_refused(Some(refuses), &suspects(&messages));
+        assert_eq!((sent(refuses), sent(other)), (false, true), "another model may take it");
+        std::fs::write(dir.path().join("refused.mp3"), b"ID3 and more").unwrap();
+        assert!(sent(refuses));
+    }
+
+    /// Files the model already answered about went through: a refusal is
+    /// about the ones that came after.
+    #[test]
+    fn a_refusal_is_about_the_files_new_since_the_last_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = |name: &str| recording(dir.path(), name);
+        let path = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let answer = || ChatMessage::assistant("a song");
+        assert_eq!(suspects(&[file("old.mp3"), answer(), file("new.mp3")]), [path("new.mp3")]);
+        assert_eq!(suspects(&[file("old.mp3"), answer(), ChatMessage::user("and?")]), [path("old.mp3")], "nothing new: any of them");
     }
 }

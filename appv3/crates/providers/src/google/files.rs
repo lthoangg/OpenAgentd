@@ -68,7 +68,7 @@ impl GoogleGenAiProvider {
                 Err(note) => ContentBlock::text(note),
             };
         }
-        if let Some(line) = media::refusal(model, flags, path, media_type, size) {
+        if let Some(line) = media::refused(model, path, media_type).or_else(|| media::refusal(model, flags, path, media_type, size)) {
             return ContentBlock::text(line);
         }
         match self.uploaded(path, media_type, size).await {

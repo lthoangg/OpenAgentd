@@ -28,7 +28,7 @@ export default { provider: {
     if (c.readOAuth().limited) throw new HttpError(429, 'private-upstream-body', {
       body: 'private-upstream-body', headers: [['Retry-After', '188'], ['Authorization', 'never-forward-this']]
     });
-    return { provider: 'usage-test', limits: [{limit_id:'five_hour', primary:{used_percent:0}}] };
+    return { provider: 'usage-test', limits: [{limit_id:'five_hour', primary:{used_percent:c.readOAuth().used || 0}}] };
   },
 } };
 "#;
@@ -170,4 +170,24 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
     .unwrap();
     let (status, _, _) = request(&app, "POST", "/api/settings/providers/codex/reset?credential_id=disabled-reset", None).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // A reading of 95% sends the next new session to the account after it.
+    appv3_core::credentials::update(|file| {
+        let rows = file.provider_mut("usage-test");
+        rows.clear();
+        for (id, used) in [("full", 95), ("roomy", 5)] {
+            rows.push(appv3_core::credentials::Credential { id: id.into(), oauth: Some(json!({"used": used})), ..Default::default() });
+        }
+    })
+    .unwrap();
+    let next = || appv3_providers::pool::active_credential("usage-test").map(|c| c.id);
+    assert_eq!(next().as_deref(), Some("full"), "nothing is read before a session starts");
+    let (status, _, body) = get(&app, "/api/settings/providers/usage-test/usage?credential_id=full").await;
+    assert_eq!((status, body["limits"][0]["primary"]["used_percent"].as_f64()), (StatusCode::OK, Some(95.0)));
+    assert_eq!(next().as_deref(), Some("roomy"));
+    // Fresh OAuth tokens are not a fresh allowance; a changed account is.
+    appv3_core::credentials::clear_cooldown("usage-test", "full");
+    assert_eq!(next().as_deref(), Some("roomy"));
+    appv3_api::usage::invalidate_usage("usage-test", Some("full"));
+    assert_eq!(next().as_deref(), Some("full"));
 }

@@ -387,6 +387,9 @@ struct PoolState {
     /// (provider, session) → the credential it is on.
     sessions: HashMap<(String, String), Assigned>,
     cooldowns: HashMap<(String, String), Cooldown>,
+    /// (provider, credential) → until when (unix seconds) its last usage
+    /// reading says it is nearly full.
+    nearly_full: HashMap<(String, String), f64>,
 }
 
 impl PoolState {
@@ -398,12 +401,18 @@ impl PoolState {
         self.cooldown(provider_id, &c.id).is_none()
     }
 
-    /// The credential whose turn it is: the next ready one in the rotation,
-    /// else the first ready backup, else the one that recovers first.
+    fn has_room(&self, provider_id: &str, c: &Credential) -> bool {
+        self.nearly_full.get(&(provider_id.to_string(), c.id.clone())).is_none_or(|until| *until <= now_s())
+    }
+
+    /// The credential whose turn it is: the next ready one in the rotation
+    /// with room, else the next ready one, else the first ready backup, else
+    /// the one that recovers first.
     fn next<'a>(&self, provider_id: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
         let last = self.last.get(provider_id).and_then(|id| enabled.iter().position(|c| c.id == *id));
         let (head, tail) = enabled.split_at(last.map_or(0, |i| i + 1));
-        let turn = tail.iter().chain(head).copied().find(|c| !c.backup && self.ready(provider_id, c));
+        let turns = || tail.iter().chain(head).copied().filter(|c| !c.backup && self.ready(provider_id, c));
+        let turn = turns().find(|c| self.has_room(provider_id, c)).or_else(|| turns().next());
         let until = |c: &Credential| self.cooldown(provider_id, &c.id).map_or(0.0, |c| c.until);
         turn.or_else(|| enabled.iter().copied().find(|c| self.ready(provider_id, c))).or_else(|| enabled.iter().copied().min_by(|a, b| until(a).total_cmp(&until(b))))
     }
@@ -457,6 +466,19 @@ pub fn cooldown(provider_id: &str, id: &str) -> Option<Cooldown> {
 
 pub fn clear_cooldown(provider_id: &str, id: &str) {
     state().lock().unwrap().cooldowns.remove(&(provider_id.to_string(), id.to_string()));
+}
+
+/// What a usage reading says of a credential: nearly full until `until` (unix
+/// seconds), or `None` with room. New sessions pass a nearly full one over, so
+/// they do not start there only to move, and lose their cache, soon after. The
+/// sessions already on it stay until it is really out.
+pub fn note_nearly_full(provider_id: &str, id: &str, until: Option<f64>) {
+    let mut s = state().lock().unwrap();
+    let key = (provider_id.to_string(), id.to_string());
+    match until {
+        Some(at) => s.nearly_full.insert(key, at),
+        None => s.nearly_full.remove(&key),
+    };
 }
 
 /// The credential the next new session starts on (see [`claim`]). Read-only:
@@ -745,6 +767,23 @@ mod tests {
         assert_eq!(select(pid, &enabled).unwrap().id, "spare");
         clear_cooldown(pid, "k3");
         assert_eq!(["s1", "s2", "s4"].map(on), ["k3", "k3", "k3"], "one key reset: everyone leaves the backup");
+    }
+
+    #[test]
+    fn a_nearly_full_credential_is_passed_over_for_new_sessions_only() {
+        let pid = "test-nearly-full";
+        let (a, b, spare) = (cred("a", "1"), cred("b", "2"), backup("spare"));
+        let enabled = vec![&a, &b, &spare];
+        let on = |s: &str| claim(pid, s, &enabled).unwrap().id.clone();
+        assert_eq!(on("s1"), "a");
+        note_nearly_full(pid, "a", Some(now_s() + 60.0));
+        assert_eq!(["s2", "s3", "s1"].map(on), ["b", "b", "a"], "s1 stays: a still works");
+        note_nearly_full(pid, "b", Some(now_s() + 60.0));
+        assert_eq!(on("s4"), "a", "all nearly full: still before the backup");
+        note_nearly_full(pid, "a", Some(now_s() - 1.0));
+        assert_eq!(["s5", "s6"].map(on), ["a", "a"], "an old reading no longer counts");
+        note_nearly_full(pid, "b", None);
+        assert_eq!(on("s7"), "b");
     }
 
     #[test]

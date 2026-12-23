@@ -34,7 +34,7 @@ import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHa
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen, paletteKeyOf, palettePageOf, quickOpenQueryOf } from '@/stores/overlay-state'
-import { useReportShownChat } from '@/hooks/use-report-shown-chat'
+import { useReportShownChat } from './useReportShownChat'
 import { useStartInComposer, useStrandedFocusGuard } from '@/hooks/use-dock-focus'
 import { previewsAvailable } from '@/api/preview'
 import { useChatPreview } from './useChatPreview'

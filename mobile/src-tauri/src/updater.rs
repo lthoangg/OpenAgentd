@@ -113,6 +113,30 @@ impl UpdaterState {
         s.found = manifest.map(|manifest| Found::Android { manifest, path: None });
     }
 
+    /// Whether the selected release is downloaded, taking the APK `find`
+    /// knows of when this run has none (an earlier run downloaded it).
+    fn downloaded(&self, find: impl FnOnce(&AndroidManifest) -> Option<PathBuf>) -> bool {
+        let (generation, manifest) = {
+            let s = self.lock();
+            match &s.found {
+                Some(Found::Android { path: Some(_), .. }) => return true,
+                Some(Found::Android { path: None, manifest }) if !s.downloading => (s.generation, manifest.clone()),
+                _ => return false,
+            }
+        };
+        // Reads the whole APK: not under the lock.
+        let Some(kept) = find(&manifest) else { return false };
+        let mut s = self.lock();
+        if s.generation != generation {
+            return false;
+        }
+        if let Some(Found::Android { path, .. }) = &mut s.found {
+            path.get_or_insert(kept);
+            return true;
+        }
+        false
+    }
+
     /// Claims the single download slot for the current selection.
     fn begin_download(&self) -> Result<DownloadTicket<'_>, String> {
         let mut s = self.lock();
@@ -248,6 +272,17 @@ fn remove_other_apks(dir: &Path, keep: &[PathBuf]) {
     }
 }
 
+/// The APK of `manifest` an earlier run downloaded and nobody installed.
+fn kept_apk(dir: &Path, manifest: &AndroidManifest) -> Option<PathBuf> {
+    let prefix = format!("OpenAgentd_{}_", manifest.version);
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&prefix)))
+        .find(|p| check_apk(p, &manifest.sha256).is_ok())
+}
+
 /// The APK at `path` is still exactly the download that passed the feed's
 /// SHA-256 (re-read just before it goes to the installer).
 fn check_apk(path: &Path, sha256: &str) -> Result<(), String> {
@@ -317,6 +352,11 @@ fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("HTTP client: {e}"))
 }
 
+/// Where downloaded APKs wait.
+fn updates_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_cache_dir().map_err(|e| format!("Cache dir: {e}"))?.join("updates"))
+}
+
 /// Marks a feed that does not exist (yet): not an error for the user.
 const NO_FEED: &str = "no-feed";
 
@@ -378,11 +418,18 @@ async fn android_check(app: AppHandle, state: State<'_, UpdaterState>) -> Result
     }
     let (version, notes) = (manifest.version.clone(), manifest.notes.clone());
     state.record_check(Some(manifest));
+    let dir = updates_dir(&app)?;
+    let downloaded = tauri::async_runtime::spawn_blocking({
+        let app = app.clone();
+        move || app.state::<UpdaterState>().downloaded(|manifest| kept_apk(&dir, manifest))
+    })
+    .await
+    .unwrap_or(false);
     Ok(UpdateStatus {
         version: Some(version),
         notes,
         channel: Some("apk".into()),
-        ..status(&app, "available")
+        ..status(&app, if downloaded { "downloaded" } else { "available" })
     })
 }
 
@@ -393,11 +440,7 @@ pub async fn updater_download(
 ) -> Result<UpdateStatus, String> {
     let ticket = state.inner().begin_download()?;
     let manifest = ticket.manifest.clone();
-    let dir = app
-        .path()
-        .app_cache_dir()
-        .map_err(|e| format!("Cache dir: {e}"))?
-        .join("updates");
+    let dir = updates_dir(&app)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
@@ -608,6 +651,31 @@ mod tests {
         assert_eq!(ticket.manifest.version, "3.49.0");
         assert!(ticket.publish(PathBuf::from("/c/3.49.0.apk")));
         assert_eq!(install_path(&state).unwrap(), PathBuf::from("/c/3.49.0.apk"));
+    }
+
+    #[test]
+    fn an_apk_an_earlier_run_downloaded_is_offered_without_a_second_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let wanted = manifest("3.49.0", &sha256_hex(b"apk"));
+        let state = UpdaterState::default();
+        state.record_check(Some(wanted.clone()));
+        assert!(!state.downloaded(|m| kept_apk(dir.path(), m)), "nothing on disk");
+        std::fs::write(dir.path().join("OpenAgentd_3.49.0_1_1.apk"), b"cut sh").unwrap();
+        std::fs::write(dir.path().join("OpenAgentd_3.48.0_1_1.apk"), b"apk").unwrap();
+        assert!(!state.downloaded(|m| kept_apk(dir.path(), m)), "cut short, or another version");
+
+        let kept = dir.path().join("OpenAgentd_3.49.0_2_1.apk");
+        std::fs::write(&kept, b"apk").unwrap();
+        assert!(state.downloaded(|m| kept_apk(dir.path(), m)));
+        assert_eq!(install_path(&state).unwrap(), kept);
+
+        // A check that finds another release while the disk is read wins.
+        let state = UpdaterState::default();
+        state.record_check(Some(wanted));
+        assert!(!state.downloaded(|m| {
+            state.record_check(Some(manifest("3.50.0", "bb")));
+            kept_apk(dir.path(), m)
+        }));
     }
 
     #[test]

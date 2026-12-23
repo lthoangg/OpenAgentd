@@ -201,17 +201,13 @@ pub fn content_without_nested_rules<'a>(content: &'a str, extra: Option<&Value>)
     let Some(n) = extra.and_then(|e| e.get(NESTED_RULES_BYTES_EXTRA)).and_then(Value::as_u64).map(|n| n as usize) else {
         return content;
     };
-    if n == 0 || n > content.len() {
-        return content;
-    }
-    let cut = content.len() - n;
     // The appended rules always start with the separator and a block: a
     // mismatch means the record and the content disagree, and the content
     // is shown as it is.
-    if !content[cut..].starts_with("\n\n<project_instructions") {
-        return content;
+    match content.len().checked_sub(n).and_then(|cut| content.split_at_checked(cut)) {
+        Some((shown, rules)) if rules.starts_with("\n\n<project_instructions") => shown,
+        _ => content,
     }
-    &content[..cut]
 }
 
 pub(crate) fn is_chat(path: &str) -> bool {

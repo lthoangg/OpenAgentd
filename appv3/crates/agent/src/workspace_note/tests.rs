@@ -21,6 +21,14 @@ fn the_rules_a_record_names_are_stripped_and_nothing_else() {
     assert_eq!(content_without_nested_rules(marker, None), marker);
 }
 
+/// A record that disagrees with the content can point inside a character:
+/// the content is shown as it is, and the request does not panic.
+#[test]
+fn a_rules_record_that_points_inside_a_character_changes_nothing() {
+    let content = "[1-1/1]\ncà phê";
+    assert_eq!(content_without_nested_rules(content, Some(&json!({ NESTED_RULES_BYTES_EXTRA: 1 }))), content);
+}
+
 async fn session(pool: &DbPool, workspace: &str) -> String {
     let id = uuid::Uuid::now_v7();
     db::create_session(pool, db::NewSession { id: Some(id), workspace: workspace.into(), ..Default::default() }).await.unwrap();

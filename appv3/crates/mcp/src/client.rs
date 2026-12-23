@@ -54,6 +54,11 @@ pub enum McpError {
     /// Transport failure; `.0` is the Python exception type name.
     #[error("{1}")]
     Transport(&'static str, String),
+    /// The client's request deadline passed before the server answered. The
+    /// connection itself may still be good, so a first start that meets one
+    /// is worth another try; `.0` is the error type name.
+    #[error("{1}")]
+    Deadline(&'static str, String),
 }
 
 impl McpError {
@@ -61,14 +66,13 @@ impl McpError {
     pub fn formatted(&self) -> String {
         match self {
             McpError::Rpc(m) => format!("MCPError: {m}"),
-            McpError::Session(kind, m) => format!("{kind}: {m}"),
-            McpError::Transport(kind, m) => format!("{kind}: {m}"),
+            McpError::Session(kind, m) | McpError::Transport(kind, m) | McpError::Deadline(kind, m) => format!("{kind}: {m}"),
         }
     }
     pub fn type_name(&self) -> &'static str {
         match self {
             McpError::Rpc(_) => "MCPError",
-            McpError::Transport(k, _) | McpError::Session(k, _) => k,
+            McpError::Transport(k, _) | McpError::Session(k, _) | McpError::Deadline(k, _) => k,
         }
     }
 }
@@ -132,6 +136,10 @@ struct Http {
     auth: Option<Arc<crate::oauth::OAuthProvider>>,
     /// In-flight replies to server requests (see `stop_replies`).
     replies: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    /// True once the server has dropped the session this connection runs on
+    /// (a 404 to a request that carried one): [`McpClient::lost`] waits on
+    /// it, so the runner reconnects.
+    gone: tokio::sync::watch::Sender<bool>,
 }
 
 /// reqwest failure → httpx-style exception name.
@@ -305,6 +313,7 @@ impl Http {
             conn: Connection::new(fallback),
             auth,
             replies: Mutex::new(vec![]),
+            gone: tokio::sync::watch::channel(false).0,
         })
     }
 
@@ -382,7 +391,16 @@ impl Http {
             }
             return Err(match status {
                 404 if self.conn.session_id().is_none() => rpc_err("Not Found"),
-                404 => rpc_err("Session terminated"),
+                404 => {
+                    // The server dropped the session this connection runs
+                    // on: signal the loss so the runner reconnects. The call
+                    // itself is not repeated — it may have taken effect.
+                    self.gone.send_replace(true);
+                    McpError::Session(
+                        "SessionDropped",
+                        "The server dropped this session; the connection is being re-established. Check before repeating the call: it may already have taken effect.".to_string(),
+                    )
+                }
                 _ => status_err(status),
             });
         }
@@ -390,6 +408,9 @@ impl Http {
             if let Some(sid) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).filter(|s| !s.is_empty()) {
                 self.conn.session_opened(sid.to_string());
             }
+            // A new handshake starts the connection over: a loss signal, if
+            // one came, described the session before this one.
+            self.gone.send_replace(false);
         }
         if !is_request {
             return Ok(None);
@@ -745,7 +766,7 @@ impl McpClient {
             }
             Err(_) => {
                 guard.reason = "The request timed out.";
-                Err(McpError::Rpc(format!("MCP request '{method}' timed out after {} s", deadline.as_secs())))
+                Err(McpError::Deadline("Timeout", format!("MCP request '{method}' timed out after {} s", deadline.as_secs())))
             }
         };
         drop(guard);
@@ -890,15 +911,14 @@ impl McpClient {
     }
 
     /// Resolves when the server's connection ends without this client closing
-    /// it: a stdio server's process exits, a legacy HTTP+SSE stream ends.
-    /// Streamable HTTP keeps no connection between calls, so never resolves.
+    /// it: a stdio server's process exits, a legacy HTTP+SSE stream ends, or
+    /// a Streamable HTTP server drops the session this connection runs on.
     pub async fn lost(&self) {
-        let pending = match self.transport() {
-            Transport::Stdio(s) => s.pending.clone(),
-            Transport::Sse(s) => s.pending.clone(),
-            Transport::Http(_) => return std::future::pending().await,
+        let mut gone = match self.transport() {
+            Transport::Stdio(s) => s.pending.lock().unwrap().gone.subscribe(),
+            Transport::Sse(s) => s.pending.lock().unwrap().gone.subscribe(),
+            Transport::Http(h) => h.gone.subscribe(),
         };
-        let mut gone = pending.lock().unwrap().gone.subscribe();
         let _ = gone.wait_for(|g| *g).await;
     }
 

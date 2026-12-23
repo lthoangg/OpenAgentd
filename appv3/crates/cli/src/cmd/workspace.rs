@@ -49,7 +49,7 @@ pub fn relocate_lines(p: &Value) -> Vec<String> {
 
 pub fn workspace_cmd(cmd: &WorkspaceCmd) -> Result<ExitCode> {
     block_on(async {
-        let client = Client::require().await?;
+        let client = Client::require("use your `team` tool: it lists, adds, hides and relocates the app's workspaces").await?;
         match cmd {
             WorkspaceCmd::List { json } => list(&client, *json).await,
             WorkspaceCmd::Add { path } => {

@@ -274,10 +274,12 @@ async fn export(pool: &DbPool, a: &SessionExportArgs) -> Result<ExitCode> {
 
 async fn rm(a: &SessionRmArgs) -> Result<ExitCode> {
     let Some(client) = Client::running().await else {
-        return Err(hinted(
-            "deleting a session needs the background server, which is not running",
-            "delete it from the app's sidebar, or start the server with `agentd server start`",
-        ));
+        let hint = if appv3_core::auth::is_agent_process() {
+            "ask the user to delete it from the app's sidebar"
+        } else {
+            "delete it from the app's sidebar, or start the server with `agentd server start`"
+        };
+        return Err(hinted("deleting a session needs the background server, which is not running", hint));
     };
     let what = if a.ids.len() == 1 { "this session".to_string() } else { format!("these {} sessions", a.ids.len()) };
     match ask(a.yes, &format!("Delete {what} with their files and snapshots?"))? {

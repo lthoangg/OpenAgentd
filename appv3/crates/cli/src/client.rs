@@ -87,9 +87,16 @@ impl Client {
         Some(client)
     }
 
-    /// This install's server, or an error that says how to start it.
-    pub async fn require() -> Result<Client> {
-        Client::running().await.ok_or_else(|| hinted("the OpenAgentd server is not running", START_HINT))
+    /// This install's server, or an error that says how to start it. An
+    /// agent is told what to use instead (`for_agent`): it usually runs in the
+    /// desktop app, where a second server would be the wrong one.
+    pub async fn require(for_agent: &str) -> Result<Client> {
+        Client::running().await.ok_or_else(|| {
+            if appv3_core::auth::is_agent_process() {
+                return hinted("this command needs a background server, and none is running", for_agent);
+            }
+            hinted("the OpenAgentd server is not running", START_HINT)
+        })
     }
 
     fn url(&self, path: &str) -> String {

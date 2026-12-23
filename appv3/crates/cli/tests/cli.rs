@@ -466,3 +466,16 @@ fn top_level_help_lists_the_new_commands_in_their_groups() {
         assert!(out.lines().any(|l| l.trim_start().starts_with(name)), "{name} missing:\n{out}");
     }
 }
+
+/// In the desktop app no command finds the server, and starting another one
+/// would not help the agent: its own tools reach the app.
+#[test]
+fn without_a_server_an_agent_is_sent_to_its_tool_and_a_person_to_server_start() {
+    let sb = Sandbox::new();
+    for (cmd, tool) in [("mcp", "`mcp` tool"), ("schedule", "`schedule` tool"), ("workspace", "`team` tool")] {
+        let o = sb.run(&[cmd, "list"]);
+        assert!(code(&o) == 1 && stderr(&o).contains("agentd server start"), "{cmd}: {}", stderr(&o));
+        let o = sb.run_with(&[cmd, "list"], &[("AGENTD_AGENT", "1")]);
+        assert!(code(&o) == 1 && stderr(&o).contains(tool) && !stderr(&o).contains("server start"), "{cmd}: {}", stderr(&o));
+    }
+}

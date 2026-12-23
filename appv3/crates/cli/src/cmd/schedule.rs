@@ -28,7 +28,7 @@ pub fn schedule(t: &Value) -> String {
 
 pub fn schedule_cmd(cmd: &ScheduleCmd) -> Result<ExitCode> {
     block_on(async {
-        let client = Client::require().await?;
+        let client = Client::require("use your `schedule` tool: it lists and changes the app's scheduled tasks").await?;
         let task = |slug: &str, action: &str| format!("/api/scheduler/tasks/{}{action}", seg(slug));
         match cmd {
             ScheduleCmd::List { json } => list(&client, *json).await,

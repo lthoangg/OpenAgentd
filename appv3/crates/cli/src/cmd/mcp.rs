@@ -64,7 +64,7 @@ pub fn mcp(cmd: &McpCmd) -> Result<ExitCode> {
         return Err(coded(1, "an agent cannot add MCP servers from the command line", Some("ask the user to add it, or propose it in the app so they can apply it")));
     }
     block_on(async {
-        let client = Client::require().await?;
+        let client = Client::require("use your `mcp` tool: it lists, adds and removes the app's MCP servers").await?;
         match cmd {
             McpCmd::List { json } => list(&client, *json).await,
             McpCmd::Add(a) => {

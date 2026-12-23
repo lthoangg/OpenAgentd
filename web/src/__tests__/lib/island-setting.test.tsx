@@ -36,9 +36,21 @@ describe('useReportShownSession', () => {
     rerender({ id: 'b' })
     rerender({ id: null })
     await waitFor(() => expect(calls).toEqual([
-      ['island_viewing', { sessionId: 'a' }],
-      ['island_viewing', { sessionId: 'b' }],
-      ['island_viewing', { sessionId: null }],
+      ['island_viewing', { sessionId: 'a', covered: false }],
+      ['island_viewing', { sessionId: 'b', covered: false }],
+      ['island_viewing', { sessionId: null, covered: false }],
+    ]))
+  })
+
+  // The shell still routes to this window, but must not count the chat as read.
+  it('says when the Dashboard or a list covers the chat', async () => {
+    const { rerender } = renderHook(({ covered }: { covered: boolean }) => useReportShownSession('a', covered), {
+      initialProps: { covered: true },
+    })
+    rerender({ covered: false })
+    await waitFor(() => expect(calls).toEqual([
+      ['island_viewing', { sessionId: 'a', covered: true }],
+      ['island_viewing', { sessionId: 'a', covered: false }],
     ]))
   })
 
@@ -49,7 +61,7 @@ describe('useReportShownSession', () => {
       platform = { isTauri: true, os, isMacOverlay: false }
       calls = []
       const { unmount } = renderHook(() => useReportShownSession('a'))
-      await waitFor(() => expect(calls).toEqual([['island_viewing', { sessionId: 'a' }]]))
+      await waitFor(() => expect(calls).toEqual([['island_viewing', { sessionId: 'a', covered: false }]]))
       unmount()
     }
   })

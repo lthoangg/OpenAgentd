@@ -58,11 +58,11 @@ export async function listenIslandSettings(onChange: (settings: IslandSettings) 
  * app window reports, whether or not the notch is there (it is macOS-only).
  * The shell knows which window has focus, so this only reports changes.
  */
-export function useReportShownSession(sessionId: string | null | undefined): void {
+export function useReportShownSession(sessionId: string | null | undefined, covered = false): void {
   useEffect(() => {
     if (!isDesktopShell()) return
     void import('@tauri-apps/api/core')
-      .then(({ invoke }) => invoke('island_viewing', { sessionId: sessionId ?? null }))
+      .then(({ invoke }) => invoke('island_viewing', { sessionId: sessionId ?? null, covered }))
       .catch(() => {})
-  }, [sessionId])
+  }, [sessionId, covered])
 }

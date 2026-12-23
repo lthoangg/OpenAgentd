@@ -71,23 +71,29 @@ pub fn session_read(app: AppHandle, window: WebviewWindow, session_id: String) {
 }
 
 /// An app window reports the session it shows (None: none). Showing it in
-/// the focused window reads it.
+/// the focused window reads it, unless the Dashboard or a list covers it.
 #[tauri::command]
-pub fn island_viewing(app: AppHandle, window: WebviewWindow, session_id: Option<String>) {
+pub fn island_viewing(app: AppHandle, window: WebviewWindow, session_id: Option<String>, covered: Option<bool>) {
     let label = window.label().to_string();
     if crate::window::is_overlay_window(&label) {
         return;
     }
     crate::window_session::note_session(&label, session_id.as_deref());
     let key = session_id.as_deref().map(id_key);
+    let covered = covered.unwrap_or(false);
     {
         let mut s = shared().lock().unwrap();
         match &key {
             Some(key) => s.viewing.insert(label, key.clone()),
             None => s.viewing.remove(&label),
         };
+        if covered {
+            s.covered.insert(window.label().to_string());
+        } else {
+            s.covered.remove(window.label());
+        }
     }
-    if let Some(key) = key.filter(|_| window.is_focused().unwrap_or(false)) {
+    if let Some(key) = key.filter(|_| !covered && window.is_focused().unwrap_or(false)) {
         mark_session_read(&app, &key, Some(window.label()));
     }
 }

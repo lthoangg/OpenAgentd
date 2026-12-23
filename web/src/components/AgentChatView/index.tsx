@@ -34,9 +34,7 @@ import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHa
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen, paletteKeyOf, palettePageOf, quickOpenQueryOf } from '@/stores/overlay-state'
-import { useMarkSessionRead } from '@/stores/useUnreadStore'
-import { useReportSessionSeen } from '@/hooks/use-report-session-seen'
-import { useReportShownSession } from '@/lib/island-setting'
+import { useReportShownChat } from '@/hooks/use-report-shown-chat'
 import { useStartInComposer, useStrandedFocusGuard } from '@/hooks/use-dock-focus'
 import { previewsAvailable } from '@/api/preview'
 import { useChatPreview } from './useChatPreview'
@@ -395,9 +393,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   })
 
   useReturnQueuedAfterFailure({ sessionId: sessionIdState, composerRef: inputRef })
-  useMarkSessionRead(dashboard || phoneStack?.atSessions ? null : sessionIdState) // covered chats are not read
-  useReportSessionSeen(dashboard || phoneStack?.atSessions ? null : sessionIdState)
-  useReportShownSession(sessionIdState)
+  useReportShownChat(sessionIdState, !dashboard && !phoneStack?.atSessions && sessionIdState === sessionId)
   useNextNeedsYouShortcut()
 
   const {

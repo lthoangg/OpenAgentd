@@ -269,6 +269,14 @@ describe("parseAgentBlocks", () => {
     expect(textBlock?.content).toBe("here is my answer");
   });
 
+  it("keeps the account that answered a saved reply, with text or only a tool call", () => {
+    const extra = { model: "openai:gpt-5", credential_label: "Work" };
+    const call = { id: "c1", type: "function" as const, function: { name: "shell", arguments: "{}" } };
+    for (const msg of [makeMsg({ role: "assistant", content: "a", extra }), makeMsg({ role: "assistant", content: null, tool_calls: [call], extra })]) {
+      expect(parseAgentBlocks([msg])[0].extra).toEqual(extra);
+    }
+  });
+
   it("keeps the thinking level an assistant row ran with beside its model", () => {
     const [withLevel, withoutLevel] = [
       makeMsg({ role: "assistant", content: "a", extra: { model: "openai:gpt-5", thinking_level: "high" } }),

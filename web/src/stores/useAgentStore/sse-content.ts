@@ -13,6 +13,7 @@ import {
   readBlocks,
 } from '@/utils/blocks'
 import type { ToolResultArrival } from '@/utils/blocks'
+import { answererOf } from '@/utils/messages'
 import { scriptRunOf } from '@/utils/script-run'
 import {
   FS_MUTATING_TOOLS,
@@ -43,18 +44,12 @@ function markTurnStarted(draft: AgentStore) {
   if (runSince(draft.sessionRun) === null) applyRun(draft, { type: 'mark_turn', at: Date.now() })
 }
 
-/** The ``model`` / ``thinking_level`` a live event names, as a block's ``extra``. */
-function modelExtraFrom(model?: string | null, thinkingLevel?: string | null): Record<string, string> | null {
-  return model ? { model, ...(thinkingLevel ? { thinking_level: thinkingLevel } : {}) } : null
-}
-
 function appendStreamingText(
   draft: AgentStore,
   agent: string,
   kind: BufferedTextKind,
   text: string,
-  model?: string | null,
-  thinkingLevel?: string | null,
+  metadata: unknown,
 ) {
   const name = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'openagentd'
   ensureAgent(draft, name)
@@ -74,8 +69,8 @@ function appendStreamingText(
   if (blockType === 'text' && !last.startedAt) last.startedAt = Date.now()
   // Thinking names the model too: a reply with no text still names it
   // under its prompt (see ``promptModels``).
-  const modelExtra = modelExtraFrom(model, thinkingLevel)
-  if (modelExtra) last.extra = { ...(last.extra ?? {}), ...modelExtra }
+  const answerer = answererOf(metadata)
+  if (answerer) last.extra = { ...(last.extra ?? {}), ...answerer }
 }
 
 /**
@@ -101,15 +96,7 @@ function applyBufferedSSEDelta(draft: AgentStore, event: BufferedSSEDelta) {
   const d = event.data
   const agentName = (d.agent as string) || draft.leadName || Object.keys(draft.agentStreams)[0] || 'openagentd'
   if (event.type === 'message' || event.type === 'thinking') {
-    const metadata = d.metadata as Record<string, unknown> | undefined
-    appendStreamingText(
-      draft,
-      agentName,
-      event.type,
-      d.text as string,
-      typeof metadata?.model === 'string' ? metadata.model : null,
-      typeof metadata?.thinking_level === 'string' ? metadata.thinking_level : null,
-    )
+    appendStreamingText(draft, agentName, event.type, d.text as string, d.metadata)
     return
   }
 
@@ -162,12 +149,8 @@ export function onToolCall(set: StoreSet, d: Record<string, unknown>) {
       typeof d.duration_ms === 'number' ? d.duration_ms : undefined,
     )
     // A reply that only calls tools still names its model (see ``promptModels``).
-    const meta = d.metadata as Record<string, unknown> | undefined
-    const modelExtra = modelExtraFrom(
-      typeof meta?.model === 'string' ? meta.model : null,
-      typeof meta?.thinking_level === 'string' ? meta.thinking_level : null,
-    )
-    if (added && modelExtra) blocks[blocks.length - 1].extra = modelExtra
+    const answerer = answererOf(d.metadata)
+    if (added && answerer) blocks[blocks.length - 1].extra = answerer
   })
 }
 

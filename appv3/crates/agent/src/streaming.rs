@@ -704,6 +704,8 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
     let mut response_id: Option<String> = None;
     let mut id_mixed = false;
     let mut ran_to_end = false;
+    // The current attempt's account is named in the run's metadata.
+    let mut account_named = false;
 
     let mut wire = Vec::with_capacity(a.messages.len() + 1);
     wire.push(ChatMessage::system(a.system_prompt));
@@ -757,6 +759,7 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
                 last_output = None;
                 response_id = None;
                 id_mixed = false;
+                account_named = false;
                 for h in a.hooks {
                     h.on_model_attempt(a.ctx).await;
                 }
@@ -769,6 +772,11 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
                 None => response_id = Some(chunk.id.clone()),
                 Some(id) => id_mixed |= *id != chunk.id,
             }
+        }
+        if !account_named {
+            account_named = true;
+            let label = a.provider.served_credential().map(|(_, label)| json!(label));
+            a.state.metadata.lock().unwrap().insert("credential_label".into(), label.unwrap_or(Value::Null));
         }
         let has_output = chunk.choices.first().is_some_and(|c| {
             let d = &c.delta;

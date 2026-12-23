@@ -7,6 +7,7 @@ use crate::hooks::{AgentState, HookRef, RunContext, SharedMeta, ToolCallScope};
 use appv3_providers::{ChatMessage, ContentBlock, MessageMeta, ToolCall};
 use appv3_tools::{Suspension, ToolContext, ToolEffect, ToolSet};
 use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -53,13 +54,16 @@ pub(super) fn result_msg(tc: &ToolCall, r: ToolRunResult) -> ChatMessage {
 }
 
 /// Push a call's result row, after appending the workspace's nested
-/// `AGENTS.md` rules a successful `read` or `patch` has not shown yet.
+/// `AGENTS.md` rules a successful `read` or `patch` has not shown yet, and
+/// recording on the row which rules it carries.
 pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunResult, base: &ToolContext) {
     let coding = !crate::workspace_note::is_chat(&base.paths.workspace_root.display().to_string());
+    let mut appended: Vec<String> = Vec::new();
     if coding && !crate::hooks::lsp::is_failed_result(&r.text) {
-        let rules = nested_rules(state, tc, base);
+        let (rules, rels) = nested_rules(state, tc, base);
         if !rules.is_empty() {
             r.text = format!("{}\n\n{rules}", r.text);
+            appended = rels;
             // The parts stay in step with the text, as the hooks leave them.
             if let Some(parts) = r.parts.as_mut() {
                 parts.retain(|b| !matches!(b, ContentBlock::Text { .. }));
@@ -67,42 +71,39 @@ pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunR
             }
         }
     }
-    state.messages.push(result_msg(tc, r));
+    let mut msg = result_msg(tc, r);
+    if !appended.is_empty() {
+        // The row's own record of the rules it carries: the conversation's
+        // "shown" decision reads the rows, not the result text.
+        let ChatMessage::Tool { meta, .. } = &mut msg else { unreachable!("a result row") };
+        meta.extra.get_or_insert_with(Map::new).insert(crate::workspace_note::NESTED_RULES_EXTRA.into(), json!(appended));
+    }
+    state.messages.push(msg);
 }
 
 /// The `AGENTS.md` files between the workspace root and a successful
 /// `read` or `patch` target that the conversation has not been shown yet,
-/// outermost first, as `<project_instructions>` blocks. "Shown" is decided
-/// from the live messages: a rule an earlier result carried or a direct
-/// `read` opened is not added again, and a compaction that dropped it lets
-/// it come back. Nested `script` calls do not go through here, so the
-/// script's string never carries the rules.
-fn nested_rules(state: &AgentState, tc: &ToolCall, base: &ToolContext) -> String {
+/// outermost first, as `<project_instructions>` blocks, with the appended
+/// rules' workspace-relative paths for the row's meta. "Shown" is decided
+/// from the live messages ([`shown_rules`]): a compaction that dropped a
+/// rule lets it come back. Nested `script` calls do not go through here, so
+/// the script's string never carries the rules.
+fn nested_rules(state: &AgentState, tc: &ToolCall, base: &ToolContext) -> (String, Vec<String>) {
     let name = tc.function.name.to_ascii_lowercase();
     let targets: Vec<PathBuf> = if name == "read" {
         read_target(&tc.function.arguments).and_then(|p| base.paths.resolve_input(&p).ok()).into_iter().collect()
     } else if name == "patch" {
         patch_targets(&tc.function.arguments, base)
     } else {
-        return String::new();
+        return (String::new(), Vec::new());
     };
     if targets.is_empty() {
-        return String::new();
+        return (String::new(), Vec::new());
     }
     let root = base.paths.workspace_root.clone();
-    // The paths the conversation's `read` calls resolved to: one that opened
-    // an `AGENTS.md` counts as having shown it.
-    let mut shown_reads: Vec<PathBuf> = Vec::new();
-    for m in &state.messages {
-        if let ChatMessage::Assistant(a) = m {
-            for t in a.tool_calls.iter().flatten().filter(|t| t.function.name.eq_ignore_ascii_case("read")) {
-                if let Some(p) = read_target(&t.function.arguments).and_then(|p| base.paths.resolve_input(&p).ok()) {
-                    shown_reads.push(p);
-                }
-            }
-        }
-    }
+    let shown = shown_rules(state, base);
     let mut blocks: Vec<String> = Vec::new();
+    let mut appended: Vec<String> = Vec::new();
     let mut considered: Vec<String> = Vec::new();
     for target in targets {
         // A symlink that leaves the workspace gets no rules: only files
@@ -124,25 +125,80 @@ fn nested_rules(state: &AgentState, tc: &ToolCall, base: &ToolContext) -> String
         for dir in chain {
             let Ok(rel_dir) = dir.strip_prefix(&root) else { continue };
             let rel = format!("{}/AGENTS.md", rel_dir.display()).replace('\\', "/");
-            if considered.contains(&rel) {
+            if considered.contains(&rel) || shown.contains(&rel) {
                 continue;
             }
             considered.push(rel.clone());
             let path = dir.join("AGENTS.md");
-            let marker = format!("<project_instructions source=\"{rel}\">");
-            let shown = shown_reads.contains(&path)
-                || state.messages.iter().any(|m| !m.meta().exclude_from_context && !matches!(m, ChatMessage::System { .. }) && m.content().is_some_and(|c| c.contains(&marker)));
-            if shown {
-                continue;
-            }
             let body = crate::hooks::basic::read_instructions_file(&path);
             if body.is_empty() {
                 continue;
             }
             blocks.push(crate::workspace_note::instructions_note(&rel, &body, false));
+            appended.push(rel);
         }
     }
-    blocks.join("\n\n")
+    (blocks.join("\n\n"), appended)
+}
+
+/// The folder rules the conversation has been shown already: the ones a
+/// previous result's own record says it carried, and the `AGENTS.md` a
+/// successful direct `read` opened. The live messages decide it, so a
+/// compaction that dropped a rule lets it come back and a restart or a fork
+/// keeps what the conversation carries; marker text inside a file's content
+/// is neither a rule nor a shown one. Only `read` calls whose arguments
+/// name an `AGENTS.md` are resolved, so a long session does not canonicalize
+/// every path on every read.
+fn shown_rules(state: &AgentState, base: &ToolContext) -> HashSet<String> {
+    let mut shown: HashSet<String> = HashSet::new();
+    // The `read` calls whose arguments mention an `AGENTS.md`, by call id.
+    let mut agents_reads: Vec<(String, String)> = Vec::new();
+    for m in &state.messages {
+        if let ChatMessage::Assistant(a) = m {
+            for t in a.tool_calls.iter().flatten().filter(|t| t.function.name.eq_ignore_ascii_case("read")) {
+                if t.function.arguments.contains("AGENTS.md") {
+                    if let Some(p) = read_target(&t.function.arguments) {
+                        agents_reads.push((t.id.clone(), p));
+                    }
+                }
+            }
+        }
+    }
+    for m in &state.messages {
+        if m.meta().exclude_from_context {
+            continue;
+        }
+        let ChatMessage::Tool { tool_call_id, name, content, meta, .. } = m else { continue };
+        // A previous result's own record: the rules it carried.
+        if let Some(paths) = meta.extra.as_ref().and_then(|e| e.get(crate::workspace_note::NESTED_RULES_EXTRA)).and_then(Value::as_array) {
+            for p in paths.iter().filter_map(Value::as_str) {
+                shown.insert(p.to_string());
+            }
+        }
+        // A successful direct `read` of an `AGENTS.md` shows it; a failed or
+        // cancelled one showed no file content.
+        if !name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case("read")) {
+            continue;
+        }
+        let Some(result) = content else { continue };
+        if crate::hooks::lsp::is_failed_result(result) || cancelled_result(result) {
+            continue;
+        }
+        let Some((_, path)) = agents_reads.iter().find(|(id, _)| id == tool_call_id) else { continue };
+        if Path::new(path).file_name().and_then(|n| n.to_str()) != Some("AGENTS.md") {
+            continue;
+        }
+        let Ok(resolved) = base.paths.resolve_input(path) else { continue };
+        if let Ok(rel) = resolved.strip_prefix(&base.paths.workspace_root) {
+            shown.insert(rel.display().to_string().replace('\\', "/"));
+        }
+    }
+    shown
+}
+
+/// A stop left this row's result: the note [`ToolProgress::cancelled`] writes.
+fn cancelled_result(content: &str) -> bool {
+    content.lines().last().is_some_and(|l| l.starts_with("Cancelled by user"))
 }
 
 /// The path a `read` call's arguments name, whichever key it used.
@@ -494,6 +550,19 @@ mod tests {
         ToolCall::new(id, "read", json!({ "path": path }).to_string())
     }
 
+    /// A tool row as `push_result` leaves it when rules were appended: the
+    /// rules recorded on the row's meta.
+    fn recorded_row(id: &str, text: &str, rules: &[&str]) -> ChatMessage {
+        let extra = Map::from_iter([(crate::workspace_note::NESTED_RULES_EXTRA.to_string(), json!(rules))]);
+        ChatMessage::Tool {
+            content: Some(text.into()),
+            tool_call_id: id.into(),
+            name: Some("read".into()),
+            parts: None,
+            meta: MessageMeta { extra: Some(extra), ..MessageMeta::default() },
+        }
+    }
+
     /// A workspace with `crates/AGENTS.md`, `crates/one/AGENTS.md` and a file
     /// in the inner folder.
     fn nested_ws() -> tempfile::TempDir {
@@ -510,7 +579,7 @@ mod tests {
         let dir = nested_ws();
         let base = ctx(dir.path());
         let state = AgentState::new(vec![], String::new());
-        let rules = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
         let crates = rules.find("<project_instructions source=\"crates/AGENTS.md\">").expect("the crates rule");
         let one = rules.find("<project_instructions source=\"crates/one/AGENTS.md\">").expect("the one rule");
         assert!(crates < one, "{rules}");
@@ -522,19 +591,37 @@ mod tests {
         let dir = nested_ws();
         let base = ctx(dir.path());
         let shown = format!("hello\n\n{}", crate::workspace_note::instructions_note("crates/AGENTS.md", "Crates rule.", false));
-        let state = AgentState::new(vec![ChatMessage::tool("t0", Some("read".into()), shown)], String::new());
-        let rules = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        let state = AgentState::new(vec![recorded_row("t0", &shown, &["crates/AGENTS.md"])], String::new());
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
         assert!(!rules.contains("source=\"crates/AGENTS.md\""), "{rules}");
         assert!(rules.contains("source=\"crates/one/AGENTS.md\""), "{rules}");
+    }
+
+    #[test]
+    fn a_compacted_row_does_not_count_as_shown() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut row = recorded_row("t0", "hello", &["crates/AGENTS.md"]);
+        if let ChatMessage::Tool { meta, .. } = &mut row {
+            meta.exclude_from_context = true;
+        }
+        let state = AgentState::new(vec![row], String::new());
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        assert!(rules.contains("source=\"crates/AGENTS.md\""), "a dropped rule comes back: {rules}");
     }
 
     #[test]
     fn a_direct_read_of_the_file_counts_as_shown() {
         let dir = nested_ws();
         let base = ctx(dir.path());
-        let call = ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() });
-        let state = AgentState::new(vec![call], String::new());
-        let rules = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        let state = AgentState::new(
+            vec![
+                ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }),
+                ChatMessage::tool("t0", Some("read".into()), "[1-1/1]\nCrates rule."),
+            ],
+            String::new(),
+        );
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
         assert!(!rules.contains("source=\"crates/AGENTS.md\""), "{rules}");
         assert!(rules.contains("source=\"crates/one/AGENTS.md\""), "{rules}");
     }
@@ -548,7 +635,7 @@ mod tests {
             "patch_text": "*** Begin Patch\n*** Update File: crates/one/x.txt\n@@\n-hello\n+hello there\n*** End Patch\n"
         })
         .to_string();
-        let rules = nested_rules(&state, &ToolCall::new("t1", "patch", patch), &base);
+        let (rules, _) = nested_rules(&state, &ToolCall::new("t1", "patch", patch), &base);
         assert!(rules.contains("source=\"crates/AGENTS.md\"") && rules.contains("source=\"crates/one/AGENTS.md\""), "{rules}");
     }
 
@@ -562,7 +649,7 @@ mod tests {
         std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
         let base = ctx(dir.path());
         let state = AgentState::new(vec![], String::new());
-        let rules = nested_rules(&state, &read_call("t1", "link/x.txt"), &base);
+        let (rules, _) = nested_rules(&state, &read_call("t1", "link/x.txt"), &base);
         assert!(rules.is_empty(), "{rules}");
     }
 
@@ -578,5 +665,116 @@ mod tests {
         let text = content.as_deref().unwrap();
         assert!(text.starts_with("hello\n\n<project_instructions source=\"crates/AGENTS.md\">"), "{text}");
         assert!(text.contains("Crates rule.") && text.contains("One rule."), "{text}");
+    }
+
+    /// The folders' rules a result carries, recorded on the row itself: the
+    /// conversation's "shown" decision reads the records, not result text.
+    #[test]
+    fn push_result_records_the_rules_it_carries() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        let ChatMessage::Tool { meta, .. } = &state.messages[1] else { panic!("a tool row") };
+        let recorded = meta.extra.as_ref().and_then(|e| e.get("nested_rules")).cloned();
+        assert_eq!(recorded, Some(json!(["crates/AGENTS.md", "crates/one/AGENTS.md"])));
+    }
+
+    /// Marker text inside a result's file content is not a result the rules
+    /// were appended to: it neither suppresses the folders' rules nor counts
+    /// as one being shown.
+    #[test]
+    fn marker_text_in_a_result_is_not_a_shown_rule() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let docs = "see <project_instructions source=\"crates/AGENTS.md\">docs</project_instructions> for details";
+        let mut state = AgentState::new(vec![ChatMessage::user("go"), ChatMessage::tool("t0", Some("read".into()), docs)], String::new());
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        let ChatMessage::Tool { content, .. } = &state.messages[2] else { panic!("a tool row") };
+        let text = content.as_deref().unwrap();
+        assert!(text.contains("Crates rule."), "the marker text suppressed nothing: {text}");
+        assert!(text.contains("One rule."), "{text}");
+    }
+
+    /// A stop dropped the read of the rules file: it showed nothing, so the
+    /// rules still come.
+    #[test]
+    fn a_cancelled_read_does_not_count_as_shown() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
+        state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
+        state.messages.push(ChatMessage::tool("t0", Some("read".into()), "Cancelled by user."));
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };
+        let text = content.as_deref().unwrap();
+        assert!(text.contains("Crates rule."), "a cancelled read shows nothing: {text}");
+    }
+
+    /// A read that failed showed no file content: the rules still come.
+    #[test]
+    fn a_failed_read_does_not_count_as_shown() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
+        state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
+        state.messages.push(ChatMessage::tool("t0", Some("read".into()), "Error: no such file"));
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };
+        let text = content.as_deref().unwrap();
+        assert!(text.contains("Crates rule."), "a failed read shows nothing: {text}");
+    }
+
+    /// A read that succeeded showed the file: the rules do not come again.
+    #[test]
+    fn a_successful_read_of_the_rules_file_counts_as_shown() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
+        state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
+        state.messages.push(ChatMessage::tool("t0", Some("read".into()), "[1-1/1]\nCrates rule."));
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };
+        let text = content.as_deref().unwrap();
+        assert!(!text.contains("source=\"crates/AGENTS.md\""), "the read showed it already: {text}");
+        assert!(text.contains("source=\"crates/one/AGENTS.md\""), "{text}");
+    }
+
+    /// The record rides a row through the database: what persistence writes
+    /// and a restart reads back keep it, so the rules are not added again
+    /// after a restart.
+    #[test]
+    fn the_record_rides_a_row_through_the_database() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let mut state = AgentState::new(vec![], String::new());
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
+        let nm = crate::history::to_new_message(&state.messages[0]);
+        let extra = nm.extra.expect("the record is written");
+        assert!(extra.contains_key("nested_rules"), "{extra:?}");
+        let stored = appv3_db::SessionMessage {
+            id: "01800000-0000-0000-0000-000000000000".into(),
+            session_id: "01800000-0000-0000-0000-000000000000".into(),
+            role: "tool".into(),
+            content: state.messages[0].content().map(String::from),
+            reasoning_content: None,
+            tool_calls: None,
+            tool_call_id: Some("t1".into()),
+            name: Some("read".into()),
+            extra: Some(serde_json::to_string(&extra).unwrap()),
+            created_at: String::new(),
+            seq: 1,
+            kind: "chat".into(),
+            pinned: false,
+        };
+        let back = crate::history::message_from_row(stored).expect("a tool row");
+        let recorded = back.meta().extra.as_ref().and_then(|e| e.get("nested_rules")).cloned();
+        assert_eq!(recorded, Some(json!(["crates/AGENTS.md", "crates/one/AGENTS.md"])));
     }
 }

@@ -181,6 +181,12 @@ pub fn instructions_note(source: &str, body: &str, replaces: bool) -> String {
     format!("<project_instructions source=\"{source}\">\n{lead}{body}\n</project_instructions>")
 }
 
+/// A tool row's meta key recording the folder rules its result carries: the
+/// workspace-relative `AGENTS.md` paths appended to the content, in order.
+/// The conversation's "shown" decision reads the rows' records, not result
+/// text (`agent::agent::dispatch`).
+pub const NESTED_RULES_EXTRA: &str = "nested_rules";
+
 pub(crate) fn is_chat(path: &str) -> bool {
     appv3_core::settings::settings().workspace_mode(Some(Path::new(path))) == "chat"
 }

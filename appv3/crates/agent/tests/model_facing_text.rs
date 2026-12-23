@@ -282,7 +282,10 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// an image or video from another site loads only after they click it.
 /// Raised by 23 for the link in the pull request footer, so a reader of the
 /// pull request can open what made it.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_880;
+/// Lowered by 76 to the measured size: the core rules say to finish before
+/// stopping, `ask_human` takes requests for a yes, and sentences in `patch`,
+/// `script` and `team` that repeated another one were cut.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_804;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

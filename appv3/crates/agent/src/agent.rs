@@ -101,7 +101,7 @@ impl Unattended {
             ),
             Self::Run | Self::Scheduled => {
                 let why = if self == Self::Run { "this is a one-shot run" } else { "a scheduled task started this turn" };
-                format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply.")
+                format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply. Leave out anything destructive or public that the user didn't ask for, and say there what needs their yes.")
             }
         }
     }

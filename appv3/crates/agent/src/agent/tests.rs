@@ -712,3 +712,13 @@ async fn runs_in_one_process_keep_their_own_final_check() {
     assert_eq!(plain.calls.lock().unwrap().len(), 1);
     assert_eq!(also_checked.calls.lock().unwrap().len(), 2);
 }
+
+/// The agent asks for a yes before something public. With nobody there,
+/// "decide on your own" must not read as that yes.
+#[test]
+fn a_question_nobody_can_answer_is_no_leave_for_something_public() {
+    for unattended in [Unattended::Scheduled, Unattended::Run, Unattended::Goal] {
+        let text = unattended.refusal(ASK_HUMAN);
+        assert!(text.contains("Leave out anything destructive or public that the user didn't ask for"), "{unattended:?}: {text}");
+    }
+}

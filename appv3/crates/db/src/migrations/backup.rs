@@ -27,7 +27,8 @@ const KEEP_FOR: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 const MAX_FULL_COPY: u64 = 2 * 1024 * 1024 * 1024;
 const UPGRADING: &str = "upgrading-from-";
 
-fn kept(db: &Path) -> PathBuf {
+/// Where the copy made before the last upgrade of `db` is.
+pub fn kept(db: &Path) -> PathBuf {
     sibling(db, "before-upgrade")
 }
 

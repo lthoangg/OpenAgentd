@@ -8,6 +8,11 @@
 //! swaps every executable in the archive into the running binary's
 //! directory by rename. The archive name keeps the project name; inside are
 //! `agentd` and the `openagentd` compatibility alias.
+//!
+//! In two parts, so a server is down only for the swap: [`prepare`] does all
+//! that can fail or take long and changes nothing that is installed, then
+//! [`Staged::install`] swaps. The old programs stay beside the new ones until
+//! [`Installed::finish`], so a release that does not start can be undone.
 
 use anyhow::{anyhow, bail, Context, Result};
 use sha2::{Digest, Sha256};
@@ -70,32 +75,85 @@ fn is_executable(p: &Path) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))
 }
 
-/// Swap each file into `dir` by rename, all or none. On Windows a running
-/// `.exe` cannot be replaced, but it can be renamed aside to `<name>.old`
-/// (left for [`cleanup_old`]); elsewhere the old file is kept only until the
-/// swap has succeeded.
-pub fn install_into(dir: &Path, files: &[PathBuf]) -> Result<()> {
-    swap(dir, files, cfg!(windows), &|from, to| std::fs::rename(from, to))
+/// The programs a swap replaced, until [`finish`](Self::finish) deletes the
+/// old copies (`<name>.old`).
+#[derive(Debug)]
+pub struct Installed {
+    /// `(program, its old copy)`; no old copy for one that is new.
+    programs: Vec<(PathBuf, Option<PathBuf>)>,
 }
 
-/// [`install_into`] with the rename it uses as a parameter, and whether the
-/// old copies stay (`keep_old`).
-fn swap(dir: &Path, files: &[PathBuf], keep_old: bool, rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>) -> Result<()> {
+/// Where a program that was taken out again waits (see [`Installed::undo`]).
+fn failed_path(dest: &Path) -> PathBuf {
+    sibling(dest, ".failed")
+}
+
+fn sibling(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
+}
+
+impl Installed {
+    /// Put every old program back. The new ones are kept aside for
+    /// [`redo`](Self::redo).
+    pub fn undo(&self) -> Result<()> {
+        for (dest, old) in &self.programs {
+            let _ = std::fs::remove_file(failed_path(dest));
+            std::fs::rename(dest, failed_path(dest)).with_context(|| format!("move {} aside", dest.display()))?;
+            if let Some(old) = old {
+                std::fs::rename(old, dest).with_context(|| format!("put {} back", dest.display()))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Install the new programs again after [`undo`](Self::undo).
+    pub fn redo(&self) -> Result<()> {
+        for (dest, old) in &self.programs {
+            if let Some(old) = old {
+                std::fs::rename(dest, old).with_context(|| format!("move {} aside", dest.display()))?;
+            }
+            std::fs::rename(failed_path(dest), dest).with_context(|| format!("replace {}", dest.display()))?;
+        }
+        Ok(())
+    }
+
+    /// Delete the copies not in use. On Windows the old program is the one
+    /// running this: it stays for [`cleanup_old`].
+    pub fn finish(self) {
+        for (dest, old) in &self.programs {
+            let _ = std::fs::remove_file(failed_path(dest));
+            if let Some(old) = old {
+                let _ = std::fs::remove_file(old);
+            }
+        }
+    }
+}
+
+/// Swap each file into `dir` by rename, all or none. The old programs are
+/// renamed to `<name>.old`: a running `.exe` cannot be replaced on Windows
+/// but can be renamed, and everywhere they are the way back.
+pub fn install_into(dir: &Path, files: &[PathBuf]) -> Result<Installed> {
+    swap(dir, files, &|from, to| std::fs::rename(from, to))
+}
+
+/// [`install_into`] with the rename it uses as a parameter.
+fn swap(dir: &Path, files: &[PathBuf], rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>) -> Result<Installed> {
     // Everything new is written beside its target first: a file that cannot
     // be, changes nothing.
-    let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = vec![];
-    let unstage = |staged: &[(PathBuf, PathBuf, PathBuf)]| staged.iter().for_each(|(tmp, _, _)| drop(std::fs::remove_file(tmp)));
+    let mut staged: Vec<(PathBuf, PathBuf)> = vec![];
+    let unstage = |staged: &[(PathBuf, PathBuf)]| staged.iter().for_each(|(tmp, _)| drop(std::fs::remove_file(tmp)));
     for src in files {
         let name = src.file_name().ok_or_else(|| anyhow!("bad file name"))?;
         let dest = dir.join(name);
         let tmp = dir.join(format!(".{}.new.{}", name.to_string_lossy(), std::process::id()));
-        let old = dir.join(format!("{}.old", name.to_string_lossy()));
         let written = std::fs::copy(src, &tmp).with_context(|| format!("write {} (is the directory writable? reinstall with the installer to change it)", tmp.display()));
         if let Err(e) = written {
             unstage(&staged);
             return Err(e);
         }
-        staged.push((tmp.clone(), dest, old));
+        staged.push((tmp.clone(), dest));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -107,14 +165,17 @@ fn swap(dir: &Path, files: &[PathBuf], keep_old: bool, rename: &dyn Fn(&Path, &P
     }
     // Each target is moved aside, then replaced. Any failure puts back every
     // one already moved.
-    let mut aside: Vec<(PathBuf, PathBuf)> = vec![];
+    let mut programs: Vec<(PathBuf, Option<PathBuf>)> = vec![];
     let mut placed: Vec<PathBuf> = vec![];
-    for (tmp, dest, old) in &staged {
+    for (tmp, dest) in &staged {
         let step = (|| -> Result<()> {
+            let old = sibling(dest, ".old");
             if dest.exists() {
-                let _ = std::fs::remove_file(old);
-                rename(dest, old).with_context(|| format!("move {} aside", dest.display()))?;
-                aside.push((dest.clone(), old.clone()));
+                let _ = std::fs::remove_file(&old);
+                rename(dest, &old).with_context(|| format!("move {} aside", dest.display()))?;
+                programs.push((dest.clone(), Some(old)));
+            } else {
+                programs.push((dest.clone(), None));
             }
             rename(tmp, dest).with_context(|| format!("replace {}", dest.display()))?;
             placed.push(dest.clone());
@@ -124,19 +185,16 @@ fn swap(dir: &Path, files: &[PathBuf], keep_old: bool, rename: &dyn Fn(&Path, &P
             for dest in &placed {
                 let _ = std::fs::remove_file(dest);
             }
-            for (dest, old) in aside.iter().rev() {
-                let _ = std::fs::rename(old, dest);
+            for (dest, old) in programs.iter().rev() {
+                if let Some(old) = old {
+                    let _ = std::fs::rename(old, dest);
+                }
             }
             unstage(&staged);
             return Err(e);
         }
     }
-    if !keep_old {
-        for (_, old) in &aside {
-            let _ = std::fs::remove_file(old);
-        }
-    }
-    Ok(())
+    Ok(Installed { programs })
 }
 
 /// Remove `<exe>.old` copies left by a previous Windows update.
@@ -151,9 +209,32 @@ pub fn cleanup_old(dir: &Path) {
     }
 }
 
-pub enum Outcome {
-    UpToDate(String),
-    Updated { from: String, to: String },
+/// A release downloaded, verified and unpacked beside the installed one.
+/// Dropping it deletes the unpacked files.
+#[derive(Debug)]
+pub struct Staged {
+    pub to: String,
+    install_dir: PathBuf,
+    work: PathBuf,
+    files: Vec<PathBuf>,
+}
+
+impl Staged {
+    pub fn install(&self) -> Result<Installed> {
+        install_into(&self.install_dir, &self.files)
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.work);
+    }
+}
+
+#[derive(Debug)]
+pub enum Prepared {
+    UpToDate,
+    Ready(Staged),
 }
 
 /// The newest release in the feed at `base`.
@@ -168,9 +249,10 @@ async fn fetch(client: &reqwest::Client, url: &str) -> Result<Vec<u8>> {
     Ok(resp.bytes().await?.to_vec())
 }
 
-/// Update the binaries in `install_dir` from `base` if a newer release than
-/// `current` exists.
-pub async fn update(base: &str, current: &str, install_dir: &Path) -> Result<Outcome> {
+/// Get the newest release in `base` ready for `install_dir` when it is newer
+/// than `current`: downloaded, checked against its checksum, unpacked, and
+/// run once. Installs nothing. `found` is told the version before the download.
+pub async fn prepare(base: &str, current: &str, install_dir: &Path, found: impl FnOnce(&str)) -> Result<Prepared> {
     let target = target_triple();
     if target == "unsupported" {
         bail!("no prebuilt agentd release for this platform");
@@ -178,24 +260,37 @@ pub async fn update(base: &str, current: &str, install_dir: &Path) -> Result<Out
     let client = appv3_providers::http::client_builder().user_agent(format!("openagentd/{current}")).build()?;
     let latest = latest_version(&client, base).await?;
     if !is_newer(&latest, current) {
-        return Ok(Outcome::UpToDate(current.to_string()));
+        return Ok(Prepared::UpToDate);
     }
+    found(&latest);
     let name = archive_name(&latest, target);
     let url = format!("{base}/download/v{latest}/{name}");
     let bytes = fetch(&client, &url).await?;
     let sha = fetch(&client, &format!("{url}.sha256")).await?;
     verify_sha256(&bytes, &String::from_utf8_lossy(&sha)).with_context(|| format!("verify {name}"))?;
 
-    let work = tempdir_in(install_dir)?;
-    let result = (|| {
-        let archive = work.join(&name);
-        std::fs::write(&archive, &bytes)?;
-        let files = extract(&archive, &work.join("stage"))?;
-        install_into(install_dir, &files)
-    })();
-    let _ = std::fs::remove_dir_all(&work);
-    result?;
-    Ok(Outcome::Updated { from: current.to_string(), to: latest })
+    let mut staged = Staged { to: latest, install_dir: install_dir.to_path_buf(), work: tempdir_in(install_dir)?, files: vec![] };
+    let archive = staged.work.join(&name);
+    std::fs::write(&archive, &bytes)?;
+    staged.files = extract(&archive, &staged.work.join("stage"))?;
+    for file in staged.files.iter().filter(|f| f.file_stem().is_some_and(|s| s == "agentd")) {
+        runs_here(file)?;
+    }
+    Ok(Prepared::Ready(staged))
+}
+
+/// The new program starts on this machine (its C library is new enough, the
+/// system lets it run), as the installers check too.
+fn runs_here(program: &Path) -> Result<()> {
+    let out = appv3_core::proctree::hide_window_std(&mut std::process::Command::new(program))
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .context("the new agentd does not run on this machine")?;
+    if !out.status.success() {
+        bail!("the new agentd does not run on this machine: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(())
 }
 
 /// A scratch dir beside the binary, so the final rename stays on one
@@ -239,7 +334,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_update_that_fails_part_way_leaves_every_program_as_it_was() {
-        for keep_old in [false, true] {
+        {
             for fail_on in 1..=4 {
                 let d = tempfile::tempdir().unwrap();
                 let (install, new) = (d.path().join("bin"), d.path().join("new"));
@@ -257,9 +352,9 @@ mod tests {
                     }
                     std::fs::rename(from, to)
                 };
-                assert!(swap(&install, &files, keep_old, &rename).is_err(), "step {fail_on}");
-                assert_eq!(std::fs::read_to_string(install.join("agentd")).unwrap(), "old agentd", "step {fail_on}, keep_old {keep_old}");
-                assert_eq!(std::fs::read_to_string(install.join("openagentd")).unwrap(), "old openagentd", "step {fail_on}, keep_old {keep_old}");
+                assert!(swap(&install, &files, &rename).is_err(), "step {fail_on}");
+                assert_eq!(std::fs::read_to_string(install.join("agentd")).unwrap(), "old agentd", "step {fail_on}");
+                assert_eq!(std::fs::read_to_string(install.join("openagentd")).unwrap(), "old openagentd", "step {fail_on}");
                 let leftovers: Vec<String> = std::fs::read_dir(&install)
                     .unwrap()
                     .flatten()
@@ -273,19 +368,26 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_complete_update_replaces_both_and_keeps_old_copies_only_when_asked() {
-        for keep_old in [false, true] {
-            let d = tempfile::tempdir().unwrap();
-            let (install, new) = (d.path().join("bin"), d.path().join("new"));
-            std::fs::create_dir_all(&install).unwrap();
-            std::fs::create_dir_all(&new).unwrap();
-            put(&install, "agentd", "old");
-            let files = vec![put(&new, "agentd", "new"), put(&new, "extra", "extra")];
-            swap(&install, &files, keep_old, &|a, b| std::fs::rename(a, b)).unwrap();
-            assert_eq!(std::fs::read_to_string(install.join("agentd")).unwrap(), "new");
-            assert_eq!(std::fs::read_to_string(install.join("extra")).unwrap(), "extra");
-            assert_eq!(install.join("agentd.old").exists(), keep_old);
-        }
+    fn a_complete_update_can_be_undone_and_redone_until_it_is_finished() {
+        let d = tempfile::tempdir().unwrap();
+        let (install, new) = (d.path().join("bin"), d.path().join("new"));
+        std::fs::create_dir_all(&install).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        put(&install, "agentd", "old");
+        let files = vec![put(&new, "agentd", "new"), put(&new, "extra", "extra")];
+        let read = |n: &str| std::fs::read_to_string(install.join(n)).ok();
+
+        let installed = install_into(&install, &files).unwrap();
+        assert_eq!((read("agentd").as_deref(), read("extra").as_deref()), (Some("new"), Some("extra")));
+        installed.undo().unwrap();
+        assert_eq!((read("agentd").as_deref(), read("extra")), (Some("old"), None));
+        installed.redo().unwrap();
+        assert_eq!((read("agentd").as_deref(), read("extra").as_deref()), (Some("new"), Some("extra")));
+        installed.undo().unwrap();
+        installed.finish();
+        let left: Vec<_> = std::fs::read_dir(&install).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left, ["agentd"], "no copies left behind");
+        assert_eq!(read("agentd").as_deref(), Some("old"));
     }
 
     /// A `.tar.gz` holding executables named `names` (each a shell script
@@ -347,8 +449,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("agentd"), "old").unwrap();
 
-        let outcome = update(&base, "3.0.0", dir.path()).await.unwrap();
-        assert!(matches!(outcome, Outcome::Updated { ref to, .. } if to == "3.1.0"));
+        let Prepared::Ready(staged) = prepare(&base, "3.0.0", dir.path(), |_| {}).await.unwrap() else { panic!("3.1.0 is newer") };
+        assert_eq!(staged.to, "3.1.0");
+        assert_eq!(std::fs::read_to_string(dir.path().join("agentd")).unwrap(), "old", "preparing installs nothing");
+        staged.install().unwrap().finish();
+        drop(staged);
         assert!(std::fs::read_to_string(dir.path().join("agentd")).unwrap().contains("echo new"));
         assert!(dir.path().join("openagentd").is_file(), "the compatibility alias is installed too");
         assert!(!dir.path().join("LICENSE").exists(), "only executables are installed");
@@ -356,7 +461,7 @@ mod tests {
         let leftovers: Vec<_> = std::fs::read_dir(dir.path()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with('.')).collect();
         assert!(leftovers.is_empty(), "no scratch files left behind");
 
-        assert!(matches!(update(&base, "3.1.0", dir.path()).await.unwrap(), Outcome::UpToDate(_)));
+        assert!(matches!(prepare(&base, "3.1.0", dir.path(), |_| {}).await.unwrap(), Prepared::UpToDate));
     }
 
     #[cfg(unix)]
@@ -367,7 +472,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("agentd"), "old").unwrap();
 
-        let err = update(&base, "3.0.0", dir.path()).await.err().expect("must fail");
+        let err = prepare(&base, "3.0.0", dir.path(), |_| {}).await.expect_err("must fail");
         assert!(format!("{err:#}").contains("checksum mismatch"), "{err:#}");
         assert_eq!(std::fs::read_to_string(dir.path().join("agentd")).unwrap(), "old");
     }

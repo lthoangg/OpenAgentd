@@ -1,6 +1,11 @@
-//! `agentd upgrade`: stop the server, update, start it again. Homebrew
-//! installs run `brew upgrade`; every other install updates itself from the
-//! GitHub release archives (`self_update`).
+//! `agentd upgrade`: get the new version ready, stop the server, swap, start
+//! it again. Homebrew installs run `brew upgrade`; every other install updates
+//! itself from the GitHub release archives (`self_update`).
+//!
+//! The server runs until the new version is downloaded and checked, so a slow
+//! or failed download never takes it down. When the new version's server does
+//! not start, the old version is put back and started. Homebrew keeps its own
+//! versions, so there a release that does not start is only reported.
 //!
 //! `--from-server` is the server's update API (`/api/server/update`) asking:
 //! the first stage starts a second one outside the server's process tree
@@ -9,7 +14,7 @@
 //! the outcome in `upgrade-status.json` for the server that comes back.
 
 use crate::cli::UpgradeArgs;
-use crate::cmd::self_update::{self, Outcome};
+use crate::cmd::self_update::{self, Installed, Prepared, Staged};
 use crate::ui::{self, bold, dim};
 use anyhow::{Context, Result};
 use appv3_core::release::{self, InstallMethod};
@@ -43,48 +48,62 @@ pub fn upgrade(args: &UpgradeArgs) -> Result<ExitCode> {
     Ok(if report.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
-/// Stop (if running), update, start again. Prints each step.
+impl Report {
+    fn failed(from: &str, message: String) -> Self {
+        Report { from: from.into(), to: None, ok: false, message }
+    }
+
+    fn up_to_date(from: &str) -> Self {
+        ui::mark_line(&ui::ok_mark(), &format!("Already up to date  {}", dim(&format!("v{from}"))));
+        Report { from: from.into(), to: Some(from.into()), ok: true, message: "Already on the latest release.".into() }
+    }
+}
+
+/// A new version ready to swap in.
+enum Ready {
+    Brew,
+    Release(Staged),
+}
+
+/// Prepare, stop (if running), swap, start again. Prints each step.
 fn run(exe: &Path) -> Result<Report> {
     let from = appv3_core::VERSION.to_string();
     let method = release::install_method(exe);
     let via = if method == InstallMethod::Brew { "Homebrew" } else { "GitHub releases" };
     ui::header("Upgrade agentd", &format!("v{from} · {via}"));
 
+    let prepared = match method {
+        InstallMethod::Brew => prepare_brew(),
+        _ => prepare_release(exe, &from),
+    };
+    let ready = match prepared {
+        Ok(Some(ready)) => ready,
+        Ok(None) => {
+            let report = Report::up_to_date(&from);
+            println!();
+            return Ok(report);
+        }
+        Err(e) => {
+            ui::mark_line(&ui::fail_mark(), &format!("Update failed: {e:#}"));
+            println!();
+            return Ok(Report::failed(&from, format!("{e:#}")));
+        }
+    };
+
     let was_running = crate::server_process::probe().live().is_some();
     if was_running {
         crate::cmd::server::stop_quietly()?;
         ui::mark_line(&ui::ok_mark(), "Stopped the server");
     }
-
-    let mut report = match method {
-        InstallMethod::Brew => brew_upgrade(&from)?,
-        _ => release_upgrade(exe, &from),
+    let (mut report, installed) = match ready {
+        Ready::Brew => (brew_upgrade(&from)?, None),
+        Ready::Release(staged) => install_release(&staged, &from),
     };
-
     if was_running {
-        let restart = restart_command(exe, method);
-        match run_captured(&restart) {
-            Ok((0, _)) => {
-                let addr = crate::net::server_settings().map(|cfg| crate::net::resolve_addr(None, None, &cfg)).ok();
-                let at = addr.map(|(h, p)| format!("  {}", dim(&format!("http://{}:{p}", crate::net::display_host(&h))))).unwrap_or_default();
-                let what = if report.ok { "Server running again" } else { "Server running again on the old version" };
-                ui::mark_line(&ui::ok_mark(), &format!("{what}{at}"));
-            }
-            Ok((code, output)) => {
-                ui::mark_line(&ui::fail_mark(), &format!("The server did not start again (exit {code})"));
-                for line in output.lines().filter(|l| !l.trim().is_empty()).take(12) {
-                    println!("     {}", dim(line.trim_end()));
-                }
-                ui::next("Start it:", "agentd server start");
-                report.ok = false;
-                report.message = format!("{} The server did not start again (exit {code}).", report.message).trim().to_string();
-            }
-            Err(e) => {
-                ui::mark_line(&ui::fail_mark(), &format!("Could not start the server again: {e:#}"));
-                report.ok = false;
-                report.message = format!("{} Could not start the server again.", report.message).trim().to_string();
-            }
-        }
+        start_again(&restart_command(exe, method), installed.as_ref(), &mut report);
+    }
+    if let Some(installed) = installed {
+        installed.finish();
     }
     if let Some(to) = report.to.as_deref().filter(|to| *to != from && report.ok) {
         ui::hint(&format!("What's new: {}", release::release_page(to)));
@@ -93,51 +112,139 @@ fn run(exe: &Path) -> Result<Report> {
     Ok(report)
 }
 
-/// Update this binary from the release archives.
-fn release_upgrade(exe: &Path, from: &str) -> Report {
-    let fail = |message: String| Report { from: from.to_string(), to: None, ok: false, message };
-    let Some(dir) = exe.parent() else { return fail("cannot tell where agentd is installed".into()) };
-    self_update::cleanup_old(dir);
-    let base = self_update::releases_base();
-    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
-        Ok(rt) => rt,
-        Err(e) => return fail(e.to_string()),
+/// `server start`: `Ok` once it answers, else the exit code and what it said.
+fn start_server(command: &[String]) -> std::result::Result<(), (String, String)> {
+    match run_captured(command) {
+        Ok((0, _)) => Ok(()),
+        Ok((code, output)) => Err((format!("exit {code}"), output)),
+        Err(e) => Err((format!("{e:#}"), String::new())),
+    }
+}
+
+/// Start the server after the swap. A new version whose server stops while
+/// starting is taken out again and the old one started.
+fn start_again(command: &[String], installed: Option<&Installed>, report: &mut Report) {
+    let Err((why, output)) = start_server(command) else {
+        let what = if report.ok { "Server running again" } else { "Server running again on the old version" };
+        ui::mark_line(&ui::ok_mark(), &format!("{what}{}", server_address()));
+        return;
     };
-    match rt.block_on(self_update::update(&base, from, dir)) {
-        Ok(Outcome::UpToDate(v)) => {
-            ui::mark_line(&ui::ok_mark(), &format!("Already up to date  {}", dim(&format!("v{v}"))));
-            Report { from: from.to_string(), to: Some(v), ok: true, message: "Already on the latest release.".into() }
-        }
-        Ok(Outcome::Updated { from, to }) => {
-            ui::mark_line(&ui::ok_mark(), &format!("Updated {} → {}  {}", dim(&format!("v{from}")), bold(&format!("v{to}")), dim(&ui::tilde(dir))));
-            Report { message: format!("Updated v{from} → v{to}."), from, to: Some(to), ok: true }
-        }
-        Err(e) => {
-            ui::mark_line(&ui::fail_mark(), &format!("Update failed: {e:#}"));
-            fail(format!("{e:#}"))
+    let new = report.to.clone().unwrap_or_else(|| report.from.clone());
+    let from = report.from.clone();
+    report.ok = false;
+    // Not ready in time but still running: a long database upgrade must not
+    // be cut off, and its server answers when it is done.
+    if crate::server_process::probe().live().is_some() {
+        ui::mark_line(&ui::idle_mark(), &format!("v{new} is still starting"));
+        ui::next("Check it:", "agentd server status");
+        report.message = format!("{} The server is still starting.", report.message);
+        return;
+    }
+    ui::mark_line(&ui::fail_mark(), &format!("The v{new} server did not start ({why})"));
+    for line in output.lines().filter(|l| !l.trim().is_empty()).take(12) {
+        println!("     {}", dim(line.trim_end()));
+    }
+    let Some(installed) = installed else {
+        ui::next("Start it:", "agentd server start");
+        report.message = format!("{} The server did not start again ({why}).", report.message);
+        return;
+    };
+    report.to = None;
+    if let Err(e) = installed.undo() {
+        ui::mark_line(&ui::fail_mark(), &format!("Could not put v{from} back: {e:#}"));
+        report.message = format!("The v{new} server did not start, and v{from} could not be put back: {e:#}");
+        return;
+    }
+    if start_server(command).is_ok() {
+        ui::mark_line(&ui::ok_mark(), &format!("Put v{from} back; server running again{}", server_address()));
+        report.message = format!("The v{new} server did not start ({why}), so v{from} is running again.");
+        return;
+    }
+    // An older version refuses a database the newer one has upgraded. The
+    // database is the user's: say where the copy is, never put it back here.
+    let back = installed.redo();
+    ui::mark_line(&ui::fail_mark(), &format!("v{from} did not start either"));
+    ui::next("Why:", "agentd server logs");
+    let copy = appv3_db::migrations::copy_before_upgrade(&appv3_core::settings().database_path);
+    if copy.is_file() {
+        ui::hint(&format!("The database as it was before the upgrade: {}", copy.display()));
+    }
+    report.message = match back {
+        Ok(()) => format!("The v{new} server did not start ({why}), and v{from} did not start either. v{new} is installed; the server is stopped."),
+        Err(e) => format!("Neither v{new} nor v{from} started, and v{new} could not be installed again: {e:#}"),
+    };
+}
+
+/// The server's address after a "running again" line.
+fn server_address() -> String {
+    let addr = crate::net::server_settings().map(|cfg| crate::net::resolve_addr(None, None, &cfg)).ok();
+    addr.map(|(h, p)| format!("  {}", dim(&format!("http://{}:{p}", crate::net::display_host(&h))))).unwrap_or_default()
+}
+
+/// Download and check the newest release. `None`: already on it.
+fn prepare_release(exe: &Path, from: &str) -> Result<Option<Ready>> {
+    let dir = exe.parent().context("cannot tell where agentd is installed")?;
+    self_update::cleanup_old(dir);
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let found = |version: &str| ui::mark_line(&ui::idle_mark(), &format!("Downloading v{version}"));
+    match rt.block_on(self_update::prepare(&self_update::releases_base(), from, dir, found))? {
+        Prepared::UpToDate => Ok(None),
+        Prepared::Ready(staged) => {
+            ui::mark_line(&ui::ok_mark(), &format!("Downloaded and checked v{}", staged.to));
+            Ok(Some(Ready::Release(staged)))
         }
     }
 }
 
-/// `brew update` then `brew upgrade`; their output shows as it runs.
-fn brew_upgrade(from: &str) -> Result<Report> {
-    for args in [&["update"][..], &["upgrade", "--formula", "lthoangg/tap/openagentd"][..]] {
-        println!("  {}  {}", ui::idle_mark(), dim(&format!("brew {}", args.join(" "))));
-        let status = Command::new("brew").args(args).status().context("run brew")?;
-        if !status.success() {
-            let message = format!("brew {} failed (exit {})", args[0], status.code().unwrap_or(1));
-            ui::mark_line(&ui::fail_mark(), &message);
-            return Ok(Report { from: from.to_string(), to: None, ok: false, message });
+/// Swap the prepared release in.
+fn install_release(staged: &Staged, from: &str) -> (Report, Option<Installed>) {
+    match staged.install() {
+        Ok(installed) => {
+            let to = &staged.to;
+            ui::mark_line(&ui::ok_mark(), &format!("Updated {} → {}", dim(&format!("v{from}")), bold(&format!("v{to}"))));
+            (Report { from: from.into(), to: Some(to.clone()), ok: true, message: format!("Updated v{from} → v{to}.") }, Some(installed))
         }
+        Err(e) => {
+            ui::mark_line(&ui::fail_mark(), &format!("Update failed: {e:#}"));
+            (Report::failed(from, format!("{e:#}")), None)
+        }
+    }
+}
+
+const BREW_FORMULA: &str = "lthoangg/tap/openagentd";
+
+/// Run `brew args`, its output showing as it runs.
+fn brew(args: &[&str]) -> Result<()> {
+    println!("  {}  {}", ui::idle_mark(), dim(&format!("brew {}", args.join(" "))));
+    // `prepare_brew` updated the tap already.
+    let status = Command::new("brew").args(args).env("HOMEBREW_NO_AUTO_UPDATE", "1").status().context("run brew")?;
+    anyhow::ensure!(status.success(), "brew {} failed (exit {})", args[0], status.code().unwrap_or(1));
+    Ok(())
+}
+
+/// Read the tap and download the new version. `None`: already on it.
+fn prepare_brew() -> Result<Option<Ready>> {
+    brew(&["update"])?;
+    let (_, outdated) = run_captured_stdout(&["brew", "outdated", "--formula", "--quiet", BREW_FORMULA])?;
+    if outdated.trim().is_empty() {
+        return Ok(None);
+    }
+    brew(&["fetch", "--formula", BREW_FORMULA])?;
+    Ok(Some(Ready::Brew))
+}
+
+/// `brew upgrade`, with what it needs already downloaded.
+fn brew_upgrade(from: &str) -> Result<Report> {
+    if let Err(e) = brew(&["upgrade", "--formula", BREW_FORMULA]) {
+        ui::mark_line(&ui::fail_mark(), &format!("{e:#}"));
+        return Ok(Report::failed(from, format!("{e:#}")));
     }
     let to = installed_version().unwrap_or_else(|| from.to_string());
     if to == from {
-        ui::mark_line(&ui::ok_mark(), &format!("Already up to date  {}", dim(&format!("v{to}"))));
-    } else {
-        ui::mark_line(&ui::ok_mark(), &format!("Updated {} → {}", dim(&format!("v{from}")), bold(&format!("v{to}"))));
+        return Ok(Report::up_to_date(from));
     }
-    let message = if to == from { "Already on the latest release.".to_string() } else { format!("Updated v{from} → v{to}.") };
-    Ok(Report { from: from.to_string(), to: Some(to), ok: true, message })
+    ui::mark_line(&ui::ok_mark(), &format!("Updated {} → {}", dim(&format!("v{from}")), bold(&format!("v{to}"))));
+    Ok(Report { from: from.to_string(), message: format!("Updated v{from} → v{to}."), to: Some(to), ok: true })
 }
 
 /// `agentd --version` of the agentd on PATH (`agentd v3.1.0` → `3.1.0`).
@@ -164,6 +271,12 @@ fn run_captured(cmd: &[String]) -> Result<(i32, String)> {
     let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
     text.push_str(&String::from_utf8_lossy(&out.stderr));
     Ok((out.status.code().unwrap_or(1), text))
+}
+
+/// Run → `(exit code, stdout)`.
+fn run_captured_stdout(cmd: &[&str]) -> Result<(i32, String)> {
+    let out = Command::new(cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stderr(Stdio::inherit()).output().with_context(|| format!("run {}", cmd[0]))?;
+    Ok((out.status.code().unwrap_or(1), String::from_utf8_lossy(&out.stdout).into_owned()))
 }
 
 // ── --from-server ───────────────────────────────────────────────────────────

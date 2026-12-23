@@ -27,6 +27,7 @@ use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
 
 mod backup;
+pub use backup::kept as copy_before_upgrade;
 mod lock;
 use lock::{hold_shared, migration_lock, wait_for_sole_use};
 

@@ -287,6 +287,9 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Taking back a cut reply's text before its retry went 107 bytes over
 // eagerGzipBytes; the Open workspace… dialog, drawn only once opened, moved
 // behind lazySurface instead.
+// The Dashboard's clock and unread chats went 29 bytes over eagerGzipBytes;
+// the Create worktree dialog, drawn only once opened, moved behind
+// lazySurface instead.
 export const LIMITS = { eagerBytes: 2_039_140, eagerGzipBytes: 690_000, largestChunkBytes: 1_031_800 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */

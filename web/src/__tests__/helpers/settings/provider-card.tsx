@@ -27,7 +27,7 @@ export const storedCredential = (overrides: Partial<StoredCredential>): StoredCr
   hint: '…a1b2',
   settings: {},
   status: 'ready',
-  in_use: false,
+  backup: false, next: false,
   cooldown_until: null,
   cooldown_reason: null,
   ...overrides,

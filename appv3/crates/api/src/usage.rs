@@ -245,7 +245,7 @@ async fn deepseek_usage(credential_id: Option<&str>) -> Result<Value, UsageError
     Ok(json!({"provider": "deepseek", "limits": [limit("deepseek", "DeepSeek Balance", credits, Value::Null, "Pay-as-you-go")]}))
 }
 
-/// The OAuth account `credential_id` names, else the one in use.
+/// The OAuth account `credential_id` names, else the one next in turn.
 fn slot(provider_id: &str, credential_id: Option<&str>) -> Result<TokenSlot, UsageError> {
     match credential_id {
         Some(cid) => {
@@ -261,7 +261,7 @@ fn slot(provider_id: &str, credential_id: Option<&str>) -> Result<TokenSlot, Usa
 }
 
 /// `get_provider_usage` — of one stored credential when `credential_id`
-/// is given, else of the credential in use.
+/// is given, else of the credential next in turn.
 async fn fetch_provider_usage(provider_id: &str, credential_id: Option<&str>) -> Result<Value, UsageError> {
     match provider_id {
         appv3_providers::hosted_model::PROVIDER_ID => appv3_providers::hosted_model::usage().await.map_err(hosted_error),
@@ -360,7 +360,7 @@ pub fn invalidate_usage(provider: &str, credential_id: Option<&str>) {
 
 /// The store a plugin's `getUsage` reads. A plugin that opted in to
 /// multiple credentials gets the named account's scoped store, else the
-/// account in use (so its OAuth reads bind to a real row). A legacy plugin
+/// account next in turn (so its OAuth reads bind to a real row). A legacy plugin
 /// has one credential: naming one is refused, not silently ignored.
 fn plugin_usage_store(id: &str, multiple: bool, credential_id: Option<&str>) -> Result<CredentialStore, UsageError> {
     match (credential_id, multiple) {
@@ -495,10 +495,10 @@ async fn fetch_item(provider: String, label: String, visible: Vec<String>, force
     it
 }
 
-/// The account the provider's next request uses, named, when it pools more
+/// The account the provider's next new session uses, named, when it pools more
 /// than one: the tray says whose limits it shows. One account (or one an
 /// exported variable overrides) needs no name.
-fn in_use_account(provider: &str) -> Option<String> {
+fn next_account(provider: &str) -> Option<String> {
     use appv3_providers::pool;
     if !pool::is_poolable(provider) || pool::env_pinned(provider) {
         return None;
@@ -515,7 +515,7 @@ async fn fresh_snapshot(force: bool) -> Value {
     let cands = candidates(&rt);
     let items = futures::future::join_all(cands.into_iter().map(|(p, l)| {
         let vis = rt.providers.get(&p).map(|x| x.visible_models.clone()).unwrap_or_default();
-        let account = in_use_account(&p);
+        let account = next_account(&p);
         async move {
             let mut it = fetch_item(p, l, vis, force).await;
             it["account"] = json!(account);

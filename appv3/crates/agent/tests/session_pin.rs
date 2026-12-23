@@ -68,18 +68,18 @@ async fn a_pin_reaches_the_provider_only_for_its_own_provider() {
     let session = AgentSession::new(agent.clone(), None, Some("/tmp".into()), pool.clone(), factory, None);
 
     // No override and no pin: the agent's own provider, nothing built.
-    let rp = session.resolve_runtime_provider(&agent, None, None, None).unwrap();
+    let rp = session.resolve_runtime_provider(&agent, "root", None, None, None).unwrap();
     assert!(rp.runtime.is_none());
 
     // A pin alone builds a provider for the agent's model, carrying it.
-    let rp = session.resolve_runtime_provider(&agent, None, None, Some(&work)).unwrap();
+    let rp = session.resolve_runtime_provider(&agent, "root", None, None, Some(&work)).unwrap();
     assert!(rp.runtime.is_some());
     let (model, kw) = builds.lock().unwrap().last().cloned().unwrap();
     assert_eq!(model.as_deref(), Some("router9:m"));
     assert_eq!(kw.get(PIN_KWARG).and_then(|v| v.as_str()), Some(work.as_str()));
 
     // A model of another provider ignores the pin.
-    session.resolve_runtime_provider(&agent, Some("other:m"), None, Some(&work)).unwrap();
+    session.resolve_runtime_provider(&agent, "root", Some("other:m"), None, Some(&work)).unwrap();
     let (_, kw) = builds.lock().unwrap().last().cloned().unwrap();
     assert!(kw.get(PIN_KWARG).is_none(), "{kw:?}");
 }

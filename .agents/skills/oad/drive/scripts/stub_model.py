@@ -64,7 +64,7 @@ message:
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
   arguments, e.g. ``{"command": "sleep 5", "background": true}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
-  ``Retry-After`` for a request sent with the API key ``drive-limited``, the
+  ``Retry-After`` for a request whose API key starts with ``drive-limited``, the
   usual answer for any other key, so a provider with several keys moves on
   to the next one and cools the first
 - a user message holding ``drive:status <4xx|5xx>``: that HTTP status for
@@ -370,7 +370,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         limit = LIMIT.search(last)
         key = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip() or (self.headers.get("x-api-key") or "")
-        limited = bool(limit) and key == LIMITED_KEY
+        limited = bool(limit) and key.startswith(LIMITED_KEY)
         kind, value = ("limit", limit.group(1)) if limited and limit else plan(protocol, body)
         if self.log_path:
             with self.log_path.open("a", encoding="utf-8") as log:

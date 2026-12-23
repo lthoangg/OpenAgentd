@@ -446,8 +446,9 @@ impl AgentSession {
         }
         let history = crate::history::get_messages_for_llm(&self.pool, &sid).await.map_err(dberr)?;
 
+        let root = crate::delegation::root_session(&self.pool, &sid).await;
         let RuntimeProvider { effective_model, runtime: runtime_provider, thinking_level } =
-            self.resolve_runtime_provider(&agent, runtime_model.as_deref(), runtime_thinking.as_deref(), credential.as_deref()).map_err(provider_error_to_agent)?;
+            self.resolve_runtime_provider(&agent, &root, runtime_model.as_deref(), runtime_thinking.as_deref(), credential.as_deref()).map_err(provider_error_to_agent)?;
         let provider_for_hooks = runtime_provider.clone().unwrap_or_else(|| agent.provider.clone());
         let is_lead = self.parent_session_id.is_none();
         // A lead turn while a goal is active works on it.
@@ -470,10 +471,10 @@ impl AgentSession {
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.
         let me = self.me.clone();
-        let agent_for_switch = agent.clone();
+        let (agent_for_switch, root_for_switch) = (agent.clone(), root.clone());
         let resolve: crate::hooks::basic::ResolveModel = Arc::new(move |model, thinking, credential| {
             let me = me.upgrade().ok_or_else(|| "session gone".to_string())?;
-            let rp = me.resolve_runtime_provider(&agent_for_switch, model, thinking, credential).map_err(|e| e.to_string())?;
+            let rp = me.resolve_runtime_provider(&agent_for_switch, &root_for_switch, model, thinking, credential).map_err(|e| e.to_string())?;
             Ok(crate::hooks::ModelSwitch { provider: rp.provider(&agent_for_switch), model_id: rp.effective_model, thinking_level: rp.thinking_level })
         });
         hooks.push(Arc::new(QueuedInjectionHook {
@@ -541,7 +542,7 @@ impl AgentSession {
         // content-addressed, so siblings read it without overwriting each
         // other. The session keeps its own id for everything else.
         if !is_lead {
-            meta.insert("cache_root".into(), json!(crate::delegation::root_session(&self.pool, &sid).await));
+            meta.insert("cache_root".into(), json!(root));
         }
         // Every session is told when its background commands end. A
         // delegated session's reply waits for the commands it waits for

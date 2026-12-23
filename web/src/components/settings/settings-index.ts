@@ -81,7 +81,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'web_search', label: 'Search with your models', keywords: ['built-in search', 'openai search', 'anthropic search', 'xai search', 'vertex search'] },
   // Models
   { section: 'models', label: 'API keys', keywords: ['key', 'anthropic', 'openai', 'gemini', 'openrouter', 'save key', 'test key', 'credentials', 'provider'], anchor: 'Model providers' },
-  { section: 'models', label: 'Accounts and fallback order', keywords: ['tried in this order', 'use first', 'move down', 'standby', 'rate limit', 'quota', 'pinned', 'sign in', 'account', 'rotate'], anchor: 'Model providers' },
+  { section: 'models', label: 'Account rotation and backups', keywords: ['round robin', 'in rotation', 'use as backup', 'fallback', 'spare', 'standby', 'rate limit', 'quota', 'pinned', 'sign in', 'account', 'rotate'], anchor: 'Model providers' },
   { section: 'models', label: 'Hide from pickers', keywords: ['hide a provider', 'hide', 'show', 'models list', 'visible models', 'picker'], anchor: 'Model providers' },
   { section: 'models', label: 'Sign out of a subscription', keywords: ['provider', 'oauth', 'chatgpt', 'copilot', 'codex', 'subscription', 'logout', 'reconnect'], anchor: 'Model providers' },
   // About

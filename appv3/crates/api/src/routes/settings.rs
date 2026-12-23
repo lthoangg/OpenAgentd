@@ -37,7 +37,6 @@ pub fn router() -> Router<AppState> {
         .route("/providers/{id}/disconnect", put(disconnect))
         .route("/providers/{id}/test", post(test_provider))
         .route("/providers/{id}/credentials", get(list_credentials).post(add_credential))
-        .route("/providers/{id}/credentials/order", put(order_credentials))
         .route("/providers/{id}/credentials/{credential_id}", axum::routing::patch(update_credential).delete(delete_credential))
         .route("/providers/{id}", put(save_provider))
         .route("/default-model", post(default_model))
@@ -438,7 +437,7 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
     // that verifies one first (see `discover_provider_models_checked_for`).
     let discovery = match credential_id.as_deref() {
         // One credential: its own stored values plus what is being tried,
-        // never the values of the credential in use.
+        // never the values of the credential next in turn.
         Some(cid) => {
             ensure_credential(&id, cid)?;
             prov::discover_provider_models_checked_for(entry, &typed, Some(cid)).await
@@ -638,7 +637,7 @@ async fn save_provider(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Resp
 }
 
 /// `PUT /providers/{id}`: set values on one credential — `credential_id`,
-/// else the credential in use — creating the provider's first credential
+/// else the one next in turn — creating the provider's first credential
 /// when it has none. An empty value clears that field.
 async fn save_provider_named(id: String, raw: Bytes) -> ApiResult<Response> {
     let v = body_value(&raw)?;
@@ -655,17 +654,15 @@ async fn save_provider_named(id: String, raw: Bytes) -> ApiResult<Response> {
     check_value_names(&id, &values)?;
     let explicit = credential_id.is_some();
     let requested = credential_id.clone().unwrap_or_default();
-    let current = cred_store::current(&id);
     let pid = id.clone();
     let names: Vec<String> = values.iter().map(|(k, _)| k.clone()).collect();
     let cid = blocking(move || {
         cred_store::update(|f| {
-            // The target is resolved against the file as locked here, so a
-            // credential removed since `current` was recorded is not
-            // chosen: the first stored one is updated instead.
+            // Resolved against the file as locked here, so a credential
+            // removed meanwhile is not chosen.
             let existing = match &credential_id {
                 Some(t) => f.find(&pid, t).map(|c| c.id.clone()),
-                None => current.as_deref().and_then(|t| f.find(&pid, t)).or_else(|| f.provider(&pid).first()).map(|c| c.id.clone()),
+                None => cred_store::select(&pid, &f.enabled(&pid)).or_else(|| f.provider(&pid).first()).map(|c| c.id.clone()),
             };
             let c = match existing {
                 Some(eid) => f.find_mut(&pid, &eid).expect("exists"),
@@ -739,7 +736,7 @@ fn mask(v: &str) -> String {
 }
 
 /// Public metadata of one stored credential (never a secret value).
-pub fn credential_meta(entry: &Value, c: &cred_store::Credential, in_use: bool) -> Value {
+pub fn credential_meta(entry: &Value, c: &cred_store::Credential, next: bool) -> Value {
     let id = s(entry, "id");
     let oauth_kind = s(entry, "kind") == "oauth";
     let cooldown = cred_store::cooldown(id, &c.id);
@@ -783,23 +780,24 @@ pub fn credential_meta(entry: &Value, c: &cred_store::Credential, in_use: bool) 
         "hint": hint,
         "settings": settings_shown,
         "status": status,
-        "in_use": in_use && !c.disabled,
+        "backup": c.backup,
+        "next": next && !c.disabled,
         "cooldown_until": cooldown.as_ref().map(|c| c.until as i64),
         "cooldown_reason": cooldown.map(|c| c.reason),
     })
 }
 
-/// The credential the provider's next request uses.
-fn in_use_id(provider_id: &str, f: &cred_store::CredentialsFile) -> Option<String> {
+/// The credential the provider's next new session starts on.
+fn next_id(provider_id: &str, f: &cred_store::CredentialsFile) -> Option<String> {
     cred_store::select(provider_id, &appv3_providers::pool::enabled_credentials(provider_id, f)).map(|c| c.id.clone())
 }
 
-/// Every stored credential of `entry`'s provider, in priority order.
+/// Every stored credential of `entry`'s provider, in stored order.
 pub fn credentials_json(entry: &Value) -> Value {
     let id = s(entry, "id");
     let f = cred_store::snapshot();
-    let in_use = in_use_id(id, &f);
-    Value::Array(f.provider(id).iter().map(|c| credential_meta(entry, c, in_use.as_deref() == Some(c.id.as_str()))).collect())
+    let next = next_id(id, &f);
+    Value::Array(f.provider(id).iter().map(|c| credential_meta(entry, c, next.as_deref() == Some(c.id.as_str()))).collect())
 }
 
 async fn list_credentials(AxPath(id): AxPath<String>) -> ApiResult<Response> {
@@ -862,9 +860,10 @@ async fn update_credential(AxPath((id, cid)): AxPath<(String, String)>, raw: Byt
     let has = |k: &str| v.as_object().is_some_and(|o| o.contains_key(k));
     let label = b.opt_str("label");
     let disabled = if has("disabled") { Some(b.bool("disabled", None)) } else { None };
+    let backup = if has("backup") { Some(b.bool("backup", None)) } else { None };
     let token = b.str("api_key", Some(""));
     let extra = b.dict_str("extra");
-    b.finish(&["label", "disabled", "api_key", "extra"])?;
+    b.finish(&["label", "disabled", "backup", "api_key", "extra"])?;
     let entry = &find_or_404(&id)?;
     let values = entry_values(entry, &token, &extra);
     check_value_names(&id, &values)?;
@@ -877,6 +876,9 @@ async fn update_credential(AxPath((id, cid)): AxPath<(String, String)>, raw: Byt
             }
             if let Some(d) = disabled {
                 c.disabled = d;
+            }
+            if let Some(on) = backup {
+                c.backup = on;
             }
             for (k, val) in values {
                 if val.is_empty() {
@@ -895,8 +897,8 @@ async fn update_credential(AxPath((id, cid)): AxPath<(String, String)>, raw: Byt
         cred_store::clear_cooldown(&id, &cid);
         let _ = rs::clear_provider_cached_models(&id);
     }
-    let in_use = in_use_id(&id, &cred_store::snapshot());
-    Ok(json(credential_meta(entry, &c, in_use.as_deref() == Some(cid.as_str()))))
+    let next = next_id(&id, &cred_store::snapshot());
+    Ok(json(credential_meta(entry, &c, next.as_deref() == Some(cid.as_str()))))
 }
 
 async fn delete_credential(AxPath((id, cid)): AxPath<(String, String)>) -> ApiResult<Response> {
@@ -913,38 +915,6 @@ async fn delete_credential(AxPath((id, cid)): AxPath<(String, String)>) -> ApiRe
     }
     tracing::info!("provider_credential_removed provider={} credential={}", id, cid);
     Ok(json(json!({"ok": true, "provider": id, "credential_id": cid})))
-}
-
-async fn order_credentials(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
-    let v = body_value(&raw)?;
-    let mut b = Body::new(&v)?;
-    let ids = b.list_str("ids");
-    b.finish(&["ids"])?;
-    let entry = &find_or_404(&id)?;
-    let pid = id.clone();
-    let ok = blocking(move || {
-        cred_store::update(|f| {
-            let Some(list) = f.providers.get_mut(&pid) else { return ids.is_empty() };
-            let mut have: Vec<&str> = list.iter().map(|c| c.id.as_str()).collect();
-            let mut want: Vec<&str> = ids.iter().map(String::as_str).collect();
-            have.sort_unstable();
-            want.sort_unstable();
-            if have != want {
-                return false;
-            }
-            list.sort_by_key(|c| ids.iter().position(|i| *i == c.id));
-            true
-        })
-    })
-    .await?;
-    if !ok {
-        return Err(ApiError::unprocessable("ids must list every credential of the provider exactly once."));
-    }
-    // A reorder states the user's preference now: the next request uses the
-    // new first ready credential instead of sticking to the current one.
-    cred_store::clear_current(&id);
-    tracing::info!("provider_credentials_reordered provider={}", id);
-    Ok(json(json!({"provider": id, "credentials": credentials_json(entry)})))
 }
 
 /// `POST /settings/default-model`: give the default agent (`openagentd.md`)

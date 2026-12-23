@@ -6,7 +6,6 @@ import { providerInfo, renderCard, storedCredential as credential } from '@/__te
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-const mockOrder = mock((...args: unknown[]) => Promise.resolve({ provider: 'openai', credentials: [], ids: args[1] }))
 const mockDelete = mock((..._args: unknown[]) => Promise.resolve({ ok: true }))
 const mockUpdate = mock((...args: unknown[]) => Promise.resolve({ id: args[1], ...(args[2] as object) }))
 const mockAdd = mock((...args: unknown[]) => Promise.resolve({ id: 'cred_new', ...(args[1] as object) }))
@@ -22,7 +21,6 @@ mock.module('@/api/client', () => ({
   addProviderCredential: mockAdd,
   deleteProviderCredential: mockDelete,
   updateProviderCredential: mockUpdate,
-  orderProviderCredentials: mockOrder,
   listProviderModels: mockListModels,
   disconnectOauthProvider: mockDisconnectOauth,
   oauthLoginStream: mockLoginStream,
@@ -56,7 +54,7 @@ const openai: ProviderInfo = providerInfo({
   is_reachable: true,
   env_pinned: false,
   stored_credentials: [
-    credential({ id: 'cred_a', label: 'Personal', hint: '…a1b2', in_use: true }),
+    credential({ id: 'cred_a', label: 'Personal', hint: '…a1b2', next: true }),
     credential({
       id: 'cred_b',
       label: 'Work',
@@ -77,13 +75,13 @@ const codex: ProviderInfo = {
   env_var: '',
   env_vars: [],
   stored_credentials: [
-    credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, in_use: true }),
+    credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, next: true }),
     credential({ id: 'cred_team', label: 'team@example.com', kind: 'oauth', hint: null, status: 'needs_reconnect' }),
   ],
 }
 
 beforeEach(() => {
-  for (const m of [mockOrder, mockDelete, mockUpdate, mockAdd, mockListModels, mockDisconnectOauth, mockLoginStream, mockUsage]) m.mockClear()
+  for (const m of [mockDelete, mockUpdate, mockAdd, mockListModels, mockDisconnectOauth, mockLoginStream, mockUsage]) m.mockClear()
   mockUsage.mockImplementation(() => Promise.reject(new Error('no usage')))
   mockListModels.mockImplementation(() => modelsOk())
   mockAdd.mockImplementation((...args: unknown[]) => Promise.resolve({ id: 'cred_new', ...(args[1] as object) }))
@@ -104,13 +102,13 @@ afterEach(() => {
 })
 
 describe('ProviderCard — several API keys', () => {
-  it('lists stored keys in priority order with their status', () => {
+  it('lists stored keys with their status', () => {
     renderCard(openai)
     const list = rows('OpenAI keys')
     expect(list).toHaveLength(2)
     expect(within(list[0]).getByText('Personal')).toBeTruthy()
     expect(within(list[0]).getByText('…a1b2')).toBeTruthy()
-    expect(within(list[0]).getByText('In use')).toBeTruthy()
+    expect(within(list[0]).getByText('Next')).toBeTruthy()
     expect(within(list[1]).getByText(/Usage limit reached · resets in 2h/)).toBeTruthy()
   })
 
@@ -119,18 +117,38 @@ describe('ProviderCard — several API keys', () => {
     expect(container.textContent).not.toContain('sk-')
   })
 
-  it('heads the list "Tried in this order" and says what that means', () => {
-    renderCard(openai)
-    expect(screen.getByRole('heading', { name: 'Tried in this order' })).toBeTruthy()
-    expect(screen.getByText('When one key hits its limit, the next one is used.')).toBeTruthy()
+  const spare = credential({ id: 'cred_s', label: 'Spare', backup: true })
+
+  it('splits the keys into the rotation and the backups, and says how each is used', () => {
+    renderCard({ ...openai, stored_credentials: [spare, ...openai.stored_credentials ?? []] })
+    expect(screen.getByRole('heading', { name: 'In rotation' })).toBeTruthy()
+    expect(screen.getByText('Each new session starts on the next key and stays on it until it hits its limit.')).toBeTruthy()
+    expect(rows('OpenAI keys').map((r) => r.getAttribute('data-credential-id'))).toEqual(['cred_a', 'cred_b'])
+    expect(screen.getByRole('heading', { name: 'Backup' })).toBeTruthy()
+    expect(screen.getByText('Used only while every key in rotation is at its limit.')).toBeTruthy()
+    expect(rows('OpenAI backup keys').map((r) => r.getAttribute('data-credential-id'))).toEqual(['cred_s'])
   })
 
-  it('has no order to name for a single key, or while an exported key is in force', () => {
-    const one = renderCard({ ...openai, stored_credentials: [credential({ in_use: true })] })
-    expect(screen.queryByRole('heading', { name: 'Tried in this order' })).toBeNull()
+  it('has no Backup group without a backup, and no rotation to name when every key is one', () => {
+    const view = renderCard(openai)
+    expect(screen.queryByRole('heading', { name: 'Backup' })).toBeNull()
+    view.unmount()
+    renderCard({ ...openai, stored_credentials: [spare] })
+    expect(screen.queryByRole('heading', { name: 'In rotation' })).toBeNull()
+    expect(screen.getByText('With no key in rotation, these are used from the top down.')).toBeTruthy()
+    expect(openMore('Spare')).toContain('Move to rotation')
+  })
+
+  it('has no groups or Next for a single key, and no groups while an exported key is in force', () => {
+    const one = renderCard({ ...openai, stored_credentials: [credential({ next: true })] })
+    expect(screen.queryByRole('heading', { name: 'In rotation' })).toBeNull()
+    expect(screen.queryByText('Next')).toBeNull()
+    expect(openMore('Personal')).not.toContain('Use as backup')
     one.unmount()
-    renderCard({ ...openai, env_pinned: true })
-    expect(screen.queryByRole('heading', { name: 'Tried in this order' })).toBeNull()
+    renderCard({ ...openai, env_pinned: true, stored_credentials: [credential({}), spare] })
+    expect(screen.queryByRole('heading', { name: 'In rotation' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Backup' })).toBeNull()
+    expect(rows('OpenAI keys')).toHaveLength(3)
   })
 
   it('tags every row with what it is, in words', () => {
@@ -142,34 +160,34 @@ describe('ProviderCard — several API keys', () => {
     renderCard({
       ...openai,
       stored_credentials: [
-        credential({ id: 'cred_a', label: 'Personal', in_use: true }),
+        credential({ id: 'cred_a', label: 'Personal', next: true }),
         credential({ id: 'cred_b', label: 'Work' }),
         credential({ id: 'cred_c', label: 'Backup', status: 'cooling_down', cooldown_reason: 'rate_limit', cooldown_until: Math.floor(Date.now() / 1000) + 600 }),
         credential({ id: 'cred_d', label: 'Old', disabled: true, status: 'disabled' }),
       ],
     })
     const list = rows('OpenAI keys')
-    expect(within(list[0]).getByText('In use: new messages go to it until it hits its limit.')).toBeTruthy()
-    expect(within(list[1]).getByText('Standby: used when the ones above hit their limit.')).toBeTruthy()
-    expect(within(list[2]).getByText('Skipped until its limit resets; the next key is used meanwhile.')).toBeTruthy()
+    expect(within(list[0]).getByText('The next new session starts here.')).toBeTruthy()
+    expect(list[1].querySelector('p')).toBeNull()
+    expect(within(list[2]).getByText('Skipped until its limit resets.')).toBeTruthy()
     expect(within(list[3]).getByText('Hidden: saved, but not used until you show it.')).toBeTruthy()
     expect(within(list[3]).getByText('Hidden')).toBeTruthy()
     // No native title carries the explanation.
     expect(document.querySelector('[data-credential-id] [title]')).toBeNull()
   })
 
-  it('names the key in use when a row above it is ready too', () => {
-    renderCard({
-      ...openai,
-      stored_credentials: [credential({ id: 'cred_a', label: 'Personal' }), credential({ id: 'cred_b', label: 'Work', in_use: true })],
-    })
-    expect(within(rows('OpenAI keys')[0]).getByText('Standby: used if the key in use hits its limit.')).toBeTruthy()
+  it('says a backup that is next is used until the rotation has a key again', () => {
+    const limited = credential({ id: 'cred_a', status: 'cooling_down', cooldown_reason: 'quota' })
+    renderCard({ ...openai, stored_credentials: [limited, { ...spare, next: true }] })
+    const row = rows('OpenAI backup keys')[0]
+    expect(within(row).getByText('Next')).toBeTruthy()
+    expect(within(row).getByText('Used until a key in rotation resets.')).toBeTruthy()
   })
 
   it('shows key statuses as chips', () => {
     renderCard(openai)
     const list = rows('OpenAI keys')
-    expect(within(list[0]).getByText('In use').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('neutral')
+    expect(within(list[0]).getByText('Next').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('neutral')
     expect(within(list[0]).getByText('Ready').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('success')
     expect(within(list[1]).getByText(/Usage limit reached/).closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('warning')
   })
@@ -183,48 +201,26 @@ describe('ProviderCard — several API keys', () => {
   it('has one action set for a key, all behind its ⋯ menu', () => {
     renderCard(openai)
     for (const row of rows('OpenAI keys')) {
-      for (const name of ['Rename', 'Remove…', 'Remove', 'Hide', 'Test', 'Use first', 'Move down']) {
+      for (const name of ['Rename', 'Remove…', 'Remove', 'Hide', 'Test', 'Use as backup', 'Move to rotation']) {
         expect(within(row).queryByRole('button', { name })).toBeNull()
       }
     }
-    expect(openMore('Personal')).toEqual(['Rename', 'Use first', 'Move down', 'Test', 'Hide', 'Remove…'])
+    expect(openMore('Personal')).toEqual(['Rename', 'Use as backup', 'Test', 'Hide', 'Remove…'])
   })
 
-  it('offers "Use first" to every key but the first, and "Move down" to every key but the last', () => {
-    renderCard(openai)
-    openMore('Personal')
-    expect((screen.getByRole('menuitem', { name: 'Use first' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('menuitem', { name: 'Move down' }) as HTMLButtonElement).disabled).toBe(false)
-    cleanup()
-
-    renderCard(openai)
+  it('makes a key a backup from its menu, then moves it back, and says so', async () => {
+    const view = renderCard(openai)
     openMore('Work')
-    expect((screen.getByRole('menuitem', { name: 'Use first' }) as HTMLButtonElement).disabled).toBe(false)
-    expect((screen.getByRole('menuitem', { name: 'Move down' }) as HTMLButtonElement).disabled).toBe(true)
-  })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Use as backup' }))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('openai', 'cred_b', { backup: true }))
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Work is now a backup'))
+    view.unmount()
 
-  it('moves a key to the top with "Use first", and says so', async () => {
-    renderCard({
-      ...openai,
-      stored_credentials: [
-        credential({ id: 'cred_a', label: 'Personal', in_use: true }),
-        credential({ id: 'cred_b', label: 'Work' }),
-        credential({ id: 'cred_c', label: 'Backup' }),
-      ],
-    })
-    openMore('Backup')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Use first' }))
-    await waitFor(() => expect(mockOrder).toHaveBeenCalledTimes(1))
-    expect(mockOrder.mock.calls[0]).toEqual(['openai', ['cred_c', 'cred_a', 'cred_b']])
-    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Backup is now tried first'))
-  })
-
-  it('moves a key down one place', async () => {
-    renderCard(openai)
-    openMore('Personal')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
-    await waitFor(() => expect(mockOrder).toHaveBeenCalledTimes(1))
-    expect(mockOrder.mock.calls[0]).toEqual(['openai', ['cred_b', 'cred_a']])
+    renderCard({ ...openai, stored_credentials: [credential({}), spare] })
+    openMore('Spare')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to rotation' }))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('openai', 'cred_s', { backup: false }))
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Spare is in rotation'))
   })
 
   it('hides a key from the menu, then shows it again', async () => {
@@ -234,7 +230,7 @@ describe('ProviderCard — several API keys', () => {
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('openai', 'cred_b', { disabled: true }))
     view.unmount()
 
-    renderCard({ ...openai, stored_credentials: [credential({ id: 'cred_a', in_use: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })] })
+    renderCard({ ...openai, stored_credentials: [credential({ id: 'cred_a', next: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })] })
     const row = rows('OpenAI keys')[1]
     expect(within(row).getByText('Hidden')).toBeTruthy()
     fireEvent.click(within(row).getByRole('button', { name: 'Show' }))
@@ -455,15 +451,15 @@ describe('ProviderCard — several OAuth accounts', () => {
     const list = rows('Codex accounts')
     expect(within(list[0]).getByText('me@example.com')).toBeTruthy()
     expect(within(list[0]).getByText('Signed in')).toBeTruthy()
-    expect(within(list[0]).getByText('In use')).toBeTruthy()
-    expect(within(list[0]).getByText('In use: new messages go to it until it hits its limit.')).toBeTruthy()
+    expect(within(list[0]).getByText('Next')).toBeTruthy()
+    expect(within(list[0]).getByText('The next new session starts here.')).toBeTruthy()
     expect(within(list[1]).getByText('Codex ended this sign-in. It is skipped until you reconnect.')).toBeTruthy()
   })
 
-  it('heads the accounts "Tried in this order" too', () => {
+  it('heads the accounts as a rotation too', () => {
     renderCard(codex)
-    expect(screen.getByRole('heading', { name: 'Tried in this order' })).toBeTruthy()
-    expect(screen.getByText('When one account hits its limit, the next one is used.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'In rotation' })).toBeTruthy()
+    expect(screen.getByText('Each new session starts on the next account and stays on it until it hits its limit.')).toBeTruthy()
   })
 
   it('reconnects one account without touching the other', () => {
@@ -499,17 +495,16 @@ describe('ProviderCard — several OAuth accounts', () => {
     renderCard(codex)
     const list = rows('Codex accounts')
     for (const row of list) {
-      for (const name of ['Rename', 'Hide', 'Test', 'Use first', 'Move down']) {
+      for (const name of ['Rename', 'Hide', 'Test', 'Use as backup', 'Move to rotation']) {
         expect(within(row).queryByRole('button', { name })).toBeNull()
       }
     }
     expect(within(list[0]).queryByRole('button', { name: 'Reconnect' })).toBeNull()
     expect(within(list[1]).getByRole('button', { name: 'Reconnect' })).toBeTruthy()
 
-    expect(openMore('me@example.com')).toEqual(['Rename', 'Use first', 'Move down', 'Test', 'Reconnect', 'Hide', 'Sign out…'])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
-    await waitFor(() => expect(mockOrder).toHaveBeenCalledTimes(1))
-    expect(mockOrder.mock.calls[0]).toEqual(['codex', ['cred_team', 'cred_me']])
+    expect(openMore('me@example.com')).toEqual(['Rename', 'Use as backup', 'Test', 'Reconnect', 'Hide', 'Sign out…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Use as backup' }))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('codex', 'cred_me', { backup: true }))
   })
 
   it('does not offer to test an account that needs a new sign-in', () => {
@@ -554,7 +549,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   const readUsage = async () => fireEvent.click(await screen.findByRole('button', { name: /^Refresh usage for / }))
   const oneAccount = (over: Partial<Parameters<typeof credential>[0]> = {}): ProviderInfo => ({
     ...codex,
-    stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, in_use: true, ...over })],
+    stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, next: true, ...over })],
   })
 
   it('says the usage limit is reached instead of Ready, with its reset, while the pool still reads ready', async () => {
@@ -565,7 +560,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
     const chip = await within(row).findByText(/Usage limit reached · resets in 51h/)
     expect(chip.closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('warning')
     expect(within(row).queryByText('Ready')).toBeNull()
-    expect(within(row).getByText('Skipped until its limit resets; the next account is used meanwhile.')).toBeTruthy()
+    expect(within(row).getByText('Skipped until its limit resets.')).toBeTruthy()
     expect(mockUsage.mock.calls[0][1]).toBe('cred_me')
   })
 

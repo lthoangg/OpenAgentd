@@ -113,12 +113,23 @@ fn calls(built: &Built, pin: Option<&str>) -> usize {
     built.lock().unwrap().get(&pin.map(String::from)).map(|p| p.calls.lock().unwrap().len()).unwrap_or(0)
 }
 
-async fn run_turn(session: &AgentSession, sid: &str) {
+/// Runs one turn; returns the account each live answer named.
+async fn run_turn(session: &AgentSession, sid: &str) -> Vec<Option<String>> {
+    let mut accounts = vec![];
     session.handle_user_message(UserMessage { content: "go".into(), session_id: sid.to_string(), origin: "user".into(), ..Default::default() }).await.unwrap();
     if let Some(mut sub) = store().attach(sid) {
-        let _ = tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await;
+        let _ = tokio::time::timeout(Duration::from_secs(10), async {
+            while let Some(e) = sub.next().await {
+                if e.event == "message" {
+                    let v: serde_json::Value = serde_json::from_str(&e.data).unwrap();
+                    accounts.push(v["metadata"]["credential_label"].as_str().map(String::from));
+                }
+            }
+        })
+        .await;
     }
     tokio::time::timeout(Duration::from_secs(10), session.wait_turn_finished()).await.expect("turn finishes");
+    accounts
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -137,7 +148,8 @@ async fn an_account_picked_mid_turn_serves_the_next_call() {
     let agent = Agent::new(agent_mock.clone(), "code", "You are a test agent.", vec![tool], Some("router9:m".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
 
-    run_turn(&session, &sid).await;
+    let live = run_turn(&session, &sid).await;
+    assert!(!live.is_empty() && live.iter().all(|a| a.as_deref() == Some("Work")), "the live answer names its account: {live:?}");
 
     assert_eq!(agent_mock.calls.lock().unwrap().len(), 1, "the call after the pick still went to the old account");
     assert_eq!(calls(&built, Some(&work)), 1, "the picked account was not called");
@@ -181,4 +193,54 @@ async fn a_member_stays_on_the_lead_account_for_the_whole_turn() {
 
     assert_eq!(calls(&built, Some(&work)), 2, "a call left the lead's account");
     assert_eq!(calls(&built, None) + agent_mock.calls.lock().unwrap().len(), 0, "a call went to the provider's auto choice");
+}
+
+/// The agent's own provider, noting which conversation it was bound to.
+struct Bound {
+    inner: MockProvider,
+    roots: std::sync::Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl LlmProvider for Bound {
+    fn model(&self) -> &str {
+        self.inner.model()
+    }
+    fn base_kwargs(&self) -> &Kwargs {
+        self.inner.base_kwargs()
+    }
+    fn provider_name(&self) -> Option<&str> {
+        self.inner.provider_name()
+    }
+    fn bind_session(&self, root: &str) {
+        self.roots.lock().unwrap().push(root.to_string());
+    }
+    async fn chat(&self, m: &[ChatMessage], t: Option<&[ToolSpec]>, kw: &Kwargs) -> ProviderResult<appv3_providers::AssistantMessage> {
+        self.inner.chat(m, t, kw).await
+    }
+    async fn stream(&self, m: &[ChatMessage], t: Option<&[ToolSpec]>, kw: &Kwargs) -> ProviderResult<ChunkStream> {
+        self.inner.stream(m, t, kw).await
+    }
+}
+
+/// A sub-agent reads its lead's prompt cache, so the account pool must see
+/// both as one conversation.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lead_and_its_sub_agent_are_one_conversation_to_the_pool() {
+    let root = tempfile::tempdir().unwrap();
+    setup(root.path());
+    let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
+    let ws = root.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let new = |parent: Option<String>| appv3_db::NewSession { workspace: ws.display().to_string(), parent_session_id: parent, ..Default::default() };
+    let lead = appv3_db::codec::api_uuid(&appv3_db::create_session(&pool, new(None)).await.unwrap().id);
+    let child = appv3_db::codec::api_uuid(&appv3_db::create_session(&pool, new(Some(lead.clone()))).await.unwrap().id);
+    for (sid, parent) in [(&lead, None), (&child, Some(lead.clone()))] {
+        let own = Arc::new(Bound { inner: MockProvider::new(vec![MockProvider::text("done")]), roots: Default::default() });
+        let (factory, _) = per_pin(Vec::new);
+        let agent = Agent::new(own.clone(), "code", "You are a test agent.", vec![], Some("router9:m".into()));
+        let session = AgentSession::new(agent, Some(sid.clone()), Some(ws.display().to_string()), pool.clone(), factory, parent);
+        run_turn(&session, sid).await;
+        assert_eq!(*own.roots.lock().unwrap(), [lead.clone()]);
+    }
 }

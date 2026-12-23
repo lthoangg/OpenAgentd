@@ -172,7 +172,7 @@ export function OAuthLoginDialog({
             {credentialId
               ? `Sign in with the same account${accountLabel ? ` (${accountLabel})` : ''}. This window updates when you are done.`
               : hasAccounts
-                ? 'Sign in with another account. It is added after your existing accounts and used when they hit a limit.'
+                ? 'Sign in with another account. New sessions then take turns across your accounts.'
                 : `${doWhat} This window updates when you are done.`}
           </DialogDescription>
         </DialogHeader>

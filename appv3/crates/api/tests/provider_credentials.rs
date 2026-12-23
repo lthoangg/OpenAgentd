@@ -318,16 +318,14 @@ async fn plugin_credentials_over_http() {
     let (_, list) = c.json("GET", "/api/settings/providers", None).await;
     assert_eq!(configured(&list), json!(false));
 
-    // ── saving without an id updates the stored row, however stale `current` is ──
+    // ── saving without an id updates a stored row, never one that is gone ──
     let base = "/api/settings/providers/openrouter";
     let (st, one) = c.json("POST", &format!("{base}/credentials"), Some(json!({"label": "One", "api_key": "sk-or-one-1111"}))).await;
     assert_eq!(st, StatusCode::CREATED, "{one}");
     let (_, two) = c.json("POST", &format!("{base}/credentials"), Some(json!({"label": "Two", "api_key": "sk-or-two-2222"}))).await;
     let (one, two) = (one["id"].as_str().unwrap().to_string(), two["id"].as_str().unwrap().to_string());
-    appv3_core::credentials::set_current("openrouter", &one);
     let (st, _) = c.json("DELETE", &format!("{base}/credentials/{one}"), None).await;
     assert_eq!(st, StatusCode::OK);
-    appv3_core::credentials::set_current("openrouter", &one); // stale: the row is gone
     let (st, v) = c.json("PUT", base, Some(json!({"api_key": "sk-or-new-3333"}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["credential_id"], json!(two), "the remaining row is updated: {v}");
@@ -340,7 +338,6 @@ async fn plugin_credentials_over_http() {
     // With no stored row at all, the first save still creates one.
     let (st, _) = c.json("DELETE", &format!("{base}/credentials/{two}"), None).await;
     assert_eq!(st, StatusCode::OK);
-    appv3_core::credentials::set_current("openrouter", &two);
     let (st, v) = c.json("PUT", base, Some(json!({"api_key": "sk-or-first-4444"}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(rows("openrouter").iter().map(|r| r.label.clone()).collect::<Vec<_>>(), ["Default"]);
@@ -353,20 +350,19 @@ async fn plugin_credentials_over_http() {
     }
     let (_, ev) = c.sse("/api/auth/multi/login").await;
     let x = ev[0].1["credential_id"].as_str().unwrap().to_string();
-    // A pending sign-in (an empty reserved row) sits first in priority order.
+    // A pending sign-in (an empty reserved row) sits first in the list.
     appv3_core::credentials::update(|f| {
         let pending = appv3_core::credentials::Credential::new("Pending");
         f.provider_mut("multi").insert(0, pending);
     })
     .unwrap();
-    appv3_core::credentials::clear_current("multi");
     let pending = rows("multi")[0].id.clone();
     assert_ne!(pending, x);
     for order in [[pending.clone(), x.clone()], [x.clone(), pending.clone()], [pending.clone(), x.clone()]] {
-        let (st, v) = c.json("PUT", "/api/settings/providers/multi/credentials/order", Some(json!({"ids": order}))).await;
-        assert_eq!(st, StatusCode::OK, "{v}");
-        let in_use: Vec<(String, bool)> = v["credentials"].as_array().unwrap().iter().map(|c| (c["id"].as_str().unwrap().to_string(), c["in_use"].as_bool().unwrap())).collect();
-        assert!(in_use.contains(&(x.clone(), true)) && in_use.contains(&(pending.clone(), false)), "the pending row is never in use: {in_use:?}");
+        appv3_core::credentials::update(|f| f.provider_mut("multi").sort_by_key(|c| order.iter().position(|id| *id == c.id))).unwrap();
+        let (_, v) = c.json("GET", "/api/settings/providers/multi/credentials", None).await;
+        let next: Vec<(String, bool)> = v["credentials"].as_array().unwrap().iter().map(|c| (c["id"].as_str().unwrap().to_string(), c["next"].as_bool().unwrap())).collect();
+        assert!(next.contains(&(x.clone(), true)) && next.contains(&(pending.clone(), false)), "the pending row is never next: {next:?}");
         let (st, v) = c.json("POST", "/api/settings/providers/multi/models", Some(json!({}))).await;
         assert_eq!(st, StatusCode::OK, "{v}");
         assert_eq!(v["models"], json!([format!("model-tok-{x}")]), "default discovery reads the signed-in account: {v}");

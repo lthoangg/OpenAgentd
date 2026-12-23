@@ -230,7 +230,7 @@ export function providerView(item: TrayUsageItem, now: number = Date.now() / 100
     provider: item.provider,
     label: item.label,
     account: item.account ?? null,
-    // With several accounts, say whose limits these are (the one in use).
+    // With several accounts, say whose limits these are (the one next in turn).
     name: item.account ? `${item.label} · ${item.account}` : item.label,
     stale,
     rateLimited,

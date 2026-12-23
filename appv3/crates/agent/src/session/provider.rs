@@ -85,9 +85,12 @@ impl AgentSession {
     /// (from its row), or the agent's own when neither changes anything.
     /// A pinned credential (`credential`) of the model's provider always
     /// gets its own provider, which sends every request to that credential.
+    /// Either is bound to the conversation (`root`, see
+    /// [`crate::delegation::root_session`]), so its sessions share an account.
     pub fn resolve_runtime_provider(
         &self,
         agent: &Agent,
+        root: &str,
         runtime_model: Option<&str>,
         runtime_thinking: Option<&str>,
         credential: Option<&str>,
@@ -107,7 +110,9 @@ impl AgentSession {
                 runtime = Some((self.provider_factory)(Some(em), kw)?);
             }
         }
-        Ok(RuntimeProvider { effective_model: settings.model, runtime, thinking_level: settings.thinking_level })
+        let resolved = RuntimeProvider { effective_model: settings.model, runtime, thinking_level: settings.thinking_level };
+        resolved.provider(agent).bind_session(root);
+        Ok(resolved)
     }
 
     /// The credential this session's turns are pinned to: its own row's, or

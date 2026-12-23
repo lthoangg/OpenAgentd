@@ -11,7 +11,7 @@ const NOW = 1_700_000_000_000
 const NOW_S = NOW / 1000
 
 function credential(id: string, extra: Partial<StoredCredential> = {}): StoredCredential {
-  return { id, label: id, disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', in_use: false, cooldown_until: null, cooldown_reason: null, ...extra }
+  return { id, label: id, disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', backup: false, next: false, cooldown_until: null, cooldown_reason: null, ...extra }
 }
 
 function list(...credentials: StoredCredential[][]): ProvidersListBody {

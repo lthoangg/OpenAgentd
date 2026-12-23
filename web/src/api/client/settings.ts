@@ -326,7 +326,7 @@ export type ProviderInfo = {
    * Responses API toggle. Omitted by older backends and empty elsewhere.
    */
   model_settings?: Record<string, ProviderModelSettings>
-  /** Stored keys or OAuth accounts, in the order they are tried. */
+  /** Stored keys or OAuth accounts: new sessions take turns across them, backups last. */
   stored_credentials?: StoredCredential[]
   /** A key exported in the server's environment overrides the stored ones. */
   env_pinned?: boolean
@@ -364,16 +364,13 @@ export type StoredCredential = {
   /** Non-secret values saved with it (base URLs, project ids). */
   settings: Record<string, string>
   status: StoredCredentialStatus
-  in_use: boolean
+  /** Used only while every account in the rotation is at its limit. */
+  backup: boolean
+  /** The next new session starts on it. */
+  next: boolean
   /** Unix seconds when a cooling-down credential is tried again. */
   cooldown_until: number | null
   cooldown_reason: 'rate_limit' | 'quota' | 'spend_limit' | 'auth' | string | null
-}
-
-export type ProviderCredentialsBody = {
-  provider: string
-  credentials: StoredCredential[]
-  env_pinned?: boolean
 }
 
 export type ProvidersListBody = {
@@ -521,7 +518,7 @@ export async function saveProvider(
 
 export async function listProviderModels(
   providerId: string,
-  /** `credential_id` lists with that one stored credential's own values (never the one in use). */
+  /** `credential_id` lists with that one stored credential's own values (never the one next in turn). */
   body: { api_key?: string; extra?: Record<string, string>; credential_id?: string },
 ): Promise<ProviderModelsResponse> {
   const res = await fetch(`${apiBaseUrl()}/settings/providers/${encodeURIComponent(providerId)}/models`, {
@@ -695,11 +692,11 @@ export async function addProviderCredential(
   return res.json()
 }
 
-/** Rename, enable/disable, or replace values of one credential. */
+/** Rename, enable/disable, move in or out of the rotation, or replace values of one credential. */
 export async function updateProviderCredential(
   providerId: string,
   credentialId: string,
-  body: { label?: string; disabled?: boolean; api_key?: string; extra?: Record<string, string> },
+  body: { label?: string; disabled?: boolean; backup?: boolean; api_key?: string; extra?: Record<string, string> },
 ): Promise<StoredCredential> {
   const res = await fetch(credentialsUrl(providerId, credentialId), {
     method: 'PATCH',
@@ -713,16 +710,5 @@ export async function updateProviderCredential(
 export async function deleteProviderCredential(providerId: string, credentialId: string): Promise<{ ok: boolean }> {
   const res = await fetch(credentialsUrl(providerId, credentialId), { method: 'DELETE' })
   if (!res.ok) await parseDetailOrThrow(res, `DELETE /settings/providers/${providerId}/credentials/${credentialId}`)
-  return res.json()
-}
-
-/** Set the priority order; `ids` must list every credential once. */
-export async function orderProviderCredentials(providerId: string, ids: string[]): Promise<ProviderCredentialsBody> {
-  const res = await fetch(`${credentialsUrl(providerId)}/order`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, `PUT /settings/providers/${providerId}/credentials/order`)
   return res.json()
 }

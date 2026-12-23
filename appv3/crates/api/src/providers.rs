@@ -231,7 +231,7 @@ pub fn filter_opencode_models_for_access(provider: &str, models: &[String], has_
 }
 
 /// `pinned` reads one named credential: a name it lacks falls back to the
-/// exported environment, never to the credential in use (that would send
+/// exported environment, never to the credential next in turn (that would send
 /// this account's key to another account's endpoint).
 fn resolve(overrides: &HashMap<String, String>, name: &str, default: &str, pinned: bool) -> String {
     if let Some(v) = overrides.get(name) {
@@ -253,7 +253,7 @@ pub fn stored_credential_values(provider_id: &str, credential_id: &str) -> Optio
 
 /// The store of one account of a multi-credential plugin: that row only,
 /// plus `typed` values being tried before they are saved. A row that is gone
-/// reads empty; it never falls back to the credential in use.
+/// reads empty; it never falls back to the credential next in turn.
 pub fn scoped_store(provider_id: &str, credential_id: &str, typed: &HashMap<String, String>) -> CredentialStore {
     if typed.is_empty() {
         return CredentialStore::for_account(provider_id, credential_id);
@@ -395,7 +395,7 @@ pub async fn discover_provider_models(entry: &Value, overrides: &HashMap<String,
 /// the one listing that verifies a key first: when the values being tried
 /// carry an OpenRouter key (or one stored credential's do, when
 /// `credential_id` is given: that row's values plus `overrides`, never the
-/// credential in use), the key is checked at the provider's own endpoint
+/// credential next in turn), the key is checked at the provider's own endpoint
 /// before the list — OpenRouter lists its models for anyone, so a rejected
 /// key must not pass as a connection. Only the settings Test and Save use
 /// it (the `provider_models` route in `routes/settings.rs`), and a failed
@@ -507,7 +507,7 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
                     let store = match credential_id {
                         Some(cid) if p.info().supports_multiple_credentials => scoped_store(id, cid, typed),
                         // No account named: an opted-in plugin reads the
-                        // account in use, scoped (its OAuth needs a row). It
+                        // account next in turn, scoped (its OAuth needs a row). It
                         // reads provider-wide only when no account exists.
                         None if p.info().supports_multiple_credentials => match appv3_providers::pool::active_credential(id) {
                             Some(c) => scoped_store(id, &c.id, typed),

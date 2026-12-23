@@ -22,7 +22,7 @@ import { act } from '@testing-library/react'
 const WORKSPACE = '/repo'
 
 function credential(id: string, label: string, over: Partial<StoredCredential>): StoredCredential {
-  return { id, label, disabled: false, kind: 'api_key', hint: null, settings: {}, status: 'ready', in_use: false, cooldown_until: null, cooldown_reason: null, ...over } as StoredCredential
+  return { id, label, disabled: false, kind: 'api_key', hint: null, settings: {}, status: 'ready', backup: false, next: false, cooldown_until: null, cooldown_reason: null, ...over } as StoredCredential
 }
 
 const router = (accounts: StoredCredential[]) => ({
@@ -30,11 +30,11 @@ const router = (accounts: StoredCredential[]) => ({
 })
 
 /** What the list said before the turn: the first key in use and ready. */
-const BEFORE = router([credential('c1', 'Limited', { in_use: true }), credential('c2', 'Spare', {})])
+const BEFORE = router([credential('c1', 'Limited', { next: true }), credential('c2', 'Spare', {})])
 /** What the server says now: the first key cooling, the second in use. */
 const NOW = router([
   credential('c1', 'Limited', { status: 'cooling_down', cooldown_until: Math.floor(Date.now() / 1000) + 60 }),
-  credential('c2', 'Spare', { in_use: true }),
+  credential('c2', 'Spare', { next: true }),
 ])
 
 const realFetch = globalThis.fetch

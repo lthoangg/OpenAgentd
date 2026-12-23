@@ -1,23 +1,74 @@
-//! A provider with several stored credentials: requests stick to one key,
-//! a quota failure moves the provider to the next, and edits to
-//! `credentials.yaml` take effect without rebuilding the provider.
+//! A provider with several stored credentials: conversations take turns and
+//! stay on their key, a quota failure moves one to the next, the backup
+//! serves last, and edits to `credentials.yaml` take effect without
+//! rebuilding the provider.
 
 use appv3_core::credentials as store;
 use appv3_providers::pool::CREDENTIAL_HEADER;
-use appv3_providers::{build_provider, Kwargs};
+use appv3_providers::{build_provider, Kwargs, LlmProvider};
+use std::sync::Arc;
 
 mod common;
 use common::{add, ask, fake_server, setup};
 
+async fn build() -> Arc<dyn LlmProvider> {
+    tokio::task::spawn_blocking(|| build_provider(Some("router9:m"), Kwargs::new())).await.unwrap().unwrap()
+}
+
+/// A provider built for the conversation `root`, as a session's turn does.
+async fn session(root: &str) -> Arc<dyn LlmProvider> {
+    let p = build().await;
+    p.bind_session(root);
+    p
+}
+
+/// Each turn builds its provider anew, and a sub-agent has one of its own:
+/// the conversation, not the provider, is what stays on a key.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn quota_on_one_key_moves_the_provider_to_the_next_and_it_sticks() {
+async fn conversations_take_turns_and_stay_on_their_key() {
+    let root = tempfile::tempdir().unwrap();
+    setup(root.path());
+    let (base, _) = fake_server().await;
+    for key in ["k1", "k2", "k3", "k4", "spare"] {
+        add(key, key, &base);
+    }
+    let backup = store::update(|f| {
+        let c = f.provider_mut("router9").last_mut().unwrap();
+        c.backup = true;
+        c.id.clone()
+    })
+    .unwrap();
+
+    let mut used = vec![];
+    for s in ["s1", "s2", "s3", "s4", "s5"] {
+        used.push(ask(&session(s).await).await.unwrap());
+    }
+    assert_eq!(used, ["k1", "k2", "k3", "k4", "k1"]);
+    assert_eq!(ask(&session("s2").await).await.unwrap(), "k2", "the next turn, and a sub-agent, stay on it");
+    let probe = build().await;
+    assert_eq!([ask(&probe).await.unwrap(), ask(&probe).await.unwrap()], ["k2", "k2"], "a request outside a session takes no turn");
+    assert_eq!(ask(&session("s6").await).await.unwrap(), "k2");
+
+    // All four limited: the backup, until one of them is ready again.
+    let ids: Vec<String> = store::snapshot().provider("router9").iter().map(|c| c.id.clone()).filter(|id| *id != backup).collect();
+    for id in &ids {
+        store::set_cooldown("router9", id, store::now_s() + 300.0, "quota");
+    }
+    let s1 = session("s1").await;
+    assert_eq!(ask(&s1).await.unwrap(), "spare");
+    store::clear_cooldown("router9", &ids[2]);
+    assert_eq!(ask(&s1).await.unwrap(), "k3", "back in the rotation within the same turn");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quota_on_one_key_moves_the_conversation_to_the_next_and_it_stays() {
     let root = tempfile::tempdir().unwrap();
     setup(root.path());
     let (base, keys) = fake_server().await;
     let personal = add("Personal", "limited", &base);
     add("Work", "work-key", &base);
 
-    let p = tokio::task::spawn_blocking(|| build_provider(Some("router9:m"), Kwargs::new())).await.unwrap().unwrap();
+    let p = session("s1").await;
     let err = ask(&p).await.unwrap_err();
     assert_eq!(err.status(), Some(429));
     assert_eq!(err.header(CREDENTIAL_HEADER), Some(personal.as_str()), "the error names the credential that served it");
@@ -54,7 +105,7 @@ async fn a_pooled_provider_passes_on_what_its_credentials_provider_says() {
     let (base, _) = fake_server().await;
     add("Personal", "key", &base);
 
-    let p = tokio::task::spawn_blocking(|| build_provider(Some("router9:m"), Kwargs::new())).await.unwrap().unwrap();
+    let p = build().await;
     assert!(p.reports_response_id());
     ask(&p).await.unwrap();
     assert!(p.reports_response_id(), "still, once it served a request");

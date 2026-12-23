@@ -38,7 +38,7 @@ function model(id: string, levels: string[] = ['low', 'high']): ModelCatalogEntr
 }
 
 function credential(id: string, label: string): StoredCredential {
-  return { id, label, disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', in_use: false, cooldown_until: null, cooldown_reason: null }
+  return { id, label, disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', backup: false, next: false, cooldown_until: null, cooldown_reason: null }
 }
 
 function provider(id: string, label: string, accounts: StoredCredential[]): ProviderInfo {

@@ -458,6 +458,10 @@ pub trait LlmProvider: Send + Sync {
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage>;
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream>;
+    /// The conversation this provider's requests belong to: `root` is its
+    /// root session's id, which sub-agents share. A multi-credential provider
+    /// keeps a conversation on one credential, so its prompt cache is read.
+    fn bind_session(&self, _root: &str) {}
     /// After `err` (a failed request of this provider), skip the credential
     /// that served it for `cooldown_secs` and move to the next ready one.
     /// Returns that credential's label; `None` when there is no other ready

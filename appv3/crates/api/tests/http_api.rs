@@ -905,7 +905,7 @@ async fn provider_credentials_flow(c: &Client, pool: &appv3_db::DbPool, root: &s
     let labels: Vec<&str> = v["credentials"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
     assert_eq!(labels, ["Personal", "Work"]);
     assert_eq!(v["credentials"][0]["hint"], json!("…1111"));
-    assert_eq!(v["credentials"][0]["in_use"], json!(true));
+    assert_eq!((v["credentials"][0]["next"].clone(), v["credentials"][0]["backup"].clone()), (json!(true), json!(false)));
     assert_eq!(v["env_pinned"], json!(false));
     let (_, providers) = c.json("GET", "/api/settings/providers", None).await;
     for body in [v.to_string(), providers.to_string()] {
@@ -921,16 +921,20 @@ async fn provider_credentials_flow(c: &Client, pool: &appv3_db::DbPool, root: &s
         assert_eq!(std::fs::metadata(&store).unwrap().permissions().mode() & 0o777, 0o600);
     }
 
-    // Personal served a request, so requests stick to it ...
-    appv3_core::credentials::set_current("openrouter", &a);
+    // A session started on Personal, so the next one starts on Work ...
+    let file = appv3_core::credentials::snapshot();
+    appv3_core::credentials::claim("openrouter", "s1", &file.enabled("openrouter"));
+    let next = |v: &Value| (v["credentials"][0]["next"].clone(), v["credentials"][1]["next"].clone());
     let (_, v) = c.json("GET", base, None).await;
-    assert_eq!((v["credentials"][0]["in_use"].clone(), v["credentials"][1]["in_use"].clone()), (json!(true), json!(false)));
-    // ... until the user reorders: the new first credential is used at once.
-    let (st, v) = c.json("PUT", &format!("{base}/order"), Some(json!({"ids": [b, a]}))).await;
+    assert_eq!(next(&v), (json!(false), json!(true)));
+    // ... unless Work is kept as a backup.
+    let (st, v) = c.json("PATCH", &format!("{base}/{b}"), Some(json!({"backup": true}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(v["credentials"][0]["label"], json!("Work"));
-    assert_eq!(v["credentials"][0]["in_use"], json!(true), "reordering switches to the new first credential: {v}");
-    assert_eq!(v["credentials"][1]["in_use"], json!(false), "{v}");
+    assert_eq!((v["backup"].clone(), v["next"].clone()), (json!(true), json!(false)));
+    let (_, v) = c.json("GET", base, None).await;
+    assert_eq!(next(&v), (json!(true), json!(false)));
+    let (_, v) = c.json("PATCH", &format!("{base}/{b}"), Some(json!({"backup": false}))).await;
+    assert_eq!(v["backup"], json!(false));
 
     session_pin_flow(c, pool, root, base, &a, &b).await;
 

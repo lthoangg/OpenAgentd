@@ -39,7 +39,7 @@ const base: ProviderInfo = providerInfo({
   env_vars: ['PLUG_API_KEY'],
   is_reachable: true,
   env_pinned: false,
-  stored_credentials: [credential({ id: 'cred_a', label: 'Personal', in_use: true })],
+  stored_credentials: [credential({ id: 'cred_a', label: 'Personal', next: true })],
 })
 
 const pluginKey: ProviderInfo = base
@@ -51,7 +51,7 @@ const pluginOauth: ProviderInfo = {
   env_var: '',
   env_vars: [],
   stored_credentials: [
-    credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, in_use: true }),
+    credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, next: true }),
     credential({ id: 'cred_team', label: 'team@example.com', kind: 'oauth', hint: null, status: 'needs_reconnect' }),
   ],
 }
@@ -143,7 +143,7 @@ describe('ProviderCard — multi-credential capability', () => {
   })
 
   it('keeps the Show usage toggle on API keys when the backend has per-key usage', () => {
-    const two = [credential({ id: 'cred_a', label: 'Personal', in_use: true }), credential({ id: 'cred_b', label: 'Work' })]
+    const two = [credential({ id: 'cred_a', label: 'Personal', next: true }), credential({ id: 'cred_b', label: 'Work' })]
     const { unmount } = renderCard({ ...pluginKey, stored_credentials: two, supports_credential_usage: true })
     expect(openMore('Personal')).toContain('Show usage')
     unmount()
@@ -152,7 +152,7 @@ describe('ProviderCard — multi-credential capability', () => {
   })
 
   it('does not offer usage for a disabled API key', () => {
-    const two = [credential({ id: 'cred_a', label: 'Personal', in_use: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })]
+    const two = [credential({ id: 'cred_a', label: 'Personal', next: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })]
     renderCard({ ...pluginKey, stored_credentials: two, supports_credential_usage: true })
     expect(openMore('Work')).not.toContain('Show usage')
   })

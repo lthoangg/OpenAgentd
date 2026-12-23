@@ -9,7 +9,7 @@ use crate::openai::{should_use_responses, CompletionsDialect, OpenAiProvider, AP
 use crate::registry::{get_model_cost, get_model_limits, get_model_transport};
 use crate::types::*;
 use serde_json::json;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub struct CompatSpec {
     pub provider_id: &'static str,
@@ -387,11 +387,13 @@ pub struct RetryingProvider {
     fallback_message: String,
     built: OnceLock<Arc<dyn LlmProvider>>,
     kw: Kwargs,
+    /// Passed on once there is a provider to bind.
+    session: Mutex<Option<String>>,
 }
 
 impl RetryingProvider {
     pub fn new(builder: ProviderBuilder, fallback_message: String) -> Self {
-        Self { builder, fallback_message, built: OnceLock::new(), kw: Kwargs::new() }
+        Self { builder, fallback_message, built: OnceLock::new(), kw: Kwargs::new(), session: Mutex::default() }
     }
 
     async fn provider(&self) -> ProviderResult<&Arc<dyn LlmProvider>> {
@@ -405,6 +407,10 @@ impl RetryingProvider {
         match built {
             Ok(p) => {
                 tracing::info!("provider_build_recovered model={}", p.model());
+                let session = self.session.lock().unwrap();
+                if let Some(root) = session.as_deref() {
+                    p.bind_session(root);
+                }
                 Ok(self.built.get_or_init(|| p))
             }
             Err(e) => {
@@ -452,6 +458,13 @@ impl LlmProvider for RetryingProvider {
     }
     async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
         self.provider().await?.web_search(query, max).await
+    }
+    fn bind_session(&self, root: &str) {
+        let mut session = self.session.lock().unwrap();
+        *session = Some(root.to_string());
+        if let Some(p) = self.built.get() {
+            p.bind_session(root);
+        }
     }
     fn rotate_credential(&self, err: &ProviderError, reason: &str, cooldown_secs: f64) -> Option<String> {
         self.built.get()?.rotate_credential(err, reason, cooldown_secs)

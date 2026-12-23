@@ -528,7 +528,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
           )}
           {hasCandidateKey && saveCheck.phase === 'idle' && (
             <p className={TEXT.hint}>
-              The key is checked with {provider.label}, then saved.{hasStoredKeys ? ' It is tried after your other keys.' : ''}
+              The key is checked with {provider.label}, then saved.{hasStoredKeys ? ' It joins the rotation with your other keys.' : ''}
             </p>
           )}
           {!hasCandidateKey && provider.public_access && !provider.is_configured && (

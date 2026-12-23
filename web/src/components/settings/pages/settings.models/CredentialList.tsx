@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input'
 import {
   useDeleteProviderCredentialMutation,
   useDisconnectOauthProviderMutation,
-  useOrderProviderCredentialsMutation,
   useUpdateProviderCredentialMutation } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
@@ -79,7 +78,7 @@ function StatusChips({ c, ctx, limit }: { c: StoredCredential; ctx: RowContext; 
   if (ctx.envPinned) return <Chip>Standby</Chip>
   return (
     <>
-      {c.in_use && c.status !== 'disabled' && <StatusChip status={STATUS.inUse} />}
+      {c.next && ctx.count > 1 && <StatusChip status={STATUS.next} />}
       {limit && <CooldownPill reason={limit.reason} until={limit.resetsAt} />}
       {c.status === 'ready' && !limit && <StatusChip status={STATUS.ready} />}
       {c.status === 'disabled' && <Chip>Hidden</Chip>}
@@ -90,20 +89,19 @@ function StatusChips({ c, ctx, limit }: { c: StoredCredential; ctx: RowContext; 
 }
 
 /**
- * The line under a row that says what its status means, so "Standby" or "In
- * use" never lives only in a tooltip. "In use" is what new messages use; a
- * session can still be pinned to another account.
+ * The line under a row that says what its status means, so "Next" or
+ * "Standby" never lives only in a tooltip. A ready row with nothing to add
+ * has none: its group's heading says how it is used.
  */
-function rowCaption(c: StoredCredential, ctx: RowContext, index: number, limit: UsageLimitReached | null): string | null {
+function rowCaption(c: StoredCredential, ctx: RowContext, limit: UsageLimitReached | null): string | null {
   if (ctx.envPinned) {
     return `Standby: not used while ${ctx.provider.env_var || 'the environment variable'} is set.`
   }
   if (c.disabled || c.status === 'disabled') return 'Hidden: saved, but not used until you show it.'
   if (c.status === 'needs_reconnect') return `${ctx.provider.label} ended this sign-in. It is skipped until you reconnect.`
-  if (c.status === 'cooling_down' || limit) return `Skipped until its limit resets; the next ${ctx.noun} is used meanwhile.`
-  if (c.in_use) return 'In use: new messages go to it until it hits its limit.'
-  if (ctx.inUseIndex >= 0 && ctx.inUseIndex > index) return `Standby: used if the ${ctx.noun} in use hits its limit.`
-  return 'Standby: used when the ones above hit their limit.'
+  if (c.status === 'cooling_down' || limit) return 'Skipped until its limit resets.'
+  if (!c.next || ctx.count < 2) return null
+  return c.backup && ctx.hasRotation ? `Used until a ${ctx.noun} in rotation resets.` : 'The next new session starts here.'
 }
 
 /** API-key "Show usage": the provider's key-level usage under that key, opened on demand. */
@@ -161,7 +159,7 @@ export function ProviderSignInRow({
   onReconnect,
 }: {
   provider: ProviderInfo
-  /** Stored accounts exist, so this is the usage of whichever one is in use. */
+  /** Stored accounts exist, so this is the usage of the one next in turn. */
   accountInUse: boolean
   onReconnect?: () => void
 }) {
@@ -174,7 +172,7 @@ export function ProviderSignInRow({
               <>
                 <span className={TEXT.label}>Provider sign-in</span>
                 {plan && <Chip>{plan}</Chip>}
-                {accountInUse && <span className="text-meta text-(--color-text-muted)">Account in use</span>}
+                {accountInUse && <span className="text-meta text-(--color-text-muted)">Next account</span>}
               </>
             }
             actions={refresh}
@@ -194,13 +192,13 @@ interface RowContext {
   /** "account" for a sign-in, "key" for an API key. */
   noun: 'account' | 'key'
   busy: boolean
-  /** Index of the row the provider is using now, or -1. */
-  inUseIndex: number
+  /** Some account is in the rotation, so a backup waits for it. */
+  hasRotation: boolean
   testingId: string | null
   usageOpen: string | null
   onReconnect?: (credentialId: string) => void
   startRename: (c: StoredCredential) => void
-  move: (index: number, to: 'first' | 'down') => void
+  setBackup: (c: StoredCredential) => void
   toggle: (c: StoredCredential) => void
   test: (c: StoredCredential) => void
   toggleUsage: (c: StoredCredential) => void
@@ -239,31 +237,28 @@ function RenameForm({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
 
 /**
  * The one action set for an API key and a signed-in account alike: Rename,
- * Use first / Move down (the order they are tried in), Test, Reconnect,
- * Hide, and Remove or Sign out. Always visible as one button, so it works on
+ * Use as backup / Move to rotation, Test, Reconnect, Hide, and Remove or Sign out. Always visible as one button, so it works on
  * touch and from the keyboard.
  */
-function ManageMenu({ c, index, ctx }: { c: StoredCredential; index: number; ctx: RowContext }) {
+function ManageMenu({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
   const { count, busy, onReconnect, provider } = ctx
   const isOauth = ctx.noun === 'account'
   const canTest = !c.disabled && c.status !== 'needs_reconnect' && ctx.testingId === null
   const canShowUsage = !isOauth && supportsCredentialUsage(provider) && count > 1 && c.status !== 'needs_reconnect' && !c.disabled
+  // One account has no rotation to leave, only one to come back to.
+  const canSetBackup = count > 1 || c.backup
+  const backupLabel = c.backup ? 'Move to rotation' : 'Use as backup'
   const touch = useTouchFirst()
   const [sheetOpen, setSheetOpen] = useState(false)
   if (touch) {
-    // Touch: one sheet in iOS's order: check it, then where it sits in the
-    // order, then hide, then the way out, each group apart.
+    // Touch: one sheet in iOS's order: check it, then what it is called
+    // and used for, then hide, then the way out, each group apart.
     const sheetItems: ActionSheetItem[] = [
       { id: 'test', label: 'Test', disabled: !canTest, run: () => ctx.test(c) },
       ...(onReconnect ? [{ id: 'reconnect', label: 'Reconnect', run: () => onReconnect(c.id) }] : []),
       ...(canShowUsage ? [{ id: 'usage', label: ctx.usageOpen === c.id ? 'Close usage' : 'Show usage', run: () => ctx.toggleUsage(c) }] : []),
       { id: 'rename', label: 'Rename', separatorBefore: true, run: () => ctx.startRename(c) },
-      ...(count > 1
-        ? [
-            { id: 'first', label: 'Use first', disabled: index === 0 || busy, run: () => ctx.move(index, 'first') },
-            { id: 'down', label: 'Move down', disabled: index === count - 1 || busy, run: () => ctx.move(index, 'down') },
-          ]
-        : []),
+      ...(canSetBackup ? [{ id: 'backup', label: backupLabel, disabled: busy, run: () => ctx.setBackup(c) }] : []),
       { id: 'toggle', label: c.disabled ? 'Show' : 'Hide', separatorBefore: true, run: () => ctx.toggle(c) },
       { id: 'remove', label: isOauth ? 'Sign out…' : 'Remove…', danger: true, separatorBefore: true, run: () => ctx.askRemove(c.id) },
     ]
@@ -285,12 +280,7 @@ function ManageMenu({ c, index, ctx }: { c: StoredCredential; index: number; ctx
   }
   const items: ReactNode[] = [
     <DropdownItem key="rename" onSelect={() => ctx.startRename(c)}>Rename</DropdownItem>,
-    count > 1 ? (
-      <DropdownItem key="first" disabled={index === 0 || busy} onSelect={() => ctx.move(index, 'first')}>Use first</DropdownItem>
-    ) : null,
-    count > 1 ? (
-      <DropdownItem key="down" disabled={index === count - 1 || busy} onSelect={() => ctx.move(index, 'down')}>Move down</DropdownItem>
-    ) : null,
+    canSetBackup ? <DropdownItem key="backup" disabled={busy} onSelect={() => ctx.setBackup(c)}>{backupLabel}</DropdownItem> : null,
     <DropdownItem key="test" disabled={!canTest} onSelect={() => ctx.test(c)}>Test</DropdownItem>,
     onReconnect ? <DropdownItem key="reconnect" onSelect={() => onReconnect(c.id)}>Reconnect</DropdownItem> : null,
     canShowUsage ? (
@@ -316,13 +306,11 @@ function ManageMenu({ c, index, ctx }: { c: StoredCredential; index: number; ctx
 }
 
 /**
- * One row for every stored credential: its position in the order, name, what
- * kind it is, its status in words, then a caption that says what the status
- * means. Usage (`refresh`, `body`) comes from the caller; a plain row has none.
+ * One row for every stored credential: its name, what kind it is, its status
+ * in words, then a caption when the status needs one. Usage (`refresh`, `body`) comes from the caller; a plain row has none.
  */
 function CredentialRow({
   c,
-  index,
   ctx,
   plan = null,
   limit: usageLimit = null,
@@ -330,7 +318,6 @@ function CredentialRow({
   body,
 }: {
   c: StoredCredential
-  index: number
   ctx: RowContext
   plan?: string | null
   /** What the row's usage numbers say is used up, if anything. */
@@ -342,7 +329,7 @@ function CredentialRow({
   const needsReconnect = c.status === 'needs_reconnect'
   const settingsText = Object.entries(c.settings).map(([k, v]) => `${k}=${v}`).join('  ')
   const limit = shownLimit(c, usageLimit)
-  const caption = ctx.testingId === c.id ? 'Checking…' : rowCaption(c, ctx, index, limit)
+  const caption = ctx.testingId === c.id ? 'Checking…' : rowCaption(c, ctx, limit)
   return (
     <ProfileShell
       data-credential-id={c.id}
@@ -352,7 +339,6 @@ function CredentialRow({
           <RenameForm c={c} ctx={ctx} />
         ) : (
           <>
-            <span className="min-w-3 text-meta tabular-nums text-(--color-text-muted)">{index + 1}</span>
             <span className={TEXT.label}>{c.label || c.id}</span>
             <Chip>{kindLabel(c)}</Chip>
             {c.hint && <span className="font-mono text-meta text-(--color-text-muted)">{c.hint}</span>}
@@ -370,7 +356,7 @@ function CredentialRow({
           {c.disabled && (
             <Button type="button" size="sm" variant="quiet" onClick={() => ctx.toggle(c)}>Show</Button>
           )}
-          <ManageMenu c={c} index={index} ctx={ctx} />
+          <ManageMenu c={c} ctx={ctx} />
         </>
       }
       note={
@@ -387,7 +373,7 @@ function CredentialRow({
 }
 
 /** An enabled, signed-in account: it owns a usage query for as long as the row is mounted. */
-function ActiveOAuthRow({ c, index, ctx }: { c: StoredCredential; index: number; ctx: RowContext }) {
+function ActiveOAuthRow({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
   return (
     <UsageScope
       providerId={ctx.provider.id}
@@ -397,12 +383,22 @@ function ActiveOAuthRow({ c, index, ctx }: { c: StoredCredential; index: number;
       onReconnect={ctx.onReconnect ? () => ctx.onReconnect?.(c.id) : undefined}
       emptyText="No usage details reported."
     >
-      {({ plan, refresh, body, limit }) => <CredentialRow c={c} index={index} ctx={ctx} plan={plan} limit={limit} refresh={refresh} body={body} />}
+      {({ plan, refresh, body, limit }) => <CredentialRow c={c} ctx={ctx} plan={plan} limit={limit} refresh={refresh} body={body} />}
     </UsageScope>
   )
 }
 
-/** A provider's stored keys or OAuth accounts, in the order they are tried. */
+/** A group's heading and the line that says how its accounts are used. */
+function GroupHead({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <h4 className={TEXT.title}>{title}</h4>
+      <p className="text-meta leading-relaxed text-(--color-text-muted)">{children}</p>
+    </div>
+  )
+}
+
+/** A provider's stored keys or OAuth accounts: the rotation, then the backups. */
 export function CredentialList({
   provider,
   onReconnect,
@@ -419,7 +415,6 @@ export function CredentialList({
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null)
   const [usageOpen, setUsageOpen] = useState<string | null>(null)
   const [testingId, setTestingId] = useState<string | null>(null)
-  const order = useOrderProviderCredentialsMutation()
   const update = useUpdateProviderCredentialMutation()
   const remove = useDeleteProviderCredentialMutation()
   const signOut = useDisconnectOauthProviderMutation()
@@ -428,28 +423,14 @@ export function CredentialList({
   const fail = (title: string, err: unknown) => push(failureToast(title, err))
   const noun = isOauth ? 'account' : 'key'
 
-  const move = (index: number, to: 'first' | 'down') => {
-    const ids = credentials.map((c) => c.id)
-    if (to === 'first') {
-      const [id] = ids.splice(index, 1)
-      if (id === undefined) return
-      ids.unshift(id)
-    } else {
-      const target = index + 1
-      if (target >= ids.length) return
-      ;[ids[index], ids[target]] = [ids[target], ids[index]]
-    }
-    const label = credentials[index]?.label
-    order.mutate(
-      { providerId: provider.id, ids },
+  const setBackup = (c: StoredCredential) =>
+    update.mutate(
+      { providerId: provider.id, credentialId: c.id, body: { backup: !c.backup } },
       {
-        onError: (err) => fail("Couldn't reorder", err),
-        onSuccess: () => {
-          if (to === 'first') push({ tone: 'success', title: `${label || 'It'} is now tried first` })
-        },
+        onError: (err) => fail("Couldn't move", err),
+        onSuccess: () => push({ tone: 'success', title: c.backup ? `${c.label || 'It'} is in rotation` : `${c.label || 'It'} is now a backup` }),
       },
     )
-  }
 
   const toggle = (c: StoredCredential) =>
     update.mutate(
@@ -496,18 +477,21 @@ export function CredentialList({
 
   if (credentials.length === 0 && !envPinned) return null
 
+  const rotation = credentials.filter((c) => !c.backup)
+  const backups = credentials.filter((c) => c.backup)
+
   const ctx: RowContext = {
     provider,
     count: credentials.length,
     envPinned,
     noun,
-    busy: order.isPending,
-    inUseIndex: credentials.findIndex((c) => c.in_use && !c.disabled),
+    busy: update.isPending,
+    hasRotation: rotation.length > 0,
     testingId,
     usageOpen,
     onReconnect,
     startRename: (c) => setRenaming({ id: c.id, value: c.label }),
-    move,
+    setBackup,
     toggle,
     test: (c) => { void test(c) },
     toggleUsage: (c) => setUsageOpen(usageOpen === c.id ? null : c.id),
@@ -517,19 +501,29 @@ export function CredentialList({
     saveRename,
   }
 
-  // Only a list with several entries has an order worth naming; while an
-  // exported key is in force the stored ones are not tried at all.
-  const showOrder = !envPinned && credentials.length > 1
+  const row = (c: StoredCredential) => {
+    // "Hidden" is not "signed out": only a hidden or signed-out account skips usage.
+    const usageActive = isOauth && perAccountUsage && supportsUsage(provider) && !c.disabled && c.status !== 'disabled' && c.status !== 'needs_reconnect'
+    if (usageActive) return <ActiveOAuthRow key={c.id} c={c} ctx={ctx} />
+    return (
+      <CredentialRow
+        key={c.id}
+        c={c}
+        ctx={ctx}
+        body={usageOpen === c.id ? <KeyUsage providerId={provider.id} providerLabel={provider.label} credentialId={c.id} label={c.label || c.id} /> : undefined}
+      />
+    )
+  }
+  const removing = credentials.find((c) => c.id === confirmRemove)
+
+  // Only several entries make a rotation worth naming; while an exported key
+  // is in force the stored ones are not used at all.
+  const showGroups = !envPinned && (credentials.length > 1 || backups.length > 0)
 
   return (
     <div className="space-y-2">
-      {showOrder && (
-        <div>
-          <h4 className={TEXT.title}>Tried in this order</h4>
-          <p className="text-meta leading-relaxed text-(--color-text-muted)">
-            When one {noun} hits its limit, the next one is used.
-          </p>
-        </div>
+      {showGroups && rotation.length > 0 && (
+        <GroupHead title="In rotation">Each new session starts on the next {noun} and stays on it until it hits its limit.</GroupHead>
       )}
       <div role="list" aria-label={`${provider.label} ${noun}s`}>
         {envPinned && (
@@ -574,36 +568,26 @@ export function CredentialList({
             )}
           </div>
         )}
-        {credentials.map((c, i) => {
-          // "Hidden" is not "signed out": only a hidden or signed-out account skips usage.
-          const usageActive = isOauth && perAccountUsage && supportsUsage(provider) && !c.disabled && c.status !== 'disabled' && c.status !== 'needs_reconnect'
-          if (usageActive) return <ActiveOAuthRow key={c.id} c={c} index={i} ctx={ctx} />
-          return (
-            <CredentialRow
-              key={c.id}
-              c={c}
-              index={i}
-              ctx={ctx}
-              body={usageOpen === c.id ? <KeyUsage providerId={provider.id} providerLabel={provider.label} credentialId={c.id} label={c.label || c.id} /> : undefined}
-            />
-          )
-        })}
-        {(() => {
-          const target = credentials.find((c) => c.id === confirmRemove)
-          return (
-            <ConfirmDialog
-              open={target !== undefined}
-              onOpenChange={(open) => { if (!open) setConfirmRemove(null) }}
-              title={isOauth ? `Sign out of "${target?.label ?? ''}"?` : `Remove the key "${target?.label ?? ''}"?`}
-              description={isOauth
-                ? 'OpenAgentd signs out of this account. Sign in again to use it.'
-                : 'The key is deleted from this computer. Add it again to use it.'}
-              confirmLabel={isOauth ? 'Sign out' : 'Remove key'}
-              onConfirm={() => (target ? doRemove(target) : undefined)}
-            />
-          )
-        })()}
+        {(showGroups ? rotation : credentials).map(row)}
       </div>
+      {showGroups && backups.length > 0 && (
+        <>
+          <GroupHead title="Backup">
+            {rotation.length > 0 ? `Used only while every ${noun} in rotation is at its limit.` : `With no ${noun} in rotation, these are used from the top down.`}
+          </GroupHead>
+          <div role="list" aria-label={`${provider.label} backup ${noun}s`}>{backups.map(row)}</div>
+        </>
+      )}
+      <ConfirmDialog
+        open={removing !== undefined}
+        onOpenChange={(open) => { if (!open) setConfirmRemove(null) }}
+        title={isOauth ? `Sign out of "${removing?.label ?? ''}"?` : `Remove the key "${removing?.label ?? ''}"?`}
+        description={isOauth
+          ? 'OpenAgentd signs out of this account. Sign in again to use it.'
+          : 'The key is deleted from this computer. Add it again to use it.'}
+        confirmLabel={isOauth ? 'Sign out' : 'Remove key'}
+        onConfirm={() => (removing ? doRemove(removing) : undefined)}
+      />
     </div>
   )
 }

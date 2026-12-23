@@ -6,9 +6,10 @@
 //! provider. Nothing here writes to the process environment, so stored
 //! secrets never reach shells, terminals, or plugins started by the server.
 //!
-//! Each provider holds an ordered list of credentials. The order is the
-//! priority: the selection sticks to the credential in use until it fails
-//! (see [`set_cooldown`]), then falls through to the next one that is ready.
+//! Each provider holds a list of credentials. New sessions take turns across
+//! them and stay on the one they got until it fails (see [`claim`]), since a
+//! provider's prompt cache belongs to one account. A credential marked
+//! `backup` serves only while no other one is ready.
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -23,7 +24,8 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 const HEADER: &str = "# OpenAgentd credentials: provider keys, OAuth accounts and named secrets.\n\
 # Keep this file private. Manage it in Settings -> Providers, or edit it while\n\
-# the server is stopped. Credentials are tried top to bottom per provider.\n";
+# the server is stopped. New sessions take turns across a provider's\n\
+# credentials; one with `backup: true` is used only when the others are limited.\n";
 
 /// The whole file.
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -53,6 +55,10 @@ pub struct Credential {
     pub label: String,
     #[serde(default, skip_serializing_if = "is_false")]
     pub disabled: bool,
+    /// Kept out of the rotation: used only while no other credential of the
+    /// provider is ready.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub backup: bool,
     /// Values named like the environment variables they stand in for
     /// (`OPENAI_API_KEY`, `ROUTER9_BASE_URL`, …).
     #[serde(default, skip_serializing_if = "IndexMap::is_empty", deserialize_with = "scalar_map")]
@@ -95,6 +101,7 @@ impl std::fmt::Debug for Credential {
             .field("id", &self.id)
             .field("label", &self.label)
             .field("disabled", &self.disabled)
+            .field("backup", &self.backup)
             .field("values", &self.values.keys().collect::<Vec<_>>())
             .field("oauth", &self.oauth.as_ref().map(|_| "<redacted>"))
             .finish()
@@ -144,7 +151,7 @@ impl CredentialsFile {
         }
         Some(c)
     }
-    /// Credentials that may serve requests, in priority order.
+    /// Credentials that may serve requests, in stored order.
     pub fn enabled(&self, provider_id: &str) -> Vec<&Credential> {
         self.provider(provider_id).iter().filter(|c| !c.disabled).collect()
     }
@@ -362,10 +369,66 @@ pub struct Cooldown {
     pub reason: String,
 }
 
+/// How long a session keeps its credential after its last request. Any
+/// prompt cache is gone by then, so it may as well take a new turn.
+const SESSION_IDLE_S: f64 = 24.0 * 3600.0;
+
+/// The credential one session's requests go to.
+struct Assigned {
+    id: String,
+    /// Unix seconds of the session's latest request.
+    used_at: f64,
+}
+
 #[derive(Default)]
 struct PoolState {
-    current: HashMap<String, String>,
+    /// provider → the rotation credential given out last.
+    last: HashMap<String, String>,
+    /// (provider, session) → the credential it is on.
+    sessions: HashMap<(String, String), Assigned>,
     cooldowns: HashMap<(String, String), Cooldown>,
+}
+
+impl PoolState {
+    fn cooldown(&self, provider_id: &str, id: &str) -> Option<&Cooldown> {
+        self.cooldowns.get(&(provider_id.to_string(), id.to_string())).filter(|c| c.until > now_s())
+    }
+
+    fn ready(&self, provider_id: &str, c: &Credential) -> bool {
+        self.cooldown(provider_id, &c.id).is_none()
+    }
+
+    /// The credential whose turn it is: the next ready one in the rotation,
+    /// else the first ready backup, else the one that recovers first.
+    fn next<'a>(&self, provider_id: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
+        let last = self.last.get(provider_id).and_then(|id| enabled.iter().position(|c| c.id == *id));
+        let (head, tail) = enabled.split_at(last.map_or(0, |i| i + 1));
+        let turn = tail.iter().chain(head).copied().find(|c| !c.backup && self.ready(provider_id, c));
+        let until = |c: &Credential| self.cooldown(provider_id, &c.id).map_or(0.0, |c| c.until);
+        turn.or_else(|| enabled.iter().copied().find(|c| self.ready(provider_id, c))).or_else(|| enabled.iter().copied().min_by(|a, b| until(a).total_cmp(&until(b))))
+    }
+
+    /// The credential `session` is on, while it may stay there: ready, and
+    /// not a backup once a rotation credential is ready again.
+    fn held<'a>(&self, provider_id: &str, session: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
+        let on = self.sessions.get(&(provider_id.to_string(), session.to_string()))?;
+        let c = enabled.iter().copied().find(|c| c.id == on.id && self.ready(provider_id, c))?;
+        let relieved = c.backup && enabled.iter().any(|o| !o.backup && self.ready(provider_id, o));
+        (!relieved).then_some(c)
+    }
+
+    fn assign(&mut self, provider_id: &str, session: &str, c: &Credential) {
+        let now = now_s();
+        let key = (provider_id.to_string(), session.to_string());
+        let moved = self.sessions.get(&key).is_none_or(|on| on.id != c.id);
+        if moved {
+            self.sessions.retain(|_, on| now - on.used_at < SESSION_IDLE_S);
+            if !c.backup {
+                self.last.insert(provider_id.to_string(), c.id.clone());
+            }
+        }
+        self.sessions.insert(key, Assigned { id: c.id.clone(), used_at: now });
+    }
 }
 
 fn state() -> &'static Mutex<PoolState> {
@@ -387,71 +450,43 @@ pub fn set_cooldown(provider_id: &str, id: &str, until: f64, reason: &str) {
     }
 }
 
-/// The active cooldown of a credential (expired ones are dropped).
+/// The active cooldown of a credential.
 pub fn cooldown(provider_id: &str, id: &str) -> Option<Cooldown> {
-    let mut s = state().lock().unwrap();
-    let key = (provider_id.to_string(), id.to_string());
-    match s.cooldowns.get(&key) {
-        Some(c) if c.until > now_s() => Some(c.clone()),
-        Some(_) => {
-            s.cooldowns.remove(&key);
-            None
-        }
-        None => None,
-    }
+    state().lock().unwrap().cooldown(provider_id, id).cloned()
 }
 
 pub fn clear_cooldown(provider_id: &str, id: &str) {
     state().lock().unwrap().cooldowns.remove(&(provider_id.to_string(), id.to_string()));
 }
 
-/// The credential the provider's requests stick to.
-pub fn current(provider_id: &str) -> Option<String> {
-    state().lock().unwrap().current.get(provider_id).cloned()
-}
-
-pub fn set_current(provider_id: &str, id: &str) {
-    state().lock().unwrap().current.insert(provider_id.to_string(), id.to_string());
-}
-
-/// Forget the sticky credential, so the next request starts from the top of
-/// the list. A manual reorder calls this: the user's new first choice is
-/// used at once, even though switching costs the provider's prompt cache.
-pub fn clear_current(provider_id: &str) {
-    state().lock().unwrap().current.remove(provider_id);
-}
-
-/// The credential the next request uses: the sticky current one while it is
-/// ready, else the first ready one in order, else (all cooling down) the one
-/// that recovers first. `None` only when nothing is enabled. Read-only: the
-/// pool makes its pick current once a request goes out on it.
+/// The credential the next new session starts on (see [`claim`]). Read-only:
+/// it takes no turn, so requests outside a session (a connection test, a web
+/// search) use it too. `None` only when nothing is enabled.
 pub fn select<'a>(provider_id: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
-    if enabled.is_empty() {
-        return None;
-    }
-    let ready = |c: &Credential| cooldown(provider_id, &c.id).is_none();
-    if let Some(cur) = current(provider_id) {
-        if let Some(c) = enabled.iter().find(|c| c.id == cur && ready(c)) {
-            return Some(c);
-        }
-    }
-    let until = |c: &Credential| cooldown(provider_id, &c.id).map(|c| c.until).unwrap_or(0.0);
-    enabled.iter().find(|c| ready(c)).or_else(|| enabled.iter().min_by(|a, b| until(a).total_cmp(&until(b)))).copied()
+    state().lock().unwrap().next(provider_id, enabled)
 }
 
-/// After `failed_id` failed: the next ready credential after it in order
-/// (wrapping), made current. `None` when no other credential is ready.
-pub fn rotate_from<'a>(provider_id: &str, failed_id: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
-    let start = enabled.iter().position(|c| c.id == failed_id).map(|i| i + 1).unwrap_or(0);
-    let n = enabled.len();
-    for k in 0..n {
-        let c = enabled[(start + k) % n];
-        if c.id != failed_id && cooldown(provider_id, &c.id).is_none() {
-            set_current(provider_id, &c.id);
-            return Some(c);
-        }
+/// The credential `session`'s next request goes to. It stays on the one it
+/// has while that is ready; a new session, or one whose credential is
+/// cooling, takes the next turn in the rotation. A backup is given out only
+/// while no rotation credential is ready, and left as soon as one is.
+///
+/// Choosing and recording happen under one lock, so two sessions starting at
+/// once get different credentials. With everything cooling, the one that
+/// recovers first is returned and nothing is recorded.
+pub fn claim<'a>(provider_id: &str, session: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
+    let mut s = state().lock().unwrap();
+    let c = s.held(provider_id, session, enabled).or_else(|| s.next(provider_id, enabled))?;
+    if s.ready(provider_id, c) {
+        s.assign(provider_id, session, c);
     }
-    None
+    Some(c)
+}
+
+/// Put `session` on `c`: the credential its request went to after the
+/// claimed one could not be used.
+pub fn assign(provider_id: &str, session: &str, c: &Credential) {
+    state().lock().unwrap().assign(provider_id, session, c);
 }
 
 /// Seconds until the earliest cooling credential (other than `except`)
@@ -480,7 +515,7 @@ pub fn env_override(name: &str) -> Option<String> {
     crate::env::os_environ(name).filter(|v| !v.is_empty())
 }
 
-/// The credential currently serving `provider_id` (see [`select`]).
+/// The credential the next new session of `provider_id` uses (see [`select`]).
 pub fn active(provider_id: &str) -> Option<Credential> {
     let f = snapshot();
     let enabled = f.enabled(provider_id);
@@ -497,7 +532,7 @@ pub fn lookup(provider_id: Option<&str>, name: &str) -> String {
     stored(provider_id, name).unwrap_or_default()
 }
 
-/// What the credential now serving `provider_id` (see [`select`]) stores under `name`.
+/// What the credential next in turn for `provider_id` (see [`select`]) stores under `name`.
 fn active_value(f: &CredentialsFile, provider_id: &str, name: &str) -> Option<String> {
     let enabled = f.enabled(provider_id);
     select(provider_id, &enabled).and_then(|c| c.value(name)).map(String::from)
@@ -656,46 +691,147 @@ mod tests {
         assert!(snapshot_from(&p).providers.is_empty());
     }
 
-    #[test]
-    fn selection_sticks_to_the_current_credential_then_falls_through() {
-        let pid = "test-select-sticky";
-        let (a, b, c) = (cred("a", "1"), cred("b", "2"), cred("c", "3"));
-        let enabled = vec![&a, &b, &c];
-        assert_eq!(select(pid, &enabled).unwrap().id, "a");
-        set_cooldown(pid, "a", now_s() + 60.0, "quota");
-        assert_eq!(rotate_from(pid, "a", &enabled).unwrap().id, "b");
-        clear_cooldown(pid, "a");
-        assert_eq!(select(pid, &enabled).unwrap().id, "b", "a recovered, but b keeps serving until it fails");
-        set_cooldown(pid, "b", now_s() + 60.0, "quota");
-        assert_eq!(rotate_from(pid, "b", &enabled).unwrap().id, "c", "fall through in order after the failed one");
+    fn backup(id: &str) -> Credential {
+        Credential { backup: true, ..cred(id, id) }
+    }
+
+    fn cool(pid: &str, id: &str, secs: f64) {
+        set_cooldown(pid, id, now_s() + secs, "quota");
     }
 
     #[test]
-    fn after_a_reorder_the_new_first_ready_credential_is_used() {
-        let pid = "test-select-reorder";
+    fn new_sessions_take_turns_and_each_stays_on_its_credential() {
+        let pid = "test-turns";
+        let (a, b, c, spare) = (cred("a", "1"), cred("b", "2"), cred("c", "3"), backup("spare"));
+        let enabled = vec![&a, &spare, &b, &c];
+        let on = |s: &str| claim(pid, s, &enabled).unwrap().id.clone();
+        assert_eq!(["s1", "s2", "s3", "s4"].map(on), ["a", "b", "c", "a"], "in turn, never the backup");
+        assert_eq!(["s2", "s2", "s1", "s3"].map(on), ["b", "b", "a", "c"], "an open session keeps its credential");
+        assert_eq!(on("s5"), "b", "their requests took no turn");
+    }
+
+    #[test]
+    fn a_limit_spreads_its_sessions_over_the_others_and_they_stay_there() {
+        let pid = "test-spread";
         let (a, b, c) = (cred("a", "1"), cred("b", "2"), cred("c", "3"));
-        set_current(pid, "a");
-        let reordered = vec![&c, &b, &a];
-        assert_eq!(select(pid, &reordered).unwrap().id, "a", "sticky while nothing changed");
-        clear_current(pid);
-        assert_eq!(select(pid, &reordered).unwrap().id, "c");
-        clear_current(pid);
-        set_cooldown(pid, "c", now_s() + 60.0, "quota");
-        assert_eq!(select(pid, &reordered).unwrap().id, "b", "a cooling first choice is skipped");
+        let enabled = vec![&a, &b, &c];
+        let on = |s: &str| claim(pid, s, &enabled).unwrap().id.clone();
+        for s in ["s1", "s2", "s3", "s4"] {
+            on(s);
+        }
+        cool(pid, "a", 60.0);
+        assert_eq!(["s1", "s4"].map(on), ["b", "c"], "the two sessions on a part ways");
+        clear_cooldown(pid, "a");
+        assert_eq!(["s1", "s4"].map(on), ["b", "c"], "a recovered, but moving back would lose their cache");
+    }
+
+    /// Four keys in rotation and one backup: the backup serves only while all
+    /// four are limited, and is left as soon as one of them recovers.
+    #[test]
+    fn the_backup_serves_only_while_every_rotation_credential_is_limited() {
+        let pid = "test-backup";
+        let keys = ["k1", "k2", "k3", "k4"].map(|k| cred(k, k));
+        let spare = backup("spare");
+        let mut enabled: Vec<&Credential> = keys.iter().collect();
+        enabled.insert(0, &spare);
+        let on = |s: &str| claim(pid, s, &enabled).unwrap().id.clone();
+        assert_eq!(on("s1"), "k1");
+        for k in ["k1", "k2", "k3"] {
+            cool(pid, k, 60.0);
+        }
+        assert_eq!(["s1", "s2"].map(on), ["k4", "k4"], "one key is left: the backup waits");
+        cool(pid, "k4", 60.0);
+        assert_eq!(["s1", "s2", "s3"].map(on), ["spare", "spare", "spare"]);
+        assert_eq!(select(pid, &enabled).unwrap().id, "spare");
+        clear_cooldown(pid, "k3");
+        assert_eq!(["s1", "s2", "s4"].map(on), ["k3", "k3", "k3"], "one key reset: everyone leaves the backup");
+    }
+
+    #[test]
+    fn several_backups_are_used_in_list_order() {
+        let pid = "test-backups-only";
+        let (a, b) = (backup("a"), backup("b"));
+        let enabled = vec![&a, &b];
+        let on = |s: &str| claim(pid, s, &enabled).unwrap().id.clone();
+        assert_eq!(["s1", "s2"].map(on), ["a", "a"], "backups do not take turns");
+        cool(pid, "a", 60.0);
+        assert_eq!(on("s1"), "b");
+        clear_cooldown(pid, "a");
+        assert_eq!(["s1", "s3"].map(on), ["b", "a"], "s1 keeps its cache on b");
     }
 
     #[test]
     fn when_everything_cools_down_the_first_to_recover_is_chosen() {
         let pid = "test-select-all-cooling";
-        let (a, b) = (cred("a", "1"), cred("b", "2"));
+        let (a, b) = (cred("a", "1"), backup("b"));
         let enabled = vec![&a, &b];
-        set_cooldown(pid, "a", now_s() + 600.0, "quota");
-        set_cooldown(pid, "b", now_s() + 30.0, "rate_limit");
-        assert!(rotate_from(pid, "a", &enabled).is_none());
+        assert_eq!(claim(pid, "s1", &enabled).unwrap().id, "a");
+        cool(pid, "a", 600.0);
+        cool(pid, "b", 30.0);
         assert_eq!(select(pid, &enabled).unwrap().id, "b");
+        assert_eq!(claim(pid, "s1", &enabled).unwrap().id, "b");
         let wait = earliest_recovery(pid, &enabled, None).unwrap();
         assert!((25.0..=30.0).contains(&wait), "{wait}");
         assert!(earliest_recovery(pid, &enabled, Some("b")).unwrap() > 500.0);
+        clear_cooldown(pid, "a");
+        clear_cooldown(pid, "b");
+        assert_eq!(claim(pid, "s1", &enabled).unwrap().id, "a", "a wait moved the session nowhere");
+    }
+
+    #[test]
+    fn credentials_added_removed_or_turned_off_join_and_leave_the_rotation() {
+        let pid = "test-membership";
+        let (a, b, c) = (cred("a", "1"), cred("b", "2"), cred("c", "3"));
+        let on = |s: &str, enabled: &[&Credential]| claim(pid, s, enabled).map(|c| c.id.clone());
+        assert_eq!(on("s1", &[&a, &b]).as_deref(), Some("a"));
+        assert_eq!(on("s2", &[&a, &b]).as_deref(), Some("b"));
+        assert_eq!(on("s3", &[&a, &b, &c]).as_deref(), Some("c"), "an added one gets its turn");
+        assert_eq!(on("s1", &[&b, &c]).as_deref(), Some("b"), "its credential is gone: the session moves on");
+        assert_eq!(on("s4", &[]), None);
+    }
+
+    #[test]
+    fn select_takes_no_turn() {
+        let pid = "test-select-read-only";
+        let (a, b) = (cred("a", "1"), cred("b", "2"));
+        assert_eq!(select(pid, &[&a, &b]).unwrap().id, "a");
+        assert_eq!(select(pid, &[&a, &b]).unwrap().id, "a");
+        assert_eq!(claim(pid, "s1", &[&a, &b]).unwrap().id, "a");
+        assert_eq!(select(pid, &[&a, &b]).unwrap().id, "b");
+    }
+
+    #[test]
+    fn sessions_starting_at_once_get_different_credentials() {
+        let pid = "test-race";
+        let creds: Vec<Credential> = (0..8).map(|i| cred(&format!("c{i}"), "k")).collect();
+        let enabled: Vec<&Credential> = creds.iter().collect();
+        let gate = std::sync::Barrier::new(8);
+        let mut got: Vec<String> = std::thread::scope(|sc| {
+            let runs: Vec<_> = (0..8)
+                .map(|i| {
+                    let (gate, enabled) = (&gate, &enabled);
+                    sc.spawn(move || {
+                        gate.wait();
+                        claim(pid, &format!("s{i}"), enabled).unwrap().id.clone()
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        got.sort();
+        assert_eq!(got, (0..8).map(|i| format!("c{i}")).collect::<Vec<_>>());
+    }
+
+    /// Files from before the mark load with every credential in the rotation,
+    /// and an unmarked one is written as it was.
+    #[test]
+    fn the_backup_mark_is_optional_in_the_file() {
+        let mut f = CredentialsFile::parse("providers:\n  openai:\n  - id: a\n  - id: b\n").unwrap();
+        assert!(f.provider("openai").iter().all(|c| !c.backup));
+        f.find_mut("openai", "b").unwrap().backup = true;
+        let text = f.to_yaml();
+        assert_eq!(text.matches("backup: true\n").count(), 1, "{text}");
+        assert!(CredentialsFile::parse(&text).unwrap().find("openai", "b").unwrap().backup);
     }
 
     /// A spend cap does not lift with time, so it never sets the wait: the
@@ -737,14 +873,6 @@ mod tests {
 
         assert_eq!(f.remove_oauth_accounts("copilot"), 2);
         assert_eq!(f.provider("copilot").iter().map(|c| c.id.clone()).collect::<Vec<_>>(), [keep]);
-    }
-
-    #[test]
-    fn select_does_not_move_the_sticky_credential() {
-        let pid = "test-select-read-only";
-        let (a, b) = (cred("a", "1"), cred("b", "2"));
-        assert_eq!(select(pid, &[&a, &b]).unwrap().id, "a");
-        assert_eq!(current(pid), None, "only a request that goes out makes a credential current");
     }
 
     /// What a plugin bundle's lookup may reach: one provider's active credential, nothing around it.

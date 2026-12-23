@@ -50,7 +50,7 @@ const renderCard = (provider: ProviderInfo, defaultExpanded = true) => renderPro
 function cred(overrides: Partial<StoredCredential>): StoredCredential {
   return {
     id: 'cred_a', label: 'Personal', disabled: false, kind: 'oauth', hint: null, settings: {},
-    status: 'ready', in_use: false, cooldown_until: null, cooldown_reason: null, ...overrides,
+    status: 'ready', backup: false, next: false, cooldown_until: null, cooldown_reason: null, ...overrides,
   }
 }
 
@@ -59,7 +59,7 @@ const codex: ProviderInfo = {
   env_var: '', env_vars: [], oauth_command: '', docs_url: '', is_configured: true, is_saved: true, is_reachable: true,
   cached_models: [], visible_models: [], is_disconnected: false, public_access: false,
   env_pinned: false, supports_multiple_credentials: true, supports_credential_usage: true, supports_usage: true,
-  stored_credentials: [cred({ id: 'cred_a', label: 'Personal', in_use: true }), cred({ id: 'cred_b', label: 'Work' })],
+  stored_credentials: [cred({ id: 'cred_a', label: 'Personal', next: true }), cred({ id: 'cred_b', label: 'Work' })],
 }
 
 /** Opening a card reads no usage; this presses every Refresh that is allowed. */
@@ -91,7 +91,7 @@ describe('ProviderCard — usage per sign-in profile', () => {
 
   it('does the same for a single account', async () => {
     usageByCredential({ cred_a: 9 })
-    renderCard({ ...codex, stored_credentials: [cred({ id: 'cred_a', label: 'Personal', in_use: true })] })
+    renderCard({ ...codex, stored_credentials: [cred({ id: 'cred_a', label: 'Personal', next: true })] })
     await refreshAll()
     expect(await within(rowFor('Personal')).findByText('9% used')).toBeTruthy()
     expect(usageCalls()).toHaveLength(1)
@@ -218,7 +218,7 @@ describe('ProviderCard — usage states', () => {
   const retryIn = (s: number) => Date.now() / 1000 + s
   const rateLimited = (s: number, lastGood: object | null) =>
     json({ detail: { code: 'usage_rate_limited', message: 'Usage is rate-limited.', retry_at: retryIn(s), retry_after: s, last_good: lastGood } }, 429)
-  const one = { ...codex, stored_credentials: [cred({ id: 'cred_a', label: 'Personal', in_use: true })] }
+  const one = { ...codex, stored_credentials: [cred({ id: 'cred_a', label: 'Personal', next: true })] }
 
   it('shows a countdown and the stale snapshot with its original time on a 429', async () => {
     const updated = Math.floor(Date.now() / 1000) - 240
@@ -335,15 +335,15 @@ describe('ProviderCard — usage states', () => {
     expect(usageCalls()).toHaveLength(2)
   })
 
-  it('does not refetch any usage after reordering', async () => {
+  it('does not refetch any usage after an account moves to the backups', async () => {
     respond = (call) => (call.path.endsWith('/usage') ? json({ provider: 'codex', limits: [limit(10)] }) : json({}))
     renderCard(codex)
     await refreshAll()
     await within(rowFor('Personal')).findByText('10% used')
     await within(rowFor('Work')).findByText('10% used')
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Personal' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
-    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Use as backup' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
     await new Promise((r) => setTimeout(r, 80))
     expect(usageCalls()).toHaveLength(2)
   })

@@ -1,13 +1,15 @@
 //! A provider backed by every enabled credential of one provider id. Each
-//! request goes to the credential selected by `appv3_core::credentials`
-//! (sticky, falling through in priority order); `rotate_credential` moves
-//! the provider on after a quota, rate-limit, or auth failure.
+//! conversation ([`LlmProvider::bind_session`]) stays on the credential
+//! `appv3_core::credentials::claim` gave it, and new ones take turns;
+//! `rotate_credential` moves the conversation on after a quota, rate-limit,
+//! or auth failure. Without a conversation (a connection test, a web search)
+//! requests go to the credential next in turn and take no turn.
 //!
 //! A session may lock one credential ([`PIN_KWARG`]): its requests start on
-//! that credential whenever it is ready, and the shared "in use" choice is
-//! never moved. A cooling or rejected lock falls through to the other ready
-//! credentials like any other session, and the session goes back to it once
-//! it recovers. Only when every credential is cooling does the caller wait.
+//! that credential whenever it is ready, and take no turn. A cooling or
+//! rejected lock falls through to the rotation like any other session, and
+//! the session goes back to it once it recovers. Only when every credential
+//! is cooling does the caller wait.
 
 use crate::creds::CredentialStore;
 use crate::factory::build_member;
@@ -72,7 +74,7 @@ pub fn is_poolable(provider_id: &str) -> bool {
 }
 
 /// Pending sign-ins and revoked plugin accounts remain visible in Settings,
-/// but cannot serve a request or become the account shown as in use.
+/// but cannot serve a request or become the account shown as next.
 pub fn enabled_credentials<'a>(provider_id: &str, f: &'a store::CredentialsFile) -> Vec<&'a Credential> {
     let mut enabled = f.enabled(provider_id);
     if crate::plugin::find_provider_plugin(provider_id).is_some_and(|p| p.info().supports_multiple_credentials && p.info().kind == "oauth") {
@@ -121,8 +123,17 @@ pub fn build_pooled(name: &str, model: &str, mut kw: Kwargs) -> ProviderResult<A
     if !is_poolable(name) || env_pinned(name) || !has_stored {
         return build_member(name, model, kw, &CredentialStore::for_provider(name, Default::default()), None);
     }
-    let pool = PooledProvider { provider_id: name.into(), model: model.into(), kw, members: Mutex::default(), first: OnceLock::new(), pinned, served: Mutex::default() };
-    // Build the credential in use now, so a bad model or credential fails
+    let pool = PooledProvider {
+        provider_id: name.into(),
+        model: model.into(),
+        kw,
+        members: Mutex::default(),
+        first: OnceLock::new(),
+        pinned,
+        session: Mutex::default(),
+        served: Mutex::default(),
+    };
+    // Build the credential next in turn now, so a bad model or credential fails
     // the build as it did before pooling.
     pool.member_blocking()?;
     Ok(Arc::new(pool))
@@ -141,6 +152,8 @@ pub struct PooledProvider {
     first: OnceLock<Arc<dyn LlmProvider>>,
     /// The credential a locked session starts on while it is ready.
     pinned: Option<String>,
+    /// The conversation the requests belong to: its root session's id.
+    session: Mutex<Option<String>>,
     /// The credential the latest request went to.
     served: Mutex<Option<String>>,
 }
@@ -169,8 +182,8 @@ impl PooledProvider {
         self.members.lock().unwrap().get(&c.id).filter(|(built_from, _)| built_from.values == c.values && built_from.oauth == c.oauth).map(|(_, p)| p.clone())
     }
 
-    /// Use a member for the next request: cache a fresh build and make its
-    /// credential the one requests stick to.
+    /// Use a member for the next request: cache a fresh build and keep the
+    /// conversation on its credential.
     fn adopt(&self, c: Credential, p: Arc<dyn LlmProvider>, built: bool) -> (String, Arc<dyn LlmProvider>) {
         if built {
             // Re-read: a refresh during the build rewrote the stored tokens.
@@ -178,28 +191,34 @@ impl PooledProvider {
             self.members.lock().unwrap().insert(c.id.clone(), (fresh, p.clone()));
             let _ = self.first.set(p.clone());
         }
-        // A locked session never moves the choice other sessions share.
-        if self.pinned.is_none() {
-            store::set_current(&self.provider_id, &c.id);
+        // A lock takes no turn, and a cooling pick is only a wait.
+        if self.pinned.as_ref() != Some(&c.id) && store::cooldown(&self.provider_id, &c.id).is_none() {
+            if let Some(session) = self.session.lock().unwrap().as_deref() {
+                store::assign(&self.provider_id, session, &c);
+            }
         }
         *self.served.lock().unwrap() = Some(c.id.clone());
         (c.id, p)
     }
 
     /// Candidates in the order to try: the session's locked credential while
-    /// it is ready, else the selected one, then the rest of the ready ones in
-    /// priority order.
+    /// it is ready, else the conversation's own (its turn in the rotation
+    /// when it has none), then the other ready ones, backups last.
     fn candidates(&self) -> ProviderResult<Vec<Credential>> {
         let f = store::snapshot();
         let enabled = enabled_credentials(&self.provider_id, &f);
         let ready = |c: &Credential| store::cooldown(&self.provider_id, &c.id).is_none();
         let locked = self.pinned.as_ref().and_then(|pin| enabled.iter().find(|c| &c.id == pin && ready(c)).copied());
-        let Some(first) = locked.or_else(|| store::select(&self.provider_id, &enabled)).cloned() else {
+        let pick = || match self.session.lock().unwrap().as_deref() {
+            Some(session) => store::claim(&self.provider_id, session, &enabled),
+            None => store::select(&self.provider_id, &enabled),
+        };
+        let Some(first) = locked.or_else(pick).cloned() else {
             return Err(ProviderError::Unconfigured(format!("No enabled credential for '{}'. Add or enable one in Settings → Model providers.", self.provider_id)));
         };
-        let mut out = vec![first.clone()];
-        out.extend(enabled.iter().filter(|c| c.id != first.id && ready(c)).map(|c| (*c).clone()));
-        Ok(out)
+        let mut rest: Vec<Credential> = enabled.iter().filter(|c| c.id != first.id && ready(c)).map(|c| (*c).clone()).collect();
+        rest.sort_by_key(|c| c.backup);
+        Ok(std::iter::once(first).chain(rest).collect())
     }
 
     fn on_build_failure(&self, c: &Credential, e: &ProviderError) {
@@ -293,6 +312,9 @@ impl LlmProvider for PooledProvider {
             None => Some(format!("{}:{}", self.provider_id, self.model)),
         }
     }
+    fn bind_session(&self, root: &str) {
+        *self.session.lock().unwrap() = Some(root.to_string());
+    }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let (id, p) = self.member().await?;
         p.chat(messages, tools, kwargs).await.map_err(|e| tag(e, &id))
@@ -330,38 +352,20 @@ impl LlmProvider for PooledProvider {
     fn rotate_credential(&self, err: &ProviderError, reason: &str, cooldown_secs: f64) -> Option<String> {
         let failed = err.header(CREDENTIAL_HEADER)?.to_string();
         let until = store::now_s() + cooldown_secs.max(1.0);
-        let label = |c: &Credential| if c.label.is_empty() { c.id.clone() } else { c.label.clone() };
-        if self.pinned.is_some() {
-            // The cooldown is shared (every session skips the key); never
-            // shorten a longer one.
-            if store::cooldown(&self.provider_id, &failed).is_none_or(|c| c.until < until) {
-                store::set_cooldown(&self.provider_id, &failed, until, reason);
-            }
-            // Go on where the next request will: the other ready credential
-            // `candidates` puts first. The shared choice stays where it is.
-            let next = self.candidates().ok()?.into_iter().next().filter(|c| c.id != failed && store::cooldown(&self.provider_id, &c.id).is_none())?;
-            tracing::warn!(
-                "provider_credential_switched provider={} from={} to={} reason={} cooldown_s={:.0} locked=true",
-                self.provider_id,
-                failed,
-                next.id,
-                reason,
-                cooldown_secs
-            );
-            return Some(label(&next));
-        }
+        // Shared: every session skips the credential. A longer cooldown stays.
         store::set_cooldown(&self.provider_id, &failed, until, reason);
-        let f = store::snapshot();
-        let enabled = enabled_credentials(&self.provider_id, &f);
-        // Another session may already have moved on.
-        if let Some(cur) = store::current(&self.provider_id).filter(|c| *c != failed) {
-            if let Some(c) = enabled.iter().find(|c| c.id == cur && store::cooldown(&self.provider_id, &c.id).is_none()) {
-                return Some(label(c));
-            }
-        }
-        let next = store::rotate_from(&self.provider_id, &failed, &enabled)?;
-        tracing::warn!("provider_credential_switched provider={} from={} to={} reason={} cooldown_s={:.0}", self.provider_id, failed, next.id, reason, cooldown_secs);
-        Some(label(next))
+        // Where the next request will go.
+        let next = self.candidates().ok()?.into_iter().next().filter(|c| store::cooldown(&self.provider_id, &c.id).is_none())?;
+        tracing::warn!(
+            "provider_credential_switched provider={} from={} to={} reason={} cooldown_s={:.0} locked={}",
+            self.provider_id,
+            failed,
+            next.id,
+            reason,
+            cooldown_secs,
+            self.pinned.is_some()
+        );
+        Some(label_of(&next))
     }
     fn credential_recovery_secs(&self) -> Option<f64> {
         let f = store::snapshot();

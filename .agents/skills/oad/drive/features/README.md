@@ -14,6 +14,7 @@ view; find code paths in the source when you need them.
 | [Model protocols](protocols.md) | `protocols` | Text and a tool call over Anthropic Messages and OpenAI Responses, picked the way a user picks a model |
 | [Composer overlays](composer-overlays.md) | `composer-overlays` | A running tool row sweeps its name and target with no word; the waiting list shows the live mark; the "+" menu keeps its own padding; the "@" list's lit row keeps its inset; the canvas strip sits on the chat's tone with no line |
 | [Run picker](run-picker.md) | `run-picker` | A model and its thinking level on one pane, ⌥→ and Tab on a desktop and taps on a phone; `/think` opens on Thinking; the turn runs with the level |
+| [Account rotation and backups](account-rotation.md) | `account-rotation` | Five keys, one a backup: sessions start on keys 1 to 4 in turn and stay there; the backup answers only while all four are limited |
 | [Key and account cooldowns](cooldown.md) | `cooldown` | A rate-limited key hands the turn to the next one; the picker and Settings show it cooling, then ready again when the cooldown ends, with no reload |
 | [Key and account cooldowns](cooldown.md) | `usage-limit` | A signed-in account whose weekly window is at 100% says "Usage limit reached · resets in …" in Settings, not Ready |
 | [Chat width](chat-width.md) | `chat-width` | Full lets the transcript fill the chat panel, a wide table whole; it is remembered, and switching from ⌘K keeps the turn being read in place |

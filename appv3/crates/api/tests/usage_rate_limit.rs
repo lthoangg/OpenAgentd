@@ -103,7 +103,6 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
     let updated_at = body["updated_at"].clone();
 
     // Summary and profile reads share the resolved account, even under force refresh.
-    appv3_core::credentials::set_current("usage-test", "a");
     let (_, _, summary) = get(&app, "/api/settings/providers/usage-summary?force_refresh=true").await;
     let item = summary["items"].as_array().unwrap().iter().find(|i| i["provider"] == "usage-test").unwrap();
     assert_eq!(item["status"], "rate_limited");
@@ -117,7 +116,9 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(body["detail"]["last_good"]["updated_at"], updated_at);
     assert_eq!(body["detail"]["last_good"]["stale"], true);
-    appv3_core::credentials::set_current("usage-test", "b");
+    // A session starting on `a` makes `b` the next in turn.
+    let file = appv3_core::credentials::snapshot();
+    assert_eq!(appv3_core::credentials::claim("usage-test", "s1", &file.enabled("usage-test")).unwrap().id, "a");
     let (_, _, summary) = get(&app, "/api/settings/providers/usage-summary?force_refresh=true").await;
     let item = summary["items"].as_array().unwrap().iter().find(|i| i["provider"] == "usage-test").unwrap();
     assert_eq!(item["status"], "rate_limited");

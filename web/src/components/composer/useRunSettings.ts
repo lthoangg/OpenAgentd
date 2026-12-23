@@ -58,7 +58,7 @@ export function useRunSettings(workspace: string | null): RunSettings {
   })))
   const servedLabel = useAgentStore(selectServedLabel)
   // A switch (or an answer on another account) changes which accounts are
-  // cooling and which one is in use: read the accounts again. The first
+  // cooling and which one is next: read the accounts again. The first
   // answer seen counts too: a composer that mounts after a failover (a new
   // chat becoming its chat view) holds a list from before it.
   const queryClient = useQueryClient()

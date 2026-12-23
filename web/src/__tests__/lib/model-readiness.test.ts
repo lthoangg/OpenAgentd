@@ -26,7 +26,7 @@ function provider(id: string, overrides: Partial<ProviderInfo> = {}): ProviderIn
   }
 }
 
-const storedKey = { id: 'c1', label: 'Default', disabled: false, kind: 'api_key' as const, hint: '…abcd', settings: {}, status: 'ready' as const, in_use: true, cooldown_until: null, cooldown_reason: null }
+const storedKey = { id: 'c1', label: 'Default', disabled: false, kind: 'api_key' as const, hint: '…abcd', settings: {}, status: 'ready' as const, backup: false, next: true, cooldown_until: null, cooldown_reason: null }
 
 describe('modelReadiness', () => {
   it('is unknown while providers or agents are still loading', () => {

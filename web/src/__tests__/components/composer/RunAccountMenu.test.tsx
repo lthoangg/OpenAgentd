@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 
 function credential(id: string, label: string, extra: Partial<StoredCredential> = {}): StoredCredential {
-  return { id, label, disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', in_use: false, cooldown_until: null, cooldown_reason: null, ...extra }
+  return { id, label, disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', backup: false, next: false, cooldown_until: null, cooldown_reason: null, ...extra }
 }
 
 function settings(over: Partial<RunSettings> = {}): RunSettings {
@@ -197,7 +197,7 @@ describe('RunAccountMenu', () => {
   })
 
   it('checks the account in use when nothing is locked', () => {
-    const accounts = [credential('work', 'Work'), credential('home', 'Home', { in_use: true })]
+    const accounts = [credential('work', 'Work'), credential('home', 'Home', { next: true })]
     wrap(<RunAccountMenu settings={withAccounts(accounts, { inUseAccount: accounts[1] })} onDone={() => {}} onStep={() => {}} />)
     expect(screen.getByRole('radio', { name: /Home/ }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('false')
@@ -262,7 +262,7 @@ describe('RunAccountMenu', () => {
   describe('with one account', () => {
     /** A one-account OpenAI run whose usage is already in the cache. */
     function renderOne(limits: ProviderUsageResponse['limits'], touch = false) {
-      const accounts = [credential('work', 'Work', { in_use: true })]
+      const accounts = [credential('work', 'Work', { next: true })]
       const providerInfo = { id: 'openai', label: 'OpenAI', stored_credentials: accounts, supports_credential_usage: true } as ProviderInfo
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
       client.setQueryData(queryKeys.settings.providerUsage('openai', 'work'), { provider: 'openai', limits } satisfies ProviderUsageResponse)
@@ -296,7 +296,7 @@ describe('RunAccountMenu', () => {
   })
 
   it('shows the OpenAgentd account of the hosted model with its tokens left, and picking it locks nothing', () => {
-    const account = credential('acct-7f', 'OpenAgentd account', { in_use: true })
+    const account = credential('acct-7f', 'OpenAgentd account', { next: true })
     const providerInfo = { id: 'agentd', label: 'OpenAgentd', kind: 'account', hosted_account: 'acct-7f', stored_credentials: [] } as unknown as ProviderInfo
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(queryKeys.settings.providerUsage('agentd', 'acct-7f'), {

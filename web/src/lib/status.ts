@@ -29,6 +29,7 @@ export const STATUS = {
   scheduled: { label: 'Scheduled', tone: 'neutral' },
   idle: { label: 'Idle', tone: 'neutral' },
   inUse: { label: 'In use', tone: 'neutral' },
+  next: { label: 'Next', tone: 'neutral' },
   off: { label: 'Off', tone: 'neutral' },
   failed: { label: 'Failed', tone: 'error' },
   error: { label: 'Error', tone: 'error' },

@@ -35,9 +35,9 @@ describe('searchSettings', () => {
     }
   })
 
-  it('finds the fallback order of accounts under Models', () => {
-    for (const query of ['use first', 'rate limit', 'tried in this order', 'pinned']) {
-      expect(labelsFor(query)).toContain('setting:models:Accounts and fallback order')
+  it('finds the account rotation under Models', () => {
+    for (const query of ['round robin', 'rate limit', 'use as backup', 'pinned']) {
+      expect(labelsFor(query)).toContain('setting:models:Account rotation and backups')
     }
   })
 

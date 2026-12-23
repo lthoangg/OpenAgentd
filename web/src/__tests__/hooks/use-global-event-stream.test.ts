@@ -1216,6 +1216,17 @@ describe('handleGlobalEvent', () => {
     expect(await handleGlobalEvent(client, 'config_changed', { resources: ['unknown'] }, 1, () => 1)).toBe(false)
   })
 
+  it('refetches the lists and the open chat when the command line changed a session', async () => {
+    const client = new QueryClient()
+    const pinned = queryKeys.session.sessions.pinned()
+    client.setQueryData(pinned, { pages: [] })
+    const reconcileTurnTail = mock(async () => {})
+    useAgentStore.setState({ sessionId: 's1', _workspace: '/ws', reconcileTurnTail })
+    expect(await handleGlobalEvent(client, 'config_changed', { resources: ['sessions'] }, 1, () => 1)).toBe(true)
+    expect(client.getQueryState(pinned)?.isInvalidated).toBe(true)
+    expect(reconcileTurnTail).toHaveBeenCalledWith('s1', '/ws')
+  })
+
   it('refreshes MCP servers when one settles', async () => {
     const client = new QueryClient()
     client.setQueryData(queryKeys.mcp.list(), { servers: [] })

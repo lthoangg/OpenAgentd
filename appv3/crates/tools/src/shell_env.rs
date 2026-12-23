@@ -6,11 +6,16 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 /// Drops server auth, provider keys and other saved values from a command's
-/// environment, and marks the command as the agent's.
-pub(crate) fn scrubbed_env(cmd: &mut tokio::process::Command) {
+/// environment, and marks the command as the agent's, run by `session_id`.
+pub(crate) fn scrubbed_env(cmd: &mut tokio::process::Command, session_id: Option<&str>) {
     scrub(cmd);
     // Whoever embeds this tool, its commands are the agent's.
     cmd.env(appv3_core::auth::AGENT_MARKER_ENV, "1");
+    // A server started from an agent's shell inherits that agent's session.
+    match session_id {
+        Some(id) => cmd.env(appv3_core::auth::AGENT_SESSION_ENV, id),
+        None => cmd.env_remove(appv3_core::auth::AGENT_SESSION_ENV),
+    };
 }
 
 /// Drops server auth, provider keys and other saved values from a command's

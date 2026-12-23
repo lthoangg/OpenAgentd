@@ -47,8 +47,9 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
         "LOG_LEVEL",
         "OPENAGENTD_LOG_LEVEL",
         "OPENAI_API_KEY",
-        // A test run from an agent's shell inherits the agent marker.
+        // A test run from an agent's shell inherits the agent marker and its session.
         "AGENTD_AGENT",
+        "AGENTD_SESSION_ID",
     ] {
         cmd.env_remove(k);
     }

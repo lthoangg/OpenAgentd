@@ -537,6 +537,7 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
     }
     // The person's own terminal, not the agent's: `agentd cloud approve` works here.
     cmd.env_remove(appv3_core::auth::AGENT_MARKER_ENV);
+    cmd.env_remove(appv3_core::auth::AGENT_SESSION_ENV);
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.cwd(workspace);

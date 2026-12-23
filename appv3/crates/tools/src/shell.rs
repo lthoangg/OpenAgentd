@@ -580,7 +580,7 @@ impl Tool for ShellTool {
         };
         let mut cmd = tokio::process::Command::new(&shell_bin);
         appv3_core::proctree::hide_window(&mut cmd).args(&argv).current_dir(&cwd).stdin(std::process::Stdio::null());
-        shell_env::scrubbed_env(&mut cmd);
+        shell_env::scrubbed_env(&mut cmd, ctx.session_id.as_deref());
         if let Some(p) = shell_env::command_path() {
             cmd.env("PATH", p);
         }

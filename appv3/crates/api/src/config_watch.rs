@@ -1,4 +1,4 @@
-//! `config_changed` global events for the settings UI.
+//! `config_changed` global events for the settings UI and the session lists.
 //!
 //! The agent settings, skills, commands, snippets, plugins, `mcp.json` and
 //! the other config files can be edited outside the UI (an editor, `git pull` of a
@@ -8,6 +8,10 @@
 //! watcher it is only an accelerator: consumers re-read the files, and
 //! `OPENAGENTD_FS_WATCH=off` disables it. Config trees are small, so one
 //! recursive native watch per root is fine on every OS (including inotify).
+//!
+//! `sessions` is the one resource that is not a file: `agentd sessions rename`
+//! and `pin` write to the database from their own process, then mark
+//! `Settings::session_edits_dir`, which is watched here.
 
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde_json::json;
@@ -32,6 +36,8 @@ pub struct Layout {
     pub mcp: PathBuf,
     pub plugins: Vec<PathBuf>,
     pub config: PathBuf,
+    /// Marked by the CLI after it changes a session in the database.
+    pub session_edits: PathBuf,
 }
 
 /// `p` with symlinks resolved, as the OS reports watched paths (macOS FSEvents
@@ -60,6 +66,7 @@ impl Layout {
             mcp: s.mcp_config_path(),
             plugins: s.plugins_dirs.clone(),
             config: s.config_dir.clone(),
+            session_edits: s.session_edits_dir(),
         }
         .resolved()
     }
@@ -74,12 +81,14 @@ impl Layout {
             mcp: resolved(&self.mcp),
             plugins: self.plugins.iter().map(|p| resolved(p)).collect(),
             config: resolved(&self.config),
+            session_edits: resolved(&self.session_edits),
         }
     }
 
     /// Directories to watch: existing roots not already covered by another root.
     fn roots(&self) -> Vec<PathBuf> {
-        let mut all: Vec<PathBuf> = [&self.config].into_iter().cloned().chain(self.skills.iter().cloned()).chain(self.plugins.iter().cloned()).filter(|p| p.is_dir()).collect();
+        let mut all: Vec<PathBuf> =
+            [&self.config, &self.session_edits].into_iter().cloned().chain(self.skills.iter().cloned()).chain(self.plugins.iter().cloned()).filter(|p| p.is_dir()).collect();
         all.sort();
         all.dedup();
         let mut out: Vec<PathBuf> = vec![];
@@ -115,7 +124,9 @@ impl Layout {
             return None;
         }
         let under = |root: &Path| path.starts_with(root);
-        if path == self.mcp {
+        if under(&self.session_edits) {
+            Some("sessions")
+        } else if path == self.mcp {
             Some("mcp")
         } else if path.parent() == Some(self.config.as_path()) && name == appv3_plugins::STATE_FILE {
             // Which plugins are off: a reload starts or stops them.
@@ -151,6 +162,8 @@ pub fn start() {
     // Plugin reloads run on the server's runtime.
     let handle = tokio::runtime::Handle::try_current().ok();
     let _ = std::thread::Builder::new().name("oad-config-watch".into()).spawn(move || {
+        // The CLI may mark it later, and only a folder that exists is watched.
+        let _ = std::fs::create_dir_all(appv3_core::settings().session_edits_dir());
         let layout = Layout::from_settings();
         let (tx, rx) = channel::<Event>();
         let mut watcher = match RecommendedWatcher::new(
@@ -198,7 +211,7 @@ fn run(layout: &Layout, rx: std::sync::mpsc::Receiver<Event>, publish: impl Fn(&
             return;
         }
         if ev.need_rescan() {
-            out.extend(["agents", "skills", "commands", "snippets", "mcp", "plugins", "settings"]);
+            out.extend(["agents", "skills", "commands", "snippets", "mcp", "plugins", "settings", "sessions"]);
         }
         out.extend(ev.paths.iter().flat_map(|p| layout.resources(p)));
     };
@@ -237,6 +250,7 @@ mod tests {
             mcp: root.join("mcp.json"),
             plugins: vec![root.join("plugins")],
             config: root.to_path_buf(),
+            session_edits: root.join("state/session-edits"),
         }
     }
 
@@ -254,6 +268,7 @@ mod tests {
         assert_eq!(l.classify(Path::new("/cfg/.settings.yaml.swp")), None);
         assert_eq!(l.resources(Path::new("/cfg/settings.yaml")), vec!["settings", "agents"], "the agent's model lives there");
         assert_eq!(l.classify(Path::new("/cfg/plugins/__pycache__/x.pyc")), None);
+        assert_eq!(l.classify(Path::new("/cfg/state/session-edits/last")), Some("sessions"));
         assert_eq!(l.classify(Path::new("/elsewhere/file")), None);
     }
 

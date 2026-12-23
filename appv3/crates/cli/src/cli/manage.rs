@@ -14,6 +14,12 @@ pub enum SessionsCmd {
     Show(SessionShowArgs),
     /// Write a session's conversation as Markdown or JSON
     Export(SessionExportArgs),
+    /// Give a session a title of your own
+    Rename(SessionRenameArgs),
+    /// Pin a session to the top of the sidebar
+    Pin(SessionPinArgs),
+    /// Unpin a session
+    Unpin(SessionPinArgs),
     /// Delete sessions with their files and snapshots
     #[command(visible_alias = "delete")]
     Rm(SessionRmArgs),
@@ -35,6 +41,22 @@ pub struct SessionsListArgs {
 #[derive(Debug, Args)]
 pub struct SessionShowArgs {
     /// Session ID (from `agentd sessions list`)
+    pub id: String,
+}
+
+#[derive(Debug, Args)]
+pub struct SessionRenameArgs {
+    /// The new title; automatic titles no longer replace it
+    pub title: String,
+    /// Session ID (from `agentd sessions list`); an agent's own session when left out
+    #[arg(long, value_name = "ID", env = "AGENTD_SESSION_ID")]
+    pub session: String,
+}
+
+#[derive(Debug, Args)]
+pub struct SessionPinArgs {
+    /// Session ID (from `agentd sessions list`); an agent's own session when left out
+    #[arg(value_name = "ID", env = "AGENTD_SESSION_ID")]
     pub id: String,
 }
 

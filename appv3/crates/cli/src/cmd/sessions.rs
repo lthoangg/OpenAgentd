@@ -1,27 +1,94 @@
-//! `agentd sessions`: list, show, export and delete sessions through the
-//! running server.
+//! `agentd sessions`: list, show, export, rename, pin and delete sessions.
+//!
+//! All but delete work on the database, so they run beside the desktop app
+//! (whose server this command cannot reach, see `crate::client`), a background
+//! server, or no server at all. What a session is doing now is only in the
+//! server's memory: `list` asks a background server for it when one runs.
+//! Deleting has to stop the session's work first, so it needs that server.
 
-use crate::cli::manage::{ExportFormat, SessionExportArgs, SessionRmArgs, SessionShowArgs, SessionsCmd, SessionsListArgs};
+use crate::cli::manage::{ExportFormat, SessionExportArgs, SessionPinArgs, SessionRenameArgs, SessionRmArgs, SessionShowArgs, SessionsCmd, SessionsListArgs};
 use crate::client::{block_on, seg, Client};
 use crate::cmd::plugin::prompt::{ask, Consent};
-use crate::ui::{dim, Table};
-use anyhow::{Context, Result};
+use crate::ui::{dim, hinted, Table};
+use anyhow::{bail, Context, Result};
+use appv3_db::api::SessionOverlay;
+use appv3_db::{self as db, ChatSession, DbPool};
 use serde_json::{json, Value};
 use std::process::ExitCode;
 
-/// The most history pages an export reads (a page is a few hundred messages).
-const MAX_PAGES: usize = 200;
+/// The longest title a session takes, as in the app.
+const MAX_TITLE_CHARS: usize = 255;
 
 pub fn sessions(cmd: &SessionsCmd) -> Result<ExitCode> {
     block_on(async {
-        let client = Client::require().await?;
         match cmd {
-            SessionsCmd::List(a) => list(&client, a).await,
-            SessionsCmd::Show(a) => show(&client, a).await,
-            SessionsCmd::Export(a) => export(&client, a).await,
-            SessionsCmd::Rm(a) => rm(&client, a).await,
+            SessionsCmd::List(a) => list(a).await,
+            SessionsCmd::Show(a) => show(&open().await?, a).await,
+            SessionsCmd::Export(a) => export(&open().await?, a).await,
+            SessionsCmd::Rename(a) => rename(&open().await?, a).await,
+            SessionsCmd::Pin(a) => pin(&open().await?, a, true).await,
+            SessionsCmd::Unpin(a) => pin(&open().await?, a, false).await,
+            SessionsCmd::Rm(a) => rm(a).await,
         }
     })
+}
+
+/// This install's sessions; an error when it has none yet.
+async fn open() -> Result<DbPool> {
+    db::pool::open_existing(&appv3_core::settings().database_path).await?.context("no sessions yet")
+}
+
+async fn find(pool: &DbPool, id: &str) -> Result<ChatSession> {
+    db::get_session(pool, id).await?.ok_or_else(|| hinted(format!("session not found: {id}"), "list them with `agentd sessions list`"))
+}
+
+/// A session the sidebar lists by itself. One an agent started folds under
+/// its lead, and its title starts with the handle that lead calls it by.
+async fn find_top_level(pool: &DbPool, id: &str) -> Result<ChatSession> {
+    let row = find(pool, id).await?;
+    if row.parent_session_id.is_some() {
+        return Err(hinted("this session was started by another agent, so it cannot be renamed or pinned", "give the ID of a session you started (`agentd sessions list`)"));
+    }
+    Ok(row)
+}
+
+/// A session as the API answers it, without the live state.
+fn stored(row: &ChatSession, overlay: &SessionOverlay) -> Value {
+    let mut m = db::api::session_response(row, overlay);
+    m.remove("running");
+    m.remove("needs_input");
+    Value::Object(m)
+}
+
+/// Tells a running server that sessions changed, so open apps refetch them.
+/// Best effort: without it they show the change on their next fetch.
+fn announce() {
+    let dir = appv3_core::settings().session_edits_dir();
+    let _ = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join("last"), chrono::Utc::now().to_rfc3339()));
+}
+
+async fn rename(pool: &DbPool, a: &SessionRenameArgs) -> Result<ExitCode> {
+    let title = a.title.trim();
+    if title.is_empty() {
+        bail!("the title cannot be empty");
+    }
+    if title.chars().count() > MAX_TITLE_CHARS {
+        bail!("the title is longer than {MAX_TITLE_CHARS} characters");
+    }
+    let row = find_top_level(pool, &a.session).await?;
+    db::update_session(pool, &row.id, db::SessionUpdate::user_title(title)).await?;
+    announce();
+    crate::ui::mark_line(&crate::ui::ok_mark(), &format!("Renamed the session to {title}"));
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn pin(pool: &DbPool, a: &SessionPinArgs, pinned: bool) -> Result<ExitCode> {
+    let row = find_top_level(pool, &a.id).await?;
+    db::set_session_pinned(pool, &row.id, pinned).await?;
+    announce();
+    let title = row.title.as_deref().filter(|t| !t.trim().is_empty()).unwrap_or("the session");
+    crate::ui::mark_line(&crate::ui::ok_mark(), &format!("{} {}", if pinned { "Pinned" } else { "Unpinned" }, short(title, 80)));
+    Ok(ExitCode::SUCCESS)
 }
 
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
@@ -34,8 +101,12 @@ fn flag(v: &Value, key: &str) -> bool {
 
 /// What a session is doing, in a word: the server's `activity`, or the
 /// flags of an older server. `working` there is a session waiting on work
-/// it started (a background command, a delegate).
+/// it started (a background command, a delegate). `-` when only the
+/// database was read.
 pub fn state(s: &Value) -> &'static str {
+    if s.get("running").is_none() && s.get("activity").is_none() {
+        return "-";
+    }
     match text(s, "activity") {
         "needs_input" => return "needs you",
         "working" => return "running",
@@ -67,17 +138,30 @@ fn short(s: &str, max: usize) -> String {
     format!("{}…", line.chars().take(max.saturating_sub(1)).collect::<String>())
 }
 
-fn list_path(a: &SessionsListArgs) -> Result<String> {
-    let mut path = format!("/api/agent/sessions?sort=activity&limit={}", a.limit);
-    if let Some(dir) = &a.workspace {
-        let abs = dunce::canonicalize(dir).with_context(|| format!("read {}", dir.display()))?;
-        path += &format!("&workspace={}", seg(&abs.display().to_string()));
+/// The sessions as a list page: from the background server, which knows what
+/// each is doing, else from the database.
+async fn page(a: &SessionsListArgs) -> Result<Value> {
+    let workspace = match &a.workspace {
+        Some(dir) => Some(dunce::canonicalize(dir).with_context(|| format!("read {}", dir.display()))?.display().to_string()),
+        None => None,
+    };
+    if let Some(client) = Client::running().await {
+        let mut path = format!("/api/agent/sessions?sort=activity&limit={}", a.limit);
+        if let Some(w) = &workspace {
+            path += &format!("&workspace={}", seg(w));
+        }
+        return client.get(&path).await;
     }
-    Ok(path)
+    let Some(pool) = db::pool::open_existing(&appv3_core::settings().database_path).await? else { return Ok(json!({"data": []})) };
+    let workspaces: Vec<String> = workspace.into_iter().collect();
+    let filter = db::SessionListFilter { workspaces: &workspaces, sort: db::SessionSort::Activity, ..Default::default() };
+    let (rows, _, has_more) = db::list_sessions_page(&pool, None, a.limit.into(), &filter).await?;
+    let data: Vec<Value> = rows.iter().map(|s| stored(s, &SessionOverlay::default())).collect();
+    Ok(json!({"data": data, "has_more": has_more}))
 }
 
-async fn list(client: &Client, a: &SessionsListArgs) -> Result<ExitCode> {
-    let page = client.get(&list_path(a)?).await?;
+async fn list(a: &SessionsListArgs) -> Result<ExitCode> {
+    let page = page(a).await?;
     let rows = page.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
     if a.json {
         println!("{}", serde_json::to_string_pretty(&Value::Array(rows))?);
@@ -103,39 +187,24 @@ async fn list(client: &Client, a: &SessionsListArgs) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The lead's part of a history page (`{"lead": {…, "messages"}}`).
-pub fn lead(page: &Value) -> &Value {
-    page.get("lead").unwrap_or(page)
-}
-
-/// Every message of the lead's history, oldest first, and the session.
-async fn history(client: &Client, id: &str) -> Result<(Value, Vec<Value>)> {
-    let base = format!("/api/agent/{}/history", seg(id));
+/// Every message of a session, oldest first, and the session. The live state
+/// is left out: the database does not hold it.
+async fn history(pool: &DbPool, id: &str) -> Result<(Value, Vec<Value>)> {
+    let row = find(pool, id).await?;
     let mut pages = vec![];
-    let mut cursor: Option<String> = None;
-    let mut first = Value::Null;
-    for _ in 0..MAX_PAGES {
-        let path = match &cursor {
-            Some(c) => format!("{base}?before={}", seg(c)),
-            None => base.clone(),
-        };
-        let page = client.get(&path).await?;
-        let messages = lead(&page).get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
-        pages.push(messages);
-        cursor = flag(&page, "has_more").then(|| text(&page, "next_cursor").to_string()).filter(|c| !c.is_empty());
-        if first.is_null() {
-            first = page;
-        }
-        if cursor.is_none() {
+    let mut before = None;
+    loop {
+        let (rows, has_more, oldest) = db::history_page(pool, &row.id, before).await?;
+        pages.push(rows);
+        before = oldest.filter(|_| has_more).map(|m| (m.seq, Some(m.id)));
+        if before.is_none() {
             break;
         }
     }
-    let messages = pages.into_iter().rev().flatten().collect();
-    let mut session = lead(&first).clone();
-    if let Value::Object(m) = &mut session {
-        m.remove("messages");
-    }
-    Ok((session, messages))
+    let messages = pages.into_iter().rev().flatten().map(|m| Value::Object(db::api::message_response(&m))).collect();
+    let usage = db::session_usage_totals_many(pool, &[row.id.as_str()]).await?.remove(&row.id);
+    let overlay = SessionOverlay { estimated_cost_usd: usage.map(|u| u.0), completion_tokens: usage.map(|u| u.1), ..Default::default() };
+    Ok((stored(&row, &overlay), messages))
 }
 
 /// One message as a transcript entry: who, and what (tool calls by name).
@@ -170,8 +239,8 @@ pub fn markdown(session: &Value, messages: &[Value]) -> String {
     out
 }
 
-async fn show(client: &Client, a: &SessionShowArgs) -> Result<ExitCode> {
-    let (session, messages) = history(client, &a.id).await?;
+async fn show(pool: &DbPool, a: &SessionShowArgs) -> Result<ExitCode> {
+    let (session, messages) = history(pool, &a.id).await?;
     let title = Some(text(&session, "title")).filter(|t| !t.trim().is_empty()).unwrap_or("Untitled session");
     crate::ui::header(title, &crate::ui::tilde_text(text(&session, "workspace")));
     for m in &messages {
@@ -187,8 +256,8 @@ async fn show(client: &Client, a: &SessionShowArgs) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-async fn export(client: &Client, a: &SessionExportArgs) -> Result<ExitCode> {
-    let (session, messages) = history(client, &a.id).await?;
+async fn export(pool: &DbPool, a: &SessionExportArgs) -> Result<ExitCode> {
+    let (session, messages) = history(pool, &a.id).await?;
     let body = match a.format {
         ExportFormat::Md => markdown(&session, &messages),
         ExportFormat::Json => serde_json::to_string_pretty(&json!({"session": session, "messages": messages}))? + "\n",
@@ -203,7 +272,13 @@ async fn export(client: &Client, a: &SessionExportArgs) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-async fn rm(client: &Client, a: &SessionRmArgs) -> Result<ExitCode> {
+async fn rm(a: &SessionRmArgs) -> Result<ExitCode> {
+    let Some(client) = Client::running().await else {
+        return Err(hinted(
+            "deleting a session needs the background server, which is not running",
+            "delete it from the app's sidebar, or start the server with `agentd server start`",
+        ));
+    };
     let what = if a.ids.len() == 1 { "this session".to_string() } else { format!("these {} sessions", a.ids.len()) };
     match ask(a.yes, &format!("Delete {what} with their files and snapshots?"))? {
         Consent::Yes => {}
@@ -234,8 +309,9 @@ mod tests {
     fn a_session_state_reads_as_one_word() {
         assert_eq!(state(&json!({"running": true, "needs_input": true})), "needs you");
         assert_eq!(state(&json!({"running": true})), "running");
-        assert_eq!(state(&json!({"background_work": true})), "working");
-        assert_eq!(state(&json!({})), "idle");
+        assert_eq!(state(&json!({"running": false, "background_work": true})), "working");
+        assert_eq!(state(&json!({"running": false})), "idle");
+        assert_eq!(state(&json!({"title": "read from the database"})), "-");
         // The server's activity decides: the final answer is in, a build runs.
         assert_eq!(state(&json!({"running": false, "activity": "waiting"})), "working");
         // An idle compaction runs a turn, but nothing is at work.

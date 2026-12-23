@@ -212,6 +212,13 @@ impl Settings {
     pub fn snippets_dir(&self) -> PathBuf {
         self.config_dir.join("snippets")
     }
+    /// Where `agentd sessions rename` and `pin` leave a mark after writing to
+    /// the database, so a running server tells its clients to refetch
+    /// (`appv3_api::config_watch`). A folder of its own: a watch on
+    /// `state_dir` would wake on every log line.
+    pub fn session_edits_dir(&self) -> PathBuf {
+        self.state_dir.join("session-edits")
+    }
     /// Root of the prebuilt Chat workspace (`OPENAGENTD_CHAT_WORKSPACE_DIR` or `~`).
     pub fn chat_workspace_root(&self) -> PathBuf {
         let raw = self.chat_workspace_dir.as_ref().map(|p| p.to_string_lossy().trim().to_string()).unwrap_or_default();

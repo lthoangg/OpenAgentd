@@ -1,5 +1,6 @@
 //! `agentd sessions` and `agentd models` against the real binary, with a
-//! stand-in model provider and this install's own background server.
+//! stand-in model provider, with and without this install's own background
+//! server.
 
 use crate::common;
 
@@ -14,13 +15,77 @@ fn err(o: &std::process::Output) -> String {
     String::from_utf8_lossy(&o.stderr).into_owned()
 }
 
+fn run_session(root: &std::path::Path, base: &str, prompt: &str) -> String {
+    let ran = agentd(root, base, &["run", "--model", "local:mock-1", "--output", "result", prompt]);
+    assert_eq!(ran.status.code(), Some(0), "{}", err(&ran));
+    serde_json::from_str::<Value>(out(&ran).trim()).unwrap()["session_id"].as_str().unwrap().to_string()
+}
+
+fn listed(root: &std::path::Path, base: &str, sid: &str) -> Value {
+    let o = agentd(root, base, &["sessions", "list", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let rows: Value = serde_json::from_str(&out(&o)).unwrap();
+    rows.as_array().unwrap().iter().find(|r| r["id"] == sid).unwrap_or_else(|| panic!("{sid} not in {rows}")).clone()
+}
+
+/// The desktop app's server cannot be reached from a command, so everything
+/// but delete reads and writes the database itself.
 #[test]
-fn session_commands_need_the_server_and_say_how_to_start_it() {
+fn sessions_are_listed_read_renamed_and_pinned_with_no_server() {
     let root = tempfile::tempdir().unwrap();
+    let (base, _) = provider(|_| says("The answer is 42."));
     settings(root.path(), true);
-    let o = agentd(root.path(), &nobody_home(), &["sessions", "list"]);
-    assert_eq!(o.status.code(), Some(1));
-    assert!(err(&o).contains("not running") && err(&o).contains("agentd server start"), "{}", err(&o));
+    let o = agentd(root.path(), &base, &["sessions", "list"]);
+    assert!(o.status.success() && out(&o).contains("No sessions yet"), "{}{}", out(&o), err(&o));
+
+    let sid = run_session(root.path(), &base, "What is the answer?");
+    let row = listed(root.path(), &base, &sid);
+    assert!(row.get("running").is_none(), "what it is doing now is not known: {row}");
+    let o = agentd(root.path(), &base, &["sessions", "show", &sid]);
+    assert!(out(&o).contains("What is the answer?") && out(&o).contains("The answer is 42."), "{}{}", out(&o), err(&o));
+    let o = agentd(root.path(), &base, &["sessions", "export", &sid, "--format", "json"]);
+    let exported: Value = serde_json::from_str(&out(&o)).unwrap();
+    assert_eq!((exported["session"]["id"].as_str(), exported["messages"].as_array().unwrap().len()), (Some(sid.as_str()), 2));
+
+    let o = agentd(root.path(), &base, &["sessions", "rename", "  Release notes  ", "--session", &sid]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let o = agentd(root.path(), &base, &["sessions", "pin", &sid]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let row = listed(root.path(), &base, &sid);
+    assert!(row["title"] == "Release notes" && row["pinned_at"].is_string(), "{row}");
+    let o = agentd(root.path(), &base, &["sessions", "unpin", &sid]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(listed(root.path(), &base, &sid).get("pinned_at").is_none());
+
+    for (args, why) in [
+        (vec!["rename", " ", "--session", &sid], "cannot be empty"),
+        (vec!["rename", &"x".repeat(256), "--session", &sid], "longer than 255"),
+        (vec!["rename", "Lost", "--session", "00000000-0000-7000-8000-000000000000"], "session not found"),
+        (vec!["rename", "Whose?"], "--session"),
+        (vec!["rm", "--yes", &sid], "needs the background server"),
+    ] {
+        let o = agentd(root.path(), &base, &[&["sessions"], &args[..]].concat());
+        assert!(!o.status.success() && err(&o).contains(why), "{args:?}: {}", err(&o));
+    }
+    assert_eq!(listed(root.path(), &base, &sid)["title"], "Release notes");
+}
+
+/// "Rename this session to …": the agent's command needs no id.
+#[cfg(unix)]
+#[test]
+fn an_agent_renames_its_own_session() {
+    let root = tempfile::tempdir().unwrap();
+    let bin = env!("CARGO_BIN_EXE_agentd");
+    // The agent's shell drops OPENAGENTD_*, and this install's folders are not the default ones.
+    let dir = root.path().display().to_string();
+    let env = format!("OPENAGENTD_ENV=production OPENAGENTD_DATA_DIR='{dir}/data' OPENAGENTD_CONFIG_DIR='{dir}/config' OPENAGENTD_STATE_DIR='{dir}/state'");
+    let (base, _) = provider(move |n| match n {
+        0 => calls("shell", serde_json::json!({"command": format!("{env} '{bin}' sessions rename 'Release notes'")})),
+        _ => says("Renamed."),
+    });
+    settings(root.path(), true);
+    let sid = run_session(root.path(), &base, "Rename this session to Release notes");
+    assert_eq!(listed(root.path(), &base, &sid)["title"], "Release notes");
 }
 
 #[cfg(unix)]
@@ -29,9 +94,7 @@ fn sessions_list_show_export_and_rm() {
     let root = tempfile::tempdir().unwrap();
     let (base, _) = provider(|_| says("The answer is 42."));
     let _server = Server::start(root.path(), &base);
-    let ran = agentd(root.path(), &base, &["run", "--model", "local:mock-1", "--output", "result", "What is the answer?"]);
-    assert_eq!(ran.status.code(), Some(0), "{}", err(&ran));
-    let sid = serde_json::from_str::<Value>(out(&ran).trim()).unwrap()["session_id"].as_str().unwrap().to_string();
+    let sid = run_session(root.path(), &base, "What is the answer?");
 
     let o = agentd(root.path(), &base, &["sessions", "list", "--json"]);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));

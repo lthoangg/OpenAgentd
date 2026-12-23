@@ -35,7 +35,7 @@ fn text(v: &Value, key: &str) -> Option<String> {
 /// The lead's replies after the message `message_id` in a history page (all
 /// of the page's replies after its last prompt when the message is not on it).
 pub fn replies_after(history: &Value, message_id: Option<&str>) -> String {
-    let messages = crate::cmd::sessions::lead(history).get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+    let messages = history.get("lead").unwrap_or(history).get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
     let start = message_id
         .and_then(|mid| messages.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(mid)))
         .or_else(|| messages.iter().rposition(|m| m.get("role").and_then(Value::as_str) == Some("user") && m.get("kind").and_then(Value::as_str).is_none_or(|k| k == "chat")))

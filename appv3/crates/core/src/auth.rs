@@ -30,6 +30,10 @@ pub const PROVIDER_ENV_KEYS: [&str; 3] = ["EXA_API_KEY", "FIRECRAWL_API_KEY", "T
 /// the person, not for an agent (`tunnel-threats.md`, "Computer signers").
 pub const AGENT_MARKER_ENV: &str = "AGENTD_AGENT";
 
+/// The session whose agent runs a `shell` command, so `agentd sessions
+/// rename` and `pin` act on it when none is named. It grants nothing.
+pub const AGENT_SESSION_ENV: &str = "AGENTD_SESSION_ID";
+
 /// Marks this process (and so its children) as agent-driven. Call before
 /// the async runtime starts: environment mutation is not thread-safe.
 pub fn mark_agent_process() {

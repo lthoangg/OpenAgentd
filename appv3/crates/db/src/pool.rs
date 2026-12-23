@@ -49,6 +49,20 @@ pub async fn create_pool(db_path: impl AsRef<Path>) -> Result<DbPool> {
     Ok(pool)
 }
 
+/// The database at `db_path` for a short command beside a running server:
+/// never created and never migrated (another version may be using it).
+/// `None` when there is no database yet.
+pub async fn open_existing(db_path: &Path) -> Result<Option<DbPool>> {
+    if !db_path.is_file() {
+        return Ok(None);
+    }
+    disable_sqlite_memstatus();
+    let opts = SqliteConnectOptions::new().filename(db_path).foreign_keys(true).busy_timeout(std::time::Duration::from_secs(5));
+    let pool = pool_options(false).max_connections(1).connect_with(opts).await?;
+    crate::migrations::join_at_head(db_path, &mut *pool.acquire().await?).await?;
+    Ok(Some(pool))
+}
+
 /// The pool settings [`create_pool`] uses.
 fn pool_options(in_memory: bool) -> SqlitePoolOptions {
     let (max, min) = if in_memory { (1, 1) } else { (16, 1) };
@@ -132,6 +146,23 @@ mod tests {
         let mem = create_pool(":memory:").await.unwrap();
         assert_eq!(mem.options().get_idle_timeout(), None);
         assert_eq!(mem.options().get_max_lifetime(), None);
+    }
+
+    /// A command beside a running server of another version must not migrate
+    /// the database under it.
+    #[tokio::test]
+    async fn an_existing_database_is_opened_only_at_this_builds_schema() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        assert!(open_existing(&path).await.unwrap().is_none());
+        assert!(!path.exists(), "a missing database is not created");
+
+        let server = create_pool(&path).await.unwrap();
+        assert!(open_existing(&path).await.unwrap().is_some(), "beside the server that has it open");
+        sqlx::query("UPDATE alembic_version SET version_num = '00000044'").execute(&server).await.unwrap();
+        assert!(open_existing(&path).await.unwrap_err().to_string().contains("another version"));
+        let v: String = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_one(&server).await.unwrap();
+        assert_eq!(v, "00000044");
     }
 
     /// The disk filled mid-write, SQLite rolled the transaction back on its

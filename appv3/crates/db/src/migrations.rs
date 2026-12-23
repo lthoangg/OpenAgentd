@@ -395,6 +395,16 @@ async fn optimize(conn: &mut SqliteConnection) {
     let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").execute(&mut *conn).await;
 }
 
+/// Join the processes using `db` without changing its schema: an error when
+/// it is at another revision than this build's.
+pub(crate) async fn join_at_head(db: &std::path::Path, conn: &mut SqliteConnection) -> Result<()> {
+    let _lock = migration_lock(db)?;
+    if !at_head(conn).await? {
+        bail!("the session database belongs to another version of OpenAgentd than this `agentd`; update both to the same version");
+    }
+    hold_shared(db)
+}
+
 /// Whether the database is stamped at [`ALEMBIC_HEAD`].
 async fn at_head(conn: &mut SqliteConnection) -> Result<bool> {
     if !table_exists(conn, "alembic_version").await? {

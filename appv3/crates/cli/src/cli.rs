@@ -89,7 +89,7 @@ pub enum Command {
     Server(ServerCmd),
     /// Run one agent turn in a workspace and print the reply
     Run(RunArgs),
-    /// List, show, export, and delete sessions (needs the server)
+    /// List, show, export, rename, pin, and delete sessions (only `rm` needs the server)
     #[command(subcommand)]
     Sessions(manage::SessionsCmd),
     /// List the models `agentd run --model` accepts

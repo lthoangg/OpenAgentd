@@ -4,11 +4,24 @@ use super::*;
 fn child_env_never_inherits_openagentd_secrets() {
     // posix-only: never spawned; the test reads the environment it would get.
     let mut cmd = tokio::process::Command::new("sh");
-    shell_env::scrubbed_env(&mut cmd);
+    shell_env::scrubbed_env(&mut cmd, None);
     let removed: Vec<String> = cmd.as_std().get_envs().filter(|(_, v)| v.is_none()).map(|(k, _)| k.to_string_lossy().into_owned()).collect();
     for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "OPENAGENTD_HANDSHAKE_FILE"] {
         assert!(removed.iter().any(|r| r == k), "{k} reaches agent shell commands: {removed:?}");
     }
+}
+
+#[test]
+fn a_command_knows_the_session_that_runs_it_and_no_other() {
+    let seen = |session: Option<&str>| {
+        // posix-only: never spawned; the test reads the environment it would get.
+        let mut cmd = tokio::process::Command::new("sh");
+        shell_env::scrubbed_env(&mut cmd, session);
+        let value = cmd.as_std().get_envs().find(|(k, _)| *k == appv3_core::auth::AGENT_SESSION_ENV).map(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()));
+        value
+    };
+    assert_eq!(seen(Some("s1")), Some(Some("s1".to_string())));
+    assert_eq!(seen(None), Some(None), "an inherited session is dropped");
 }
 
 #[test]

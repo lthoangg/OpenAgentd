@@ -24,6 +24,7 @@ import { pushPluginUiEvent } from '@/stores/usePluginPanelStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { markAutoTitle } from '@/lib/auto-title'
 import { forgetPrefetchedHistory } from '@/lib/session-prefetch'
+import { applyConfigChanged } from './global-config-changed'
 import { FEED_CONNECTING, globalFeedMachine, reconnectDelay, resumeReconnects, type GlobalFeedEvent } from './global-feed-state'
 
 const notifiedIds = new Set<string>()
@@ -116,21 +117,6 @@ export function invalidateGlobalEventQueries(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: queryKeys.mcp.all() })
   // Goal progress arrives as ``session_goal`` events only.
   queryClient.invalidateQueries({ queryKey: queryKeys.goals() })
-}
-
-/**
- * Query prefixes behind each `config_changed` resource (the server watches the config
- * dirs). Prefix keys on purpose: e.g. `['agents']` also covers the registry,
- * and `['settings']` covers providers and every settings page.
- */
-const CONFIG_RESOURCE_KEYS: Record<string, readonly (readonly unknown[])[]> = {
-  agents: [queryKeys.agents(), queryKeys.agentProfiles.all()],
-  skills: [queryKeys.skillFiles.all()],
-  commands: [['commands']],
-  snippets: [['snippets']],
-  mcp: [queryKeys.mcp.all()],
-  plugins: [queryKeys.plugins(), queryKeys.settings.providers()],
-  settings: [['settings']],
 }
 
 type CachedPages = { pages?: { data: { id: string }[] }[] } | undefined
@@ -441,18 +427,7 @@ async function handleEvent(
     return workspaces.size > 0
   }
 
-  if (type === 'config_changed') {
-    // Agents, skills, MCP config, plugins… edited outside this window.
-    const resources = Array.isArray(event.resources) ? event.resources : []
-    let known = false
-    for (const resource of resources) {
-      const keys = typeof resource === 'string' ? CONFIG_RESOURCE_KEYS[resource] : undefined
-      if (!keys) continue
-      known = true
-      for (const queryKey of keys) queryClient.invalidateQueries({ queryKey })
-    }
-    return known
-  }
+  if (type === 'config_changed') return applyConfigChanged(queryClient, event.resources)
 
   if (type === 'mcp_status_changed') {
     // A server settled (ready / error / stopped); replaces polling while it starts.

@@ -12,9 +12,7 @@ import { FileLightbox } from '../LazyFileLightbox'
 import { FileTypeIcon } from '../FileTypeIcon'
 import { FileRefContext, MarkdownLink } from '../FileRefLink'
 import { findCommittedMentions } from '../InputComposer/mentions'
-import { DesignFeedbackCard } from '../DesignFeedbackViews'
 import { lazySurface } from '@/lib/lazy-surface'
-import { PlanCommentsCard } from '../PlanReview/PlanCommentsViews'
 import { splitPlanComments } from '../PlanReview/plan-comments-block'
 import { splitDesignFeedback } from '@/lib/design-feedback'
 import { splitPastedText } from '@/lib/composer/pasted-text'
@@ -35,6 +33,9 @@ import { TurnActionButton } from './TurnActionButton'
 
 // Loaded with the first message that holds a long paste.
 const PastedTextCard = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextCard')
+// Likewise the cards for Preview comments and plan comments.
+const DesignFeedbackCard = lazySurface(() => import('../DesignFeedbackViews'), 'DesignFeedbackCard')
+const PlanCommentsCard = lazySurface(() => import('../PlanReview/PlanCommentsViews'), 'PlanCommentsCard')
 
 /**
  * A phone's Edit and Copy sit side by side at 28px: each keeps a 44px target

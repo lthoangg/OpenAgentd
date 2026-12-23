@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test"
+import { beforeAll, describe, it, expect, beforeEach, afterEach, mock } from "bun:test"
+import { prefetchSurfaces } from "@/lib/lazy-surface"
 import "@testing-library/jest-dom"
 import { render, screen, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -11,6 +12,11 @@ import { composeWithPlanComments, type PlanCommentsBlock } from "@/components/Pl
 // Seed sessionId so AgentView workspace links work
 beforeEach(() => {
   useAgentStore.setState({ sessionId: "test-session-123" })
+})
+
+// The cards for Preview and plan comments load on first use; have them ready.
+beforeAll(async () => {
+  await prefetchSurfaces()
 })
 
 afterEach(cleanup)

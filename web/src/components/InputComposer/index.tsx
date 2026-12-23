@@ -5,9 +5,7 @@ import { useId, useRef, useState, useCallback, forwardRef, useEffect, type React
 import { Paperclip } from 'lucide-react'
 import { FilePreviewStrip } from '../FilePreviewStrip'
 import { Collapsible } from '@/components/ui/collapsible'
-import { DesignFeedbackStrip } from '../DesignFeedbackViews'
 import { lazySurface } from '@/lib/lazy-surface'
-import { PlanCommentsChip } from '../PlanReview/PlanCommentsViews'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { composeMessageBlocks } from './blocks'
 import { findActiveMention, type FileRef } from './mentions'
@@ -37,8 +35,10 @@ import { useComposerHandle, type ComposerSubmission } from './handle'
 import { useStopKey } from './useStopKey'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 
-// Loaded on the first long paste: most sessions never show it.
+// Loaded when first needed: most sessions show none of them.
 const PastedTextStrip = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextStrip')
+const DesignFeedbackStrip = lazySurface(() => import('../DesignFeedbackViews'), 'DesignFeedbackStrip')
+const PlanCommentsChip = lazySurface(() => import('../PlanReview/PlanCommentsViews'), 'PlanCommentsChip')
 
 // Literal class names, so Tailwind sees each one.
 const MIN_LINES_CLASS = { 1: '', 2: 'min-h-[2lh]', 3: 'min-h-[3lh]', 4: 'min-h-[4lh]' } as const

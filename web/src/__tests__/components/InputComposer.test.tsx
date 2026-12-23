@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
+import { beforeAll, describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
+import { prefetchSurfaces } from "@/lib/lazy-surface"
 import { mockPlatform } from "@/__tests__/helpers/comp-am/platform"
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -29,6 +30,11 @@ mockPlatform(() => ({ isTauri: false, os: mockOS, isMacOverlay: false }))
 
 beforeEach(() => {
   isMobile = false
+})
+
+// The cards for Preview and plan comments load on first use; have them ready.
+beforeAll(async () => {
+  await prefetchSurfaces()
 })
 
 afterEach(cleanup)

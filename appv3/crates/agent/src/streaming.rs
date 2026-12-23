@@ -79,6 +79,8 @@ struct Spent {
     http: i64,
     /// Transport failures retried (of the stream's network limit).
     network: i64,
+    /// Stream cuts retried (of [`MAX_STREAM_CUT_ATTEMPTS`] attempts).
+    stream_cut: i64,
     /// Quota resets waited out (of [`MAX_QUOTA_WAITS`]).
     quota_waits: i64,
     /// Credential switches (of [`MAX_CREDENTIAL_SWITCHES`]).
@@ -92,6 +94,7 @@ impl Spent {
             Wait::Quota { .. } => self.quota_waits += 1,
             Wait::Http { .. } => self.http += 1,
             Wait::Network { .. } => self.network += 1,
+            Wait::StreamCut { .. } => self.stream_cut += 1,
         }
     }
 }
@@ -106,13 +109,15 @@ enum Wait {
     Http { status: u16, retry_after: i64, delay: f64 },
     /// A short flat wait before retrying a transport failure.
     Network { error_type: String, delay: f64 },
+    /// A short flat wait before retrying a reply cut before its ending.
+    StreamCut { delay: f64 },
 }
 
 impl Wait {
     fn seconds(&self) -> f64 {
         match self {
             Wait::Quota { wait, .. } => *wait,
-            Wait::Http { delay, .. } | Wait::Network { delay, .. } => *delay,
+            Wait::Http { delay, .. } | Wait::Network { delay, .. } | Wait::StreamCut { delay, .. } => *delay,
         }
     }
 }
@@ -260,6 +265,28 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
                 return Plan { rate_limit: None, recovery: Recovery::Exhausted { error_type, status_code: None, max_attempts: limit, error } };
             }
             Plan { rate_limit: None, recovery: Recovery::Wait(Wait::Network { error_type, delay: network_retry_delay() }) }
+        }
+        // A reply that ended before its ending is its own failure, not a
+        // transport one: a provider or proxy that drops the ending would
+        // otherwise regenerate the whole reply every few seconds until the
+        // user stops it. The attempts are bounded, and the turn then fails
+        // saying so in plain words.
+        ProviderError::StreamCut(msg) => {
+            if spent.stream_cut + 1 >= MAX_STREAM_CUT_ATTEMPTS {
+                let error = AgentError::Unavailable {
+                    message: format!(
+                        "The reply was cut off before it finished {MAX_STREAM_CUT_ATTEMPTS} times in a row, and the provider or a proxy in front of it may not be sending the end of replies. {KEPT}"
+                    ),
+                    details: msg.clone(),
+                    status: None,
+                    provider: Some(label.to_string()),
+                };
+                return Plan {
+                    rate_limit: None,
+                    recovery: Recovery::Exhausted { error_type: "StreamCut".into(), status_code: None, max_attempts: MAX_STREAM_CUT_ATTEMPTS, error: error.into() },
+                };
+            }
+            Plan { rate_limit: None, recovery: Recovery::Wait(Wait::StreamCut { delay: network_retry_delay() }) }
         }
         ProviderError::Unconfigured(m) => Plan::fail(AgentError::Unconfigured(m.clone()).into()),
         ProviderError::Auth(m) => Plan::fail(AgentError::Auth { message: m.clone(), status: None, provider: None }.into()),
@@ -478,6 +505,18 @@ impl<'a> RetryStream<'a> {
                     max_attempts: self.network_limit,
                     delay_seconds: Some(*delay),
                     error_type: Some(error_type.clone()),
+                    ..Default::default()
+                }
+            }
+            Wait::StreamCut { delay } => {
+                tracing::warn!("llm_provider_retry model={} error=StreamCut attempt={}/{} delay={:.1}s", self.label, self.spent.stream_cut + 1, MAX_STREAM_CUT_ATTEMPTS, delay);
+                ProviderStatus {
+                    status: "retrying".into(),
+                    model: Some(self.label.clone()),
+                    attempt: Some(self.spent.stream_cut + 1),
+                    max_attempts: Some(MAX_STREAM_CUT_ATTEMPTS),
+                    delay_seconds: Some(*delay),
+                    error_type: Some("StreamCut".into()),
                     ..Default::default()
                 }
             }

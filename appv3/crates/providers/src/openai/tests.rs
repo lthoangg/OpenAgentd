@@ -343,7 +343,8 @@ async fn responses_cut_server() -> String {
 
 /// A Responses stream that ends before `response.completed` /
 /// `response.incomplete` is a cut connection, not a finished reply: it ends
-/// as a retryable network error (D5), so the partial reply is not kept.
+/// as a cut stream of its own kind (D5), so the partial reply is not kept
+/// and the retry treats it as the stream's own failure, not a transport one.
 #[tokio::test]
 async fn no_terminal_event_responses_cut_stream() {
     let base = responses_cut_server().await;
@@ -358,7 +359,7 @@ async fn no_terminal_event_responses_cut_stream() {
         }
     }
     let e = err.expect("a cut Responses stream ended without an error");
-    assert!(matches!(e, ProviderError::Network(_)), "{e:?}");
+    assert!(matches!(e, ProviderError::StreamCut(_)), "{e:?}");
 }
 
 /// Local SSE server: a Chat Completions stream whose server never sends the

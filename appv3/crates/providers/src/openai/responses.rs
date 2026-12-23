@@ -484,7 +484,7 @@ impl ResponsesHandler {
                 }
             }
             if !terminal {
-                yield Err(ProviderError::Network("the response stream ended before response.completed or response.incomplete".into()));
+                yield Err(ProviderError::StreamCut("the response stream ended before response.completed or response.incomplete".into()));
             }
         };
         Ok(Box::pin(s))

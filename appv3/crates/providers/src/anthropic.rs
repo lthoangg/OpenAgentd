@@ -717,7 +717,7 @@ impl AnthropicProvider {
                 }
             }
             if !terminal {
-                yield Err(ProviderError::Network("the Messages stream ended before message_stop".into()));
+                yield Err(ProviderError::StreamCut("the Messages stream ended before message_stop".into()));
                 return;
             }
             if !order.is_empty() {

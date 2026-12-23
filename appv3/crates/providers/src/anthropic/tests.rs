@@ -71,8 +71,9 @@ fn streamed_text_appends_onto_the_raw_block() {
 }
 
 /// A Messages stream that ends before `message_stop` is a cut connection,
-/// not a finished reply: it ends as a retryable network error (D5), so
-/// the partial reply is not kept. Bedrock feeds the same loop and sends
+/// not a finished reply: it ends as a cut stream of its own kind (D5), so
+/// the partial reply is not kept and the retry treats it as the stream's
+/// own failure, not a transport one. Bedrock feeds the same loop and sends
 /// `message_stop`, so it is unaffected.
 #[tokio::test]
 async fn no_terminal_event_anthropic_cut_stream() {
@@ -92,7 +93,7 @@ async fn no_terminal_event_anthropic_cut_stream() {
         }
     }
     let e = err.expect("a cut Messages stream ended without an error");
-    assert!(matches!(e, ProviderError::Network(_)), "{e:?}");
+    assert!(matches!(e, ProviderError::StreamCut(_)), "{e:?}");
 }
 
 /// Thinking blocks are bound to the conversation before them; one whose

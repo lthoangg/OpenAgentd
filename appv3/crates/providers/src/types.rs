@@ -324,6 +324,11 @@ pub enum ProviderError {
     /// Transport failure that is NOT transient (bad URL, TLS cert, decoding).
     #[error("{0}")]
     NetworkPermanent(String),
+    /// A reply whose stream ended before its terminal event: the provider,
+    /// or a proxy in front of it, dropped the ending. Its own kind, told
+    /// apart from a transport failure by type: its retry budget is its own.
+    #[error("{0}")]
+    StreamCut(String),
     /// Provider has no usable credentials / model (`UnconfiguredProviderError`).
     #[error("{0}")]
     Unconfigured(String),

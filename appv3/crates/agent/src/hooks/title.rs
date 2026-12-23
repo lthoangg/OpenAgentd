@@ -243,6 +243,7 @@ fn provider_error_type(e: &ProviderError) -> &'static str {
         ProviderError::Invalid(_) => "ValueError",
         ProviderError::Auth(_) => "ProviderAuthenticationError",
         ProviderError::Other(_) => "RuntimeError",
+        ProviderError::StreamCut(_) => "StreamCutError",
     }
 }
 

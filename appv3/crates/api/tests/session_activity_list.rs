@@ -66,16 +66,20 @@ async fn the_active_list_times_each_session_from_the_persons_message() {
     save(lead.id.clone(), appv3_db::NewMessage { created_at: at(1), ..appv3_db::NewMessage::user("Fix the bug") }).await;
     save(lead.id.clone(), appv3_db::NewMessage { role: "assistant".into(), created_at: at(2), ..appv3_db::NewMessage::user("Looking") }).await;
     save(lead.id.clone(), appv3_db::NewMessage { created_at: at(3), extra: from_lead(), ..appv3_db::NewMessage::user("agent report") }).await;
-    save(agent.id.clone(), appv3_db::NewMessage { created_at: at(4), extra: from_lead(), ..appv3_db::NewMessage::user("Map the flow") }).await;
+    // A `team` task: the lead's words, sent with `sent_from`, not the person's.
+    let task = serde_json::Map::from_iter([("sent_from".to_string(), json!({"session_id": appv3_db::codec::api_uuid(&lead.id), "reply": true}))]);
+    save(agent.id.clone(), appv3_db::NewMessage { created_at: at(4), extra: Some(task), ..appv3_db::NewMessage::user("Map the flow") }).await;
+    // Written to the lead afterwards: the agent never took it up.
+    save(lead.id.clone(), appv3_db::NewMessage { created_at: at(5), ..appv3_db::NewMessage::user("Also the docs") }).await;
     for id in [&lead.id, &agent.id] {
         appv3_agent::store().init_turn(&appv3_db::codec::api_uuid(id), false);
     }
 
     let (_, list) = local_app::call(&app, "GET", &format!("/api/agent/sessions?active=true&workspaces={ws}"), None).await;
-    for id in [&lead.id, &agent.id] {
+    for (id, minute) in [(&lead.id, "05"), (&agent.id, "01")] {
         let id = appv3_db::codec::api_uuid(id);
         let row = list["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).unwrap_or_else(|| panic!("{list}"));
-        assert!(row["prompted_at"].as_str().is_some_and(|t| t.starts_with("2026-12-14T10:01:00")), "{list}");
+        assert!(row["prompted_at"].as_str().is_some_and(|t| t.starts_with(&format!("2026-12-14T10:{minute}:00"))), "{list}");
         appv3_agent::store().mark_done(&id);
     }
 }

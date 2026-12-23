@@ -505,18 +505,37 @@ pub async fn delete_session_rows(pool: &DbPool, id: &str) -> Result<Vec<(String,
     Ok(tree)
 }
 
-/// When the newest prompt behind `session_id`'s work was saved, in it or
-/// in a lead above it. The Dashboard's clock counts from it:
-/// `last_message_at` moves with every step.
+/// When the person wrote what `session_id` works on: its newest prompt, or,
+/// where another agent sent that one (`extra.sent_from`), the person's
+/// prompt the sender held when it sent it. The Dashboard's clock counts from
+/// it: `last_message_at` moves with every step.
 pub async fn prompted_at(pool: &DbPool, session_id: &str) -> Result<Option<String>> {
     let sql = format!(
-        "WITH RECURSIVE up(id, parent) AS ( \
-           SELECT id, parent_session_id FROM chat_sessions WHERE id = ? \
-           UNION ALL SELECT s.id, s.parent_session_id FROM chat_sessions s JOIN up ON s.id = up.parent) \
-         SELECT MAX((SELECT created_at FROM session_messages WHERE session_id = up.id AND {PROMPT} \
-           ORDER BY seq DESC, id DESC LIMIT 1)) FROM up"
+        "SELECT created_at, json_extract(extra, '$.sent_from.session_id') FROM session_messages \
+         WHERE session_id = ? AND (?2 IS NULL OR created_at <= ?2) AND {PROMPT} ORDER BY seq DESC, id DESC LIMIT 1"
     );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).fetch_one(pool).await?)
+    let mut sid = db_id(session_id);
+    let mut sent_at: Option<String> = None;
+    // Bounded: two agents can write to each other.
+    for _ in 0..16 {
+        let row: Option<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql)).bind(&sid).bind(&sent_at).fetch_optional(pool).await?;
+        match row {
+            Some((at, None)) => return Ok(Some(at)),
+            Some((at, Some(sender))) => {
+                sid = db_id(&sender);
+                sent_at = Some(at);
+            }
+            // Nothing but runtime rows: look at the session that started it.
+            None => {
+                let parent: Option<Option<String>> = sqlx::query_scalar("SELECT parent_session_id FROM chat_sessions WHERE id = ?").bind(&sid).fetch_optional(pool).await?;
+                match parent.flatten() {
+                    Some(parent) => sid = parent,
+                    None => break,
+                }
+            }
+        }
+    }
+    Ok(sent_at)
 }
 
 #[cfg(test)]

@@ -499,24 +499,15 @@ async fn a_ready_server_that_exits_is_connected_again() {
     m.spawn_runner("c", &cfg.servers["c"]);
     let runner = m.runners.read().unwrap().get("c").cloned().unwrap();
     let mut state = runner.state.subscribe();
-    // Ready, lost (back to starting), ready again.
-    let mut seen = vec![];
-    let end = tokio::time::timeout(Duration::from_secs(20), async {
-        loop {
-            let now = *state.borrow_and_update();
-            if seen.last() != Some(&now) {
-                seen.push(now);
-            }
-            if seen.iter().filter(|s| **s == Ready).count() == 2 {
-                return;
-            }
-            state.changed().await.unwrap();
-        }
-    })
-    .await;
-    assert!(end.is_ok(), "went through {seen:?}");
-    assert!(seen.contains(&Starting) && !seen.contains(&Error), "{seen:?}");
-    assert_eq!(std::fs::read_to_string(&marker).unwrap().lines().count(), 2, "started twice");
+    // Ready with a second start on record is the reconnected server. The states
+    // in between are not counted: the first `ready` can be over before this
+    // task runs, and a watch keeps only the newest value.
+    let starts = || std::fs::read_to_string(&marker).unwrap_or_default().lines().count();
+    // `is_ok` here drops the guard `wait_for` returns, which locks the state.
+    let back = tokio::time::timeout(Duration::from_secs(20), state.wait_for(|s| *s == Error || (*s == Ready && starts() == 2))).await.is_ok();
+    assert!(back, "still {:?} after {} starts", runner.state(), starts());
+    assert_eq!(runner.state(), Ready);
+    assert_eq!(starts(), 2, "started twice");
     assert_eq!(m.get_status("c").unwrap().error, None);
     assert_eq!(m.tools_for_server("c").map(|t| t.len()), Some(1));
     assert!(runner.client().is_some());

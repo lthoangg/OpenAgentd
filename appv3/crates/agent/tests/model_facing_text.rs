@@ -280,7 +280,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// to install or remove a plugin in Settings, or offer a plugin's link.
 /// Raised by 100 for `app_guide`'s media line, so a model can tell the user
 /// an image or video from another site loads only after they click it.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_857;
+/// Raised by 23 for the link in the pull request footer, so a reader of the
+/// pull request can open what made it.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_880;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

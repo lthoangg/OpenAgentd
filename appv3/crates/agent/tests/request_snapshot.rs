@@ -179,7 +179,7 @@ async fn requests_match_the_snapshot() {
     let goal = lead_request("goal", true).await;
     for request in [&lead, &copy, &goal] {
         let messages = request["messages"].as_array().unwrap();
-        let notes: Vec<_> = messages.iter().filter(|message| message["content"].as_str().is_some_and(|text| text.contains("Co-authored by OpenAgentd"))).collect();
+        let notes: Vec<_> = messages.iter().filter(|message| message["content"].as_str().is_some_and(|text| text.contains("Generated with [OpenAgentd]"))).collect();
         assert_eq!(notes.len(), 1, "each request contains one attribution note");
         assert_eq!(notes[0]["role"], "user", "attribution belongs in conversation context, not the system prompt");
         let text = notes[0]["content"].as_str().unwrap();

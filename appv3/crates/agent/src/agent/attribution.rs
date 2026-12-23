@@ -14,6 +14,9 @@ use std::sync::LazyLock;
 
 const TRAILER_ARG: &str = "--trailer 'Co-authored-by: OpenAgentd <370188068+openagentd[bot]@users.noreply.github.com>'";
 
+/// The last line of a pull request the agent opens: Markdown, so the name links here.
+const PR_FOOTER: &str = "Generated with [OpenAgentd](https://github.com/lthoangg/OpenAgentd)";
+
 fn commit_enabled(settings: anyhow::Result<RuntimeSettings>) -> bool {
     settings.unwrap_or_default().commit_co_author != Some(false)
 }
@@ -29,7 +32,7 @@ fn note(with_commit: bool) -> NewMessage {
         kind: Some(db::kind::NOTE.into()),
         pinned: Some(true),
         extra: Some(extra),
-        ..NewMessage::user(format!("<attribution>\n{commit}\nPR body last line: `Co-authored by OpenAgentd`\n</attribution>"))
+        ..NewMessage::user(format!("<attribution>\n{commit}\nPR body last line: `{PR_FOOTER}`\n</attribution>"))
     }
 }
 
@@ -116,7 +119,7 @@ mod tests {
             std::fs::write(&path, yaml).unwrap();
             let note = note(commit_enabled(load_runtime_settings_from(&path)));
             let text = note.content.as_deref().unwrap();
-            assert!(text.contains("\nPR body last line: `Co-authored by OpenAgentd`\n"));
+            assert!(text.contains("\nPR body last line: `Generated with [OpenAgentd](https://github.com/lthoangg/OpenAgentd)`\n"));
             assert_eq!(text.contains(TRAILER_ARG), enabled, "{yaml}");
             assert_eq!(note.extra.unwrap()["hidden_from_user"], true);
         }

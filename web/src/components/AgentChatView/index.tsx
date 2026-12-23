@@ -395,8 +395,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   })
 
   useReturnQueuedAfterFailure({ sessionId: sessionIdState, composerRef: inputRef })
-  useMarkSessionRead(sessionIdState)
-  useReportSessionSeen(sessionIdState)
+  useMarkSessionRead(dashboard || phoneStack?.atSessions ? null : sessionIdState) // covered chats are not read
+  useReportSessionSeen(dashboard || phoneStack?.atSessions ? null : sessionIdState)
   useReportShownSession(sessionIdState)
   useNextNeedsYouShortcut()
 

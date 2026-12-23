@@ -2,14 +2,17 @@
  * The Dashboard's data: the active sessions (the list the sidebar's Needs you
  * already reads, so no new request), the workspace tree for each checkout's
  * repository, and `workspace/status` once per checkout for its branch. A
- * session whose work ends stays a minute as Done, then leaves.
+ * session whose work ends stays a minute as Done, then leaves; an unread one
+ * stays as Done until it is read.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCodingWorkspaceStatus, getCodingWorkspaceTree } from '@/api/client'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries'
-import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
+import { useActiveSessionsQuery, useSessionsQuery } from '@/queries/useSessionsQuery'
+import { sessionActivity } from '@/lib/active-sessions'
+import { useUnreadStore } from '@/stores/useUnreadStore'
 import { buildDashboard, checkoutsToRead, type DashboardModel } from './model'
 
 /** How long a finished session stays, as Done. */
@@ -45,7 +48,17 @@ export function useDashboardData(options: { pollTail: boolean; clock?: boolean }
     }
   }, [active, activeQuery.data, queryClient])
 
-  const doneSessions = useMemo(() => done.map((d) => d.session), [done])
+  // Unread ones come from the recent list (the sidebar's), which also holds
+  // those that finished while the Dashboard was closed. One older than its
+  // loaded pages is left to the sidebar.
+  const recent = useSessionsQuery().data
+  const unreadIds = useUnreadStore((state) => state.ids)
+  const doneSessions = useMemo(() => {
+    const finished = done.map((d) => d.session)
+    const listed = new Set([...finished, ...active.filter((s) => sessionActivity(s) !== 'idle')].map((s) => s.id))
+    const unread = recent?.pages.flatMap((page) => page.data).filter((s) => unreadIds.includes(s.id) && !listed.has(s.id)) ?? []
+    return [...finished, ...unread]
+  }, [active, done, recent, unreadIds])
   const checkouts = useMemo(() => checkoutsToRead(active, tree.data, doneSessions), [active, tree.data, doneSessions])
   // One read for every checkout, each through its own status key, so the
   // header and the canvas share the answers. (Not `useQueries`: it would

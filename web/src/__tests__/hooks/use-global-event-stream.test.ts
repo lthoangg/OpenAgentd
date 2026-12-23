@@ -960,6 +960,22 @@ describe('handleGlobalEvent', () => {
     expect(useUnreadStore.getState().ids).toEqual(['current'])
   })
 
+  // The kept chat is mounted under these screens, not seen.
+  it('marks the kept session unread while the Dashboard or Sessions covers it', async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'current', reconcileTurnTail: mock(async () => {}) })
+    try {
+      for (const path of ['/dashboard', '/sessions']) {
+        useUnreadStore.setState({ ids: [], failed: [] })
+        window.history.replaceState(null, '', path)
+        await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'current', status: 'completed' }, 1, () => 1)
+        expect(useUnreadStore.getState().ids).toEqual(['current'])
+      }
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   // The user's case: the final answer is in, a waited build still runs.
   it('keeps a session that ends its turn waiting on its work running, and marks it Done only after the turn that ends that work', async () => {
     const client = new QueryClient()

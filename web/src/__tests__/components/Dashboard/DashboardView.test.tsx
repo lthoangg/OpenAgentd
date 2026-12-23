@@ -12,8 +12,10 @@ import { DashboardView } from '@/components/Dashboard/DashboardView'
 import { PEEK_DELAY_MS } from '@/components/Dashboard/SessionCard'
 import { resetRememberedPan } from '@/components/Dashboard/usePan'
 import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
+import { useUnreadStore } from '@/stores/useUnreadStore'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
+import { codingSessionsQueryOptions } from '@/queries/useSessionsQuery'
 
 let width = 1000
 // The ground is 1000×600 and the diagram 1200×1000, so it can move either way.
@@ -29,16 +31,20 @@ afterEach(() => {
   cleanup()
   resetRememberedPan()
   useDashboardCanvasStore.setState({ request: null })
+  useUnreadStore.setState({ ids: [], failed: [] })
 })
 
 const row = (id: string, workspace: string, activity: SessionResponse['activity'], extra: Partial<SessionResponse> = {}): SessionResponse => ({
   id, title: `Task ${id}`, agent_name: null, created_at: new Date().toISOString(), updated_at: null, workspace, activity, ...extra,
 })
 
+const recentKey = codingSessionsQueryOptions().queryKey
+
 function setup(active: SessionResponse[], props: Parameters<typeof DashboardView>[0] = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   const setActive = (rows: SessionResponse[]) => client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
   setActive(active)
+  client.setQueryData(recentKey, { pages: [{ data: [], has_more: false, next_cursor: null }], pageParams: [null] })
   client.setQueryData(queryKeys.coding.tree(), { chat: { path: '/chat', name: 'Chat' }, repositories: [{ path: '/r/oad', name: 'openagentd', worktrees: [{ path: '/wt/lsp', name: 'lsp', managed: true, kind: 'worktree' }] }] })
   client.setQueryData(queryKeys.coding.status('/r/oad'), { workspace: '/r/oad', name: 'oad', is_git_repo: true, branch: 'main' })
   client.setQueryData(queryKeys.coding.status('/wt/lsp'), { workspace: '/wt/lsp', name: 'lsp', is_git_repo: true, branch: 'oad/lsp-switch' })
@@ -198,6 +204,19 @@ describe('Dashboard', () => {
     act(() => setActive(busy.slice(0, 2)))
     await waitFor(() => expect(document.querySelector('[data-dashboard-card][data-state="done"]')).toBeTruthy())
     expect(screen.getByText('Done')).toBeTruthy()
+  })
+
+  it('shows a finished chat nobody has read as Done, until it is read', async () => {
+    width = 1000
+    // Finished while the Dashboard was closed: only the recent list and the unread mark know it.
+    useUnreadStore.setState({ ids: ['u'], failed: [] })
+    const { client } = setup(busy)
+    act(() => { client.setQueryData(recentKey, { pages: [{ data: [row('u', '/r/oad', 'idle')], has_more: false, next_cursor: null }], pageParams: [null] }) })
+    expect((await screen.findByText('Task u')).closest('[data-dashboard-card]')!.getAttribute('data-state')).toBe('done')
+    act(() => useUnreadStore.setState({ failed: ['u'] }))
+    expect(screen.getByRole('img', { name: 'Failed' })).toBeTruthy()
+    act(() => useUnreadStore.getState().markRead('u'))
+    await waitFor(() => expect(screen.queryByText('Task u')).toBeNull())
   })
 
   it('says nothing is running when nothing is', async () => {

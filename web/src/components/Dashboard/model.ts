@@ -9,7 +9,7 @@
 import { sessionActivity } from '@/lib/active-sessions'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository, SessionNow, SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
-/** `done`: its work just ended; it stays a minute, then fades out. */
+/** `done`: its work ended; it stays a minute, or while it is unread. */
 export type DashboardState = 'working' | 'needs_input' | 'waiting' | 'done'
 
 /** What a session that needs you waits for: a plan to review, a question, an approval. */
@@ -178,8 +178,8 @@ const RANK: Record<DashboardState, number> = { needs_input: 0, working: 1, waiti
 
 /**
  * The Dashboard's model from the active sessions, the workspace tree and
- * each checkout's git status. `done`: sessions whose work just ended, shown
- * as Done where they were.
+ * each checkout's git status. `done`: sessions whose work ended (just now,
+ * or still unread), shown as Done where they were.
  */
 export function buildDashboard(
   active: SessionResponse[],

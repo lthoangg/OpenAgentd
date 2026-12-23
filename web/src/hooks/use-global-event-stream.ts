@@ -137,6 +137,11 @@ const CONFIG_RESOURCE_KEYS: Record<string, readonly (readonly unknown[])[]> = {
   settings: [['settings']],
 }
 
+/** The Dashboard or a phone's lists cover the chat, which stays mounted under them. */
+function chatCovered(): boolean {
+  return ['/dashboard', '/sessions', '/servers'].includes(window.location.pathname)
+}
+
 type CachedPages = { pages?: { data: { id: string }[] }[] } | undefined
 
 /** Sets ``now`` on ``sessionId``'s row of the active list, in place (no refetch). */
@@ -337,7 +342,7 @@ async function handleEvent(
     // user's own doing, an idle compaction only summarises what was
     // already read, and a quiet turn only agents worked in (another
     // workspace's request) is theirs to read; none has anything new for the user.
-    const shown = before.sessionId === sessionId && document.visibilityState === 'visible'
+    const shown = before.sessionId === sessionId && document.visibilityState === 'visible' && !chatCovered()
     // Done comes with the turn that ends the work, not one that leaves it waiting.
     if (!parentSessionId && event.status !== 'stopped' && event.idle_compaction !== true && event.quiet !== true && activity !== 'waiting' && !shown) {
       useUnreadStore.getState().markUnread(sessionId, { failed: event.status === 'error' })
@@ -554,7 +559,7 @@ async function handleEvent(
     }
     // Raised about the session the person is looking at: it is seen, so the
     // server keeps it off the phone (`cloud/letters.rs`).
-    if (sessionId && useAgentStore.getState().sessionId === sessionId && pageHasAttention()) reportSessionSeen(sessionId, { now: true })
+    if (sessionId && useAgentStore.getState().sessionId === sessionId && !chatCovered() && pageHasAttention()) reportSessionSeen(sessionId, { now: true })
     if (replayed) {
       // Decided once the replay ends (see flushReplayQuestions).
       if (kind === 'input_needed' && sessionId) replayQuestions.push({ id, sessionId, title: event.title, body: event.body })

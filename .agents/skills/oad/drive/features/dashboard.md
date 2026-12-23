@@ -33,7 +33,8 @@ a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
   branch; the repository name filters to that repository.
 - Cards, rows and buttons sink to 98% while pressed (not under Reduce
   motion).
-- A session that finishes shows Done for a minute, then fades out.
+- A session that finishes shows Done for a minute, then fades out; one still
+  unread stays, with a tick (a cross if it failed), until it is read.
 - Below 720px of main area the diagram becomes a list of cards.
 - Each repository box is as wide as its longest branch row (240–420px).
 - Drag empty space or scroll to move the whole diagram; Fit brings it back.

@@ -3,7 +3,7 @@
  * already reads, so no new request), the workspace tree for each checkout's
  * repository, and `workspace/status` once per checkout for its branch. A
  * session whose work ends stays a minute as Done, then leaves; an unread one
- * stays as Done until it is read.
+ * stays as Done until it is read, and reading it removes it at once.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -47,6 +47,12 @@ export function useDashboardData(options: { pollTail: boolean; clock?: boolean }
       void queryClient.invalidateQueries({ queryKey: ['dashboard-statuses'] })
     }
   }, [active, activeQuery.data, queryClient])
+
+  // Reading a finished session ends its minute at once.
+  useEffect(() => useUnreadStore.subscribe(({ ids }, before) => {
+    const read = before.ids.filter((id) => !ids.includes(id))
+    if (read.length) setDone((list) => list.filter((d) => !read.includes(d.session.id)))
+  }), [])
 
   // Unread ones come from the recent list (the sidebar's), which also holds
   // those that finished while the Dashboard was closed. One older than its

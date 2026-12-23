@@ -219,6 +219,19 @@ describe('Dashboard', () => {
     await waitFor(() => expect(screen.queryByText('Task u')).toBeNull())
   })
 
+  it('drops a chat that just finished as soon as it is read', async () => {
+    width = 1000
+    const { setActive } = setup(busy)
+    await screen.findByText('Task c')
+    act(() => {
+      useUnreadStore.getState().markUnread('c')
+      setActive(busy.slice(0, 2))
+    })
+    await waitFor(() => expect(document.querySelector('[data-dashboard-card][data-state="done"]')).toBeTruthy())
+    act(() => useUnreadStore.getState().markRead('c'))
+    await waitFor(() => expect(screen.queryByText('Task c')).toBeNull())
+  })
+
   it('says nothing is running when nothing is', async () => {
     width = 1000
     setup([row('idle', '/r/oad', 'idle')])

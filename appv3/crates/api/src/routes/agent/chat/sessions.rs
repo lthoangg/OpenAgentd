@@ -402,10 +402,13 @@ pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult
     }
     let tree = db::session_descendants(pool, session_id).await?;
     let ids: HashSet<String> = tree.iter().map(|(id, _)| db::codec::api_uuid(id)).collect();
-    manager::evict_sessions(&ids).await;
     for sid in &ids {
-        // Its delegates stop with it; their links go with its row.
+        // Its delegates stop with it, before it does, so none reports to it
+        // and starts it again; their links go with its row.
         appv3_agent::delegation::stop_all(pool, sid).await;
+    }
+    manager::stop_for_deleted_sessions(&ids).await;
+    for sid in &ids {
         appv3_agent::side_question::stop_session(sid);
         // Its background commands end with it, before their logs go.
         appv3_agent::background_commands::stop_for_deleted_session(sid).await;

@@ -40,9 +40,13 @@ fn setup_env(root: &std::path::Path, mock: SocketAddr) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
 }
 
-/// Streaming chat-completions mock: plain text reply.
+/// Streaming chat-completions mock: plain text reply, or none at all to a
+/// message that says [`HOLD`].
 async fn mock_openai() -> SocketAddr {
-    async fn chat(axum::Json(_req): axum::Json<Value>) -> axum::response::Response {
+    async fn chat(axum::Json(req): axum::Json<Value>) -> axum::response::Response {
+        if req.to_string().contains(HOLD) {
+            std::future::pending::<()>().await;
+        }
         let chunk = |delta: Value, finish: Value| {
             format!(
                 "data: {}\n\n",
@@ -66,6 +70,8 @@ async fn mock_openai() -> SocketAddr {
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
     addr
 }
+
+const HOLD: &str = "never answer this";
 
 struct Client {
     app: Router,
@@ -668,6 +674,7 @@ async fn http_api_end_to_end() {
     worktree_tree_flow(&c, root.path()).await;
     side_question_flow(&c, &pool, &sid).await;
     workspace_picker_and_resolve_flow(&c, &pool, root.path()).await;
+    delete_running_session_flow(&c, &ws).await;
 
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
@@ -2015,6 +2022,22 @@ async fn wait_idle(sid: &str) {
     if let Some(a) = appv3_agent::manager::find_live_session_serving_session(sid) {
         tokio::time::timeout(std::time::Duration::from_secs(20), a.wait_turn_finished()).await.expect("resumed turn ends");
     }
+}
+
+/// Deleting a session in the middle of a turn ends the turn too: left
+/// running, it would write the deleted session's snapshots again.
+async fn delete_running_session_flow(c: &Client, ws: &std::path::Path) {
+    let (st, v) = c.form("/api/agent/chat", &[("message", HOLD), ("workspace", ws.to_str().unwrap())]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let sid = v["session_id"].as_str().unwrap().to_string();
+    let agent = appv3_agent::manager::find_live_session_serving_session(&sid).expect("the turn is running");
+    assert!(agent.is_busy());
+
+    let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(!agent.is_busy(), "the turn outlived its session");
+    assert!(appv3_agent::manager::find_live_session_serving_session(&sid).is_none(), "the deleted session is still loaded");
+    assert!(!appv3_agent::snapshot::snapshot_dir(&sid).exists());
 }
 
 /// The UI can ask for a session's agents while showing another workspace

@@ -96,6 +96,7 @@ fn after_start(args: &StartArgs, ok: bool) -> Result<ExitCode> {
         crate::ui::next("From anywhere:", "agentd remote login");
         println!();
     }
+    crate::update_notice::show();
     Ok(code(true))
 }
 
@@ -433,6 +434,7 @@ pub fn status(args: &StatusArgs) -> Result<ExitCode> {
     if args.qr {
         show_connect_qr(&bind_host, port);
     }
+    crate::update_notice::show();
     Ok(code(checks.failures == 0))
 }
 

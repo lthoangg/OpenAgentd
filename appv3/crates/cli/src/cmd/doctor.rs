@@ -256,12 +256,7 @@ fn report_modules(checks: &mut Checks, cfg: &ServerYaml) {
 /// (offline, a mirror down) is only a dim note.
 fn report_update(checks: &mut Checks) {
     let current = appv3_core::VERSION;
-    let latest = tokio::runtime::Builder::new_current_thread().enable_all().build().ok().and_then(|rt| {
-        rt.block_on(async {
-            let client = reqwest::Client::builder().user_agent(format!("openagentd/{current}")).timeout(UPDATE_TIMEOUT).build().ok()?;
-            crate::cmd::self_update::latest_version(&client, &appv3_core::release::releases_base()).await.ok()
-        })
-    });
+    let latest = crate::cmd::self_update::latest_version_within(UPDATE_TIMEOUT);
     match latest {
         Some(v) if appv3_core::release::is_newer(&v, current) => {
             let how = if appv3_core::release::is_desktop_bundled(&appv3_core::release::current_exe()) { "update the desktop app" } else { "run `agentd upgrade`" };

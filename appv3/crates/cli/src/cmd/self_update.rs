@@ -244,6 +244,19 @@ pub async fn latest_version(client: &reqwest::Client, base: &str) -> Result<Stri
     appv3_core::release::version_from_tag_url(&path).ok_or_else(|| anyhow!("unexpected latest release URL: {path:?}"))
 }
 
+/// The newest release, looked up for a message: `None` when the feed did not
+/// answer within `timeout`.
+pub fn latest_version_within(timeout: std::time::Duration) -> Option<String> {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+    let latest = rt.block_on(async {
+        let client = reqwest::Client::builder().user_agent(format!("openagentd/{}", appv3_core::VERSION)).timeout(timeout).build().ok()?;
+        latest_version(&client, &appv3_core::release::releases_base()).await.ok()
+    });
+    // A name lookup still running would hold the runtime's drop past `timeout`.
+    rt.shutdown_background();
+    latest
+}
+
 async fn fetch(client: &reqwest::Client, url: &str) -> Result<Vec<u8>> {
     let resp = client.get(url).send().await.with_context(|| format!("download {url}"))?.error_for_status().with_context(|| format!("download {url}"))?;
     Ok(resp.bytes().await?.to_vec())

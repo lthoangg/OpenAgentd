@@ -12,6 +12,7 @@ mod paths;
 mod qr;
 mod server_process;
 mod ui;
+mod update_notice;
 
 use cli::{Command, ServerCmd, TransferCmd};
 use std::process::ExitCode;

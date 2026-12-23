@@ -3,8 +3,10 @@ name: self-healing
 description: >-
   Change the agent's own OpenAgentd setup on request — default model or
   thinking level, agent profiles, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide,
-  relocate after a rename) and workspace groups, plugins, and
-  image/video generation. Use for requests like "switch your model to X",
+  relocate after a rename) and workspace groups, plugins,
+  image/video generation, renaming or pinning a session, app settings,
+  keyboard shortcuts and snippets. Use for requests like "switch your model to X",
+  "rename this session", "pin this chat", "change the shortcut for…",
   "make me a video-editing agent",
   "install this skill", "add the GitHub MCP", "make a /review command", "I renamed the repo",
   "write a plugin that…", "use Gemini for images". Not for the user's own
@@ -25,6 +27,8 @@ one holds the file formats, recipes, and when changes take effect.
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill or a `/name` prompt, discovery order, overrides, names to avoid |
 | Workspaces | `{SKILL_DIR}/references/workspaces.md` | add, hide, or relocate a sidebar workspace; renaming a repository |
 | Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
+| Sessions | `{SKILL_DIR}/references/sessions.md` | rename, pin or unpin a session; list or read past ones |
+| Settings, shortcuts, snippets | `{SKILL_DIR}/references/settings.md` | `settings.yaml` (titles, summaries, goals, web search, updates), `keybindings.json`, `#name` snippets, `agentd doctor`, freeing disk space |
 | Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools, hooks, providers), `agentd plugin add/check/disable` |
 | Plugin API types | `{SKILL_DIR}/references/openagentd.d.ts` | full `openagentd` module typings — read when writing a plugin |
 
@@ -78,7 +82,7 @@ References use these placeholders; substitute the real paths:
 
 MCP servers, workspaces and workspace groups change through their tool instead: the call
 shows the user a card and applies only on **Apply**, so skip steps 3–5 and
-don't ask first.
+don't ask first. Sessions change with one command: run it and report.
 
 ## Failure modes
 

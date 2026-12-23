@@ -4,6 +4,7 @@
  * ignored, and shortcut hooks hear about the change.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
 
 import { APP_SHORTCUTS, DEFAULT_APP_SHORTCUTS, STORED_SHORTCUTS, appShortcutChords, chordOf, getKeymapVersion, restoreStoredShortcuts, shortcutLabel, subscribeKeymap } from '@/lib/app-shortcuts'
 import { applyUserShortcuts, parseShortcutKey, shortcutKey } from '@/lib/keyboard/keymap'
@@ -88,5 +89,18 @@ describe('the user keymap', () => {
     restoreStoredShortcuts()
     expect(APP_SHORTCUTS.dashboardToggle).toEqual(DEFAULT_APP_SHORTCUTS.dashboardToggle)
     localStorage.removeItem(STORED_SHORTCUTS)
+  })
+})
+
+describe('the shortcut table the agent reads', () => {
+  it('names every command with its default key', () => {
+    const page = readFileSync(new URL('../../../../appv3/crates/agent/data/builtin_skills/self-healing/references/settings.md', import.meta.url), 'utf8')
+    const table = Object.fromEntries([...page.matchAll(/`app\.(\w+)` \| (\S+) \|/g)].map((m) => [m[1], `Mod+${m[2]}`]))
+    // The nine dock tabs share one cell.
+    expect(page).toContain('| `app.dockTab1` … `app.dockTab9` | 1 … 9 |')
+    const shipped = Object.fromEntries(
+      Object.entries(DEFAULT_APP_SHORTCUTS).filter(([name]) => !name.startsWith('dockTab')).map(([name, shortcut]) => [name, shortcutKey(shortcut)]),
+    )
+    expect(table).toEqual(shipped)
   })
 })

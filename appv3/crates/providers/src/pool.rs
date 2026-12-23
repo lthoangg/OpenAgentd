@@ -29,6 +29,12 @@ pub const CREDENTIAL_HEADER: &str = "x-openagentd-credential";
 /// is built, so no provider ever sees it.
 pub const PIN_KWARG: &str = "__openagentd_credential_id";
 
+/// Build kwarg naming the conversation the provider is built for, so its
+/// first member is already the conversation's own. Taken out like
+/// [`PIN_KWARG`]; a provider that outlives a turn is bound with
+/// [`LlmProvider::bind_session`] instead.
+pub const SESSION_KWARG: &str = "__openagentd_session";
+
 /// How long a credential whose member failed to build (a revoked login, a
 /// bad stored value) is skipped.
 const BUILD_FAILURE_COOLDOWN: f64 = 600.0;
@@ -119,21 +125,13 @@ pub fn build_pooled(name: &str, model: &str, mut kw: Kwargs) -> ProviderResult<A
     // A pin that no longer fits (removed, turned off, another provider's)
     // is dropped; the session notices and clears it.
     let pinned = kw.remove(PIN_KWARG).and_then(|v| v.as_str().map(String::from)).filter(|id| pin_usable(name, id));
+    let session = Mutex::new(kw.remove(SESSION_KWARG).and_then(|v| v.as_str().map(String::from)));
     let has_stored = !enabled_credentials(name, &store::snapshot()).is_empty();
     if !is_poolable(name) || env_pinned(name) || !has_stored {
         return build_member(name, model, kw, &CredentialStore::for_provider(name, Default::default()), None);
     }
-    let pool = PooledProvider {
-        provider_id: name.into(),
-        model: model.into(),
-        kw,
-        members: Mutex::default(),
-        first: OnceLock::new(),
-        pinned,
-        session: Mutex::default(),
-        served: Mutex::default(),
-    };
-    // Build the credential next in turn now, so a bad model or credential fails
+    let pool = PooledProvider { provider_id: name.into(), model: model.into(), kw, members: Mutex::default(), first: OnceLock::new(), pinned, session, served: Mutex::default() };
+    // Build the first member now, so a bad model or credential fails
     // the build as it did before pooling.
     pool.member_blocking()?;
     Ok(Arc::new(pool))

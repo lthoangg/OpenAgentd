@@ -8,7 +8,7 @@ use appv3_agent::session::AgentSession;
 use appv3_agent::Agent;
 use appv3_core::credentials as store;
 use appv3_providers::mock::MockProvider;
-use appv3_providers::pool::PIN_KWARG;
+use appv3_providers::pool::{PIN_KWARG, SESSION_KWARG};
 use appv3_providers::{Kwargs, LlmProvider};
 use std::sync::{Arc, Mutex};
 
@@ -77,6 +77,8 @@ async fn a_pin_reaches_the_provider_only_for_its_own_provider() {
     let (model, kw) = builds.lock().unwrap().last().cloned().unwrap();
     assert_eq!(model.as_deref(), Some("router9:m"));
     assert_eq!(kw.get(PIN_KWARG).and_then(|v| v.as_str()), Some(work.as_str()));
+
+    assert_eq!(kw.get(SESSION_KWARG).and_then(|v| v.as_str()), Some("root"), "built for its conversation");
 
     // A model of another provider ignores the pin.
     session.resolve_runtime_provider(&agent, "root", Some("other:m"), None, Some(&work)).unwrap();

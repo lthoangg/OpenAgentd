@@ -241,6 +241,6 @@ async fn a_lead_and_its_sub_agent_are_one_conversation_to_the_pool() {
         let agent = Agent::new(own.clone(), "code", "You are a test agent.", vec![], Some("router9:m".into()));
         let session = AgentSession::new(agent, Some(sid.clone()), Some(ws.display().to_string()), pool.clone(), factory, parent);
         run_turn(&session, sid).await;
-        assert_eq!(*own.roots.lock().unwrap(), [lead.clone()]);
+        assert_eq!(*own.roots.lock().unwrap(), std::slice::from_ref(&lead));
     }
 }

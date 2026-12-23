@@ -662,7 +662,7 @@ async fn save_provider_named(id: String, raw: Bytes) -> ApiResult<Response> {
             // removed meanwhile is not chosen.
             let existing = match &credential_id {
                 Some(t) => f.find(&pid, t).map(|c| c.id.clone()),
-                None => cred_store::select(&pid, &f.enabled(&pid)).or_else(|| f.provider(&pid).first()).map(|c| c.id.clone()),
+                None => cred_store::select(&pid, &appv3_providers::pool::enabled_credentials(&pid, f)).or_else(|| f.provider(&pid).first()).map(|c| c.id.clone()),
             };
             let c = match existing {
                 Some(eid) => f.find_mut(&pid, &eid).expect("exists"),

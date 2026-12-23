@@ -374,4 +374,6 @@ async fn plugin_credentials_over_http() {
         assert!(v["error"].as_str().unwrap().contains(&format!("built with tok-{x}")), "the default test builds with the signed-in account: {v}");
     }
     assert_eq!(rows("multi").len(), 2, "default requests never create or drop rows");
+    let (st, v) = c.json("PUT", "/api/settings/providers/multi", Some(json!({"extra": {"MULTI_REGION": "us"}}))).await;
+    assert_eq!((st, v["credential_id"].clone()), (StatusCode::OK, json!(x)), "a save without an id goes to the account that serves: {v}");
 }

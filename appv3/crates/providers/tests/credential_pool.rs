@@ -4,7 +4,7 @@
 //! rebuilding the provider.
 
 use appv3_core::credentials as store;
-use appv3_providers::pool::CREDENTIAL_HEADER;
+use appv3_providers::pool::{CREDENTIAL_HEADER, SESSION_KWARG};
 use appv3_providers::{build_provider, Kwargs, LlmProvider};
 use std::sync::Arc;
 
@@ -45,6 +45,12 @@ async fn conversations_take_turns_and_stay_on_their_key() {
     }
     assert_eq!(used, ["k1", "k2", "k3", "k4", "k1"]);
     assert_eq!(ask(&session("s2").await).await.unwrap(), "k2", "the next turn, and a sub-agent, stay on it");
+    // Built for a conversation, its first member is already that one's: the
+    // key next in turn is not built (its login not refreshed) for nothing.
+    let kw = Kwargs::from_iter([(SESSION_KWARG.to_string(), serde_json::json!("s3"))]);
+    let p = tokio::task::spawn_blocking(|| build_provider(Some("router9:m"), kw)).await.unwrap().unwrap();
+    assert_eq!(p.served_credential().map(|(_, label)| label).as_deref(), Some("k3"));
+    assert_eq!(ask(&p).await.unwrap(), "k3");
     let probe = build().await;
     assert_eq!([ask(&probe).await.unwrap(), ask(&probe).await.unwrap()], ["k2", "k2"], "a request outside a session takes no turn");
     assert_eq!(ask(&session("s6").await).await.unwrap(), "k2");

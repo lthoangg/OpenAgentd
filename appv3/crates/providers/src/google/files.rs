@@ -61,6 +61,9 @@ impl GoogleGenAiProvider {
     }
 
     async fn media_part(&self, model: Option<&str>, flags: (bool, bool), path: &str, media_type: &str) -> ContentBlock {
+        if let Some(note) = media::refused(model, path, media_type) {
+            return ContentBlock::text(note);
+        }
         let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
         if size <= GEMINI_INLINE_MAX {
             return match media::admit_inline(model, flags, path, media_type) {

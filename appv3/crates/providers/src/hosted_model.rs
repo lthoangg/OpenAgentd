@@ -24,10 +24,13 @@
 //!   `prompt_cache_key` (`agent::streaming::routes_by_session`), which keeps
 //!   a session on one server; a call with only the session's id (a lead
 //!   session, a summary, a goal check) sends that id instead.
-//! - The endpoint takes text and inline (`data:`) images only. A request
-//!   with an image link is refused here, before a token is fetched, and the
-//!   endpoint's own `400 unsupported_content` gets the same message
-//!   ([`IMAGE_LINK`]); neither is retried.
+//! - The endpoint takes text, inline (`data:`) images and, where its
+//!   `/models` says so, inline video; clips from `read` are loaded into user
+//!   messages ([`crate::media`]). A request with an image link is refused
+//!   here, before a token is fetched, and the endpoint's own `400
+//!   unsupported_content` gets the same message ([`IMAGE_LINK`]); neither is
+//!   retried. A request with a clip keeps the endpoint's 400, so the agent
+//!   asks again without the clip.
 //! - The models and the allowance are read from the endpoint with the same
 //!   token ([`hosted`]); this crate names no model and keeps what it read
 //!   for the account that read it only.
@@ -237,6 +240,11 @@ impl HostedModelProvider {
         m
     }
 
+    /// `messages` with their clips loaded; `None` when there are none.
+    async fn lift_media(&self, messages: &[ChatMessage]) -> Option<Vec<ChatMessage>> {
+        crate::media::lift_for(messages, Some(format!("{PROVIDER_ID}:{}", self.model))).await
+    }
+
     /// The request's handler: the token is its only credential.
     fn handler(&self, token: &ModelToken, call: &[(String, String)]) -> CompletionsHandler {
         let mut headers = vec![("Authorization".to_string(), format!("Bearer {}", token.expose())), ("Content-Type".to_string(), "application/json".to_string())];
@@ -250,7 +258,8 @@ impl HostedModelProvider {
             return Err(ProviderError::Invalid(IMAGE_LINK.into()));
         }
         let headers = call_headers(merged);
-        with_token(|token| call(self.handler(token, &headers))).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
+        let link = |e: &ProviderError| unsupported_content(e) && !crate::media::has_media(messages);
+        with_token(|token| call(self.handler(token, &headers))).await.map_err(|e| if link(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
     }
 }
 
@@ -288,12 +297,16 @@ impl LlmProvider for HostedModelProvider {
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.request_kwargs(kwargs);
+        let lifted = self.lift_media(messages).await;
+        let wire = lifted.as_deref().unwrap_or(messages);
         let (client, merged, model) = (&self.client, &merged, self.model.as_str());
-        self.send(messages, merged, |h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
+        self.send(messages, merged, |h| async move { h.chat(client, wire, tools, merged, Some(model)).await }).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.request_kwargs(kwargs);
+        let lifted = self.lift_media(messages).await;
+        let wire = lifted.as_deref().unwrap_or(messages);
         let (client, merged) = (&self.client, &merged);
-        self.send(messages, merged, |h| async move { h.stream(client, messages, tools, merged).await }).await
+        self.send(messages, merged, |h| async move { h.stream(client, wire, tools, merged).await }).await
     }
 }

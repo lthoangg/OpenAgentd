@@ -666,3 +666,11 @@ fn a_reasoning_field_is_read_as_reasoning() {
     let a = h.parse_response(&json!({"choices": [{"message": {"content": "hi", "reasoning": "think"}}]}), None);
     assert_eq!((a.content.as_deref(), a.reasoning_content.as_deref()), (Some("hi"), Some("think")));
 }
+
+/// A clip goes out as each API's own video part, never as an image.
+#[test]
+fn video_is_a_video_part_on_both_apis() {
+    let parts = [ContentBlock::ImageData { data: "AAAA".into(), media_type: "video/mp4".into() }];
+    assert_eq!(oai_parts(&parts)[0], json!({"type": "video_url", "video_url": {"url": "data:video/mp4;base64,AAAA"}}));
+    assert_eq!(responses::resp_parts(&parts)[0], json!({"type": "input_video", "video_url": "data:video/mp4;base64,AAAA"}));
+}

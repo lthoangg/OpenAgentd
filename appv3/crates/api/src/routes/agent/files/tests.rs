@@ -10,6 +10,8 @@ pub(super) fn git_ok(dir: &Path, args: &[&str]) {
 pub(super) fn repo_on_main() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     git_ok(d.path(), &["init", "-q", "-b", "main"]);
+    // Git for Windows defaults to core.autocrlf=true, which would check files out as CRLF.
+    git_ok(d.path(), &["config", "core.autocrlf", "false"]);
     std::fs::write(d.path().join("a.txt"), "a\n").unwrap();
     git_ok(d.path(), &["add", "a.txt"]);
     git_ok(d.path(), &["commit", "-qm", "init"]);

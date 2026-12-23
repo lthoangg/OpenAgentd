@@ -349,8 +349,6 @@ fn head_subject(dir: &Path) -> String {
 #[tokio::test]
 async fn discard_restores_a_tracked_file_and_deletes_an_added_one() {
     let d = repo_on_main();
-    // Windows runners default to core.autocrlf=true, which would check a.txt out as CRLF.
-    git_ok(d.path(), &["config", "core.autocrlf", "false"]);
     std::fs::write(d.path().join("a.txt"), "changed\n").unwrap();
     std::fs::write(d.path().join("new.txt"), "n").unwrap();
     let v = body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "M"}))).await.unwrap()).await;
@@ -460,13 +458,13 @@ async fn discard_literal_restores_head_over_staged_edits() {
 #[tokio::test]
 async fn discard_literal_treats_glob_names_literally() {
     let d = repo_on_main();
-    std::fs::write(d.path().join("*.txt"), "*.txt").unwrap();
-    git_ok(d.path(), &["add", "--", ":(literal)*.txt"]);
+    std::fs::write(d.path().join("[a].txt"), "[a].txt").unwrap();
+    git_ok(d.path(), &["add", "--", ":(literal)[a].txt"]);
     git_ok(d.path(), &["commit", "-qm", "glob"]);
-    std::fs::write(d.path().join("*.txt"), "changed\n").unwrap();
+    std::fs::write(d.path().join("[a].txt"), "changed\n").unwrap();
     std::fs::write(d.path().join("a.txt"), "changed\n").unwrap();
-    body_of(git_discard(ws_body(d.path(), json!({"path": "*.txt", "status": "M"}))).await.unwrap()).await;
-    assert_eq!(std::fs::read_to_string(d.path().join("*.txt")).unwrap(), "*.txt");
+    body_of(git_discard(ws_body(d.path(), json!({"path": "[a].txt", "status": "M"}))).await.unwrap()).await;
+    assert_eq!(std::fs::read_to_string(d.path().join("[a].txt")).unwrap(), "[a].txt");
     assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "changed\n", "a.txt was left alone");
 }
 
@@ -653,17 +651,17 @@ async fn discard_restores_a_tracked_symlink_pointing_outside() {
     assert!(std::fs::symlink_metadata(d.path().join("link.txt")).unwrap().file_type().is_symlink());
 }
 
-/// With `*.txt` and `a.txt` both staged as new, discarding `*.txt` leaves
+/// With `[a].txt` and `a.txt` both staged as new, discarding `[a].txt` leaves
 /// `a.txt` staged and on disk.
 #[tokio::test]
 async fn discard_literal_deletes_only_the_glob_named_added_file() {
     let d = tempfile::tempdir().unwrap();
     git_ok(d.path(), &["init", "-q", "-b", "main"]);
-    std::fs::write(d.path().join("*.txt"), "g\n").unwrap();
+    std::fs::write(d.path().join("[a].txt"), "g\n").unwrap();
     std::fs::write(d.path().join("a.txt"), "a\n").unwrap();
-    git_ok(d.path(), &["add", "--", ":(literal)*.txt", "a.txt"]);
-    body_of(git_discard(ws_body(d.path(), json!({"path": "*.txt", "status": "A"}))).await.unwrap()).await;
-    assert!(!d.path().join("*.txt").exists());
+    git_ok(d.path(), &["add", "--", ":(literal)[a].txt", "a.txt"]);
+    body_of(git_discard(ws_body(d.path(), json!({"path": "[a].txt", "status": "A"}))).await.unwrap()).await;
+    assert!(!d.path().join("[a].txt").exists());
     assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "a\n");
     assert!(!git_stdout(d.path(), &["ls-files", "--", "a.txt"]).unwrap().trim().is_empty(), "a.txt stays staged");
 }

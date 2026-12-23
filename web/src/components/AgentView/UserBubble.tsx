@@ -373,7 +373,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
 /** A prompt younger than this when it mounts was just sent. */
 const FRESH_BUBBLE_MS = 2000
 
-export const UserBubble = memo(function UserBubble({ content, timestamp, attachments, onEdit, onRevert, onRevertMessages, editLocked = false, modelId, thinkingLevel, onMentionFileOpen, mentions, fromAgent, sentFrom, fromLeadSessionId, replyFrom, onOpenSession, skill }: {
+export const UserBubble = memo(function UserBubble({ content, timestamp, attachments, onEdit, onRevert, onRevertMessages, editLocked = false, modelId, thinkingLevel, onMentionFileOpen, mentions, fromAgent, sentFrom, fromLeadSessionId, replyFrom, onOpenSession, skill, unconfirmed = false }: {
   content: string
   timestamp?: Date
   attachments?: MessageAttachment[]
@@ -400,6 +400,8 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
   onOpenSession?: OpenSessionHandler
   /** The skill this prompt ran (``/name args``). */
   skill?: string | null
+  /** The server has not answered this send's request yet (D3): its row says so. */
+  unconfirmed?: boolean
 }) {
   // Just sent (a live prompt, not one loaded from history): it rises into
   // place. Decided once, on mount.
@@ -632,14 +634,21 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 Side by side their targets would overlap (Copy's took 8px of
                 Edit), so Edit's reaches left and Copy's right (``!``: the
                 ``touch-hit`` rule is unlayered). */}
-            <div className={cn('flex items-center gap-1 transition-opacity duration-(--motion-fast) focus-within:opacity-100 pointer-coarse:opacity-100 max-md:pointer-coarse:gap-0', rowShown ? 'opacity-100' : 'opacity-0')}>
+            <div className={cn('flex items-center gap-1 text-meta text-(--color-text-subtle) transition-opacity duration-(--motion-fast) focus-within:opacity-100 pointer-coarse:opacity-100 max-md:pointer-coarse:gap-0', rowShown || unconfirmed ? 'opacity-100' : 'opacity-0')}>
+              {/* Said once to a screen reader: the region is here from the
+                  first render, empty — a region that mounts with its text is
+                  not announced by most screen readers. The mark arrives into
+                  it, and the server's answer takes it away. */}
+              <span role="status" className={unconfirmed ? 'mr-1' : undefined}>
+                {unconfirmed ? 'Not sent yet' : ''}
+              </span>
               {modelId && (
                 // One tooltip for the whole line: the model name draws none of
                 // its own here, so two never stack.
                 <span
                   data-prompt-model
                   title={thinkingLevel ? `${modelId} · thinking ${thinkingLevel}` : modelId}
-                  className="mr-1 flex min-w-0 font-mono phone:font-sans text-meta text-(--color-text-subtle)"
+                  className="mr-1 flex min-w-0 font-mono phone:font-sans"
                 >
                   <ModelName id={modelId} tooltip={false} />
                   {thinkingLevel && <span className="shrink-0 whitespace-pre">{` · ${thinkingLevel}`}</span>}
@@ -670,7 +679,6 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               </TurnActionButton>
               {timestamp && (
                 <span
-                  className="text-meta text-(--color-text-subtle)"
                   title={formatFullDateTime(timestamp)}
                 >
                   {formatTime(timestamp)}

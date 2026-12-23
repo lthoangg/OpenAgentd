@@ -230,6 +230,100 @@ describe('StreamHub: global events', () => {
     expect(w.feeds).toHaveLength(2)
   })
 
+  it('ends the term when a delivered feed falls silent, and a reconnecting consumer reopens it', async () => {
+    // The server pings every 15 s of silence: a feed that delivered bytes and
+    // then fell silent is dead whatever the health check says, so the hub
+    // ends its term — the drop path (back-off, saved cursor, replay,
+    // re-election) reopens it.
+    const w = world()
+    const hub = w.makeWindow()
+    const first = global(hub)
+    await settle()
+    w.feeds[0].callbacks.onOpen?.()
+    await settle()
+
+    w.feeds[0].callbacks.onSilence?.(true)
+    await settle()
+    expect(w.feeds[0].signal.aborted).toBe(true)
+    expect(first.log.errors).toBe(1)
+
+    // The window's stream hook reconnects once its back-off elapsed.
+    first.controller.abort()
+    const again = global(hub)
+    await settle()
+    expect(w.feeds).toHaveLength(2)
+    w.feeds[1].callbacks.onOpen?.({ since: 'b00t-4' })
+    w.feeds[1].callbacks.onEvent('title_update', {})
+    await settle()
+    expect(again.log.opens).toBe(1)
+    expect(again.log.events).toEqual(['title_update'])
+  })
+
+  it('a follower window receives events again after the leader’s silent feed ends', async () => {
+    const w = world()
+    const leader = global(w.makeWindow())
+    const follower = global(w.makeWindow())
+    await settle()
+    w.feeds[0].callbacks.onOpen?.()
+    await settle()
+    w.feeds[0].callbacks.onEvent('title_update', {})
+    await settle()
+    expect(follower.log.events).toEqual(['title_update'])
+
+    w.feeds[0].callbacks.onSilence?.(true)
+    await settle()
+    // The leader's term ended and its window was told the feed dropped…
+    expect(leader.log.errors).toBe(1)
+    // …and the waiting window took the feed over, so events flow again.
+    expect(w.feeds).toHaveLength(2)
+    w.feeds[1].callbacks.onOpen?.()
+    w.feeds[1].callbacks.onEvent('config_changed', {})
+    await settle()
+    expect(follower.log.events).toEqual(['title_update', 'config_changed'])
+  })
+
+  it('ignores silence reported by a feed whose term ended', async () => {
+    const w = world()
+    global(w.makeWindow())
+    global(w.makeWindow())
+    await settle()
+    const stale = w.feeds[0]
+    stale.callbacks.onOpen?.()
+    await settle()
+    // The term ends another way (a drop); the waiting window takes over.
+    stale.callbacks.onError?.(new Error('boom'))
+    await settle()
+    expect(w.feeds).toHaveLength(2)
+    w.feeds[1].callbacks.onOpen?.()
+    await settle()
+
+    // The dead feed's late silence must not end the new term.
+    stale.callbacks.onSilence?.(true)
+    await settle()
+    expect(w.feeds[1].signal.aborted).toBe(false)
+    expect(w.feeds).toHaveLength(2)
+  })
+
+  it('lets a headers-only feed’s silence through to the windows, never ending the term', async () => {
+    // A feed that never delivered a byte beyond its headers may sit behind a
+    // relay that drops the pings: only a health check condemns it, so the
+    // silence is the windows' to check, and the term stays.
+    const w = world()
+    const hub = w.makeWindow()
+    const seen: boolean[] = []
+    const controller = new AbortController()
+    hub.subscribeGlobal({ onEvent: () => {}, onSilence: (delivered) => { seen.push(delivered) } }, controller.signal)
+    await settle()
+    w.feeds[0].callbacks.onOpen?.()
+    await settle()
+
+    w.feeds[0].callbacks.onSilence?.(false)
+    await settle()
+    expect(seen).toEqual([false])
+    expect(w.feeds[0].signal.aborted).toBe(false)
+    expect(w.feeds).toHaveLength(1)
+  })
+
   it('does not share between different backends', async () => {
     const w = world()
     global(w.makeWindow('http://a/api'))

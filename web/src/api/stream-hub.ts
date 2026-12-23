@@ -331,6 +331,19 @@ export class StreamHub {
         },
         onError: (error) => this.muxDown(term, error),
         onDone: () => this.muxDown(term, null),
+        // A feed that delivered nothing beyond its headers may sit behind a
+        // relay that drops the server's pings: only a health check (a visible
+        // window's) condemns it, so its silence is the windows' to check. A
+        // feed that delivered bytes proved alive — the server pings every 15 s
+        // of silence — so its silence ends the term here: the drop path
+        // (back-off, saved cursor, replay, re-election) reopens it, in
+        // whichever window is awake. Consumers hear the drop first, so their
+        // reconnect waits for the back-off instead of racing the re-election.
+        onSilence: (delivered: boolean) => {
+          if (this.currentTerm() !== term) return
+          if (delivered) this.muxDown(term, new Error('Connection closed: the event stream went silent'))
+          for (const g of [...this.globals]) g.onSilence?.(delivered)
+        },
       },
       term.mux.signal,
     )

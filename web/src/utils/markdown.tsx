@@ -212,7 +212,14 @@ const HighlightedCode = memo(function HighlightedCode({
 
   return (
     <CodeBlock language={language} rawText={code} runnable={!isStreaming}>
-      {content}
+      {/*
+        Keyed live/done so the spans land under a new parent when the stream
+        ends: replacing one string child with thousands of spans in place
+        makes React rescan the block's siblings for every insertion (O(n²),
+        a visible freeze on a long block). The key stays off ``CodeBlock``,
+        so its scroll position and Copy button survive.
+      */}
+      <span key={isStreaming ? 'live' : 'done'}>{content}</span>
     </CodeBlock>
   )
 })

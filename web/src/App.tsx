@@ -6,6 +6,7 @@ import { BackendSwitchBack, BackendSwitchMessage, BackendSwitchScreen } from '@/
 import { PreviewKeepAlive } from '@/components/Preview/PreviewKeepAlive'
 import { ServersScreen } from '@/components/phone/LazyServersScreen'
 import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
+import { QuietErrorBoundary } from '@/components/ViewErrorBoundary'
 import { Button } from '@/components/ui/button'
 import { Splash } from '@/components/ui/splash'
 import { useConnectLink } from '@/hooks/useConnectLink'
@@ -196,7 +197,9 @@ function App() {
       <BackendSwitchScreen />
       {isMobileApp() && (
         <Suspense fallback={null}>
-          <PhoneCloudSync />
+          <QuietErrorBoundary>
+            <PhoneCloudSync />
+          </QuietErrorBoundary>
         </Suspense>
       )}
     </>

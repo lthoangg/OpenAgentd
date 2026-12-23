@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { lazySurface } from '@/lib/lazy-surface'
+import { ViewErrorBoundary } from '@/components/ViewErrorBoundary'
 import type { WorkspaceFileInfo } from '@/api/types'
 import type { Command } from '../CommandPalette'
+
+/** What a failed overlay reassures: everything beside it still works. */
+const REST_OK = 'The rest of the app still works.'
 
 // Kept out of the startup bundle; prefetched while the app is idle.
 const SchedulerPanel = lazySurface(() => import('../SchedulerPanel'), 'SchedulerPanel')
@@ -58,6 +62,7 @@ export function AgentChatPanels({
   onCloseQuickOpen,
 }: AgentChatPanelsProps) {
   const schedulerOpened = useOpenedOnce(schedulerOpen)
+  const [schedulerFailed, setSchedulerFailed] = useState(false)
   // ⌘K and ⌘P open the same overlay; only its scope differs.
   const files = {
     workspaceFiles: quickOpenWorkspaceFiles,
@@ -67,17 +72,41 @@ export function AgentChatPanels({
   }
   return (
     <>
+      {/* The panel stays mounted once opened so it can fade out; a surface
+          that failed has nothing to fade, and stays unmounted after Close
+          until it is opened again — which tries the load once more. */}
       {schedulerOpened && (
-        <SchedulerPanel
-          open={schedulerOpen}
+        <ViewErrorBoundary
+          resetKey={schedulerOpen}
+          title="Couldn't show Automations"
+          description={REST_OK}
           onClose={onCloseScheduler}
-        />
+          onCaught={() => setSchedulerFailed(true)}
+        >
+          {(schedulerOpen || !schedulerFailed) && (
+            <SchedulerPanel
+              open={schedulerOpen}
+              onClose={onCloseScheduler}
+            />
+          )}
+        </ViewErrorBoundary>
       )}
-      {showPalette && (
-        <PaletteHost key={paletteKey} sessionId={sessionId} commands={paletteCommands} onClose={onClosePalette} initialPagePath={palettePage} {...files} />
-      )}
-      {quickOpenOpen && (
-        <PaletteHost scope="files" sessionId={sessionId} commands={paletteCommands} onClose={onCloseQuickOpen} initialQuery={quickOpenQuery} {...files} />
+      {/* ⌘K and ⌘P open the same overlay slot, so one boundary covers both:
+          a palette that fails to load stays its own — Close (or Escape)
+          leaves it and the chat below keeps working. */}
+      {(showPalette || quickOpenOpen) && (
+        <ViewErrorBoundary
+          resetKey={paletteKey}
+          title={quickOpenOpen ? "Couldn't show files" : "Couldn't show the palette"}
+          description={REST_OK}
+          onClose={quickOpenOpen ? onCloseQuickOpen : onClosePalette}
+        >
+          {showPalette ? (
+            <PaletteHost key={paletteKey} sessionId={sessionId} commands={paletteCommands} onClose={onClosePalette} initialPagePath={palettePage} {...files} />
+          ) : (
+            <PaletteHost scope="files" sessionId={sessionId} commands={paletteCommands} onClose={onCloseQuickOpen} initialQuery={quickOpenQuery} {...files} />
+          )}
+        </ViewErrorBoundary>
       )}
     </>
   )

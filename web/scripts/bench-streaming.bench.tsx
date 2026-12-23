@@ -83,6 +83,33 @@ describe('streaming work per update', () => {
     results['stream end commit ms'] = runs.sort((a, b) => a - b)[1]
   }, 300_000)
 
+  it('stream end: one 40,000-character code block finishing', () => {
+    // One fence of 40k characters: when the stream ends, its token spans land
+    // in a single commit. Profiler does not fire under happy-dom's act, so
+    // the commit's wall time stands in for its longest task.
+    const lines: string[] = []
+    let length = 0
+    for (let i = 0; length < 40_000; i++) {
+      const line = `export function step${i}(value: number): string { return (value * ${i}).toFixed(4) + "${i}" }`
+      lines.push(line)
+      length += line.length + 1
+    }
+    const text = '```ts\n' + lines.join('\n') + '\n```'
+    const runs: number[] = []
+    for (let r = 0; r < 3; r++) {
+      const view = render(<MarkdownBlock content="" sessionId="s1" isStreaming />)
+      for (let end = 500; end <= text.length; end += 500) {
+        act(() => view.rerender(<MarkdownBlock content={text.slice(0, end)} sessionId="s1" isStreaming />))
+      }
+      act(() => view.rerender(<MarkdownBlock content={text} sessionId="s1" isStreaming />))
+      const t0 = performance.now()
+      act(() => view.rerender(<MarkdownBlock content={text} sessionId="s1" isStreaming={false} />))
+      runs.push(performance.now() - t0)
+      cleanup()
+    }
+    results['40k code block: stream end commit ms'] = runs.sort((a, b) => a - b)[1]
+  }, 300_000)
+
   it('queue: commits while a steer waits and the stream flushes', () => {
     const blocks = Array.from({ length: 2000 }, (_, n) => ({ id: `old-${n}`, type: 'text', content: 'x' }))
     const stream = (i: number) => ({

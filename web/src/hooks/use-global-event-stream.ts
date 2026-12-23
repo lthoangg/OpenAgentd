@@ -8,6 +8,7 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { sendDesktopNotification } from '@/lib/desktop-notifications'
 import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
+import { probeHealth } from '@/queries/useHealthQuery'
 import { cachedRunOf, holdsRunOf, type CachedRunPages } from '@/queries/automation-run-cache'
 import { bumpSessionActivity, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import { SESSION_ACTIVITIES } from '@/api/types'
@@ -28,26 +29,21 @@ import { FEED_CONNECTING, globalFeedMachine, reconnectDelay, resumeReconnects, t
 const notifiedIds = new Set<string>()
 const MAX_NOTIFIED_IDS = 200
 /**
- * Notifications this device has already seen, live or replayed, in any
- * window or an earlier run of the app: a replay never shows one again.
- * Live events keep the per-window set above, so another window can still
- * show one this window skipped while focused.
+ * Notifications this device has already seen (live or replayed, in any
+ * window or an earlier run): a replay never shows one again. Live events
+ * keep the per-window set above, so another window can still show one.
  */
 const SEEN_STORAGE_KEY = 'oa-notifications-seen'
 
-/**
- * Replayed events left in the replay the last `stream_resume` announced:
- * what was published while this app was away (a phone in the background, a
- * laptop asleep, a dropped connection).
- */
+/** Replayed events left in the last `stream_resume`'s replay: what was
+ * published while the app was away (phone backgrounded, laptop asleep, link dropped). */
 let replayLeft = 0
 /** Questions raised during the replay; shown once it ends if still waiting. */
 let replayQuestions: { id: string; sessionId: string; title: string; body: string }[] = []
 /**
- * How long a reconnected global stream must stay up before it resyncs. A proxy
- * or server that accepts the stream and drops it at once would otherwise
- * refetch every loaded session-list page and the whole current session on
- * every attempt.
+ * How long a reconnected global stream must stay up before it resyncs, so a
+ * proxy that accepts the stream and drops it at once cannot refetch every
+ * loaded page on every attempt.
  */
 export const GLOBAL_RECONNECT_SETTLE_MS = 1_000
 
@@ -270,7 +266,6 @@ async function handleEvent(
   currentConnectionGeneration: () => number,
   replayed: boolean,
 ): Promise<boolean> {
-
   if (type === 'session_turn_started') {
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     // A page prefetched before this turn no longer matches the server.
@@ -640,12 +635,41 @@ function useGlobalEventStream(): void {
       invalidateGlobalEventQueries(queryClient)
       void reconcileCurrentSession(generation, () => connectionGeneration, droppedAt)
     }
-    // The health dot follows this connection instead of a fast poll: a drop
-    // rechecks at once, and an open rechecks only a failed check (the first
-    // open follows the dot's own startup fetch, so a healthy one is current).
+    // The health dot follows this connection: a drop rechecks at once, an open
+    // only a failed check (the first open follows the dot's startup fetch).
     const recheckHealth = () => { void queryClient.invalidateQueries({ queryKey: queryKeys.health() }) }
     const recheckFailedHealth = () => {
       if (queryClient.getQueryState(queryKeys.health())?.status === 'error') recheckHealth()
+    }
+    // The feed is gone: replay from the saved cursor fills the gap, the
+    // back-off paces attempts, a later open rechecks a failed health check.
+    const dropFeed = () => {
+      resetGlobalReplay()
+      droppedAt = Date.now()
+      clearSettleTimer()
+      recheckHealth()
+      moveFeed({ type: 'dropped' })
+      if (retryTimer) clearTimeout(retryTimer)
+      retryTimer = setTimeout(connect, reconnectDelay(attempts++))
+    }
+    // Silence for 35 s. A feed that delivered bytes proved alive (the server
+    // pings every 15 s of silence): it is dead whatever health says and takes
+    // the drop path (with the hub the term ends first; ``onError`` paces the
+    // retry). A headers-only feed may sit behind a ping-dropping relay: only
+    // a failed health check condemns it, on a visible page.
+    const checkSilence = async (delivered: boolean, generation: number) => {
+      if (disposed || generation !== connectionGeneration) return
+      if (delivered) {
+        if (document.visibilityState === 'visible') void probeHealth(queryClient)
+      } else {
+        if (document.visibilityState !== 'visible') return
+        if (await probeHealth(queryClient)) return
+        // The check is async: the connection may have moved on while it ran.
+        if (disposed || generation !== connectionGeneration) return
+      }
+      // A server without the feed is not reopened until a server switch.
+      if (globalFeed.kind === 'unsupported' || retryTimer) return
+      dropFeed()
     }
 
     const connect = (): number | null => {
@@ -672,11 +696,10 @@ function useGlobalEventStream(): void {
             everOpened = true
             // Events published between this page's first requests and the
             // feed opening reached neither. Reopened from a position the
-            // server still has, the feed replays them, and their handlers
-            // update what they touched: nothing needs fetching twice. Any
-            // other open (no saved position, a stream another window opened)
-            // refetches everything, as does a server that cannot replay
-            // (`stream_resume` says `resync`) or does not say.
+            // server still has, the feed replays them and nothing needs
+            // fetching twice. Any other open refetches everything, as does a
+            // server that cannot replay (`stream_resume` says `resync`) or
+            // does not say.
             if (resume?.since) {
               awaitingResume = generation
               settleTimer = setTimeout(() => {
@@ -709,29 +732,18 @@ function useGlobalEventStream(): void {
         },
         onError: (error) => {
           if (disposed || generation !== connectionGeneration) return
-          resetGlobalReplay()
-          droppedAt = Date.now()
-          clearSettleTimer()
-          recheckHealth()
           // Old servers do not have this optional endpoint; leave them alone.
           if (/GET \/events\/stream failed: 404/.test(error.message)) {
             moveFeed({ type: 'refused' })
             return
           }
-          moveFeed({ type: 'dropped' })
-          const delay = reconnectDelay(attempts++)
-          retryTimer = setTimeout(connect, delay)
+          dropFeed()
         },
         onDone: () => {
           if (disposed || generation !== connectionGeneration) return
-          moveFeed({ type: 'dropped' })
-          resetGlobalReplay()
-          droppedAt = Date.now()
-          clearSettleTimer()
-          recheckHealth()
-          const delay = reconnectDelay(attempts++)
-          retryTimer = setTimeout(connect, delay)
+          dropFeed()
         },
+        onSilence: (delivered: boolean) => { void checkSilence(delivered, generation) },
       }, controller.signal)
       return generation
     }
@@ -742,24 +754,22 @@ function useGlobalEventStream(): void {
       // A resume is a hint that the network or page came back. If the socket
       // is still open and nothing is waiting to retry, there is nothing to
       // recover; reconnecting would tear down a live stream and refetch every
-      // global query on the next onOpen — on desktop that is every alt-tab.
+      // global query on the next onOpen (on desktop, every alt-tab).
       // A server without the feed is not asked again until a server switch.
       if (!resumeReconnects(globalFeed, retryTimer !== null, backgroundSuspendsSockets())) return
       connect()
     }
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return
-      // A stream that died while the app slept may still look open; one
-      // health request tells the dot the truth without tearing it down.
-      recheckHealth()
+      // Waking: one health check tells the dot the truth at once, and a
+      // failed check reopens a feed that died while the app slept.
+      void checkSilence(false, connectionGeneration)
       resume()
     }
-    // The OS knows the network is gone long before a half-open stream fails,
-    // so the dot and the banner stop saying "connected" at once.
+    // The OS knows the network is gone before a half-open stream fails.
     const onOffline = () => recheckHealth()
-    // Back online, a failed check (the strip) must not wait for the stream:
-    // one that never dropped has nothing to reopen, and the five-minute
-    // fallback poll is far too late.
+    // Back online, a failed check (the strip) must not wait for the stream
+    // or for the five-minute fallback poll.
     const onOnline = () => {
       recheckFailedHealth()
       resume()

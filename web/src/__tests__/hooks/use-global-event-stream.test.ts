@@ -313,13 +313,30 @@ describe('health follows the global connection', () => {
   })
 
   // An app back from the background may hold a stream that died while asleep.
+  // The check is one request with no retries (the polled query's retries took
+  // four times longer), and a failed check reopens the feed.
   it('rechecks health when the app comes back to the foreground', async () => {
-    const health = await mount(true)
-    ;(globalCallbacks as Callbacks).onOpen?.()
-    document.dispatchEvent(new Event('visibilitychange'))
-    await waitFor(() => expect(health.requests()).toBe(1))
-    expect(globalEventStream).toHaveBeenCalledTimes(1)
-    health.unsubscribe()
+    const client = new QueryClient()
+    let healthRequests = 0
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: unknown) => {
+      if (String(input).includes('/health/ready')) {
+        healthRequests += 1
+        throw new Error('hung server')
+      }
+      throw new Error(`unexpected fetch: ${String(input)}`)
+    }) as unknown as typeof fetch
+    try {
+      render(createElement(QueryClientProvider, { client }, createElement(GlobalEventStream)))
+      ;(globalCallbacks as Callbacks).onOpen?.()
+      document.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(client.getQueryState(queryKeys.health())?.status).toBe('error'))
+      // One check per return, not the polled query's four attempts.
+      expect(healthRequests).toBe(1)
+      expect(globalEventStream).toHaveBeenCalledTimes(1)
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })
 

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 import { queryClient } from '@/lib/query-client'
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
@@ -7,6 +7,7 @@ import { RunStatusAnnouncer } from '@/components/RunStatusAnnouncer'
 import { LoadingSplash } from '@/components/LoadingSplash'
 import { Splash } from '@/components/ui/splash'
 import { buttonVariants } from '@/components/ui/button'
+import { QuietErrorBoundary, ViewErrorBoundary } from '@/components/ViewErrorBoundary'
 import { lazySurface, prefetchSurfacesWhenIdle, useSurfaceMounted } from '@/lib/lazy-surface'
 import { SkipLink } from '@/components/motion'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -16,7 +17,7 @@ import { MacTitleBar } from '@/components/MacTitleBar'
 import { WindowCaptionButtons } from '@/components/WindowCaptionButtons'
 import { useDesktopCommands } from '@/lib/desktop-commands'
 import { isDesktopShell } from '@/lib/desktop-shell'
-import { LAST_ROUTE_KEY, lastRouteStorageKey, resolveStartupRoute, shouldRememberRoute } from '@/lib/route-restore'
+import { lastRouteStorageKey, readSavedRoute, rememberRoute, resolveStartupRoute } from '@/lib/route-restore'
 import { PENDING_OPEN_EVENT, takePendingSessionOpen } from '@/lib/pending-session-open'
 import { isPageReload } from '@/lib/page/reload'
 import { useAppShortcut } from '@/lib/keyboard/hooks'
@@ -78,28 +79,68 @@ const PluginNotice = lazySurface(() => import('@/components/settings/pages/setti
 // demand, never on the first screen.
 const KeyboardShortcutsSheet = lazySurface(() => import('@/components/KeyboardShortcutsSheet'), 'KeyboardShortcutsSheet')
 
+/**
+ * An overlay's failure stays its own: a card over the running app with Close
+ * (or Escape) beside Retry. Closing clears the error, so reopening tries the
+ * load again.
+ */
+function OverlaySurface({ open, close, title, children }: {
+  open: boolean
+  close: () => void
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <ViewErrorBoundary resetKey={open} title={title} description="Your chats are still running." onClose={close}>
+      {open ? children : null}
+    </ViewErrorBoundary>
+  )
+}
+
 // Servers without the plugin runtime cannot answer the status request the notice makes.
 function PluginNoticeGate() {
   const supported = useServerCapability(CAPABILITY.plugins)
   // A notice, not a screen: it can wait for the idle prefetch.
   const mounted = useSurfaceMounted(false)
   if (!supported || !mounted) return null
-  return <PluginNotice />
+  return (
+    <QuietErrorBoundary>
+      <PluginNotice />
+    </QuietErrorBoundary>
+  )
 }
 
 function SettingsSurface() {
   const open = useSettingsStore((s) => s.open)
-  return useSurfaceMounted(open) ? <SettingsModal /> : null
+  const close = useSettingsStore((s) => s.closeSettings)
+  if (!useSurfaceMounted(open)) return null
+  return (
+    <OverlaySurface open={open} close={close} title="Couldn't show Settings">
+      <SettingsModal />
+    </OverlaySurface>
+  )
 }
 
 function ShortcutsSurface() {
   const open = useUIStore((s) => isOverlayOpen(s, 'shortcutsHelp'))
-  return useSurfaceMounted(open) ? <KeyboardShortcutsSheet /> : null
+  const close = useUIStore((s) => s.closeShortcutsHelp)
+  if (!useSurfaceMounted(open)) return null
+  return (
+    <OverlaySurface open={open} close={close} title="Couldn't show shortcuts">
+      <KeyboardShortcutsSheet />
+    </OverlaySurface>
+  )
 }
 
 function TelemetrySurface() {
   const open = useUIStore((s) => isOverlayOpen(s, 'telemetry'))
-  return useSurfaceMounted(open) ? <TelemetryOverlay /> : null
+  const close = useUIStore((s) => s.closeTelemetry)
+  if (!useSurfaceMounted(open)) return null
+  return (
+    <OverlaySurface open={open} close={close} title="Couldn't show Usage">
+      <TelemetryOverlay />
+    </OverlaySurface>
+  )
 }
 
 // The app badge and the tab/window title count follow the user to every
@@ -139,7 +180,7 @@ export function Root() {
     delete target.__OAD_INITIAL_ROUTE__
 
     const storageKey = lastRouteStorageKey()
-    const savedRoute = localStorage.getItem(storageKey) ?? localStorage.getItem(LAST_ROUTE_KEY)
+    const savedRoute = readSavedRoute(storageKey)
     // A tapped notification switched servers and reloaded: open its session.
     const pendingSession = takePendingSessionOpen()
     if (pendingSession) {
@@ -172,9 +213,7 @@ export function Root() {
     // content route rather than the hub. That is the intended trade: users
     // reload to recover a session far more often than to reach the hub, which
     // is one click away from anywhere.
-    if (shouldRememberRoute(window.location.pathname)) {
-      localStorage.setItem(lastRouteStorageKey(), fullPath)
-    }
+    rememberRoute(window.location.pathname, fullPath)
   }, [location])
 
   return (
@@ -184,22 +223,30 @@ export function Root() {
       <DetailSeed />
       {isDesktopShell() && (
         <Suspense fallback={null}>
-          <DesktopApprovalWatcher />
+          <QuietErrorBoundary>
+            <DesktopApprovalWatcher />
+          </QuietErrorBoundary>
         </Suspense>
       )}
       {/* Only an app shell keeps names; a browser has nowhere to put one. */}
       {(isDesktopShell() || isMobileApp()) && (
         <Suspense fallback={null}>
-          <ComputerNameSync />
+          <QuietErrorBoundary>
+            <ComputerNameSync />
+          </QuietErrorBoundary>
         </Suspense>
       )}
       <PluginNoticeGate />
       <Suspense fallback={null}>
-        <KeymapSync />
+        <QuietErrorBoundary>
+          <KeymapSync />
+        </QuietErrorBoundary>
       </Suspense>
       {themePicked && (
         <Suspense fallback={null}>
-          <CustomThemeRefresh />
+          <QuietErrorBoundary>
+            <CustomThemeRefresh />
+          </QuietErrorBoundary>
         </Suspense>
       )}
       <SkipLink />
@@ -211,8 +258,12 @@ export function Root() {
       <SettingsSurface />
       <TelemetrySurface />
       <ShortcutsSurface />
-      <FloatingNotices />
-      <AiDataConsent />
+      <QuietErrorBoundary>
+        <FloatingNotices />
+      </QuietErrorBoundary>
+      <QuietErrorBoundary>
+        <AiDataConsent />
+      </QuietErrorBoundary>
       <TitleTooltipLayer />
       <RunStatusAnnouncer />
     </QueryClientProvider>

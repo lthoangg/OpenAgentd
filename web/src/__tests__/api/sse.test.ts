@@ -1,5 +1,18 @@
 import { describe, it, expect } from "bun:test";
 import { readSSE } from "@/api/sse";
+import { useFakeTimers } from "../fake-timers";
+
+/** A stream that opens and then delivers nothing: the server went silent. */
+function silentResponse(): { response: Response; controller: ReadableStreamDefaultController<Uint8Array> } {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start(c) { controller = c; } });
+  return { response: new Response(stream, { status: 200 }), controller };
+}
+
+/** Lets the reader's pending microtasks run (no timers involved). */
+async function flush() {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -230,5 +243,101 @@ describe("readSSE", () => {
 
     expect(events[0].type).toBe("thinking");
     expect(events[1].type).toBe("message");
+  });
+});
+
+describe("readSSE silence", () => {
+  it("reports a stream that delivered nothing for 35 s, and again while the silence continues", () => {
+    const timers = useFakeTimers();
+    try {
+      const { response } = silentResponse();
+      let silences = 0;
+      readSSE(response, { onEvent: () => {}, onSilence: () => { silences += 1; } });
+
+      timers.tick(34_999);
+      expect(silences).toBe(0);
+      timers.tick(1);
+      expect(silences).toBe(1);
+      // Still silent: the check runs again, so a stream that died quietly
+      // is noticed again, not only once.
+      timers.tick(35_000);
+      expect(silences).toBe(2);
+    } finally {
+      timers.restore();
+    }
+  });
+
+  it("does not report a stream that keeps delivering", async () => {
+    const timers = useFakeTimers();
+    try {
+      const { response, controller } = silentResponse();
+      let silences = 0;
+      let delivered = false;
+      readSSE(response, {
+        onEvent: () => { delivered = true; },
+        onSilence: () => { silences += 1; },
+      });
+
+      timers.tick(30_000);
+      const encoder = new TextEncoder();
+      controller.enqueue(encoder.encode("data: {\"type\":\"x\"}\n\n"));
+      await flush();
+      expect(delivered).toBe(true);
+
+      // The byte restarted the window: 34 s more are quiet, then it reports.
+      timers.tick(34_000);
+      expect(silences).toBe(0);
+      timers.tick(1_000);
+      expect(silences).toBe(1);
+    } finally {
+      timers.restore();
+    }
+  });
+
+  it("marks silence as proven-dead only after the stream delivered body bytes", async () => {
+    const timers = useFakeTimers();
+    try {
+      const { response, controller } = silentResponse();
+      const reported: boolean[] = [];
+      readSSE(response, { onEvent: () => {}, onSilence: (delivered) => { reported.push(delivered); } });
+
+      // Nothing but the response headers so far: a relay may drop the
+      // server's pings, so this silence proves nothing.
+      timers.tick(35_000);
+      expect(reported).toEqual([false]);
+
+      // One body byte (the server's ping) proves the feed carried data…
+      controller.enqueue(new TextEncoder().encode(": ping\r\n\r\n"));
+      await flush();
+      // …and its silence later means the feed itself is gone.
+      timers.tick(35_000);
+      expect(reported).toEqual([false, true]);
+    } finally {
+      timers.restore();
+    }
+  });
+
+  it("stops reporting when the stream ends", async () => {
+    const timers = useFakeTimers();
+    try {
+      const { response, controller } = silentResponse();
+      let silences = 0;
+      let ended = false;
+      readSSE(response, {
+        onEvent: () => {},
+        onSilence: () => { silences += 1; },
+        onDone: () => { ended = true; },
+      });
+
+      timers.tick(10_000);
+      // The server closes the stream: the check ends with it.
+      controller.close();
+      await flush();
+      expect(ended).toBe(true);
+      timers.tick(60_000);
+      expect(silences).toBe(0);
+    } finally {
+      timers.restore();
+    }
   });
 });

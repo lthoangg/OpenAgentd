@@ -9,7 +9,7 @@
  * (modals that read their own open state) until they are needed or the idle
  * prefetch has loaded them all.
  */
-import { lazy, Suspense, useState, useSyncExternalStore, type ComponentProps, type ComponentType, type JSX, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useSyncExternalStore, type ComponentProps, type ComponentType, type JSX, type LazyExoticComponent, type ReactNode } from 'react'
 
 export type LazySurface<P> = ComponentType<P> & { preload: () => Promise<unknown> }
 
@@ -29,6 +29,10 @@ export function lazySurface<M extends Record<K, AnyComponent>, K extends keyof M
   type P = ComponentProps<M[K]>
   let loaded: ComponentType<P> | undefined
   let pending: Promise<{ default: ComponentType<P> }> | undefined
+  // A rejected `lazy()` caches its rejection for the life of the wrapper, so
+  // a failed load would never be tried again: after a failure the next render
+  // gets a fresh wrapper, and Retry loads the module once more.
+  let Lazy: LazyExoticComponent<ComponentType<P>>
   const load = () =>
     (pending ??= loader().then(
       (module) => {
@@ -37,10 +41,11 @@ export function lazySurface<M extends Record<K, AnyComponent>, K extends keyof M
       },
       (error: unknown) => {
         pending = undefined
+        Lazy = lazy(load)
         throw error
       },
     ))
-  const Lazy = lazy(load)
+  Lazy = lazy(load)
   loaders.push(load)
 
   function Surface(props: P) {

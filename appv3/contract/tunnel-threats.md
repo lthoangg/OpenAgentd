@@ -96,15 +96,17 @@ always reachable from it as a client. What we do about it:
 **The approval proof.** At each launch the desktop app makes a random
 32-byte key, in memory only. When it starts its bundled server it passes
 `--approval-key-stdin` and writes the key as one line (unpadded base64url)
-into a pipe that is the server's stdin, then closes its end. The key is
+into a pipe that is the server's stdin. It keeps its end open: closing it
+later is how it asks the server to stop. The key is
 never in an environment variable, a file, an argument or a log. The
 server reads the line straight from the descriptor before any thread
-starts, into memory zeroized on drop, then points stdin at `/dev/null`,
-which closes the pipe; every other descriptor it opens is close-on-exec.
-So nothing the server starts later (the agent's shell, terminals, MCP and
-language servers, plugins) inherits the key or the pipe. On Windows the
-pipe stays open in the server but is drained, and the app's end is
-closed, so a child that inherits it reads end-of-file. A server started
+starts, into memory zeroized on drop, then points stdin at `/dev/null`;
+the copy of the pipe it keeps to notice the close is close-on-exec, like
+every other descriptor it opens. So nothing the server starts later (the
+agent's shell, terminals, MCP and language servers, plugins) inherits the
+key or the pipe. On Windows the server keeps the pipe itself, already
+drained of the key, clears its inherit flag, and starts children with a
+null or piped stdin of their own. A server started
 any other way (`agentd server start`, a terminal) has no key, so its two
 signing routes refuse every request; the person uses `agentd cloud approve`
 in a terminal instead.

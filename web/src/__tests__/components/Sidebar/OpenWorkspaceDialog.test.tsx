@@ -55,14 +55,14 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
       title: 'Open workspace',
     })
 
-    expect(screen.getByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
     // What they can do there, and what Undo does and does not cover.
     expect(screen.getByText('They can read, change and delete files in this folder, and run commands there. Undo in the chat brings back files they edited, up to 2 MB each.')).toBeTruthy()
     expect(screen.getByText('/repo/project')).toBeTruthy()
     expect(navigate).not.toHaveBeenCalled()
     expect(loadLastWorkspace()).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Allow and open' }))
+    await user.click(await screen.findByRole('button', { name: 'Allow and open' }))
 
     // A new folder is registered so it has a row, then opens as a draft:
     // no session is created until the first message.
@@ -82,7 +82,7 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
     useToastStore.setState({ toasts: [] })
     const user = userEvent.setup()
     await renderSidebar()
-    await user.click(screen.getByRole('button', { name: 'Allow and open' }))
+    await user.click(await screen.findByRole('button', { name: 'Allow and open' }))
 
     await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['Added project']))
     expect(useToastStore.getState().toasts[0].tone).toBe('info')
@@ -93,7 +93,7 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
     fx.sessionsData = [codingSession('session-1', 'Old')]
     const user = userEvent.setup()
     await renderSidebar()
-    await user.click(screen.getByRole('button', { name: 'Allow and open' }))
+    await user.click(await screen.findByRole('button', { name: 'Allow and open' }))
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/', search: { workspace: '/repo/project' }, replace: false }))
     expect(useToastStore.getState().toasts).toEqual([])
@@ -109,7 +109,7 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
       multiple: false,
       title: 'Open workspace',
     })
-    expect(screen.getByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
     expect(screen.getByText('/repo/project')).toBeTruthy()
   })
 
@@ -152,7 +152,7 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
 
     await user.click(screen.getByRole('button', { name: /open this folder/i }))
 
-    expect(screen.getByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
     expect(dialogOpen).not.toHaveBeenCalled()
     expect(navigate).not.toHaveBeenCalled()
   })
@@ -174,7 +174,7 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
 
     await user.click(screen.getByRole('button', { name: /open this folder/i }))
 
-    expect(screen.getByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
     expect(dialogOpen).not.toHaveBeenCalled()
     expect(navigate).not.toHaveBeenCalled()
   })

@@ -25,8 +25,8 @@ struct Fake {
     grants: Arc<Mutex<HashMap<String, Grant>>>,
     /// The refresh token of every renewal `/token` saw, in order.
     renewals: Arc<Mutex<Vec<String>>>,
-    /// What `/token` answers instead of a renewal: `Some(status)`.
-    token_status: Arc<Mutex<Option<u16>>>,
+    /// What `/token` answers instead of a renewal: `Some((status, body))`.
+    token_answer: Arc<Mutex<Option<(u16, String)>>>,
 }
 
 /// What a renewal hands out: the new access token and, when it rotates, the
@@ -50,8 +50,8 @@ async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: Header
             let form: HashMap<String, String> = url::form_urlencoded::parse(body.as_bytes()).into_owned().collect();
             let rt = form["refresh_token"].clone();
             f.renewals.lock().unwrap().push(rt.clone());
-            if let Some(status) = *f.token_status.lock().unwrap() {
-                return Response::builder().status(status).body(axum::body::Body::from("outage")).unwrap().into_response();
+            if let Some((status, text)) = f.token_answer.lock().unwrap().clone() {
+                return Response::builder().status(status).body(axum::body::Body::from(text)).unwrap().into_response();
             }
             let granted = f.grants.lock().unwrap().remove(&rt);
             match granted {
@@ -201,7 +201,7 @@ async fn refresh_on_401_renews_without_a_new_sign_in() {
 #[tokio::test]
 async fn refresh_on_401_keeps_the_sign_in_when_renewal_is_an_outage() {
     let (url, fake) = serve().await;
-    *fake.token_status.lock().unwrap() = Some(503);
+    *fake.token_answer.lock().unwrap() = Some((503, "outage".into()));
     write_cache(
         "t-outage",
         stored_tokens("at-old"),
@@ -212,6 +212,44 @@ async fn refresh_on_401_keeps_the_sign_in_when_renewal_is_an_outage() {
     assert_ne!(e.type_name(), "OAuthRequiredError", "{e}");
     assert!(!e.to_string().contains("Sign in"), "{e}");
     assert!(read_cache("t-outage")["tokens"]["refresh_token"].is_string(), "the sign-in is kept through an outage");
+    c.close().await;
+}
+
+/// A proxy or firewall answering 403 (or another 4xx that is not an OAuth
+/// rejection) at the token endpoint is not a verdict on the sign-in: the
+/// tokens are kept and the failure is retryable, without a sign-in.
+#[tokio::test]
+async fn a_stray_4xx_at_the_token_endpoint_keeps_the_sign_in() {
+    let (url, fake) = serve().await;
+    *fake.token_answer.lock().unwrap() = Some((403, "blocked by an intermediary".into()));
+    write_cache(
+        "t-proxy",
+        stored_tokens("at-old"),
+        Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": format!("{}/token", fake.base.lock().unwrap()), "resource": null})),
+    );
+    let c = provider("t-proxy", &url);
+    let e = c.initialize().await.unwrap_err();
+    assert_ne!(e.type_name(), "OAuthRequiredError", "{e}");
+    assert!(!e.to_string().contains("Sign in"), "{e}");
+    assert!(read_cache("t-proxy")["tokens"]["refresh_token"].is_string(), "a stray 4xx keeps the sign-in");
+    c.close().await;
+}
+
+/// A 4xx whose body is an OAuth rejection with `invalid_grant` is the
+/// server turning the sign-in down, whatever its status: it is cleared.
+#[tokio::test]
+async fn an_oauth_rejection_body_clears_the_sign_in_on_any_4xx() {
+    let (url, fake) = serve().await;
+    *fake.token_answer.lock().unwrap() = Some((403, r#"{"error":"invalid_grant"}"#.into()));
+    write_cache(
+        "t-grant-gone",
+        stored_tokens("at-old"),
+        Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": format!("{}/token", fake.base.lock().unwrap()), "resource": null})),
+    );
+    let c = provider("t-grant-gone", &url);
+    let e = c.initialize().await.unwrap_err();
+    assert_eq!(e.type_name(), "OAuthRequiredError", "{e}");
+    assert!(read_cache("t-grant-gone")["tokens"].is_null(), "the rejected sign-in is cleared");
     c.close().await;
 }
 

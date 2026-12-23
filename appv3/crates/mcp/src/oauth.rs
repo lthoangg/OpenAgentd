@@ -43,6 +43,10 @@ fn flow_err(m: String) -> McpError {
 fn token_err(m: String) -> McpError {
     McpError::Transport("OAuthTokenError", m)
 }
+/// The OAuth `error` of an answer body, when the body is an OAuth error.
+fn oauth_error(body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<Value>(body).ok()?.get("error")?.as_str().map(String::from)
+}
 fn reg_err(m: String) -> McpError {
     McpError::Transport("OAuthRegistrationError", m)
 }
@@ -668,14 +672,11 @@ enum Renewed {
     Done,
     /// The server rejected the renewal: the sign-in is gone.
     Rejected,
-    /// The token endpoint could not be reached or is unwell right now: the
-    /// tokens are kept, and the failure is retryable without a sign-in.
+    /// The endpoint is unreachable or unwell: the tokens stay; retryable, no sign-in.
     Unavailable(McpError),
 }
 
-/// Renewals of one server's sign-in happen one at a time across every
-/// provider in this process: two renewing at once would otherwise spend the
-/// same rotating refresh token twice.
+/// One server's renewals run one at a time in this process: two would spend the same rotating refresh token twice.
 fn renew_lock(name: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
     static LOCKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>> = std::sync::OnceLock::new();
     let map = LOCKS.get_or_init(Default::default);
@@ -802,10 +803,8 @@ impl OAuthProvider {
         Ok(())
     }
 
-    /// Renew the stored tokens once. Refresh tokens rotate, and two windows
-    /// or two server entries can renew the same sign-in: the storage is
-    /// re-read under the flow lock, so a refresh token another writer
-    /// already replaced is not spent a second time.
+    /// Renew the stored tokens once. Refresh tokens rotate and two windows can renew the same
+    /// sign-in: storage is re-read under the lock, so a replaced refresh token is not spent twice.
     async fn renew(&self, ctx: &mut Ctx) -> Renewed {
         let lock = renew_lock(&self.name);
         let _guard = lock.lock().await;
@@ -873,10 +872,8 @@ impl OAuthProvider {
         if status != 401 && !step_up {
             return Ok(resp);
         }
-        // A 401 the stored sign-in may still answer: renew once with the
-        // refresh token and repeat the request once before asking the user
-        // to sign in again. An outage at the token endpoint keeps the tokens
-        // and fails retryably, without a sign-in.
+        // A 401 the stored sign-in may still answer: renew once and repeat the request once.
+        // An outage at the token endpoint keeps the tokens and fails retryably.
         if status == 401 && ctx.can_refresh() {
             match self.renew(&mut ctx).await {
                 Renewed::Done => {
@@ -937,7 +934,9 @@ impl OAuthProvider {
             self.save_tokens(ctx, t)?;
             return Ok(true);
         }
-        if matches!(resp.status, 400..=499) && !matches!(resp.status, 408 | 429) {
+        // A verdict on the sign-in comes from the token endpoint itself: 400 or
+        // 401, or another 4xx whose body is the OAuth error `invalid_grant`.
+        if resp.status == 400 || resp.status == 401 || (matches!(resp.status, 400..=499) && oauth_error(&resp.body).as_deref() == Some("invalid_grant")) {
             // The server turned the sign-in down: it is gone, here and stored.
             tracing::warn!("Token refresh rejected: {}{}", resp.status, redirect_note(resp));
             ctx.clear_tokens();

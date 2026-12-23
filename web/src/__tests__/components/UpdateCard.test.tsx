@@ -316,6 +316,53 @@ describe('UpdateCard — platform lifecycle', () => {
   })
 })
 
+describe('UpdateCard — a check the user asked for', () => {
+  /** As the shell does: it announces the update to its windows, then answers the check. */
+  async function askFromTheMenu(answer: Record<string, unknown>) {
+    checkResponse = answer
+    await act(async () => {
+      capturedCheckListener?.()
+      emitStatus(answer)
+    })
+  }
+
+  it('says it is downloading, though the announcement started the download first', async () => {
+    await mountWith({ status: 'up_to_date', current_version: '1.70.0' })
+    holdNextDownload = true
+    await askFromTheMenu(AVAILABLE)
+
+    await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['Downloading OpenAgentd 1.71.0']))
+    expect(downloads()).toHaveLength(1)
+  })
+
+  it('says so when a silent download is already running', async () => {
+    holdNextDownload = true
+    await mountWith(AVAILABLE)
+    expect(toasts()).toHaveLength(0)
+    await askFromTheMenu(AVAILABLE)
+
+    await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['Downloading OpenAgentd 1.71.0']))
+    expect(downloads()).toHaveLength(1)
+  })
+
+  it('says when that download fails', async () => {
+    await mountWith({ status: 'up_to_date', current_version: '1.70.0' })
+    holdNextDownload = true
+    await askFromTheMenu(AVAILABLE)
+    await waitFor(() => expect(toasts()).toHaveLength(1))
+    await act(async () => { holdDownload?.(Promise.reject(new Error('network down'))) })
+
+    await waitFor(() => expect(toasts().map((t) => t.title)).toContain("Couldn't download the update"))
+  })
+
+  it('answers when the update is already downloaded, wherever the user is in the app', async () => {
+    await mountWith(DOWNLOADED)
+    await askFromTheMenu(DOWNLOADED)
+
+    await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['OpenAgentd 1.71.0 is ready']))
+  })
+})
+
 describe('UpdateCard — one line, one decision', () => {
   it('downloads an available update on its own and shows nothing until it is ready', async () => {
     await mountWith(AVAILABLE)

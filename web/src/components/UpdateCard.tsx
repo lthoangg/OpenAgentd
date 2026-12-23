@@ -110,6 +110,8 @@ export function UpdateCard() {
   const nextAutomaticCheckAtRef = useRef(initialAutomaticCheckAt)
   const [nextAutomaticCheckAt, setNextAutomaticCheckAt] = useState(initialAutomaticCheckAt)
   const restartTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // The user asked for the download that runs, so its failure says so.
+  const askedDownloadRef = useRef(false)
   const mountedRef = useRef(true)
   useEffect(() => {
     mountedRef.current = true
@@ -129,20 +131,30 @@ export function UpdateCard() {
     const mobileApp = isMobileApp()
     const before = desktopUpdate.current
     move(eventFor(next, mobileApp))
-    if (next.status === 'available' && !mobileApp && startsFetch(before, desktopUpdate.current)) {
-      // The desktop's one decision is the restart: fetch the update now.
-      const version = next.version ?? ''
+    if (next.status === 'available' && !mobileApp) {
+      // The desktop's one decision is the restart: fetch the update now. The
+      // shell announces an update to every window before it answers the check
+      // that found it, so a check the user asked for usually finds the fetch
+      // already started, and still has to say so.
+      const starts = startsFetch(before, desktopUpdate.current)
+      if (starts) askedDownloadRef.current = false
       if (asked) {
-        pushToast({ tone: 'info', title: `Downloading OpenAgentd ${version}`, description: 'It asks to restart when it is ready.' })
+        askedDownloadRef.current = true
+        pushToast({ tone: 'info', title: `Downloading OpenAgentd ${next.version ?? ''}`, description: 'It asks to restart when it is ready.' })
       }
+      if (!starts) return
       void invokeDownloadUpdate()
         .then((downloaded) => { if (mountedRef.current) move({ type: 'downloaded', status: downloaded }) })
         .catch((error: unknown) => {
           // Unasked, a failed download says nothing: the next check tries again.
           if (mountedRef.current) move({ type: 'downloadFailed' })
-          if (asked) pushToast(failureToast("Couldn't download the update", error))
+          if (askedDownloadRef.current) pushToast(failureToast("Couldn't download the update", error))
         })
       return
+    }
+    // The strip that offers the restart is in the chat; Settings covers it.
+    if (next.status === 'downloaded' && asked && !mobileApp) {
+      pushToast({ tone: 'info', title: `OpenAgentd ${next.version ?? ''} is ready`, description: 'Restart from the notice at the top of the chat.' })
     }
     if (next.status === 'up_to_date' && asked) {
       pushToast({

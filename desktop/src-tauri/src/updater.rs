@@ -327,31 +327,64 @@ pub async fn run_update_download(app: AppHandle) -> Result<UpdateStatus, String>
         .map_err(|e| format!("Couldn't check for updates: {e}"))?
         .ok_or_else(|| "OpenAgentd is already up to date.".to_string())?;
 
-    // The phase refuses a download while another runs or an install is under
-    // way. An install reads the bytes once and verifies and installs exactly
-    // those (`install_verified`), so it never sees a half-written cache.
     let state: tauri::State<'_, AppState> = app.state();
-    state
-        .update
-        .apply(UpdateEvent::DownloadStart { version: update.version.clone() })?;
-    match download_and_cache(&app, &update).await {
+    let downloaded = download_once(&DOWNLOADING, &state.update, &update.version, || download_and_cache(&app, &update)).await;
+    if let Err(error) = downloaded {
+        update_tray_status(&app, "Status: Running");
+        return Err(error);
+    }
+    let status = UpdateStatus {
+        status: "downloaded".into(),
+        version: Some(update.version),
+        current_version: env!("CARGO_PKG_VERSION").into(),
+        notes: None,
+        downloaded_bytes: None,
+        total_bytes: None,
+        message: None,
+    };
+    emit_update_status(&app, &status);
+    Ok(status)
+}
+
+/// Held by the download that runs.
+static DOWNLOADING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Download `version` with `fetch`, or wait for the download that already
+/// runs and take its result. One update is asked for by every open window,
+/// Settings and another device at once: refusing all but the first told the
+/// others the update had failed.
+///
+/// The phase still refuses a download while an install is under way. An
+/// install reads the bytes once and verifies and installs exactly those
+/// (`install_verified`), so it never sees a half-written cache.
+async fn download_once<F>(
+    downloading: &tokio::sync::Mutex<()>,
+    update: &crate::update_phase::UpdateLifecycle,
+    version: &str,
+    fetch: impl FnOnce() -> F,
+) -> Result<(), String>
+where
+    F: std::future::Future<Output = Result<CachedUpdateState, String>>,
+{
+    let _running = match downloading.try_lock() {
+        Ok(guard) => guard,
+        Err(_) => {
+            log::info!("updater download already running; waiting for it version={version}");
+            let guard = downloading.lock().await;
+            if update.bundle().is_some_and(|b| b.version == version) {
+                return Ok(());
+            }
+            guard
+        }
+    };
+    update.apply(UpdateEvent::DownloadStart { version: version.into() })?;
+    match fetch().await {
         Ok(cached) => {
-            state.update.settle(UpdateEvent::Downloaded(cached));
-            let status = UpdateStatus {
-                status: "downloaded".into(),
-                version: Some(update.version),
-                current_version: env!("CARGO_PKG_VERSION").into(),
-                notes: None,
-                downloaded_bytes: None,
-                total_bytes: None,
-                message: None,
-            };
-            emit_update_status(&app, &status);
-            Ok(status)
+            update.settle(UpdateEvent::Downloaded(cached));
+            Ok(())
         }
         Err(error) => {
-            state.update.settle(UpdateEvent::DownloadFailed);
-            update_tray_status(&app, "Status: Running");
+            update.settle(UpdateEvent::DownloadFailed);
             Err(error)
         }
     }
@@ -740,6 +773,36 @@ mod install_tests {
         assert!(got == a || got == b, "the file mixes two downloads");
         let names: Vec<_> = std::fs::read_dir(d.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         assert_eq!(names, ["openagentd-9.9.9.update"], "a temporary file was left: {names:?}");
+    }
+
+    #[tokio::test]
+    async fn requests_for_one_update_at_once_share_one_download() {
+        let (gate, life) = (tokio::sync::Mutex::new(()), crate::update_phase::UpdateLifecycle::default());
+        let runs = std::sync::atomic::AtomicUsize::new(0);
+        let ask = || {
+            download_once(&gate, &life, "1.2.0", || async {
+                runs.fetch_add(1, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                Ok(CachedUpdateState { version: "1.2.0".into(), bytes_path: "/tmp/x.update".into() })
+            })
+        };
+        let (window, settings, phone) = tokio::join!(ask(), ask(), ask());
+        assert_eq!((window, settings, phone), (Ok(()), Ok(()), Ok(())));
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+        assert_eq!(life.phase().kind(), "downloaded");
+    }
+
+    #[tokio::test]
+    async fn a_request_that_waited_for_a_failed_download_tries_itself() {
+        let (gate, life) = (tokio::sync::Mutex::new(()), crate::update_phase::UpdateLifecycle::default());
+        let first = download_once(&gate, &life, "1.2.0", || async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            Err("offline".to_string())
+        });
+        let second = download_once(&gate, &life, "1.2.0", || async { Ok(CachedUpdateState { version: "1.2.0".into(), bytes_path: "/tmp/x.update".into() }) });
+        let (first, second) = tokio::join!(first, second);
+        assert_eq!((first, second), (Err("offline".into()), Ok(())));
+        assert_eq!(life.phase().kind(), "downloaded");
     }
 
     #[test]

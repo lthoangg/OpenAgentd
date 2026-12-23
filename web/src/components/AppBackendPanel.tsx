@@ -80,6 +80,7 @@ import { useAppStatusWithNames } from '@/lib/account-computers'
 import { ServerForm, ServerFormSheet } from '@/components/servers/ServerForm'
 import { ServerRow, healthWord, type Health } from '@/components/servers/ServerRow'
 import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/servers/server-form-state'
+import { unlistedConnectedUrl, watchNote } from '@/components/servers/panel-rows'
 import {
   PANEL_LOADING,
   isPanelLoaded,
@@ -99,33 +100,6 @@ const NO_SERVERS: SavedAppServer[] = [] // A browser saves none; an empty Local 
 
 /** How often the background connection states refresh while the panel is open. */
 const WATCH_POLL_MS = 3000
-
-/**
- * The server the app is connected to when it is not in the saved list
- * (normalized), else null. An account bridge is not one: its computer has a
- * row of its own, from the account.
- */
-function unlistedConnectedUrl(status: AppBackendStatus | null, servers: SavedAppServer[]): string | null {
-  if (!status || !(status.mode === 'external' || status.external)) return null
-  if (status.account_device) return null
-  const url = normalizeServerBaseUrl(status.base_url)
-  return servers.some((server) => normalizeServerBaseUrl(server.base_url) === url) ? null : url
-}
-
-/**
- * The line under a computer added by address while the desktop watches it in
- * the background; `null` when it is not watched (the row then says whether
- * it answers, like any other).
- */
-function watchNote(state: ServerWatchState | undefined): { text: string; tone: 'ok' | 'warn' | 'error' | 'muted' } | null {
-  switch (state) {
-    case 'connected': return { text: 'Watching', tone: 'ok' }
-    case 'connecting': return { text: 'Connecting…', tone: 'muted' }
-    case 'reconnecting': return { text: "Reconnecting · can't reach it", tone: 'warn' }
-    case 'key_rejected': return { text: 'Access key rejected · change it in Details', tone: 'error' }
-    default: return null
-  }
-}
 
 /** Server details from a scanned `openagentd://connect` link. */
 export interface AppBackendPrefill {
@@ -217,6 +191,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   const form = formTargetOf(formState)
   const { baseUrl, serverName, accessKey } = formState.kind === 'open' ? formState.values : NO_VALUES
   const original = formState.kind === 'open' ? formState.original : null
+  const keyReadFailed = formState.kind === 'open' ? formState.keyReadFailed : false
   const testedBaseUrl = formState.kind === 'open' ? formState.tested : null
   const formError = formState.kind === 'open' ? formState.error : null
   const scanned = formState.kind === 'open' && formState.scanned
@@ -327,6 +302,10 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
     fillForm({ kind: 'edit', baseUrl: normalized, label, inUse }, normalized, server.name ?? '', '', { original: { baseUrl: normalized, accessKey: '' } })
     void getStoredAccessKey(normalized).then((storedKey) => {
       sendForm({ type: 'keyLoaded', baseUrl: normalized, accessKey: storedKey ?? '' })
+    }).catch(() => {
+      // A store that refuses the read is not "no key": the form says so, and
+      // saving the empty field keeps the stored key instead of replacing it.
+      sendForm({ type: 'keyReadFailed', baseUrl: normalized })
     })
   }
 
@@ -413,7 +392,14 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
         setFormError(connectionFailureMessage(target))
         return false
       }
-      const keyForTest = rawAccessKey.trim() || await getStoredAccessKey(target) || ''
+      let storedKey: string | undefined
+      try {
+        storedKey = await getStoredAccessKey(target)
+      } catch {
+        setFormError("Couldn't read the saved access key. Type it to test and save.")
+        return false
+      }
+      const keyForTest = rawAccessKey.trim() || storedKey || ''
       const authorized = await checkServerAuth(target, keyForTest)
       if (!authorized) {
         setFormError('The access key is wrong or missing.')
@@ -580,6 +566,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       onAccessKeyChange={(value) => sendForm({ type: 'input', field: 'accessKey', value })}
       onServerNameChange={(value) => sendForm({ type: 'input', field: 'serverName', value })}
       error={formError}
+      keyReadFailed={keyReadFailed}
       tested={tested}
       pending={pending}
       onSave={() => void (target.kind === 'add' ? saveAndConnect() : saveEdit())}

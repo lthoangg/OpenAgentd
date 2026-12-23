@@ -157,9 +157,11 @@ pub(crate) trait InstallSteps {
     async fn check(&mut self) -> Result<Option<Self::Update>, String>;
     async fn read(&mut self, path: PathBuf) -> Result<Vec<u8>, String>;
     fn verify(&mut self, update: &Self::Update, bytes: &[u8]) -> Result<(), String>;
-    /// Set the quit intent and stop the backend. Returns whether a bundled
-    /// backend was running, starting or awaiting crash recovery.
-    async fn teardown(&mut self) -> bool;
+    /// Claim the app teardown and stop the backend. `None`: a Quit already
+    /// owns the teardown — stop before the server or the bundle is touched.
+    /// `Some`: whether a bundled backend was running, starting or awaiting
+    /// crash recovery.
+    async fn teardown(&mut self) -> Option<bool>;
     async fn install(&mut self, update: Self::Update, bytes: Vec<u8>) -> Result<(), String>;
     /// Undo `teardown` after a failed install: the old version still runs.
     async fn recover(&mut self, had_sidecar: bool);
@@ -168,10 +170,12 @@ pub(crate) trait InstallSteps {
 /// Check, read and verify the downloaded bytes while the app and backend
 /// keep running; only then tear down and install those same bytes. A
 /// failure before teardown changes nothing; one after it is recovered.
+/// `Ok(false)`: the teardown was refused because a Quit already owns the
+/// app — nothing was stopped or installed, and the bytes stay cached.
 pub(crate) async fn install_verified<S: InstallSteps>(
     steps: &mut S,
     cached: Option<CachedUpdateState>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     // Re-check to obtain a live `Update` object whose `install()` carries
     // the correct `extract_path` for this platform, and to catch a manifest
     // that moved on since the download.
@@ -193,13 +197,18 @@ pub(crate) async fn install_verified<S: InstallSteps>(
     steps.verify(&update, &bytes).map_err(|e| {
         format!("The downloaded update failed verification ({e}). Download it again.")
     })?;
-    let had_sidecar = steps.teardown().await;
+    // A refused teardown: the Quit owns the app. Stop before the server or
+    // the bundle is touched, run no recovery, and leave the bytes cached.
+    let Some(had_sidecar) = steps.teardown().await else {
+        log::info!("updater install stopped: the app is quitting");
+        return Ok(false);
+    };
     log::info!("updater install applying version={}", S::version(&update));
     if let Err(error) = steps.install(update, bytes).await {
         steps.recover(had_sidecar).await;
         return Err(error);
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Manual "Check for Updates…" flow triggered from the menu bar.
@@ -423,9 +432,21 @@ pub async fn run_update_install(app: AppHandle) -> Result<(), String> {
         Err(reason) => return Err(reason.into()),
     };
 
-    if let Err(error) = install_verified(&mut AppInstall { app: app.clone() }, cached).await {
+    let installed = match install_verified(&mut AppInstall { app: app.clone() }, cached).await {
+        Ok(installed) => installed,
+        Err(error) => {
+            state.update.settle(UpdateEvent::InstallFailed);
+            return Err(error);
+        }
+    };
+    if !installed {
+        // A Quit pressed during the check, the read or the verify owns the
+        // app's teardown: the install stopped before the server or the
+        // bundle was touched. Settle back to the cached download — the only
+        // way out of `Installing` — and answer without an error: the quit
+        // exits the app, and the download stays for the next install.
         state.update.settle(UpdateEvent::InstallFailed);
-        return Err(error);
+        return Ok(());
     }
 
     update_tray_status(&app, "Status: Restarting…");
@@ -503,20 +524,28 @@ impl InstallSteps for AppInstall {
         update.verify(bytes).map_err(|e| e.to_string())
     }
 
-    async fn teardown(&mut self) -> bool {
+    async fn teardown(&mut self) -> Option<bool> {
         let state: tauri::State<'_, AppState> = self.app.state();
-        // Flip the quit guard BEFORE the relaunch sequence so the window
-        // `CloseRequested` handler stops calling `prevent_close()`. If it did
-        // not, the bundle swap could leave a hidden window alive and trap the
-        // exit half-way, which is one way the relaunch silently fails.
+        // The first teardown claim owns it: a Quit pressed while this install
+        // was checking or verifying owns the app's exit. Stop here — no
+        // window-state write, no server stop, no bundle touch — and leave
+        // `quitting` to the Quit; the downloaded bytes stay cached.
+        if !crate::claim_teardown(&state.quitting) {
+            log::info!("updater teardown refused: the app is quitting");
+            return None;
+        }
+        // The claim set the quit guard before the relaunch sequence, so the
+        // window `CloseRequested` handler stops calling `prevent_close()`.
+        // If it did not, the bundle swap could leave a hidden window alive
+        // and trap the exit half-way, which is one way the relaunch silently
+        // fails.
         persist_active_window_state(&self.app);
-        state.quitting.store(true, Ordering::SeqCst);
         // Shut the backend sidecar down *before* the bundle swap so the child
         // receives SIGTERM while we still own a clean process tree. Doing it
         // after `install()` races the relaunch.
         let had_sidecar = shutdown_sidecar_now(&self.app).await;
         update_tray_status(&self.app, "Status: Installing update…");
-        had_sidecar
+        Some(had_sidecar)
     }
 
     async fn install(&mut self, update: Self::Update, bytes: Vec<u8>) -> Result<(), String> {
@@ -729,6 +758,8 @@ mod install_tests {
         verify_ok: bool,
         install_ok: bool,
         had_sidecar: bool,
+        /// The quit already owns the teardown: `teardown` refuses.
+        refuse_teardown: bool,
         installed: Option<Vec<u8>>,
     }
 
@@ -749,9 +780,13 @@ mod install_tests {
             self.events.push("verify".into());
             if self.verify_ok { Ok(()) } else { Err("bad signature".into()) }
         }
-        async fn teardown(&mut self) -> bool {
+        async fn teardown(&mut self) -> Option<bool> {
             self.events.push("teardown".into());
-            self.had_sidecar
+            if self.refuse_teardown {
+                None
+            } else {
+                Some(self.had_sidecar)
+            }
         }
         async fn install(&mut self, _update: &'static str, bytes: Vec<u8>) -> Result<(), String> {
             self.events.push("install".into());
@@ -811,6 +846,18 @@ mod install_tests {
 
         assert!(err.contains("no longer matches"), "{err}");
         assert_eq!(steps.events, ["check"]);
+    }
+
+    #[tokio::test]
+    async fn a_refused_teardown_stops_before_the_server_and_the_bundle_are_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut steps = Recorder { refuse_teardown: true, ..recorder("1.2.0") };
+
+        let installed = install_verified(&mut steps, Some(cached(&dir, "1.2.0"))).await.expect("no error: the quit owns the app");
+
+        assert!(!installed, "the install did not run");
+        assert_eq!(steps.events, ["check", "read", "verify", "teardown"], "no install, no recover");
+        assert!(steps.installed.is_none());
     }
 
     #[tokio::test]

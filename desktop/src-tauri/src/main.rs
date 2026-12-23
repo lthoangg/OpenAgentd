@@ -33,10 +33,15 @@ mod caption;
 mod autostart;
 mod window_session;
 mod notifications;
+mod deep_links;
 #[cfg(target_os = "macos")]
 mod notification_center;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
+// The force-reload path (Windows, Linux) injects and navigates windows
+// itself; macOS restarts the whole app instead.
+#[cfg(not(target_os = "macos"))]
+use anyhow::Context;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -47,8 +52,10 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use tauri::{
     menu::MenuItem,
-    AppHandle, Emitter, Manager, RunEvent, Runtime, WindowEvent, Wry,
+    AppHandle, Manager, RunEvent, Runtime, WindowEvent, Wry,
 };
+#[cfg(not(target_os = "macos"))]
+use tauri::Emitter;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tokio::sync::Mutex;
 
@@ -57,9 +64,10 @@ use crate::sidecar::Sidecar;
 use crate::config::save_window_state;
 use crate::window::{
     build_app_window, backend_unavailable_init_script_at, MAIN_WINDOW, SECONDARY_WINDOW_PREFIX,
-    ZOOM_DEFAULT, show_main_window, target_webview_window, frontend_init_script,
-    show_target_window,
+    ZOOM_DEFAULT, show_main_window, target_webview_window, show_target_window,
 };
+#[cfg(not(target_os = "macos"))]
+use crate::window::frontend_init_script;
 use crate::menu::{install_desktop_menus, update_tray_status, handle_desktop_menu};
 
 static LAUNCHED: OnceLock<Instant> = OnceLock::new();
@@ -266,11 +274,57 @@ pub fn persist_active_window_state(app: &AppHandle) {
     window_session::save(app);
 }
 
+/// Claims the app teardown for this caller: the first claim owns it (a Quit
+/// hides the windows, stops the server and exits; a restart stops the
+/// server and relaunches). A second claim — a double press, a force reload
+/// under a quit or an update — returns false and does nothing, so exactly
+/// one teardown ever runs: a restart under a quit would relaunch the app
+/// instead of letting it exit.
+fn claim_teardown(quitting: &AtomicBool) -> bool {
+    !quitting.swap(true, Ordering::SeqCst)
+}
+
+/// Whether an explicit teardown (Quit, restart, update) owns the server
+/// stop: it stops the server itself — the quit task waits for it before
+/// exiting, restart and update stop it inline — so the run-loop exit event
+/// must not block on a second one. Running another `block_on` there stalls
+/// the run-loop thread during a restart/relaunch, and on macOS that is
+/// enough to abort the updater's relaunch.
+fn teardown_owns_stop(quitting: &AtomicBool) -> bool {
+    quitting.load(Ordering::SeqCst)
+}
+
+/// The app's exit waits for the server's stop: the stop runs to its bounded
+/// end first, so the server's shutdown hooks finish and a quick relaunch
+/// cannot overlap two servers on one database.
+async fn stop_before_exit<T>(stop: impl std::future::Future<Output = T>, exit: impl FnOnce()) {
+    stop.await;
+    exit();
+}
+
 pub fn quit_app(app: &AppHandle) {
     persist_active_window_state(app);
     let state: tauri::State<'_, AppState> = app.state();
-    state.quitting.store(true, Ordering::SeqCst);
-    app.exit(0);
+    // The first Quit owns the teardown; a second one (a double press, the
+    // menu again) must not start another shutdown or wait on it.
+    if !claim_teardown(&state.quitting) {
+        return;
+    }
+    // Hide the windows at once: quitting should feel instant while the
+    // bundled backend runs its shutdown steps.
+    for window in app.webview_windows().into_values() {
+        let _ = window.hide();
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Stop the server before the app exits, so its shutdown hooks run
+        // and a quick relaunch cannot overlap two servers on one database.
+        // Bounded by NORMAL_SHUTDOWN_GRACE: the server stops within its own
+        // grace, and the grace kills it after. A child still starting is
+        // superseded and left to `--parent-pid` / the Job Object, as it was
+        // on an ExitRequested during a start.
+        stop_before_exit(shutdown_sidecar_now(&handle), || handle.exit(0)).await;
+    });
 }
 
 pub fn reload_main_window(app: &AppHandle) {
@@ -318,14 +372,12 @@ pub fn force_reload_app(app: &AppHandle) {
             if let Err(e) = result {
                 log::error!("failed to force reload backend: {e:#}");
                 update_tray_status(&handle, crate::menu::TRAY_STATUS_FAILED);
-                handle
-                    .emit(
-                        "backend-error",
-                        BackendError {
-                            message: format!("{e:#}"),
-                        },
-                    )
-                    .ok();
+                crate::watchdog::notify_bundled_failure(
+                    &handle,
+                    BackendError {
+                        message: format!("{e:#}"),
+                    },
+                );
             }
             let state: tauri::State<'_, AppState> = handle.state();
             state.force_reloading.store(false, Ordering::SeqCst);
@@ -335,9 +387,14 @@ pub fn force_reload_app(app: &AppHandle) {
 
 pub fn restart_app_process(app: &AppHandle) {
     persist_active_window_state(app);
-    update_tray_status(app, "Status: Restarting…");
     let state: tauri::State<'_, AppState> = app.state();
-    state.quitting.store(true, Ordering::SeqCst);
+    // The first teardown claim owns it: a force reload under a quit (or an
+    // update, or a second reload) must not start another shutdown or
+    // relaunch over it — the quit exits, the update restarts once.
+    if !claim_teardown(&state.quitting) {
+        return;
+    }
+    update_tray_status(app, "Status: Restarting…");
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         shutdown_sidecar_now(&handle).await;
@@ -450,7 +507,9 @@ async fn restart_sidecar_and_reload_window(app: &AppHandle) -> Result<()> {
             tauri::EventTarget::WebviewWindow { label }
             | tauri::EventTarget::Window { label }
             | tauri::EventTarget::Webview { label }
-            | tauri::EventTarget::AnyLabel { label } => !restarted_windows.contains_key(label),
+            | tauri::EventTarget::AnyLabel { label } => {
+                crate::watchdog::follows_bundled_backend(label, &restarted_windows)
+            }
             _ => true,
         },
     )
@@ -579,23 +638,20 @@ async fn publish_backend(app: &AppHandle, started: StartedBackend) -> Result<()>
                 }
             }
             let token = handshake.token.clone();
-            let init_script = frontend_init_script(Some(&token), &base);
 
             let _ = state.desktop_token.lock().await.replace(handshake.token);
             let _ = state.backend_base_url.lock().await.replace(base.clone());
             *state.backend_mode.lock().await = BackendMode::Bundled;
             crate::network_access::reapply(app);
 
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-                window
-                    .eval(&init_script)
-                    .context("inject bundled backend config")?;
-            }
             update_tray_status(app, "Status: Running");
             log::info!("startup: bundled backend ready at_ms={}", launch_ms());
 
-            app.emit(
-                "backend-ready",
+            // Every window on the built-in server and no other: the same
+            // windows the crash watcher notifies, so a window the person
+            // pointed at another computer keeps its server through startup.
+            crate::watchdog::notify_bundled_windows(
+                app,
                 BackendReady {
                     port: handshake.port,
                     version: handshake.version,
@@ -603,15 +659,14 @@ async fn publish_backend(app: &AppHandle, started: StartedBackend) -> Result<()>
                     token: Some(token),
                     sidecar_running: true,
                 },
-            )
-            .ok();
+            );
         }
         StartedBackend::Superseded => {
             log::info!("startup: bundled backend stopped while it started");
         }
         StartedBackend::Failed(message) => {
             update_tray_status(app, crate::menu::TRAY_STATUS_FAILED);
-            app.emit("backend-error", BackendError { message }).ok();
+            crate::watchdog::notify_bundled_failure(app, BackendError { message });
         }
     }
     Ok(())
@@ -790,14 +845,12 @@ fn main() {
                 if let Err(e) = start_backend_and_window(handle.clone(), backend, !at_login).await {
                     log::error!("failed to start backend: {e:#}");
                     update_tray_status(&handle, crate::menu::TRAY_STATUS_FAILED);
-                    handle
-                        .emit(
-                            "backend-error",
-                            BackendError {
-                                message: format!("{e:#}"),
-                            },
-                        )
-                        .ok();
+                    crate::watchdog::notify_bundled_failure(
+                        &handle,
+                        BackendError {
+                            message: format!("{e:#}"),
+                        },
+                    );
                 }
             });
             match desktop_log_path(app.handle()) {
@@ -823,6 +876,7 @@ fn main() {
             }
             island::start(app.handle());
             agent_pages::start(app.handle());
+            deep_links::start(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -888,13 +942,10 @@ fn main() {
             }
             RunEvent::ExitRequested { .. } => {
                 let state: tauri::State<'_, AppState> = app.state();
-                // If we are already tearing down via an explicit quit/restart/
-                // update path, the sidecar has been shut down inline and state
-                // persisted. Running another `block_on` here stalls the
-                // run-loop thread during a restart/relaunch — on macOS that is
-                // enough to abort the updater's relaunch, so the app exits
-                // without coming back. Bail out fast in that case.
-                if state.quitting.load(Ordering::SeqCst) {
+                // An explicit quit/restart/update owns the sidecar shutdown
+                // (see `teardown_owns_stop`): bail out fast so a relaunch is
+                // not stalled.
+                if teardown_owns_stop(&state.quitting) {
                     return;
                 }
                 persist_active_window_state(app);

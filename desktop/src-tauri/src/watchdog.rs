@@ -102,15 +102,12 @@ impl Watcher for AppWatcher {
         let state = self.app.state::<AppState>();
         state.backend_failed.store(true, Ordering::SeqCst);
         update_tray_status(&self.app, crate::menu::TRAY_STATUS_FAILED);
-        let external = state.window_backend_base_urls.lock().unwrap().clone();
-        self.app.emit_filter(
-            "backend-error",
+        notify_bundled_failure(
+            &self.app,
             BackendError {
                 message: format!("The local backend stopped unexpectedly ({status})."),
             },
-            |target| !target_label(target).is_some_and(|l| external.contains_key(l)),
-        )
-        .ok();
+        );
     }
 }
 
@@ -165,6 +162,16 @@ fn target_label(target: &tauri::EventTarget) -> Option<&str> {
     }
 }
 
+/// The windows a bundled-backend event (ready or error) belongs to: not one
+/// on another computer — its server keeps working — and not a shell overlay
+/// (tray popup, island, agent pages), which never holds a backend config.
+/// Startup, crash recovery and reload all publish through this one decision,
+/// so a window on an external server is never redirected onto the built-in
+/// backend (the same rule as the `app_use_*_backend` commands).
+pub(crate) fn follows_bundled_backend(label: &str, external: &std::collections::HashMap<String, String>) -> bool {
+    !external.contains_key(label) && !crate::window::is_overlay_window(label)
+}
+
 /// Windows connected to an external server keep their backend; only the
 /// bundled ones move to the restarted sidecar (same rule as a manual restart).
 pub(crate) fn notify_bundled_windows(app: &AppHandle, ready: BackendReady) {
@@ -177,7 +184,7 @@ pub(crate) fn notify_bundled_windows(app: &AppHandle, ready: BackendReady) {
     let init_script = frontend_init_script(ready.token.as_deref(), &ready.base_url);
     for window in app.webview_windows().into_values() {
         // Overlays (tray popup, island) never hold the backend token.
-        if !external.contains_key(window.label()) && !crate::window::is_overlay_window(window.label()) {
+        if follows_bundled_backend(window.label(), &external) {
             if let Err(e) = window.eval(&init_script) {
                 log::warn!(
                     "inject restarted backend config into {}: {e}",
@@ -187,7 +194,24 @@ pub(crate) fn notify_bundled_windows(app: &AppHandle, ready: BackendReady) {
         }
     }
     app.emit_filter("backend-ready", ready, |target| {
-        !target_label(target).is_some_and(|l| external.contains_key(l))
+        target_label(target).is_none_or(|l| follows_bundled_backend(l, &external))
+    })
+    .ok();
+}
+
+/// Tell the windows on the bundled backend that it failed (startup or a
+/// crash that could not be restarted): the same filter as
+/// [`notify_bundled_windows`], so a window on another computer keeps its
+/// working server instead of dropping to the recovery screen.
+pub(crate) fn notify_bundled_failure(app: &AppHandle, error: BackendError) {
+    let external = app
+        .state::<AppState>()
+        .window_backend_base_urls
+        .lock()
+        .unwrap()
+        .clone();
+    app.emit_filter("backend-error", error, |target| {
+        target_label(target).is_none_or(|l| follows_bundled_backend(l, &external))
     })
     .ok();
 }
@@ -276,5 +300,24 @@ mod tests {
     fn a_failed_restart_is_retried_within_the_budget() {
         let failed = StartError::Failed(crate::sidecar::StartFailure::Health(anyhow::anyhow!("down")));
         assert!(!yields_to_owner(&failed));
+    }
+
+    #[test]
+    fn bundled_events_skip_external_computers_and_shell_overlays() {
+        let external = std::collections::HashMap::from([(
+            "main-2".to_string(),
+            "http://10.0.0.2:4082".to_string(),
+        )]);
+        assert!(follows_bundled_backend("main", &external));
+        assert!(
+            follows_bundled_backend("main-3", &external),
+            "a window with no server of its own follows the bundled backend"
+        );
+        assert!(
+            !follows_bundled_backend("main-2", &external),
+            "a window on another computer keeps its server"
+        );
+        assert!(!follows_bundled_backend(crate::tray_popup::TRAY_POPUP_WINDOW, &external));
+        assert!(!follows_bundled_backend(crate::island::ISLAND_WINDOW, &external));
     }
 }

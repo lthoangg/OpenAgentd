@@ -68,4 +68,6 @@ dependencies {
     // The sign-in window: Auth Tab (ShellPlugin.openSignInWindow).
     implementation("androidx.browser:browser:1.9.0")
     implementation(project(":tauri-android"))
+    // Unit tests of the pure read-failure classification (KeystoreSecretStore.kt).
+    testImplementation("junit:junit:4.13.2")
 }

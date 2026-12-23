@@ -629,3 +629,47 @@ fn preconditions_ok_when_patch_version_is_correct() {
     let _ = std::fs::remove_file(&path);
     assert!(result.is_ok(), "patch-version install should pass preconditions");
 }
+
+#[test]
+fn the_first_teardown_claim_owns_it_and_a_second_does_nothing() {
+    let flag = AtomicBool::new(false);
+    // The first Quit (or restart) owns the teardown.
+    assert!(claim_teardown(&flag));
+    // A second Quit, or a force reload under the quit, does nothing: no
+    // second shutdown, and no relaunch over an app that is exiting.
+    assert!(!claim_teardown(&flag));
+    assert!(flag.load(Ordering::SeqCst));
+}
+
+#[test]
+fn an_explicit_teardown_makes_the_exit_event_skip_its_wait() {
+    let flag = AtomicBool::new(false);
+    // No explicit path yet: the exit event stops the server itself.
+    assert!(!teardown_owns_stop(&flag));
+    // A restart or an update claims the teardown…
+    assert!(claim_teardown(&flag));
+    // …and the exit event still skips its wait, so the relaunch is not
+    // stalled on a second stop.
+    assert!(teardown_owns_stop(&flag));
+}
+
+#[tokio::test]
+async fn the_exit_waits_for_the_server_stop() {
+    let order = Arc::new(StdMutex::new(Vec::<&str>::new()));
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
+    let recorded = order.clone();
+    let stop = async move {
+        let _ = release_rx.await;
+        recorded.lock().unwrap().push("stop");
+    };
+    let recorded = order.clone();
+    let task = tokio::spawn(stop_before_exit(stop, move || recorded.lock().unwrap().push("exit")));
+    // The task reaches the stop's await and no further while the stop is out.
+    for _ in 0..3 {
+        tokio::task::yield_now().await;
+    }
+    assert!(order.lock().unwrap().is_empty(), "no exit may run while the stop is pending");
+    release_tx.send(()).unwrap();
+    task.await.unwrap();
+    assert_eq!(*order.lock().unwrap(), ["stop", "exit"]);
+}

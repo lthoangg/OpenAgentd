@@ -14,6 +14,132 @@ use tokio::sync::Notify;
 /// 5 s after asking, so most of that time is theirs.
 const REQUEST_DRAIN: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// The desktop app's stop request. With it set, closing the server's stdin
+/// — the approval-key pipe the desktop holds open — asks for the normal
+/// graceful shutdown, so Windows gets a clean stop instead of a kill
+/// (Windows has no SIGTERM). Only the desktop sets it, together with
+/// `--approval-key-stdin`: a server started by a person in a terminal, by
+/// a service manager, or with stdin closed never stops because of it.
+const STOP_ON_STDIN_CLOSE_ENV: &str = "OPENAGENTD_STOP_ON_STDIN_CLOSE";
+
+/// Whether the server watches its stdin for the desktop's close. Only with
+/// the desktop's own stop request and its approval-key pipe: the key read
+/// then leaves a close-on-exec copy of the pipe for the watcher, and no
+/// child inherits it.
+fn stdin_close_watch_requested(args: &crate::cli::ServeArgs, stop_on_stdin_close: bool) -> bool {
+    stop_on_stdin_close && args.approval_key_stdin
+}
+
+/// Reads the watched stdin until the desktop closes its end; false when
+/// there is nothing to watch or the read fails (the platform backstops —
+/// `--parent-pid`, the desktop's kill — remain).
+#[cfg(unix)]
+fn wait_for_stdin_close(pipe: Option<std::fs::File>) -> bool {
+    use std::io::Read;
+    let Some(mut file) = pipe else { return false };
+    let mut buf = [0u8; 256];
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => return true,
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return false,
+        }
+    }
+}
+
+/// The Windows path: the process stdin handle, drained past the approval
+/// key and kept open by the desktop until it asks for the stop.
+#[cfg(not(unix))]
+fn wait_for_stdin_close(_pipe: Option<std::fs::File>) -> bool {
+    use std::io::Read;
+    let mut stdin = std::io::stdin();
+    let mut buf = [0u8; 256];
+    loop {
+        match stdin.read(&mut buf) {
+            Ok(0) => return true,
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return false,
+        }
+    }
+}
+
+/// Asks for the graceful shutdown when the desktop closes its end of the
+/// stdin pipe. The approval key was read before this thread starts, so the
+/// watcher never sees it; whatever else arrives is dropped.
+fn start_stdin_close_watch(pipe: Option<std::fs::File>) {
+    std::thread::Builder::new()
+        .name("stdin-watch".into())
+        .spawn(move || {
+            if !wait_for_stdin_close(pipe) {
+                return;
+            }
+            eprintln!("stdin-watch: the desktop closed its end of stdin; shutting down");
+            parent_gone().notify_one();
+            // The desktop kills a server that outlives its grace; this is
+            // the backstop for a shutdown that hangs.
+            std::thread::sleep(std::time::Duration::from_secs(15));
+            std::process::exit(1);
+        })
+        .expect("spawn stdin watch");
+}
+
+/// A close-on-exec copy of the process's stdin pipe, made before the
+/// approval-key read points fd 0 at `/dev/null`. Only a pipe is watched:
+/// `/dev/null`, a terminal or a closed descriptor answer end-of-file at
+/// once and must never stop the server. `None` when there is nothing to
+/// watch; the desktop's kill remains the stop.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn duplicate_stdin() -> Option<std::fs::File> {
+    use std::os::fd::{FromRawFd, OwnedFd};
+    let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: fd 0 is open for the life of the process.
+    if unsafe { libc::fstat(0, &mut stat) } != 0 {
+        return None;
+    }
+    if stat.st_mode & libc::S_IFMT != libc::S_IFIFO {
+        return None;
+    }
+    // SAFETY: fd 0 is open; `dup` returns a new descriptor for the same
+    // pipe.
+    let fd = unsafe { libc::dup(0) };
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: the fresh descriptor; close-on-exec keeps every child the
+    // server starts from inheriting the pipe. A failure here would leave
+    // it inheritable, so the copy is closed instead.
+    if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
+        unsafe { libc::close(fd) };
+        return None;
+    }
+    // SAFETY: `fd` is a valid descriptor this process owns; `OwnedFd`
+    // takes ownership and closes it when dropped.
+    Some(unsafe { std::fs::File::from(OwnedFd::from_raw_fd(fd)) })
+}
+
+/// Stops `CreateProcess` from implicitly handing the desktop's stdin pipe to
+/// the server's children on Windows: `bInheritHandles` duplicates every
+/// inheritable handle, and clearing this flag takes the pipe's out of that
+/// set. It does not stop a child explicitly given the handle — Rust's
+/// `Command::spawn` with stdin unset passes the parent's stdin handle as
+/// inheritable whatever this flag says — so callers that must not hold the
+/// pipe pass `Stdio::null()` themselves. The watcher keeps reading; the flag
+/// governs only `CreateProcess` inheritance.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn make_stdin_non_inheritable() {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
+    // SAFETY: the process's own stdin handle; clearing the inherit flag
+    // affects child processes, not this process's reads.
+    unsafe {
+        SetHandleInformation(std::io::stdin().as_raw_handle() as _, HANDLE_FLAG_INHERIT, 0);
+    }
+}
+
 /// stderr at `OPENAGENTD_LOG_LEVEL`, `app.log` at `OPENAGENTD_FILE_LOG_LEVEL`. The daemon's stderr
 /// is appended to `app.log` too, so it keeps log records off stderr (the
 /// file sink already has them) and only stray output such as a fatal
@@ -99,9 +225,24 @@ async fn shutdown_signal() {
 }
 
 pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
-    // First, before any thread exists: the desktop app's approval key, then
-    // stdin goes to /dev/null so no child can inherit the pipe.
+    // First, before any thread exists: the desktop's stop request (read and
+    // dropped from the environment), its approval key, then stdin is
+    // detached — on Unix pointed at /dev/null, on Windows stripped of its
+    // inherit flag. With the stop request, a close-on-exec copy of the pipe
+    // is kept for the watcher started after the key read.
+    let stop_on_stdin_close = std::env::var_os(STOP_ON_STDIN_CLOSE_ENV).is_some_and(|value| value == "1");
+    std::env::remove_var(STOP_ON_STDIN_CLOSE_ENV);
+    #[cfg(unix)]
+    let stdin_copy = stdin_close_watch_requested(args, stop_on_stdin_close).then(duplicate_stdin).flatten();
     let approval_key = args.approval_key_stdin.then(appv3_api::cloud::approval::read_key_from_stdin);
+    if stdin_close_watch_requested(args, stop_on_stdin_close) {
+        #[cfg(windows)]
+        make_stdin_non_inheritable();
+        #[cfg(unix)]
+        start_stdin_close_watch(stdin_copy);
+        #[cfg(not(unix))]
+        start_stdin_close_watch(None);
+    }
     // The desktop shell captures stderr into backend.log, and this line
     // marks the sidecar start there. The `server start` daemon skips it.
     let daemon = std::env::var_os(DAEMON_ENV).is_some();
@@ -221,4 +362,21 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
         }
         anyhow::Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(approval_key_stdin: bool) -> ServeArgs {
+        ServeArgs { host: "127.0.0.1".into(), port: 0, handshake: false, generate_token: false, parent_pid: None, approval_key_stdin }
+    }
+
+    #[test]
+    fn the_desktop_stop_request_watches_stdin_only_with_its_own_pipe() {
+        assert!(stdin_close_watch_requested(&args(true), true));
+        assert!(!stdin_close_watch_requested(&args(false), true), "without the approval-key pipe there is nothing to watch");
+        assert!(!stdin_close_watch_requested(&args(true), false), "a terminal, a service manager or a plain start never stops on input close");
+        assert!(!stdin_close_watch_requested(&args(false), false));
+    }
 }

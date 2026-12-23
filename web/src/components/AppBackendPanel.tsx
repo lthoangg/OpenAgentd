@@ -34,7 +34,7 @@ import { Fragment, useEffect, useImperativeHandle, useReducer, useRef, useState,
 import { ChevronRight, Plus, QrCode } from 'lucide-react'
 import { cancelQrScan, canScanQr, scanQrCode } from '@/lib/qr-scan'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
-import { parseConnectLink } from '@/lib/connect-link'
+import { parseConnectLink } from '@/lib/links/connect-link'
 import { pickReachableUrl } from '@/hooks/useConnectLink'
 
 import { Button } from '@/components/ui/button'

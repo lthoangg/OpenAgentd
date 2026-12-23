@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { buildConnectLink, parseConnectLink } from '@/lib/connect-link'
+import { buildConnectLink, parseConnectLink } from '@/lib/links/connect-link'
 
 const KEY = 'generated-key-0123456789abcdef' // gitleaks:allow (synthetic)
 

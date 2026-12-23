@@ -26,7 +26,7 @@ import {
   setNetworkAccessKey,
   type NetworkAccessStatus,
 } from '@/lib/app-network-access'
-import { buildConnectLink } from '@/lib/connect-link'
+import { buildConnectLink } from '@/lib/links/connect-link'
 import { accessKeyMachine, KEY_UNKNOWN, knownKey, shownKey, shownQrLink, type AccessKeyEvent } from './access-key-state'
 import { CHANGE_IDLE, isChanging, networkChangeStep } from './network-change-state'
 

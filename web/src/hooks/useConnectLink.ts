@@ -12,7 +12,7 @@
  * replay is deduplicated: the plugin keeps reporting the last opened URL for
  * the life of the app, including after Save and use reloads the page and
  * after iOS kills a backgrounded WebContent process and Tauri reloads it.
- * A link is remembered with the shell's link count (`lib/link-sequence.ts`),
+ * A link is remembered with the shell's link count (`lib/links/link-sequence.ts`),
  * so the same QR code scanned again while no page was listening is shown.
  * That second reload can lose sessionStorage, so a replay is also dropped
  * when it points at the server and access key the app already uses.
@@ -23,9 +23,9 @@ import { isMobileApp } from '@/lib/mobile-app'
 import { getStoredAccessKey } from '@/api/auth'
 import type { AppBackendPrefill } from '@/components/AppBackendDialog'
 import { getAppBackendStatus } from '@/lib/app-backend'
-import { type ConnectLink, parseConnectLink } from '@/lib/connect-link'
-import { deliveredKey, linkSequence } from '@/lib/link-sequence'
-import { deliveryTracker } from '@/lib/delivery-seen'
+import { type ConnectLink, parseConnectLink } from '@/lib/links/connect-link'
+import { deliveredKey, linkSequence } from '@/lib/links/link-sequence'
+import { deliveryTracker } from '@/lib/links/delivery-seen'
 import { pingServer } from '@/lib/server-probe'
 
 const DELIVERED_STORAGE_KEY = 'openagentd.connectLink.delivered'

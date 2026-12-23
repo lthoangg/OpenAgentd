@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { useConnectLink } from '@/hooks/useConnectLink'
-import { buildConnectLink } from '@/lib/connect-link'
+import { buildConnectLink } from '@/lib/links/connect-link'
 
 // The desktop shell routes every link to one window and delivers it once as
 // `desktop-deep-link` (desktop/src-tauri/src/deep_links.rs); a connect link

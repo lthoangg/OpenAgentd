@@ -66,7 +66,7 @@ mock.module('uqr', () => ({
 }))
 
 const { NetworkAccessCard, FirewallHint, firewallHint } = await import('@/components/network-access/NetworkAccessCard')
-const { parseConnectLink } = await import('@/lib/connect-link')
+const { parseConnectLink } = await import('@/lib/links/connect-link')
 
 describe('firewallHint', () => {
   it('points Windows users at the Private network profile', () => {

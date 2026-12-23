@@ -5,7 +5,7 @@ import { SessionStatusMark } from '@/components/Sidebar/SessionStatusMark'
 import { Kbd } from '@/components/ui/kbd'
 import { MatchMarks } from '@/components/ui/match-marks'
 import { hoverIntent } from '@/hooks/use-hover-intent'
-import type { Command } from './CommandPalette'
+import type { Command } from '../CommandPalette'
 
 /**
  * A palette row: transparent at rest; the active row (keyboard, or a real

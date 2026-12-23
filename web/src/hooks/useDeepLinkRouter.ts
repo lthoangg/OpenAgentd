@@ -12,8 +12,8 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { startNewSession } from '@/lib/new-session'
 import { loadLastWorkspace } from '@/utils/workspace'
 import { isMobileApp } from '@/lib/mobile-app'
-import { deliveredKey, linkSequence } from '@/lib/link-sequence'
-import { deliveryTracker } from '@/lib/delivery-seen'
+import { deliveredKey, linkSequence } from '@/lib/links/link-sequence'
+import { deliveryTracker } from '@/lib/links/delivery-seen'
 import { isTelemetryRange, type TelemetryRange } from '@/stores/useTelemetryStore'
 import { isPluginId } from '@/api/client/misc'
 
@@ -182,7 +182,7 @@ const DELIVERED_STORAGE_KEY = 'openagentd.deepLink.delivered'
  * (a server switch, or iOS ending the page in the background) it would open
  * the session again, start another draft, or repeat a one-time OAuth code.
  * sessionStorage survives those reloads; live `onOpenUrl` links always run.
- * A link is remembered with the shell's link count (`lib/link-sequence.ts`),
+ * A link is remembered with the shell's link count (`lib/links/link-sequence.ts`),
  * so the same link opened again after iOS ended the page runs.
  */
 function loadDelivered(): string[] {

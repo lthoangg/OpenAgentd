@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { useConnectLink } from '@/hooks/useConnectLink'
-import { buildConnectLink } from '@/lib/connect-link'
+import { buildConnectLink } from '@/lib/links/connect-link'
 
 const getCurrent = mock(() => Promise.resolve([] as string[] | null))
 const onOpenUrl = mock((_handler: unknown) => Promise.resolve(() => {}))

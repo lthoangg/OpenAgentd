@@ -35,7 +35,7 @@ mock.module('@tauri-apps/api/core', () => ({
 }))
 
 const { useConnectLink } = await import('@/hooks/useConnectLink')
-const { buildConnectLink } = await import('@/lib/connect-link')
+const { buildConnectLink } = await import('@/lib/links/connect-link')
 
 const KEY = 'generated-key-0123456789abcdef' // gitleaks:allow (synthetic)
 const SERVER = 'http://192.168.1.20:4082'

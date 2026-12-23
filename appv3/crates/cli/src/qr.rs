@@ -1,6 +1,6 @@
 //! The `openagentd://connect` link as a terminal QR code (`server start
 //! --qr`, `server status --qr`). It is the link the desktop Network access
-//! card shows (`web/src/lib/connect-link.ts`); the mobile app opens it with
+//! card shows (`web/src/lib/links/connect-link.ts`); the mobile app opens it with
 //! the address and access key filled in.
 
 use anyhow::Result;
@@ -79,7 +79,7 @@ pub fn render(text: &str, ansi: bool) -> Result<String> {
 mod tests {
     use super::*;
 
-    /// The same string is parsed in `web/src/__tests__/lib/connect-link.test.ts`.
+    /// The same string is parsed in `web/src/__tests__/lib/links/connect-link.test.ts`.
     #[test]
     fn link_matches_url_search_params() {
         let urls = ["http://192.168.1.5:4082".to_string(), "http://10.0.0.2:4082".to_string()];

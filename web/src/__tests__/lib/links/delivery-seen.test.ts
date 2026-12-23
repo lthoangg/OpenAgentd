@@ -4,7 +4,7 @@
  * window (a backend switch) would otherwise run the link again.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
-import { deliveryTracker } from '@/lib/delivery-seen'
+import { deliveryTracker } from '@/lib/links/delivery-seen'
 
 const KEY = 'test.delivery-seen'
 

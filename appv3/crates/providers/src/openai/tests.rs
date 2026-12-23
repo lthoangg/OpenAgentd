@@ -362,6 +362,104 @@ async fn no_terminal_event_responses_cut_stream() {
     assert!(matches!(e, ProviderError::StreamCut(_)), "{e:?}");
 }
 
+/// Local SSE server: a Responses stream whose `response.completed` arrives,
+/// then the connection breaks with more promised than sent, so the client's
+/// next read errors after the ending.
+async fn responses_completed_then_broken_read_server() -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut buf = vec![0u8; 65536];
+        let _ = s.read(&mut buf).await;
+        let body = concat!(
+            "data: {\"type\":\"response.created\",\"response\":{\"id\":\"r1\"}}\n\n",
+            "data: {\"type\":\"response.output_text.delta\",\"item_id\":\"m1\",\"delta\":\"hi\"}\n\n",
+            "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r1\",\"usage\":{}}}\n\n",
+        );
+        // The ending arrived; the connection then breaks short of the
+        // promised length, so the next read errors.
+        let head = format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len() + 50);
+        let _ = s.write_all(head.as_bytes()).await;
+        let _ = s.write_all(body.as_bytes()).await;
+        let _ = s.shutdown().await;
+    });
+    format!("http://{addr}")
+}
+
+/// A read error after the terminal event must not fail a finished reply:
+/// the provider said the reply was complete, and a broken read after that
+/// is noise, not a failure.
+#[tokio::test]
+async fn a_read_error_after_the_ending_does_not_fail_the_reply() {
+    let base = responses_completed_then_broken_read_server().await;
+    let h = ResponsesHandler::new("m", &base, vec![], false);
+    let client = shared_client();
+    let mut s = h.stream(&client, &[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap();
+    let mut err = None;
+    let mut text = String::new();
+    while let Some(c) = s.next().await {
+        match c {
+            Ok(chunk) => {
+                for ch in chunk.choices {
+                    if let Some(t) = ch.delta.content {
+                        text.push_str(&t);
+                    }
+                }
+            }
+            Err(e) => {
+                err = Some(e);
+                break;
+            }
+        }
+    }
+    assert!(err.is_none(), "the finished reply was failed by a read error: {err:?}");
+    assert_eq!(text, "hi");
+}
+
+/// Local SSE server: a Responses stream whose response is cancelled.
+async fn responses_cancelled_server() -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut buf = vec![0u8; 65536];
+        let _ = s.read(&mut buf).await;
+        let body = concat!(
+            "data: {\"type\":\"response.created\",\"response\":{\"id\":\"r1\"}}\n\n",
+            "data: {\"type\":\"response.cancelled\",\"response\":{\"id\":\"r1\",\"error\":{\"code\":\"cancelled\",\"message\":\"the user cancelled\"}}}\n\n",
+        );
+        let head = format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+        let _ = s.write_all(head.as_bytes()).await;
+        let _ = s.write_all(body.as_bytes()).await;
+        let _ = s.shutdown().await;
+    });
+    format!("http://{addr}")
+}
+
+/// `response.cancelled` is a failure like `response.failed`, not a cut
+/// stream: the turn ends on the provider's error instead of retrying a
+/// stream that never had its ending.
+#[tokio::test]
+async fn a_cancelled_response_ends_as_the_providers_error() {
+    let base = responses_cancelled_server().await;
+    let h = ResponsesHandler::new("m", &base, vec![], false);
+    let client = shared_client();
+    let mut s = h.stream(&client, &[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap();
+    let mut err = None;
+    while let Some(c) = s.next().await {
+        if let Err(e) = c {
+            err = Some(e);
+            break;
+        }
+    }
+    let e = err.expect("a cancelled response ended without an error");
+    assert!(matches!(e, ProviderError::Http { status: 400, .. }), "{e:?}");
+    assert!(e.to_string().contains("the user cancelled"), "{e}");
+}
+
 /// Local SSE server: a Chat Completions stream whose server never sends the
 /// `[DONE]` ending (a local server that omits it).
 async fn completions_no_done_server() -> String {

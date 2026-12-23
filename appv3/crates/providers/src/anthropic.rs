@@ -637,7 +637,18 @@ impl AnthropicProvider {
             let mut terminal = false;
             let mk = |delta: ChatCompletionDelta, usage: Option<Usage>, fr: Option<String>| ChatCompletionChunk::delta(&chunk_id, &model, delta, fr, usage);
             while let Some(line) = lines.next().await {
-                let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
+                let line = match line {
+                    Ok(l) => l,
+                    Err(e) => {
+                        // A read error after the terminal event must not fail
+                        // a finished reply: the provider said it was complete.
+                        if !terminal {
+                            yield Err(e);
+                            return;
+                        }
+                        break;
+                    }
+                };
                 let Some(raw) = crate::sse::data(&line) else { continue };
                 if raw == "[DONE]" { terminal = true; break; }
                 let event: Value = match serde_json::from_str(raw) {

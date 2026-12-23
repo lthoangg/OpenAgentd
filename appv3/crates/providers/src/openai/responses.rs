@@ -470,7 +470,18 @@ impl ResponsesHandler {
             // it is a cut connection, not a finished reply.
             let mut terminal = false;
             while let Some(line) = lines.next().await {
-                let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
+                let line = match line {
+                    Ok(l) => l,
+                    Err(e) => {
+                        // A read error after the terminal event must not fail
+                        // a finished reply: the provider said it was complete.
+                        if !terminal {
+                            yield Err(e);
+                            return;
+                        }
+                        break;
+                    }
+                };
                 let line = line.trim();
                 let Some(data) = crate::sse::data(line) else { continue };
                 if data == "[DONE]" { terminal = true; break; }
@@ -688,7 +699,9 @@ impl ResponsesStreamParser {
                     out.push(self.chunk(ChatCompletionDelta { content: Some(t), ..Default::default() }, None));
                 }
             }
-            "response.failed" => return Err(response_failed(event, url)),
+            // A cancelled response is a failure like a failed one, not a cut
+            // stream: it ends the turn on the provider's error.
+            "response.failed" | "response.cancelled" => return Err(response_failed(event, url)),
             // An `error` event mid-stream is the provider's error, not a
             // reason to let a partial reply end as complete.
             "error" => return Err(response_failed(event, url)),
@@ -774,7 +787,10 @@ pub(crate) fn response_failed(event: &Value, url: &str) -> ProviderError {
     let error = event.pointer("/response/error").or_else(|| event.get("error")).filter(|v| v.is_object()).cloned().unwrap_or_else(|| event.clone());
     let code = error.get("code").and_then(|v| v.as_str()).unwrap_or("");
     let etype = error.get("type").and_then(|v| v.as_str()).unwrap_or("");
-    let message = error.get("message").and_then(|v| v.as_str()).unwrap_or("response.failed event received").to_string();
+    // The default names the event that arrived: `response.cancelled` may
+    // carry no error of its own.
+    let said = event.get("type").and_then(Value::as_str).unwrap_or("response.failed");
+    let message = error.get("message").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| format!("{said} event received"));
     let status = if matches!(code, "server_is_overloaded" | "slow_down") || etype == "service_unavailable_error" {
         503
     } else if matches!(code, "rate_limit_exceeded" | "insufficient_quota")

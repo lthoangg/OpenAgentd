@@ -96,6 +96,42 @@ async fn no_terminal_event_anthropic_cut_stream() {
     assert!(matches!(e, ProviderError::StreamCut(_)), "{e:?}");
 }
 
+/// A read error after `message_stop` must not fail a finished reply: the
+/// provider said the reply was complete, and a broken read after that is
+/// noise, not a failure.
+#[tokio::test]
+async fn a_read_error_after_the_ending_does_not_fail_the_reply() {
+    let p = AnthropicProvider::new("k", "claude-x", "https://api.anthropic.com", Kwargs::new()).unwrap();
+    let lines = futures::stream::iter(vec![
+        Ok::<String, ProviderError>("data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1}}}".to_string()),
+        Ok("data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}".to_string()),
+        Ok("data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hi\"}}".to_string()),
+        Ok("data: {\"type\":\"message_stop\"}".to_string()),
+        // The connection breaks after the ending: the next read errors.
+        Err(ProviderError::Network("connection reset after message_stop".into())),
+    ]);
+    let mut s = p.stream_lines(lines).unwrap();
+    let mut err = None;
+    let mut text = String::new();
+    while let Some(c) = s.next().await {
+        match c {
+            Ok(chunk) => {
+                for ch in chunk.choices {
+                    if let Some(t) = ch.delta.content {
+                        text.push_str(&t);
+                    }
+                }
+            }
+            Err(e) => {
+                err = Some(e);
+                break;
+            }
+        }
+    }
+    assert!(err.is_none(), "the finished reply was failed by a read error: {err:?}");
+    assert_eq!(text, "hi");
+}
+
 /// Thinking blocks are bound to the conversation before them; one whose
 /// prefix changed (a system prompt or tool edit, a summary) fails the
 /// request. The beta header is what lets the setting be sent at all.

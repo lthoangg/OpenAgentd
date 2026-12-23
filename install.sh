@@ -125,6 +125,10 @@ install_macos() {
     arch="$(uname -m)"
     [ "$arch" = "arm64" ] || fail "macOS desktop releases require Apple Silicon (found $arch). $SOURCE_HINT"
     command -v tar >/dev/null 2>&1 || fail "tar is required"
+    # The bundled helper refuses too; asked here, it costs no download.
+    if pgrep -f "^/Applications/OpenAgentd.app/Contents/MacOS/" >/dev/null 2>&1; then
+        fail "OpenAgentd is open. Quit it, then run this again, or update from inside the app: Settings, About OpenAgentd, Check for updates"
+    fi
 
     asset="OpenAgentd.app.tar.gz"
     url="${RELEASES_URL}/download/v${VERSION}/${asset}"
@@ -356,6 +360,10 @@ if [ "$MODE" = "cli" ]; then
     say ""
     step "${BOLD}Installed ${BIN_NAME} ${VERSION}!${RESET}"
     cli_path_hints
+    # The server that runs keeps the program it was started from.
+    if "$INSTALL_DIR/$BIN_NAME" server status >/dev/null 2>&1; then
+        say "A server is still running the previous version. Restart it: ${BOLD}${BIN_NAME} server restart${RESET}"
+    fi
     say "Next: run ${BOLD}${BIN_NAME} --help${RESET}, or ${BOLD}${BIN_NAME} server start${RESET}."
     note "      It uses the same config and data as OpenAgentd v2 and the desktop app."
     say ""

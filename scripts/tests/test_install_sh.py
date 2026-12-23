@@ -367,6 +367,59 @@ class TestMacosBranch:
         assert proc.returncode == 3
         assert "Download OpenAgentd again" in (proc.stdout + proc.stderr)
 
+    @staticmethod
+    def _apps_with_an_older_app(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+        apps = tmp_path / "Applications"
+        old = apps / "OpenAgentd.app"
+        (old / "Contents" / "MacOS").mkdir(parents=True)
+        (old / "old-version").write_text("old")
+        return apps, {"OPENAGENTD_APPLICATIONS_DIR": str(apps)}
+
+    def test_install_swaps_the_app_and_leaves_nothing_else_behind(self, tmp_path: Path):
+        apps, env = self._apps_with_an_older_app(tmp_path)
+        bundle = self._bundle(tmp_path, signed=True)
+        proc = _run(["--install", str(bundle)], env=env)
+        assert proc.returncode == 0, proc.stderr
+        assert [p.name for p in apps.iterdir()] == [bundle.name]
+        assert not (apps / bundle.name / "old-version").exists()
+
+    def test_a_copy_that_fails_leaves_the_installed_app(self, tmp_path: Path):
+        apps, env = self._apps_with_an_older_app(tmp_path)
+        bundle = self._bundle(tmp_path, signed=True)
+        fake = tmp_path / "bin"
+        fake.mkdir()
+        ditto = fake / "ditto"
+        ditto.write_text('#!/bin/sh\nmkdir -p "$2"\nexit 1\n')
+        ditto.chmod(0o755)
+        proc = _run(["--install", str(bundle)], env=env | {"PATH": f"{fake}:{os.environ['PATH']}"})
+        assert proc.returncode == 4, proc.stderr
+        assert [p.name for p in apps.iterdir()] == ["OpenAgentd.app"]
+        assert (apps / "OpenAgentd.app" / "old-version").read_text() == "old"
+
+    def test_an_open_app_is_not_replaced(self, tmp_path: Path):
+        apps, env = self._apps_with_an_older_app(tmp_path)
+        bundle = self._bundle(tmp_path, signed=True)
+        program = apps / "OpenAgentd.app" / "Contents" / "MacOS" / "OpenAgentd"
+        # macOS kills a copied system program unless it is signed again, and
+        # signs none inside a bundle that has no Info.plist.
+        signed = tmp_path / "signed-sleep"
+        shutil.copy("/bin/sleep", signed)
+        subprocess.run(
+            ["codesign", "--force", "--sign", "-", str(signed)],
+            check=True,
+            capture_output=True,
+        )
+        shutil.copy(signed, program)
+        running = subprocess.Popen([str(program), "30"])
+        try:
+            proc = _run(["--install", str(bundle)], env=env)
+        finally:
+            running.kill()
+            running.wait()
+        assert proc.returncode == 5, proc.stderr
+        assert "Quit it" in proc.stderr
+        assert (apps / "OpenAgentd.app" / "old-version").exists()
+
     def test_the_installer_never_signs(self):
         text = SCRIPT.read_text()
         assert "codesign --force" not in text

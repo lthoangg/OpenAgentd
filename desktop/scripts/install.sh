@@ -18,7 +18,9 @@
 #   1. Verify the signature (a modified bundle fails here).
 #   2. Ask Gatekeeper whether it accepts the app (warns for local builds,
 #      which are signed ad hoc and not notarized).
-#   3. (Optional, with ``--install``) copy to /Applications.
+#   3. (Optional, with ``--install``) put it in /Applications: copied beside
+#      the installed app and then swapped in, so a copy that fails leaves the
+#      installed one as it was. Not over an app that is open.
 #
 # ──────────────────────────────────────────────────────────────────────────────
 # Linux branch
@@ -55,6 +57,7 @@
 #   2  chmod failed (Linux)
 #   3  verification failed (macOS)
 #   4  install copy failed
+#   5  OpenAgentd is open (macOS)
 # ──────────────────────────────────────────────────────────────────────────────
 
 set -euo pipefail
@@ -167,16 +170,33 @@ if [ "$PLATFORM" = "macos" ]; then
   # ── 3. Optional: install to /Applications ───────────────────────────────────
   if [ "$DO_INSTALL" = "1" ]; then
     bundle_name="$(basename "$BUNDLE")"
-    dest="/Applications/$bundle_name"
-    if [ -d "$dest" ]; then
-      warn "Overwriting existing $dest"
-      rm -rf "$dest"
+    # Tests install into a folder of their own.
+    apps="${OPENAGENTD_APPLICATIONS_DIR:-/Applications}"
+    dest="$apps/$bundle_name"
+    # An open app would run on from deleted files, and its server with it.
+    if pgrep -f "^$dest/Contents/MacOS/" >/dev/null 2>&1; then
+      fail "OpenAgentd is open. Quit it, then run this again."
+      fail "Or update from inside the app: Settings, About OpenAgentd, Check for updates."
+      exit 5
     fi
+    staged="$apps/.$bundle_name.new.$$"
+    previous="$apps/.$bundle_name.old.$$"
+    trap 'rm -rf "$staged"' EXIT
     info "Copying to $dest …"
-    if ! ditto "$BUNDLE" "$dest"; then
-      fail "Copy failed."
+    if ! ditto "$BUNDLE" "$staged"; then
+      fail "Copy failed; nothing was changed."
       exit 4
     fi
+    if [ -d "$dest" ] && ! mv "$dest" "$previous"; then
+      fail "Could not replace $dest; nothing was changed."
+      exit 4
+    fi
+    if ! mv "$staged" "$dest"; then
+      [ ! -d "$previous" ] || mv "$previous" "$dest"
+      fail "Could not put the new app in place; the previous one is back."
+      exit 4
+    fi
+    rm -rf "$previous"
     ok "Installed to $dest"
   fi
 

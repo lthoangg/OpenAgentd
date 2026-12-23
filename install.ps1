@@ -208,6 +208,11 @@ if ($Cli) {
     Install-Cli $resolvedVersion
     Write-Host ""
     Write-Host "==> Installed $($script:BinName) $resolvedVersion!"
+    # The server that runs keeps the program it was started from.
+    & $script:BinName server status *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "A server is still running the previous version. Restart it: $($script:BinName) server restart"
+    }
     Write-Host "Next: run '$($script:BinName) --help', or '$($script:BinName) server start'."
     Write-Host "      It uses the same config and data as OpenAgentd v2 and the desktop app."
     return

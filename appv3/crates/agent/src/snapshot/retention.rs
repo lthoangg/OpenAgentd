@@ -1,9 +1,15 @@
 //! The retention sweep: every few hours, prune each session's snapshot repo
-//! to the snapshots its messages still name, within the size cap.
+//! to the snapshots its messages still name, within the size cap, and remove
+//! the repos no session owns any more.
 
+use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
+use std::time::Duration;
 
-use super::{local_size_bytes, prune};
+use super::{local_size_bytes, prune, remove, snapshot_dir};
+
+/// How long a repo no session owns stays untouched before it is removed.
+const ORPHAN_IDLE: Duration = Duration::from_secs(7 * 24 * 3600);
 
 fn int_env(name: &str, default: i64, min: i64) -> i64 {
     match appv3_core::settings::env_var(name) {
@@ -59,6 +65,57 @@ pub async fn sweep_snapshots(pool: &appv3_db::DbPool, max_bytes: Option<u64>) ->
     Ok((sessions, freed))
 }
 
+/// The session ids with a repo on disk, each with whether nothing touched it
+/// for `idle`.
+fn repos_on_disk(idle: Duration) -> Vec<(String, bool)> {
+    let Some(Ok(entries)) = snapshot_dir("_").parent().map(std::fs::read_dir) else {
+        return vec![];
+    };
+    entries
+        .flatten()
+        .filter_map(|e| {
+            let sid = e.file_name().into_string().ok()?;
+            let is_session = appv3_db::codec::parse_uuid(&sid).is_some_and(|u| u.hyphenated().to_string() == sid);
+            let untouched = e.metadata().ok()?.modified().ok()?.elapsed().unwrap_or_default();
+            is_session.then_some((sid, untouched >= idle))
+        })
+        .collect()
+}
+
+/// Remove the repos of sessions the database does not have, once untouched
+/// for `idle` → `(removed, freed_bytes)`. The sweep over sessions never
+/// sees these, so one left behind stayed for good.
+///
+/// A server started on another database but this state folder (a throw-away
+/// run) knows few of the sessions here. When the database does not know most
+/// of the repos it removes none, or it would delete another server's undo
+/// history.
+pub async fn remove_orphans(pool: &appv3_db::DbPool, idle: Duration) -> anyhow::Result<(u64, u64)> {
+    // The folder is read before the database, so a session created in
+    // between is not taken for an orphan.
+    let repos = tokio::task::spawn_blocking(move || repos_on_disk(idle)).await?;
+    let known: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT id FROM chat_sessions").fetch_all(pool).await?.iter().map(|id| appv3_db::codec::api_uuid(id)).collect();
+    let total = repos.len();
+    let orphans: Vec<(String, bool)> = repos.into_iter().filter(|(sid, _)| !known.contains(sid)).collect();
+    if orphans.len() * 2 > total {
+        tracing::warn!("snapshot_orphans_kept unknown={} repos={}", orphans.len(), total);
+        return Ok((0, 0));
+    }
+    let (mut removed, mut freed) = (0u64, 0u64);
+    for (sid, _) in orphans.into_iter().filter(|(_, untouched)| *untouched) {
+        let size = local_size_bytes(&sid).await;
+        remove(&sid).await;
+        if !snapshot_dir(&sid).exists() {
+            removed += 1;
+            freed += size;
+        }
+    }
+    if removed > 0 {
+        tracing::info!("snapshot_orphans_removed repos={} freed_bytes={}", removed, freed);
+    }
+    Ok((removed, freed))
+}
+
 static MAINTENANCE: LazyLock<Mutex<Option<tokio::task::JoinHandle<()>>>> = LazyLock::new(Default::default);
 
 /// `start_snapshot_maintenance` — idempotent background sweeper.
@@ -81,6 +138,9 @@ pub fn start_maintenance(pool: appv3_db::DbPool) {
         loop {
             if let Err(e) = sweep_snapshots(&pool, (max_bytes > 0).then_some(max_bytes)).await {
                 tracing::warn!("snapshot_maintenance_failed error={}", e);
+            }
+            if let Err(e) = remove_orphans(&pool, ORPHAN_IDLE).await {
+                tracing::warn!("snapshot_orphans_failed error={}", e);
             }
             tokio::time::sleep(std::time::Duration::from_secs(hours * 3600)).await;
         }

@@ -7,6 +7,7 @@ use crate::common;
 
 use appv3_agent::snapshot;
 use std::path::Path;
+use std::time::Duration;
 
 fn loose_objects(gitdir: &Path) -> usize {
     let Ok(rd) = std::fs::read_dir(gitdir.join("objects")) else {
@@ -68,4 +69,68 @@ async fn removing_the_session_cancels_a_pending_repack() {
     snapshot::remove(&sid).await;
     snapshot::maintenance_settled(&sid).await;
     assert!(!snapshot::snapshot_dir(&sid).exists());
+}
+
+/// `known` sessions in the database and `unknown` ids it never had, each
+/// with a snapshot repo.
+async fn repos(pool: &appv3_db::DbPool, ws: &Path, known: usize, unknown: usize) -> (Vec<String>, Vec<String>) {
+    std::fs::create_dir_all(ws).unwrap();
+    std::fs::write(ws.join("notes.txt"), "one").unwrap();
+    let (mut owned, mut orphans) = (vec![], vec![]);
+    for i in 0..known + unknown {
+        let id = uuid::Uuid::now_v7();
+        if i < known {
+            appv3_db::create_session(pool, appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), ..Default::default() }).await.unwrap();
+            owned.push(id.to_string());
+        } else {
+            orphans.push(id.to_string());
+        }
+        snapshot::track(&id.to_string(), ws).await.expect("snapshot taken");
+    }
+    (owned, orphans)
+}
+
+fn on_disk(sids: &[String]) -> usize {
+    sids.iter().filter(|s| snapshot::snapshot_dir(s).exists()).count()
+}
+
+#[tokio::test]
+async fn a_repo_no_session_owns_is_removed_once_idle() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    common::setup_roots(root);
+    if !snapshot::is_available() {
+        return;
+    }
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    let (owned, orphans) = repos(&pool, &root.join("proj"), 2, 1).await;
+    let stray = snapshot::snapshot_dir("not-a-session");
+    std::fs::create_dir_all(&stray).unwrap();
+
+    snapshot::retention::remove_orphans(&pool, Duration::from_secs(3600)).await.unwrap();
+    assert_eq!(on_disk(&orphans), 1, "a repo touched within the idle time was removed");
+
+    let (removed, freed) = snapshot::retention::remove_orphans(&pool, Duration::ZERO).await.unwrap();
+    assert_eq!((removed, on_disk(&orphans)), (1, 0));
+    assert!(freed > 0);
+    assert_eq!(on_disk(&owned), 2, "a live session lost its undo history");
+    assert!(stray.exists(), "a folder that is not a session's was removed");
+}
+
+/// A server run on another database but this state folder knows almost none
+/// of the sessions here: their repos are not its to delete.
+#[tokio::test]
+async fn a_database_that_does_not_know_most_repos_removes_none() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    common::setup_roots(root);
+    if !snapshot::is_available() {
+        return;
+    }
+    let pool = appv3_db::create_pool(root.join("other.db")).await.unwrap();
+    let (_, foreign) = repos(&pool, &root.join("proj"), 1, 2).await;
+
+    let (removed, _) = snapshot::retention::remove_orphans(&pool, Duration::ZERO).await.unwrap();
+
+    assert_eq!((removed, on_disk(&foreign)), (0, 2));
 }

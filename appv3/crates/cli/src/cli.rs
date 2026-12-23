@@ -100,7 +100,11 @@ pub enum Command {
     #[command(subcommand)]
     Credentials(CredentialsCmd),
     /// Check the configuration and report problems
-    Doctor,
+    Doctor {
+        /// Print the checks as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Show where the configuration lives, or open a config file in $EDITOR
     #[command(subcommand)]
     Config(manage::ConfigCmd),

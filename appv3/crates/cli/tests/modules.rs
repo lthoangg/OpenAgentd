@@ -233,7 +233,7 @@ fn doctor_without_a_server_says_how_to_see_its_modules() {
     write_server_yaml(root.path(), free_port(), None);
     let out = doctor(root.path(), &[]);
     let section: Vec<&str> = modules_section(&out).into_iter().map(str::trim).collect();
-    assert_eq!(section, ["Start the server to see its modules."], "{out}");
+    assert_eq!(section, ["·  Start the server to see its modules."], "{out}");
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn doctor_says_when_a_server_does_not_report_modules() {
     write_server_yaml(root.path(), port, None);
     let out = doctor(root.path(), &[]);
     let section: Vec<&str> = modules_section(&out).into_iter().map(str::trim).collect();
-    assert_eq!(section, ["This server does not report modules."], "{out}");
+    assert_eq!(section, ["·  This server does not report modules."], "{out}");
     let heads = requests.lock().unwrap();
     assert_eq!(heads.len(), 1, "{heads:?}");
     assert!(heads[0].starts_with("GET /api/modules HTTP/1.1\r\n"), "{heads:?}");

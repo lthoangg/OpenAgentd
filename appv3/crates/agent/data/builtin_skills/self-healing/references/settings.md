@@ -102,8 +102,10 @@ Review this for bugs first, then style.
 
 ## Checking the setup and freeing disk space
 
-- `agentd doctor` checks the configuration and reports problems. Run it when
-  something in the setup does not work.
+- `agentd doctor --json` checks the configuration and reports problems. Run it
+  after editing `settings.yaml` or `keybindings.json` (a file with a mistake is
+  not used, and doctor names the mistake), and when something in the setup
+  does not work. It does not notice a misspelled key.
 - `agentd cleanup` lists sessions older than 14 days (`--older-than-days <n>`)
   and their files, and deletes nothing. Show the user the result. Add
   `--apply` only after they agree: it deletes those sessions for good.

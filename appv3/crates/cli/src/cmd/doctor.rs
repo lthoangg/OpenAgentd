@@ -2,7 +2,7 @@
 //! modules of the local server when it is running.
 
 use crate::net::{display_host, http_get_with_headers, resolve_addr};
-use crate::ui::{self, dim, tilde, tilde_text, Checks};
+use crate::ui::{self, tilde, tilde_text, Checks};
 use anyhow::Result;
 use appv3_agent::profiles::{self, Loaded, PluginAgents, Roots};
 use appv3_core::server_yaml::ServerYaml;
@@ -78,7 +78,7 @@ fn profile_lines(loaded: &Loaded) -> Vec<(Mark, String)> {
 }
 
 fn report_profiles(checks: &mut Checks, s: &appv3_core::settings::Settings) {
-    ui::section("Agent profiles");
+    checks.section("Agent profiles");
     let plugins = plugin_agents(s);
     let loaded = profiles::load(&Roots { project: None, global: &s.agents_dir, plugins: &plugins });
     for (mark, text) in profile_lines(&loaded) {
@@ -88,7 +88,7 @@ fn report_profiles(checks: &mut Checks, s: &appv3_core::settings::Settings) {
             _ => checks.ok(&text),
         }
     }
-    println!("     {}", dim(&format!("Files in {}; a project adds its own in .agents/agents/", tilde(&s.agents_dir))));
+    checks.note(&format!("Files in {}; a project adds its own in .agents/agents/", tilde(&s.agents_dir)));
 }
 
 /// Provider prefix of a `<provider>:<model>` id.
@@ -234,19 +234,21 @@ fn report_modules(checks: &mut Checks, cfg: &ServerYaml) {
     let headers: Vec<(&str, &str)> = if key.is_empty() { vec![] } else { vec![("Authorization", bearer.as_str())] };
     let answer = http_get_with_headers(&display_host(&host), port, "/api/modules", &headers, MODULES_TIMEOUT);
     let section = collapsed(modules_section(answer.as_ref().map(|(status, body)| (*status, body.as_slice())), !key.is_empty()));
-    ui::section("Modules");
+    checks.section("Modules");
     for (mark, text) in &section.lines {
         match mark {
             Mark::Ok => checks.ok(text),
             Mark::Warn => checks.warn(text),
             Mark::Fail => checks.fail(text),
-            Mark::Dim => println!("  {}  {}", dim("·"), dim(text)),
+            Mark::Dim => checks.info(text),
         }
     }
     if let Some(note) = &section.note {
-        // Under the checks' text, or flush with the title when there are none.
-        let indent = if section.lines.is_empty() { "  " } else { "     " };
-        println!("{indent}{}", dim(note));
+        if section.lines.is_empty() {
+            checks.info(note);
+        } else {
+            checks.note(note);
+        }
     }
 }
 
@@ -266,23 +268,42 @@ fn report_update(checks: &mut Checks) {
             checks.warn(&format!("agentd v{v} is out (this is v{current}) — {how}"));
         }
         Some(_) => checks.ok(&format!("agentd v{current} is the latest release")),
-        None => ui::mark_line(&ui::idle_mark(), &dim("Could not check for a newer release")),
+        None => checks.info("Could not check for a newer release"),
     }
 }
 
 /// Longest wait for the latest-release lookup.
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(3);
 
-pub fn doctor() -> Result<ExitCode> {
+/// The files the app reads with defaults when they are broken: without this
+/// check, a mistake in one only shows as settings that do nothing.
+fn report_files(checks: &mut Checks, s: &appv3_core::settings::Settings) {
+    let shortcuts = s.config_dir.join(appv3_core::keybindings::FORMAT.file);
+    for (name, path, error) in [
+        ("Settings", s.runtime_settings_path(), appv3_core::runtime_settings::load_runtime_settings_from(&s.runtime_settings_path()).err()),
+        ("Shortcuts", shortcuts.clone(), appv3_core::keybindings::load_from(&shortcuts).err()),
+    ] {
+        match error {
+            Some(e) => checks.fail(&format!("{name}: {} is not used: {}", tilde(&path), one_line(&format!("{e:#}")))),
+            None if path.exists() => checks.ok(&format!("{name}: {}", tilde(&path))),
+            None => {}
+        }
+    }
+}
+
+pub fn doctor(json: bool) -> Result<ExitCode> {
     // Non-secret settings may still come from a dotenv file; provider keys
     // live in credentials.yaml.
     appv3_core::env::init_env();
     let s = appv3_core::settings();
     appv3_core::env::load_config_env(&s.config_dir);
 
-    ui::header("agentd doctor", &format!("v{}", appv3_core::VERSION));
-    let mut checks = Checks::default();
-    println!("  {}", ui::bold("Config"));
+    if !json {
+        ui::header("agentd doctor", &format!("v{}", appv3_core::VERSION));
+    }
+    let mut checks = Checks::new(json);
+    checks.section("Config");
+    report_files(&mut checks, s);
 
     // Provider credentials.
     match appv3_core::credentials::load() {
@@ -297,7 +318,7 @@ pub fn doctor() -> Result<ExitCode> {
     let ignored = appv3_providers::credentials_migration::ignored_dotenv_credentials();
     if !ignored.is_empty() {
         checks.warn(&format!("Ignored provider keys from a .env file: {}", ignored.join(", ")));
-        println!("     {}", dim("Add them in Settings → Model providers, or run `agentd credentials import <file>`"));
+        checks.note("Add them in Settings → Model providers, or run `agentd credentials import <file>`");
     }
     for n in appv3_core::env::env_notices() {
         checks.warn(&tilde_text(&n));
@@ -315,7 +336,7 @@ pub fn doctor() -> Result<ExitCode> {
         None => checks.fail(&format!("No default model  (set `model:` in {})", tilde(&appv3_agent::profiles::default::default_file(&s.agents_dir)))),
     }
 
-    ui::section("Providers");
+    checks.section("Providers");
     let key_vars = provider_key_vars();
     let lead = default_model.as_deref().and_then(provider_of);
     let mut found: Vec<&str> = vec![];
@@ -335,7 +356,7 @@ pub fn doctor() -> Result<ExitCode> {
         } else {
             checks.fail("No LLM provider API key configured");
             let names: Vec<&str> = key_vars.iter().map(|(_, v)| v.as_str()).collect();
-            println!("     {}", dim(&format!("Add one in Settings → Model providers, or export one of: {}", names.join(", "))));
+            checks.note(&format!("Add one in Settings → Model providers, or export one of: {}", names.join(", ")));
         }
     }
     if let Some(p) = lead_oauth {
@@ -360,7 +381,7 @@ pub fn doctor() -> Result<ExitCode> {
 
     report_profiles(&mut checks, s);
 
-    ui::section("Server");
+    checks.section("Server");
     let server = crate::net::server_settings();
     match &server {
         Err(e) => checks.fail(&format!("{e:#}")),
@@ -383,9 +404,13 @@ pub fn doctor() -> Result<ExitCode> {
         report_modules(&mut checks, cfg);
     }
 
-    println!();
-    println!("  {}", checks.summary());
-    println!();
+    if json {
+        println!("{}", serde_json::to_string_pretty(&checks.json())?);
+    } else {
+        println!();
+        println!("  {}", checks.summary());
+        println!();
+    }
     Ok(if checks.failures > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 

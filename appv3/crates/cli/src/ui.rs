@@ -295,20 +295,61 @@ pub struct Checks {
     pub passed: usize,
     pub warnings: usize,
     pub failures: usize,
+    /// Keep the lines for [`Checks::json`] instead of printing them.
+    collect: bool,
+    section: String,
+    lines: Vec<serde_json::Value>,
 }
 
 impl Checks {
+    pub fn new(json: bool) -> Self {
+        Self { collect: json, ..Default::default() }
+    }
+
+    fn line(&mut self, status: &str, mark: &str, msg: &str) {
+        if self.collect {
+            self.lines.push(serde_json::json!({"section": self.section, "status": status, "message": msg}));
+        } else {
+            mark_line(mark, msg);
+        }
+    }
+    /// Starts the section the next lines belong to.
+    pub fn section(&mut self, title: &str) {
+        // The header above the first one already left a blank line.
+        let first = std::mem::replace(&mut self.section, title.to_string()).is_empty();
+        match (self.collect, first) {
+            (true, _) => {}
+            (false, true) => println!("  {}", bold(title)),
+            (false, false) => section(title),
+        }
+    }
     pub fn ok(&mut self, msg: &str) {
         self.passed += 1;
-        mark_line(&ok_mark(), msg);
+        self.line("ok", &ok_mark(), msg);
     }
     pub fn warn(&mut self, msg: &str) {
         self.warnings += 1;
-        mark_line(&warn_mark(), msg);
+        self.line("warning", &warn_mark(), msg);
     }
     pub fn fail(&mut self, msg: &str) {
         self.failures += 1;
-        mark_line(&fail_mark(), msg);
+        self.line("failed", &fail_mark(), msg);
+    }
+    /// A line that is not a check, so it does not count.
+    pub fn info(&mut self, msg: &str) {
+        self.line("info", &idle_mark(), &if self.collect { msg.to_string() } else { dim(msg) });
+    }
+    /// What to do about the line above it, or more about it.
+    pub fn note(&mut self, msg: &str) {
+        if self.collect {
+            self.line("info", "", msg);
+        } else {
+            println!("     {}", dim(msg));
+        }
+    }
+    /// The collected lines and counts.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({"passed": self.passed, "warnings": self.warnings, "failed": self.failures, "checks": self.lines})
     }
     /// `3 passed, 1 warning, 2 failed`.
     pub fn summary(&self) -> String {

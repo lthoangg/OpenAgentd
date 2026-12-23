@@ -2,7 +2,7 @@
 //! provider secrets, and `PATH`.
 
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Drops server auth, provider keys and other saved values from a command's
@@ -34,39 +34,60 @@ pub(crate) fn without_server_secrets(vars: impl IntoIterator<Item = (String, Str
     vars.into_iter().filter(|(k, _)| !blocked.iter().any(|b| b.eq_ignore_ascii_case(k))).collect()
 }
 
-/// `PATH` for the commands the agent runs, when it needs a change: `path`
-/// plus, at the end, the folder of the running `exe` when no `agentd` is
-/// reachable through `path`.
+/// The folder of the running `exe` when the agent's commands need it added
+/// to `path` to run this version's `agentd`.
 ///
-/// The desktop app keeps `agentd` inside its bundle and puts nothing on
-/// `PATH`, so without this the `agentd plugin` commands the self-healing
-/// skill points to would not exist for the agent. Appended, so an `agentd`
-/// the user installed still wins. Nothing when `exe` is not `agentd` (tests,
-/// embedders), or when `PATH` is unset: setting it would drop the shell's
-/// default.
-pub(crate) fn path_with_cli(path: Option<&OsStr>, exe: Option<&Path>) -> Option<OsString> {
+/// The desktop app keeps `agentd` alone in a folder of its bundle and puts
+/// nothing on `PATH`; an `agentd` the user installed may be older than the
+/// app and lack the commands the self-healing skill names. `None` when
+/// `path` already leads to `exe`, or holds its folder (a shared one, such as
+/// `~/.local/bin`: moving it would reorder the user's other commands), when
+/// `exe` is not `agentd` (tests, embedders), or when `PATH` is unset: setting
+/// it would drop the shell's default.
+fn cli_dir(path: Option<&OsStr>, exe: Option<&Path>) -> Option<PathBuf> {
     let (path, exe) = (path?, exe?);
     let dir = exe.parent()?;
-    if exe.file_stem() != Some(OsStr::new("agentd")) || appv3_core::which::which_in("agentd", path).is_some() {
+    let is = |p: &Path, q: &Path| dunce::canonicalize(p).is_ok_and(|p| p == q);
+    let found = appv3_core::which::which_in("agentd", path).is_some_and(|p| is(&p, exe));
+    if exe.file_stem() != Some(OsStr::new("agentd")) || found || std::env::split_paths(path).any(|d| is(&d, dir)) {
         return None;
     }
-    std::env::join_paths(std::env::split_paths(path).chain([dir.to_path_buf()])).ok()
+    Some(dir.to_path_buf())
 }
 
-/// [`path_with_cli`] for this process, worked out once: the server's own
-/// `PATH` does not change while it runs.
-pub(crate) fn command_path() -> Option<&'static OsStr> {
-    static P: OnceLock<Option<OsString>> = OnceLock::new();
-    P.get_or_init(|| {
+/// Puts `dir` first on the `PATH` of the command `argv` runs. A shell that
+/// reads rc files gets it in its script, after them: they often put folders
+/// of their own (Homebrew's) in front. Any other gets the `PATH` returned.
+fn put_first(argv: &mut [String], dir: &Path, path: &OsStr) -> Option<OsString> {
+    if let (true, Some(dir), [.., script, _, _]) = (cfg!(unix), dir.to_str(), &mut *argv) {
+        if let Some(rc) = script.strip_suffix(RUN_COMMAND) {
+            *script = format!("{rc}export PATH={}:\"$PATH\"; {RUN_COMMAND}", crate::shell_snapshot::sh_quote(dir));
+            return None;
+        }
+    }
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(path))).ok()
+}
+
+/// How the scripts of `build_argv` and `shell_snapshot::argv` end, once the
+/// rc files are read.
+pub(crate) const RUN_COMMAND: &str = "eval \"$1\"";
+
+/// Makes `agentd` in the command `argv` runs this server's own version.
+/// Returns the `PATH` to set, if it needs one. The folder is worked out once:
+/// the server's own `PATH` does not change while it runs.
+pub(crate) fn use_own_cli(argv: &mut [String]) -> Option<OsString> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    let path = std::env::var_os("PATH");
+    let dir = DIR.get_or_init(|| {
         let exe = std::env::current_exe().ok().and_then(|p| dunce::canonicalize(p).ok());
-        path_with_cli(std::env::var_os("PATH").as_deref(), exe.as_deref())
-    })
-    .as_deref()
+        cli_dir(path.as_deref(), exe.as_deref())
+    });
+    put_first(argv, dir.as_deref()?, path.as_deref()?)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{path_with_cli, scrub, without_server_secrets};
+    use super::{cli_dir, put_first, scrub, without_server_secrets};
     use std::path::Path;
 
     #[test]
@@ -86,33 +107,64 @@ mod tests {
         assert!(removed, "the saved secret is still inherited");
     }
 
-    #[test]
-    fn commands_reach_the_running_agentd_when_path_has_none() {
-        let make_exe = |dir: &Path, stem: &str| {
-            std::fs::create_dir_all(dir).unwrap();
-            let p = dir.join(if cfg!(windows) { format!("{stem}.exe") } else { stem.to_string() });
-            std::fs::write(&p, b"").unwrap();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-            }
-            p
-        };
-        let d = tempfile::tempdir().unwrap();
-        let (app, user, usr) = (d.path().join("App/sidecar/bin"), d.path().join("user/bin"), d.path().join("usr/bin"));
-        let exe = make_exe(&app, "agentd");
-        make_exe(&usr, "ls");
-        let path = std::env::join_paths([&usr]).unwrap();
+    /// An executable `stem` in `dir` that prints `says`.
+    fn make_exe(dir: &Path, stem: &str, says: &str) -> std::path::PathBuf {
+        std::fs::create_dir_all(dir).unwrap();
+        let p = dir.join(if cfg!(windows) { format!("{stem}.exe") } else { stem.to_string() });
+        std::fs::write(&p, format!("#!/bin/sh\necho {says}\n")).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        p
+    }
 
-        // The desktop app's case: no agentd on PATH, so its folder is added last.
-        assert_eq!(path_with_cli(Some(&path), Some(&exe)), Some(std::env::join_paths([&usr, &app]).unwrap()));
-        // An agentd the user installed is left to win.
-        make_exe(&user, "agentd");
-        assert_eq!(path_with_cli(Some(&std::env::join_paths([&usr, &user]).unwrap()), Some(&exe)), None);
+    #[test]
+    fn the_apps_folder_is_added_unless_path_leads_to_it() {
+        let d = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(d.path()).unwrap();
+        let (app, user, usr) = (root.join("App/sidecar/bin"), root.join("user/bin"), root.join("usr/bin"));
+        let exe = make_exe(&app, "agentd", "app");
+        make_exe(&usr, "ls", "ls");
+        let path = |dirs: &[&Path]| std::env::join_paths(dirs).unwrap();
+
+        // The desktop app's case: no agentd on PATH.
+        assert_eq!(cli_dir(Some(&path(&[&usr])), Some(&exe)), Some(app.clone()));
+        // Another agentd the user installed, maybe an older one.
+        make_exe(&user, "agentd", "user");
+        assert_eq!(cli_dir(Some(&path(&[&user])), Some(&exe)), Some(app.clone()));
+        // Already found, or in a folder whose place the user chose.
+        assert_eq!(cli_dir(Some(&path(&[&app, &user])), Some(&exe)), None);
+        assert_eq!(cli_dir(Some(&path(&[&user, &app])), Some(&exe)), None);
         // A binary that is not agentd (a test, an embedder) adds nothing.
-        assert_eq!(path_with_cli(Some(&path), Some(&make_exe(&app, "embedder"))), None);
+        assert_eq!(cli_dir(Some(&path(&[&usr])), Some(&make_exe(&app, "embedder", "x"))), None);
         // Without PATH the shell's default stays in force.
-        assert_eq!(path_with_cli(None, Some(&exe)), None);
+        assert_eq!(cli_dir(None, Some(&exe)), None);
+    }
+
+    /// Homebrew's line in `.zprofile` or `.bash_profile` puts its folder first.
+    #[cfg(unix)]
+    #[test]
+    fn the_apps_agentd_runs_even_when_the_rc_files_put_another_first() {
+        let d = tempfile::tempdir().unwrap();
+        // The quote and the space are legal in a folder name.
+        let (app, user) = (d.path().join("App's dir/bin"), d.path().join("user/bin"));
+        make_exe(&app, "agentd", "app");
+        make_exe(&user, "agentd", "user");
+        for rc in [".zshrc", ".bashrc"] {
+            std::fs::write(d.path().join(rc), format!("export PATH=\"{}:$PATH\"\n", user.display())).unwrap();
+        }
+        for name in ["zsh", "bash", "sh"] {
+            let Some(shell) = appv3_core::which::which(name) else { continue };
+            let mut argv = crate::shell::build_argv(&shell.to_string_lossy(), "agentd");
+            let path = std::ffi::OsString::from("/usr/bin:/bin");
+            let set = put_first(&mut argv, &app, &path);
+            let out = std::process::Command::new(&shell).args(&argv).env_clear().env("HOME", d.path()).env("PATH", set.unwrap_or(path)).output().unwrap();
+            assert_eq!(String::from_utf8_lossy(&out.stdout), "app\n", "{name}: {}", String::from_utf8_lossy(&out.stderr));
+        }
+        let snapshot = crate::shell_snapshot::argv(crate::shell_snapshot::Kind::Zsh, Path::new("/s"), "agentd");
+        let mut changed = snapshot.clone();
+        assert!(put_first(&mut changed, &app, "/bin".as_ref()).is_none() && changed != snapshot, "a snapshot's script takes it too");
     }
 }

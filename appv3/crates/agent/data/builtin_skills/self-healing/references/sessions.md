@@ -24,6 +24,3 @@ ID they act on this session.
 - A session another agent started cannot be renamed or pinned: that agent
   knows it by its title.
 - Deleting a session is the user's to do, from its menu in the sidebar.
-- "unrecognized subcommand" or "another version": the user has an older
-  `agentd` installed beside the app. Ask them to update it (`agentd upgrade`),
-  or rename from the session's menu in the sidebar.

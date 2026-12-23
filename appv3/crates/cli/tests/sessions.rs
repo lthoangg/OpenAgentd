@@ -99,17 +99,17 @@ fn search_finds_sessions_by_title_and_by_what_was_said() {
     assert!(o.status.success() && out(&o).contains("--all"), "{}{}", out(&o), err(&o));
 }
 
-/// "Rename this session to …": the agent's command needs no id.
+/// "Rename this session to …": the agent's command needs no id, and `agentd`
+/// is the version that runs the agent, whatever this machine has on `PATH`.
 #[cfg(unix)]
 #[test]
 fn an_agent_renames_its_own_session() {
     let root = tempfile::tempdir().unwrap();
-    let bin = env!("CARGO_BIN_EXE_agentd");
     // The agent's shell drops OPENAGENTD_*, and this install's folders are not the default ones.
     let dir = root.path().display().to_string();
     let env = format!("OPENAGENTD_ENV=production OPENAGENTD_DATA_DIR='{dir}/data' OPENAGENTD_CONFIG_DIR='{dir}/config' OPENAGENTD_STATE_DIR='{dir}/state'");
     let (base, _) = provider(move |n| match n {
-        0 => calls("shell", serde_json::json!({"command": format!("{env} '{bin}' sessions rename 'Release notes'")})),
+        0 => calls("shell", serde_json::json!({"command": format!("{env} agentd sessions rename 'Release notes'")})),
         _ => says("Renamed."),
     });
     settings(root.path(), true);

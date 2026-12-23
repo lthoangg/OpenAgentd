@@ -221,7 +221,7 @@ Use the `agentd plugin` command from `shell`:
    Settings → Plugins.
 
 In the desktop app `agentd` lives inside the app, and `shell` adds its folder
-to the end of `PATH`. The user's own terminal does not have it: for them, give
+to the front of `PATH`, before any `agentd` the user installed. The user's own terminal does not have it: for them, give
 the full path that `command -v agentd` prints. From `shell` the CLI cannot ask
 the app's server: it listens on another port, or refuses the CLI because the
 shell gets no access key. So the commands report that no server answered or

@@ -372,9 +372,9 @@ fn shell_calling_provider(command: &'static str) -> (String, std::sync::Arc<std:
 }
 
 /// The desktop app keeps `agentd` inside its bundle and puts nothing on
-/// PATH. Commands the agent runs still get the running binary's folder, at
-/// the end of PATH, so `agentd plugin check` and `add` work there; with
-/// zsh this goes through the rc snapshot, whose login shell rebuilds PATH.
+/// PATH. Commands the agent runs still get the running binary's folder, first
+/// on PATH, so they run this version's `agentd`; with zsh this goes through
+/// the rc snapshot, whose login shell rebuilds PATH.
 #[test]
 fn the_agents_shell_gets_the_running_agentd_when_path_has_none() {
     let dir = std::fs::canonicalize(env!("CARGO_BIN_EXE_agentd")).unwrap().parent().unwrap().display().to_string();
@@ -392,8 +392,8 @@ fn the_agents_shell_gets_the_running_agentd_when_path_has_none() {
         assert_eq!(st, 202, "{body}");
         wait_until("the shell output to reach the model", Duration::from_secs(30), || chats.lock().unwrap().len() >= 2);
         let second = chats.lock().unwrap()[1].clone();
-        // The output is JSON-escaped in the request: PATH, then a newline.
-        assert!(second.contains(&format!(":{dir}\\n")), "{shell}: PATH does not end with {dir}:\n{second}");
+        // The output is JSON-escaped in the request: a newline, then PATH.
+        assert!(second.contains(&format!("\\n{dir}:")), "{shell}: PATH does not start with {dir}:\n{second}");
         terminate(&mut child);
     }
 }

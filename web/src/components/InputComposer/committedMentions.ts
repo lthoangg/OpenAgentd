@@ -15,12 +15,12 @@ export function useCommittedMentions({
   value,
   setValue,
   textareaRef,
-  resize,
+  placeCaret,
 }: {
   value: string
   setValue: Dispatch<SetStateAction<string>>
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
-  resize: () => void
+  placeCaret: (at: number) => void
 }) {
   const [mentions, setMentions] = useState<string[]>([])
 
@@ -83,11 +83,10 @@ export function useCommittedMentions({
 
     requestAnimationFrame(() => {
       el.focus()
-      el.setSelectionRange(hit.start, hit.start)
-      resize()
+      placeCaret(hit.start)
     })
     return true
-  }, [mentionRanges, resize, setValue, textareaRef, value])
+  }, [mentionRanges, placeCaret, setValue, textareaRef, value])
 
   return { mentions, setMentions, selectWholeMention, handleAtomicMentionDeletion }
 }

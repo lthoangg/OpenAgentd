@@ -9,10 +9,11 @@ import { useCallback, useRef, useState, type Dispatch, type RefObject, type SetS
 import { isLongPaste, normalizePaste, type PastedText } from '@/lib/composer/pasted-text'
 import { isInsideOpenFence } from './helpers'
 
-export function usePastedTexts({ textareaRef, setValue, resizeAfterLayout }: {
+export function usePastedTexts({ textareaRef, setValue, resizeAfterLayout, placeCaret }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   setValue: Dispatch<SetStateAction<string>>
   resizeAfterLayout: (after?: () => void) => void
+  placeCaret: (at: number) => void
 }) {
   const [pastedTexts, setPastedTexts] = useState<PastedText[]>([])
   // The chip the last paste made and where its text went, until anything else happens.
@@ -26,9 +27,9 @@ export function usePastedTexts({ textareaRef, setValue, resizeAfterLayout }: {
     setValue((prev) => prev.slice(0, from) + text + prev.slice(to))
     resizeAfterLayout(() => {
       el?.focus()
-      el?.setSelectionRange(from + text.length, from + text.length)
+      placeCaret(from + text.length)
     })
-  }, [resizeAfterLayout, setValue, textareaRef])
+  }, [placeCaret, resizeAfterLayout, setValue, textareaRef])
 
   /** A long text paste becomes a chip; returns whether it took the paste. */
   const pasteAsChip = useCallback((event: React.ClipboardEvent<HTMLTextAreaElement>): boolean => {

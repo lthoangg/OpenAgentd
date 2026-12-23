@@ -142,6 +142,7 @@ function MentionOverlayComponent({
   return (
     <div
       ref={mirrorRef}
+      data-composer-mirror=""
       aria-hidden="true"
       // ``inset-0`` pins the mirror to the wrapper (which equals the
       // textarea's box). Wrapping/font classes mirror the textarea

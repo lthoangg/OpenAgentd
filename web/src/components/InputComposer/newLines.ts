@@ -10,22 +10,24 @@
  * a line and ⌘↵ stops the turn and sends (``deliveryForKey``).
  */
 import { useCallback, useEffect, type Dispatch, type KeyboardEvent, type RefObject, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import { continueList } from './helpers'
 
-export function useNewLines({ textareaRef, setValue, resizeAfterLayout, isMobile }: {
+export function useNewLines({ textareaRef, setValue, placeCaret, isMobile }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   setValue: Dispatch<SetStateAction<string>>
-  resizeAfterLayout: (after?: () => void) => void
+  placeCaret: (at: number) => void
   isMobile: boolean
 }) {
   /** Continues the list at the caret; false when its line is no list item. */
   const applyListContinuation = useCallback((el: HTMLTextAreaElement): boolean => {
     const next = continueList(el.value, el.selectionStart ?? el.value.length)
     if (!next) return false
-    setValue(next.value)
-    resizeAfterLayout(() => el.setSelectionRange(next.caret, next.caret))
+    // Now, not a frame later: the next key may already be on its way.
+    flushSync(() => setValue(next.value))
+    placeCaret(next.caret)
     return true
-  }, [resizeAfterLayout, setValue])
+  }, [placeCaret, setValue])
 
   /**
    * Enter, before the composer sends: ``'handled'`` when it continued a

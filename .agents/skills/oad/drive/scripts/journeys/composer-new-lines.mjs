@@ -20,6 +20,21 @@ export default async function composerNewLines({ page, expect, step, phone, newS
     await expect(box).toHaveValue(`Steps for ${run}:\n1. bump the version\n2. run make verify\n`)
   })
 
+  await step("a list longer than the box scrolls to each new item", async () => {
+    const newLine = phone ? "Enter" : "Shift+Enter"
+    // How far the box is from its end, where the caret is.
+    const below = () => box.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)
+    await box.fill(`1. ${run}`)
+    await atEnd()
+    for (let n = 2; n <= 10; n++) {
+      await page.keyboard.press(newLine)
+      expect(await below()).toBeLessThan(5)
+      await page.keyboard.type(`item ${n}`)
+    }
+    await expect(box).toHaveValue(`1. ${run}\n${Array.from({ length: 9 }, (_, i) => `${i + 2}. item ${i + 2}`).join("\n")}`)
+    expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(40)
+  })
+
   if (phone) {
     await step("an Android Return, which arrives only as a line-break input, starts the next bullet", async () => {
       await box.fill(`Buy for ${run}:\n- milk`)

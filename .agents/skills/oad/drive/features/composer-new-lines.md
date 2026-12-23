@@ -8,6 +8,7 @@ Write a list in the message box without sending early.
   the next item; on an empty item the marker goes and the list ends.
   An Android Return arrives only as a line-break input (no Enter key), and
   continues the list the same way.
+- A list taller than the box (six lines) scrolls to each new item.
 - Enter sends everywhere, an open code block included; ⇧↵ adds a line there.
 
 ## How to get to it (user POV)

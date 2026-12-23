@@ -28,7 +28,7 @@ export function useComposerActions({
   resetDraftState,
   setMentionRange,
   setSnippetRange,
-  resize,
+  placeCaret,
   resizeAfterLayout,
   onFileRefsNeeded,
 }: {
@@ -45,7 +45,7 @@ export function useComposerActions({
   resetDraftState: () => void
   setMentionRange: Dispatch<SetStateAction<SuggestionRange>>
   setSnippetRange: Dispatch<SetStateAction<SuggestionRange>>
-  resize: () => void
+  placeCaret: (at: number) => void
   resizeAfterLayout: (andThen?: () => void) => () => void
   onFileRefsNeeded?: () => void
 }): ComposerActions {
@@ -73,12 +73,11 @@ export function useComposerActions({
       el?.focus({ preventScroll: true })
       requestAnimationFrame(() => {
         el?.focus({ preventScroll: true })
-        el?.setSelectionRange(caret, caret)
+        placeCaret(caret)
         const mention = findActiveMention(next, caret)
         if (mention) onFileRefsNeeded?.()
         setMentionRange(mention)
         setSnippetRange(mention ? null : findActiveSnippet(next, caret))
-        resize()
       })
     },
     setDraft: (text) => {
@@ -91,10 +90,9 @@ export function useComposerActions({
       // only then); the caret moves to the end once the text has laid out.
       textareaRef.current?.focus({ preventScroll: true })
       resizeAfterLayout(() => {
-        const el = textareaRef.current
-        el?.focus({ preventScroll: true })
-        el?.setSelectionRange(text.length, text.length)
+        textareaRef.current?.focus({ preventScroll: true })
+        placeCaret(text.length)
       })
     },
-  }), [addAllowedFiles, clearPastedTexts, clearPlanComments, fileInputRef, onFileRefsNeeded, resetDraftState, resize, resizeAfterLayout, setDesignFeedback, setHistoryIndex, setMentionRange, setSnippetRange, setValue, textareaRef])
+  }), [addAllowedFiles, clearPastedTexts, clearPlanComments, fileInputRef, onFileRefsNeeded, resetDraftState, placeCaret, resizeAfterLayout, setDesignFeedback, setHistoryIndex, setMentionRange, setSnippetRange, setValue, textareaRef])
 }

@@ -37,14 +37,14 @@ interface ComposerHandleDeps {
   setDesignFeedback: Dispatch<SetStateAction<DesignFeedback[]>>
   setPlanComments: Dispatch<SetStateAction<PlanCommentsBlock | null>>
   resetDraftState: () => void
-  resize: () => void
+  placeCaret: (at: number) => void
   resizeAfterLayout: (after?: () => void) => void
 }
 
 export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
   textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
   setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
-  resetDraftState, resize, resizeAfterLayout,
+  resetDraftState, placeCaret, resizeAfterLayout,
 }: ComposerHandleDeps) {
   const isEmpty = () =>
     value.trim().length === 0 && files.length === 0 && pastedTexts.length === 0 && designFeedback.length === 0 && !planComments
@@ -118,10 +118,7 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
         const next = prev.slice(0, start) + text + prev.slice(end)
         // Single rAF (not ``resizeAfterLayout``): this path forwards live
         // keystrokes, so the caret must land as soon as React has painted.
-        requestAnimationFrame(() => {
-          el?.setSelectionRange(start + text.length, start + text.length)
-          resize()
-        })
+        requestAnimationFrame(() => placeCaret(start + text.length))
         return next
       })
       resetDraftState()

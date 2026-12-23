@@ -27,6 +27,14 @@ describe('Enter beside lists and code blocks', () => {
     expect(sent).toEqual([])
   })
 
+  it('⇧↵ in the middle of a list leaves the caret in the new item for the very next key', () => {
+    const { box } = setup('- one\n- two')
+    box.setSelectionRange(5, 5)
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+    expect(box.value).toBe('- one\n- \n- two')
+    expect([box.selectionStart, box.selectionEnd]).toEqual([8, 8])
+  })
+
   it('Enter inside an open code block sends, like anywhere else', () => {
     const { sent, box } = setup('Why slow?\n```ts\nfor (const row of rows) {')
     fireEvent.keyDown(box, { key: 'Enter' })

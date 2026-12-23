@@ -46,7 +46,7 @@ interface UseInputComposerSuggestionEngineOptions {
   value: string
   setValue: Dispatch<SetStateAction<string>>
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
-  resize: () => void
+  placeCaret: (at: number) => void
   slashCommands: SlashCommand[]
   snippetCommands: SnippetCommand[]
   fileRefs: FileRef[]
@@ -71,7 +71,7 @@ export function useInputComposerSuggestionEngine({
   value,
   setValue,
   textareaRef,
-  resize,
+  placeCaret,
   slashCommands,
   snippetCommands,
   fileRefs,
@@ -172,8 +172,7 @@ export function useInputComposerSuggestionEngine({
         requestAnimationFrame(() => {
           el.focus()
           // Keys typed before this frame have moved the caret on already.
-          if (el.value === next) el.setSelectionRange(next.length, next.length)
-          resize()
+          placeCaret(el.value === next ? next.length : el.selectionStart)
         })
       }
       return
@@ -181,7 +180,7 @@ export function useInputComposerSuggestionEngine({
     setValue('')
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
     onSlashCommand?.(cmd.id)
-  }, [onSlashCommand, resize, setValue, textareaRef])
+  }, [onSlashCommand, placeCaret, setValue, textareaRef])
 
   const insertSnippet = useCallback(async (cmd: SnippetCommand) => {
     if (!snippetRange) return
@@ -201,11 +200,10 @@ export function useInputComposerSuggestionEngine({
       const caret = before.length + spacerBefore.length + body.length
       requestAnimationFrame(() => {
         el.focus()
-        el.setSelectionRange(caret, caret)
-        resize()
+        placeCaret(caret)
       })
     }
-  }, [onSnippetCommand, resize, setValue, snippetRange, textareaRef, value])
+  }, [onSnippetCommand, placeCaret, setValue, snippetRange, textareaRef, value])
 
   const insertMention = useCallback((ref: FileRef) => {
     if (!mentionRange) return
@@ -224,11 +222,10 @@ export function useInputComposerSuggestionEngine({
       const caret = before.length + insertion.length
       requestAnimationFrame(() => {
         el.focus()
-        el.setSelectionRange(caret, caret)
-        resize()
+        placeCaret(caret)
       })
     }
-  }, [mentionRange, resize, setMentions, setValue, textareaRef, value])
+  }, [mentionRange, placeCaret, setMentions, setValue, textareaRef, value])
 
   /** Commit a row from the currently open menu (mouse click or Enter/Tab). */
   const commit = useCallback((row: SuggestionRow) => {

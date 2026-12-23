@@ -41,8 +41,7 @@ export function usePromptHistory({
   setPlanComments,
   setMentionRange,
   setSnippetRange,
-  resize,
-  textareaRef,
+  placeCaret,
   onHistoryRecall,
 }: {
   historyPrompts: string[]
@@ -58,8 +57,7 @@ export function usePromptHistory({
   setPlanComments: Dispatch<SetStateAction<PlanCommentsBlock | null>>
   setMentionRange: Dispatch<SetStateAction<SuggestionRange>>
   setSnippetRange: Dispatch<SetStateAction<SuggestionRange>>
-  resize: () => void
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>
+  placeCaret: (at: number) => void
   onHistoryRecall?: (prompt: string | null) => void
 }) {
   const [localHistory, setLocalHistory] = useState<string[]>([])
@@ -87,7 +85,7 @@ export function usePromptHistory({
         setPlanComments(null)
         setMentionRange(null)
         setSnippetRange(null)
-        requestAnimationFrame(resize)
+        requestAnimationFrame(() => placeCaret(0))
         onHistoryRecall?.(null)
         return true
       }
@@ -102,16 +100,12 @@ export function usePromptHistory({
       setPlanComments(recalled.planComments)
       setMentionRange(null)
       setSnippetRange(null)
-      requestAnimationFrame(() => {
-        const el = textareaRef.current
-        el?.setSelectionRange(recalled.text.length, recalled.text.length)
-        resize()
-      })
+      requestAnimationFrame(() => placeCaret(recalled.text.length))
       onHistoryRecall?.(next)
       return true
     }
     return false
-  }, [history, value, hasPastedTexts, designFeedback.length, hasPlanComments, historyIndex, resize, setValue, setPastedTexts, setDesignFeedback, setPlanComments, setMentionRange, setSnippetRange, textareaRef, onHistoryRecall])
+  }, [history, value, hasPastedTexts, designFeedback.length, hasPlanComments, historyIndex, placeCaret, setValue, setPastedTexts, setDesignFeedback, setPlanComments, setMentionRange, setSnippetRange, onHistoryRecall])
 
   const handleHistoryKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && history.length > 0) {

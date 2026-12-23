@@ -236,7 +236,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
 
   // Height-to-content resizing. See autosize.ts.
   const {
-    resize,
+    placeCaret,
     scheduleResize,
     resizeAfterLayout,
     resetHeightNow,
@@ -245,9 +245,9 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const {
     pastedTexts, setPastedTexts, pasteAsChip, forgetLastPaste, undoPasteAsChip,
     changePastedText, removePastedText, putBackPastedText,
-  } = usePastedTexts({ textareaRef, setValue, resizeAfterLayout })
+  } = usePastedTexts({ textareaRef, setValue, resizeAfterLayout, placeCaret })
   // Lists continue and open code blocks take Enter as a new line (newLines.ts).
-  const { handleEnter } = useNewLines({ textareaRef, setValue, resizeAfterLayout, isMobile })
+  const { handleEnter } = useNewLines({ textareaRef, setValue, placeCaret, isMobile })
   // Desktop only: a phone's box keeps its own scroll indicator.
   const scrollThumb = useComposerScrollThumb(textareaRef, !isMobile, value)
 
@@ -256,7 +256,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     value,
     setValue,
     textareaRef,
-    resize,
+    placeCaret,
   })
 
   const {
@@ -273,7 +273,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     value,
     setValue,
     textareaRef,
-    resize,
+    placeCaret,
     slashCommands,
     snippetCommands,
     fileRefs,
@@ -296,8 +296,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     setPlanComments,
     setMentionRange,
     setSnippetRange,
-    resize,
-    textareaRef,
+    placeCaret,
     onHistoryRecall,
   })
 
@@ -358,7 +357,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   useComposerHandle(ref, {
     textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
     setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
-    resetDraftState, resize, resizeAfterLayout,
+    resetDraftState, placeCaret, resizeAfterLayout,
   })
 
   const setTextareaRef = useCallback((node: HTMLTextAreaElement | null) => {
@@ -568,7 +567,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     resetDraftState,
     setMentionRange,
     setSnippetRange,
-    resize,
+    placeCaret,
     resizeAfterLayout,
     onFileRefsNeeded,
   })

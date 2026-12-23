@@ -1,6 +1,7 @@
 /**
  * Textarea autosize state for InputComposer — height-to-content resizing capped at
- * six lines (``composerMaxHeight``), and the desktop scroll thumb past that.
+ * six lines (``composerMaxHeight``), and past that the desktop scroll thumb and
+ * the scroll that follows a caret placed by code (``placeCaret``).
  *
  * Kept in a separate module (not `.tsx`) so InputComposer.tsx stays HMR-friendly
  * under react-refresh and its render tree stays focused on layout/markup.
@@ -77,6 +78,40 @@ export function useComposerScrollThumb(
   return enabled ? thumb : null
 }
 
+/**
+ * Scrolls the box so the line holding ``caret`` is in view. A browser does it
+ * for typed text only: after a value set by code Chromium stays where it was
+ * and WebKit goes back to the top. The line is measured in the overlay
+ * mirror, which wraps the same text the same way.
+ */
+function revealCaret(el: HTMLTextAreaElement, caret: number) {
+  if (el.scrollHeight <= el.clientHeight + 1) return
+  const mirror = el.parentElement?.querySelector<HTMLElement>('[data-composer-mirror]')
+  const lineHeight = parseFloat(getComputedStyle(el).lineHeight)
+  if (!mirror || !lineHeight) return
+  // A line break has no box of its own to measure: take the last character
+  // before the breaks, then count them.
+  let last = caret - 1
+  while (last >= 0 && el.value[last] === '\n') last--
+  let top = (caret - 1 - last) * lineHeight
+  if (last >= 0) {
+    const walker = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT)
+    let node = walker.nextNode() as Text | null
+    let offset = last
+    while (node && offset >= node.length) {
+      offset -= node.length
+      node = walker.nextNode() as Text | null
+    }
+    if (!node) return
+    const range = document.createRange()
+    range.setStart(node, offset)
+    range.setEnd(node, offset + 1)
+    const box = range.getBoundingClientRect()
+    top += (box.top + box.bottom - lineHeight) / 2 - mirror.getBoundingClientRect().top + mirror.scrollTop
+  }
+  el.scrollTop = Math.max(Math.min(el.scrollTop, top), top + lineHeight - el.clientHeight)
+}
+
 export function useTextareaAutosize(textareaRef: React.RefObject<HTMLTextAreaElement | null>) {
   const resizeFrameRef = useRef<number | null>(null)
 
@@ -91,6 +126,15 @@ export function useTextareaAutosize(textareaRef: React.RefObject<HTMLTextAreaEle
     el.style.height = `${Math.min(el.scrollHeight, maxHeightOf(el))}px`
     if (scroller && scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop
   }, [textareaRef])
+
+  /** Put the caret at ``at`` after code changed the text, once React has rendered it. */
+  const placeCaret = useCallback((at: number) => {
+    const el = textareaRef.current
+    if (!el) return
+    el.setSelectionRange(at, at)
+    resize()
+    revealCaret(el, at)
+  }, [resize, textareaRef])
 
   /** Coalesce per-keystroke resize requests into one rAF-batched measure. */
   const scheduleResize = useCallback(() => {
@@ -148,6 +192,7 @@ export function useTextareaAutosize(textareaRef: React.RefObject<HTMLTextAreaEle
 
   return {
     resize,
+    placeCaret,
     scheduleResize,
     resizeAfterLayout,
     resetHeightNow,

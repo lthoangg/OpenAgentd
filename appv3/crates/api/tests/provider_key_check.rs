@@ -15,13 +15,15 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::time::{timeout, Duration};
 
-/// A local stand-in for OpenRouter's API: each request is answered with
-/// `answer(request)`, or left unanswered when `answer` is `None` and the
-/// check's own timeout must call it unreachable.
 /// What the stand-in answers a request with: the status and the JSON body.
 type Answer = fn(&str) -> (u16, Value);
 
+/// A local stand-in for OpenRouter's API: each request is answered with
+/// `answer(request)`, or left unanswered when `answer` is `None` and the
+/// check's own timeout must call it unreachable.
 async fn fake_openrouter(answer: Option<Answer>) -> String {
+    // Reading the system's certificates can outlast the timeout under test.
+    appv3_providers::http::skip_system_roots_for_tests();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move {

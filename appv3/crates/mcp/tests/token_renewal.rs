@@ -27,6 +27,9 @@ struct Fake {
     renewals: Arc<Mutex<Vec<String>>>,
     /// What `/token` answers instead of a renewal: `Some((status, body))`.
     token_answer: Arc<Mutex<Option<(u16, String)>>>,
+    /// Set while `/token` waits on this barrier before answering, so a test
+    /// can change the stored file between the request and the answer.
+    gate: Arc<Mutex<Option<Arc<tokio::sync::Barrier>>>>,
 }
 
 /// What a renewal hands out: the new access token and, when it rotates, the
@@ -50,6 +53,11 @@ async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: Header
             let form: HashMap<String, String> = url::form_urlencoded::parse(body.as_bytes()).into_owned().collect();
             let rt = form["refresh_token"].clone();
             f.renewals.lock().unwrap().push(rt.clone());
+            // Bound first: an `if let` scrutinee temporary would hold the lock across the await.
+            let pending = f.gate.lock().unwrap().clone();
+            if let Some(gate) = pending {
+                gate.wait().await;
+            }
             if let Some((status, text)) = f.token_answer.lock().unwrap().clone() {
                 return Response::builder().status(status).body(axum::body::Body::from(text)).unwrap().into_response();
             }
@@ -297,4 +305,36 @@ async fn two_windows_renewing_spend_each_refresh_token_once() {
     assert_eq!(*fake.renewals.lock().unwrap(), vec!["rt-1".to_string(), "rt-2".to_string()]);
     a.close().await;
     b.close().await;
+}
+
+/// A rejected renewal clears only what it spent: another writer that stored
+/// rotated tokens while the renewal was in flight keeps its sign-in, and
+/// the client takes what is stored instead of asking for a new one.
+#[tokio::test]
+async fn a_rejected_renewal_leaves_what_another_writer_stored() {
+    let (url, fake) = serve().await;
+    let endpoint = format!("{}/token", fake.base.lock().unwrap());
+    let gate = Arc::new(tokio::sync::Barrier::new(2));
+    *fake.gate.lock().unwrap() = Some(gate.clone());
+    *fake.token_answer.lock().unwrap() = Some((400, r#"{"error":"invalid_grant"}"#.into()));
+    write_cache("t-race", stored_tokens("at-old"), Some(json!({"expires_at": unix_now() - 100.0, "token_endpoint": endpoint, "resource": null})));
+    // The renewal is in flight, holding the refresh token the file had.
+    let url2 = url.clone();
+    let in_flight = tokio::spawn(async move { provider("t-race", &url2).initialize().await });
+    let seen = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while fake.renewals.lock().unwrap().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(seen.is_ok(), "waited 10 s for the renewal to reach the server");
+    // Another window renews successfully in the meantime and stores rotated tokens.
+    let mut rotated = stored_tokens("at-2");
+    rotated.as_object_mut().unwrap().insert("refresh_token".into(), json!("rt-2"));
+    write_cache("t-race", rotated, Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": endpoint, "resource": null})));
+    *fake.accepted.lock().unwrap() = vec!["at-2".into()];
+    gate.wait().await;
+    let done = tokio::time::timeout(std::time::Duration::from_secs(10), in_flight).await.expect("the renewal did not finish within 10 s");
+    done.expect("the client task panicked").expect("the client took what the other writer stored");
+    assert_eq!(read_cache("t-race")["tokens"]["refresh_token"].as_str(), Some("rt-2"), "the rotated sign-in is kept");
 }

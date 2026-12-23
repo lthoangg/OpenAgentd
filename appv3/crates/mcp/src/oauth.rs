@@ -122,8 +122,7 @@ fn norm_http(raw: &str) -> Option<String> {
     norm_url(raw, true)
 }
 
-/// [`norm_http`] for an address the sign-in sends secrets to or opens: plain
-/// `http` only for this machine, as for a plugin's remote servers.
+/// [`norm_http`] for an address the sign-in sends secrets to or opens: plain `http` only for this machine.
 fn norm_secure_http(raw: &str) -> Option<String> {
     let url = norm_http(raw)?;
     let parsed = url::Url::parse(&url).ok()?;
@@ -740,8 +739,7 @@ impl OAuthProvider {
         &self.callback.redirect_uri
     }
 
-    /// The `redirect_uri` this sign-in uses: the relay page for a client on
-    /// another device, else the loopback listener.
+    /// The `redirect_uri` this sign-in uses: the relay page for another device, else the loopback listener.
     fn flow_redirect(&self) -> (String, Option<Relay>) {
         let relay = match callback::mode(&self.name).as_deref() {
             Some(Mode::Client(c)) => c.relay.clone(),
@@ -787,8 +785,7 @@ impl OAuthProvider {
         Ok(())
     }
 
-    /// Store the tokens with what renewing them needs, in one write, and
-    /// take them as this process's.
+    /// Store the tokens with what renewing them needs, in one write.
     fn save_tokens(&self, ctx: &mut Ctx, t: Token) -> Result<(), McpError> {
         let expires_at = t.expires_in.map(|s| now_f() + s as f64);
         let renewal = Renewal {
@@ -803,23 +800,27 @@ impl OAuthProvider {
         Ok(())
     }
 
-    /// Renew the stored tokens once. Refresh tokens rotate and two windows can renew the same
-    /// sign-in: storage is re-read under the lock, so a replaced refresh token is not spent twice.
+    /// Renew once; storage is re-read under the lock, so a rotated refresh token is not spent twice.
     async fn renew(&self, ctx: &mut Ctx) -> Renewed {
         let lock = renew_lock(&self.name);
         let _guard = lock.lock().await;
-        if let Ok(Some(stored)) = self.storage.get_tokens() {
-            let replaced = match (ctx.tokens.as_ref().and_then(|t| t.refresh_token.as_deref()), stored.refresh_token.as_deref()) {
-                (Some(mine), Some(theirs)) => !appv3_core::auth::constant_time_eq(mine, theirs),
-                _ => false,
-            };
-            if replaced {
-                ctx.tokens = Some(stored);
-                if let Ok(renewal) = self.storage.get_renewal() {
-                    ctx.expiry = renewal.expires_at;
-                    ctx.stored = renewal;
+        match self.storage.get_tokens() {
+            Ok(Some(stored)) => {
+                let replaced = match (ctx.tokens.as_ref().and_then(|t| t.refresh_token.as_deref()), stored.refresh_token.as_deref()) {
+                    (Some(mine), Some(theirs)) => !appv3_core::auth::constant_time_eq(mine, theirs),
+                    _ => false,
+                };
+                if replaced {
+                    ctx.tokens = Some(stored);
+                    if let Ok(renewal) = self.storage.get_renewal() {
+                        ctx.expiry = renewal.expires_at;
+                        ctx.stored = renewal;
+                    }
                 }
             }
+            Ok(None) => {}
+            // A re-read that fails leaves this process's tokens in place; no value is logged.
+            Err(_) => tracing::debug!("mcp_oauth_storage_reread_failed"),
         }
         if !ctx.can_refresh() {
             return Renewed::Rejected;
@@ -840,10 +841,8 @@ impl OAuthProvider {
         }
     }
 
-    /// `async_auth_flow` for one transport request.
-    ///
-    /// `started` fires once the flow lock is held: the auth lock serializes
-    /// transport requests, so they reach the server in order.
+    /// `async_auth_flow` for one transport request; `started` fires once the flow lock is held,
+    /// so transport requests reach the server in order.
     pub async fn send(&self, client: &reqwest::Client, req: reqwest::Request, started: Option<tokio::sync::oneshot::Sender<()>>) -> Result<reqwest::Response, McpError> {
         let mut ctx = self.ctx.lock().await;
         if let Some(tx) = started {
@@ -916,8 +915,7 @@ impl OAuthProvider {
             let parsed = serde_json::from_slice::<Value>(&resp.body).map_err(|e| e.to_string()).and_then(|v| Token::validate(&v));
             let mut t = match parsed {
                 Ok(t) => t,
-                // A malformed answer is not a verdict on the sign-in: the
-                // tokens stay, and the next try renews again.
+                // A malformed answer is not a verdict: the tokens stay, and the next try renews again.
                 Err(_) => {
                     tracing::error!("Invalid refresh response");
                     return Err(token_err("Token renewal answer was not a valid token".into()));
@@ -934,19 +932,24 @@ impl OAuthProvider {
             self.save_tokens(ctx, t)?;
             return Ok(true);
         }
-        // A verdict on the sign-in comes from the token endpoint itself: 400 or
-        // 401, or another 4xx whose body is the OAuth error `invalid_grant`.
+        // A verdict on the sign-in comes from the endpoint itself: 400, 401, or another 4xx whose body is `invalid_grant`.
         if resp.status == 400 || resp.status == 401 || (matches!(resp.status, 400..=499) && oauth_error(&resp.body).as_deref() == Some("invalid_grant")) {
-            // The server turned the sign-in down: it is gone, here and stored.
+            // The server turned the sign-in down. Only what this renewal spent
+            // is cleared: another writer may have stored rotated tokens since.
             tracing::warn!("Token refresh rejected: {}{}", resp.status, redirect_note(resp));
-            ctx.clear_tokens();
-            if let Err(e) = self.storage.clear_tokens() {
-                tracing::warn!("mcp_oauth_stored_tokens_not_cleared error={e}");
-            }
-            return Ok(false);
+            let spent = ctx.tokens.as_ref().and_then(|t| t.refresh_token.clone());
+            let Some(stored) = self.storage.clear_spent(spent.as_deref())? else {
+                ctx.clear_tokens();
+                return Ok(false);
+            };
+            // Another writer renewed since: what is stored now is the sign-in.
+            tracing::debug!("Renewal was rejected, but the stored sign-in changed; taking what is stored");
+            ctx.tokens = Some(stored);
+            ctx.stored = self.storage.get_renewal().unwrap_or_default();
+            ctx.expiry = ctx.stored.expires_at;
+            return Ok(true);
         }
-        // An outage, not a verdict on the sign-in: 5xx, 429, or an answer we
-        // cannot place. The tokens stay, and the failure is retryable.
+        // An outage, not a verdict: 5xx, 429 or an answer we cannot place; the tokens stay, retryably.
         tracing::warn!("Token refresh failed: {}{}", resp.status, redirect_note(resp));
         Err(token_err(format!("Token renewal failed (HTTP {}); the sign-in is kept", resp.status)))
     }
@@ -1228,10 +1231,9 @@ fn is_loopback_redirect(uri: &str) -> bool {
     uri.starts_with("http://localhost:") || uri.starts_with("http://127.0.0.1:")
 }
 
-/// Whether a stored client registration may send a code to `redirect`. A
-/// loopback registration takes any loopback port (RFC 8252 §7.3); any other
-/// address must be registered exactly. A client the user configured has no
-/// registered list and is trusted as-is.
+/// Whether a stored client registration may send a code to `redirect`. A loopback registration takes
+/// any loopback port (RFC 8252 §7.3); any other address must be registered exactly. A client the user
+/// configured has no registered list and is trusted as-is.
 fn redirect_fits(ci: &Map<String, Value>, redirect: &str) -> bool {
     let Some(registered) = ci.get("redirect_uris").and_then(Value::as_array) else { return true };
     let registered: Vec<&str> = registered.iter().filter_map(Value::as_str).collect();
@@ -1242,10 +1244,9 @@ fn redirect_fits(ci: &Map<String, Value>, redirect: &str) -> bool {
     }
 }
 
-/// The authorization `state`. A relayed sign-in appends what the relay page
-/// shows and where it sends the code (`<random>.<base64url JSON>`); the
-/// random part keeps the whole value unguessable, and the server accepts a
-/// code only for the exact `state` it is waiting on.
+/// The authorization `state`. A relayed sign-in appends what the relay page shows and where it sends
+/// the code (`<random>.<base64url JSON>`); the random part keeps the value unguessable, and the
+/// server accepts a code only for the exact `state` it is waiting on.
 fn flow_state(random: &str, server: &str, relay: Option<&Relay>) -> String {
     match relay {
         None => random.to_string(),

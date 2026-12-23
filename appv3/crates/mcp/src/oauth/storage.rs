@@ -118,15 +118,32 @@ impl FileTokenStorage {
         Ok(Renewal { expires_at: o.get("expires_at").and_then(Value::as_f64), token_endpoint, resource })
     }
 
-    /// Forget the tokens (and what renews them), keeping the client.
-    pub(super) fn clear_tokens(&self) -> Result<(), McpError> {
+    /// Forget the tokens (and what renews them) only while the file still
+    /// holds `spent` as its refresh token: refresh tokens rotate, and a
+    /// writer that renewed since stored tokens this renewal did not spend —
+    /// they are not its to delete. `Ok(None)`: cleared, or nothing was
+    /// stored. `Ok(Some(t))`: a different sign-in is stored; take it. `Err`:
+    /// nothing was cleared and the failure is retryable.
+    pub(super) fn clear_spent(&self, spent: Option<&str>) -> Result<Option<Token>, McpError> {
         let mut data = self.read()?;
-        if data.get("tokens").is_none() {
-            return Ok(());
+        let stored = data.get("tokens").filter(|r| appv3_core::pyjson::truthy(r)).and_then(|raw| Token::validate(raw).ok());
+        let same = match (&stored, spent) {
+            (Some(t), Some(s)) => t.refresh_token.as_deref().is_some_and(|r| appv3_core::auth::constant_time_eq(r, s)),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            return match stored {
+                Some(t) => Ok(Some(t)),
+                None => Err(McpError::Transport("OAuthTokenError", "Token renewal was rejected and the stored sign-in changed under it; the sign-in is kept".into())),
+            };
         }
-        data.insert("tokens".into(), Value::Null);
-        data.insert("renewal".into(), Value::Null);
-        self.write(&data)
+        if stored.is_some() {
+            data.insert("tokens".into(), Value::Null);
+            data.insert("renewal".into(), Value::Null);
+            self.write(&data)?;
+        }
+        Ok(None)
     }
 
     pub(super) fn get_client_info(&self) -> Result<Option<Map<String, Value>>, McpError> {

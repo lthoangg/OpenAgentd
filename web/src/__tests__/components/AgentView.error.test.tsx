@@ -301,6 +301,11 @@ describe("AgentView — provider retry notice", () => {
     expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 3/5 · in 4.2 s503 HTTPStatusError")
   })
 
+  it("says in words that a reply was cut off", () => {
+    render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: 3, attempt: 1, error_type: "StreamCut" })]} isWorking />)
+    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 1/3 · in 4.2 sReply cut off")
+  })
+
   const notice = () => document.querySelector("[data-provider-retry]")
   const prompt: ContentBlock = { id: "u1", type: "user", content: "prompt" }
 
@@ -311,6 +316,11 @@ describe("AgentView — provider retry notice", () => {
     it("says it in a sentence, with no model ID and no error code", () => {
       render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 5, delay_seconds: 8, attempt: 2, error_type: "rate_limit", status_code: 429 })]} isWorking />)
       expect(notice()?.textContent).toBe("The model is busy. Trying again in 8 seconds (2 of 5).")
+    })
+
+    it("does not call the model busy when its reply was cut off", () => {
+      render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 3, attempt: 1, delay_seconds: 4, error_type: "StreamCut" })]} isWorking />)
+      expect(notice()?.textContent).toBe("The reply was cut off. Trying again in 4 seconds (1 of 3).")
     })
 
     it("leaves the count out while waiting for the network, which has no budget", () => {

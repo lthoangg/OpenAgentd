@@ -12,7 +12,8 @@ import { formatDurationWords } from '@/utils/format'
  *
  * With the Detail setting on Simple the line is a sentence, with no model ID
  * and no error code: "The model is busy. Trying again in 8 seconds (2 of 5)."
- * A dropped connection, which retries without a budget, says so instead.
+ * A dropped connection, which retries without a budget, says so instead, and
+ * so does a reply that ended before its end (the server's ``StreamCut``).
  */
 export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, statusCode, exhausted = false }: {
   model?: string
@@ -24,12 +25,13 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
   exhausted?: boolean
 }) {
   const simple = useSimpleDetail()
+  const cut = errorType === 'StreamCut'
   if (simple) {
     const budgeted = typeof maxAttempts === 'number'
     const sentence = exhausted
       ? `Stopped trying${budgeted ? ` after ${maxAttempts} ${maxAttempts === 1 ? 'attempt' : 'attempts'}` : ''}.`
       : [
-          budgeted ? 'The model is busy.' : 'The connection dropped.',
+          cut ? 'The reply was cut off.' : budgeted ? 'The model is busy.' : 'The connection dropped.',
           ` Trying again${typeof delay === 'number' ? ` in ${formatDurationWords(delay * 1000)}` : ''}`,
           budgeted && attempt !== undefined && attempt !== null ? ` (${String(attempt)} of ${maxAttempts})` : '',
           '.',
@@ -49,7 +51,7 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
   const progress = typeof maxAttempts === 'number'
     ? `${String(attempt ?? '?')}/${maxAttempts}`
     : String(attempt ?? '?')
-  const error = [statusCode, errorType].filter((v) => v !== undefined && v !== null && v !== '').map(String).join(' ')
+  const error = [statusCode, cut ? 'Reply cut off' : errorType].filter((v) => v !== undefined && v !== null && v !== '').map(String).join(' ')
   const modelName = model ? <ModelName id={model} className="align-bottom text-(--color-text-2)" /> : 'the model'
   return (
     <div

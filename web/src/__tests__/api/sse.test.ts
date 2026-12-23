@@ -294,6 +294,29 @@ describe("readSSE silence", () => {
     }
   });
 
+  it("marks silence as proven-dead only after the stream delivered body bytes", async () => {
+    const timers = useFakeTimers();
+    try {
+      const { response, controller } = silentResponse();
+      const reported: boolean[] = [];
+      readSSE(response, { onEvent: () => {}, onSilence: (delivered) => { reported.push(delivered); } });
+
+      // Nothing but the response headers so far: a relay may drop the
+      // server's pings, so this silence proves nothing.
+      timers.tick(35_000);
+      expect(reported).toEqual([false]);
+
+      // One body byte (the server's ping) proves the feed carried data…
+      controller.enqueue(new TextEncoder().encode(": ping\r\n\r\n"));
+      await flush();
+      // …and its silence later means the feed itself is gone.
+      timers.tick(35_000);
+      expect(reported).toEqual([false, true]);
+    } finally {
+      timers.restore();
+    }
+  });
+
   it("stops reporting when the stream ends", async () => {
     const timers = useFakeTimers();
     try {

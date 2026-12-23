@@ -39,6 +39,16 @@ export default async function frozenServer({ page, expect, step, open, run, seed
       const stored = lead.messages.filter((m) => m.role === "user" && m.content === prompt)
       expect(stored).toHaveLength(1)
     })
+
+    await step("the reopened feed carries the app again: a second message gets its reply", async () => {
+      // The strip leaving already proves the global feed reopened: its
+      // recheck of the failed health check runs on the feed's open, and
+      // nothing else can clear the strip within 30 s. The round trip below
+      // proves the session's own stream reattached too.
+      const second = `Once more ${run}`
+      await send(second)
+      await expect(page.getByText(`Stub reply (chat): ${second}`).first()).toBeVisible({ timeout: 60_000 })
+    })
   } finally {
     // Always resumed, even when a step failed.
     if (frozen) thaw()

@@ -22,12 +22,15 @@ export interface SSECallbacks {
   onParseError?: (err: Error) => void
   onDone?: () => void
   /**
-   * The stream delivered no bytes at all for ``SILENCE_CHECK_MS``. Silence
-   * is not failure — a relay may drop the server's pings — but it is the
-   * moment to check the connection (see ``probeHealth``). Fires again while
-   * the silence continues, so a stream that died quietly is noticed again.
+   * The stream delivered no bytes at all for ``SILENCE_CHECK_MS``. Fires
+   * again while the silence continues, so a stream that died quietly is
+   * noticed again. ``delivered`` says whether the stream ever delivered body
+   * bytes: one that did proved alive (the server pings every 15 s of
+   * silence), so its silence means the connection is gone; one that never
+   * did may sit behind a relay that drops the pings, and only a health check
+   * condemns it (see ``probeHealth``).
    */
-  onSilence?: () => void
+  onSilence?: (delivered: boolean) => void
 }
 
 /**
@@ -45,13 +48,15 @@ export function readSSE(response: Response, callbacks: SSECallbacks): void {
 
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
+  // Body bytes seen: a feed that delivered some proved alive once.
+  let delivered = false
   // The silence check: armed while the stream is read, cleared when it ends.
   let silenceTimer: ReturnType<typeof setTimeout> | undefined
   const armSilence = () => {
     if (!callbacks.onSilence) return
     clearTimeout(silenceTimer)
     silenceTimer = setTimeout(() => {
-      callbacks.onSilence?.()
+      callbacks.onSilence?.(delivered)
       armSilence()
     }, SILENCE_CHECK_MS)
   }
@@ -127,6 +132,7 @@ export function readSSE(response: Response, callbacks: SSECallbacks): void {
         }
 
         armSilence()
+        if (value && value.length > 0) delivered = true
         const text = decoder.decode(value, { stream: true })
         let start = 0
         let newline = text.indexOf('\n')

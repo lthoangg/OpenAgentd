@@ -214,3 +214,24 @@ def test_manifest_fails_when_required_platform_is_missing(
         in capsys.readouterr().err
     )
     assert not out.exists()
+
+
+def test_manifest_lists_the_deb_and_carries_the_release_notes(tmp_path, monkeypatch):
+    module = _load_manifest_module()
+    artefacts = tmp_path / "artefacts"
+    artefacts.mkdir()
+    (artefacts / "OpenAgentd_1.2.0_amd64.deb").write_text("deb")
+    (artefacts / "OpenAgentd_1.2.0_amd64.deb.sig").write_text("deb-signature\n")
+    notes = tmp_path / "notes.md"
+    notes.write_text("## What's changed\n\n- Faster — much.\n", encoding="utf-8")
+    out = tmp_path / "latest.json"
+    args = ["--version", "1.2.0", "--artefact-dir", str(artefacts), "--out", str(out), "--notes-file", str(notes)]
+    monkeypatch.setattr("sys.argv", ["make_updater_manifest.py", *args, "--require-platform", "linux-x86_64-deb"])
+
+    assert module.main() == 0
+    manifest = json.loads(out.read_text())
+    assert manifest["notes"] == "## What's changed\n\n- Faster — much."
+    # The updater looks a .deb install up as {os}-{arch}-deb.
+    deb = manifest["platforms"]["linux-x86_64-deb"]
+    assert deb["url"].endswith("/v1.2.0/OpenAgentd_1.2.0_amd64.deb")
+    assert deb["signature"] == "deb-signature"

@@ -80,6 +80,17 @@ def test_release_verifies_windows_installer_and_updater_signature():
     assert "--require-platform windows-x86_64" in manifest_script
 
 
+def test_release_signs_the_linux_package_for_the_updater():
+    jobs = _load("release-desktop.yml")["jobs"]
+    sig_step = _step(jobs["sign"], "Sign Linux updater artifact")
+    for text in (sig_step["if"], sig_step["run"]):
+        assert "_in/openagentd-desktop-linux-*/OpenAgentd_*.deb" in text
+    assert "cargo tauri signer sign" in sig_step["run"]
+    manifest = _step(jobs["publish"], "Generate latest.json (Tauri updater manifest)")["run"]
+    assert "--require-platform linux-x86_64-deb" in manifest
+    assert "--notes-file" in manifest
+
+
 def test_windows_build_artifact_is_never_published_unsigned():
     workflow = _load("release-desktop.yml")
     text = (WORKFLOWS / "release-desktop.yml").read_text()

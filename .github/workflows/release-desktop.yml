@@ -626,6 +626,20 @@ jobs:
             cp "$msi.sig" _release/windows/
           done
 
+      - name: Sign Linux updater artifact
+        if: hashFiles('_in/openagentd-desktop-linux-*/OpenAgentd_*.deb') != ''
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set in environment release-macos"; exit 1; }
+          mkdir -p _release/linux
+          for deb in _in/openagentd-desktop-linux-*/OpenAgentd_*.deb; do
+            cargo tauri signer sign "$deb" >/dev/null
+            cp "$deb.sig" _release/linux/
+          done
+
       - name: Upload signed macOS artefacts
         if: hashFiles('_release/macos/*') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -641,6 +655,15 @@ jobs:
         with:
           name: openagentd-desktop-windows-sig
           path: _release/windows/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Linux updater signature
+        if: hashFiles('_release/linux/*') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openagentd-desktop-linux-sig
+          path: _release/linux/*
           if-no-files-found: error
           retention-days: 14
 
@@ -684,15 +707,20 @@ jobs:
       - name: Generate latest.json (Tauri updater manifest)
         env:
           CHANNEL: ${{ github.event.inputs.channel }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # What the app shows under What's new when it cannot reach GitHub.
+          gh release view "${{ needs.prepare.outputs.tag }}" --json body --jq .body > _notes.md || : > _notes.md
           python3 scripts/make_updater_manifest.py \
+            --notes-file _notes.md \
             --version "${{ needs.prepare.outputs.version }}" \
             --channel "$CHANNEL" \
             --tag "${{ needs.prepare.outputs.tag }}" \
             --artefact-dir _release \
             --out _release/latest.json \
             --require-platform darwin-aarch64 \
-            --require-platform windows-x86_64
+            --require-platform windows-x86_64 \
+            --require-platform linux-x86_64-deb
 
       # The installers (install.sh, install.ps1) check the .deb and .msi
       # against these before running them as root. They catch a corrupt or

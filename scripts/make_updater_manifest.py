@@ -40,11 +40,13 @@ from pathlib import Path
 
 # (filename-suffix → platform-key) priority order: pick the FIRST match
 # because we want .app.tar.gz on macOS (the Tauri updater format), not the
-# .dmg. Linux ships a .deb, which the updater cannot install.
+# .dmg. A Linux app looks up its package type, so an AppImage could be added
+# beside the .deb.
 PLATFORM_RULES: list[tuple[str, str]] = [
     (".app.tar.gz", "darwin-aarch64"),
     ("-setup.exe", "windows-x86_64"),
     (".msi", "windows-x86_64"),
+    (".deb", "linux-x86_64-deb"),
 ]
 
 
@@ -100,6 +102,7 @@ def main() -> int:
         action="append",
         help="Platform key that must be present; may be passed more than once.",
     )
+    ap.add_argument("--notes-file", type=Path, help="Release notes (Markdown).")
     args = ap.parse_args()
 
     tag = args.tag or f"v{args.version}"
@@ -126,11 +129,12 @@ def main() -> int:
         )
         return 1
 
+    notes = args.notes_file.read_text(encoding="utf-8").strip() if args.notes_file else ""
     manifest = {
         "version": args.version,
         "channel": args.channel,
         "pub_date": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "notes": f"OpenAgentd Desktop {args.version} — see release notes on GitHub.",
+        "notes": notes or f"OpenAgentd Desktop {args.version} — see release notes on GitHub.",
         "platforms": platforms,
     }
 

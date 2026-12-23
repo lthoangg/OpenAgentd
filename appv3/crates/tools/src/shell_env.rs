@@ -87,7 +87,7 @@ pub(crate) fn use_own_cli(argv: &mut [String]) -> Option<OsString> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cli_dir, put_first, scrub, without_server_secrets};
+    use super::{cli_dir, scrub, without_server_secrets};
     use std::path::Path;
 
     #[test]
@@ -159,12 +159,12 @@ mod tests {
             let Some(shell) = appv3_core::which::which(name) else { continue };
             let mut argv = crate::shell::build_argv(&shell.to_string_lossy(), "agentd");
             let path = std::ffi::OsString::from("/usr/bin:/bin");
-            let set = put_first(&mut argv, &app, &path);
+            let set = super::put_first(&mut argv, &app, &path);
             let out = std::process::Command::new(&shell).args(&argv).env_clear().env("HOME", d.path()).env("PATH", set.unwrap_or(path)).output().unwrap();
             assert_eq!(String::from_utf8_lossy(&out.stdout), "app\n", "{name}: {}", String::from_utf8_lossy(&out.stderr));
         }
         let snapshot = crate::shell_snapshot::argv(crate::shell_snapshot::Kind::Zsh, Path::new("/s"), "agentd");
         let mut changed = snapshot.clone();
-        assert!(put_first(&mut changed, &app, "/bin".as_ref()).is_none() && changed != snapshot, "a snapshot's script takes it too");
+        assert!(super::put_first(&mut changed, &app, "/bin".as_ref()).is_none() && changed != snapshot, "a snapshot's script takes it too");
     }
 }

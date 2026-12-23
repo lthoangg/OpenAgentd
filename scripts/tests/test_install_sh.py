@@ -347,9 +347,8 @@ class TestMacosBranch:
         ).stderr
         return out.split("CDHash=")[1].split()[0]
 
+    @pytest.mark.skipif(platform.system() != "Darwin", reason="needs codesign")
     def test_a_signed_bundle_is_verified_and_not_re_signed(self, tmp_path: Path):
-        if platform.system() != "Darwin":
-            pytest.skip("macOS-specific branch")
         bundle = self._bundle(tmp_path, signed=True)
         before = self._cdhash(bundle)
         proc = _run([str(bundle)])
@@ -359,9 +358,8 @@ class TestMacosBranch:
         assert "Signature verified" in out
         assert self._cdhash(bundle) == before, "install.sh must not re-sign the app"
 
+    @pytest.mark.skipif(platform.system() != "Darwin", reason="needs codesign")
     def test_a_bundle_that_fails_verification_exits_three(self, tmp_path: Path):
-        if platform.system() != "Darwin":
-            pytest.skip("macOS-specific branch")
         bundle = self._bundle(tmp_path, signed=False)
         proc = _run([str(bundle)])
         assert proc.returncode == 3
@@ -375,6 +373,7 @@ class TestMacosBranch:
         (old / "old-version").write_text("old")
         return apps, {"OPENAGENTD_APPLICATIONS_DIR": str(apps)}
 
+    @pytest.mark.skipif(platform.system() != "Darwin", reason="needs codesign")
     def test_install_swaps_the_app_and_leaves_nothing_else_behind(self, tmp_path: Path):
         apps, env = self._apps_with_an_older_app(tmp_path)
         bundle = self._bundle(tmp_path, signed=True)
@@ -383,6 +382,7 @@ class TestMacosBranch:
         assert [p.name for p in apps.iterdir()] == [bundle.name]
         assert not (apps / bundle.name / "old-version").exists()
 
+    @pytest.mark.skipif(platform.system() != "Darwin", reason="needs codesign")
     def test_a_copy_that_fails_leaves_the_installed_app(self, tmp_path: Path):
         apps, env = self._apps_with_an_older_app(tmp_path)
         bundle = self._bundle(tmp_path, signed=True)
@@ -396,6 +396,7 @@ class TestMacosBranch:
         assert [p.name for p in apps.iterdir()] == ["OpenAgentd.app"]
         assert (apps / "OpenAgentd.app" / "old-version").read_text() == "old"
 
+    @pytest.mark.skipif(platform.system() != "Darwin", reason="needs codesign")
     def test_an_open_app_is_not_replaced(self, tmp_path: Path):
         apps, env = self._apps_with_an_older_app(tmp_path)
         bundle = self._bundle(tmp_path, signed=True)

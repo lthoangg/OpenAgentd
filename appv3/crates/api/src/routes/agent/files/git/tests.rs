@@ -597,6 +597,7 @@ async fn git_config_commands_never_run() {
 
 /// Give HEAD a (fake) signature, so a `git log` or `git show` with
 /// `log.showSignature` on verifies it and runs `gpg.program`.
+#[cfg(unix)]
 fn sign_head(dir: &Path) {
     let commit = std::process::Command::new("git").arg("-C").arg(dir).args(["cat-file", "commit", "HEAD"]).output().unwrap();
     let text = String::from_utf8(commit.stdout).unwrap();
@@ -691,8 +692,9 @@ async fn discard_literal_resolves_a_conflicted_file() {
     git_ok(d.path(), &["checkout", "-q", "main"]);
     std::fs::write(d.path().join("a.txt"), "main\n").unwrap();
     git_ok(d.path(), &["commit", "-qam", "main"]);
-    let merge = std::process::Command::new("git").arg("-C").arg(d.path()).args(["merge", "side"]).output().unwrap();
-    assert!(!merge.status.success(), "the merge was supposed to conflict");
+    let merge = std::process::Command::new("git").arg("-C").arg(d.path()).args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "side"]).output().unwrap();
+    // Exit 1 is a conflict; git refuses to start a merge with other codes.
+    assert_eq!(merge.status.code(), Some(1), "the merge was supposed to conflict: {}", String::from_utf8_lossy(&merge.stderr));
     let v = changed_files(d.path()).await;
     assert_eq!(rows(&v)[0].1, "M", "the dock reports it as M");
     body_of(git_discard(ws_body(d.path(), json!({"path": "a.txt", "status": "M"}))).await.unwrap()).await;

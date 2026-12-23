@@ -271,6 +271,10 @@ async fn script_example_in_the_tool_description_runs_as_written() {
     let desc = defs["script"]["function"]["description"].as_str().expect("the script description");
     let start = desc.find("Example: `").map(|i| i + "Example: `".len()).expect("an example");
     let end = start + desc[start..].find("` Globals").expect("where the example ends");
+    // CI machines have no ripgrep; `grep -rl` answers the same here (one line
+    // for a folder with a match, exit 1 for one without).
+    let example = desc[start..end].replace("rg -c TODO", "grep -rl TODO");
+    assert!(example.contains("grep -rl TODO"), "the example no longer runs rg: {example}");
     let ws = workspace("example");
     std::fs::create_dir_all(ws.join("crates/one")).unwrap();
     std::fs::write(ws.join("crates/one/x.txt"), "TODO one\nfine\n").unwrap();
@@ -278,7 +282,7 @@ async fn script_example_in_the_tool_description_runs_as_written() {
     std::fs::write(ws.join("crates/two/y.txt"), "fine\n").unwrap();
     let mut with_shell = tools();
     with_shell.push(Arc::new(appv3_tools::shell::ShellTool));
-    let run = turn_with_tools("example", &ws, with_shell, &[("s1", "script", &script(&desc[start..end]))]).await;
+    let run = turn_with_tools("example", &ws, with_shell, &[("s1", "script", &script(&example))]).await;
     let text = run.result("s1");
     assert!(!text.contains("error:"), "{text}");
     assert!(!text.contains("[Succeeded]"), "{text}");

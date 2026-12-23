@@ -25,7 +25,8 @@ describe('FilePreviewContent — size limits', () => {
   it('opens a 2 MB source file', async () => {
     globalThis.fetch = mock(async () => new Response('const a = 1\n'.repeat(2 * MB / 12))) as unknown as typeof fetch
     const { container } = render(<FilePreviewContent workspace="/w" file={file('big.ts', 2 * MB)} />)
-    await waitFor(() => expect(container.querySelector('[data-line="1"]')).not.toBeNull())
+    // Reading and splitting 2 MB passes the default 1 s wait when the whole suite shares the cores.
+    await waitFor(() => expect(container.querySelector('[data-line="1"]')).not.toBeNull(), { timeout: 4000 })
     expect(screen.queryByText('File too large to preview')).toBeNull()
   })
 

@@ -450,7 +450,18 @@ impl LlmProvider for GoogleGenAiProvider {
             let mut emitted: HashSet<String> = HashSet::new();
             while let Some(ev) = events.next().await {
                 let data = match ev { Ok(d) => d, Err(e) => { yield Err(e); return; } };
-                let Some(cand) = data.get("candidates").and_then(|c| c.as_array()).and_then(|c| c.first()).cloned() else { continue };
+                let Some(cand) = data.get("candidates").and_then(|c| c.as_array()).and_then(|c| c.first()).cloned() else {
+                    // A blocked prompt carries no candidates: surface it as a
+                    // refusal with the reason, the path the agent turns into
+                    // an error the user can act on, instead of a stream that
+                    // ends with nothing.
+                    if let Some(reason) = data.pointer("/promptFeedback/blockReason").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                        let delta =
+                            ChatCompletionDelta { stop_details: Some(json!({"category": reason, "explanation": format!("Gemini blocked this prompt ({reason})")})), ..Default::default() };
+                        yield Ok(ChatCompletionChunk::delta("gemini-stream", &model, delta, Some(String::from("refusal")), None));
+                    }
+                    continue;
+                };
                 let (mut dc, mut dr, mut ds) = (String::new(), String::new(), String::new());
                 let mut dtc = vec![];
                 for p in cand.pointer("/content/parts").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
@@ -482,7 +493,9 @@ impl LlmProvider for GoogleGenAiProvider {
                     tool_calls: if dtc.is_empty() { None } else { Some(dtc) },
                     ..Default::default()
                 };
-                let fr = cand.get("finishReason").and_then(|v| v.as_str()).map(String::from);
+                // The agent continues a cut-off reply only on `length` /
+                // `max_tokens`; Gemini's raw `MAX_TOKENS` used to pass through.
+                let fr = cand.get("finishReason").and_then(|v| v.as_str()).map(|s| if s == "MAX_TOKENS" { "length" } else { s }.to_string());
                 yield Ok(ChatCompletionChunk::delta("gemini-stream", &model, delta, fr, usage));
             }
         };
@@ -600,5 +613,58 @@ mod tests {
         assert_eq!(c[3]["parts"][0]["text"], "Understood.");
         assert!(c[1]["parts"][0]["functionCall"].get("id").is_none());
         assert_eq!(c[2]["parts"][0]["functionResponse"]["response"], json!({"ok": 1}));
+    }
+
+    /// Local SSE server: answers every request with one event stream.
+    async fn gemini_sse_server(body: String) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = vec![0u8; 65536];
+            let _ = s.read(&mut buf).await;
+            let head = format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+            let _ = s.write_all(head.as_bytes()).await;
+            let _ = s.write_all(body.as_bytes()).await;
+            let _ = s.shutdown().await;
+        });
+        format!("http://{addr}")
+    }
+
+    /// One streamed question against the local server, every chunk it sent.
+    async fn gemini_stream(base: &str) -> Vec<ChatCompletionChunk> {
+        let p = GoogleGenAiProvider::new("test-key", "gemini-test", base, Kwargs::new()).unwrap();
+        let mut s = p.stream(&[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap();
+        let mut out = vec![];
+        while let Some(c) = s.next().await {
+            out.push(c.unwrap());
+        }
+        out
+    }
+
+    /// A reply cut at the output limit ends as `length`, the reason the agent
+    /// recognises: Gemini's raw `MAX_TOKENS` used to pass through, so the
+    /// cut-off reply ended the turn without the automatic continue.
+    #[tokio::test]
+    async fn output_limit_gemini_max_tokens_maps_to_length() {
+        let base = gemini_sse_server("data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hi\"}]},\"finishReason\":\"MAX_TOKENS\"}]}\n\n".into()).await;
+        let chunks = gemini_stream(&base).await;
+        let finish: Vec<_> = chunks.iter().filter_map(|c| c.choices.first()).filter_map(|ch| ch.finish_reason.as_deref()).collect();
+        assert_eq!(finish, vec!["length"], "stream ended as {finish:?}");
+    }
+
+    /// A blocked prompt carries no candidates. It surfaces as a refusal with
+    /// the reason, the path the agent turns into an error the user can act
+    /// on, instead of the stream ending with nothing.
+    #[tokio::test]
+    async fn output_limit_gemini_prompt_block_is_a_refusal() {
+        let base = gemini_sse_server("data: {\"promptFeedback\":{\"blockReason\":\"PROHIBITED_CONTENT\"}}\n\n".into()).await;
+        let chunks = gemini_stream(&base).await;
+        let refusal = chunks.iter().filter_map(|c| c.choices.first()).find(|ch| ch.finish_reason.as_deref() == Some("refusal"));
+        let refusal = refusal.expect("blocked prompt sent no refusal chunk");
+        let details = refusal.delta.stop_details.as_ref().expect("refusal carried no stop_details");
+        assert_eq!(details["category"], "PROHIBITED_CONTENT");
+        assert!(details["explanation"].as_str().is_some_and(|e| e.contains("PROHIBITED_CONTENT")), "{details}");
     }
 }

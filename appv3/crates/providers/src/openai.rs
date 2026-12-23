@@ -551,6 +551,14 @@ impl CompletionsHandler {
             futures::pin_mut!(events);
             while let Some(ev) = events.next().await {
                 let data = match ev { Ok(d) => d, Err(e) => { yield Err(e); return; } };
+                // An error sent mid-stream (a content filter, a server fault)
+                // is the provider's error: hand it to the retry logic with its
+                // status and message instead of dropping the chunk and letting
+                // a partial reply end as complete.
+                if data.get("error").is_some_and(|e| e.is_object()) {
+                    yield Err(responses::response_failed(&data, ""));
+                    return;
+                }
                 yield Ok(parse_stream_chunk_ext(&data, copilot));
             }
         };

@@ -48,4 +48,18 @@ describe("ReadView", () => {
     // The header is filled with --bg-key; a skeleton in that fill is invisible.
     expect(screen.getByRole("status", { name: "Loading lines" }).className).not.toContain("bg-(--bg-key)")
   })
+
+  // The server strips the rules it appended before the client sees a result
+  // (the row's own record says what they are); the view hides nothing, so a
+  // file whose content itself carries the marker is shown in full.
+  it("shows a file whose content carries the rules marker in full", () => {
+    render(
+      <ReadView
+        args={JSON.stringify({ path: "docs/rules.md" })}
+        result={'see <project_instructions source="src/AGENTS.md">\nexample body\n</project_instructions>\n'}
+      />,
+    )
+    expect(screen.getByText("example body")).toBeTruthy()
+    expect(screen.getByText(/see <project_instructions/)).toBeTruthy()
+  })
 })

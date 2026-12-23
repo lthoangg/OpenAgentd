@@ -36,6 +36,12 @@ fn dropped() -> MockTurn {
     MockTurn::Error(ProviderError::Network("SSE stream ended before terminal \"message_stop\" frame".into()))
 }
 
+/// The error a provider yields when its reply stream ends before the
+/// terminal event: the provider or a proxy in front of it dropped the ending.
+fn cut() -> MockTurn {
+    MockTurn::Error(ProviderError::StreamCut("the response stream ended before response.completed or response.incomplete".into()))
+}
+
 /// A provider with two credentials: "a" is out of quota for an hour,
 /// "b" answers. It switches when asked to, or (`recovers_after`) by
 /// itself once enough time has passed.
@@ -275,6 +281,38 @@ async fn background_streams_give_up_after_the_network_budget() {
     assert_eq!(statuses.last().unwrap().status, "exhausted");
 }
 
+/// A reply that keeps ending before its ending is not a transport failure:
+/// a provider or proxy that drops the ending would otherwise regenerate the
+/// whole reply every few seconds until the user stops it. The attempts are
+/// bounded, and the turn then fails saying so in plain words.
+#[tokio::test(start_paused = true)]
+async fn a_reply_cut_three_times_in_a_row_fails_the_turn() {
+    let turns: Vec<MockTurn> = (0..10).map(|_| cut()).collect();
+    let provider = Arc::new(MockProvider::new(turns));
+    let (out, log) = drain_logged(provider.clone(), "mock:mock", true).await;
+    assert_eq!(provider.calls.lock().unwrap().len(), 3, "a cut reply is retried at most twice in a row");
+    let err = out.unwrap_err();
+    let ModelError::Agent(AgentError::Unavailable { message, .. }) = &err else { panic!("{err:?}") };
+    assert!(message.contains("cut off before it finished 3 times in a row"), "{message}");
+    assert!(message.contains("may not be sending the end of replies"), "{message}");
+    let statuses = log.0.lock().unwrap();
+    assert_eq!(statuses.len(), 3, "two retries, then the exhaustion");
+    assert!(statuses.iter().take(2).all(|s| s.status == "retrying" && s.error_type.as_deref() == Some("StreamCut")), "{statuses:?}");
+    assert_eq!(statuses[2].status, "exhausted");
+}
+
+/// A cut reply that comes back within the attempts is kept: the retry
+/// resumes the turn on the next attempt.
+#[tokio::test(start_paused = true)]
+async fn a_cut_reply_that_comes_back_is_kept() {
+    let turns: Vec<MockTurn> = vec![cut(), cut(), MockProvider::text("whole reply")];
+    let (out, log) = drain_logged(Arc::new(MockProvider::new(turns)), "mock:mock", true).await;
+    assert_eq!(out.unwrap(), "whole reply");
+    let statuses = log.0.lock().unwrap();
+    assert_eq!(statuses.len(), 2);
+    assert!(statuses.iter().all(|s| s.status == "retrying"), "{statuses:?}");
+}
+
 fn server_error() -> MockTurn {
     MockTurn::Error(ProviderError::http(500, "https://example.test/v1/chat", String::new(), vec![]))
 }
@@ -291,7 +329,13 @@ fn plan(err: &ProviderError, spent: Spent, network_limit: Option<i64>) -> Plan {
 #[test]
 fn each_failure_kind_spends_and_exhausts_only_its_own_budget() {
     let lost = ProviderError::Network("connection reset".into());
-    let full = Spent { http: MAX_RETRIES - 1, network: MAX_NETWORK_ATTEMPTS - 1, quota_waits: MAX_QUOTA_WAITS, switches: MAX_CREDENTIAL_SWITCHES };
+    let full = Spent {
+        http: MAX_RETRIES - 1,
+        network: MAX_NETWORK_ATTEMPTS - 1,
+        stream_cut: MAX_STREAM_CUT_ATTEMPTS - 1,
+        quota_waits: MAX_QUOTA_WAITS,
+        switches: MAX_CREDENTIAL_SWITCHES,
+    };
 
     // A transport failure looks only at the network budget.
     let spent_elsewhere = Spent { network: 0, ..full };
@@ -315,6 +359,14 @@ fn each_failure_kind_spends_and_exhausts_only_its_own_budget() {
     let Recovery::Wait(Wait::Quota { reset, wait, every_account, .. }) = plan(&quota, spent_elsewhere, Some(1)).recovery else { panic!("no quota wait") };
     assert_eq!((reset, wait, every_account), (120, 120.0 + CLOCK_SKEW_BUFFER_SECONDS, false));
     assert!(matches!(plan(&quota, full, Some(1)).recovery, Recovery::Fail(ModelError::Agent(AgentError::RateLimit(_)))));
+
+    // A stream cut looks only at its own budget, whatever the network limit says.
+    let cut = ProviderError::StreamCut("the stream ended before message_stop".into());
+    let spent_elsewhere = Spent { stream_cut: 0, ..full };
+    assert!(matches!(plan(&cut, spent_elsewhere, Some(MAX_NETWORK_ATTEMPTS)).recovery, Recovery::Wait(Wait::StreamCut { .. })));
+    let Recovery::Exhausted { status_code, max_attempts, error, .. } = plan(&cut, full, None).recovery else { panic!("not exhausted") };
+    assert_eq!((status_code, max_attempts), (None, MAX_STREAM_CUT_ATTEMPTS));
+    assert!(matches!(error, ModelError::Agent(AgentError::Unavailable { .. })), "{error:?}");
 }
 
 #[test]
@@ -324,7 +376,8 @@ fn a_wait_is_charged_to_its_own_budget() {
     spent.charge(&Wait::Http { status: 500, retry_after: 0, delay: 1.0 });
     spent.charge(&Wait::Network { error_type: "ConnectError".into(), delay: 3.0 });
     spent.charge(&Wait::Network { error_type: "ConnectError".into(), delay: 3.0 });
-    assert_eq!(spent, Spent { http: 1, network: 2, quota_waits: 1, switches: 0 });
+    spent.charge(&Wait::StreamCut { delay: 3.0 });
+    assert_eq!(spent, Spent { http: 1, network: 2, stream_cut: 1, quota_waits: 1, switches: 0 });
 }
 
 #[test]

@@ -24,6 +24,12 @@ pub const MAX_DELAY: f64 = 60.0;
 pub const MAX_NETWORK_ATTEMPTS: i64 = 10;
 pub const NETWORK_RETRY_MIN_DELAY: f64 = 3.0;
 pub const NETWORK_RETRY_MAX_DELAY: f64 = 5.0;
+/// A stream that ended before its terminal event (the provider or a proxy in
+/// front of it dropped the ending) is retried this many attempts in a row
+/// before the turn fails: unlike a transport failure, waiting cannot fix a
+/// stream that keeps missing its ending, and retrying it forever would
+/// regenerate the whole reply until the user stops it.
+pub const MAX_STREAM_CUT_ATTEMPTS: i64 = 3;
 
 const NON_RETRYABLE_429_MARKERS: &[&str] = &[
     "usage_limit_reached",

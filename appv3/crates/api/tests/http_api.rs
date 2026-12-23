@@ -654,6 +654,7 @@ async fn http_api_end_to_end() {
     history_first_page_flow(&c, &pool, &ws).await;
     history_etag_flow(&c, &pool, &ws).await;
     tool_result_on_demand_flow(&c, &pool, &ws).await;
+    tool_result_rules_stripped(&c, &pool, &ws).await;
     mcp_app_panel_flow(&pool, &ws).await;
     tool_arguments_on_demand_flow(&c, &pool, &ws).await;
     files_revalidate_flow(&c, &pool, &ws).await;
@@ -1843,6 +1844,39 @@ async fn tool_result_on_demand_flow(c: &Client, pool: &appv3_db::DbPool, ws: &st
     assert_eq!(body["content"], "[Succeeded]\nmember output");
     let (st, _) = c.json("GET", &format!("/api/agent/{lid}/tool-results/call_nope"), None).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
+
+    let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{lid}"), None).await;
+    assert!(st == StatusCode::NO_CONTENT || st == StatusCode::NOT_FOUND, "{st}");
+}
+
+/// The folder rules a read's result carries are for the model, not the
+/// reader: the endpoint shows the result without them, using the row's own
+/// record. A result whose content carries the marker text without the
+/// record is shown as it is — nothing is hidden without the record.
+async fn tool_result_rules_stripped(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::Path) {
+    let lead = appv3_db::create_session(pool, appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() }).await.unwrap();
+    let rules = "\n\n<project_instructions source=\"crates/AGENTS.md\">\nCrates rule.\n</project_instructions>";
+    let mut extra = serde_json::Map::new();
+    extra.insert("nested_rules".into(), json!(["crates/AGENTS.md"]));
+    extra.insert("nested_rules_bytes".into(), json!(rules.len()));
+    appv3_db::save_message(pool, &lead.id, appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::tool("call_rules", "read", format!("[1-1/1]\nhello{rules}")) })
+        .await
+        .unwrap();
+    appv3_db::save_message(
+        pool,
+        &lead.id,
+        appv3_db::NewMessage::tool("call_marker", "read", "[1-1/1]\nsee <project_instructions source=\"x/AGENTS.md\">docs</project_instructions> inside"),
+    )
+    .await
+    .unwrap();
+    let lid = appv3_db::codec::api_uuid(&lead.id);
+
+    let (st, body) = c.json("GET", &format!("/api/agent/{lid}/tool-results/call_rules"), None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(body["content"], "[1-1/1]\nhello");
+    let (st, body) = c.json("GET", &format!("/api/agent/{lid}/tool-results/call_marker"), None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(body["content"], "[1-1/1]\nsee <project_instructions source=\"x/AGENTS.md\">docs</project_instructions> inside");
 
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{lid}"), None).await;
     assert!(st == StatusCode::NO_CONTENT || st == StatusCode::NOT_FOUND, "{st}");

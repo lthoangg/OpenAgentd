@@ -464,6 +464,7 @@ mod tests {
         body.extend(chunk(&json!({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}})));
         body.extend(chunk(&json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Hello"}})));
         body.extend(chunk(&json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 1}})));
+        body.extend(chunk(&json!({"type": "message_stop"})));
         let (base, seen) = runtime_stub("application/vnd.amazon.eventstream", body).await;
         let mut kw = Kwargs::new();
         kw.insert("max_tokens".into(), json!(64));

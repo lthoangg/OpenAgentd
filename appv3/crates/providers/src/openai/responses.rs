@@ -466,16 +466,36 @@ impl ResponsesHandler {
         let s = async_stream::stream! {
             futures::pin_mut!(lines);
             let mut p = ResponsesStreamParser::new(model);
+            // The stream ends with a terminal event; one that runs out before
+            // it is a cut connection, not a finished reply.
+            let mut terminal = false;
             while let Some(line) = lines.next().await {
-                let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
+                let line = match line {
+                    Ok(l) => l,
+                    Err(e) => {
+                        // A read error after the terminal event must not fail
+                        // a finished reply: the provider said it was complete.
+                        if !terminal {
+                            yield Err(e);
+                            return;
+                        }
+                        break;
+                    }
+                };
                 let line = line.trim();
                 let Some(data) = crate::sse::data(line) else { continue };
-                if data == "[DONE]" { break; }
+                if data == "[DONE]" { terminal = true; break; }
                 let Ok(event) = serde_json::from_str::<Value>(data) else { continue };
+                if matches!(event.get("type").and_then(Value::as_str), Some("response.completed" | "response.incomplete")) {
+                    terminal = true;
+                }
                 match p.feed(&event, &url) {
                     Ok(chunks) => for c in chunks { yield Ok(c); },
                     Err(e) => { yield Err(e); return; }
                 }
+            }
+            if !terminal {
+                yield Err(ProviderError::StreamCut("the response stream ended before response.completed or response.incomplete".into()));
             }
         };
         Ok(Box::pin(s))
@@ -679,7 +699,12 @@ impl ResponsesStreamParser {
                     out.push(self.chunk(ChatCompletionDelta { content: Some(t), ..Default::default() }, None));
                 }
             }
-            "response.failed" => return Err(response_failed(event, url)),
+            // A cancelled response is a failure like a failed one, not a cut
+            // stream: it ends the turn on the provider's error.
+            "response.failed" | "response.cancelled" => return Err(response_failed(event, url)),
+            // An `error` event mid-stream is the provider's error, not a
+            // reason to let a partial reply end as complete.
+            "error" => return Err(response_failed(event, url)),
             "response.function_call_arguments.delta" => {
                 let (cid, inline) = self.resolve(event);
                 let args = delta_text();
@@ -742,6 +767,13 @@ impl ResponsesStreamParser {
                 if let Some(u) = event.pointer("/response/usage").filter(|u| u.as_object().map(|o| !o.is_empty()).unwrap_or(false)) {
                     out.push(ChatCompletionChunk::usage_only(&self.response_id, &self.model, ResponsesHandler::usage_of(u)));
                 }
+                // A reply cut at the output limit ends as `length`, winning
+                // over the `stop` an earlier `response.output_text.done`
+                // already sent: the assembler keeps the last finish reason,
+                // and the agent continues a cut-off reply only when it says so.
+                if etype == "response.incomplete" && event.pointer("/response/incomplete_details/reason").and_then(|v| v.as_str()) == Some("max_output_tokens") {
+                    out.push(self.chunk(ChatCompletionDelta::default(), Some("length")));
+                }
             }
             _ => {}
         }
@@ -749,11 +781,16 @@ impl ResponsesStreamParser {
     }
 }
 
-fn response_failed(event: &Value, url: &str) -> ProviderError {
-    let error = event.pointer("/response/error").filter(|v| v.is_object()).or_else(|| event.get("error")).cloned().unwrap_or(json!({}));
+pub(crate) fn response_failed(event: &Value, url: &str) -> ProviderError {
+    // `response.failed` carries the error under `/response/error`; a stream
+    // `error` event may carry it top-level, or bare on the event itself.
+    let error = event.pointer("/response/error").or_else(|| event.get("error")).filter(|v| v.is_object()).cloned().unwrap_or_else(|| event.clone());
     let code = error.get("code").and_then(|v| v.as_str()).unwrap_or("");
     let etype = error.get("type").and_then(|v| v.as_str()).unwrap_or("");
-    let message = error.get("message").and_then(|v| v.as_str()).unwrap_or("response.failed event received").to_string();
+    // The default names the event that arrived: `response.cancelled` may
+    // carry no error of its own.
+    let said = event.get("type").and_then(Value::as_str).unwrap_or("response.failed");
+    let message = error.get("message").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| format!("{said} event received"));
     let status = if matches!(code, "server_is_overloaded" | "slow_down") || etype == "service_unavailable_error" {
         503
     } else if matches!(code, "rate_limit_exceeded" | "insufficient_quota")

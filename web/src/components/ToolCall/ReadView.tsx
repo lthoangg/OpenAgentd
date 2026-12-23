@@ -23,6 +23,10 @@ function parseArgs(args: string): { path: string } {
   return { path: 'file' }
 }
 
+// The folder rules the agent appends to a read's result are for the model;
+// the server strips them before the client sees a result (the row's own
+// record says what was appended). The view hides nothing, so a file whose
+// content itself carries the marker is shown in full.
 function parseReadResult(result?: string): { label: string; body: string; startLine: number } {
   if (!result) return { label: '', body: '', startLine: 1 }
   const match = result.match(/^\[(\d+)-(\d+)\/(\d+)\]\n([\s\S]*)$/)

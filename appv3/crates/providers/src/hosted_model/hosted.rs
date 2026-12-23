@@ -78,7 +78,7 @@ impl From<ProviderError> for HostedError {
             ProviderError::Http { status, .. } if matches!(status, 408 | 429) || status >= 500 => HostedError::Unreachable(format!("HTTP {status}")),
             ProviderError::Http { .. } => HostedError::NotAvailable,
             ProviderError::Invalid(_) => HostedError::Malformed,
-            ProviderError::Network(m) | ProviderError::NetworkPermanent(m) | ProviderError::Other(m) => HostedError::Unreachable(m),
+            ProviderError::Network(m) | ProviderError::NetworkPermanent(m) | ProviderError::StreamCut(m) | ProviderError::Other(m) => HostedError::Unreachable(m),
         }
     }
 }

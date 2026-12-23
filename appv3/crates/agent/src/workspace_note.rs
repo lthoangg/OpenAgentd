@@ -23,7 +23,7 @@
 
 use appv3_core::machine::Machine;
 use appv3_db::{self as db, DbPool, NewMessage};
-use serde_json::{json, Map};
+use serde_json::{json, Map, Value};
 use std::path::Path;
 
 pub use appv3_db::{PROJECT_INSTRUCTIONS_KEY, WORKSPACE_NOTE_KEY};
@@ -155,7 +155,9 @@ fn note(key: &str, workspace: &str, text: String) -> NewMessage {
 }
 
 /// Where a project's instructions may be, in the order they are looked for.
-const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", ".agents/AGENTS.md"];
+/// `CLAUDE.md` comes last: it is read only when neither `AGENTS.md` file
+/// has text.
+const INSTRUCTION_FILES: [&str; 3] = ["AGENTS.md", ".agents/AGENTS.md", "CLAUDE.md"];
 
 /// `workspace`'s instructions file (its name from the root) and text: the
 /// first that has any. The global `AGENTS.md` is never one of them (a
@@ -179,7 +181,36 @@ pub fn instructions_note(source: &str, body: &str, replaces: bool) -> String {
     format!("<project_instructions source=\"{source}\">\n{lead}{body}\n</project_instructions>")
 }
 
-fn is_chat(path: &str) -> bool {
+/// A tool row's meta key recording the folder rules its result carries: the
+/// workspace-relative `AGENTS.md` paths appended to the content, in order.
+/// The conversation's "shown" decision reads the rows' records, not result
+/// text (`agent::agent::dispatch`).
+pub const NESTED_RULES_EXTRA: &str = "nested_rules";
+
+/// A tool row's meta key recording how many bytes of folder rules its
+/// content ends with (the separator included), written with
+/// [`NESTED_RULES_EXTRA`]: the API shows a result without the rules the
+/// model reads.
+pub const NESTED_RULES_BYTES_EXTRA: &str = "nested_rules_bytes";
+
+/// The content without the folder rules the row's meta records as appended,
+/// if and only if the content really ends with what the record says: only
+/// `read` and successful `patch` results carry rules, and a row without the
+/// record — or one whose content and record disagree — is returned as it is.
+pub fn content_without_nested_rules<'a>(content: &'a str, extra: Option<&Value>) -> &'a str {
+    let Some(n) = extra.and_then(|e| e.get(NESTED_RULES_BYTES_EXTRA)).and_then(Value::as_u64).map(|n| n as usize) else {
+        return content;
+    };
+    // The appended rules always start with the separator and a block: a
+    // mismatch means the record and the content disagree, and the content
+    // is shown as it is.
+    match content.len().checked_sub(n).and_then(|cut| content.split_at_checked(cut)) {
+        Some((shown, rules)) if rules.starts_with("\n\n<project_instructions") => shown,
+        _ => content,
+    }
+}
+
+pub(crate) fn is_chat(path: &str) -> bool {
     appv3_core::settings::settings().workspace_mode(Some(Path::new(path))) == "chat"
 }
 

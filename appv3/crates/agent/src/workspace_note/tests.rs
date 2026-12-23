@@ -2,6 +2,33 @@ use super::*;
 use crate::workspace_files::WORKSPACE_FILES_KEY;
 use appv3_core::machine::check_table;
 
+/// The rules a row's record names are stripped from its content for the
+/// reader; a file whose content carries the marker text without the record
+/// is shown as it is.
+#[test]
+fn the_rules_a_record_names_are_stripped_and_nothing_else() {
+    let rules = "\n\n<project_instructions source=\"crates/AGENTS.md\">\nCrates rule.\n</project_instructions>";
+    let content = format!("[1-1/1]\nhello{rules}");
+    let extra = json!({"nested_rules_bytes": rules.len()});
+    assert_eq!(content_without_nested_rules(&content, Some(&extra)), "[1-1/1]\nhello");
+    // No record: nothing is stripped.
+    assert_eq!(content_without_nested_rules(&content, None), content);
+    // Record and content disagree: the content is shown as it is.
+    let wrong = json!({"nested_rules_bytes": rules.len() + 5});
+    assert_eq!(content_without_nested_rules(&content, Some(&wrong)), content);
+    // Marker text inside a file's content is content.
+    let marker = "see <project_instructions source=\"x/AGENTS.md\">docs</project_instructions> inside";
+    assert_eq!(content_without_nested_rules(marker, None), marker);
+}
+
+/// A record that disagrees with the content can point inside a character:
+/// the content is shown as it is, and the request does not panic.
+#[test]
+fn a_rules_record_that_points_inside_a_character_changes_nothing() {
+    let content = "[1-1/1]\ncà phê";
+    assert_eq!(content_without_nested_rules(content, Some(&json!({ NESTED_RULES_BYTES_EXTRA: 1 }))), content);
+}
+
 async fn session(pool: &DbPool, workspace: &str) -> String {
     let id = uuid::Uuid::now_v7();
     db::create_session(pool, db::NewSession { id: Some(id), workspace: workspace.into(), ..Default::default() }).await.unwrap();
@@ -106,6 +133,36 @@ async fn instructions_come_from_the_first_file_with_text_within_the_cap() {
     std::fs::create_dir_all(&big).unwrap();
     std::fs::write(big.join("AGENTS.md"), "x".repeat(crate::hooks::basic::MAX_AGENTS_MD_BYTES as usize + 1)).unwrap();
     assert_eq!(project_instructions(&big), None, "a file over the cap is skipped");
+}
+
+/// `CLAUDE.md` is the last instruction file: the workspace's instructions
+/// only when neither `AGENTS.md` nor `.agents/AGENTS.md` has text.
+#[tokio::test]
+async fn claude_md_is_read_only_when_the_agents_files_have_no_text() {
+    let (dir, _pool) = pool().await;
+    let only = dir.path().join("only-claude");
+    std::fs::create_dir_all(&only).unwrap();
+    std::fs::write(only.join("CLAUDE.md"), "Claude rule.\n").unwrap();
+    assert_eq!(project_instructions(&only), Some(("CLAUDE.md", "Claude rule.".to_string())));
+
+    let root_wins = dir.path().join("root-wins");
+    std::fs::create_dir_all(&root_wins).unwrap();
+    std::fs::write(root_wins.join("AGENTS.md"), "Root rule.").unwrap();
+    std::fs::write(root_wins.join("CLAUDE.md"), "Claude rule.").unwrap();
+    assert_eq!(project_instructions(&root_wins).map(|(s, _)| s), Some("AGENTS.md"));
+
+    let nested_wins = dir.path().join("nested-wins");
+    std::fs::create_dir_all(nested_wins.join(".agents")).unwrap();
+    std::fs::write(nested_wins.join(".agents/AGENTS.md"), "Nested rule.").unwrap();
+    std::fs::write(nested_wins.join("CLAUDE.md"), "Claude rule.").unwrap();
+    assert_eq!(project_instructions(&nested_wins).map(|(s, _)| s), Some(".agents/AGENTS.md"));
+
+    let empty_agents = dir.path().join("empty-agents");
+    std::fs::create_dir_all(empty_agents.join(".agents")).unwrap();
+    std::fs::write(empty_agents.join("AGENTS.md"), "  \n").unwrap();
+    std::fs::write(empty_agents.join(".agents/AGENTS.md"), "").unwrap();
+    std::fs::write(empty_agents.join("CLAUDE.md"), "Claude rule.").unwrap();
+    assert_eq!(project_instructions(&empty_agents).map(|(s, _)| s), Some("CLAUDE.md"));
 }
 
 /// Another folder (not a checkout of the same repository) brings its own

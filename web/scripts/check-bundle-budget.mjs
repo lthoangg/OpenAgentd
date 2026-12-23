@@ -40,7 +40,7 @@ export function measureBundle(directory) {
 // Surfaces kept out of the startup path (`web/src/lib/lazy-surface.tsx`):
 // each loads on first use or while the app is idle after it starts. A static
 // import from startup code would quietly put it back; this check fails then.
-export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView', 'PhoneDashboard', 'MermaidBlock', 'DesignFeedbackViews', 'PlanCommentsViews']
+export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView', 'PhoneDashboard', 'MermaidBlock', 'DesignFeedbackViews', 'PlanCommentsViews', 'OpenWorkspaceView']
 
 // The startup path loads everything not behind a dynamic import. History:
 // features had grown it from 2.37 MB / 705 kB gzip (early October) to
@@ -284,6 +284,9 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // eagerGzipBytes. The cards for Preview comments and plan comments, drawn only
 // in a message or draft that carries them, moved behind lazySurface instead,
 // as pasted text did.
+// Taking back a cut reply's text before its retry went 107 bytes over
+// eagerGzipBytes; the Open workspace… dialog, drawn only once opened, moved
+// behind lazySurface instead.
 export const LIMITS = { eagerBytes: 2_039_140, eagerGzipBytes: 690_000, largestChunkBytes: 1_031_800 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */

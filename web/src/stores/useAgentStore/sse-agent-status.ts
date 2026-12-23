@@ -8,12 +8,50 @@ import { applyFailure, isProviderFailure } from './failure-state'
 import { appendLocalBlocks, ensureAgent } from './helpers'
 import { applyRun, isLiveStatus, markRowRunning, reportAgents, setAgentStatus } from './run-state'
 import { commitLiveBlocks } from './sse-turn'
-import type { AgentError, StoreSet } from './types'
+import type { AgentError, AgentStore, StoreSet } from './types'
 import type { ContentBlock } from '@/api/types'
 
 /** When a refusal lifts (unix seconds), as the hosted model's error says; the stop card counts down to it. */
 function resetsAtOf(d: Record<string, unknown> | undefined): number | undefined {
   return typeof d?.resets_at === 'number' ? d.resets_at : undefined
+}
+
+/**
+ * The provider's failure as a card in the failed agent's transcript and the
+ * lead's, once each. ``ended`` says whose live reply is over.
+ */
+function showProviderError(
+  draft: AgentStore,
+  agent: string | undefined,
+  { title, message, code, details, resetsAt }: { title?: string; message: string; code?: string; details?: string; resetsAt?: number },
+  ended: (target: string) => boolean,
+) {
+  const targets = new Set([agent, draft.leadName].filter((name): name is string => Boolean(name)))
+  if (targets.size === 0) targets.add(Object.keys(draft.agentStreams)[0] || 'lead')
+  const isShown = (b: ContentBlock) =>
+    b.type === 'provider_status' && b.extra?.status === 'error' && (b.extra?.message === message || b.content === message)
+  for (const target of targets) {
+    ensureAgent(draft, target)
+    const stream = draft.agentStreams[target]
+    if (stream.currentBlocks.some(isShown) || stream.blocks.some(isShown)) continue
+    if (ended(target)) commitLiveBlocks(draft, stream, Date.now())
+    appendLocalBlocks(stream, [{
+      id: generateBlockId(),
+      type: 'provider_status',
+      content: message,
+      extra: {
+        type: 'provider_status',
+        status: 'error',
+        title: title || 'Model error',
+        message,
+        code,
+        details,
+        resets_at: resetsAt,
+        category: 'provider',
+      },
+      timestamp: new Date(),
+    }])
+  }
 }
 
 export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
@@ -70,41 +108,9 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       }
 
       if (lastErr && isProviderFailure(errTitle, lastErr, errCode, errCategory)) {
-        const targets = new Set<string>()
-        if (agent) targets.add(agent)
-        if (draft.leadName) targets.add(draft.leadName)
-
-        for (const targetAgent of targets) {
-          ensureAgent(draft, targetAgent)
-          const stream = draft.agentStreams[targetAgent]
-          const alreadyHas = stream.currentBlocks.some(
-            (b) => b.type === 'provider_status' && b.extra?.status === 'error' && (b.extra?.message === lastErr || b.content === lastErr)
-          ) || stream.blocks.some(
-            (b) => b.type === 'provider_status' && b.extra?.status === 'error' && (b.extra?.message === lastErr || b.content === lastErr)
-          )
-          if (!alreadyHas) {
-            // The agent that failed is done; a lead told of a
-            // member's failure may still be mid-turn.
-            if (targetAgent === agent) commitLiveBlocks(draft, stream, Date.now())
-            const errorBlock: ContentBlock = {
-              id: generateBlockId(),
-              type: 'provider_status',
-              content: lastErr,
-              extra: {
-                type: 'provider_status',
-                status: 'error',
-                title: errTitle || 'Model error',
-                message: lastErr,
-                code: errCode,
-                details: errDetails,
-                resets_at: errResetsAt,
-                category: 'provider',
-              },
-              timestamp: new Date(),
-            }
-            appendLocalBlocks(stream, [errorBlock])
-          }
-        }
+        // The agent that failed is done; a lead told of a member's failure may
+        // still be mid-turn.
+        showProviderError(draft, agent, { title: errTitle, message: lastErr, code: errCode, details: errDetails, resetsAt: errResetsAt }, (target) => target === agent)
       }
     }
     if (status !== 'working') reportAgents(draft)
@@ -156,43 +162,9 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
     const lead = draft.leadName ? draft.agentStreams[draft.leadName] : undefined
     if (lead && isLiveStatus(lead.status)) setAgentStatus(lead, 'error', message)
 
-    const effectiveAgent = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'lead'
     if (isProviderFailure(title, message, code, category)) {
-      const targets = new Set<string>()
-      if (agent) targets.add(agent)
-      if (draft.leadName) targets.add(draft.leadName)
-      if (targets.size === 0) targets.add(effectiveAgent)
-
-      for (const targetAgent of targets) {
-        ensureAgent(draft, targetAgent)
-        const stream = draft.agentStreams[targetAgent]
-        const alreadyHas = stream.currentBlocks.some(
-          (b) => b.type === 'provider_status' && b.extra?.status === 'error' && (b.extra?.message === message || b.content === message)
-        ) || stream.blocks.some(
-          (b) => b.type === 'provider_status' && b.extra?.status === 'error' && (b.extra?.message === message || b.content === message)
-        )
-        if (!alreadyHas) {
-          // The turn is over: nothing more streams in ahead of the error.
-          commitLiveBlocks(draft, stream, Date.now())
-          const errorBlock: ContentBlock = {
-            id: generateBlockId(),
-            type: 'provider_status',
-            content: message,
-            extra: {
-              type: 'provider_status',
-              status: 'error',
-              title: title || 'Model error',
-              message,
-              code,
-              details,
-              resets_at: resetsAt,
-              category: 'provider',
-            },
-            timestamp: new Date(),
-          }
-          appendLocalBlocks(stream, [errorBlock])
-        }
-      }
+      // The turn is over: nothing more streams in ahead of the error.
+      showProviderError(draft, agent, { title, message, code, details, resetsAt }, () => true)
     }
   })
 }

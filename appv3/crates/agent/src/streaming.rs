@@ -724,6 +724,9 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
     // The loop below races the interrupt and hard-cancel, so Stop always
     // ends a call that is waiting for the network to come back.
     let mut rs = RetryStream::new(a.provider.clone(), a.label, &wire, tools, kwargs, Some((a.hooks, a.ctx)), effective_interrupt.clone()).retry_network_indefinitely();
+    for h in a.hooks {
+        h.on_model_attempt(a.ctx).await;
+    }
     loop {
         if effective_interrupt.as_ref().map(|e| e.is_set()).unwrap_or(false) {
             break;
@@ -754,6 +757,9 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
                 last_output = None;
                 response_id = None;
                 id_mixed = false;
+                for h in a.hooks {
+                    h.on_model_attempt(a.ctx).await;
+                }
                 continue;
             }
             RetryItem::Chunk(c) => c,
@@ -929,5 +935,7 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
 
 #[cfg(test)]
 mod response_id_tests;
+#[cfg(test)]
+mod retried_reply_tests;
 #[cfg(test)]
 mod tests;

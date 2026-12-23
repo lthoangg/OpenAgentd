@@ -162,6 +162,29 @@ pub fn message(agent: &str, text: &str, metadata: Option<Value>) -> Envelope {
     Envelope::typed(json!({"type": "message", "agent": agent, "text": text, "metadata": meta(metadata)}))
 }
 
+/// What one attempt at a reply has sent to the live feed. Text is counted in
+/// UTF-16 units, as a web client measures a string.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Streamed {
+    pub text_chars: usize,
+    pub thinking_chars: usize,
+    pub tool_call_ids: Vec<String>,
+}
+
+pub fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// A reply was cut midway and is asked for again: `sent`, the end of what the
+/// agent streamed, no longer counts. It says how much because text before it,
+/// from an earlier reply of the turn, stays.
+pub fn reply_reset(agent: &str, sent: &Streamed) -> Envelope {
+    Envelope::typed(json!({
+        "type": "reply_reset", "agent": agent, "text_chars": sent.text_chars, "thinking_chars": sent.thinking_chars,
+        "tool_call_ids": sent.tool_call_ids, "metadata": {}
+    }))
+}
+
 /// `metadata` names the `model` / `thinking_level` that called the tool.
 pub fn tool_call(agent: &str, tool_call_id: Option<&str>, name: &str, metadata: Option<Value>) -> Envelope {
     Envelope::typed(json!({"type": "tool_call", "agent": agent, "tool_call_id": tool_call_id, "name": name, "metadata": meta(metadata)}))
@@ -400,6 +423,7 @@ mod tests {
             provider_status("a", &ProviderStatus::default()),
             agent_not_configured("a", "m"),
             agent_status("a", "idle", None),
+            reply_reset("a", &Streamed::default()),
             question_asked(&question),
             question_answered("q", "s", &json!({})),
             question_dismissed("q", "s", "dismissed"),

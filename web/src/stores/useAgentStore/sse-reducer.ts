@@ -6,7 +6,7 @@ import { applyQuestionResolution } from './question-state'
 import { markRowWaiting } from './run-state'
 import { onAgentNotConfigured, onAgentStatus, onError, onProviderStatus } from './sse-agent-status'
 import { onSummarizationContent, onSummarizationEnd, onSummarizationStart } from './sse-compaction'
-import { applySSEDeltaBatch, onNestedToolEnd, onToolCall, onToolEnd, onToolStart } from './sse-content'
+import { applySSEDeltaBatch, onNestedToolEnd, onReplyReset, onToolCall, onToolEnd, onToolStart } from './sse-content'
 import { onQuestionAsked, onQuestionResolved } from './sse-questions'
 import { onDone, onQueuedTurnStart } from './sse-turn'
 import { onUsage } from './sse-usage'
@@ -47,6 +47,11 @@ export function createSSEHandler({ set, get }: CreateSSEHandlerArgs) {
       case 'thinking':
       case 'message': {
         applySSEDeltaBatch(set, [{ type, data: d }])
+        break
+      }
+
+      case 'reply_reset': {
+        onReplyReset(set, d)
         break
       }
 

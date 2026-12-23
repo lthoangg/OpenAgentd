@@ -5,6 +5,7 @@
  */
 import {
   appendStreamedInto,
+  dropStreamedInto,
   initToolInto,
   addToolInto,
   appendToolOutputInto,
@@ -133,6 +134,14 @@ export function applySSEDeltaBatch(set: StoreSet, events: BufferedSSEDelta[]) {
   if (events.length === 0) return
   set((draft) => {
     for (const event of events) applyBufferedSSEDelta(draft, event)
+  })
+}
+
+/** A reply was cut midway and is asked for again: what the cut attempt sent goes. */
+export function onReplyReset(set: StoreSet, d: Record<string, unknown>) {
+  set((draft) => {
+    const stream = draft.agentStreams[d.agent as string]
+    if (stream) dropStreamedInto(stream.currentBlocks, d.text_chars as number, d.thinking_chars as number, d.tool_call_ids as string[])
   })
 }
 

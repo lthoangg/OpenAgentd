@@ -1,7 +1,7 @@
 //! `StreamPublisherHook` — publishes agent events to the stream store.
 
 use super::{AgentState, Hook, ModelRequest, RunContext, SharedMeta, ToolCallScope};
-use crate::events::{self, Envelope, ProviderStatus, UsageFrame};
+use crate::events::{self, utf16_len, Envelope, ProviderStatus, Streamed, UsageFrame};
 use crate::stream_store::store;
 use appv3_providers::{AssistantMessage, ChatCompletionChunk, ToolCall};
 use async_trait::async_trait;
@@ -46,6 +46,13 @@ impl ToolIdResolver {
     pub fn resolve_end(&mut self, internal: &str) -> String {
         self.resolved.remove(internal).unwrap_or_else(|| internal.to_string())
     }
+    /// Calls a cut attempt announced and that will never start.
+    fn forget(&mut self, ids: &[String]) {
+        self.queues.retain(|_, q| {
+            q.retain(|id| !ids.contains(id));
+            !q.is_empty()
+        });
+    }
 }
 
 /// The model a live event names: the one the stored row will carry
@@ -79,6 +86,8 @@ pub struct StreamPublisherHook {
     /// content or tool-call delta after it; their gap is how long it thought.
     reasoning_span: Mutex<(Option<Instant>, Option<Instant>)>,
     totals: Mutex<Totals>,
+    /// What the model call's current attempt has streamed.
+    attempt: Mutex<Streamed>,
 }
 
 impl StreamPublisherHook {
@@ -92,6 +101,7 @@ impl StreamPublisherHook {
             model_started: Mutex::new(None),
             reasoning_span: Mutex::new((None, None)),
             totals: Mutex::new(Totals::default()),
+            attempt: Mutex::new(Streamed::default()),
         }
     }
 
@@ -163,7 +173,18 @@ impl Hook for StreamPublisherHook {
     async fn before_model(&self, _ctx: &RunContext, _state: &mut AgentState, _req: &ModelRequest) -> Option<ModelRequest> {
         *self.model_started.lock().unwrap() = Some(Instant::now());
         *self.reasoning_span.lock().unwrap() = (None, None);
+        *self.attempt.lock().unwrap() = Streamed::default();
         None
+    }
+
+    async fn on_model_attempt(&self, _ctx: &RunContext) {
+        let sent = std::mem::take(&mut *self.attempt.lock().unwrap());
+        if sent == Streamed::default() {
+            return;
+        }
+        *self.reasoning_span.lock().unwrap() = (None, None);
+        self.resolver.lock().unwrap().forget(&sent.tool_call_ids);
+        self.push(events::reply_reset(&self.agent, &sent));
     }
 
     async fn after_model(&self, _ctx: &RunContext, state: &mut AgentState, resp: &mut AssistantMessage) {
@@ -214,10 +235,12 @@ impl Hook for StreamPublisherHook {
         }
         if self.publish_reasoning {
             if let Some(r) = d.reasoning_content.as_deref().filter(|s| !s.is_empty()) {
+                self.attempt.lock().unwrap().thinking_chars += utf16_len(r);
                 self.push(events::thinking(&self.agent, r, Some(metadata.clone())));
             }
         }
         if let Some(c) = d.content.as_deref().filter(|s| !s.is_empty()) {
+            self.attempt.lock().unwrap().text_chars += utf16_len(c);
             self.push(events::message(&self.agent, c, Some(metadata.clone())));
         }
         for tc in d.tool_calls.iter().flatten() {
@@ -232,6 +255,7 @@ impl Hook for StreamPublisherHook {
             if !self.resolver.lock().unwrap().register(&name, &id) {
                 continue;
             }
+            self.attempt.lock().unwrap().tool_call_ids.push(id.clone());
             self.push(events::tool_call(&self.agent, Some(&id), &name, Some(metadata.clone())));
         }
     }

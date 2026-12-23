@@ -9,6 +9,7 @@ export const SSE_EVENT_TYPES = [
   'session',
   'thinking',
   'message',
+  'reply_reset',
   'tool_call',
   'tool_start',
   'tool_output_delta',

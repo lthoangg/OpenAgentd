@@ -68,6 +68,11 @@ impl ToolCallReplay {
         self.phase.started()
     }
 
+    /// Announced by `agent` under one of `ids` and never started.
+    pub(super) fn only_announced(&self, agent: &str, ids: &[Value]) -> bool {
+        self.phase == ToolPhase::Announced && self.agent == agent && self.id.as_deref().is_some_and(|id| ids.iter().any(|i| i == id))
+    }
+
     fn claim_agent(&mut self, agent: &str) {
         if !agent.is_empty() && self.agent.is_empty() {
             self.agent = agent.into();

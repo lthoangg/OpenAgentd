@@ -134,6 +134,10 @@ pub trait Hook: Send + Sync {
     async fn before_model_call(&self, _ctx: &RunContext, _state: &mut AgentState, _system_prompt: &str) -> bool {
         false
     }
+    /// The reply starts from nothing: the call's first request, or a retry
+    /// after a cut one. What `on_model_delta` got since `before_model` no
+    /// longer counts.
+    async fn on_model_attempt(&self, _ctx: &RunContext) {}
     async fn on_model_delta(&self, _ctx: &RunContext, _state: &AgentState, _chunk: &ChatCompletionChunk) {}
     async fn after_model(&self, _ctx: &RunContext, _state: &mut AgentState, _resp: &mut AssistantMessage) {}
     async fn on_rate_limit(&self, _ctx: &RunContext, _retry_after: i64, _attempt: i64, _max_attempts: i64) {}

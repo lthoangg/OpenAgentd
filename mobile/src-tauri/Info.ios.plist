@@ -26,8 +26,10 @@
     <key>NSAllowsLocalNetworking</key>
     <true/>
   </dict>
-  <!-- Only standard HTTPS/TLS from the OS: exempt from export documentation,
-       so App Store Connect does not ask on every TestFlight upload. -->
+  <!-- Besides HTTPS, the app has its own standard encryption for the link to
+       the user's computer (Noise with X25519 and AES-GCM). Apple asks for a
+       document for that only in the French App Store, where the app is not
+       offered; see oad/ios-store before changing the storefronts. -->
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
   <key>NSCameraUsageDescription</key>

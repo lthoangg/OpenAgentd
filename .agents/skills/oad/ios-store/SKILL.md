@@ -183,6 +183,16 @@ App Store only (not needed for TestFlight):
   `NSPrivacyCollectedDataTypes` in `mobile/src-tauri/PrivacyInfo.xcprivacy`, and the
   site in step; publish the label on the website (the API cannot set it; without it
   the submission fails with `APP_DATA_USAGES_REQUIRED`). Fill the Accessibility labels.
+- Encryption: the app ships standard encryption that is not iOS's own (the
+  Noise link to the computer, `native/cloud`). Apple
+  [asks for a French encryption declaration](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)
+  for that only when the app is sold in France, so
+  `ITSAppUsesNonExemptEncryption` is false in `mobile/src-tauri/Info.ios.plist`.
+  Before France is added to the storefronts, the maintainer uploads the
+  declaration under App Information → App Encryption Documentation and the key
+  changes with it. Check a storefront without signing in:
+  `https://itunes.apple.com/lookup?id=6831600179&country=fr` (`resultCount` 0
+  means not offered there).
 - Submitting: `submit-app-store.yml` (`mobile/scripts/asc-app-store.py`) renames
   the open App Store version to the release version (or creates it) with
   `AFTER_APPROVAL`, attaches the build by version and number, sets What's New,

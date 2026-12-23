@@ -23,6 +23,8 @@ interface ViewErrorBoundaryProps {
   description?: string
   /** Set for an overlay: Close (and Escape) leaves it; Retry tries again. */
   onClose?: () => void
+  /** Told when an error is caught, for a caller that gates its own subtree. */
+  onCaught?: (error: Error) => void
 }
 
 interface ViewErrorBoundaryState {
@@ -43,6 +45,7 @@ export class ViewErrorBoundary extends Component<ViewErrorBoundaryProps, ViewErr
 
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     console.error('ViewErrorBoundary caught render error', error, info.componentStack)
+    this.props.onCaught?.(error)
   }
 
   render() {

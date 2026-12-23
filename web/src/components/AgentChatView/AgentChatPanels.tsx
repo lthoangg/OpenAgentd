@@ -62,6 +62,7 @@ export function AgentChatPanels({
   onCloseQuickOpen,
 }: AgentChatPanelsProps) {
   const schedulerOpened = useOpenedOnce(schedulerOpen)
+  const [schedulerFailed, setSchedulerFailed] = useState(false)
   // ⌘K and ⌘P open the same overlay; only its scope differs.
   const files = {
     workspaceFiles: quickOpenWorkspaceFiles,
@@ -71,11 +72,24 @@ export function AgentChatPanels({
   }
   return (
     <>
+      {/* The panel stays mounted once opened so it can fade out; a surface
+          that failed has nothing to fade, and stays unmounted after Close
+          until it is opened again — which tries the load once more. */}
       {schedulerOpened && (
-        <SchedulerPanel
-          open={schedulerOpen}
+        <ViewErrorBoundary
+          resetKey={schedulerOpen}
+          title="Couldn't show Automations"
+          description={REST_OK}
           onClose={onCloseScheduler}
-        />
+          onCaught={() => setSchedulerFailed(true)}
+        >
+          {(schedulerOpen || !schedulerFailed) && (
+            <SchedulerPanel
+              open={schedulerOpen}
+              onClose={onCloseScheduler}
+            />
+          )}
+        </ViewErrorBoundary>
       )}
       {/* ⌘K and ⌘P open the same overlay slot, so one boundary covers both:
           a palette that fails to load stays its own — Close (or Escape)

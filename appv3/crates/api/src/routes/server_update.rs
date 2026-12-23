@@ -12,7 +12,7 @@
 //! route (`/api/desktop/update-request`) and runs the updater it already
 //! has, which installs the signed release from the app's own feed. Nothing
 //! in the request chooses what is installed. An app that cannot (Linux
-//! before 4.7) reports `desktop_sidecar`.
+//! before 4.6) reports `desktop_sidecar`.
 //!
 //! POST takes no input. For the CLI background server it starts `agentd
 //! upgrade --from-server`, which

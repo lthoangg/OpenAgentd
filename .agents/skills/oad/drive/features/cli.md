@@ -24,7 +24,7 @@ Journey: [`cli.mjs`](../scripts/journeys/cli.mjs).
 
 - The drive's backend is `server serve`, not `server start`, so the journey
   writes what `server start` leaves (the address in `config/server.yaml`,
-  the pid in `state/openagentd.pid`) before the CLI looks for it.
+  the `pid=… state=running` record in `state/openagentd.pid`) before the CLI looks for it.
 - The CLI runs with the same sandbox environment as the backend.
 - The busy step uses `drive:shell` with `sleep 6`.
 

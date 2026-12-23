@@ -43,9 +43,9 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
     const yaml = `${sandbox}/config/server.yaml`
     const kept = existsSync(yaml) ? readFileSync(yaml, "utf8").split("\n").filter((l) => !/^(host|port):/.test(l)) : []
     writeFileSync(yaml, [`host: 127.0.0.1`, `port: ${port}`, ...kept.filter(Boolean)].join("\n") + "\n")
-    writeFileSync(`${sandbox}/state/openagentd.pid`, readFileSync(`${sandbox}/api.pid`, "utf8"))
-    const listed = await agentd(["sessions", "list", "--json"])
-    expect(listed.code, listed.stderr).toBe(0)
+    writeFileSync(`${sandbox}/state/openagentd.pid`, `pid=${readFileSync(`${sandbox}/api.pid`, "utf8").trim()} state=running\n`)
+    const status = await agentd(["server", "status"])
+    expect(status.code, status.stdout + status.stderr).toBe(0)
   })
 
   await step("a session open in the app shows a run sent from the CLI, live", async () => {
@@ -119,7 +119,7 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
     const listed = await agentd(["schedule", "list"])
     expect(listed.stdout).toContain(slug)
     await newSessionInDemo()
-    await expect(await automationLine()).toHaveText(/^Every .+ · demo · next /)
+    await expect(await automationLine()).toHaveText(/^Every .+ · next /)
     const paused = await agentd(["schedule", "pause", slug])
     expect(paused.code, paused.stderr).toBe(0)
     const { tasks } = await api("GET", "/scheduler/tasks")

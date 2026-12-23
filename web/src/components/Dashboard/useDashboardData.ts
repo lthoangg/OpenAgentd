@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCodingWorkspaceStatus, getCodingWorkspaceTree } from '@/api/client'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries'
-import { useActiveSessionsQuery, useSessionsQuery } from '@/queries/useSessionsQuery'
+import { useActiveSessionsQuery, useRecentChatsQuery } from '@/queries/useSessionsQuery'
 import { sessionActivity } from '@/lib/active-sessions'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { buildDashboard, checkoutsToRead, type DashboardModel } from './model'
@@ -54,11 +54,11 @@ export function useDashboardData(options: { pollTail: boolean; clock?: boolean }
     if (read.length) setDone((list) => list.filter((d) => !read.includes(d.session.id)))
   }), [])
 
-  // Unread ones come from the recent list (the sidebar's), which also holds
-  // those that finished while the Dashboard was closed. One older than its
-  // loaded pages is left to the sidebar.
-  const recent = useSessionsQuery().data
+  // Unread ones come from the recent chats, which also hold those that
+  // finished while the Dashboard was closed. One older than that page is
+  // left to the sidebar.
   const unreadIds = useUnreadStore((state) => state.ids)
+  const recent = useRecentChatsQuery(unreadIds.length > 0).data
   const doneSessions = useMemo(() => {
     const finished = done.map((d) => d.session)
     const listed = new Set([...finished, ...active.filter((s) => sessionActivity(s) !== 'idle')].map((s) => s.id))

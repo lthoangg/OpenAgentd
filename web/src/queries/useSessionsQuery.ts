@@ -194,6 +194,20 @@ export function useActiveSessionsQuery() {
   })
 }
 
+/**
+ * The newest chats across every workspace, pinned ones included and agent
+ * sessions left out (one page): where the Dashboard finds its unread ones.
+ */
+export function useRecentChatsQuery(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.session.sessions.chats(),
+    queryFn: ({ signal }) => listSessions(null, 100, { sort: SORT, topLevel: true }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: () => undefined,
+    enabled,
+  })
+}
+
 const SEARCH_PAGE_SIZE = 30
 
 /**

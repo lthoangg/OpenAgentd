@@ -156,6 +156,7 @@ async fn send_reply_retry_and_guards() {
         (Some(app_sid.as_str()), Some("app"), Some(true), Some(1))
     );
     assert_eq!(from["session_title"], "Orders service");
+    assert!(from["sent_at"].is_string(), "the Dashboard counts from it: {from}");
     assert!(from.get("replied_at").is_none(), "the reply is the link's state, not the request's: {from}");
     let link = |sid: String| {
         let pool = pool.clone();

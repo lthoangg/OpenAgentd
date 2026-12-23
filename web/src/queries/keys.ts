@@ -37,6 +37,8 @@ export const queryKeys = {
       infinite: () => ['session', 'sessions', 'infinite'] as const,
       /** Running or waiting sessions across every workspace (one page). */
       active: () => ['session', 'sessions', 'active'] as const,
+      /** The newest chats across every workspace, without agent sessions (one page). */
+      chats: () => ['session', 'sessions', 'chats'] as const,
       search: (query: string) => ['session', 'sessions', 'search', query] as const,
       /**
        * One workspace's list. The sort joins the key only when it is not the

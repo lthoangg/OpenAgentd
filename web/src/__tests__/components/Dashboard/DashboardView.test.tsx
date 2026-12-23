@@ -15,7 +15,6 @@ import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
-import { codingSessionsQueryOptions } from '@/queries/useSessionsQuery'
 
 let width = 1000
 // The ground is 1000×600 and the diagram 1200×1000, so it can move either way.
@@ -38,7 +37,7 @@ const row = (id: string, workspace: string, activity: SessionResponse['activity'
   id, title: `Task ${id}`, agent_name: null, created_at: new Date().toISOString(), updated_at: null, workspace, activity, ...extra,
 })
 
-const recentKey = codingSessionsQueryOptions().queryKey
+const recentKey = queryKeys.session.sessions.chats()
 
 function setup(active: SessionResponse[], props: Parameters<typeof DashboardView>[0] = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -208,7 +207,7 @@ describe('Dashboard', () => {
 
   it('shows a finished chat nobody has read as Done, until it is read', async () => {
     width = 1000
-    // Finished while the Dashboard was closed: only the recent list and the unread mark know it.
+    // Finished while the Dashboard was closed: only the recent chats and the unread mark know it.
     useUnreadStore.setState({ ids: ['u'], failed: [] })
     const { client } = setup(busy)
     act(() => { client.setQueryData(recentKey, { pages: [{ data: [row('u', '/r/oad', 'idle')], has_more: false, next_cursor: null }], pageParams: [null] }) })

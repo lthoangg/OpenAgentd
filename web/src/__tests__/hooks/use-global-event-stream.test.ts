@@ -977,17 +977,22 @@ describe('handleGlobalEvent', () => {
     expect(useUnreadStore.getState().ids).toEqual(['current'])
   })
 
-  // The kept chat is mounted under these screens, not seen.
-  it('marks the kept session unread while the Dashboard or Sessions covers it', async () => {
+  // The kept chat is mounted under these screens, not seen; the last one is
+  // another chat still opening, while the store holds the one just left.
+  it('marks the kept session unread while the Dashboard, Sessions or another chat is on screen', async () => {
     const client = new QueryClient()
     useAgentStore.setState({ sessionId: 'current', reconcileTurnTail: mock(async () => {}) })
     try {
-      for (const path of ['/dashboard', '/sessions']) {
+      for (const path of ['/dashboard', '/sessions', '/servers', '/other']) {
         useUnreadStore.setState({ ids: [], failed: [] })
         window.history.replaceState(null, '', path)
         await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'current', status: 'completed' }, 1, () => 1)
         expect(useUnreadStore.getState().ids).toEqual(['current'])
       }
+      useUnreadStore.setState({ ids: [], failed: [] })
+      window.history.replaceState(null, '', '/current')
+      await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'current', status: 'completed' }, 1, () => 1)
+      expect(useUnreadStore.getState().ids).toEqual([])
     } finally {
       window.history.replaceState(null, '', '/')
     }

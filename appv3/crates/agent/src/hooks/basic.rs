@@ -344,8 +344,10 @@ impl Hook for QueuedInjectionHook {
         // The UI shows only what the user wrote.
         let visible: Vec<&appv3_db::SessionMessage> = queued.iter().filter(|r| !appv3_db::is_attached_row(r)).collect();
         self.switch_for(state, &visible).await;
-        // A steer of yours restarts the Dashboard's clock; no turn starts to say so.
-        if let Some(row) = visible.iter().rev().find(|r| r.is_from_user()) {
+        // A steer of yours, or a request another agent sent, moves the
+        // Dashboard's clock; no turn starts to say so.
+        let sent = |r: &appv3_db::SessionMessage| r.extra_json().is_some_and(|e| e.get("sent_from").is_some_and(|v| !v.is_null()));
+        if let Some(row) = visible.iter().rev().find(|r| r.is_from_user() || sent(r)) {
             crate::broadcaster::publish_session_activity(&self.session_id, &row.created_at);
         }
         let ids: Vec<String> = visible.iter().map(|r| appv3_db::codec::api_uuid(&r.id)).collect();
@@ -405,6 +407,26 @@ mod tests {
         assert_eq!(offloaded_path(&compact), Some(spill.to_str().unwrap()));
         assert!(compact.contains("Size: 11 bytes (full output)"), "{compact}");
         assert_eq!(saved_files(&own), 0, "no second, cut copy");
+    }
+
+    /// A request taken up in the middle of a turn starts none, so this is all
+    /// that tells the Dashboard to read the session's clock again.
+    #[tokio::test]
+    async fn taking_up_a_queued_message_announces_it_unless_it_is_a_report() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = appv3_db::create_pool(dir.path().join("t.db")).await.unwrap();
+        let sid = appv3_db::codec::api_uuid(&appv3_db::create_session(&pool, Default::default()).await.unwrap().id);
+        let hook = QueuedInjectionHook { session_id: sid.clone(), lead_session_id: None, agent_name: "a".into(), pool: pool.clone(), support_interrupt: true, switch: None };
+        let ctx = RunContext { session_id: Some(sid.clone()), run_id: "run".into(), agent_name: "a".into(), workspace: None };
+        let mut heard = crate::broadcaster::broadcaster().tap("session_activity");
+        for (extra, announced) in [(None, true), (Some(json!({"sent_from": {"session_id": sid}})), true), (Some(json!({"from_agent": "explorer"})), false)] {
+            let extra = extra.map(|e| e.as_object().unwrap().clone());
+            appv3_db::save_queued_user_message(&pool, &sid, "next", extra.clone()).await.unwrap();
+            let mut state = AgentState::new(Vec::new(), String::new());
+            hook.before_model(&ctx, &mut state, &ModelRequest { messages: Vec::new(), system_prompt: String::new() }).await.expect("taken up");
+            let mine = std::iter::from_fn(|| heard.try_recv().ok()).filter(|e| e["session_id"] == json!(sid)).count();
+            assert_eq!(mine, usize::from(announced), "{extra:?}");
+        }
     }
 
     /// The UI links a cited file only when it can find it; a path from the

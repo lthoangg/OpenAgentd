@@ -540,11 +540,12 @@ pub async fn delete_session_rows(pool: &DbPool, id: &str) -> Result<Vec<(String,
 
 /// When the person wrote what `session_id` works on: its newest prompt, or,
 /// where another agent sent that one (`extra.sent_from`), the person's
-/// prompt the sender held when it sent it. The Dashboard's clock counts from
+/// prompt the sender held when it sent it (`sent_at`; a row from before that
+/// was recorded has only `created_at`). The Dashboard's clock counts from
 /// it: `last_message_at` moves with every step.
 pub async fn prompted_at(pool: &DbPool, session_id: &str) -> Result<Option<String>> {
     let sql = format!(
-        "SELECT created_at, json_extract(extra, '$.sent_from.session_id') FROM session_messages \
+        "SELECT COALESCE(json_extract(extra, '$.sent_from.sent_at'), created_at), json_extract(extra, '$.sent_from.session_id') FROM session_messages \
          WHERE session_id = ? AND (?2 IS NULL OR created_at <= ?2) AND {PROMPT} ORDER BY seq DESC, id DESC LIMIT 1"
     );
     let mut sid = db_id(session_id);
@@ -574,6 +575,24 @@ pub async fn prompted_at(pool: &DbPool, session_id: &str) -> Result<Option<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A request sent to a busy agent is queued, and gets a new `created_at`
+    /// when the agent takes it up: the person's later message to the sender
+    /// is still not what the agent works on.
+    #[tokio::test]
+    async fn a_queued_request_counts_from_the_prompt_behind_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+        let lead = create_session(&pool, NewSession::default()).await.unwrap().id;
+        let agent = create_session(&pool, NewSession { parent_session_id: Some(lead.clone()), ..Default::default() }).await.unwrap().id;
+        let first = crate::save_message(&pool, &lead, crate::NewMessage::user("Fix the bug")).await.unwrap();
+        let from = serde_json::json!({"session_id": crate::codec::api_uuid(&lead), "sent_at": crate::codec::now_db()});
+        crate::save_queued_user_message(&pool, &agent, "Map the flow", Some(serde_json::Map::from_iter([("sent_from".into(), from)]))).await.unwrap();
+        let later = crate::save_message(&pool, &lead, crate::NewMessage::user("Also the docs")).await.unwrap();
+        crate::release_queued_user_messages(&pool, &agent, None).await.unwrap();
+        assert_eq!(prompted_at(&pool, &agent).await.unwrap(), Some(first.created_at));
+        assert_eq!(prompted_at(&pool, &lead).await.unwrap(), Some(later.created_at));
+    }
 
     /// The list holds every session, so no `parent_session_id` index serves
     /// it: each order, alone and under a workspace, reads its own index in

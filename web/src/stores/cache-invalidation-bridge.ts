@@ -234,12 +234,13 @@ const ALL_WORKSPACES = '__all_coding__'
 /**
  * Whether the activity-sorted list at ``queryKey`` would hold ``session`` if it
  * were refetched: its workspace's list, a checkouts list spanning it, or an
- * app-wide one. Unpinned-only lists (all but the app-wide one) skip pins.
+ * app-wide one. Unpinned-only lists (all but that and the recent chats) skip pins.
  */
 function listShouldHold(queryKey: readonly unknown[], session: SessionResponse): boolean {
   const kind = queryKey[2]
   const scope = queryKey[3]
   if (kind === 'workspace' && scope === ALL_WORKSPACES) return true
+  if (kind === 'chats') return !session.parent_session_id
   if (session.pinned_at) return false
   // Agent sessions fold under their lead's row (`top_level` lists).
   if (session.parent_session_id) return false

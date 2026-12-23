@@ -391,6 +391,9 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     // and that the reply waits for what the session waits for
     // (`history::workspace_message_header`).
     sent_from.insert("v".into(), json!(3));
+    // A busy session's queued request gets a new `created_at` when it is taken
+    // up; the Dashboard's clock needs the real one (`db::prompted_at`).
+    sent_from.insert("sent_at".into(), json!(codec::now_db()));
     let mut extra = Map::new();
     extra.insert("sent_from".into(), Value::Object(sent_from));
 

@@ -32,6 +32,8 @@ pub const INLINE_VIDEO_MAX: u64 = 14 * 1024 * 1024;
 /// The hosted model takes 16 MiB per request: this much video as base64
 /// leaves a third of it for text and images.
 pub const HOSTED_VIDEO_MAX: u64 = 8 * 1024 * 1024;
+/// The most clips the hosted model takes in one request, earlier turns' included.
+const HOSTED_VIDEO_COUNT: usize = 4;
 /// The audio formats the Responses API takes inline.
 const OPENAI_AUDIO_TYPES: [&str; 5] = ["audio/wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg"];
 
@@ -218,30 +220,70 @@ pub fn refused_note(path: &str, media_type: &str) -> String {
     format!("[{noun}: {path}] The model's provider refused this file, so it was left out. Get what you need from it another way (for example frames cut with ffmpeg), or ask the user what it shows.")
 }
 
-/// Every media file of `messages`, by message and part, loaded for `model` or
-/// as the note to send instead. The history goes out again every turn, so the
-/// files of a kind add up: the newest that fit in one request are sent.
-fn load_newest(messages: &[ChatMessage], model: Option<&str>, flags: (bool, bool)) -> HashMap<(usize, usize), Result<String, String>> {
-    let mut used: HashMap<&str, u64> = HashMap::new();
-    let mut out = HashMap::new();
-    for (i, m) in messages.iter().enumerate().rev() {
+/// Where a file is in the request, by message and part.
+type At = (usize, usize);
+
+/// The files of `messages` that no longer fit in one request to `model`.
+///
+/// The history goes out again every turn, so the files of a kind add up. When
+/// a new one does not fit, the oldest leave until half the room is free:
+/// leaving a file out changes the request from there on, which ends the prompt
+/// cache, so it happens once every few files and not at each new one. Files
+/// from the newest step leave only when they do not fit together. It is worked
+/// out from the oldest message on, so a later turn decides the same.
+fn pushed_out(messages: &[ChatMessage], model: Option<&str>, flags: (bool, bool)) -> HashSet<At> {
+    struct Sent {
+        at: At,
+        /// Model messages before it: the files of one step share this.
+        step: usize,
+        size: u64,
+    }
+    let over = |sent: &[Sent], count: usize, bytes: u64| sent.len() > count || sent.iter().map(|s| s.size).sum::<u64>() > bytes;
+    let most = if model.is_some_and(|m| m.starts_with("agentd:")) { HOSTED_VIDEO_COUNT } else { usize::MAX };
+    let mut by_kind: HashMap<&str, Vec<Sent>> = HashMap::new();
+    let mut out = HashSet::new();
+    let mut step = 0;
+    for (i, m) in messages.iter().enumerate() {
+        step += usize::from(matches!(m, ChatMessage::Assistant(_)));
         let (ChatMessage::User { parts: Some(parts), .. } | ChatMessage::Tool { parts: Some(parts), .. }) = m else { continue };
-        for (j, b) in parts.iter().enumerate().rev() {
+        for (j, b) in parts.iter().enumerate() {
+            let ContentBlock::MediaFile { path, media_type } = b else { continue };
+            // A file that becomes a note anyway takes no room.
+            let Some(limit) = model.and_then(|m| route_limit(m, media_type)) else { continue };
+            let Ok(size) = std::fs::metadata(path).map(|m| m.len()) else { continue };
+            if refused(model, path, media_type).is_some() || refusal(model, flags, path, media_type, size).is_some() {
+                continue;
+            }
+            let sent = by_kind.entry(words(media_type).2).or_default();
+            sent.push(Sent { at: (i, j), step, size });
+            if !over(sent, most, limit) {
+                continue;
+            }
+            while over(sent, most, limit) || (sent[0].step < step && over(sent, most / 2, limit / 2)) {
+                out.insert(sent.remove(0).at);
+            }
+        }
+    }
+    out
+}
+
+/// Every media file of `messages`, loaded for `model` or as the note to send
+/// instead.
+fn load_fitting(messages: &[ChatMessage], model: Option<&str>, flags: (bool, bool)) -> HashMap<At, Result<String, String>> {
+    let pushed_out = pushed_out(messages, model, flags);
+    let mut out = HashMap::new();
+    for (i, m) in messages.iter().enumerate() {
+        let (ChatMessage::User { parts: Some(parts), .. } | ChatMessage::Tool { parts: Some(parts), .. }) = m else { continue };
+        for (j, b) in parts.iter().enumerate() {
             let ContentBlock::MediaFile { path, media_type } = b else { continue };
             let (noun, _, kind) = words(media_type);
-            let total = used.get(kind).copied().unwrap_or(0) + std::fs::metadata(path).map_or(0, |m| m.len());
-            // No limit: the model takes no such file, which `admit_inline` says.
-            let limit = model.and_then(|m| route_limit(m, media_type)).unwrap_or(u64::MAX);
             let file = if let Some(note) = refused(model, path, media_type) {
                 Err(note)
-            } else if used.contains_key(kind) && total > limit {
+            } else if pushed_out.contains(&(i, j)) {
                 Err(format!("[{noun}: {path}] Left out: newer {kind} fills what one request takes. Read it again if you still need it."))
             } else {
                 admit_inline(model, flags, path, media_type)
             };
-            if file.is_ok() {
-                used.insert(kind, total);
-            }
             out.insert((i, j), file);
         }
     }
@@ -256,8 +298,8 @@ fn load_newest(messages: &[ChatMessage], model: Option<&str>, flags: (bool, bool
 pub fn lift_to_user_turns(messages: &[ChatMessage], model: Option<&str>, flags: (bool, bool)) -> Vec<ChatMessage> {
     let mut out = Vec::with_capacity(messages.len() + 1);
     let mut lifted: Vec<ContentBlock> = vec![];
-    let mut files = load_newest(messages, model, flags);
-    let mut take = |at: (usize, usize), path: &str, media_type: &str| files.remove(&at).unwrap_or_else(|| Err(unavailable_note(path, media_type)));
+    let mut files = load_fitting(messages, model, flags);
+    let mut take = |at: At, path: &str, media_type: &str| files.remove(&at).unwrap_or_else(|| Err(unavailable_note(path, media_type)));
     let flush = |out: &mut Vec<ChatMessage>, lifted: &mut Vec<ContentBlock>| {
         if !lifted.is_empty() {
             out.push(ChatMessage::User { content: None, parts: Some(std::mem::take(lifted)), meta: Default::default() });
@@ -439,6 +481,34 @@ mod tests {
         assert_eq!(sent(&out), [("video/mp4".into(), b64(3 * mb)), ("video/mp4".into(), b64(4 * mb))]);
         let ChatMessage::Tool { parts: Some(kept), .. } = &out[0] else { panic!() };
         assert!(matches!(&kept[1], ContentBlock::Text { text } if text.contains("old.mp4") && text.contains("Read it again")), "{kept:?}");
+    }
+
+    /// Leaving a clip out ends the prompt cache there. Dropping only the oldest
+    /// would do that at every clip after the fourth.
+    #[test]
+    fn a_full_request_drops_old_clips_in_batches_so_most_turns_keep_the_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut messages = vec![];
+        let mut sizes: Vec<Vec<usize>> = vec![];
+        for n in 1..=7 {
+            messages.push(clip(dir.path(), &format!("{n}.mp4"), n * 3, "video/mp4"));
+            let turn = |messages: &[ChatMessage]| sent(&lift_to_user_turns(messages, Some("agentd:qwen4-35b-a3b"), VIDEO)).into_iter().map(|(_, len)| len / 4).collect::<Vec<_>>();
+            sizes.push(turn(&messages));
+            messages.push(ChatMessage::assistant("seen"));
+            assert_eq!(turn(&messages), sizes[n - 1], "the next turn decides the same");
+        }
+        let expected: [&[usize]; 7] = [&[1], &[1, 2], &[1, 2, 3], &[1, 2, 3, 4], &[4, 5], &[4, 5, 6], &[4, 5, 6, 7]];
+        assert_eq!(sizes, expected);
+    }
+
+    /// Clips read together to be compared stay together, while they fit.
+    #[test]
+    fn clips_the_model_has_not_seen_yet_are_not_dropped_to_make_room() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = |n: usize| clip(dir.path(), &format!("{n}.mp4"), n * 3, "video/mp4");
+        let messages = [file(1), file(2), ChatMessage::assistant("seen"), file(3), file(4), file(5)];
+        let sizes: Vec<usize> = sent(&lift_to_user_turns(&messages, Some("agentd:qwen4-35b-a3b"), VIDEO)).into_iter().map(|(_, len)| len / 4).collect();
+        assert_eq!(sizes, [3, 4, 5]);
     }
 
     /// OpenRouter names a QuickTime file `video/mov`.

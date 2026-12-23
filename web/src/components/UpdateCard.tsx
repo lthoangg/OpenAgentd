@@ -3,21 +3,21 @@
  * shows in the chat's one strip (``useProblemStripStore``); downloading,
  * installing and Android's offer stay one line in the notices column.
  *
- * The desktop downloads a new version on its own and shows nothing until it
- * is ready; the line then asks once, to restart. Android asks before the
- * download too (an APK, on what may be mobile data) and hands the install to
- * the system. A check the user asked for (the app menu) answers in a toast.
- * Settings → About keeps Check for updates and the release notes.
+ * The desktop shell looks for updates and downloads them on its own; this
+ * shows nothing until one is ready, then asks once, to restart. Nothing has
+ * to be pressed on a Mac: quitting installs it. The first start after an
+ * update says so. Android asks before the download too (an APK, on what may
+ * be mobile data) and hands the install to the system. A check the user asked
+ * for (the app menu) answers in a toast.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, m } from 'framer-motion'
 import { hashKey } from '@tanstack/react-query'
-import { checkForUpdates as invokeCheckForUpdates, downloadUpdate as invokeDownloadUpdate, hasInAppUpdates, installUpdate as invokeInstallUpdate, type UpdateStatus } from '@/lib/updater'
+import { checkForUpdates as invokeCheckForUpdates, downloadUpdate as invokeDownloadUpdate, hasInAppUpdates, installUpdate as invokeInstallUpdate, readUpdateState, restartTimeoutMs, takeUpdatedVersion, type UpdateStatus } from '@/lib/updater'
 import { NoticeLine } from '@/components/NoticeLine'
 import {
   NO_UPDATE,
   desktopUpdateMachine,
-  startsFetch,
   updateLine,
   updateStatus,
   waitsForAgents,
@@ -34,8 +34,12 @@ import { queryKeys } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
 import { useProblemStripStore } from '@/stores/useProblemStripStore'
 
+// The notes bring the Markdown renderer: not at startup.
+const ReleaseNotesDialog = lazy(() => import('@/components/ReleaseNotesDialog').then((m) => ({ default: m.ReleaseNotesDialog })))
+
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
-const RESTART_TIMEOUT_MS = 60_000
+/** Android: after a check that failed (opened before the network was up). */
+const CHECK_RETRY_MS = 5 * 60 * 1000
 
 /**
  * Whether any agent is mid-turn. Restarting stops the built-in backend, which
@@ -73,10 +77,14 @@ async function listenUpdaterEvents(callbacks: {
 
 const pushToast = (toast: Parameters<ReturnType<typeof useToastStore.getState>['push']>[0]) => useToastStore.getState().push(toast)
 
-/** What a status from the shell, a check or a download says to the update's machine. */
-function eventFor(status: UpdateStatus, mobile: boolean): DesktopUpdateEvent {
+/**
+ * What a status from the shell, a check or a download says to the update's
+ * machine. ``null``: nothing yet (a desktop update found, whose download the
+ * shell reports next).
+ */
+function eventFor(status: UpdateStatus, mobile: boolean): DesktopUpdateEvent | null {
   switch (status.status) {
-    case 'available': return { type: mobile ? 'offer' : 'fetch', status }
+    case 'available': return mobile ? { type: 'offer', status } : null
     case 'downloading': return { type: 'progress', status }
     case 'downloaded': return { type: 'downloaded', status }
     case 'installing': return { type: 'installing', status }
@@ -129,29 +137,19 @@ export function UpdateCard() {
    */
   const receive = useCallback((next: UpdateStatus, asked: boolean) => {
     const mobileApp = isMobileApp()
-    const before = desktopUpdate.current
-    move(eventFor(next, mobileApp))
-    if (next.status === 'available' && !mobileApp) {
-      // The desktop's one decision is the restart: fetch the update now. The
-      // shell announces an update to every window before it answers the check
-      // that found it, so a check the user asked for usually finds the fetch
-      // already started, and still has to say so.
-      const starts = startsFetch(before, desktopUpdate.current)
-      if (starts) askedDownloadRef.current = false
-      if (asked) {
-        askedDownloadRef.current = true
-        pushToast({ tone: 'info', title: `Downloading OpenAgentd ${next.version ?? ''}`, description: 'It asks to restart when it is ready.' })
-      }
-      if (!starts) return
-      void invokeDownloadUpdate()
-        .then((downloaded) => { if (mountedRef.current) move({ type: 'downloaded', status: downloaded }) })
-        .catch((error: unknown) => {
-          // Unasked, a failed download says nothing: the next check tries again.
-          if (mountedRef.current) move({ type: 'downloadFailed' })
-          if (askedDownloadRef.current) pushToast(failureToast("Couldn't download the update", error))
-        })
+    const event = eventFor(next, mobileApp)
+    if (event) move(event)
+    if (!mobileApp && next.status === 'available' && asked) {
+      askedDownloadRef.current = true
+      pushToast({ tone: 'info', title: `Downloading OpenAgentd ${next.version ?? ''}`, description: 'It asks to restart when it is ready.' })
+    }
+    // The shell's download ended. Unasked, a failed one says nothing: the shell tries again.
+    if (!mobileApp && next.status === 'error' && askedDownloadRef.current) {
+      askedDownloadRef.current = false
+      pushToast(failureToast("Couldn't download the update", next.message))
       return
     }
+    if (next.status === 'downloaded') askedDownloadRef.current = false
     // The strip that offers the restart is in the chat; Settings covers it.
     if (next.status === 'downloaded' && asked && !mobileApp) {
       pushToast({ tone: 'info', title: `OpenAgentd ${next.version ?? ''} is ready`, description: 'Restart from the notice at the top of the chat.' })
@@ -166,26 +164,32 @@ export function UpdateCard() {
     if (next.status === 'error' && asked) pushToast(failureToast("Couldn't check for updates", next.message))
   }, [move])
 
-  const checkForUpdates = useCallback(async (silent = false, asked = !silent) => {
-    setTauriReady(true)
-    if (!silent) {
-      moveIf({ type: 'recheck' })
-      scheduleNextAutomaticCheck(Date.now() + CHECK_INTERVAL_MS)
-    }
+  /** A check of the release feed. Not ``asked``: only the notice may change. */
+  const checkForUpdates = useCallback(async (asked: boolean) => {
+    moveIf({ type: 'recheck' })
+    scheduleNextAutomaticCheck(Date.now() + CHECK_INTERVAL_MS)
     try {
-      receive(await invokeCheckForUpdates(silent), asked)
+      receive(await invokeCheckForUpdates(), asked)
     } catch (error) {
+      if (isMobileApp()) scheduleNextAutomaticCheck(Date.now() + CHECK_RETRY_MS)
       if (asked) pushToast(failureToast("Couldn't check for updates", error))
     }
   }, [moveIf, receive, scheduleNextAutomaticCheck])
 
+  /**
+   * On opening, and when Later runs out. Android asks the feed; the desktop
+   * shell does that on its own, so there this only reads what it has.
+   */
   const runAutomaticUpdateCheck = useCallback(() => {
-    const now = Date.now()
-    if (now < nextAutomaticCheckAtRef.current) return
+    if (Date.now() < nextAutomaticCheckAtRef.current) return
+    if (isMobileApp()) {
+      void checkForUpdates(false)
+      return
+    }
     moveIf({ type: 'recheck' })
-    scheduleNextAutomaticCheck(now + CHECK_INTERVAL_MS)
-    void checkForUpdates(true)
-  }, [checkForUpdates, moveIf, scheduleNextAutomaticCheck])
+    scheduleNextAutomaticCheck(Date.now() + CHECK_INTERVAL_MS)
+    void readUpdateState().then((state) => { if (mountedRef.current) receive(state, false) }).catch(() => {})
+  }, [checkForUpdates, moveIf, receive, scheduleNextAutomaticCheck])
 
   // Android only: the desktop downloads without being asked.
   const downloadUpdate = useCallback(async () => {
@@ -221,7 +225,7 @@ export function UpdateCard() {
       const restartTimeout = new Promise<never>((_, reject) => {
         restartTimeoutRef.current = setTimeout(
           () => reject(new Error('The restart timed out. Quit and reopen OpenAgentd.')),
-          RESTART_TIMEOUT_MS,
+          restartTimeoutMs(),
         )
       })
       await Promise.race([
@@ -234,7 +238,7 @@ export function UpdateCard() {
       // The download may be stale or gone: ask the shell what is there now.
       // Quiet, since the toast has said what happened.
       move({ type: 'installEnded', to: 'idle' })
-      void checkForUpdates(false, false)
+      void checkForUpdates(false)
     } finally {
       if (restartTimeoutRef.current) clearTimeout(restartTimeoutRef.current)
       restartTimeoutRef.current = undefined
@@ -267,7 +271,7 @@ export function UpdateCard() {
         const unlistenAll = await listenUpdaterEvents({
           onStatus: (incomingStatus) => receive(incomingStatus, false),
           onCheckRequested: () => {
-            void checkForUpdates(false)
+            void checkForUpdates(true)
           },
         })
         if (cancelled) {
@@ -311,12 +315,28 @@ export function UpdateCard() {
     return () => window.clearTimeout(timeout)
   }, [nextAutomaticCheckAt, runAutomaticUpdateCheck, tauriReady])
 
+  const [notesOf, setNotesOf] = useState<UpdateStatus | null>(null)
   const line = tauriReady ? updateLine(update, mobile) : null
+
+  // The first window of the new version says so, once. The strip store
+  // outlives this component, so the line stays until it is dismissed.
+  useEffect(() => {
+    if (!tauriReady || isMobileApp()) return
+    void takeUpdatedVersion().then((version) => {
+      if (!version) return
+      const { publish } = useProblemStripStore.getState()
+      const dismiss = () => publish('updated', null)
+      publish('updated', { severity: 'info', text: `Updated to OpenAgentd ${version}`, actions: [
+        { label: 'Dismiss', quiet: true, run: dismiss },
+        { label: "What's new", run: () => { dismiss(); setNotesOf({ status: 'up_to_date', version }) } },
+      ] })
+    }).catch(() => {})
+  }, [tauriReady])
 
   // A desktop update ready to restart into goes to the chat's one strip
   // (ConnectionBanner); the busy lines and Android's offer stay here.
   const ready = line === 'ready' && !mobile
-  const version = status.version
+  const { version, missed, installs_on_quit: onQuit, notes } = status
   const publish = useProblemStripStore((s) => s.publish)
   useEffect(() => {
     if (!ready) {
@@ -328,18 +348,25 @@ export function UpdateCard() {
           { label: 'Cancel', quiet: true, run: () => { moveIf({ type: 'cancelWait' }) } },
           { label: 'Restart now', run: () => { void installUpdate() } },
         ] }
-      : { severity: 'info', text: `OpenAgentd ${version} is ready`, actions: [
-          { label: 'Later', quiet: true, run: handleLater },
-          working
-            ? { label: 'Restart when agents finish', run: () => { moveIf({ type: 'wait' }) } }
-            : { label: 'Restart to update', run: () => { void installUpdate() } },
-        ] })
+      : {
+          severity: missed ? 'warn' : 'info',
+          text: missed ? `OpenAgentd ${version} wasn't installed` : `OpenAgentd ${version} is ready${onQuit ? '. It installs when you quit.' : ''}`,
+          actions: [
+            { label: "What's new", quiet: true, run: () => setNotesOf({ status: 'downloaded', version, notes }) },
+            { label: 'Later', quiet: true, run: handleLater },
+            working
+              ? { label: 'Restart when agents finish', run: () => { moveIf({ type: 'wait' }) } }
+              : { label: missed ? 'Try again' : onQuit ? 'Restart now' : 'Restart to update', run: () => { void installUpdate() } },
+          ],
+        })
     return () => publish('update', null)
-  }, [ready, waiting, working, version, publish, moveIf, installUpdate, handleLater])
+  }, [ready, waiting, working, version, missed, onQuit, notes, publish, moveIf, installUpdate, handleLater])
 
   return (
+    <>
     <AnimatePresence>
-      {line && !ready && (
+      {/* Its own notes cover it: the column sits above the page they dim. */}
+      {line && !ready && !notesOf && (
         <m.aside
           key="update-notice"
           className="pointer-events-none flex w-full justify-end"
@@ -350,6 +377,7 @@ export function UpdateCard() {
           {line === 'downloading' && <NoticeLine busy text={downloadingText(status)} />}
           {line === 'available' && (
             <NoticeLine text={`OpenAgentd ${status.version} is available`}>
+              <Button type="button" variant="quiet" size="xs" onClick={() => setNotesOf(status)}>What's new</Button>
               <Button type="button" variant="quiet" size="xs" onClick={handleLater}>Later</Button>
               <Button type="button" variant="primary" size="xs" onClick={() => void downloadUpdate()}>Download update</Button>
             </NoticeLine>
@@ -369,6 +397,12 @@ export function UpdateCard() {
         </m.aside>
       )}
     </AnimatePresence>
+    {notesOf?.version && (
+      <Suspense fallback={null}>
+        <ReleaseNotesDialog version={notesOf.version} fallbackNotes={notesOf.notes} onClose={() => setNotesOf(null)} />
+      </Suspense>
+    )}
+    </>
   )
 }
 

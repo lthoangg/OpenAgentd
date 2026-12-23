@@ -72,6 +72,8 @@
     "allow-agent-pages-shown",
     "allow-session-read",
     "allow-updater-check",
+    "allow-updater-state",
+    "allow-updater-updated",
     "allow-updater-download",
     "allow-updater-install",
     "allow-updater-release-notes",

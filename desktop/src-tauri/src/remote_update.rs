@@ -9,8 +9,8 @@
 //! signed release from the app's own feed, whatever the request says. The
 //! phone follows the server through the restart.
 //!
-//! Not on Linux: the app is a .deb, which the updater cannot replace, so
-//! the server is not told the app updates itself and reports why not.
+//! On Linux the system asks for a password at the computer first; the server
+//! runs until it is given (`updater::install_verified`).
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -21,11 +21,6 @@ use tauri::{AppHandle, Manager};
 use crate::AppState;
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
-
-/// Whether this app installs its own updates.
-pub fn supported() -> bool {
-    cfg!(any(target_os = "macos", target_os = "windows"))
-}
 
 /// What the server hands over: the release the other device saw.
 #[derive(Debug, Deserialize)]
@@ -73,7 +68,7 @@ struct AppUpdate {
 
 impl UpdateSteps for AppUpdate {
     async fn check(&mut self) -> Result<Option<String>, String> {
-        let status = crate::updater::run_update_check(self.app.clone(), false).await?;
+        let status = crate::updater::run_update_check(&self.app).await?;
         self.downloaded = status.status == "downloaded";
         Ok(status.version.filter(|_| status.status != "up_to_date"))
     }
@@ -85,7 +80,11 @@ impl UpdateSteps for AppUpdate {
             .notification()
             .builder()
             .title(format!("Updating OpenAgentd to v{version}"))
-            .body("One of your devices asked for the update. OpenAgentd restarts when the download finishes, and running sessions resume.")
+            .body(if cfg!(target_os = "linux") {
+                "One of your devices asked for the update. Enter your password when the system asks for it."
+            } else {
+                "One of your devices asked for the update. OpenAgentd restarts when the download finishes, and running sessions resume."
+            })
             .show()
         {
             log::warn!("remote_update_notification_failed error={e:#}");

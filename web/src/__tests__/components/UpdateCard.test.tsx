@@ -1,7 +1,8 @@
 /**
  * The in-app update notice: one line in the notices column.
  *
- * - The desktop downloads an update on its own and asks once, to restart.
+ * - The desktop shell downloads an update on its own; the line asks once, to
+ *   restart, and says so after the app was updated.
  * - Android asks before the download (an APK on what may be mobile data) and
  *   hands the install to the system.
  * - `updater_install` restarts the process, so its promise never resolves;
@@ -49,9 +50,8 @@ let installRejectMessage = 'install failed'
 let checkResponse: Record<string, unknown> = { status: 'downloaded', version: '1.71.0', current_version: '1.70.0' }
 let checkError: string | null = null
 let downloadError: string | null = null
-/** When set, ``updater_download`` ends only when this is called. */
-let holdDownload: ((status: unknown) => void) | null = null
-let holdNextDownload = false
+/** The version the shell says the app was just updated to, taken once. */
+let updatedVersion: string | null = null
 
 const invokeMock = mock(async (...args: unknown[]) => {
   const command = String(args[0])
@@ -62,11 +62,16 @@ const invokeMock = mock(async (...args: unknown[]) => {
     return checkResponse
   }
 
+  // The desktop shell's own state, which its last check left.
+  if (command === 'updater_state') return checkResponse
+
+  if (command === 'updater_updated') {
+    const version = updatedVersion
+    updatedVersion = null
+    return version
+  }
+
   if (command === 'updater_download') {
-    if (holdNextDownload) {
-      holdNextDownload = false
-      return new Promise((resolve) => { holdDownload = resolve })
-    }
     if (downloadError) throw new Error(downloadError)
     return { status: 'downloaded', version: '1.71.0', current_version: '1.70.0' }
   }
@@ -154,8 +159,8 @@ beforeEach(() => {
   capturedCheckListener = null
   checkError = null
   downloadError = null
-  holdDownload = null
-  holdNextDownload = false
+  updatedVersion = null
+  useProblemStripStore.setState({ problems: {} })
   useToastStore.setState({ toasts: [] })
   installBehaviour = 'hang'
   installRejectMessage = 'install failed'
@@ -281,7 +286,7 @@ describe('UpdateCard — platform lifecycle', () => {
 
       act(() => document.dispatchEvent(new Event('visibilitychange')))
       await act(async () => { await Promise.resolve() })
-      expect(invokeCalls.some((call) => call.command === 'updater_check')).toBe(false)
+      expect(invokeCalls.some((call) => call.command === 'updater_state')).toBe(false)
 
       now += sixHoursMs
       await act(async () => {
@@ -290,7 +295,7 @@ describe('UpdateCard — platform lifecycle', () => {
         await Promise.resolve()
       })
 
-      expect(invokeCalls.filter((call) => call.command === 'updater_check')).toHaveLength(1)
+      expect(invokeCalls.filter((call) => call.command === 'updater_state')).toHaveLength(1)
       expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument()
     } finally {
       view.unmount()
@@ -300,7 +305,7 @@ describe('UpdateCard — platform lifecycle', () => {
     }
   })
 
-  it('checks on startup after the app is relaunched during a prior Later cooldown', async () => {
+  it('shows the update again after the app is relaunched during a prior Later cooldown', async () => {
     const firstRun = render(<UpdateCard />)
     await userEvent.click(await screen.findByRole('button', { name: 'Later' }))
 
@@ -310,9 +315,48 @@ describe('UpdateCard — platform lifecycle', () => {
 
     render(<UpdateCard />)
 
-    await waitFor(() => {
-      expect(invokeCalls.filter((call) => call.command === 'updater_check')).toHaveLength(1)
-    })
+    expect(await screen.findByRole('button', { name: 'Later' })).toBeInTheDocument()
+  })
+
+  it('leaves looking for updates to the desktop shell, and reads what it has', async () => {
+    render(<UpdateCard />)
+
+    // A reload or a second window: the update is ready already.
+    expect(await screen.findByText('OpenAgentd 1.71.0 is ready')).toBeInTheDocument()
+    expect(invokeCalls.map((c) => c.command).sort()).toEqual(['updater_state', 'updater_updated'])
+  })
+
+  it('checks on its own on Android, which has no loop in its shell', async () => {
+    platform = { isTauri: true, os: 'android', isMacOverlay: false }
+    checkResponse = { ...AVAILABLE, channel: 'apk' }
+    render(<UpdateCard />)
+
+    expect(await screen.findByText('OpenAgentd 1.71.0 is available')).toBeInTheDocument()
+    expect(invokeCalls.map((c) => c.command)).toEqual(['updater_check'])
+  })
+
+  it('checks again in minutes on Android when it was opened offline', async () => {
+    platform = { isTauri: true, os: 'android', isMacOverlay: false }
+    checkError = 'offline'
+    const realDateNow = Date.now
+    let now = realDateNow()
+    Date.now = () => now
+    try {
+      render(<UpdateCard />)
+      await waitFor(() => expect(invokeCalls).toHaveLength(1))
+      await act(async () => {})
+      checkError = null
+      checkResponse = { ...AVAILABLE, channel: 'apk' }
+      now += 4 * 60_000
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(invokeCalls).toHaveLength(1)
+      now += 60_000
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(await screen.findByText('OpenAgentd 1.71.0 is available')).toBeInTheDocument()
+      expect(toasts()).toHaveLength(0)
+    } finally {
+      Date.now = realDateNow
+    }
   })
 })
 
@@ -326,33 +370,34 @@ describe('UpdateCard — a check the user asked for', () => {
     })
   }
 
-  it('says it is downloading, though the announcement started the download first', async () => {
+  it('says it is downloading, once, and leaves the download to the shell', async () => {
     await mountWith({ status: 'up_to_date', current_version: '1.70.0' })
-    holdNextDownload = true
     await askFromTheMenu(AVAILABLE)
 
     await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['Downloading OpenAgentd 1.71.0']))
-    expect(downloads()).toHaveLength(1)
+    expect(downloads()).toHaveLength(0)
+    expect(screen.queryByRole('button')).toBeNull()
+
+    await act(async () => { emitStatus(DOWNLOADED) })
+    expect(screen.getByRole('button', { name: 'Restart to update' })).toBeInTheDocument()
   })
 
   it('says so when a silent download is already running', async () => {
-    holdNextDownload = true
-    await mountWith(AVAILABLE)
+    await mountWith({ ...AVAILABLE, status: 'downloading', downloaded_bytes: 1, total_bytes: 2 })
     expect(toasts()).toHaveLength(0)
     await askFromTheMenu(AVAILABLE)
 
     await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['Downloading OpenAgentd 1.71.0']))
-    expect(downloads()).toHaveLength(1)
   })
 
-  it('says when that download fails', async () => {
-    await mountWith({ status: 'up_to_date', current_version: '1.70.0' })
-    holdNextDownload = true
+  it('says when that download fails, and stays quiet about one nobody asked for', async () => {
+    await mountWith({ status: 'error', message: 'network down' })
+    expect(toasts()).toHaveLength(0)
     await askFromTheMenu(AVAILABLE)
     await waitFor(() => expect(toasts()).toHaveLength(1))
-    await act(async () => { holdDownload?.(Promise.reject(new Error('network down'))) })
+    await act(async () => { emitStatus({ status: 'error', message: 'network down' }) })
 
-    await waitFor(() => expect(toasts().map((t) => t.title)).toContain("Couldn't download the update"))
+    expect(toasts().map((t) => t.title)).toContain("Couldn't download the update")
   })
 
   it('answers when the update is already downloaded, wherever the user is in the app', async () => {
@@ -364,32 +409,40 @@ describe('UpdateCard — a check the user asked for', () => {
 })
 
 describe('UpdateCard — one line, one decision', () => {
-  it('downloads an available update on its own and shows nothing until it is ready', async () => {
-    await mountWith(AVAILABLE)
-
-    await waitFor(() => expect(downloads()).toHaveLength(1))
-    expect(screen.queryByRole('button', { name: 'Download update' })).toBeNull()
-
-    expect(await screen.findByText('OpenAgentd 1.71.0 is ready')).toBeInTheDocument()
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Later', 'Restart to update'])
-  })
-
-  it('downloads a version once, however often it is announced', async () => {
-    await mountWith(AVAILABLE)
-    await act(async () => { emitStatus(AVAILABLE) })
-    await act(async () => { emitStatus({ ...AVAILABLE, status: 'downloading', downloaded_bytes: 1, total_bytes: 2 }) })
-
-    expect(downloads()).toHaveLength(1)
-  })
-
-  it('shows nothing while the download runs or when it fails; the next check tries again', async () => {
-    downloadError = 'network down'
+  it('shows nothing of a download until it is ready', async () => {
     await mountWith(AVAILABLE)
     await act(async () => { emitStatus({ ...AVAILABLE, status: 'downloading', downloaded_bytes: 10, total_bytes: 50 }) })
-
-    await waitFor(() => expect(downloads()).toHaveLength(1))
     expect(screen.queryByRole('button')).toBeNull()
-    expect(toasts()).toHaveLength(0)
+    expect(downloads()).toHaveLength(0)
+
+    await act(async () => { emitStatus(DOWNLOADED) })
+    expect(screen.getByText('OpenAgentd 1.71.0 is ready')).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(["What's new", 'Later', 'Restart to update'])
+  })
+
+  it('says that quitting installs it where the shell does that', async () => {
+    await mountWith({ ...DOWNLOADED, installs_on_quit: true })
+
+    expect(screen.getByText('OpenAgentd 1.71.0 is ready. It installs when you quit.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restart now' })).toBeInTheDocument()
+  })
+
+  it('says when the last try did not install it, and tries again', async () => {
+    await mountWith({ ...DOWNLOADED, missed: true })
+
+    expect(screen.getByRole('alert')).toHaveTextContent("OpenAgentd 1.71.0 wasn't installed")
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(installs()).toHaveLength(1)
+  })
+
+  it('opens the notes of the version that is ready', async () => {
+    await mountWith({ ...DOWNLOADED, notes: 'Notes from the feed' })
+    await userEvent.click(screen.getByRole('button', { name: "What's new" }))
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByText('# Release 1.71.0')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('has no pill, no drag handle and no second step', async () => {
@@ -408,33 +461,32 @@ describe('UpdateCard — one line, one decision', () => {
   })
 })
 
+describe('UpdateCard — after an update', () => {
+  it('says once which version the app was updated to, with its notes', async () => {
+    updatedVersion = '1.71.0'
+    checkResponse = { status: 'idle' }
+    const view = render(<UpdateCard />)
+
+    expect(await screen.findByText('Updated to OpenAgentd 1.71.0')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: "What's new" }))
+    expect(await screen.findByText('# Release 1.71.0')).toBeInTheDocument()
+    expect(screen.queryByText('Updated to OpenAgentd 1.71.0')).toBeNull()
+
+    view.unmount()
+    render(<UpdateCard />)
+    await waitFor(() => expect(invokeCalls.filter((c) => c.command === 'updater_updated')).toHaveLength(2))
+    expect(screen.queryByText('Updated to OpenAgentd 1.71.0')).toBeNull()
+  })
+})
+
 describe('UpdateCard — Later during a download', () => {
-  it('stays away when the download that was running ends', async () => {
-    // A ready notice is on screen when a newer version is announced and fetched.
+  it('stays away when a newer version finishes downloading', async () => {
     await mountWith(DOWNLOADED)
-    expect(screen.getByText('OpenAgentd 1.71.0 is ready')).toBeInTheDocument()
-    holdNextDownload = true
-    await act(async () => { emitStatus({ ...AVAILABLE, version: '1.72.0' }) })
-    await waitFor(() => expect(downloads()).toHaveLength(1))
-
     await userEvent.click(screen.getByRole('button', { name: 'Later' }))
-    expect(screen.queryByText(/is ready/)).toBeNull()
-
-    await act(async () => { holdDownload?.({ status: 'downloaded', version: '1.72.0', current_version: '1.70.0' }) })
-    expect(screen.queryByText(/is ready/)).toBeNull()
-    // The shell's own report of it does not bring the card back either.
     await act(async () => { emitStatus({ ...DOWNLOADED, version: '1.72.0' }) })
     expect(screen.queryByText(/is ready/)).toBeNull()
-  })
 
-  it('shows the update again after the next check', async () => {
-    await mountWith(DOWNLOADED)
-    holdNextDownload = true
-    await act(async () => { emitStatus({ ...AVAILABLE, version: '1.72.0' }) })
-    await waitFor(() => expect(downloads()).toHaveLength(1))
-    await userEvent.click(screen.getByRole('button', { name: 'Later' }))
-    await act(async () => { holdDownload?.({ status: 'downloaded', version: '1.72.0' }) })
-
+    // The next check the user asks for brings it back.
     checkResponse = { status: 'downloaded', version: '1.72.0', current_version: '1.70.0' }
     await act(async () => { capturedCheckListener?.() })
     expect(await screen.findByText('OpenAgentd 1.72.0 is ready')).toBeInTheDocument()
@@ -500,8 +552,8 @@ describe('UpdateCard — restarting', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Restart to update' }))
 
-    await waitFor(() => expect(downloads()).toHaveLength(1))
-    expect(invokeCalls.filter((c) => c.command === 'updater_check')).toHaveLength(1)
+    await waitFor(() => expect(invokeCalls.filter((c) => c.command === 'updater_check')).toHaveLength(1))
+    expect(toasts().map((t) => t.title)).toEqual(["Couldn't update OpenAgentd"])
   })
 })
 
@@ -519,13 +571,6 @@ describe('UpdateCard — a check the user asked for', () => {
 
     await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['OpenAgentd is up to date']))
     expect(toasts()[0].description).toBe('1.70.0 is the latest version.')
-  })
-
-  it('says a download started, since nothing else shows until it is ready', async () => {
-    await mountAndCheck(AVAILABLE)
-
-    await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(['Downloading OpenAgentd 1.71.0']))
-    expect(await screen.findByRole('button', { name: 'Restart to update' })).toBeInTheDocument()
   })
 
   it('says so when the check fails', async () => {

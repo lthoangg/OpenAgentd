@@ -7,13 +7,10 @@ import { defineMachine } from '@/utils/machine'
  *
  * - ``idle``: nothing to show.
  * - ``available``: Android asks before it downloads an APK.
- * - ``downloading``: a download runs. ``own`` is true when this window
- *   started it, so its end (``downloaded`` or ``downloadFailed``) is this
- *   state's to take. ``retry`` is where a failed download returns to (the
- *   ask Android's Download left).
+ * - ``downloading``: a download runs. ``retry`` is the offer a failed one
+ *   returns to when this window started it (Android's Download); the shell's
+ *   own downloads have none and follow the shell.
  * - ``ready``: downloaded; restart, or wait for the agents (``waiting``).
- *   ``fetching`` is the version this window started downloading while this
- *   one was on screen (the desktop fetches a newer one on its own).
  * - ``installing``: the restart or the installer was asked for. It takes no
  *   announcement until it ends.
  * - ``dismissed``: Later. Nothing takes the card back, whatever a download
@@ -27,21 +24,19 @@ import { defineMachine } from '@/utils/machine'
 export type DesktopUpdate =
   | { kind: 'idle' }
   | { kind: 'available'; status: UpdateStatus }
-  | { kind: 'downloading'; status: UpdateStatus; own: boolean; retry: UpdateStatus | null }
-  | { kind: 'ready'; status: UpdateStatus; waiting: boolean; fetching: string | null }
+  | { kind: 'downloading'; status: UpdateStatus; retry: UpdateStatus | null }
+  | { kind: 'ready'; status: UpdateStatus; waiting: boolean }
   | { kind: 'installing'; status: UpdateStatus }
   | { kind: 'dismissed' }
 
 export type DesktopUpdateEvent =
   /** The shell announces an update the app asks about (Android). */
   | { type: 'offer'; status: UpdateStatus }
-  /** The shell announces an update the desktop downloads by itself. */
-  | { type: 'fetch'; status: UpdateStatus }
   /** The shell reports a download's progress. */
   | { type: 'progress'; status: UpdateStatus }
   /** The shell reports the installer or the restart has started. */
   | { type: 'installing'; status: UpdateStatus }
-  /** An update is downloaded: the shell says so, or this window's download ended. */
+  /** An update is downloaded: the shell says so, or Android's download ended. */
   | { type: 'downloaded'; status: UpdateStatus }
   /** This window's download failed. */
   | { type: 'downloadFailed' }
@@ -61,20 +56,17 @@ export type DesktopUpdateEvent =
 
 export const NO_UPDATE: DesktopUpdate = { kind: 'idle' }
 
-const versionOf = (status: UpdateStatus): string => status.version ?? ''
 const keep = (s: DesktopUpdate): DesktopUpdate => s
 const idle = (): DesktopUpdate => NO_UPDATE
 const offer = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'available', status: e.status })
-const fetchNew = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'downloading', status: e.status, own: true, retry: null })
-const progress = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'downloading', status: e.status, own: false, retry: null })
+const progress = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'downloading', status: e.status, retry: null })
 const installing = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'installing', status: e.status })
-const ready = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'ready', status: e.status, waiting: false, fetching: null })
+const ready = (_: DesktopUpdate, e: { status: UpdateStatus }): DesktopUpdate => ({ kind: 'ready', status: e.status, waiting: false })
 const dismiss = (): DesktopUpdate => ({ kind: 'dismissed' })
 
 export const desktopUpdateMachine = defineMachine<DesktopUpdate, DesktopUpdateEvent>('desktop update', {
   idle: {
     offer,
-    fetch: fetchNew,
     progress,
     installing,
     downloaded: ready,
@@ -84,36 +76,31 @@ export const desktopUpdateMachine = defineMachine<DesktopUpdate, DesktopUpdateEv
   },
   available: {
     offer,
-    fetch: fetchNew,
     progress,
     installing,
     downloaded: ready,
     downloadFailed: keep,
     cleared: idle,
-    download: (s) => ({ kind: 'downloading', status: s.status, own: true, retry: s.status }),
+    download: (s) => ({ kind: 'downloading', status: s.status, retry: s.status }),
     later: dismiss,
   },
   downloading: {
     // This window's download decides its own end: an announcement or a
     // cleared check is not it. A download the shell runs follows the shell.
-    offer: (s, e) => (s.own ? s : offer(s, e)),
-    fetch: (s, e) => (s.own ? s : fetchNew(s, e)),
+    offer: (s, e) => (s.retry ? s : offer(s, e)),
     progress: (s, e) => ({ ...s, status: e.status }),
     installing,
     downloaded: ready,
-    downloadFailed: (s) => (s.own && s.retry ? { kind: 'available', status: s.retry } : s.own ? NO_UPDATE : s),
-    cleared: (s) => (s.own ? s : NO_UPDATE),
+    downloadFailed: (s) => (s.retry ? { kind: 'available', status: s.retry } : s),
+    cleared: (s) => (s.retry ? s : NO_UPDATE),
     later: dismiss,
   },
   ready: {
     offer,
-    // The desktop fetches a newer version while this one is on screen; the
-    // same version again, or one already being fetched, is not fetched twice.
-    fetch: (s, e) => (s.fetching !== null || versionOf(e.status) === versionOf(s.status) ? s : { ...s, fetching: versionOf(e.status) }),
     progress,
     installing,
-    downloaded: (s, e) => ({ kind: 'ready', status: e.status, waiting: s.waiting, fetching: null }),
-    downloadFailed: (s) => (s.fetching === null ? s : { ...s, fetching: null }),
+    downloaded: (s, e) => ({ kind: 'ready', status: e.status, waiting: s.waiting }),
+    downloadFailed: keep,
     cleared: idle,
     later: dismiss,
     wait: (s) => ({ ...s, waiting: true }),
@@ -123,18 +110,16 @@ export const desktopUpdateMachine = defineMachine<DesktopUpdate, DesktopUpdateEv
   installing: {
     // The restart or the installer owns the card until it ends.
     offer: keep,
-    fetch: keep,
     progress: keep,
     installing: keep,
     downloaded: keep,
     downloadFailed: keep,
     cleared: keep,
-    installEnded: (s, e) => (e.to === 'ready' ? { kind: 'ready', status: { ...s.status, status: 'downloaded' }, waiting: false, fetching: null } : NO_UPDATE),
+    installEnded: (s, e) => (e.to === 'ready' ? { kind: 'ready', status: { ...s.status, status: 'downloaded' }, waiting: false } : NO_UPDATE),
   },
   dismissed: {
     // Later holds until the next check, however the download or the shell moves.
     offer: keep,
-    fetch: keep,
     progress: keep,
     installing: keep,
     downloaded: keep,
@@ -148,16 +133,6 @@ export const desktopUpdateMachine = defineMachine<DesktopUpdate, DesktopUpdateEv
 export function updateStatus(s: DesktopUpdate): UpdateStatus {
   return 'status' in s ? s.status : { status: 'idle' }
 }
-
-/** The version this window is downloading by itself, if any. */
-function fetchingVersion(s: DesktopUpdate): string | null {
-  if (s.kind === 'downloading' && s.own) return versionOf(s.status)
-  if (s.kind === 'ready') return s.fetching
-  return null
-}
-
-/** The move began a download this window must run. */
-export const startsFetch = (from: DesktopUpdate, to: DesktopUpdate): boolean => fetchingVersion(from) === null && fetchingVersion(to) !== null
 
 /** Restart when the agents finish was chosen, and the update is ready. */
 export const waitsForAgents = (s: DesktopUpdate): boolean => s.kind === 'ready' && s.waiting

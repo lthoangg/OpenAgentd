@@ -285,8 +285,6 @@ Left out on purpose, each a feature of its own and not a gap to patch:
   it has no account yet, which push needs.
 - **Unread marks for sessions that finished while the app was closed.** The
   mark is kept by the running app, so it starts from what it sees.
-- **Updating a Linux desktop app from another device.** The `.deb` has no
-  updater: the row says to update on the computer.
 - **Withdrawing a notification on Windows.** macOS and Linux keep one
   notification per session and take it down once the session is read. The
   toast library used on Windows gives no tag or handle to find a toast by,

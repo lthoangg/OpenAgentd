@@ -1,7 +1,7 @@
 /**
  * The server's self-update API (`capabilities` includes
  * "api.server_update"). A server `agentd server start` launched updates
- * itself, and a desktop app that installs its own updates (macOS, Windows)
+ * itself, and a desktop app that installs its own updates
  * updates its server by updating itself (`method: 'desktop_app'`); any other
  * reports why not in `reason`.
  */
@@ -28,7 +28,7 @@ export interface ServerUpdateStatus {
   available: boolean
   can_upgrade: boolean
   method: 'release' | 'brew' | 'desktop_app' | null
-  /** The computer's installer may wait for someone there (Windows). Absent from an older server. */
+  /** The computer's installer may wait for someone there (Windows, Linux). Absent from an older server. */
   confirm_on_computer?: boolean
   reason: ServerUpdateBlocker | null
   check_error: string | null

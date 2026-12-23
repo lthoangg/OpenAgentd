@@ -6,7 +6,10 @@ mod diagnostics;
 mod answers;
 mod window;
 mod updater;
+mod update_install;
+mod update_outcome;
 mod update_phase;
+mod update_watch;
 mod menu;
 mod commands;
 mod sidecar;
@@ -15,6 +18,7 @@ mod usage;
 mod tray_popup;
 mod island;
 mod watchdog;
+mod quit_install;
 mod remote_update;
 mod network_access;
 mod preview_relay;
@@ -323,7 +327,11 @@ pub fn quit_app(app: &AppHandle) {
         // grace, and the grace kills it after. A child still starting is
         // superseded and left to `--parent-pid` / the Job Object, as it was
         // on an ExitRequested during a start.
-        stop_before_exit(shutdown_sidecar_now(&handle), || handle.exit(0)).await;
+        let stop = async {
+            shutdown_sidecar_now(&handle).await;
+            quit_install::install(&handle).await;
+        };
+        stop_before_exit(stop, || handle.exit(0)).await;
     });
 }
 
@@ -798,6 +806,8 @@ fn main() {
             island::commands::island_update_settings,
             island::commands::app_server_watch_states,
             updater::updater_check,
+            updater::updater_state,
+            update_outcome::updater_updated,
             updater::updater_download,
             updater::updater_install,
             updater::updater_release_notes,
@@ -857,23 +867,15 @@ fn main() {
                 Ok(path) => log::info!("desktop log path={}", path.display()),
                 Err(e) => log::warn!("desktop log path unavailable: {e:#}"),
             }
-            let updater_handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                // Bundles from previous runs are unreachable (the update phase
-                // is in-memory and starts `Idle`), so reclaim their disk.
-                updater::purge_cached_updates(&updater_handle);
-                tokio::time::sleep(Duration::from_secs(5)).await;
-                let _ = updater::run_update_check(updater_handle, true).await;
-            });
+            update_outcome::settle(app.handle());
+            tauri::async_runtime::spawn(update_watch::run(app.handle().clone()));
             let usage_poll_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 menu::run_usage_poll_loop(usage_poll_handle).await;
             });
             let watchdog_handle = app.handle().clone();
             tauri::async_runtime::spawn(watchdog::run(watchdog_handle));
-            if remote_update::supported() {
-                tauri::async_runtime::spawn(remote_update::run(app.handle().clone()));
-            }
+            tauri::async_runtime::spawn(remote_update::run(app.handle().clone()));
             island::start(app.handle());
             agent_pages::start(app.handle());
             deep_links::start(app.handle().clone());
@@ -957,6 +959,22 @@ fn main() {
                     // still starting is left to `--parent-pid` / the Job Object.
                     if let Some(mut s) = sidecar.stop().await.child {
                         s.shutdown().await;
+                    }
+                });
+            }
+            // Quit from the Dock or a script: macOS ends the app without an
+            // ExitRequested. Our own Quit and restart claimed the teardown.
+            #[cfg(target_os = "macos")]
+            RunEvent::Exit => {
+                let state: tauri::State<'_, AppState> = app.state();
+                if !claim_teardown(&state.quitting) {
+                    return;
+                }
+                let by_computer = quit_install::computer_is_shutting_down();
+                tauri::async_runtime::block_on(async {
+                    shutdown_sidecar_now(app).await;
+                    if !by_computer {
+                        quit_install::install(app).await;
                     }
                 });
             }

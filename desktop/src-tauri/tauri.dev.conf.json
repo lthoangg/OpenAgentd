@@ -4,6 +4,9 @@
   "mainBinaryName": "OpenAgentd-dev",
   "identifier": "com.openagentd.desktop.dev",
   "plugins": {
+    "updater": {
+      "endpoints": []
+    },
     "deep-link": {
       "desktop": {
         "schemes": ["openagentd-dev"]

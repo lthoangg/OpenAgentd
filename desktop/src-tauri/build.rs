@@ -50,6 +50,8 @@ fn main() {
                 "island_update_settings",
                 "app_server_watch_states",
                 "updater_check",
+                "updater_state",
+                "updater_updated",
                 "updater_download",
                 "updater_install",
                 "updater_release_notes",

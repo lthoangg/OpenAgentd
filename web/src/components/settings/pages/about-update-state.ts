@@ -26,6 +26,8 @@ export type AboutUpdateEvent =
   | { type: 'settled'; status: UpdateStatus }
   /** Android: the system installer took the APK. */
   | { type: 'handed_off' }
+  /** Desktop: where the shell's own update already is, as the page opens. */
+  | { type: 'known'; status: UpdateStatus }
   | { type: 'failed'; message: string }
 
 export const UPDATE_IDLE: AboutUpdate = { kind: 'idle', action: 'check', status: null }
@@ -34,11 +36,14 @@ const done = (s: AboutUpdate, status: UpdateStatus | null): AboutUpdate => ({ ki
 
 export const aboutUpdateMachine = defineMachine<AboutUpdate, AboutUpdateEvent>('about update', {
   idle: {
+    known: (s, e) => (s.status ? s : { ...s, status: e.status }),
     check: () => ({ kind: 'busy', action: 'check', status: { status: 'checking' } }),
     download: (s) => ({ kind: 'busy', action: 'download', status: s.status }),
     install: (s) => ({ kind: 'busy', action: 'install', status: s.status ? { ...s.status, status: 'installing' } : { status: 'installing' } }),
   },
   busy: {
+    // A press came first: its action has the last word.
+    known: (s) => s,
     progress: (s, e) => ({ ...s, status: e.status }),
     settled: (s, e) => done(s, e.status),
     handed_off: (s) => done(s, s.status ? { ...s.status, status: 'downloaded' } : null),

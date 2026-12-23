@@ -8,13 +8,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { UpdateStatus } from '@/lib/updater'
 
 let check: () => Promise<UpdateStatus> = async () => ({ status: 'up_to_date', current_version: '1.0.0' })
+let known: UpdateStatus = { status: 'idle' }
 const download = mock(async (): Promise<UpdateStatus> => ({ status: 'downloaded', version: '1.1.0' }))
 mock.module('@/lib/updater', () => ({
   checkForUpdates: () => check(),
   downloadUpdate: download,
+  readUpdateState: async () => known,
   installUpdate: async () => {},
   hasInAppUpdates: () => true,
-  updatesByPackage: () => false,
+  asksForPassword: () => false,
+  restartTimeoutMs: () => 60_000,
   fetchReleaseNotes: async () => ({ body: '', url: '' }),
 }))
 mock.module('@/lib/mobile-app', () => ({ isMobileApp: () => false }))
@@ -39,6 +42,14 @@ describe('About → Updates', () => {
     expect(await screen.findByRole('button', { name: 'Restart to update…' })).toBeTruthy()
     expect(download).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Ready to install')).toBeTruthy()
+  })
+
+  it('offers the restart at once when the shell has the update already', async () => {
+    known = { status: 'downloaded', version: '1.1.0', current_version: '1.0.0' }
+    render(<AboutSettingsPage />)
+    expect(await screen.findByRole('button', { name: 'Restart to update…' })).toBeTruthy()
+    expect(download).not.toHaveBeenCalled()
+    known = { status: 'idle' }
   })
 
   it('checks once when pressed twice, and names the check when it fails', async () => {

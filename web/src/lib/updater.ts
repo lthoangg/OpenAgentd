@@ -13,28 +13,52 @@ export type UpdateStatus = {
    * desktop.
    */
   channel?: 'apk' | null
+  /** Desktop, downloaded: quitting installs it (macOS). */
+  installs_on_quit?: boolean
+  /** Desktop, downloaded: the last try to install this version did not happen. */
+  missed?: boolean
 }
 
 /**
- * Whether this shell updates itself: the macOS and Windows apps and Android
- * do. The browser build has no updater, on iOS TestFlight and the App Store
- * deliver and announce new builds themselves, and the Linux app is a .deb,
- * which no release offers as an in-app update.
+ * Whether this shell updates itself: the desktop apps and Android do. The
+ * browser build has no updater, and on iOS TestFlight and the App Store
+ * deliver and announce new builds themselves.
  */
 export function hasInAppUpdates(): boolean {
   const { isTauri, os } = getPlatform()
-  return isTauri && os !== 'ios' && os !== 'linux'
+  return isTauri && os !== 'ios'
 }
 
-/** The Linux app: updated by installing the newer .deb. */
-export function updatesByPackage(): boolean {
+/** Linux asks for the user's password on every install. */
+export function asksForPassword(): boolean {
   const { isTauri, os } = getPlatform()
   return isTauri && os === 'linux'
 }
 
-export async function checkForUpdates(silent = false): Promise<UpdateStatus> {
+/**
+ * How long an install may take before the app restarts. On Linux someone has
+ * to type a password first.
+ */
+export function restartTimeoutMs(): number {
+  return asksForPassword() ? 10 * 60_000 : 60_000
+}
+
+/** Ask the release feed now. On the desktop the shell downloads what it finds. */
+export async function checkForUpdates(): Promise<UpdateStatus> {
   const { invoke } = await import('@tauri-apps/api/core')
-  return invoke<UpdateStatus>('updater_check', { request: { silent } })
+  return invoke<UpdateStatus>('updater_check')
+}
+
+/** Desktop: where the update the shell looks after is now. */
+export async function readUpdateState(): Promise<UpdateStatus> {
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<UpdateStatus>('updater_state')
+}
+
+/** Desktop: the version this app was just updated to, told once. */
+export async function takeUpdatedVersion(): Promise<string | null> {
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<string | null>('updater_updated')
 }
 
 export async function downloadUpdate(): Promise<UpdateStatus> {

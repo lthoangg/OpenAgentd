@@ -120,23 +120,23 @@ describe('ServerUpdate for a desktop app’s server', () => {
     expect(screen.getByRole('button', { name: 'Update to v3.51.0' })).toBeTruthy()
     const note = screen.getByRole('status').textContent
     expect(note).toContain('Updates OpenAgentd on that computer and restarts it. Running sessions resume.')
-    expect(note).not.toContain('Windows')
+    expect(note).not.toContain('confirm')
   })
 
-  it('says so when Windows may wait for someone at the computer', () => {
+  it('says so when Windows or Linux may wait for someone at the computer', () => {
     data = available({ method: 'desktop_app', confirm_on_computer: true })
     const { unmount } = show()
-    expect(screen.getByRole('status').textContent).toContain('Windows may ask to confirm it on the computer.')
+    expect(screen.getByRole('status').textContent).toContain('The computer may ask someone there to confirm it.')
     unmount()
 
     useServerUpdateStore.setState({ updatePhase: { kind: 'updating', from: '3.50.0', target: '3.51.0' } })
     show()
     const note = screen.getByRole('status').textContent
     expect(note).toContain('OpenAgentd on the computer downloads it and restarts')
-    expect(note).toContain('If Windows asks, confirm the update on the computer.')
+    expect(note).toContain('If the computer asks, confirm the update there.')
   })
 
-  it('leaves an app that cannot update itself (Linux) as update on the computer', () => {
+  it('leaves an app that cannot update itself (Linux before 4.7) as update on the computer', () => {
     data = available({ can_upgrade: false, reason: 'desktop_sidecar', method: null })
     show()
     expect(screen.queryByRole('button', { name: /Update to/ })).toBeNull()

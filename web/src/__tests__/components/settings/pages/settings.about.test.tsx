@@ -123,22 +123,14 @@ describe('AboutSettingsPage — desktop updates card', () => {
     expect(updaterCalls).not.toContain('updater_check')
   })
 
-  it('says how to update on Linux instead of a check that cannot find a release', () => {
+  it('updates the Linux app like the others, and says whose password it takes', async () => {
     platform = { isTauri: true, os: 'linux' }
+    checkResult = { status: 'available', version: '1.3.0', current_version: '1.2.3' }
     renderHub({ status: 'ok', version: '1.2.3' })
-    expect(screen.queryByRole('button', { name: /check for updates?/i })).toBeNull()
-    expect(screen.getByText(/install the newer \.deb/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open releases page' })).toBeInTheDocument()
-    expect(updaterCalls).not.toContain('updater_check')
-  })
-
-  it('keeps the Linux update line out of every other app', () => {
-    for (const os of ['macos', 'windows', 'android', 'ios']) {
-      platform = { isTauri: true, os }
-      const { unmount } = renderHub({ status: 'ok', version: '1.2.3' })
-      expect(screen.queryByText(/install the newer \.deb/i)).toBeNull()
-      unmount()
-    }
+    fireEvent.click(screen.getByRole('button', { name: /check for updates?/i }))
+    expect(await screen.findByText(/Linux asks for your password/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restart to update…' }))
+    expect(await screen.findByText(/^Linux asks for your password first\./)).toBeInTheDocument()
   })
 
   it('downloads a found update on its own on the desktop, leaving one decision: the restart', async () => {
@@ -203,7 +195,7 @@ describe('AboutSettingsPage — version section', () => {
   it('names where an older app gets its update, per platform', async () => {
     const advice: Array<[string, RegExp]> = [
       ['ios', /Update it from TestFlight or the App Store/],
-      ['linux', /Install the newer \.deb/],
+      ['linux', /Update the app/],
       ['macos', /Update the app/],
       ['android', /Update the app/],
     ]

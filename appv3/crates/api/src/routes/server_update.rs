@@ -7,12 +7,12 @@
 //! again, so it reports a `reason` and the client says what to do instead.
 //!
 //! The desktop app's sidecar is updated by the app, never by this server. An
-//! app that installs its own updates (macOS, Windows) says so at launch;
+//! app that installs its own updates says so at launch;
 //! POST then only records the request, the app collects it on its private
 //! route (`/api/desktop/update-request`) and runs the updater it already
 //! has, which installs the signed release from the app's own feed. Nothing
-//! in the request chooses what is installed. An app that cannot (Linux)
-//! reports `desktop_sidecar`.
+//! in the request chooses what is installed. An app that cannot (Linux
+//! before 4.7) reports `desktop_sidecar`.
 //!
 //! POST takes no input. For the CLI background server it starts `agentd
 //! upgrade --from-server`, which
@@ -230,8 +230,8 @@ fn body(launch: &Launch, method: InstallMethod, latest: &Result<String, String>,
         "available": available,
         "can_upgrade": reason.is_none(),
         "method": method_name(launch, method),
-        // A Windows installer may wait for someone at the computer.
-        "confirm_on_computer": by_desktop_app(launch) && cfg!(windows),
+        // Windows and Linux ask someone at the computer before they install.
+        "confirm_on_computer": by_desktop_app(launch) && !cfg!(target_os = "macos"),
         "reason": reason,
         "check_error": latest.as_ref().err(),
         "in_progress": in_progress,
@@ -349,13 +349,13 @@ mod tests {
         let target = "aarch64-apple-darwin";
         let app = |updates_itself| Launch { kind: LaunchKind::DesktopSidecar { updates_itself }, ..Default::default() };
         assert_eq!(blocker(&app(true), InstallMethod::DesktopBundled, target), None);
-        assert_eq!(blocker(&app(false), InstallMethod::DesktopBundled, target), Some("desktop_sidecar"), "Linux: a .deb has no updater");
+        assert_eq!(blocker(&app(false), InstallMethod::DesktopBundled, target), Some("desktop_sidecar"), "an app from before it could");
         let by_hand = Launch { kind: LaunchKind::new(true, false, true), ..Default::default() };
         assert_eq!(blocker(&by_hand, InstallMethod::DesktopBundled, target), Some("desktop_sidecar"), "the app is not running it");
 
         let v = body(&app(true), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), &UpdateRun::NoRun, false);
         assert_eq!((v["can_upgrade"].as_bool(), v["method"].as_str(), v["reason"].is_null()), (Some(true), Some("desktop_app"), true));
-        assert_eq!(v["confirm_on_computer"], cfg!(windows));
+        assert_eq!(v["confirm_on_computer"], !cfg!(target_os = "macos"));
         let v = body(&app(false), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), &UpdateRun::NoRun, false);
         assert_eq!((v["can_upgrade"].as_bool(), v["method"].is_null(), v["confirm_on_computer"].as_bool()), (Some(false), true, Some(false)));
     }

@@ -1,3 +1,4 @@
+use super::messages::PROMPT;
 use crate::codec::{api_dt_from, db_id, dt_db, new_id, now_db, parse_dt, parse_uuid, uuid_db};
 use crate::models::ChatSession;
 use crate::pool::DbPool;
@@ -502,6 +503,20 @@ pub async fn delete_session_rows(pool: &DbPool, id: &str) -> Result<Vec<(String,
     }
     tx.commit().await?;
     Ok(tree)
+}
+
+/// When the newest prompt behind `session_id`'s work was saved, in it or
+/// in a lead above it. The Dashboard's clock counts from it:
+/// `last_message_at` moves with every step.
+pub async fn prompted_at(pool: &DbPool, session_id: &str) -> Result<Option<String>> {
+    let sql = format!(
+        "WITH RECURSIVE up(id, parent) AS ( \
+           SELECT id, parent_session_id FROM chat_sessions WHERE id = ? \
+           UNION ALL SELECT s.id, s.parent_session_id FROM chat_sessions s JOIN up ON s.id = up.parent) \
+         SELECT MAX((SELECT created_at FROM session_messages WHERE session_id = up.id AND {PROMPT} \
+           ORDER BY seq DESC, id DESC LIMIT 1)) FROM up"
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).fetch_one(pool).await?)
 }
 
 #[cfg(test)]

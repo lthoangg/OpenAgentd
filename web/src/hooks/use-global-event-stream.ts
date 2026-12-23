@@ -378,6 +378,8 @@ async function handleEvent(
       return true
     }
     const at = typeof event.last_message_at === 'string' ? event.last_message_at : undefined
+    // A message of yours a running turn just read moves the Dashboard's clock.
+    queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
     if (!bumpSessionActivity(queryClient, sessionId, at)) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
     }

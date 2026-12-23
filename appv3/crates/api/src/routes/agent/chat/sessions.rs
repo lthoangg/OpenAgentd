@@ -128,12 +128,17 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         }
     }
     // On the active list only: what each session does now (the
-    // dashboard's second line, `session_now`).
+    // dashboard's second line, `session_now`), and when the person wrote
+    // what it works on (the dashboard's clock).
     let mut nows: HashMap<String, Value> = HashMap::new();
+    let mut prompted: HashMap<String, String> = HashMap::new();
     if active_only {
         for s in &sessions {
             if let Some(now) = session_now::now(&st.pool, &snapshot, &s.id, activity(s)).await {
                 nows.insert(s.id.clone(), now);
+            }
+            if let Some(at) = db::prompted_at(&st.pool, &s.id).await? {
+                prompted.insert(s.id.clone(), db::codec::api_dt(&at));
             }
         }
     }
@@ -160,6 +165,9 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
             }
             if let Some(now) = nows.remove(&s.id) {
                 m.insert("now".into(), now);
+            }
+            if let Some(at) = prompted.remove(&s.id) {
+                m.insert("prompted_at".into(), Value::String(at));
             }
             Value::Object(m)
         })

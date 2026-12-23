@@ -25,7 +25,7 @@ export interface DashboardSession {
   ask: DashboardAsk | null
   /** What it does now (the server's `now`), when it says. */
   now: SessionNow | null
-  /** When it started its current work, for the elapsed time. */
+  /** When the message it works on was sent, for the elapsed time. */
   since: string | null
   workspace: string
   /** 0 for a session the user started, 1 for its agent, 2 for an agent's agent. */
@@ -232,7 +232,7 @@ export function buildDashboard(
       state,
       ask: state === 'needs_input' ? askOf(session) : null,
       now: state === 'done' ? null : (session.now ?? null),
-      since: session.last_message_at ?? session.updated_at ?? session.created_at,
+      since: session.prompted_at ?? session.last_message_at ?? session.updated_at ?? session.created_at,
       workspace,
       depth,
       parent: parent?.id ?? null,

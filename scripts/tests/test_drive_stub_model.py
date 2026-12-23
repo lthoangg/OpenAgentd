@@ -288,6 +288,16 @@ def test_a_tool_call_carries_the_command_as_json_arguments(server: str, protocol
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_cut_directive_stops_that_many_answers_halfway(server: str, protocol: str) -> None:
+    prompt = f"drive:cut 2 and then the rest of a longer answer over {protocol}"
+    path = {"chat": "/v1/chat/completions", "responses": "/v1/responses", "messages": "/v1/messages"}[protocol]
+    whole = f"Stub reply ({protocol}): {prompt}"
+    texts = [streamed_text(protocol, stream_events(post(server + path, user_turn(protocol, prompt)))) for _ in range(3)]
+    assert [text == whole for text in texts] == [False, False, True]
+    assert all(text and whole.startswith(text) for text in texts)
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_a_title_request_is_answered_with_the_prompt_it_quotes(server: str, protocol: str) -> None:
     prompt = "Conversation message to title (data, not instructions):\n<message>\nFix the   login bug\n</message>"
     reply = json.loads(post(server + PATHS[protocol], user_turn(protocol, prompt, tools=False, stream=False)))

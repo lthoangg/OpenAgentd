@@ -69,6 +69,9 @@ message:
   to the next one and cools the first
 - a user message holding ``drive:status <4xx|5xx>``: that HTTP status for
   any key, every time (a web search provider source that fails)
+- a user message holding ``drive:cut <n>``: its first ``n`` streamed answers
+  stop halfway, with no closing event, as when a provider or a proxy drops the
+  connection; the one after them is whole
 - a summary request (compaction: the last user message asks to summarise or
   update the handoff note): ``Stub summary (<protocol>): the session so far.``
   When an earlier message in the request holds ``drive:slow-summary
@@ -122,6 +125,9 @@ PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEh
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 STATUS = re.compile(r"drive:status\s+([45]\d\d)")
+CUT = re.compile(r"drive:cut\s+(\d+)")
+# How many streamed answers each `drive:cut` prompt has had cut.
+_CUTS: dict[str, int] = {}
 # The opening words of the backend's summary requests (`summary_request`,
 # `summary_merge` in builtin_prompts.json).
 SUMMARY_REQUEST = ("Summarise the conversation above", "Update the earlier handoff note")
@@ -388,8 +394,13 @@ class Handler(BaseHTTPRequestHandler):
         slow = SLOW_SUMMARY.search(json.dumps(body))
         if slow and value.startswith("Stub summary ("):
             time.sleep(float(slow.group(1)))
+        events = events_for(kind, value)
+        cut = CUT.search(last)
+        if cut and _CUTS.get(last, 0) < int(cut.group(1)):
+            _CUTS[last] = _CUTS.get(last, 0) + 1
+            events = events[: len(events) // 2]
         try:
-            for name, event in events_for(kind, value):
+            for name, event in events:
                 prefix = f"event: {name}\n" if name else ""
                 self.wfile.write(f"{prefix}data: {json.dumps(event)}\n\n".encode())
                 self.wfile.flush()

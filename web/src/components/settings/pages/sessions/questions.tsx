@@ -25,7 +25,7 @@ const NO_REPLY_OPTIONS: readonly { value: NoReplyAction; label: string }[] = [
 
 const NO_REPLY_DESCRIPTION: Record<NoReplyAction, string> = {
   stop: 'The agent finishes what does not need your answer, then asks again in its reply.',
-  recommend: 'The agent goes on with the option it recommended and lists what it assumed.',
+  recommend: 'The agent goes on with the option it recommended and lists what it assumed. It still waits for your yes before anything destructive or public.',
 }
 
 function hydrateQuestions(data: QuestionForm): QuestionForm {

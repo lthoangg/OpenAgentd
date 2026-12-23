@@ -4,7 +4,8 @@ An `ask_human` question nobody answers in 4 minutes expires, so the agent's
 next step still reuses the provider's prompt cache. What it does then is a
 setting: **Stop where it blocks** (default: it finishes the work that does
 not need the answer, then asks again in its reply and waits) or **Use its
-recommendation** (it takes the recommended option and lists what it assumed).
+recommendation** (it takes the recommended option and lists what it assumed,
+but does nothing destructive or public without an answer).
 
 ## Sub-features
 

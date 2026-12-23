@@ -133,7 +133,7 @@ export default async function questionExpiry({ page, expect, step, open, phone, 
   await step("choose Use its recommendation and save", async () => {
     await openQuestionsSettings()
     await choice("Use its recommendation").click()
-    await expect(dialog.getByText(/goes on with the option it recommended and lists what it assumed/)).toBeVisible()
+    await expect(dialog.getByText(/goes on with the option it recommended and lists what it assumed\. It still waits for your yes before anything destructive or public\./)).toBeVisible()
     await dialog.getByRole("button", { name: /^save$/i }).click()
     await expect.poll(async () => (await api("GET", "/settings/questions")).on_no_reply).toBe("recommend")
   })
@@ -145,6 +145,7 @@ export default async function questionExpiry({ page, expect, step, open, phone, 
     const result = await expiredResult("recommend")
     expect(result).toContain("options you recommended")
     expect(result).toContain("assumptions")
+    expect(result).toContain("Don't do anything destructive or public without an answer")
     await expect(page.getByText("Stub (chat): the tool finished.").first()).toBeVisible({ timeout: 30_000 })
     await expiredCard()
   })

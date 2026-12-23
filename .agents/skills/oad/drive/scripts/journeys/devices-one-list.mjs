@@ -2,8 +2,8 @@
 // Sign in and no list; signed in, one sentence above the list, the
 // account's phone a row of it, and Sign out at the foot. Local servers holds
 // this computer and nothing of the account. The sidebar foot opens the list
-// of computers: "Connected to", "Local servers" and, signed in, "Account
-// devices", with Add by address and Local servers… at its foot; Local
+// of computers: "Connected to", then "Local servers" and, signed in, "Account
+// devices" when they have rows, with Add by address and Local servers… at its foot; Local
 // servers… opens that page. Screens also go to STAGE_SHOTS/5.2 in both themes.
 // Feature notes: ../../features/devices.md
 import { mkdirSync } from "node:fs"
@@ -78,7 +78,8 @@ export default async function devicesOneList(ctx) {
       // server that serves the page. A browser has no account rows.
       const connected = computers.getByRole("group", { name: "Connected to" })
       await expect(connected.locator("[data-server-row]")).toHaveCount(1)
-      await expect(computers.getByRole("group", { name: "Local servers" })).toBeVisible()
+      // A browser saves no servers, and an empty "Local servers" is not drawn.
+      await expect(computers.getByRole("group", { name: "Local servers" })).toHaveCount(0)
       await expect(computers.getByText("Where your agents run.", { exact: false })).toBeVisible()
       // Add by address opens its form at the end of Local servers.
       await computers.getByRole("button", { name: "Add by address" }).click()

@@ -235,10 +235,10 @@ function UpdatesSection() {
         }
         description={
           <>
-            <span role="status">{status?.status === 'error' ? FAILED[action] : statusDescription(status, mobile)}</span>
+            <span role="status" className="block">{status?.status === 'error' ? FAILED[action] : statusDescription(status, mobile)}</span>
             {status?.status === 'error' && <ErrorDetails of={`the update ${action === 'check' ? 'check' : action}`} error={status.message} />}
             {showNotes ? (
-              <ReleaseNotesButton className="mt-1.5 block" version={status.version!} fallbackNotes={status.notes} />
+              <ReleaseNotesButton className="mt-1.5" version={status.version!} fallbackNotes={status.notes} />
             ) : null}
           </>
         }

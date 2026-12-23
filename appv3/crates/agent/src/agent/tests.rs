@@ -3,7 +3,6 @@ use appv3_providers::{ChunkStream, Kwargs, ProviderResult, ToolSpec};
 use std::path::Path;
 use std::sync::Mutex;
 
-mod media;
 mod replies;
 
 #[test]

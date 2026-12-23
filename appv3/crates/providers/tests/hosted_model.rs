@@ -8,7 +8,7 @@
 use appv3_providers::factory::build_provider;
 use appv3_providers::hosted_model::{self, ModelToken, ModelTokens, TokenRefusal, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
 use appv3_providers::openai::{CompletionsDialect, OpenAiProvider};
-use appv3_providers::{AssistantMessage, ChatMessage, ContentBlock, Kwargs, LlmProvider, ProviderError};
+use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, LlmProvider, ProviderError};
 use futures::StreamExt;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -45,8 +45,7 @@ type Log = Arc<Mutex<Vec<Seen>>>;
 
 /// An OpenAI-compatible endpoint that answers the statuses in `script`
 /// in turn (401, 400 `unsupported_content` or 200), then 200: a one-word
-/// streamed answer. `/models` lists `hosted-model` as taking video, and is
-/// not logged.
+/// streamed answer.
 async fn endpoint(script: Vec<u16>) -> (String, Log) {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
@@ -69,14 +68,6 @@ async fn endpoint(script: Vec<u16>) -> (String, Log) {
                     }
                 }
             };
-            if head.starts_with("GET /v1/models ") {
-                let body = r#"{"data":[{"id":"hosted-model","input_modalities":["text","image","video"]}]}"#;
-                s.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len()).as_bytes())
-                    .await
-                    .unwrap();
-                let _ = s.shutdown().await;
-                continue;
-            }
             seen.lock().unwrap().push(Seen { head, body });
             let resp = match script.next() {
                 Some(401) => {
@@ -388,37 +379,4 @@ async fn an_image_link_is_refused_with_a_clear_error_and_never_retried() {
         other => panic!("{other:?}"),
     }
     assert_eq!(seen.lock().unwrap().len(), 2);
-}
-
-/// A clip from `read` goes inline, in a user message, once the endpoint lists
-/// video; before that it is a note. The endpoint's refusal of one stays a
-/// 400, which the agent answers by asking again without the clip.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_clip_goes_inline_once_the_endpoint_lists_video() {
-    let root = tempfile::tempdir().unwrap();
-    let (url, seen) = endpoint(vec![200, 200, 400]).await;
-    hosted_model_at(root.path(), &url, Tokens::default());
-    let clip = root.path().join("clip.mp4");
-    std::fs::write(&clip, b"clip").unwrap();
-    let parts = vec![ContentBlock::text("[Video: clip.mp4]"), ContentBlock::MediaFile { path: clip.to_string_lossy().into_owned(), media_type: "video/mp4".into() }];
-    let call = appv3_providers::ToolCall::new("t1", "read", r#"{"path":"clip.mp4"}"#);
-    let messages = [
-        ChatMessage::user("watch it"),
-        ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![call]), ..Default::default() }),
-        ChatMessage::Tool { content: None, tool_call_id: "t1".into(), name: Some("read".into()), parts: Some(parts), meta: Default::default() },
-    ];
-    let p = free();
-
-    ask_with(&p, &messages).await.unwrap();
-    let before = seen.lock().unwrap()[0].body.clone();
-    assert!(!before.contains("video_url") && before.contains("can't watch video files"), "{before}");
-
-    hosted_model::refresh_models().await.unwrap();
-    ask_with(&p, &messages).await.unwrap();
-    let sent = seen.lock().unwrap()[1].json();
-    let last = sent["messages"].as_array().unwrap().last().unwrap().clone();
-    assert_eq!(last["role"], "user");
-    assert_eq!(last["content"][1], json!({"type": "video_url", "video_url": {"url": "data:video/mp4;base64,Y2xpcA=="}}));
-
-    assert_eq!(ask_with(&p, &messages).await.unwrap_err().status(), Some(400));
 }

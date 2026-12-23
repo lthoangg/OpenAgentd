@@ -182,9 +182,8 @@ pub async fn refresh_models() -> Result<Vec<String>, HostedError> {
 static SERVED: Mutex<Option<serde_json::Map<String, Value>>> = Mutex::new(None);
 
 /// Registry fields from a `/models` answer: `max_model_len` (a positive
-/// whole number) becomes the context limit, `thinking_levels` (plain
-/// strings) the levels the pickers offer, and `input_modalities` what the
-/// model may be sent. A model with none of them is left out.
+/// whole number) becomes the context limit, and `thinking_levels` (plain
+/// strings) the levels the pickers offer. A model with neither is left out.
 fn served_entries(list: &Value) -> serde_json::Map<String, Value> {
     let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
     items
@@ -197,10 +196,6 @@ fn served_entries(list: &Value) -> serde_json::Map<String, Value> {
             let levels: Vec<&str> = m.get("thinking_levels").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
             if !levels.is_empty() {
                 entry.insert("thinking".into(), serde_json::json!({"levels": levels}));
-            }
-            if let Some(inputs) = m.get("input_modalities").and_then(Value::as_array) {
-                let has = |kind: &str| inputs.iter().any(|i| i == kind);
-                entry.insert("capabilities".into(), serde_json::json!({"input": {"vision": has("image"), "audio": has("audio"), "video": has("video")}}));
             }
             (!entry.is_empty()).then(|| (id, Value::Object(entry)))
         })
@@ -222,7 +217,7 @@ fn overlay_of(entries: &serde_json::Map<String, Value>) -> crate::registry::Regi
     entries.iter().map(|(id, entry)| (format!("{PROVIDER_ID}:{id}"), entry.clone())).collect()
 }
 
-/// The served models' own fields as registry entries (`agentd:<id>: {limits, thinking, capabilities}`).
+/// The served models' own fields as registry entries (`agentd:<id>: {limits, thinking}`).
 pub fn model_registry_overlay() -> crate::registry::Registry {
     SERVED.lock().expect("served lock").as_ref().map(overlay_of).unwrap_or_default()
 }
@@ -329,21 +324,6 @@ mod tests {
         assert_eq!(overlay["agentd:qwen4-35b-a3b"]["thinking"]["levels"], serde_json::json!(["none", "low", "high"]));
         assert_eq!(overlay["agentd:qwen4-35b-a3b"]["limits"]["context_length"], 524_288);
         assert!(overlay["agentd:plain"].get("thinking").is_none());
-    }
-
-    /// Video is offered only while the endpoint lists it, so it can be turned
-    /// on and off there. A list without the field says nothing about inputs.
-    #[test]
-    fn listed_inputs_become_the_models_capabilities() {
-        let list = serde_json::json!({"data": [
-            {"id": "sees-video", "input_modalities": ["text", "image", "video"]},
-            {"id": "sees-images", "input_modalities": ["text", "image"]},
-            {"id": "says-nothing", "max_model_len": 1000},
-        ]});
-        let overlay = overlay_of(&served_entries(&list));
-        assert_eq!(overlay["agentd:sees-video"]["capabilities"]["input"], serde_json::json!({"vision": true, "audio": false, "video": true}));
-        assert_eq!(overlay["agentd:sees-images"]["capabilities"]["input"]["video"], false);
-        assert!(overlay["agentd:says-nothing"].get("capabilities").is_none());
     }
 
     /// An allowance keeps its tokens, its length and its period, as the gate

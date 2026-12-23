@@ -9,8 +9,6 @@ use base64::Engine;
 use serde_json::Value;
 use std::path::Path;
 
-mod clip;
-
 pub const MAX_READ_BYTES: usize = 5_242_880;
 pub const MAX_CONTEXT_CHARS: usize = 50_000;
 pub const MAX_LINE_CHARS: usize = 2_000;
@@ -303,24 +301,6 @@ pub fn handle_media(resolved: &Path, rel: &str, model: Option<&str>, flags: (boo
 
 pub struct ReadTool;
 
-/// A video for the hosted model as the small copy it is sent as
-/// ([`clip::shrink`]), or `None` to go on with the file itself.
-async fn read_small_clip(ctx: &ToolContext, path: &str) -> Option<ToolOutput> {
-    // A path this session may not read is refused, in words, by the read itself.
-    let resolved = ctx.paths.resolve_input(path).ok().filter(|p| p.is_file())?;
-    let media_type = appv3_providers::media::media_type_for_ext(ext_of(&resolved).trim_start_matches('.')).filter(|t| t.starts_with("video/"))?;
-    let dir = ctx.artifacts_dir().join(".tool_results").join("read");
-    let (copy, frames) = clip::shrink(&resolved, media_type, &dir, &crate::lsp::manager::get_user_path(false).await).await?;
-    let rel = ctx.paths.display_path(&resolved);
-    Some(ToolOutput::Parts {
-        parts: vec![
-            ContentBlock::text(format!("[Video: {rel}] ({media_type}) Shown as {frames} frames spread over its length, without sound.")),
-            ContentBlock::MediaFile { path: copy.to_string_lossy().into_owned(), media_type: "video/mp4".into() },
-        ],
-        mcp_app: None,
-    })
-}
-
 #[async_trait]
 impl Tool for ReadTool {
     fn name(&self) -> &str {
@@ -354,12 +334,6 @@ impl Tool for ReadTool {
 
         // The model this run talks to decides whether images, audio and video go out.
         let model = ctx.metadata.lock().unwrap().get("effective_model").and_then(Value::as_str).map(String::from);
-        let hosted_watches = model.as_deref().is_some_and(|m| m.starts_with("agentd:") && appv3_providers::media::input_flags(Some(m)).1);
-        if hosted_watches {
-            if let Some(clip) = read_small_clip(ctx, &path).await {
-                return Ok(clip);
-            }
-        }
         let paths = ctx.paths.clone();
         tokio::task::spawn_blocking(move || -> ToolResult {
             let resolved = paths.resolve_input(&path)?;
@@ -529,48 +503,6 @@ mod tests {
         std::fs::write(&film, b"x").unwrap();
         let ToolOutput::Text(line) = handle_media(&film, "demo.MOV", None, (false, false)).unwrap() else { panic!("text") };
         assert!(line.starts_with("[Video: demo.MOV] This model can't watch video files."), "{line}");
-    }
-
-    /// A clip is often rendered again under the same name. What the model was
-    /// shown before must not change with it.
-    #[tokio::test]
-    async fn the_chat_keeps_the_small_copy_when_the_clip_is_rendered_again() {
-        let path = crate::lsp::manager::get_user_path(false).await;
-        let Some(ffmpeg) = appv3_core::which::which_in("ffmpeg", &path) else {
-            eprintln!("skipped: no ffmpeg on PATH");
-            return;
-        };
-        let tmp = tempfile::tempdir().unwrap();
-        std::env::set_var("OPENAGENTD_DATA_DIR", tmp.path().join("data"));
-        appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-        let ws = tmp.path().join("ws");
-        std::fs::create_dir(&ws).unwrap();
-        let render = |size: &str| {
-            let source = format!("testsrc2=size={size}:rate=30:duration=3");
-            let done = std::process::Command::new(&ffmpeg).args(["-v", "error", "-y", "-f", "lavfi", "-i", &source, "-pix_fmt", "yuv420p"]).arg(ws.join("out.mp4")).status();
-            assert!(done.unwrap().success());
-        };
-        let ctx = ToolContext {
-            session_id: Some("s1".into()),
-            agent_name: "editor".into(),
-            tool_call_id: "c1".into(),
-            paths: std::sync::Arc::new(crate::WorkspacePaths::new(&ws, Some("s1".into()))),
-            workspace: Some(ws.to_string_lossy().into_owned()),
-            output: None,
-            metadata: Default::default(),
-            messages: None,
-        };
-        render("1920x1080");
-        let Some(ToolOutput::Parts { parts, .. }) = read_small_clip(&ctx, "out.mp4").await else { panic!("no copy") };
-        assert_eq!(parts[0], ContentBlock::text("[Video: out.mp4] (video/mp4) Shown as 6 frames spread over its length, without sound."));
-        let ContentBlock::MediaFile { path: copy, .. } = &parts[1] else { panic!("{parts:?}") };
-        assert!(Path::new(copy).starts_with(ctx.artifacts_dir()), "goes with the session: {copy}");
-        let shown = std::fs::read(copy).unwrap();
-
-        render("640x360");
-        let Some(ToolOutput::Parts { parts: again, .. }) = read_small_clip(&ctx, "out.mp4").await else { panic!("no copy") };
-        assert_ne!(again[1], parts[1]);
-        assert_eq!(std::fs::read(copy).unwrap(), shown);
     }
 
     #[test]

@@ -395,8 +395,9 @@ impl Agent {
             if let Some((o, span)) = &model_span {
                 o.record_request(span, ctx, &system_prompt, tool_defs, &messages);
             }
-            let mut fallbacks = images::fallbacks(&messages, model);
-            let (mut refused, mut without) = (None, None);
+            // Kept for one call without images, should the provider refuse them.
+            let mut without_images = images::has_images(&messages).then(|| messages.clone());
+            let mut refused = None;
             loop {
                 let result = stream_and_assemble(StreamArgs {
                     ctx,
@@ -413,21 +414,21 @@ impl Agent {
                     agent_id: &self.id,
                 })
                 .await;
-                match result {
-                    Err(e) => {
-                        // Refused with less in it too: the media was not the cause.
-                        let Some(next) = fallbacks.find(|f| f.without.answers(&e)) else { break Err(refused.unwrap_or(e)) };
-                        tracing::warn!("llm_media_refused model={label}: retrying once without {}", next.without.name());
-                        messages = next.messages;
-                        without = Some(next.without);
-                        refused.get_or_insert(e);
+                match (result, without_images.take()) {
+                    (Err(e @ ModelError::Agent(AgentError::Request { status: Some(400), .. })), Some(mut retry)) => {
+                        tracing::warn!("llm_images_refused model={label}: retrying once without images");
+                        images::replace_images(&mut retry, model);
+                        messages = retry;
+                        refused = Some(e);
                     }
-                    Ok(done) => {
-                        if let Some(w) = without {
-                            w.remember(model);
+                    (Ok(done), _) => {
+                        if let (Some(_), Some(m)) = (&refused, model) {
+                            appv3_providers::registry::mark_text_only(m);
                         }
                         break Ok(done);
                     }
+                    // Refused without images too: the images were not the cause.
+                    (Err(e), _) => break Err(refused.unwrap_or(e)),
                 }
             }
         })

@@ -2,6 +2,25 @@ use super::*;
 use crate::workspace_files::WORKSPACE_FILES_KEY;
 use appv3_core::machine::check_table;
 
+/// The rules a row's record names are stripped from its content for the
+/// reader; a file whose content carries the marker text without the record
+/// is shown as it is.
+#[test]
+fn the_rules_a_record_names_are_stripped_and_nothing_else() {
+    let rules = "\n\n<project_instructions source=\"crates/AGENTS.md\">\nCrates rule.\n</project_instructions>";
+    let content = format!("[1-1/1]\nhello{rules}");
+    let extra = json!({"nested_rules_bytes": rules.len()});
+    assert_eq!(content_without_nested_rules(&content, Some(&extra)), "[1-1/1]\nhello");
+    // No record: nothing is stripped.
+    assert_eq!(content_without_nested_rules(&content, None), content);
+    // Record and content disagree: the content is shown as it is.
+    let wrong = json!({"nested_rules_bytes": rules.len() + 5});
+    assert_eq!(content_without_nested_rules(&content, Some(&wrong)), content);
+    // Marker text inside a file's content is content.
+    let marker = "see <project_instructions source=\"x/AGENTS.md\">docs</project_instructions> inside";
+    assert_eq!(content_without_nested_rules(marker, None), marker);
+}
+
 async fn session(pool: &DbPool, workspace: &str) -> String {
     let id = uuid::Uuid::now_v7();
     db::create_session(pool, db::NewSession { id: Some(id), workspace: workspace.into(), ..Default::default() }).await.unwrap();

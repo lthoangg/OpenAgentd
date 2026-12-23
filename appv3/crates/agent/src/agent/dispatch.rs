@@ -59,10 +59,13 @@ pub(super) fn result_msg(tc: &ToolCall, r: ToolRunResult) -> ChatMessage {
 pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunResult, base: &ToolContext) {
     let coding = !crate::workspace_note::is_chat(&base.paths.workspace_root.display().to_string());
     let mut appended: Vec<String> = Vec::new();
+    let mut appended_bytes = 0usize;
     if coding && !crate::hooks::lsp::is_failed_result(&r.text) {
         let (rules, rels) = nested_rules(state, tc, base);
         if !rules.is_empty() {
-            r.text = format!("{}\n\n{rules}", r.text);
+            let suffix = format!("\n\n{rules}");
+            appended_bytes = suffix.len();
+            r.text.push_str(&suffix);
             appended = rels;
             // The parts stay in step with the text, as the hooks leave them.
             if let Some(parts) = r.parts.as_mut() {
@@ -74,9 +77,12 @@ pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunR
     let mut msg = result_msg(tc, r);
     if !appended.is_empty() {
         // The row's own record of the rules it carries: the conversation's
-        // "shown" decision reads the rows, not the result text.
+        // "shown" decision reads the rows, not the result text, and the API
+        // shows a result without the rules it names.
         let ChatMessage::Tool { meta, .. } = &mut msg else { unreachable!("a result row") };
-        meta.extra.get_or_insert_with(Map::new).insert(crate::workspace_note::NESTED_RULES_EXTRA.into(), json!(appended));
+        let extra = meta.extra.get_or_insert_with(Map::new);
+        extra.insert(crate::workspace_note::NESTED_RULES_EXTRA.into(), json!(appended));
+        extra.insert(crate::workspace_note::NESTED_RULES_BYTES_EXTRA.into(), json!(appended_bytes));
     }
     state.messages.push(msg);
 }
@@ -822,6 +828,13 @@ mod tests {
         let ChatMessage::Tool { meta, .. } = &state.messages[1] else { panic!("a tool row") };
         let recorded = meta.extra.as_ref().and_then(|e| e.get("nested_rules")).cloned();
         assert_eq!(recorded, Some(json!(["crates/AGENTS.md", "crates/one/AGENTS.md"])));
+        // The byte count says how much of the content the rules occupy, so
+        // the API can show the result without them.
+        let bytes = meta.extra.as_ref().and_then(|e| e.get("nested_rules_bytes")).and_then(Value::as_u64).expect("the byte count");
+        let ChatMessage::Tool { content, .. } = &state.messages[1] else { panic!("a tool row") };
+        let content = content.as_deref().unwrap();
+        assert_eq!(content.len() - bytes as usize, "hello".len());
+        assert!(content[content.len() - bytes as usize..].starts_with("\n\n<project_instructions"), "{content}");
     }
 
     /// Marker text inside a result's file content is not a result the rules

@@ -23,16 +23,14 @@ function parseArgs(args: string): { path: string } {
   return { path: 'file' }
 }
 
-// A successful read inside a project carries the folders' `AGENTS.md` rules
-// for the model, appended by the agent to the result. The user reads the
-// file, not the rules: they stay out of the view and of the copy.
-const NESTED_RULES = /\n*<project_instructions source="[^"]*">[\s\S]*?<\/project_instructions>\s*$/
-
+// The folder rules the agent appends to a read's result are for the model;
+// the server strips them before the client sees a result (the row's own
+// record says what was appended). The view hides nothing, so a file whose
+// content itself carries the marker is shown in full.
 function parseReadResult(result?: string): { label: string; body: string; startLine: number } {
   if (!result) return { label: '', body: '', startLine: 1 }
-  const text = result.replace(NESTED_RULES, '')
-  const match = text.match(/^\[(\d+)-(\d+)\/(\d+)\]\n([\s\S]*)$/)
-  if (!match) return { label: '', body: truncateForDisplay(text), startLine: 1 }
+  const match = result.match(/^\[(\d+)-(\d+)\/(\d+)\]\n([\s\S]*)$/)
+  if (!match) return { label: '', body: truncateForDisplay(result), startLine: 1 }
   return {
     label: `Lines ${match[1]}-${match[2]} of ${match[3]}`,
     body: truncateForDisplay(match[4]),

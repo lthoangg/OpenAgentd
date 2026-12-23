@@ -49,14 +49,17 @@ describe("ReadView", () => {
     expect(screen.getByRole("status", { name: "Loading lines" }).className).not.toContain("bg-(--bg-key)")
   })
 
-  it("keeps the nested rules the agent appends for the model out of the view", () => {
+  // The server strips the rules it appended before the client sees a result
+  // (the row's own record says what they are); the view hides nothing, so a
+  // file whose content itself carries the marker is shown in full.
+  it("shows a file whose content carries the rules marker in full", () => {
     render(
       <ReadView
-        args={JSON.stringify({ path: "src/app.ts" })}
-        result={'const x = 1\n\n<project_instructions source="src/AGENTS.md">\nSrc rules\n</project_instructions>'}
+        args={JSON.stringify({ path: "docs/rules.md" })}
+        result={'see <project_instructions source="src/AGENTS.md">\nexample body\n</project_instructions>\n'}
       />,
     )
-    expect(screen.getByText("const x = 1")).toBeTruthy()
-    expect(screen.queryByText(/Src rules/)).toBeNull()
+    expect(screen.getByText("example body")).toBeTruthy()
+    expect(screen.getByText(/see <project_instructions/)).toBeTruthy()
   })
 })

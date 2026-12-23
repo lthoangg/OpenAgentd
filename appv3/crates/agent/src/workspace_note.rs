@@ -23,7 +23,7 @@
 
 use appv3_core::machine::Machine;
 use appv3_db::{self as db, DbPool, NewMessage};
-use serde_json::{json, Map};
+use serde_json::{json, Map, Value};
 use std::path::Path;
 
 pub use appv3_db::{PROJECT_INSTRUCTIONS_KEY, WORKSPACE_NOTE_KEY};
@@ -186,6 +186,33 @@ pub fn instructions_note(source: &str, body: &str, replaces: bool) -> String {
 /// The conversation's "shown" decision reads the rows' records, not result
 /// text (`agent::agent::dispatch`).
 pub const NESTED_RULES_EXTRA: &str = "nested_rules";
+
+/// A tool row's meta key recording how many bytes of folder rules its
+/// content ends with (the separator included), written with
+/// [`NESTED_RULES_EXTRA`]: the API shows a result without the rules the
+/// model reads.
+pub const NESTED_RULES_BYTES_EXTRA: &str = "nested_rules_bytes";
+
+/// The content without the folder rules the row's meta records as appended,
+/// if and only if the content really ends with what the record says: only
+/// `read` and successful `patch` results carry rules, and a row without the
+/// record — or one whose content and record disagree — is returned as it is.
+pub fn content_without_nested_rules<'a>(content: &'a str, extra: Option<&Value>) -> &'a str {
+    let Some(n) = extra.and_then(|e| e.get(NESTED_RULES_BYTES_EXTRA)).and_then(Value::as_u64).map(|n| n as usize) else {
+        return content;
+    };
+    if n == 0 || n > content.len() {
+        return content;
+    }
+    let cut = content.len() - n;
+    // The appended rules always start with the separator and a block: a
+    // mismatch means the record and the content disagree, and the content
+    // is shown as it is.
+    if !content[cut..].starts_with("\n\n<project_instructions") {
+        return content;
+    }
+    &content[..cut]
+}
 
 pub(crate) fn is_chat(path: &str) -> bool {
     appv3_core::settings::settings().workspace_mode(Some(Path::new(path))) == "chat"

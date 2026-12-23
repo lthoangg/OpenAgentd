@@ -25,7 +25,11 @@ pub(super) async fn tool_result(State(st): State<AppState>, AxPath((raw, tool_ca
     let Some(row) = db::find_tool_message_in_tree(&st.pool, &sid, &tool_call_id).await? else {
         return Err(ApiError::not_found("Tool result not found."));
     };
-    Ok(json(json!({"tool_call_id": tool_call_id, "name": row.name, "content": row.content.unwrap_or_default()})))
+    // The folder rules a read's result carries are for the model, not the
+    // reader: the row's own record says what was appended, and only that.
+    let extra = row.extra_json();
+    let content = appv3_agent::workspace_note::content_without_nested_rules(row.content.as_deref().unwrap_or_default(), extra.as_ref());
+    Ok(json(json!({"tool_call_id": tool_call_id, "name": row.name, "content": content})))
 }
 
 /// A tool call's full arguments, which history sends short for a few tools

@@ -338,3 +338,29 @@ async fn a_rejected_renewal_leaves_what_another_writer_stored() {
     done.expect("the client task panicked").expect("the client took what the other writer stored");
     assert_eq!(read_cache("t-race")["tokens"]["refresh_token"].as_str(), Some("rt-2"), "the rotated sign-in is kept");
 }
+
+/// Another window signed out while the renewal was in flight: the rejected
+/// token is nowhere any more, so the server must ask for a sign-in instead
+/// of trying that token again until a restart.
+#[tokio::test]
+async fn a_rejected_renewal_of_a_removed_sign_in_asks_to_sign_in() {
+    let (url, fake) = serve().await;
+    let endpoint = format!("{}/token", fake.base.lock().unwrap());
+    let gate = Arc::new(tokio::sync::Barrier::new(2));
+    *fake.gate.lock().unwrap() = Some(gate.clone());
+    *fake.token_answer.lock().unwrap() = Some((400, r#"{"error":"invalid_grant"}"#.into()));
+    write_cache("t-gone", stored_tokens("at-old"), Some(json!({"expires_at": unix_now() - 100.0, "token_endpoint": endpoint, "resource": null})));
+    let in_flight = tokio::spawn(async move { provider("t-gone", &url).initialize().await });
+    let seen = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while fake.renewals.lock().unwrap().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(seen.is_ok(), "waited 10 s for the renewal to reach the server");
+    write_cache("t-gone", Value::Null, None);
+    gate.wait().await;
+    let done = tokio::time::timeout(std::time::Duration::from_secs(10), in_flight).await.expect("the renewal did not finish within 10 s");
+    let err = done.expect("the client task panicked").expect_err("no sign-in is left to connect with");
+    assert_eq!(err.type_name(), "OAuthRequiredError", "{}", err.formatted());
+}

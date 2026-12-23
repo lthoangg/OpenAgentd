@@ -8,6 +8,7 @@ ID they act on this session.
 | Rename | `agentd sessions rename '<title>'` (another one: `--session <id>`) |
 | Pin or unpin in the sidebar | `agentd sessions pin [<id>]`, `agentd sessions unpin [<id>]` |
 | List | `agentd sessions list [--workspace <dir>] [--limit <1-100>] [--json]` |
+| Find by title or what was said | `agentd sessions search '<text>' [--all] [--limit <1-100>] [--json]` |
 | Read one | `agentd sessions show <id>` |
 | Save one to a file | `agentd sessions export <id> [--format md\|json] [--output <file>]` |
 
@@ -16,7 +17,10 @@ ID they act on this session.
 - A renamed session keeps its title: automatic titles no longer replace it.
 - The app shows the change by itself; no restart.
 - Read past sessions of another workspace only when the user asks about them:
-  pass `--workspace .` to list this one's.
+  pass `--workspace .` to list this one's. `search` looks only in the folder
+  it runs in, so run it at the workspace root; `--all` searches every workspace.
+- `search` finds the text as written, not its meaning: try a distinctive word
+  (a file name, an error) before a phrase.
 - A session another agent started cannot be renamed or pinned: that agent
   knows it by its title.
 - Deleting a session is the user's to do, from its menu in the sidebar.

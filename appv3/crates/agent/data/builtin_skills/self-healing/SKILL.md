@@ -27,7 +27,7 @@ one holds the file formats, recipes, and when changes take effect.
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill or a `/name` prompt, discovery order, overrides, names to avoid |
 | Workspaces | `{SKILL_DIR}/references/workspaces.md` | add, hide, or relocate a sidebar workspace; renaming a repository |
 | Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
-| Sessions | `{SKILL_DIR}/references/sessions.md` | rename, pin or unpin a session; list or read past ones |
+| Sessions | `{SKILL_DIR}/references/sessions.md` | rename, pin or unpin a session; list, search or read past ones |
 | Settings, shortcuts, snippets | `{SKILL_DIR}/references/settings.md` | `settings.yaml` (titles, summaries, goals, web search, updates), `keybindings.json`, `#name` snippets, `agentd doctor`, freeing disk space |
 | Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools, hooks, providers), `agentd plugin add/check/disable` |
 | Plugin API types | `{SKILL_DIR}/references/openagentd.d.ts` | full `openagentd` module typings — read when writing a plugin |

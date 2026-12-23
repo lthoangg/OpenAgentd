@@ -122,6 +122,11 @@ fn push_list_filters(sql: &mut String, binds: &mut Vec<String>, filter: &Session
     }
 }
 
+/// The LIKE pattern (`ESCAPE '\'`) of text that contains `q` literally.
+fn contains_pattern(q: &str) -> String {
+    format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))
+}
+
 fn push_session_filters(sql: &mut String, binds: &mut Vec<String>, workspaces: &[String], title_query: Option<&str>, pinned: Option<bool>) {
     if !workspaces.is_empty() {
         sql.push_str(&format!(" AND workspace IN ({})", vec!["?"; workspaces.len()].join(",")));
@@ -129,7 +134,7 @@ fn push_session_filters(sql: &mut String, binds: &mut Vec<String>, workspaces: &
     }
     if let Some(q) = title_query.filter(|q| !q.is_empty()) {
         sql.push_str(" AND title LIKE ? ESCAPE '\\'");
-        binds.push(format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+        binds.push(contains_pattern(q));
     }
     match pinned {
         Some(true) => sql.push_str(" AND pinned_at IS NOT NULL"),
@@ -190,6 +195,34 @@ pub async fn list_sessions_page(pool: &DbPool, before: Option<&str>, limit: i64,
         None
     };
     Ok((rows, next_cursor, has_more))
+}
+
+/// A session [`search_sessions`] found.
+#[derive(Debug, sqlx::FromRow)]
+pub struct SessionMatch {
+    #[sqlx(flatten)]
+    pub session: ChatSession,
+    /// The newest message with the text; `None` when only the title has it.
+    pub message: Option<String>,
+}
+
+/// Sessions whose title or conversation (what the user and the agent wrote)
+/// contains `text`, ignoring ASCII case, most recently active first.
+/// `workspace` keeps one folder's; `except` leaves one session out. Reads
+/// messages without an index, so it is for a command, not for each keystroke.
+pub async fn search_sessions(pool: &DbPool, text: &str, workspace: Option<&str>, except: Option<&str>, limit: i64) -> Result<Vec<SessionMatch>> {
+    Ok(sqlx::query_as(
+        "SELECT * FROM (SELECT s.*, (SELECT m.content FROM session_messages m WHERE m.session_id = s.id AND m.kind = 'chat' \
+         AND m.role IN ('user', 'assistant') AND m.content LIKE ?1 ESCAPE '\\' ORDER BY m.seq DESC, m.id DESC LIMIT 1) AS message \
+         FROM chat_sessions s WHERE (?2 IS NULL OR s.workspace = ?2) AND (?3 IS NULL OR s.id <> ?3)) \
+         WHERE message IS NOT NULL OR title LIKE ?1 ESCAPE '\\' ORDER BY last_message_at DESC, id DESC LIMIT ?4",
+    )
+    .bind(contains_pattern(text))
+    .bind(workspace)
+    .bind(except.and_then(parse_uuid).map(|id| uuid_db(&id)))
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
 }
 
 /// How many sessions [`list_sessions_page`] would still return past

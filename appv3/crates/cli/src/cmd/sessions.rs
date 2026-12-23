@@ -1,4 +1,4 @@
-//! `agentd sessions`: list, show, export, rename, pin and delete sessions.
+//! `agentd sessions`: list, search, show, export, rename, pin and delete sessions.
 //!
 //! All but delete work on the database, so they run beside the desktop app
 //! (whose server this command cannot reach, see `crate::client`), a background
@@ -6,7 +6,7 @@
 //! server's memory: `list` asks a background server for it when one runs.
 //! Deleting has to stop the session's work first, so it needs that server.
 
-use crate::cli::manage::{ExportFormat, SessionExportArgs, SessionPinArgs, SessionRenameArgs, SessionRmArgs, SessionShowArgs, SessionsCmd, SessionsListArgs};
+use crate::cli::manage::{ExportFormat, SessionExportArgs, SessionPinArgs, SessionRenameArgs, SessionRmArgs, SessionShowArgs, SessionsCmd, SessionsListArgs, SessionsSearchArgs};
 use crate::client::{block_on, seg, Client};
 use crate::cmd::plugin::prompt::{ask, Consent};
 use crate::ui::{dim, hinted, Table};
@@ -23,6 +23,7 @@ pub fn sessions(cmd: &SessionsCmd) -> Result<ExitCode> {
     block_on(async {
         match cmd {
             SessionsCmd::List(a) => list(a).await,
+            SessionsCmd::Search(a) => search(&open().await?, a).await,
             SessionsCmd::Show(a) => show(&open().await?, a).await,
             SessionsCmd::Export(a) => export(&open().await?, a).await,
             SessionsCmd::Rename(a) => rename(&open().await?, a).await,
@@ -138,11 +139,16 @@ fn short(s: &str, max: usize) -> String {
     format!("{}…", line.chars().take(max.saturating_sub(1)).collect::<String>())
 }
 
+/// `dir` as sessions store their workspace.
+fn folder(dir: &std::path::Path) -> Result<String> {
+    Ok(dunce::canonicalize(dir).with_context(|| format!("read {}", dir.display()))?.display().to_string())
+}
+
 /// The sessions as a list page: from the background server, which knows what
 /// each is doing, else from the database.
 async fn page(a: &SessionsListArgs) -> Result<Value> {
     let workspace = match &a.workspace {
-        Some(dir) => Some(dunce::canonicalize(dir).with_context(|| format!("read {}", dir.display()))?.display().to_string()),
+        Some(dir) => Some(folder(dir)?),
         None => None,
     };
     if let Some(client) = Client::running().await {
@@ -184,6 +190,64 @@ async fn list(a: &SessionsListArgs) -> Result<ExitCode> {
         println!("\n  {}", dim("More sessions: raise --limit, or filter with --workspace."));
     }
     println!();
+    Ok(ExitCode::SUCCESS)
+}
+
+/// How much of a message a match shows, in characters.
+const EXCERPT_CHARS: usize = 160;
+
+/// The part of `message` around the first `text` (ignoring ASCII case, as
+/// the search does), on one line.
+fn excerpt(message: &str, text: &str) -> String {
+    let at = message.to_ascii_lowercase().find(&text.to_ascii_lowercase()).unwrap_or(0);
+    let room = EXCERPT_CHARS.saturating_sub(text.chars().count());
+    let before = message[..at].chars().count().saturating_sub(room / 2);
+    let part: String = message.chars().skip(before).take(EXCERPT_CHARS.max(text.chars().count())).collect();
+    let more = before + part.chars().count() < message.chars().count();
+    let line = part.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    format!("{}{line}{}", if before > 0 { "…" } else { "" }, if more { "…" } else { "" })
+}
+
+async fn search(pool: &DbPool, a: &SessionsSearchArgs) -> Result<ExitCode> {
+    let wanted = a.text.trim();
+    if wanted.is_empty() {
+        bail!("the text to find cannot be empty");
+    }
+    let workspace = if a.all { None } else { Some(folder(&a.workspace)?) };
+    let own = std::env::var(appv3_core::auth::AGENT_SESSION_ENV).ok();
+    let found = db::search_sessions(pool, wanted, workspace.as_deref(), own.as_deref(), a.limit.into()).await?;
+    let rows: Vec<Value> = found
+        .iter()
+        .map(|f| {
+            let s = stored(&f.session, &SessionOverlay::default());
+            let excerpt = f.message.as_deref().map(|m| excerpt(m, wanted));
+            json!({"id": s["id"], "title": s["title"], "workspace": s["workspace"], "last_message_at": s["last_message_at"], "excerpt": excerpt})
+        })
+        .collect();
+    if a.json {
+        println!("{}", serde_json::to_string_pretty(&rows)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    if rows.is_empty() {
+        let (place, next) = match &workspace {
+            Some(w) => (crate::ui::tilde_text(w), " Search every workspace with --all."),
+            None => ("any workspace".to_string(), ""),
+        };
+        println!("\n  {}\n", dim(&format!("No session in {place} has that text.{next}")));
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!();
+    for r in &rows {
+        let title = Some(text(r, "title")).filter(|t| !t.trim().is_empty()).unwrap_or("(untitled)");
+        let place = if a.all { format!("  {}", crate::ui::tilde_text(text(r, "workspace"))) } else { String::new() };
+        println!("  {}  {}", text(r, "id"), crate::ui::bold(&short(title, 80)));
+        println!("    {}", dim(&format!("{}{place}", when(text(r, "last_message_at")))));
+        if !text(r, "excerpt").is_empty() {
+            println!("    {}", text(r, "excerpt"));
+        }
+        println!();
+    }
+    println!("  {}\n", dim("Read one with `agentd sessions show <id>`."));
     Ok(ExitCode::SUCCESS)
 }
 
@@ -319,6 +383,15 @@ mod tests {
         // An idle compaction runs a turn, but nothing is at work.
         assert_eq!(state(&json!({"running": true, "activity": "idle"})), "idle");
         assert_eq!(state(&json!({"running": true, "needs_input": true, "activity": "needs_input"})), "needs you");
+    }
+
+    #[test]
+    fn an_excerpt_is_one_line_around_the_match() {
+        assert_eq!(excerpt("Use the\n\n  Blue \u{1b}theme", "blue"), "Use the Blue theme");
+        let long = format!("{} Đổi NEEDLE màu {}", "ộ".repeat(300), "x ".repeat(300));
+        let cut = excerpt(&long, "needle");
+        assert!(cut.starts_with("…ộ") && cut.contains("Đổi NEEDLE màu") && cut.ends_with('…'), "{cut}");
+        assert!(cut.chars().count() <= EXCERPT_CHARS + 2, "{cut}");
     }
 
     #[test]

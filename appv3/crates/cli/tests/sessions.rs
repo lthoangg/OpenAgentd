@@ -70,6 +70,35 @@ fn sessions_are_listed_read_renamed_and_pinned_with_no_server() {
     assert_eq!(listed(root.path(), &base, &sid)["title"], "Release notes");
 }
 
+#[test]
+fn search_finds_sessions_by_title_and_by_what_was_said() {
+    let root = tempfile::tempdir().unwrap();
+    let (base, _) = provider(|_| says("Set retry_limit to 5% in the config."));
+    settings(root.path(), true);
+    let sid = run_session(root.path(), &base, "How do I stop the uploads failing?");
+    let found = |args: &[&str]| {
+        let o = agentd(root.path(), &base, &[&["sessions", "search", "--json"], args].concat());
+        assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+        serde_json::from_str::<Vec<Value>>(&out(&o)).unwrap()
+    };
+    let hits = found(&["RETRY_LIMIT"]);
+    assert!(hits.len() == 1 && hits[0]["id"] == sid.as_str() && hits[0]["excerpt"] == "Set retry_limit to 5% in the config.", "{hits:?}");
+    assert_eq!(found(&["uploads"]).len(), 1, "the user's words count too");
+    assert!(found(&["retry-limit"]).is_empty() && found(&["5_"]).is_empty(), "the text is matched as written");
+
+    let o = agentd(root.path(), &base, &["sessions", "rename", "Flaky network", "--session", &sid]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(found(&["flaky"])[0]["excerpt"].is_null(), "only the title has it");
+
+    let other = root.path().join("home").display().to_string();
+    assert!(found(&["uploads", "--workspace", &other]).is_empty());
+    assert_eq!(found(&["uploads", "--all"]).len(), 1);
+    let o = agentd(root.path(), &base, &["sessions", "search", "uploads"]);
+    assert!(out(&o).contains(&sid) && out(&o).contains("stop the uploads failing"), "{}", out(&o));
+    let o = agentd(root.path(), &base, &["sessions", "search", "nowhere"]);
+    assert!(o.status.success() && out(&o).contains("--all"), "{}{}", out(&o), err(&o));
+}
+
 /// "Rename this session to …": the agent's command needs no id.
 #[cfg(unix)]
 #[test]

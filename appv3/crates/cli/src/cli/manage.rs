@@ -10,6 +10,8 @@ pub enum SessionsCmd {
     /// List sessions, newest activity first
     #[command(visible_alias = "ls")]
     List(SessionsListArgs),
+    /// Find sessions by their title or what was said in them
+    Search(SessionsSearchArgs),
     /// Print a session's conversation
     Show(SessionShowArgs),
     /// Write a session's conversation as Markdown or JSON
@@ -34,6 +36,24 @@ pub struct SessionsListArgs {
     #[arg(short = 'n', long, default_value_t = 20, value_parser = clap::value_parser!(u8).range(1..=100))]
     pub limit: u8,
     /// Print the sessions as JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct SessionsSearchArgs {
+    /// The text to find, as written (an agent's own session is left out)
+    pub text: String,
+    /// Sessions of this workspace folder instead of the current one
+    #[arg(short = 'w', long, value_name = "DIR", default_value = ".")]
+    pub workspace: PathBuf,
+    /// Search the sessions of every workspace
+    #[arg(short, long, conflicts_with = "workspace")]
+    pub all: bool,
+    /// How many to list (1-100)
+    #[arg(short = 'n', long, default_value_t = 10, value_parser = clap::value_parser!(u8).range(1..=100))]
+    pub limit: u8,
+    /// Print the matches as JSON
     #[arg(long)]
     pub json: bool,
 }

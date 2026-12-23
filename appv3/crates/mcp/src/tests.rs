@@ -857,3 +857,50 @@ async fn first_connect_a_missing_command_fails_at_once() {
     assert!(elapsed < Duration::from_millis(200), "a missing command was retried: {elapsed:?}");
     m.stop_all().await;
 }
+
+/// A first start against a server that accepts the connection but never
+/// answers is worth another try: once it starts answering, the runner is ready.
+#[tokio::test]
+async fn first_connect_a_server_that_never_answers_is_retried() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let answering = Arc::new(AtomicBool::new(false));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let url = format!("http://127.0.0.1:{port}/mcp");
+    let flag = answering.clone();
+    tokio::spawn(async move {
+        let app = axum::Router::new().fallback(|method: axum::http::Method, body: String| async move {
+            use axum::response::IntoResponse;
+            if !flag.load(Ordering::SeqCst) {
+                // Accept the request and never answer it.
+                std::future::pending::<()>().await;
+            }
+            if method != axum::http::Method::POST {
+                return axum::http::StatusCode::METHOD_NOT_ALLOWED.into_response();
+            }
+            let msg: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+            let Some(id) = msg.get("id").cloned() else { return axum::http::StatusCode::ACCEPTED.into_response() };
+            let result = match msg["method"].as_str() {
+                Some("initialize") => json!({"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "deaf", "version": "1"}}),
+                _ => json!({"tools": [{"name": "draw", "description": "Draw on the canvas"}]}),
+            };
+            axum::Json(json!({"jsonrpc": "2.0", "id": id, "result": result})).into_response()
+        });
+        axum::serve(listener, app).await.unwrap()
+    });
+    let dir = tempfile::tempdir().unwrap();
+    // 1 s is the shortest deadline the config takes: a silent try ends in one.
+    let cfg = config::parse_config(&json!({"servers": {"t-deaf": {"url": url, "timeout": 1}}})).unwrap();
+    let m = McpManager { sessions: Arc::new(sessions::SessionStore::at(dir.path().join("mcp-sessions.json"))), ..Default::default() };
+    m.spawn_runner("t-deaf", &cfg.servers["t-deaf"]);
+    // The silent tries run on the runner's own backoff; once the server
+    // answers, the next try becomes ready.
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(1300)).await;
+        answering.store(true, Ordering::SeqCst);
+    });
+    m.wait_until_ready(Duration::from_secs(15)).await;
+    let st = m.get_status("t-deaf").unwrap();
+    assert_eq!(st.state.as_str(), "ready", "the server that never answered was not retried: {st:?}");
+    m.stop_all().await;
+}

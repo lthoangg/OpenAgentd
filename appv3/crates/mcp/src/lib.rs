@@ -534,7 +534,7 @@ enum Verdict {
 fn worth_retrying_first_start(cfg: &ServerConfig, e: &McpError) -> bool {
     let ServerConfig::Http { url, .. } = cfg else { return false };
     let remote = url::Url::parse(url).map(|u| matches!(u.scheme(), "http" | "https")).unwrap_or(false);
-    remote && matches!(e, McpError::Transport("ConnectError" | "ReadTimeout", _))
+    remote && (matches!(e, McpError::Transport("ConnectError" | "ReadTimeout", _)) || matches!(e, McpError::Deadline(..)))
 }
 
 fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
@@ -553,7 +553,6 @@ fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
     // Signing in would not help it, so it is an error, not `auth_required`.
     if matches!(cfg, ServerConfig::Http { .. }) && !cfg.signs_in_with_oauth() && is_http_auth_failure(&e.to_string()) {
         let message = format!("MCP server '{name}' did not accept its Authorization header ({e}). Update the header in Settings -> MCP.");
-        tracing::warn!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), message);
         return Verdict::Failed { message, retry: false, transient: false };
     }
     if is_oauth_registration_failure(&e) || unresolved_client_id(cfg) {
@@ -561,7 +560,6 @@ fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
         tracing::warn!("mcp_server_auth_required name={} transport={} err={}", name, cfg.transport(), m);
         return Verdict::NeedsAuth(m);
     }
-    tracing::error!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), e);
     Verdict::Failed { message: e.formatted(), retry: true, transient: worth_retrying_first_start(cfg, &e) }
 }
 
@@ -597,6 +595,8 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
         tries += 1;
         if !retry || tries > MAX_RECONNECTS {
             let message = if lost_once && retry { format!("{error} It did not come back after {MAX_RECONNECTS} tries.") } else { error };
+            // The failure is final here: a retry that follows is logged as `mcp_server_reconnecting`.
+            tracing::error!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), message);
             // After a stop got there first this is refused, and the stop ends the runner.
             if !runner.settle(RunnerEvent::Failed, Some(message)) {
                 wait_stopping(runner.state.subscribe()).await;
@@ -641,7 +641,7 @@ async fn serve(name: &str, cfg: &ServerConfig, runner: &Arc<Runner>, kept: &Arc<
             Ok(d) => d,
             Err(e) => {
                 match e {
-                    McpError::Rpc(_) | McpError::Session(..) => client.close().await,
+                    McpError::Rpc(_) | McpError::Session(..) | McpError::Deadline(..) => client.close().await,
                     McpError::Transport(..) => client.abort().await,
                 }
                 return Err(e.into());

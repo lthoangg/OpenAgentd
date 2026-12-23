@@ -54,6 +54,11 @@ pub enum McpError {
     /// Transport failure; `.0` is the Python exception type name.
     #[error("{1}")]
     Transport(&'static str, String),
+    /// The client's request deadline passed before the server answered. The
+    /// connection itself may still be good, so a first start that meets one
+    /// is worth another try; `.0` is the error type name.
+    #[error("{1}")]
+    Deadline(&'static str, String),
 }
 
 impl McpError {
@@ -61,14 +66,13 @@ impl McpError {
     pub fn formatted(&self) -> String {
         match self {
             McpError::Rpc(m) => format!("MCPError: {m}"),
-            McpError::Session(kind, m) => format!("{kind}: {m}"),
-            McpError::Transport(kind, m) => format!("{kind}: {m}"),
+            McpError::Session(kind, m) | McpError::Transport(kind, m) | McpError::Deadline(kind, m) => format!("{kind}: {m}"),
         }
     }
     pub fn type_name(&self) -> &'static str {
         match self {
             McpError::Rpc(_) => "MCPError",
-            McpError::Transport(k, _) | McpError::Session(k, _) => k,
+            McpError::Transport(k, _) | McpError::Session(k, _) | McpError::Deadline(k, _) => k,
         }
     }
 }
@@ -762,7 +766,7 @@ impl McpClient {
             }
             Err(_) => {
                 guard.reason = "The request timed out.";
-                Err(McpError::Rpc(format!("MCP request '{method}' timed out after {} s", deadline.as_secs())))
+                Err(McpError::Deadline("Timeout", format!("MCP request '{method}' timed out after {} s", deadline.as_secs())))
             }
         };
         drop(guard);

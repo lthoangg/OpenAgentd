@@ -432,6 +432,7 @@ export const MACHINES: Record<string, MachineEntry> = {
         update: 'the mirror of desktopUpdate.current for drawing, set only by move',
         tauriReady: "whether the shell's updater is listening; the card and the timer need it",
         nextAutomaticCheckAt: 'when the next automatic check is due: a timer deadline',
+        notesOf: "the version whose What's new is open, or none: a toggle",
       },
     },
   },
@@ -662,7 +663,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     // Held by ``useReducer(releaseNotesStep)``.
     fields: ['releaseNotes'],
     initial: [],
-    heldIn: { file: 'components/ReleaseNotesDialog.tsx', siblings: { open: 'whether the dialog is up: a toggle' } },
+    heldIn: { file: 'components/ReleaseNotesDialog.tsx', siblings: {} },
   },
   'connection switch': {
     file: 'components/connection-switch-state.ts',

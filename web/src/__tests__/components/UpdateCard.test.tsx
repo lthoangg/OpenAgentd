@@ -431,7 +431,7 @@ describe('UpdateCard — one line, one decision', () => {
     await mountWith({ ...DOWNLOADED, missed: true })
 
     expect(screen.getByRole('alert')).toHaveTextContent("OpenAgentd 1.71.0 wasn't installed")
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(installs()).toHaveLength(1)
   })
 

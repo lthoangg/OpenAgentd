@@ -356,7 +356,7 @@ export function UpdateCard() {
             { label: 'Later', quiet: true, run: handleLater },
             working
               ? { label: 'Restart when agents finish', run: () => { moveIf({ type: 'wait' }) } }
-              : { label: missed ? 'Try again' : onQuit ? 'Restart now' : 'Restart to update', run: () => { void installUpdate() } },
+              : { label: missed ? 'Retry' : onQuit ? 'Restart now' : 'Restart to update', run: () => { void installUpdate() } },
           ],
         })
     return () => publish('update', null)

@@ -216,8 +216,9 @@ fn command_exit_step(exit: &Value) -> Step {
 
 /// What the runtime saw the goal's work do, oldest first: each `shell`
 /// command with its outcome, each background command's end, and each applied
-/// `patch`, then the files changed after the last command that ran to an
-/// end. The check reads it beside the agent's claimed evidence, so a claim
+/// `patch`, then the files patched after the last command that ran to an
+/// end. Files a command changed are not known, and the last line says so.
+/// The check reads it beside the agent's claimed evidence, so a claim
 /// cannot cite a run that failed, never happened, or came before later
 /// edits. Fenced for the check message.
 pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
@@ -295,7 +296,10 @@ pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
             changed.push(path);
         }
     }
-    out.push(format!("Changed after the last finished command: {}.", if changed.is_empty() { "none".to_string() } else { changed.join(", ") }));
+    let patched = if changed.is_empty() { "none".to_string() } else { changed.join(", ") };
+    out.push(format!(
+        "Patched after the last finished command: {patched}. Only patch calls are listed by file: a command above, or a tool not listed, may have changed files too."
+    ));
     fence(&out.join("\n"), &CHECK_TAGS)
 }
 

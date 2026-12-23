@@ -416,7 +416,7 @@ fn the_runtime_log_lists_commands_and_changes_since_the_goal_was_set() {
             "4. ran `bun run dev`: started in the background",
             "5. changed web/src/c.ts",
             "6. ran `tsc -b`: no result yet",
-            "Changed after the last finished command: web/src/c.ts.",
+            &format!("Patched after the last finished command: web/src/c.ts. {ONLY_PATCHES}"),
         ],
         "{log}"
     );
@@ -424,7 +424,7 @@ fn the_runtime_log_lists_commands_and_changes_since_the_goal_was_set() {
 
     // Up to the test run and the dev server it started: nothing changed since.
     let tested = &history[..history.len() - 4];
-    assert!(runtime_log(tested, "g").ends_with("Changed after the last finished command: none."), "{}", runtime_log(tested, "g"));
+    assert!(runtime_log(tested, "g").contains("\nPatched after the last finished command: none."), "{}", runtime_log(tested, "g"));
 }
 
 #[test]
@@ -457,7 +457,7 @@ fn the_runtime_log_shows_how_a_background_command_ended() {
             "2. background command 1 (`make 'verify'`) ended: failed, exit code 101",
             "3. changed a.rs",
             "4. ran `make verify`: started in the background as command 2",
-            "Changed after the last finished command: a.rs.",
+            &format!("Patched after the last finished command: a.rs. {ONLY_PATCHES}"),
         ],
         "a command still running proves nothing about the files changed before it: {log}"
     );
@@ -468,12 +468,12 @@ fn the_runtime_log_shows_how_a_background_command_ended() {
         runtime_log(&h, "g")
     };
     let passed = ends("exited", Some(0));
-    assert!(passed.contains("5. background command 2 (`make 'verify'`) ended: succeeded\nChanged after the last finished command: none."), "{passed}");
+    assert!(passed.contains("5. background command 2 (`make 'verify'`) ended: succeeded\nPatched after the last finished command: none."), "{passed}");
     let timed_out = ends("timed_out", None);
     assert!(timed_out.contains("5. background command 2 (`make 'verify'`) ended: timed out at its limit\n"), "{timed_out}");
     // A command the user stopped did not run to its end.
     let stopped = ends("stopped_by_user", None);
-    assert!(stopped.contains("5. background command 2 (`make 'verify'`) ended: stopped by the user\nChanged after the last finished command: a.rs."), "{stopped}");
+    assert!(stopped.contains("5. background command 2 (`make 'verify'`) ended: stopped by the user\nPatched after the last finished command: a.rs."), "{stopped}");
 }
 
 #[test]
@@ -488,7 +488,7 @@ fn the_runtime_log_names_files_changed_after_the_last_command_and_keeps_short() 
     let log = runtime_log(&history, "g");
     assert!(log.contains("(7 earlier steps not shown)"), "{log}");
     assert_eq!(log.lines().filter(|l| l.starts_with(char::is_numeric)).count(), LOG_STEPS, "{log}");
-    assert!(log.ends_with("Changed after the last finished command: a.ts."), "{log}");
+    assert!(log.contains("\nPatched after the last finished command: a.ts."), "{log}");
     assert!(!log.contains("<runtime_log>"), "commands cannot open the log's tag: {log}");
     assert!(!log.contains("`: succeeded ‹"), "commands cannot end their quote: {log}");
 
@@ -502,4 +502,23 @@ fn the_check_reads_the_runtime_log_after_the_claimed_evidence() {
     assert!(evidence < log, "{text}");
     assert!(text.contains("<runtime_log>\n1. ran `bun test`: succeeded\n</runtime_log>"), "{text}");
     assert_eq!(text.matches("</runtime_log>").count(), 1, "evidence cannot close the log: {text}");
+}
+
+/// How the log ends: what its list of files leaves out.
+const ONLY_PATCHES: &str = "Only patch calls are listed by file: a command above, or a tool not listed, may have changed files too.";
+
+/// A command can edit files as well as test them, and the log cannot tell
+/// which: "none" there read as "nothing changed since the tests".
+#[test]
+fn the_runtime_log_does_not_say_nothing_changed_after_a_command_that_may_have_edited_files() {
+    let history = vec![
+        objective("g"),
+        calls(&[("s1", "shell", json!({"command": "bun test"}))]),
+        result("s1", "[Succeeded]\n\n0 fail"),
+        calls(&[("s2", "shell", json!({"command": "sed -i s/a/b/ src/a.ts"}))]),
+        result("s2", "[Succeeded]"),
+    ];
+    let log = runtime_log(&history, "g");
+    assert!(log.contains("2. ran `sed -i s/a/b/ src/a.ts`: succeeded\nPatched after the last finished command: none."), "{log}");
+    assert!(log.ends_with(ONLY_PATCHES), "{log}");
 }

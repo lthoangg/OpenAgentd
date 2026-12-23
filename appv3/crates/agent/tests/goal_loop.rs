@@ -318,7 +318,7 @@ async fn an_early_claim_is_rejected_and_a_proven_one_achieves_the_goal() {
     assert!(ask.contains("<goal_check>") && ask.contains("<claimed_evidence>\ntests pass"), "{ask}");
     assert!(ask.contains("<runtime_log>\nNothing ran"), "the first check has no commands to go on: {ask}");
     let second = calls[5].0.last().unwrap().content().unwrap();
-    assert!(second.contains("1. ran `bun test`: succeeded\nChanged after the last finished command: none."), "the runtime's record of the run: {second}");
+    assert!(second.contains("1. ran `bun test`: succeeded\nPatched after the last finished command: none."), "the runtime's record of the run: {second}");
     assert!(
         !check_msgs.iter().any(|m| matches!(m, ChatMessage::Assistant(a) if a.tool_calls.as_ref().is_some_and(|t| !t.is_empty()))),
         "the claiming reply is not part of the check"

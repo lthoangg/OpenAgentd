@@ -213,6 +213,39 @@ describe('a silent stream', () => {
       timers.restore()
     }
   })
+
+  it('drops a failed check whose connection was replaced while the probe ran', async () => {
+    const timers = useFakeTimers()
+    try {
+      const deferred: { fail?: () => void } = {}
+      fetchMock = mock((input: unknown) => {
+        const url = String(input)
+        if (url.includes('/health/ready')) {
+          return new Promise<Response>((_resolve, reject) => { deferred.fail = () => reject(new Error('hung server')) })
+        }
+        throw new Error(`unexpected fetch: ${url}`)
+      })
+      globalThis.fetch = fetchMock as unknown as typeof fetch
+      mount(true)
+      globalCallbacks?.onOpen?.()
+      // Headers-only silence: the probe goes out and stays out…
+      globalCallbacks?.onSilence?.(false)
+      await flush()
+
+      // …while a server switch reconnects: the check belongs to no connection now.
+      setApiBaseUrl('http://elsewhere.test/api')
+      await flush()
+      expect(globalEventStream).toHaveBeenCalledTimes(2)
+
+      deferred.fail?.()
+      await flush()
+      // The stale failure must not schedule a reconnect for a gone connection.
+      timers.tick(60_000)
+      expect(globalEventStream).toHaveBeenCalledTimes(2)
+    } finally {
+      timers.restore()
+    }
+  })
 })
 
 describe('return to the foreground', () => {

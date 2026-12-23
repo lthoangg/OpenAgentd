@@ -5,7 +5,7 @@ import type { WorkspaceFileInfo } from '@/api/types'
 import type { Command } from '../CommandPalette'
 
 /** What a failed overlay reassures: everything beside it still works. */
-export const REST_OK = 'The rest of the app still works.'
+const REST_OK = 'The rest of the app still works.'
 
 // Kept out of the startup bundle; prefetched while the app is idle.
 const SchedulerPanel = lazySurface(() => import('../SchedulerPanel'), 'SchedulerPanel')

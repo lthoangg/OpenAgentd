@@ -70,6 +70,9 @@ describe('ViewErrorBoundary', () => {
   it('wraps the session column and the Review panel, reset by the session', () => {
     const view = readFileSync(fileURLToPath(new URL('../../components/AgentChatView/index.tsx', import.meta.url)), 'utf8')
     expect(view).toMatch(/<ViewErrorBoundary resetKey=\{sessionIdState\}>/)
+    // The sidebar's boundary resets with the session too: a sidebar that
+    // failed renders afresh when another session opens.
+    expect(view).toMatch(/<ViewErrorBoundary resetKey=\{sessionIdState\}><Sidebar/)
   })
 
   it('an overlay error names what failed, offers Close beside Retry, and Escape closes it', async () => {

@@ -634,13 +634,13 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 Edit), so Edit's reaches left and Copy's right (``!``: the
                 ``touch-hit`` rule is unlayered). */}
             <div className={cn('flex items-center gap-1 text-meta text-(--color-text-subtle) transition-opacity duration-(--motion-fast) focus-within:opacity-100 pointer-coarse:opacity-100 max-md:pointer-coarse:gap-0', rowShown || unconfirmed ? 'opacity-100' : 'opacity-0')}>
-              {unconfirmed && (
-                // Said once to a screen reader: the mark appears, and the
-                // server's answer takes it away.
-                <span role="status" className="mr-1">
-                  Not sent yet
-                </span>
-              )}
+              {/* Said once to a screen reader: the region is here from the
+                  first render, empty — a region that mounts with its text is
+                  not announced by most screen readers. The mark arrives into
+                  it, and the server's answer takes it away. */}
+              <span role="status" className={unconfirmed ? 'mr-1' : undefined}>
+                {unconfirmed ? 'Not sent yet' : ''}
+              </span>
               {modelId && (
                 // One tooltip for the whole line: the model name draws none of
                 // its own here, so two never stack.

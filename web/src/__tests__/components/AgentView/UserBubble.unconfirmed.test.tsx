@@ -24,6 +24,20 @@ describe('UserBubble: not sent yet', () => {
     render(<UserBubble content="Fix the build" />)
     expect(screen.queryByText('Not sent yet')).toBeNull()
   })
+
+  it('fills a live region that is already on the page, not one mounted with its text', () => {
+    const { rerender } = render(<UserBubble content="Fix the build" />)
+    // The region exists from the first render, empty: most screen readers
+    // do not announce a live region that mounts with its text.
+    const region = screen.getByRole('status')
+    expect(region.textContent).toBe('')
+
+    rerender(<UserBubble content="Fix the build" unconfirmed />)
+    expect(region.textContent).toBe('Not sent yet')
+
+    rerender(<UserBubble content="Fix the build" />)
+    expect(region.textContent).toBe('')
+  })
 })
 
 describe('the transcript passes the mark through', () => {

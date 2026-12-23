@@ -596,7 +596,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         dragHandlers={dragHandlers}
         // Beside the chat on desktop. A narrow window's drawer is
         // position:fixed and takes no room; a phone's is the Sessions screen.
-        sidebar={<ViewErrorBoundary><Sidebar
+        sidebar={<ViewErrorBoundary resetKey={sessionIdState}><Sidebar
             currentSessionId={dashboard ? undefined : sessionIdState || undefined}
             workspace={workspace}
             draftWorkspace={sessionId ? null : workspace}

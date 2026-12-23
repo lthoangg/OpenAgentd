@@ -81,6 +81,12 @@ pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunR
     state.messages.push(msg);
 }
 
+/// The most folder rules one result carries (separators included): a long
+/// chain of `AGENTS.md` files must not become a wall of text. The first rule
+/// that does not fit, and every one below it, is left out — and the result
+/// says which files those were.
+const NESTED_RULES_MAX_BYTES: usize = 64 * 1024;
+
 /// The `AGENTS.md` files between the workspace root and a successful
 /// `read` or `patch` target that the conversation has not been shown yet,
 /// outermost first, as `<project_instructions>` blocks, with the appended
@@ -104,6 +110,9 @@ fn nested_rules(state: &AgentState, tc: &ToolCall, base: &ToolContext) -> (Strin
     let shown = shown_rules(state, base);
     let mut blocks: Vec<String> = Vec::new();
     let mut appended: Vec<String> = Vec::new();
+    let mut omitted: Vec<String> = Vec::new();
+    let mut total = 0usize;
+    let mut full = false;
     let mut considered: Vec<String> = Vec::new();
     for target in targets {
         // A symlink that leaves the workspace gets no rules: only files
@@ -129,16 +138,59 @@ fn nested_rules(state: &AgentState, tc: &ToolCall, base: &ToolContext) -> (Strin
                 continue;
             }
             considered.push(rel.clone());
+            // A dependency's, vendor's or build folder's rules, and a nested
+            // repository's, are a third party's text, not the project's.
+            if third_party_folder(dir, &root) {
+                continue;
+            }
             let path = dir.join("AGENTS.md");
+            // The rules file must itself be inside the workspace: a symlink
+            // pointing out is a third party's text.
+            if !appv3_tools::paths::resolve(&path).starts_with(&root) {
+                continue;
+            }
             let body = crate::hooks::basic::read_instructions_file(&path);
             if body.is_empty() {
                 continue;
             }
-            blocks.push(crate::workspace_note::instructions_note(&rel, &body, false));
+            let block = crate::workspace_note::instructions_note(&rel, &body, false);
+            if full || total + block.len() + 2 > NESTED_RULES_MAX_BYTES {
+                full = true;
+                omitted.push(rel);
+                continue;
+            }
+            total += block.len() + 2;
+            blocks.push(block);
             appended.push(rel);
         }
     }
+    if !omitted.is_empty() {
+        blocks.push(format!("Some folder rules were left out of this result ({} KiB cap): {}.", NESTED_RULES_MAX_BYTES / 1024, omitted.join(", ")));
+    }
     (blocks.join("\n\n"), appended)
+}
+
+/// Whether a folder's `AGENTS.md` is a third party's text: the folder or one
+/// above it (up to, not including, the workspace root) is a dependency,
+/// vendor or build folder, or it sits inside a nested repository (a folder
+/// under the root with its own `.git`).
+fn third_party_folder(dir: &Path, root: &Path) -> bool {
+    let mut cur = Some(dir);
+    while let Some(d) = cur {
+        if d == root {
+            return false;
+        }
+        if let Some(name) = d.file_name().and_then(|n| n.to_str()) {
+            if appv3_tools::ignores::NOISE_DIR_NAMES.contains(&name) || matches!(name, "vendor" | "third_party" | "site-packages" | "target") {
+                return true;
+            }
+        }
+        if d.join(".git").exists() {
+            return true;
+        }
+        cur = d.parent();
+    }
+    false
 }
 
 /// The folder rules the conversation has been shown already: the ones a
@@ -572,6 +624,97 @@ mod tests {
         std::fs::write(dir.path().join("crates/one/AGENTS.md"), "One rule.").unwrap();
         std::fs::write(dir.path().join("crates/one/x.txt"), "hello").unwrap();
         dir
+    }
+
+    /// `nested_ws` plus dependency, vendor and nested-repository folders that
+    /// carry rules of their own, next to the project's.
+    fn messy_ws() -> tempfile::TempDir {
+        let dir = nested_ws();
+        std::fs::create_dir_all(dir.path().join("crates/one/node_modules/pkg")).unwrap();
+        std::fs::write(dir.path().join("crates/one/node_modules/AGENTS.md"), "Deps rule.").unwrap();
+        std::fs::write(dir.path().join("crates/one/node_modules/pkg/AGENTS.md"), "Pkg rule.").unwrap();
+        std::fs::write(dir.path().join("crates/one/node_modules/pkg/x.txt"), "hello pkg").unwrap();
+        std::fs::create_dir_all(dir.path().join("vendor/lib")).unwrap();
+        std::fs::write(dir.path().join("vendor/AGENTS.md"), "Vendor rule.").unwrap();
+        std::fs::write(dir.path().join("vendor/lib/x.txt"), "hello vendor").unwrap();
+        std::fs::create_dir_all(dir.path().join("subrepo/.git")).unwrap();
+        std::fs::write(dir.path().join("subrepo/AGENTS.md"), "Subrepo rule.").unwrap();
+        std::fs::write(dir.path().join("subrepo/x.txt"), "hello subrepo").unwrap();
+        dir
+    }
+
+    /// A dependency folder's `AGENTS.md` is the dependency's text, not the
+    /// project's: it carries no rules. The project's own rules above the
+    /// dependency still come.
+    #[test]
+    fn a_dependency_folder_carries_no_rules() {
+        let dir = messy_ws();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/node_modules/pkg/x.txt"), &base);
+        assert!(!rules.contains("Deps rule.") && !rules.contains("Pkg rule."), "{rules}");
+        assert!(rules.contains("Crates rule."), "{rules}");
+    }
+
+    #[test]
+    fn a_vendor_folder_carries_no_rules() {
+        let dir = messy_ws();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let (rules, _) = nested_rules(&state, &read_call("t1", "vendor/lib/x.txt"), &base);
+        assert!(!rules.contains("Vendor rule."), "{rules}");
+    }
+
+    /// A folder under the root with its own `.git` is another repository: its
+    /// rules are presented as the project's, and are not.
+    #[test]
+    fn a_nested_repository_carries_no_rules() {
+        let dir = messy_ws();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let (rules, _) = nested_rules(&state, &read_call("t1", "subrepo/x.txt"), &base);
+        assert!(!rules.contains("Subrepo rule."), "{rules}");
+        assert!(rules.is_empty(), "no project rules sit above the nested repo: {rules}");
+    }
+
+    /// The rules file must itself be inside the workspace: a symlink pointing
+    /// out is a third party's text.
+    #[cfg(unix)]
+    #[test]
+    fn an_agents_md_symlinked_out_of_the_workspace_is_skipped() {
+        let dir = nested_ws();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("AGENTS.md"), "Out rule.").unwrap();
+        std::fs::create_dir_all(dir.path().join("crates/two")).unwrap();
+        std::os::unix::fs::symlink(outside.path().join("AGENTS.md"), dir.path().join("crates/two/AGENTS.md")).unwrap();
+        std::fs::write(dir.path().join("crates/two/x.txt"), "hello two").unwrap();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/two/x.txt"), &base);
+        assert!(!rules.contains("Out rule."), "{rules}");
+        assert!(rules.contains("Crates rule."), "{rules}");
+    }
+
+    /// The rules appended to one result stay under 64 KiB, root down: the
+    /// first that does not fit and everything below it are left out, and the
+    /// result says which files those were.
+    #[test]
+    fn the_appended_rules_stop_at_the_cap_and_say_what_was_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("crates/one/deep")).unwrap();
+        let big = |word: &str| format!("Rule {word}.\n{}", "x".repeat(30 * 1024));
+        std::fs::write(dir.path().join("crates/AGENTS.md"), big("one")).unwrap();
+        std::fs::write(dir.path().join("crates/one/AGENTS.md"), big("two")).unwrap();
+        std::fs::write(dir.path().join("crates/one/deep/AGENTS.md"), big("three")).unwrap();
+        std::fs::write(dir.path().join("crates/one/deep/x.txt"), "hello deep").unwrap();
+        let base = ctx(dir.path());
+        let state = AgentState::new(vec![], String::new());
+        let (rules, appended) = nested_rules(&state, &read_call("t1", "crates/one/deep/x.txt"), &base);
+        assert!(rules.contains("Rule one.") && rules.contains("Rule two."), "{rules}");
+        assert!(!rules.contains("Rule three."), "the third rule is left out: {rules}");
+        assert!(rules.contains("crates/one/deep/AGENTS.md"), "the result says what was left out: {rules}");
+        assert_eq!(appended, vec!["crates/AGENTS.md".to_string(), "crates/one/AGENTS.md".to_string()]);
+        assert!(rules.len() < 64 * 1024, "the cap holds: {}", rules.len());
     }
 
     #[test]

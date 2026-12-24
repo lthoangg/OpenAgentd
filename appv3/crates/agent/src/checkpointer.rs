@@ -24,12 +24,6 @@ pub struct Checkpointer {
 }
 
 /// Prompt-token count of the last model call in `history`.
-/// A note the runtime writes for the model alone (kind `note`, hidden from
-/// the user), such as the ones compaction places after its summary.
-fn is_runtime_note(m: &ChatMessage) -> bool {
-    matches!(m, ChatMessage::User { meta, .. } if meta.kind == db::kind::NOTE && meta.extra.as_ref().and_then(|e| e.get("hidden_from_user")).is_some_and(crate::util::truthy))
-}
-
 fn last_prompt_tokens(history: &[ChatMessage]) -> i64 {
     for m in history.iter().rev() {
         if m.meta().is_summary() {
@@ -74,16 +68,6 @@ impl Checkpointer {
         if t > 0 {
             state.last_prompt_tokens = t;
         }
-    }
-
-    /// The gap just before row `anchor_id`: `(position before it, its position)`.
-    async fn gap_before(conn: &mut sqlx::SqliteConnection, anchor_id: &str) -> Result<Option<(i64, i64)>> {
-        let Some(row) = db::get_message(&mut *conn, anchor_id).await? else {
-            return Ok(None);
-        };
-        let prev: Option<i64> =
-            sqlx::query_scalar("SELECT MAX(seq) FROM session_messages WHERE session_id = ? AND seq < ?").bind(&row.session_id).bind(row.seq).fetch_one(&mut *conn).await?;
-        Ok(Some((prev.unwrap_or(0), row.seq)))
     }
 
     /// Persist new messages and flush `pinned` flips. Never fails the turn.
@@ -136,35 +120,6 @@ impl Checkpointer {
             // IMMEDIATE takes the write lock up front, so the reads below
             // cannot go stale under a concurrent `save_message`.
             let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-            // Summary anchors. A summary goes before a saved message that
-            // joined after it (a steer sent while the call after the summary
-            // is retried), and so do the runtime notes compaction placed
-            // right before it (the session plan, the full skill list) and
-            // right after it (background commands, delegated work), in the
-            // order they were sent: saved at the end instead, a reload sends
-            // them after that message, so the next turn's request no longer
-            // starts with the requests the current turn sent and the prompt
-            // cache misses.
-            let mut anchored: HashMap<usize, i64> = HashMap::new();
-            for &i in &new_idx {
-                if !state.messages[i].meta().is_summary() {
-                    continue;
-                }
-                let anchor =
-                    state.messages[i + 1..].iter().find(|m| m.meta().db_id.is_some() && !m.meta().exclude_from_context && !m.meta().pinned).and_then(|m| m.meta().db_id.clone());
-                if let Some(a) = anchor {
-                    if let Some((prev, upper)) = Self::gap_before(&mut tx, &a).await? {
-                        let new_note = |m: &&ChatMessage| m.meta().db_id.is_none() && is_runtime_note(m);
-                        let before = state.messages[..i].iter().rev().take_while(new_note).count();
-                        let after = state.messages[i + 1..].iter().take_while(new_note).count();
-                        let mut at = prev;
-                        for j in i - before..=i + after {
-                            at = db::seq_between(at, upper);
-                            anchored.insert(j, at);
-                        }
-                    }
-                }
-            }
             for (flag, ids) in [
                 (true, pin_updates.iter().filter(|(_, v)| *v).map(|(k, _)| k.clone()).collect::<Vec<_>>()),
                 (false, pin_updates.iter().filter(|(_, v)| !*v).map(|(k, _)| k.clone()).collect()),
@@ -196,17 +151,11 @@ impl Checkpointer {
                 if !save {
                     continue;
                 }
-                let seq = match (m, anchored.get(&i)) {
-                    (ChatMessage::Tool { .. }, _) | (_, None) => {
-                        let next = match tail {
-                            None => db::next_seq(&mut *tx, &sid).await?,
-                            Some(t) => t + SEQ_STEP,
-                        };
-                        tail = Some(next);
-                        next
-                    }
-                    (_, Some(s)) => *s,
+                let seq = match tail {
+                    None => db::next_seq(&mut *tx, &sid).await?,
+                    Some(t) => t + SEQ_STEP,
                 };
+                tail = Some(seq);
                 let mut nm = to_new_message(m);
                 nm.is_summary = m.meta().is_summary();
                 nm.pinned = Some(m.meta().pinned);

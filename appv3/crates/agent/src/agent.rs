@@ -334,13 +334,15 @@ impl Agent {
     }
 
     /// Innermost model-call prep: final prompt + `before_model_call` hooks.
-    async fn prepare_call(hooks: &[HookRef], ctx: &RunContext, state: &mut AgentState, mut req: ModelRequest) -> ModelRequest {
+    async fn prepare_call(hooks: &[HookRef], cp: Option<&Checkpointer>, ctx: &RunContext, state: &mut AgentState, mut req: ModelRequest) -> ModelRequest {
         let prompt = Self::system_prompt_for_call(hooks, ctx, state, req.system_prompt.clone()).await;
         let mut changed = false;
         for h in hooks {
             changed |= h.before_model_call(ctx, state, &prompt).await;
         }
         if changed {
+            // Saved now, not with the reply: a failed call ends the turn and would drop the finished summary.
+            Self::sync(cp, ctx, state).await;
             req.messages = state.messages_for_llm();
         }
         req.system_prompt = prompt;
@@ -387,7 +389,7 @@ impl Agent {
         let model_span = otel_hook.map(|o| (o, o.start_model_span(ctx, &req)));
         let span_ctx = model_span.as_ref().map(|(_, s)| s.ctx()).or_else(appv3_core::otel::current);
         let call = appv3_core::otel::scope(span_ctx, async {
-            let ModelRequest { mut messages, system_prompt } = Self::prepare_call(hooks, ctx, state, req).await;
+            let ModelRequest { mut messages, system_prompt } = Self::prepare_call(hooks, opts.checkpointer, ctx, state, req).await;
             let model = active.named();
             if !appv3_providers::registry::may_take_images(model) {
                 images::replace_images(&mut messages, model);
@@ -700,8 +702,7 @@ impl Agent {
             // Compaction: preparing the call compacts the history; no model
             // call follows.
             if state.mode == RunMode::Compaction {
-                let _ = Self::prepare_call(&hooks, &ctx, &mut state, req).await;
-                Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                let _ = Self::prepare_call(&hooks, opts.checkpointer, &ctx, &mut state, req).await;
                 tracing::info!("agent_iteration_done agent={} iteration={} action=compaction", self.name, iteration);
                 break;
             }

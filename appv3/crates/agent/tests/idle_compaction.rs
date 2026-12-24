@@ -264,7 +264,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
         MockProvider::text("thanks"),
     ]));
     // Members compact too: the build call reports 15 prompt tokens, past the
-    // 12-token trigger, so the member summarises before it answers.
+    // 12-token trigger set below, so the member summarises before it answers.
     let worker_mock = Arc::new(MockProvider::new(vec![
         MockProvider::tool_call("call_w", "shell", &build_args),
         MockProvider::text("the worker's summary"),
@@ -274,7 +274,9 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     let factory: ProviderFactory = common::CopyRouter::factory(gate.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad_subagents.db")).await.unwrap();
     manager::init(pool.clone(), factory);
-    configure(true, 12, None);
+    // The lead's delegating call reports 15 tokens and its answer 10: under
+    // the trigger mid-turn, and at half of it when idle.
+    configure(true, 20, Some(50));
 
     let dir = root.join("project_subagents");
     std::fs::create_dir_all(&dir).unwrap();
@@ -301,6 +303,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     assert_eq!(summaries(&pool, &sid).await, 0);
 
     // The member reports while the compaction is held: the report queues.
+    configure(true, 12, None);
     std::fs::write(&release, "").unwrap();
     let reports = || async {
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM session_messages WHERE session_id = ? AND content LIKE '%build finished%'")
@@ -330,6 +333,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     {
         let calls = lead_mock.calls.lock().unwrap();
         assert_eq!(calls.len(), 4, "delegate, delegated, summary, report turn");
+        assert!(calls[3].0.iter().any(|m| m.content().is_some_and(|c| c.contains("<conversation_summary>\nthe summary\n"))), "the held call was not the idle summary");
         assert!(
             calls[3].0.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))),
             "the report turn did not read the member's report"

@@ -5,6 +5,7 @@
 
 use crate::common;
 
+use appv3_agent::idle_compaction::PROMPT_CACHE_TTL;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::{broadcaster, delegation, manager, Agent};
@@ -205,6 +206,35 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
         .await
         .unwrap();
     s.wait_turn_finished().await;
+    wait_for_summary(&pool, &sid).await;
+    s.wait_turn_finished().await;
+}
+
+/// The countdown stands still while the computer sleeps, so after a wake it
+/// ends long after the turn. The prompt cache is gone then: the summary would
+/// pay full price for a session the user may never reopen.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_countdown_that_ends_after_the_prompt_cache_expired_does_not_compact() {
+    let _serial = SERIAL.lock().await;
+    let root = setup_env();
+    let pool = appv3_db::create_pool(root.join("oad_sleep.db")).await.unwrap();
+    let ws = root.join("project_sleep");
+    std::fs::create_dir_all(&ws).unwrap();
+    configure(true, 12, None);
+    let s = new_session(&pool, &ws, Duration::from_secs(3600));
+    let sid = uuid::Uuid::now_v7().to_string();
+    turn(&s, &sid, "hi").await;
+    let ms = Duration::from_millis;
+
+    // Ends 200 ms after the cache expired.
+    s.set_idle_compaction_delay(PROMPT_CACHE_TTL + ms(200));
+    assert!(s.resume_idle_compaction(PROMPT_CACHE_TTL - ms(100)));
+    tokio::time::sleep(ms(900)).await;
+    assert_eq!(summaries(&pool, &sid).await, 0, "summarised without the prompt cache");
+
+    // The same session, while the cache is warm.
+    s.set_idle_compaction_delay(ms(100));
+    assert!(s.resume_idle_compaction(ms(60)));
     wait_for_summary(&pool, &sid).await;
     s.wait_turn_finished().await;
 }

@@ -23,12 +23,17 @@ pub const IDLE_COMPACTION_DELAY: Duration = Duration::from_secs(270);
 /// against. The cache lives on the provider, so it outlives a restart here.
 pub const PROMPT_CACHE_TTL: Duration = Duration::from_secs(300);
 
+/// Whether the prompt cache of a turn that completed `idle_for` ago has
+/// expired: compacting then pays full price for a session the user may never
+/// reopen, and the next message would pay the same anyway.
+pub fn cache_expired(idle_for: Duration) -> bool {
+    idle_for >= PROMPT_CACHE_TTL
+}
+
 /// Countdown left for a turn that completed `idle_for` ago, or `None` once
-/// the prompt cache has expired: compacting then pays full price for a
-/// session the user may never reopen, and the next message would pay the
-/// same anyway.
+/// [`cache_expired`].
 pub fn resumed_delay(delay: Duration, idle_for: Duration) -> Option<Duration> {
-    (idle_for < PROMPT_CACHE_TTL).then(|| delay.saturating_sub(idle_for))
+    (!cache_expired(idle_for)).then(|| delay.saturating_sub(idle_for))
 }
 
 /// Whether a session's newest row is the answer of a completed turn: an

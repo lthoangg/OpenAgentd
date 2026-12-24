@@ -37,11 +37,6 @@ pub const DEFAULT_MAX_TOKEN_LENGTH: i64 = 16_000;
 /// Smallest summary budget worth asking for when the context is nearly full.
 pub const MIN_SUMMARY_TOKENS: i64 = 1_024;
 pub const DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY: usize = 4;
-/// Follows the summary in what the model reads. Most compactions happen
-/// mid-turn, where the agent resumes from the summary alone; without this a
-/// bare `## Goal…` user message reads like a new request.
-const SUMMARY_HANDOFF_NOTE: &str =
-    "This summary replaces the earlier conversation; it is not a new message from the user. If the latest request is unfinished, continue from its next steps.";
 /// Ends the summary request when the user wrote nothing after the earlier note.
 const NO_NEW_PROMPT_RULE: &str = "The user has sent no new message since the earlier handoff note: keep its latest user request unchanged and update only its status.";
 /// Follows the `runtime_notes` prompt, which names the user-role messages
@@ -102,18 +97,6 @@ fn latest_prompt_hint(latest: &LatestPrompt) -> String {
     }
 }
 
-/// `m` as the model reads it: a summary is framed as a handoff note. Applied
-/// on every request (never stored), so the prompt-cache prefix stays stable
-/// and the UI keeps showing the plain summary.
-pub fn for_model(m: &ChatMessage) -> ChatMessage {
-    let mut out = m.clone();
-    if m.meta().is_summary() {
-        if let ChatMessage::User { content: Some(text), .. } = &m {
-            out.set_content(Some(format!("<conversation_summary>\n{text}\n</conversation_summary>\n{SUMMARY_HANDOFF_NOTE}")));
-        }
-    }
-    out
-}
 /// Chars per token assumed for text no reported usage covers. Low on
 /// purpose: over-counting the prompt only makes the summary budget smaller.
 const FALLBACK_CHARS_PER_TOKEN: usize = 3;
@@ -624,7 +607,9 @@ impl SummarizationHook {
         let cutoff = find_assistant_cutoff(&refs, self.keep_last);
         let seed: HashSet<usize> = if cutoff > 0 { eligible[..cutoff].iter().copied().collect() } else { eligible.iter().copied().collect() };
         let to_ids = expand_tool_pairs(&state.messages, &eligible, seed);
-        let mut retained = skill_tool_pairs(&state.messages, &eligible);
+        // Only what this summary covers: a skill loaded in a reply it keeps
+        // whole would pull the summary past that reply.
+        let mut retained: HashSet<usize> = skill_tool_pairs(&state.messages, &eligible).intersection(&to_ids).copied().collect();
         if self.keep_brief {
             // The sender's task: the first chat message the session got
             // itself. A fork's copied rows come before it and are not it.
@@ -671,7 +656,8 @@ impl SummarizationHook {
         // Exactly what the main turn sent (an earlier plan note included;
         // `for_model` keeps a prior summary as the turn framed it), so the
         // request shares that turn's prompt-cache prefix.
-        prefix.extend(to_summarise.iter().map(|&i| for_model(&state.messages[i])));
+        let view = for_model(eligible.iter().map(|&i| &state.messages[i]));
+        prefix.extend(eligible.iter().zip(view).filter(|(i, _)| to_ids.contains(i)).map(|(_, m)| m));
         let mut msgs = merge_consecutive_user_messages(prefix);
         // The hint goes in the final instruction, never into the
         // conversation above it, which shares the main turn's prompt cache.
@@ -859,7 +845,9 @@ impl Hook for SummarizationHook {
 
 pub mod ledger;
 mod llm;
+pub mod model_view;
 pub mod threshold;
+use model_view::for_model;
 use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
 
 #[cfg(test)]

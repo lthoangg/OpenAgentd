@@ -2,6 +2,8 @@ use super::threshold::cached_custom_threshold;
 use super::*;
 use appv3_providers::mock::MockProvider;
 
+mod folded_results;
+
 fn hook(keep_last: usize) -> SummarizationHook {
     hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")])), keep_last)
 }

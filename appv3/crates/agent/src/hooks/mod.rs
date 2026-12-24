@@ -79,9 +79,9 @@ impl AgentState {
         }
     }
     /// Messages visible to the LLM (no system, no excluded), as the model
-    /// reads them (see [`summarization::for_model`]).
+    /// reads them (see [`summarization::model_view::for_model`]).
     pub fn messages_for_llm(&self) -> Vec<ChatMessage> {
-        self.messages.iter().filter(|m| !m.meta().exclude_from_context && !matches!(m, ChatMessage::System { .. })).map(summarization::for_model).collect()
+        summarization::model_view::for_model(self.messages.iter().filter(|m| !m.meta().exclude_from_context && !matches!(m, ChatMessage::System { .. })))
     }
     pub fn meta_get(&self, key: &str) -> Option<Value> {
         self.metadata.lock().unwrap().get(key).cloned()

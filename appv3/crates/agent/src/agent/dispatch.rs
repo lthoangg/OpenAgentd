@@ -222,8 +222,10 @@ fn shown_rules(state: &AgentState, base: &ToolContext) -> HashSet<String> {
             }
         }
     }
-    for m in &state.messages {
-        if m.meta().exclude_from_context {
+    let visible: Vec<&ChatMessage> = state.messages.iter().filter(|m| !m.meta().exclude_from_context).collect();
+    let folded = crate::hooks::summarization::model_view::folded(&visible);
+    for (m, folded) in visible.into_iter().zip(folded) {
+        if folded {
             continue;
         }
         let ChatMessage::Tool { tool_call_id, name, content, meta, .. } = m else { continue };
@@ -757,6 +759,28 @@ mod tests {
         let state = AgentState::new(vec![row], String::new());
         let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
         assert!(rules.contains("source=\"crates/AGENTS.md\""), "a dropped rule comes back: {rules}");
+    }
+
+    /// A read kept through a summary only because its reply loaded a skill
+    /// is sent without its text, so the rule it showed is gone too.
+    #[test]
+    fn a_read_folded_into_a_summary_does_not_count_as_shown() {
+        let dir = nested_ws();
+        let base = ctx(dir.path());
+        let calls = vec![ToolCall::new("s0", "skill", r#"{"skill_name":"deploy"}"#), read_call("t0", "crates/AGENTS.md")];
+        let mut summary = ChatMessage::user("Summary.");
+        summary.meta_mut().kind = "summary".into();
+        let state = AgentState::new(
+            vec![
+                ChatMessage::Assistant(AssistantMessage { tool_calls: Some(calls), ..Default::default() }),
+                ChatMessage::tool("s0", Some("skill".into()), "Skill body."),
+                ChatMessage::tool("t0", Some("read".into()), "[1-1/1]\nCrates rule."),
+                summary,
+            ],
+            String::new(),
+        );
+        let (rules, _) = nested_rules(&state, &read_call("t1", "crates/one/x.txt"), &base);
+        assert!(rules.contains("source=\"crates/AGENTS.md\""), "a folded rule comes back: {rules}");
     }
 
     #[test]

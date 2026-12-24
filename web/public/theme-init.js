@@ -60,7 +60,16 @@
             root.style.setProperty('--theme-wash', 'linear-gradient(135deg, ' + parts.join(', ') + ')');
             set_.push('--theme-wash');
             root.dataset.themeWash = '';
-            if (wash.drift === true) root.dataset.themeDrift = '';
+            var drifting = custom && typeof custom.drift === 'boolean' ? custom.drift : wash.drift === true;
+            if (drifting) {
+              root.dataset.themeDrift = '';
+              var rawSpeed = custom && typeof custom.driftSpeed === 'number' && isFinite(custom.driftSpeed) ? custom.driftSpeed : 1;
+              var speed = Math.max(0.25, Math.min(3.0, rawSpeed));
+              if (speed !== 1) {
+                root.style.setProperty('--motion-drift', Math.round(20000 / speed) + 'ms');
+                set_.push('--motion-drift');
+              }
+            }
           }
         }
         // So the app can take them off again (custom-theme.ts).

@@ -133,4 +133,30 @@ describe('ThemePickers', () => {
     await user.click(screen.getByRole('option', { name: /Paper/ }))
     expect(readCustomTheme().light).toBeNull()
   })
+
+  it('toggles Breathing wash and adjusts Drift speed when a wash theme is picked', async () => {
+    const user = userEvent.setup()
+    render(<ThemePickers />)
+
+    expect(screen.queryByRole('switch', { name: 'Breathing wash' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }))
+    await user.click(screen.getByRole('option', { name: /Solarized/ }))
+
+    const toggle = screen.getByRole('switch', { name: 'Breathing wash' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByRole('slider', { name: 'Drift speed' })).toBeNull()
+
+    await user.click(toggle)
+    expect(readCustomTheme().drift).toBe(true)
+
+    const slider = screen.getByRole('slider', { name: 'Drift speed' })
+    expect(slider).toHaveValue('100')
+    fireEvent.change(slider, { target: { value: '200' } })
+    expect(readCustomTheme().driftSpeed).toBe(2)
+
+    await user.click(toggle)
+    expect(readCustomTheme().drift).toBe(false)
+    expect(screen.queryByRole('slider', { name: 'Drift speed' })).toBeNull()
+  })
 })

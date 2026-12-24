@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, DRIFT_ANIMATION, alignDrift, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
+import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, DRIFT_ANIMATION, alignDrift, applyCustomTheme, driftDurationCss, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
 import { applyTheme } from '@/lib/theme'
 
 /** The class change reaches the theme through a MutationObserver. */
@@ -89,6 +89,26 @@ describe('custom theme', () => {
     localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, dark: { ...harbor.dark, wash: { ...harbor.dark!.wash, drift: 'yes' } } }))
     applyCustomTheme('dark')
     expect(root.dataset.themeDrift).toBeUndefined()
+  })
+
+  it('supports overriding drift on/off and scaling --motion-drift with driftSpeed', async () => {
+    applyTheme('dark')
+    setCustomTheme({ ...harbor, drift: true, driftSpeed: 2 })
+    await settle()
+    expect(root.dataset.themeDrift).toBe('')
+    expect(root.style.getPropertyValue('--motion-drift')).toBe('10000ms')
+    expect(driftDurationCss(0.25)).toBe('80000ms')
+    expect(driftDurationCss(3)).toBe('6667ms')
+
+    setCustomTheme({ ...harbor, drift: false, driftSpeed: 2 })
+    await settle()
+    expect(root.dataset.themeDrift).toBeUndefined()
+    expect(root.style.getPropertyValue('--motion-drift')).toBe('')
+
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, drift: true, driftSpeed: 99 }))
+    expect(readCustomTheme().driftSpeed).toBe(3)
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, drift: true, driftSpeed: 0.01 }))
+    expect(readCustomTheme().driftSpeed).toBe(0.25)
   })
 
   it('drops legacy top-level wash flags from stored choices and still applies the theme wash', () => {

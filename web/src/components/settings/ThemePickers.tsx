@@ -12,6 +12,7 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { buttonVariants } from '@/components/ui/button'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
+import { Switch } from '@/components/ui/switch'
 import { readCustomTheme, setCustomTheme, type CustomThemeChoice } from '@/lib/custom-theme'
 import { useThemesQuery } from '@/queries/useThemesQuery'
 import { themeSet, themesFor, type ThemeMode } from '@/components/theme/theme-sets'
@@ -202,10 +203,43 @@ export function ThemePickers() {
       </PanelRow>
     )
   }
+  const hasWash = Boolean(choice.light?.wash || choice.dark?.wash)
+  const themeDrifts = Boolean(choice.light?.wash?.drift === true || choice.dark?.wash?.drift === true)
+  const driftOn = typeof choice.drift === 'boolean' ? choice.drift : themeDrifts
+  const driftSpeedPct = Math.round((choice.driftSpeed ?? 1) * 100)
   return (
     <>
       {picker('light', 'Light theme')}
       {picker('dark', 'Dark theme')}
+      {hasWash && (
+        <PanelRow label="Breathing wash" description="Gently drift the gradient wash over time. Off under reduced motion.">
+          <Switch
+            aria-label="Breathing wash"
+            checked={driftOn}
+            onCheckedChange={(on) => update({ ...choice, drift: on })}
+          />
+        </PanelRow>
+      )}
+      {hasWash && driftOn && (
+        <PanelRow label="Drift speed" description="Control how fast the gradient wash drifts (25% to 300%).">
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              aria-label="Drift speed"
+              aria-valuetext={`${driftSpeedPct}%`}
+              min={25}
+              max={300}
+              step={5}
+              value={driftSpeedPct}
+              onChange={(event) => update({ ...choice, driftSpeed: Number(event.target.value) / 100 })}
+              className="h-1.5 w-28 cursor-pointer accent-(--color-accent) pointer-coarse:h-9 sm:w-32"
+            />
+            <span className="w-10 text-right font-mono text-xs tabular-nums text-(--color-text-muted)">
+              {driftSpeedPct}%
+            </span>
+          </div>
+        </PanelRow>
+      )}
     </>
   )
 }

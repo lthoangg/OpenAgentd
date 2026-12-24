@@ -31,6 +31,7 @@ beforeEach(() => {
   delete document.documentElement.dataset.themeDrift
   document.documentElement.style.removeProperty('--bg-page')
   document.documentElement.style.removeProperty('--theme-wash')
+  document.documentElement.style.removeProperty('--motion-drift')
   delete window.__OAD_APP_ID__
   delete window.__OAD_WINDOW_ID__
 })
@@ -46,6 +47,7 @@ afterEach(() => {
   delete document.documentElement.dataset.themeDrift
   document.documentElement.style.removeProperty('--bg-page')
   document.documentElement.style.removeProperty('--theme-wash')
+  document.documentElement.style.removeProperty('--motion-drift')
   document.documentElement.style.removeProperty('--font-desktop')
 })
 
@@ -183,6 +185,28 @@ describe('theme-init pre-paint script', () => {
       expect(document.documentElement.dataset.themeWash).toBe('')
       expect(document.documentElement.dataset.themeDrift).toBe(expected)
     }
+  })
+
+  it('applies saved drift override and driftSpeed before paint on reload', () => {
+    localStorage.setItem('oa-theme', 'dark')
+    localStorage.setItem('oa.customTheme.v1', JSON.stringify({
+      light: null,
+      dark: {
+        id: 'plugin.harbor.night',
+        name: 'Harbor night',
+        tokens: { '--bg-page': '#0D1522' },
+        wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1 },
+      },
+      drift: true,
+      driftSpeed: 2,
+    }))
+
+    runThemeInit()
+
+    expect(document.documentElement.dataset.themeWash).toBe('')
+    expect(document.documentElement.dataset.themeDrift).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--motion-drift')).toBe('10000ms')
+    expect(document.documentElement.dataset.themeTokens?.split(' ')).toContain('--motion-drift')
   })
 
   it('ignores malformed wash stops and leaves data-theme-wash unset when wash is null', () => {

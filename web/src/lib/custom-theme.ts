@@ -26,16 +26,29 @@ export interface CustomThemeSet {
 export interface CustomThemeChoice {
   light: CustomThemeSet | null
   dark: CustomThemeSet | null
+  /** Optional override for wash drift; when omitted, follows the theme's own `wash.drift`. */
+  drift?: boolean
+  /** Speed multiplier for wash drift (0.25 to 3.0, default 1 = 100% of --motion-drift). */
+  driftSpeed?: number
 }
 
 const NONE: CustomThemeChoice = { light: null, dark: null }
 const TOKEN = /^--[a-z0-9-]{1,60}$/
 const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
 
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
+}
+
 export function readCustomTheme(): CustomThemeChoice {
   try {
     const raw = JSON.parse(localStorage.getItem(CUSTOM_THEME_KEY) ?? 'null') as CustomThemeChoice | null
-    return raw && typeof raw === 'object' ? { light: raw.light ?? null, dark: raw.dark ?? null } : NONE
+    if (!raw || typeof raw !== 'object') return NONE
+    const out: CustomThemeChoice = { light: raw.light ?? null, dark: raw.dark ?? null }
+    if (typeof raw.drift === 'boolean') out.drift = raw.drift
+    if (raw.driftSpeed !== undefined) out.driftSpeed = clampNumber(raw.driftSpeed, 0.25, 3.0, 1)
+    return out
   } catch {
     return NONE
   }
@@ -49,6 +62,12 @@ export function washCss(wash: NonNullable<CustomThemeSet['wash']>): string {
   const alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength))
   const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
   return `linear-gradient(135deg, ${stops.join(', ')})`
+}
+
+/** Cycle duration for wash drift scaled from the 20s --motion-drift baseline (0.25 to 3.0). */
+export function driftDurationCss(speed = 1): string {
+  const clamped = clampNumber(speed, 0.25, 3.0, 1)
+  return `${Math.round(20000 / clamped)}ms`
 }
 
 /** Puts the chosen set for `resolved` on the page, and takes the other one off. */
@@ -68,8 +87,18 @@ export function applyCustomTheme(resolved: 'light' | 'dark', choice: CustomTheme
     root.style.setProperty('--theme-wash', washCss(set.wash))
     applied.push('--theme-wash')
     root.dataset.themeWash = ''
-    if (set.wash.drift === true) root.dataset.themeDrift = ''
-    else delete root.dataset.themeDrift
+    const drifting = typeof choice.drift === 'boolean' ? choice.drift : set.wash.drift === true
+    if (drifting) {
+      root.dataset.themeDrift = ''
+      const speed = clampNumber(choice.driftSpeed, 0.25, 3.0, 1)
+      if (speed !== 1) {
+        root.style.setProperty('--motion-drift', driftDurationCss(speed))
+        applied.push('--motion-drift')
+      }
+      if (typeof document.getAnimations === 'function') alignDrift(document.getAnimations())
+    } else {
+      delete root.dataset.themeDrift
+    }
   } else {
     delete root.dataset.themeWash
     delete root.dataset.themeDrift

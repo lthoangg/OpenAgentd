@@ -46,7 +46,10 @@
         }
         var wash = set.wash;
         if (wash && Array.isArray(wash.stops) && wash.stops.length >= 2 && wash.stops.length <= 4 && typeof wash.strength === 'number' && isFinite(wash.strength)) {
-          var alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength));
+          var rawIntensity = custom && typeof custom.washIntensity === 'number' && isFinite(custom.washIntensity) ? custom.washIntensity : 1;
+          var scale = Math.max(0.25, Math.min(2.0, rawIntensity));
+          var cap = scale > 1 ? 0.35 : 0.3;
+          var alpha = Math.max(0.02, Math.min(cap, 0.18 * wash.strength * scale));
           var parts = [];
           for (var i = 0; i < wash.stops.length; i++) {
             var stop = wash.stops[i];

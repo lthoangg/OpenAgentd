@@ -26,16 +26,25 @@ export interface CustomThemeSet {
 export interface CustomThemeChoice {
   light: CustomThemeSet | null
   dark: CustomThemeSet | null
+  /** Multiplier for gradient wash opacity (0.25 to 2.0, default 1 = 100%). */
+  washIntensity?: number
 }
 
-const NONE: CustomThemeChoice = { light: null, dark: null }
+const NONE: CustomThemeChoice = { light: null, dark: null, washIntensity: 1 }
 const TOKEN = /^--[a-z0-9-]{1,60}$/
 const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
+}
 
 export function readCustomTheme(): CustomThemeChoice {
   try {
     const raw = JSON.parse(localStorage.getItem(CUSTOM_THEME_KEY) ?? 'null') as CustomThemeChoice | null
-    return raw && typeof raw === 'object' ? { light: raw.light ?? null, dark: raw.dark ?? null } : NONE
+    return raw && typeof raw === 'object'
+      ? { light: raw.light ?? null, dark: raw.dark ?? null, washIntensity: clampNumber(raw.washIntensity, 0.25, 2.0, 1) }
+      : NONE
   } catch {
     return NONE
   }
@@ -45,8 +54,10 @@ export function readCustomTheme(): CustomThemeChoice {
 let applied: string[] = typeof document === 'undefined' ? [] : (document.documentElement.dataset.themeTokens ?? '').split(' ').filter(Boolean)
 
 /** The wash as a CSS gradient, from numbers only. */
-export function washCss(wash: NonNullable<CustomThemeSet['wash']>): string {
-  const alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength))
+export function washCss(wash: NonNullable<CustomThemeSet['wash']>, intensity = 1): string {
+  const scale = clampNumber(intensity, 0.25, 2.0, 1)
+  const cap = scale > 1 ? 0.35 : 0.3
+  const alpha = Math.max(0.02, Math.min(cap, 0.18 * wash.strength * scale))
   const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
   return `linear-gradient(135deg, ${stops.join(', ')})`
 }
@@ -65,7 +76,7 @@ export function applyCustomTheme(resolved: 'light' | 'dark', choice: CustomTheme
     applied.push(key)
   }
   if (set?.wash) {
-    root.style.setProperty('--theme-wash', washCss(set.wash))
+    root.style.setProperty('--theme-wash', washCss(set.wash, choice.washIntensity))
     applied.push('--theme-wash')
     root.dataset.themeWash = ''
     if (set.wash.drift === true) root.dataset.themeDrift = ''

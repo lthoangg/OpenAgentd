@@ -185,6 +185,27 @@ describe('theme-init pre-paint script', () => {
     }
   })
 
+  it('applies a saved washIntensity before paint on reload', () => {
+    localStorage.setItem('oa-theme', 'dark')
+    localStorage.setItem('oa.customTheme.v1', JSON.stringify({
+      light: null,
+      dark: {
+        id: 'plugin.harbor.night',
+        name: 'Harbor night',
+        tokens: { '--bg-page': '#0D1522' },
+        wash: { stops: [[66, 133, 244], [52, 168, 83]], strength: 1 },
+      },
+      washIntensity: 1.5,
+    }))
+
+    runThemeInit()
+
+    expect(document.documentElement.dataset.themeWash).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--theme-wash')).toBe(
+      'linear-gradient(135deg, rgba(66, 133, 244, 0.270), rgba(52, 168, 83, 0.270))',
+    )
+  })
+
   it('ignores malformed wash stops and leaves data-theme-wash unset when wash is null', () => {
     localStorage.setItem('oa-theme', 'light')
     localStorage.setItem('oa.customTheme.v1', JSON.stringify({

@@ -91,12 +91,27 @@ describe('custom theme', () => {
     expect(root.dataset.themeDrift).toBeUndefined()
   })
 
+  it('scales the wash alpha live with washIntensity and clamps out-of-range values', async () => {
+    applyTheme('dark')
+    setCustomTheme({ ...harbor, washIntensity: 1.5 })
+    await settle()
+    expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!, 1.5))
+    expect(washCss(harbor.dark!.wash!, 1.5)).toBe('linear-gradient(135deg, rgba(66, 133, 244, 0.270), rgba(52, 168, 83, 0.270))')
+    expect(washCss(harbor.dark!.wash!, 0.5)).toBe('linear-gradient(135deg, rgba(66, 133, 244, 0.090), rgba(52, 168, 83, 0.090))')
+
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, washIntensity: 99 }))
+    expect(readCustomTheme().washIntensity).toBe(2)
+    localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, washIntensity: 0.01 }))
+    expect(readCustomTheme().washIntensity).toBe(0.25)
+  })
+
   it('drops legacy top-level wash flags from stored choices and still applies the theme wash', () => {
     for (const legacyWash of [false, true]) {
       localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify({ ...harbor, wash: legacyWash }))
       const choice = readCustomTheme()
-      expect(Object.keys(choice).sort()).toEqual(['dark', 'light'])
+      expect(Object.keys(choice).sort()).toEqual(['dark', 'light', 'washIntensity'])
       expect('wash' in choice).toBe(false)
+      expect(choice.washIntensity).toBe(1)
       applyCustomTheme('dark', choice)
       expect(root.dataset.themeWash).toBe('')
       expect(root.style.getPropertyValue('--theme-wash')).toBe(washCss(harbor.dark!.wash!))

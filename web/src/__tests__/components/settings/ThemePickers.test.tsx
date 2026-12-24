@@ -133,4 +133,24 @@ describe('ThemePickers', () => {
     await user.click(screen.getByRole('option', { name: /Paper/ }))
     expect(readCustomTheme().light).toBeNull()
   })
+
+  it('shows the Wash intensity slider only when a wash theme is picked and updates washIntensity live', async () => {
+    const user = userEvent.setup()
+    render(<ThemePickers />)
+
+    expect(screen.queryByRole('slider', { name: 'Wash intensity' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }))
+    await user.click(screen.getByRole('option', { name: /Solarized/ }))
+
+    const slider = screen.getByRole('slider', { name: 'Wash intensity' })
+    expect(slider).toHaveValue('100')
+    fireEvent.change(slider, { target: { value: '150' } })
+    expect(readCustomTheme().washIntensity).toBe(1.5)
+    expect(slider).toHaveValue('150')
+
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }))
+    await user.click(screen.getByRole('option', { name: /Paper/ }))
+    expect(screen.queryByRole('slider', { name: 'Wash intensity' })).toBeNull()
+  })
 })

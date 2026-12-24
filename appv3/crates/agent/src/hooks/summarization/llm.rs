@@ -1,5 +1,5 @@
-//! The summariser's model call: its CLIENT span, the request, and one retry
-//! without media when the provider refuses the request over a file.
+//! The summariser's model call: its CLIENT span, the request, and what is
+//! left out of it when the provider refuses it over a file or its length.
 
 use super::{span_identity, SummarizationHook};
 use crate::events;
@@ -7,6 +7,7 @@ use crate::hooks::otel::set_usage_span_attributes;
 use crate::hooks::RunContext;
 use crate::stream_store::store;
 use crate::streaming::{RetryItem, RetryStream};
+use crate::util::{head_chars, tail_chars};
 use appv3_core::otel::{self, Span, SpanKind};
 use appv3_providers::{usage::usage_to_dict, ChatMessage, ContentBlock, Kwargs};
 use serde_json::{json, Value};
@@ -113,11 +114,16 @@ impl SummarizationHook {
         // A provider refuses the whole request over one file it cannot
         // decode, such as a video read while it was still being rendered.
         // The summary is worth more than the media, so try once without it.
-        if let Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400), .. })) = &result {
-            if drop_media(&mut messages) {
-                tracing::warn!("summarization_media_refused model={label}: retrying once without images, audio or video");
-                result = self.stream_summary(ctx, &messages, tools, kw.clone(), &label).await;
-            }
+        if refused(&result) && drop_media(&mut messages) {
+            tracing::warn!("summarization_media_refused model={label}: retrying once without images, audio or video");
+            result = self.stream_summary(ctx, &messages, tools, kw.clone(), &label).await;
+        }
+        // Too long after all: the model's window is not known, or its tokens
+        // are shorter than estimated. Without this `/compact` is refused the
+        // same way each time, and the session cannot go on.
+        if refused(&result) && cut_newest_results(&mut messages) > 0 {
+            tracing::warn!("summarization_length_refused model={label}: retrying once with the newest results cut");
+            result = self.stream_summary(ctx, &messages, tools, kw.clone(), &label).await;
         }
         // The tools stay in the request so it matches the cached turn, but a
         // provider may not enforce `tool_choice: none` (Gemini: its NONE mode
@@ -176,6 +182,32 @@ struct SummaryReply {
     text: String,
     usage: Option<appv3_providers::Usage>,
     called_tool: bool,
+}
+
+/// The provider rejected the request itself (malformed, or too long).
+fn refused(result: &Result<SummaryReply, crate::streaming::ModelError>) -> bool {
+    matches!(result, Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400 | 413), .. })))
+}
+
+/// Characters kept of each end of a result [`cut_newest_results`] cuts.
+const CUT_RESULT_CHARS: usize = 2_000;
+
+/// Keeps only both ends of the long tool results after the last reply, and
+/// returns how much shorter the request got. The last call sent everything
+/// before that reply, so that part fits the model and is in its prompt cache.
+pub(super) fn cut_newest_results(messages: &mut [ChatMessage]) -> usize {
+    let newest = messages.iter().rposition(|m| m.role() == "assistant").map_or(0, |i| i + 1);
+    let mut cut = 0;
+    for m in &mut messages[newest..] {
+        let ChatMessage::Tool { content: Some(text), .. } = m else { continue };
+        let (head, tail) = (head_chars(text, CUT_RESULT_CHARS), tail_chars(text, CUT_RESULT_CHARS));
+        let short = format!("{head}\n[… the middle of this result was left out of the summary request …]\n{tail}");
+        if short.len() < text.len() {
+            cut += text.len() - short.len();
+            *text = short;
+        }
+    }
+    cut
 }
 
 /// Replaces every image, audio and video block with a one-line note; false

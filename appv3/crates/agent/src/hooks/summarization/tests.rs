@@ -3,6 +3,7 @@ use super::*;
 use appv3_providers::mock::MockProvider;
 
 mod folded_results;
+mod overflow;
 
 fn hook(keep_last: usize) -> SummarizationHook {
     hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")])), keep_last)
@@ -50,6 +51,7 @@ fn hook_with(provider: Arc<MockProvider>, keep_last: usize) -> SummarizationHook
         summary_prompt: "test summary prompt".into(),
         max_token_length: 0,
         context_window: None,
+        longest_prompt: None,
         min_since_last: 0,
         support_interrupt: true,
         at_last_summary: Mutex::new(0),

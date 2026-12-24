@@ -128,6 +128,19 @@ fn message_chars(m: &ChatMessage) -> usize {
     }
 }
 
+fn estimated_tokens(chars: usize) -> i64 {
+    chars.div_ceil(FALLBACK_CHARS_PER_TOKEN) as i64
+}
+
+/// Whether the call after one of `last_prompt` tokens would be longer than
+/// `longest`: it sends that prompt again, the reply it got and everything
+/// since, such as the files that reply read. The trigger alone misses this,
+/// because it only sees sizes a call has reported.
+fn next_call_overflows(last_prompt: i64, messages: &[ChatMessage], longest: Option<i64>) -> bool {
+    let (Some(longest), Some(reply)) = (longest, messages.iter().rposition(|m| m.role() == "assistant")) else { return false };
+    last_prompt > 0 && last_prompt + estimated_tokens(messages[reply..].iter().map(message_chars).sum()) > longest
+}
+
 /// Prompt tokens the provider reported for the call that produced `m`.
 fn reported_prompt_tokens(m: &ChatMessage) -> Option<i64> {
     let ChatMessage::Assistant(a) = m else { return None };
@@ -142,13 +155,12 @@ fn reported_prompt_tokens(m: &ChatMessage) -> Option<i64> {
 /// summary instructions), so it scales by its share of the context's text.
 fn estimate_request_tokens(visible: &[ChatMessage], system_prompt: &str, tools_chars: usize, request: &[ChatMessage]) -> i64 {
     let request_chars = request.iter().map(message_chars).sum::<usize>() + tools_chars;
-    let fallback = |chars: usize| chars.div_ceil(FALLBACK_CHARS_PER_TOKEN) as i64;
     let Some((anchor, reported)) = visible.iter().enumerate().rev().find_map(|(i, m)| reported_prompt_tokens(m).map(|t| (i, t))) else {
-        return fallback(request_chars);
+        return estimated_tokens(request_chars);
     };
     let seen_chars = system_prompt.len() + tools_chars + visible[..anchor].iter().map(message_chars).sum::<usize>();
     let tail_chars: usize = visible[anchor..].iter().map(message_chars).sum();
-    let context_tokens = reported + fallback(tail_chars);
+    let context_tokens = reported + estimated_tokens(tail_chars);
     let context_chars = (seen_chars + tail_chars).max(1);
     (context_tokens as f64 * request_chars as f64 / context_chars as f64).ceil() as i64
 }
@@ -229,6 +241,8 @@ pub struct SummarizationHook {
     max_token_length: i64,
     /// Model context window (prompt + output), when the registry knows it.
     context_window: Option<i64>,
+    /// See [`longest_prompt`].
+    longest_prompt: Option<i64>,
     min_since_last: usize,
     support_interrupt: bool,
     at_last_summary: Mutex<usize>,
@@ -270,6 +284,7 @@ pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, mode
         summary_prompt: prompts::s(if coding { "summary_coding" } else { "summary_chat" }).to_string(),
         max_token_length: max_len,
         context_window: limits.context_length,
+        longest_prompt: longest_prompt(&limits),
         min_since_last: DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY,
         support_interrupt,
         at_last_summary: Mutex::new(0),
@@ -677,7 +692,12 @@ impl SummarizationHook {
         }
         let tools = if state.tool_defs.is_empty() { None } else { Some(state.tool_defs.as_slice()) };
         let tools_chars = tools.map_or(0, |t| serde_json::to_string(t).map_or(0, |s| s.len()));
-        let estimated_prompt = estimate_request_tokens(&state.messages_for_llm(), system_prompt, tools_chars, &msgs);
+        let mut estimated_prompt = estimate_request_tokens(&state.messages_for_llm(), system_prompt, tools_chars, &msgs);
+        if self.longest_prompt.is_some_and(|l| estimated_prompt > l) || self.context_window.is_some_and(|w| estimated_prompt + MIN_SUMMARY_TOKENS > w) {
+            let cut = llm::cut_newest_results(&mut msgs);
+            tracing::info!("summarization_results_cut session_id={:?} estimated_prompt={} chars={}", ctx.session_id, estimated_prompt, cut);
+            estimated_prompt -= estimated_tokens(cut);
+        }
         let max_tokens = summary_max_tokens(self.max_token_length, self.context_window, estimated_prompt);
         span.set_attr("summarization.estimated_prompt_tokens", estimated_prompt);
         let (text, usage) = match self.call_llm(ctx, msgs, tools, max_tokens).await {
@@ -804,17 +824,17 @@ impl SummarizationHook {
 
 #[async_trait]
 impl Hook for SummarizationHook {
-    async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, _req: &ModelRequest) -> Option<ModelRequest> {
+    async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, req: &ModelRequest) -> Option<ModelRequest> {
         let force = state.mode == RunMode::Compaction;
         // A steer may have switched the turn's model; its window sets the trigger.
-        let threshold = match state.meta_str("effective_model") {
-            Some(m) if Some(&m) != self.model_id.as_ref() => resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()),
-            _ => self.threshold(),
+        let (threshold, longest) = match state.meta_str("effective_model") {
+            Some(m) if Some(&m) != self.model_id.as_ref() => (resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()), longest_prompt(&get_model_limits(Some(&m)))),
+            _ => (self.threshold(), self.longest_prompt),
         };
         if threshold <= 0 && !force {
             return None;
         }
-        if state.last_prompt_tokens < threshold && !force {
+        if state.last_prompt_tokens < threshold && !force && !next_call_overflows(state.last_prompt_tokens, &req.messages, longest) {
             return None;
         }
         if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
@@ -848,7 +868,7 @@ mod llm;
 pub mod model_view;
 pub mod threshold;
 use model_view::for_model;
-use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
+use threshold::{custom_threshold_from_settings, longest_prompt, resolve_prompt_token_threshold, CustomThreshold};
 
 #[cfg(test)]
 mod tests;

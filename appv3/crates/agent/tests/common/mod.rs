@@ -85,6 +85,19 @@ pub fn set_default_model(model: &str) {
     std::fs::write(dir.join("openagentd.md"), format!("---\nname: openagentd\ndescription: The default agent.\nmodel: {model}\n---\n")).unwrap();
 }
 
+/// Incompressible bytes, so pack sizes follow file sizes.
+pub fn noise(len: usize, seed: u64) -> Vec<u8> {
+    let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    (0..len)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 24) as u8
+        })
+        .collect()
+}
+
 /// How long a test waits for something the runtime does in the background.
 /// Far longer than it takes, so a loaded machine does not fail the test.
 const LIMIT: Duration = Duration::from_secs(20);

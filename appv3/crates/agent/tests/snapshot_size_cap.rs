@@ -2,23 +2,10 @@
 //! itself. A workspace whose current state alone is larger than the cap used
 //! to lose every undo point on each sweep and still stay over the cap.
 
-use crate::common;
+use crate::common::{self, noise};
 
 use appv3_agent::snapshot;
 use std::path::Path;
-
-/// Incompressible bytes, so pack sizes follow file sizes.
-fn noise(len: usize, seed: u64) -> Vec<u8> {
-    let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-    (0..len)
-        .map(|_| {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            (x >> 24) as u8
-        })
-        .collect()
-}
 
 fn snapshot_refs(session_id: &str) -> Vec<String> {
     let out = std::process::Command::new("git")

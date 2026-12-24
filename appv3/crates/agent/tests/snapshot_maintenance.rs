@@ -72,10 +72,11 @@ async fn removing_the_session_cancels_a_pending_repack() {
 }
 
 /// `known` sessions in the database and `unknown` ids it never had, each
-/// with a snapshot repo.
+/// with a snapshot repo. The file is over 1 KiB because git reports a repo's
+/// size in whole KiB, and on Windows it counts file bytes, not disk blocks.
 async fn repos(pool: &appv3_db::DbPool, ws: &Path, known: usize, unknown: usize) -> (Vec<String>, Vec<String>) {
     std::fs::create_dir_all(ws).unwrap();
-    std::fs::write(ws.join("notes.txt"), "one").unwrap();
+    std::fs::write(ws.join("asset.bin"), common::noise(8 * 1024, 1)).unwrap();
     let (mut owned, mut orphans) = (vec![], vec![]);
     for i in 0..known + unknown {
         let id = uuid::Uuid::now_v7();

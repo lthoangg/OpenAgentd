@@ -33,7 +33,7 @@ async fn a_summary_keeps_the_skill_but_not_what_was_read_beside_it() {
     history.extend(skill_beside_a_read());
     history.push(ChatMessage::assistant("Shipped."));
 
-    let state = compact(0, history).await;
+    let state = compact(history).await;
 
     let sent = state.messages_for_llm();
     assert!(visible(&state, "SKILL BODY"), "the skill stays in context");
@@ -47,7 +47,7 @@ async fn a_summary_keeps_the_skill_but_not_what_was_read_beside_it() {
 #[tokio::test]
 async fn the_next_summary_request_folds_the_same_results() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     let mut history = vec![ChatMessage::user("Ship it.")];
     history.extend(skill_beside_a_read());
     let mut state = compact_with(&hook, history).await;
@@ -57,20 +57,4 @@ async fn the_next_summary_request_folds_the_same_results() {
     assert!(hook.summarise(&ctx(), &mut state, "sys").await);
 
     assert_extends_main_turn(&summariser_request(&provider, 1), &main);
-}
-
-/// A Chat session keeps its last replies whole: no summary covers them yet,
-/// so a skill loaded in one of them must not fold what it read.
-#[tokio::test]
-async fn a_reply_the_summary_did_not_cover_keeps_its_results() {
-    let mut history = vec![ChatMessage::user("Hello."), ChatMessage::assistant("Hi."), ChatMessage::user("Ship it.")];
-    history.extend(skill_beside_a_read());
-    history.push(ChatMessage::assistant("Shipped."));
-
-    let state = compact(2, history).await;
-
-    assert!(visible(&state, BIG) && visible(&state, "SKILL BODY"));
-    let kept = state.messages.iter().position(|m| m.content() == Some(BIG)).unwrap();
-    assert!(summary_index(&state) < kept, "the summary goes before the replies it did not cover");
-    assert!(!state.messages[kept].meta().pinned, "a kept reply is pinned only once a summary covers it");
 }

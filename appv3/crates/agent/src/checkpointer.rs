@@ -136,12 +136,13 @@ impl Checkpointer {
             // IMMEDIATE takes the write lock up front, so the reads below
             // cannot go stale under a concurrent `save_message`.
             let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-            // Summary anchors. A summary goes before the first message it
-            // kept, and so do the runtime notes compaction placed right
-            // before it (the session plan, the full skill list) and right
-            // after it (background commands, delegated work), in the order
-            // they were sent: saved at the end instead, a reload sends them
-            // after the kept messages, so the next turn's request no longer
+            // Summary anchors. A summary goes before a saved message that
+            // joined after it (a steer sent while the call after the summary
+            // is retried), and so do the runtime notes compaction placed
+            // right before it (the session plan, the full skill list) and
+            // right after it (background commands, delegated work), in the
+            // order they were sent: saved at the end instead, a reload sends
+            // them after that message, so the next turn's request no longer
             // starts with the requests the current turn sent and the prompt
             // cache misses.
             let mut anchored: HashMap<usize, i64> = HashMap::new();

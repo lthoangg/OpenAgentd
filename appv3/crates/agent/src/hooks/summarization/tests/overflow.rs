@@ -31,7 +31,7 @@ fn result_len(request: &[ChatMessage], id: &str) -> usize {
 #[tokio::test]
 async fn a_summary_request_that_would_not_fit_cuts_the_newest_results() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let mut hook = hook_with(provider.clone(), 0);
+    let mut hook = hook_with(provider.clone());
     hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
     hook.context_window = Some(WINDOW);
 
@@ -47,7 +47,7 @@ async fn a_summary_request_that_would_not_fit_cuts_the_newest_results() {
 #[tokio::test]
 async fn a_summary_request_over_the_prompt_limit_is_cut_too() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let mut hook = hook_with(provider.clone(), 0);
+    let mut hook = hook_with(provider.clone());
     hook.context_window = Some(4 * WINDOW);
     hook.longest_prompt = Some(WINDOW);
 
@@ -63,7 +63,7 @@ async fn a_refused_summary_is_asked_again_with_the_newest_results_cut() {
     let refused = MockTurn::Error(appv3_providers::ProviderError::http(400, "https://provider.test/v1", "prompt is too long".into(), vec![]));
     let provider = Arc::new(MockProvider::new(vec![refused, MockProvider::text("Summary.")]));
 
-    compact_with(&hook_with(provider.clone(), 0), history(70_000, 200_000)).await;
+    compact_with(&hook_with(provider.clone()), history(70_000, 200_000)).await;
 
     assert_eq!(result_len(&summariser_request(&provider, 0), "r1"), 200_000);
     let retry = summariser_request(&provider, 1);
@@ -73,7 +73,7 @@ async fn a_refused_summary_is_asked_again_with_the_newest_results_cut() {
 
 async fn summarises_before_the_next_call(prompt_tokens: i64, chars: usize) -> bool {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let mut hook = hook_with(provider, 0);
+    let mut hook = hook_with(provider);
     hook.custom_threshold = Arc::new(|| Some(80_000));
     hook.longest_prompt = Some(WINDOW);
     let mut state = AgentState::new(history(prompt_tokens, chars), String::new());

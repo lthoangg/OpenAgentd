@@ -596,9 +596,10 @@ mod tests {
         assert_eq!(after.raw_content_blocks.as_ref().map(Vec::len), Some(2));
     }
 
-    /// A Chat session keeps its last replies after the summary. Their usage
-    /// is the context from before it: read as today's size, it started a
-    /// second summary on the next turn.
+    /// A reply that loaded a skill stays through the summary, and so do the
+    /// last replies of a Chat session v4.6 or older summarised. Their usage is
+    /// the context from before it: read as today's size, it started a second
+    /// summary on the next turn.
     #[test]
     fn replies_saved_before_the_summary_load_without_their_context_size() {
         let used = |input: i64| json!({"usage": {"input": input}, "model": "m"});

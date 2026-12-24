@@ -343,9 +343,12 @@ pub async fn get_messages_for_llm(pool: &DbPool, session_id: &str) -> Result<Vec
 }
 
 /// The LLM window's rows as messages. A reply saved before the window's
-/// summary keeps its text but not its signed thinking: Anthropic binds that
-/// to the conversation the summary replaced, and rejects it once sent after
-/// the summary ("bound to a different conversation").
+/// summary keeps its text but not:
+/// - its signed thinking: Anthropic binds that to the conversation the
+///   summary replaced, and rejects it once sent after the summary ("bound to
+///   a different conversation");
+/// - its usage: read as the size of the context, it is the size from before
+///   the summary, and started another one on the next turn.
 fn window_messages(rows: Vec<SessionMessage>, handoff: handoff::Handoff) -> Vec<ChatMessage> {
     // `created_at` is the fixed-width `dt_db` form: text order is time order.
     let summarized_at = rows.iter().filter(|r| r.kind == db::kind::SUMMARY).map(|r| r.created_at.clone()).max();
@@ -358,6 +361,9 @@ fn window_messages(rows: Vec<SessionMessage>, handoff: handoff::Handoff) -> Vec<
         if let ChatMessage::Assistant(a) = m {
             if a.meta.db_id.as_ref().is_some_and(|id| stale.contains(id)) {
                 a.drop_signed_thinking();
+                if let Some(extra) = &mut a.meta.extra {
+                    extra.shift_remove("usage");
+                }
             }
         }
     }
@@ -588,6 +594,26 @@ mod tests {
         let after = out[2].as_assistant().unwrap();
         assert_eq!(after.reasoning_signature.as_deref(), Some("sig"));
         assert_eq!(after.raw_content_blocks.as_ref().map(Vec::len), Some(2));
+    }
+
+    /// A Chat session keeps its last replies after the summary. Their usage
+    /// is the context from before it: read as today's size, it started a
+    /// second summary on the next turn.
+    #[test]
+    fn replies_saved_before_the_summary_load_without_their_context_size() {
+        let used = |input: i64| json!({"usage": {"input": input}, "model": "m"});
+        let rows = vec![
+            row('a', "user", "summary", "2026-11-16 10:50:53.000000", json!({"usage": {"input": 400_000}})),
+            row('b', "assistant", "chat", "2026-11-16 10:40:00.000000", used(400_000)),
+            row('c', "assistant", "chat", "2026-11-16 10:51:00.000000", used(30_000)),
+        ];
+
+        let out = window_messages(rows.clone(), handoff::Handoff::default());
+        assert_eq!(out[1].meta().extra.as_ref().unwrap(), json!({"model": "m"}).as_object().unwrap());
+        assert_eq!(crate::idle_compaction::idle_prompt_tokens(&out), Some(30_000));
+
+        let out = window_messages(rows[..2].to_vec(), handoff::Handoff::default());
+        assert_eq!(crate::idle_compaction::idle_prompt_tokens(&out), None, "nothing was sent since the summary");
     }
 
     #[test]

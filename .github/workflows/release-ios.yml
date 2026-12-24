@@ -140,10 +140,13 @@ jobs:
           if codesign -dv "$app" 2>/dev/null; then
             echo "::error::the archived app is signed; the build job must not sign"; exit 1
           fi
-          # Without it iOS blocks Face ID for the account's signing key.
-          if ! plutil -extract NSFaceIDUsageDescription raw "$app/Info.plist" >/dev/null; then
-            echo "::error::the archived app has no NSFaceIDUsageDescription"; exit 1
-          fi
+          # Without them iOS blocks Face ID for the account's signing key, and
+          # kills the app when it saves an image to Photos.
+          for key in NSFaceIDUsageDescription NSPhotoLibraryAddUsageDescription; do
+            if ! plutil -extract "$key" raw "$app/Info.plist" >/dev/null; then
+              echo "::error::the archived app has no $key"; exit 1
+            fi
+          done
           # App Store Connect refuses uploads from an older SDK (ITMS-90725).
           MIN_IOS_SDK=27
           sdk=$(plutil -extract DTPlatformVersion raw "$app/Info.plist")

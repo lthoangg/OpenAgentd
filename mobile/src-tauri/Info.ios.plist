@@ -42,6 +42,10 @@
   <string>OpenAgentd connects to local OpenAgentd servers on your network.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>OpenAgentd uses the microphone to record sound when you take a video to attach to a message.</string>
+  <!-- Save Image, in the share sheet and on a long press on an image, writes
+       to Photos; without this key iOS kills the app. -->
+  <key>NSPhotoLibraryAddUsageDescription</key>
+  <string>OpenAgentd saves the images you choose to your photo library.</string>
   <key>OAAppGroup</key>
   <string>group.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
   <key>UISupportedInterfaceOrientations</key>

@@ -50,3 +50,48 @@ html[data-theme-wash] [data-agents-editor="phone"] {
     --wash-drift: oa-wash-drift var(--motion-drift) var(--ease-in-out) infinite;
   }
 }
+
+/* Blend in-flow cards, pills, search bars, chips, bubbles, and segmented
+ * controls gently into the active gradient wash so they do not read as stark
+ * opaque cutouts over the wash. Floating overlays (dialogs, popovers, menus,
+ * tooltips) stay opaque so underlying text never bleeds through. Respects OS
+ * Reduce Transparency. */
+@media (prefers-reduced-transparency: no-preference) {
+  html[data-theme-wash] [data-sessions-dashboard],
+  html[data-theme-wash] [data-workspace-card],
+  html[data-theme-wash] [data-sessions-page-end] .rounded-surface,
+  html[data-theme-wash] [data-list-section] .rounded-surface,
+  html[data-theme-wash] [data-sidebar-page] .rounded-surface,
+  html[data-theme-wash] [data-phone-dashboard] .rounded-surface,
+  html[data-theme-wash] [data-servers-screen] .rounded-surface,
+  html[data-theme-wash] [data-settings-page] .rounded-surface,
+  html[data-theme-wash] .oa-composer-pill {
+    background-color: color-mix(in srgb, var(--bg-card) 66%, transparent);
+  }
+
+  html[data-theme-wash] [data-sessions-search-field],
+  html[data-theme-wash] [data-count-chip],
+  html[data-theme-wash] [data-slot="segmented-control"],
+  html[data-theme-wash] [data-slot="tabs-list"][data-variant="default"],
+  html[data-theme-wash] [data-user-bubble] .rounded-control,
+  html[data-theme-wash] [data-chat-shell] [role="status"].rounded-control.border,
+  html[data-theme-wash] kbd.rounded-xs {
+    background-color: color-mix(in srgb, var(--bg-key) 58%, transparent);
+  }
+
+  /* iOS WebKit ignores background-attachment: fixed, so painting var(--theme-wash)
+   * onto narrow sticky headers or footers compresses all 4 stops into a 40-56px
+   * band and produces sharp horizontal seams. Letting those bars stay subtly
+   * translucent over the washed page container removes the seams cleanly. */
+  @supports (-webkit-touch-callout: none) {
+    html[data-theme-wash] header.mobile-safe-header,
+    html[data-theme-wash] [data-list-header],
+    html[data-theme-wash] [data-composer-dock],
+    html[data-theme-wash] [data-computers-actions],
+    html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"],
+    html[data-theme-wash] [data-settings-modal] [data-editor-kind] {
+      background-image: none;
+      background-color: color-mix(in srgb, var(--bg-page) 78%, transparent);
+    }
+  }
+}

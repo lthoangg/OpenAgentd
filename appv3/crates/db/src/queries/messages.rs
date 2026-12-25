@@ -789,15 +789,16 @@ pub async fn turn_prompt_authors(pool: &DbPool, session_id: &str, after_seq: i64
 
 // ── Workspace messages (`extra.sent_from`) ───────────────────────────────────
 
-/// Only `extra` of rows that may carry a snapshot, in transcript order.
-pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra FROM session_messages WHERE session_id = ? AND extra LIKE '%\"snapshot\"%' ORDER BY seq ASC, id ASC";
+/// Only `extra` and the time of rows that may carry a snapshot, in transcript order.
+pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra, created_at FROM session_messages WHERE session_id = ? AND extra LIKE '%\"snapshot\"%' ORDER BY seq ASC, id ASC";
 
-/// Every row's `extra.snapshot` in transcript order (repeats kept), for a
-/// session id in db form: what [`SessionMessage::snapshot`] gives over the
-/// whole session, without reading content or tool output.
-pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<String>> {
-    let rows: Vec<(Option<String>,)> = sqlx::query_as(SNAPSHOT_MARKS_SQL).bind(db_session_id).fetch_all(pool).await?;
-    Ok(rows.into_iter().filter_map(|(extra,)| crate::codec::json_col(extra.as_deref())?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string)).collect())
+/// Every row's `extra.snapshot` and `created_at` in transcript order (repeats
+/// kept), for a session id in db form: what [`SessionMessage::snapshot`] gives
+/// over the whole session, without reading content or tool output.
+pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<(String, String)>> {
+    let rows: Vec<(Option<String>, String)> = sqlx::query_as(SNAPSHOT_MARKS_SQL).bind(db_session_id).fetch_all(pool).await?;
+    let hash = |extra: Option<String>| crate::codec::json_col(extra.as_deref())?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    Ok(rows.into_iter().filter_map(|(extra, at)| Some((hash(extra)?, at))).collect())
 }
 
 /// `extra.sent_from` of the newest user row that came from another

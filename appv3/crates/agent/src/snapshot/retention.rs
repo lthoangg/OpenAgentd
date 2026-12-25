@@ -1,6 +1,6 @@
 //! The retention sweep: every few hours, prune each session's snapshot repo
-//! to the snapshots its messages still name, within the size cap, and remove
-//! the repos no session owns any more.
+//! to the snapshots its messages still name, within the age and size limits,
+//! and remove the repos no session owns any more.
 
 use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
@@ -10,6 +10,11 @@ use super::{local_size_bytes, prune, remove, snapshot_dir};
 
 /// How long a repo no session owns stays untouched before it is removed.
 const ORPHAN_IDLE: Duration = Duration::from_secs(7 * 24 * 3600);
+
+/// `OPENAGENTD_SNAPSHOT_MAX_AGE_DAYS`; 0 keeps every age. Undo puts the
+/// workspace back as it was before a prompt, so undoing one from a month ago
+/// would also take back everything changed since.
+const DEFAULT_MAX_AGE_DAYS: i64 = 30;
 
 fn int_env(name: &str, default: i64, min: i64) -> i64 {
     match appv3_core::settings::env_var(name) {
@@ -26,24 +31,41 @@ fn maintenance_enabled() -> bool {
 }
 
 /// `(ordered_keep, protected)` snapshot hashes for a session (db-form id),
-/// oldest first. The redo point, which no message names, is both: it goes in
-/// front, since the size cap takes the last entry for the newest snapshot.
-pub async fn collect_keep_snapshots(pool: &appv3_db::DbPool, db_sid: &str) -> anyhow::Result<(Vec<String>, Vec<String>)> {
-    let mut ordered: Vec<String> = Vec::new();
-    for s in appv3_db::snapshot_marks(pool, db_sid).await? {
-        if !ordered.contains(&s) {
-            ordered.push(s);
-        }
+/// the messages' oldest first. The redo point, which no message names, is in
+/// both: `protected` is what keeps it from the size cap, and it goes in front
+/// because the cap takes the last entry for the newest message's snapshot.
+///
+/// With `max_age`, a snapshot no message of that age or younger names is left
+/// out, except the newest one and the last prompt's (another agent's message
+/// may come after it), so that prompt can always be undone. A session with an
+/// undo staged keeps them all: its next undo or redo may need any.
+pub async fn collect_keep_snapshots(pool: &appv3_db::DbPool, db_sid: &str, max_age: Option<Duration>) -> anyhow::Result<(Vec<String>, Vec<String>)> {
+    // A snapshot several messages name is as new as the last of them.
+    let mut marks: Vec<(String, String)> = Vec::new();
+    for (hash, at) in appv3_db::snapshot_marks(pool, db_sid).await? {
+        marks.retain(|(h, _)| *h != hash);
+        marks.push((hash, at));
     }
-    let anchor = appv3_db::get_session(pool, db_sid).await?.and_then(|s| s.redo_anchor());
+    let session = appv3_db::get_session(pool, db_sid).await?;
+    let anchor = session.as_ref().and_then(|s| s.redo_anchor());
+    if let (Some(age), Some(session)) = (max_age, session.filter(|s| s.revert_message_id().is_none())) {
+        let last_prompt = appv3_db::find_undo_target(pool, &session).await?.and_then(|m| m.snapshot());
+        let newest = marks.last().map(|(hash, _)| hash.clone());
+        let now = chrono::Utc::now();
+        // A time that cannot be read is no reason to delete anything.
+        let recent = |at: &str| appv3_db::codec::parse_dt(at).is_none_or(|at| (now - at).to_std().unwrap_or_default() <= age);
+        marks.retain(|(hash, at)| Some(hash) == newest.as_ref() || Some(hash) == last_prompt.as_ref() || recent(at));
+    }
+    let mut ordered: Vec<String> = marks.into_iter().map(|(hash, _)| hash).collect();
     if let Some(a) = anchor.as_ref().filter(|a| !ordered.contains(a)) {
         ordered.insert(0, a.clone());
     }
     Ok((ordered, anchor.into_iter().collect()))
 }
 
-/// One sweep over every session → `(sessions, freed_bytes)`.
-pub async fn sweep_snapshots(pool: &appv3_db::DbPool, max_bytes: Option<u64>) -> anyhow::Result<(u64, u64)> {
+/// One sweep over every session → `(sessions, freed_bytes)`: drops what no
+/// message names, what is older than `max_age`, and history past `max_bytes`.
+pub async fn sweep_snapshots(pool: &appv3_db::DbPool, max_bytes: Option<u64>, max_age: Option<Duration>) -> anyhow::Result<(u64, u64)> {
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM chat_sessions").fetch_all(pool).await?;
     let (mut sessions, mut freed) = (0u64, 0u64);
     for id in ids {
@@ -52,7 +74,7 @@ pub async fn sweep_snapshots(pool: &appv3_db::DbPool, max_bytes: Option<u64>) ->
         if before == 0 {
             continue;
         }
-        let (ordered, protected) = match collect_keep_snapshots(pool, &id).await {
+        let (ordered, protected) = match collect_keep_snapshots(pool, &id, max_age).await {
             Ok(x) => x,
             Err(e) => {
                 tracing::warn!("snapshot_maintenance_session_failed session_id={} error={}", sid, e);
@@ -136,12 +158,14 @@ pub fn start_maintenance(pool: appv3_db::DbPool) {
     let hours = int_env("OPENAGENTD_SNAPSHOT_MAINTENANCE_INTERVAL_HOURS", 6, 1) as u64;
     let delay = int_env("OPENAGENTD_SNAPSHOT_MAINTENANCE_START_DELAY_SECONDS", 60, 0) as u64;
     let max_bytes = int_env("OPENAGENTD_SNAPSHOT_MAX_BYTES", 256 * 1024 * 1024, 0) as u64;
+    let max_age_days = int_env("OPENAGENTD_SNAPSHOT_MAX_AGE_DAYS", DEFAULT_MAX_AGE_DAYS, 0) as u64;
+    let max_age = (max_age_days > 0).then(|| Duration::from_secs(max_age_days.saturating_mul(24 * 3600)));
     *slot = Some(tokio::spawn(async move {
         if delay > 0 {
             tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
         }
         loop {
-            if let Err(e) = sweep_snapshots(&pool, (max_bytes > 0).then_some(max_bytes)).await {
+            if let Err(e) = sweep_snapshots(&pool, (max_bytes > 0).then_some(max_bytes), max_age).await {
                 tracing::warn!("snapshot_maintenance_failed error={}", e);
             }
             if let Err(e) = remove_orphans(&pool, ORPHAN_IDLE).await {
@@ -150,7 +174,7 @@ pub fn start_maintenance(pool: appv3_db::DbPool) {
             tokio::time::sleep(std::time::Duration::from_secs(hours * 3600)).await;
         }
     }));
-    tracing::info!("snapshot_maintenance_started interval_h={} max_bytes={}", hours, max_bytes);
+    tracing::info!("snapshot_maintenance_started interval_h={} max_bytes={} max_age_days={}", hours, max_bytes, max_age_days);
 }
 
 /// `stop_snapshot_maintenance`.

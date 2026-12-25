@@ -38,6 +38,15 @@ fn no_snapshot_message(why: &str) -> String {
     format!("This turn started without a file snapshot{because}. Its file changes cannot be undone. Use /undo-messages to undo the message and keep the files.")
 }
 
+/// Why redo could not bring back the files from before the first undo.
+fn tip_failure(result: &RestoreResult) -> &'static str {
+    if result.gone {
+        "The files from before the undo are no longer kept, so redo cannot restore them. Sending a message continues from here."
+    } else {
+        "Failed to restore workspace files to live tip."
+    }
+}
+
 /// Step the boundary back one prompt. `keep_files` moves the conversation
 /// only: no snapshot is taken or restored. Within a chain whose files were
 /// already rolled back, a messages-only step leaves them where they are and
@@ -73,6 +82,11 @@ pub async fn undo_session_messages(pool: DbPool, session_id: String, keep_files:
     let mut result = RestoreResult { ok: true, ..Default::default() };
     if let Some(ts) = &target_snapshot {
         result = snapshot::restore(&session_id, &ws, ts, just_tracked).await;
+        if result.gone {
+            return Ok(BoundaryShift::fail(
+                "The files from before this turn are no longer kept, so undo cannot restore them. Use /undo-messages to undo the message and keep the files.",
+            ));
+        }
         if !result.ok {
             return Ok(BoundaryShift::fail("Failed to restore workspace files."));
         }
@@ -101,7 +115,7 @@ pub async fn redo_session_messages(pool: DbPool, session_id: String) -> anyhow::
             if let Some(a) = anchor.as_ref().filter(|_| !keep_files) {
                 result = snapshot::restore(&session_id, &ws, a, false).await;
                 if !result.ok {
-                    return Ok(BoundaryShift::fail("Failed to restore workspace files to live tip."));
+                    return Ok(BoundaryShift::fail(tip_failure(&result)));
                 }
             }
             None
@@ -113,6 +127,9 @@ pub async fn redo_session_messages(pool: DbPool, session_id: String) -> anyhow::
             }
             if let Some(ns) = n.snapshot().filter(|_| !keep_files) {
                 result = snapshot::restore(&session_id, &ws, &ns, false).await;
+                if result.gone {
+                    return Ok(BoundaryShift::fail("The files from before the next turn are no longer kept, so redo cannot stop there. Use /redo-all to bring everything back."));
+                }
                 if !result.ok {
                     return Ok(BoundaryShift::fail("Failed to restore workspace files."));
                 }
@@ -136,7 +153,7 @@ pub async fn redo_all_session_messages(pool: DbPool, session_id: String) -> anyh
     if let Some(a) = session.redo_anchor().filter(|_| !session.keeps_files()) {
         result = snapshot::restore(&session_id, &workspace_of(&session_id, &session), &a, false).await;
         if !result.ok {
-            return Ok(BoundaryShift::fail("Failed to restore workspace files to live tip."));
+            return Ok(BoundaryShift::fail(tip_failure(&result)));
         }
     }
     db::update_session(&pool, &session_id, db::SessionUpdate { revert: Some(None), ..Default::default() }).await?;

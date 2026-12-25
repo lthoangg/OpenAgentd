@@ -135,3 +135,43 @@ async fn a_database_that_does_not_know_most_repos_removes_none() {
 
     assert_eq!((removed, on_disk(&foreign)), (0, 2));
 }
+
+/// A snapshot's age is that of the newest message naming it. The newest
+/// snapshot and the last prompt's stay whatever their age.
+#[tokio::test]
+async fn the_age_limit_counts_from_the_last_message_that_names_a_snapshot() {
+    let tmp = tempfile::tempdir().unwrap();
+    common::setup_roots(tmp.path());
+    let pool = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
+    let id = uuid::Uuid::now_v7();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    let save = |snap: &'static str, days: i64, from_agent: bool| {
+        let pool = pool.clone();
+        async move {
+            let mut extra = serde_json::json!({"snapshot": snap});
+            if from_agent {
+                extra["from_agent"] = "helper".into();
+            }
+            let message = appv3_db::NewMessage { extra: extra.as_object().cloned(), ..appv3_db::NewMessage::user("go") };
+            let row = appv3_db::save_message(&pool, &id.to_string(), message).await.unwrap();
+            let at = appv3_db::codec::dt_db(&(chrono::Utc::now() - chrono::Duration::days(days)));
+            sqlx::query("UPDATE session_messages SET created_at = ? WHERE id = ?").bind(at).bind(row.id).execute(&pool).await.unwrap();
+        }
+    };
+    let kept = |days: Option<u64>| {
+        let pool = pool.clone();
+        async move {
+            let age = days.map(|d| Duration::from_secs(d * 24 * 3600));
+            snapshot::retention::collect_keep_snapshots(&pool, &appv3_db::codec::db_id(&id.to_string()), age).await.unwrap().0
+        }
+    };
+    for (snap, days) in [("reused", 90), ("old", 80), ("reused", 10), ("prompt", 9)] {
+        save(snap, days, false).await;
+    }
+    save("agents", 8, true).await;
+    save("agents-newest", 7, true).await;
+
+    assert_eq!(kept(None).await, ["old", "reused", "prompt", "agents", "agents-newest"]);
+    assert_eq!(kept(Some(30)).await, ["reused", "prompt", "agents", "agents-newest"]);
+    assert_eq!(kept(Some(1)).await, ["prompt", "agents-newest"]);
+}

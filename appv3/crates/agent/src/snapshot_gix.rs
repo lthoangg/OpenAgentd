@@ -37,6 +37,18 @@ impl std::fmt::Display for TooManyNewFiles {
 
 impl std::error::Error for TooManyNewFiles {}
 
+/// The snapshot to restore is not in the repo: the sweep dropped it.
+#[derive(Debug)]
+pub(crate) struct SnapshotGone;
+
+impl std::fmt::Display for SnapshotGone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the snapshot is no longer kept")
+    }
+}
+
+impl std::error::Error for SnapshotGone {}
+
 /// Open the snapshot repo with the overrides the git CLI maintenance passes
 /// (`CORE_FLAGS` + `--work-tree`).
 pub(crate) fn open(gitdir: &Path, workspace: &Path) -> Result<gix::Repository> {
@@ -363,11 +375,14 @@ fn flatten_tree(repo: &gix::Repository, id: ObjectId, prefix: &[u8], out: &mut B
 /// modified paths. Deleting the extras is left to the caller.
 pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stage: bool, max_untracked: u64, max_new_files: usize) -> Result<Restored> {
     let repo = open(gitdir, workspace)?;
+    let tree_id = ObjectId::from_hex(snapshot.as_bytes())?;
+    if !repo.has_object(tree_id) {
+        return Err(Box::new(SnapshotGone));
+    }
     let mut index = load_index(&repo)?;
     if !skip_stage && stage_changes(&repo, workspace, &mut index, max_untracked, max_new_files)?.dirty {
         write_index(&mut index)?;
     }
-    let tree_id = ObjectId::from_hex(snapshot.as_bytes())?;
     let mut snap = BTreeMap::new();
     flatten_tree(&repo, tree_id, b"", &mut snap)?;
     let cur: BTreeMap<BString, (Mode, ObjectId)> =

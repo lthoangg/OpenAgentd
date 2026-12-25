@@ -19,6 +19,9 @@ pub mod retention;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RestoreResult {
     pub ok: bool,
+    /// Why it failed: the snapshot is no longer kept (the sweep's age or size
+    /// limit dropped it).
+    pub gone: bool,
     pub added: Vec<String>,
     pub modified: Vec<String>,
     pub removed: Vec<String>,
@@ -27,6 +30,9 @@ pub struct RestoreResult {
 impl RestoreResult {
     fn fail() -> Self {
         Self::default()
+    }
+    fn gone() -> Self {
+        Self { gone: true, ..Self::default() }
     }
 }
 
@@ -667,7 +673,7 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
     let gitdir = snapshot_dir(session_id);
     if !gitdir.join("HEAD").exists() {
         tracing::warn!("snapshot_restore_no_repo session_id={} hash={}", session_id, snapshot);
-        return RestoreResult::fail();
+        return RestoreResult::gone();
     }
     let _ = std::fs::create_dir_all(workspace);
     let l = lock(session_id);
@@ -677,11 +683,15 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
         Ok(Ok(r)) => {
             delete_extras(workspace, &r.removed);
             tracing::debug!("snapshot_restored session_id={} hash={} checkout={} extras={}", session_id, snapshot, r.added.len() + r.modified.len(), r.removed.len());
-            RestoreResult { ok: true, added: r.added, modified: r.modified, removed: r.removed }
+            RestoreResult { ok: true, gone: false, added: r.added, modified: r.modified, removed: r.removed }
         }
         Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
             tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);
             RestoreResult::fail()
+        }
+        Ok(Err(e)) if e.is::<crate::snapshot_gix::SnapshotGone>() => {
+            tracing::warn!("snapshot_restore_gone session_id={} hash={}", session_id, snapshot);
+            RestoreResult::gone()
         }
         Ok(Err(e)) => {
             tracing::warn!("snapshot_restore_failed session_id={} hash={} error={}", session_id, snapshot, e);

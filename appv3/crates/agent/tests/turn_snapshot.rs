@@ -35,6 +35,9 @@ impl Tool for EditFile {
     }
 }
 
+/// The age limit the sweeps here run with.
+const MONTH: Duration = Duration::from_secs(30 * 24 * 3600);
+
 struct Fixture {
     session: Arc<AgentSession>,
     pool: DbPool,
@@ -81,8 +84,14 @@ impl Fixture {
 
     /// The background sweep over every session, as the timer runs it.
     async fn sweep(&self) {
-        let (swept, _) = snapshot::retention::sweep_snapshots(&self.pool, Some(256 * 1024 * 1024)).await.unwrap();
+        let (swept, _) = snapshot::retention::sweep_snapshots(&self.pool, Some(256 * 1024 * 1024), Some(MONTH)).await.unwrap();
         assert_eq!(swept, 1);
+    }
+
+    /// Makes every message so far older than [`MONTH`].
+    async fn age(&self) {
+        let old = appv3_db::codec::dt_db(&(chrono::Utc::now() - chrono::Duration::days(31)));
+        sqlx::query("UPDATE session_messages SET created_at = ?").bind(old).execute(&self.pool).await.unwrap();
     }
 
     fn read(&self) -> String {
@@ -263,4 +272,47 @@ async fn undo_refuses_a_turn_whose_snapshot_was_skipped() {
     f.turn(1).await;
     let refusal = f.try_undo(false).await.unwrap_err();
     assert!(refusal.starts_with("This turn started without a file snapshot."), "{refusal}");
+}
+
+/// Past the age limit only the last prompt can still be undone. The others'
+/// files are gone: undo says so, changes nothing, and names the way on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_old_session_keeps_its_last_undo_point_only() {
+    let root = tempfile::tempdir().unwrap();
+    crate::common::setup_roots(root.path());
+    if !snapshot::is_available() {
+        return;
+    }
+    let f = Fixture::new(root.path(), "old", 3).await;
+    f.age().await;
+    f.sweep().await;
+    f.undo(false).await;
+    assert_eq!(f.read(), "turn 2\n");
+    let refusal = f.try_undo(false).await.unwrap_err();
+    assert!(refusal.contains("no longer kept") && refusal.contains("/undo-messages"), "{refusal}");
+    assert_eq!(f.read(), "turn 2\n");
+    f.undo(true).await;
+    f.redo_all().await;
+    assert_eq!(f.read(), "turn 3\n");
+
+    // With an undo staged, nothing is dropped for its age.
+    let f = Fixture::new(root.path(), "old-undone", 3).await;
+    f.undo(false).await;
+    f.age().await;
+    f.sweep().await;
+    f.undo(false).await;
+    assert_eq!(f.read(), "turn 1\n");
+    f.redo().await;
+    f.redo_all().await;
+    assert_eq!(f.read(), "turn 3\n");
+
+    // A redo point an earlier version's sweep dropped: redo says it is gone.
+    let f = Fixture::new(root.path(), "lost-tip", 1).await;
+    f.undo(false).await;
+    snapshot::prune(&f.sid, &[], None, &[]).await;
+    std::fs::remove_file(snapshot::snapshot_dir(&f.sid).join("index")).unwrap();
+    snapshot::prune(&f.sid, &[], None, &[]).await;
+    let refusal = f.session.handle_boundary_command(&f.sid, "redo", "Nothing to redo.", revert::redo_all_session_messages).await.unwrap_err().to_string();
+    assert!(refusal.contains("no longer kept"), "{refusal}");
+    assert_eq!(f.read(), "turn 0\n");
 }

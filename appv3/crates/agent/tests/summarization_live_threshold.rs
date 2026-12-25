@@ -8,20 +8,6 @@ use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
 use std::sync::Arc;
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 fn set_threshold(value: i64) {
     let mut cfg = load_runtime_settings().unwrap();
     cfg.summarization.prompt_token_threshold = Some(value);
@@ -44,7 +30,7 @@ async fn model_call_compacts(hook: &dyn Hook, prompt_tokens: i64) -> bool {
 #[tokio::test]
 async fn threshold_change_applies_to_the_running_turn() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     std::fs::create_dir_all(root.path().join("config")).unwrap();
 
     // Turn starts with a 15k trigger…

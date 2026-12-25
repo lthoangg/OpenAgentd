@@ -14,27 +14,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    let cfg = root.join("config");
-    std::fs::create_dir_all(&cfg).unwrap();
-    std::fs::write(cfg.join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
-
 /// A shell call that says it started, then blocks until `release` exists.
 /// The shell tool runs PowerShell on Windows, so the command differs there.
 fn blocking_build(dir: &Path, name: &str) -> (String, PathBuf, PathBuf) {
@@ -97,7 +76,7 @@ fn assert_prefix(earlier: &[(String, String)], later: &[(String, String)]) {
 async fn steer_queue_and_stop_and_send_reach_a_busy_session() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let (steer_args, steer_started, steer_release) = blocking_build(root, "steer");
     let (queue_args, queue_started, queue_release) = blocking_build(root, "queue");

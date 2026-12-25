@@ -17,25 +17,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    write_settings(root, true);
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
-
 /// Title generation would take scripted turns off the mock provider.
 fn write_settings(root: &Path, messages: bool) {
     let dir = root.join("config");
@@ -77,7 +58,7 @@ fn tool_names(mock: &MockProvider, call: usize) -> Vec<String> {
 async fn send_reply_retry_and_guards() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let mock = Arc::new(MockProvider::new(vec![
         // 1. infra answers the request, then the app reads the reply.

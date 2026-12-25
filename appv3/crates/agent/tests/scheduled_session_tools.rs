@@ -12,30 +12,8 @@ use appv3_agent::{manager, store};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
 
 /// Model calls whose user messages contain `marker`, oldest first.
 fn calls_with(mock: &MockProvider, marker: &str) -> Vec<appv3_providers::mock::MockCall> {
@@ -110,7 +88,7 @@ const LEAD_TOOLS: [&str; 4] = ["ask_human", "team", "plan", "preview"];
 async fn scheduled_runs_keep_every_tool_and_refuse_the_ones_that_wait_on_a_person() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let ask = r#"{"questions": [{"question": "Which one?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}]}]}"#;
     let mock = Arc::new(MockProvider::new(vec![
@@ -178,7 +156,7 @@ async fn scheduled_runs_keep_every_tool_and_refuse_the_ones_that_wait_on_a_perso
 async fn each_run_is_marked_titled_and_filed_under_the_resolved_workspace() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let mock = Arc::new(MockProvider::new(vec![MockProvider::text("Done.")]));
     let provider: Arc<dyn LlmProvider> = mock.clone();

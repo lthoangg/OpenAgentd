@@ -4,23 +4,6 @@
 
 use appv3_agent::delegation;
 use appv3_agent::workspace_messages::{self as wm, SendRequest};
-use std::path::Path;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
 
 async fn session(pool: &appv3_db::DbPool, ws: &str, parent: Option<&str>) -> String {
     let id = uuid::Uuid::now_v7();
@@ -46,7 +29,7 @@ async fn try_start(pool: &appv3_db::DbPool, ws: &str, from: &str) -> Result<(), 
 async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     appv3_agent::manager::init(pool.clone(), std::sync::Arc::new(|_, _| Err(appv3_providers::ProviderError::Unconfigured("no provider".into()))));
     let dir = root.join("project");

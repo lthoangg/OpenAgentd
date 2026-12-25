@@ -7,25 +7,6 @@
 use appv3_agent::worktrees::{self as wt, RelocateError};
 use std::path::Path;
 
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        ("OPENAGENTD_WORKTREES_DIR", "worktrees"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 fn git(dir: &Path, args: &[&str]) -> String {
     let o = std::process::Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
     assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
@@ -55,7 +36,8 @@ async fn session_workspaces(pool: &appv3_db::DbPool) -> Vec<String> {
 async fn a_renamed_repository_keeps_everything_after_locate_folder() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    std::env::set_var("OPENAGENTD_WORKTREES_DIR", root.join("worktrees"));
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
 
     let old = root.join("agentd");
@@ -119,7 +101,8 @@ async fn a_renamed_repository_keeps_everything_after_locate_folder() {
 async fn a_workspace_moves_to_a_copy_while_its_old_folder_stays() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    std::env::set_var("OPENAGENTD_WORKTREES_DIR", root.join("worktrees"));
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
 
     let old = root.join("agentd");

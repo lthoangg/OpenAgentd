@@ -11,32 +11,8 @@ use appv3_db::NewMessage;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::LlmProvider;
 use serde_json::{json, Map, Value};
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    // 10 reported prompt tokens >= 70% of a 12-token trigger.
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\nsummarization:\n  prompt_token_threshold: 12\n  idle_compaction: true\n")
-        .unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
 
 fn ago(secs: i64) -> String {
     appv3_db::codec::dt_db(&(chrono::Utc::now() - chrono::Duration::seconds(secs)))
@@ -96,7 +72,8 @@ async fn summaries(pool: &appv3_db::DbPool, sid: &str) -> i64 {
 async fn startup_resumes_the_countdown_only_for_turns_inside_the_cache_ttl() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    // 10 reported prompt tokens >= 70% of a 12-token trigger.
+    crate::common::setup_roots_with(root, "mock:mock", "summarization:\n  prompt_token_threshold: 12\n  idle_compaction: true\n");
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![]));
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));

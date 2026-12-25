@@ -24,29 +24,6 @@ fn text(out: ToolOutput) -> String {
     }
 }
 
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        // Apart from the data dir, as for the installed app (`~/.openagentd/worktrees`).
-        ("OPENAGENTD_WORKTREES_DIR", "worktrees"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    let config = root.join("config");
-    std::fs::create_dir_all(&config).unwrap();
-    std::fs::write(config.join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
-
 fn git(dir: &Path, args: &[&str]) -> String {
     let o = std::process::Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
     assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
@@ -101,7 +78,9 @@ async fn new_session(pool: &appv3_db::DbPool, ws: &str) -> String {
 async fn worktrees_file_under_their_repo_and_leads_open_them() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    // Apart from the data dir, as for the installed app (`~/.openagentd/worktrees`).
+    std::env::set_var("OPENAGENTD_WORKTREES_DIR", root.join("worktrees"));
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let mock = Arc::new(MockProvider::new(vec![
         MockProvider::text("Auth done."),

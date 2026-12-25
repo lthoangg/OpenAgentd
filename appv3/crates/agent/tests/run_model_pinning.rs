@@ -14,20 +14,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-fn setup_env(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 /// Write the default agent's profile with `model`, stamped `age_secs` in the
 /// past so a rewrite always reads as a change.
 fn write_agent(path: &Path, model: &str, age_secs: u64) {
@@ -54,7 +40,7 @@ async fn last_model(pool: &appv3_db::DbPool, sid: &str) -> Option<String> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn changing_the_default_model_mid_run_keeps_the_run_on_its_model() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();

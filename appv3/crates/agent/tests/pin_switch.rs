@@ -71,17 +71,12 @@ impl LlmProvider for OnAccount {
 
 /// A temporary home with one stored `router9` account, "Work"; returns its id.
 fn setup(root: &std::path::Path) -> String {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+    crate::common::setup_roots(root);
+    // The sessions below carry their own model ("router9:m") and no stored
+    // profile, so `session_profile::ensure` copies the default profile into
+    // them; a default model there would become the session's runtime model
+    // and the credential pin would not fit it. No default agent file.
+    let _ = std::fs::remove_file(appv3_core::settings().agents_dir.join("openagentd.md"));
     cstore::update(|f| {
         let mut c = cstore::Credential::new("Work");
         c.values.insert("ROUTER9_API_KEY".into(), "work-key".into());

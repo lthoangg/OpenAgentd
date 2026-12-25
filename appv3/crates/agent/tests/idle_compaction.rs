@@ -28,25 +28,7 @@ fn setup_env() -> &'static Path {
     ROOT.get_or_init(|| {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        ] {
-            std::env::set_var(k, root.join(d));
-        }
-        std::env::set_var("HOME", root.join("home"));
-        std::env::set_var("USERPROFILE", root.join("home"));
-        std::env::remove_var("CHAT_WORKSPACE_DIR");
-        std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-        std::fs::create_dir_all(root.join("home")).unwrap();
-        std::fs::create_dir_all(root.join("config")).unwrap();
-        // Title generation would take scripted turns off the mock providers.
-        std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-        appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-        crate::common::set_default_model("mock:lead");
+        crate::common::setup_roots_on(root, "mock:lead");
         tmp
     })
     .path()

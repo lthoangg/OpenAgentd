@@ -57,6 +57,14 @@ pub fn setup_roots(root: &std::path::Path) {
 
 /// [`setup_roots`] with the agent on `model`.
 pub fn setup_roots_on(root: &std::path::Path, model: &str) {
+    setup_roots_with(root, model, "");
+}
+
+/// [`setup_roots_on`] with `extra` appended to the `settings.yaml` it
+/// writes, after the title-generation switch-off. Root directories a test
+/// adds beyond the five below (e.g. `OPENAGENTD_WORKTREES_DIR`) are set by
+/// the caller before this, so the installed settings see them.
+pub fn setup_roots_with(root: &std::path::Path, model: &str, extra: &str) {
     for (k, d) in [
         ("OPENAGENTD_DATA_DIR", "data"),
         ("OPENAGENTD_CONFIG_DIR", "config"),
@@ -72,7 +80,7 @@ pub fn setup_roots_on(root: &std::path::Path, model: &str) {
     std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
     std::fs::create_dir_all(root.join("home")).unwrap();
     std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
+    std::fs::write(root.join("config").join("settings.yaml"), format!("title_generation:\n  enabled: false\n{extra}")).unwrap();
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     set_default_model(model);
 }

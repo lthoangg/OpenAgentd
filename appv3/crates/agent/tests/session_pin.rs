@@ -13,18 +13,8 @@ use appv3_providers::{Kwargs, LlmProvider};
 use std::sync::{Arc, Mutex};
 
 fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
     std::env::remove_var("ROUTER9_API_KEY");
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+    crate::common::setup_roots(root);
 }
 
 fn add(provider: &str, label: &str) -> String {

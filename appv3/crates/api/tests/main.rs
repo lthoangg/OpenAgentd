@@ -37,6 +37,7 @@ mod plugin_marketplace;
 mod plugin_ui;
 mod provider_credentials;
 mod provider_key_check;
+mod provider_test_rejected_key;
 mod scheduler_runs;
 mod session_activity_list;
 mod session_agents_list;

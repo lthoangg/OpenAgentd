@@ -455,7 +455,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   // A new session's setup card asks for a provider that is not connected, and
   // a chat's stopped run says that its key was rejected: the strip says the rest.
   const problem = keyProblem(providersData?.providers, modelReady)
-  const keyTrouble = problem?.rejected === isDraft ? problem : null
+  const saidElsewhere = isDraft ? !problem?.rejected : problem?.rejected
+  const keyTrouble = saidElsewhere ? null : problem
   // Right after the setup card connects a model: the optional read-only step.
   const gettingStartedOffered = useGettingStartedStore((s) => s.offered)
   const usageProfileFirst = useGettingStartedStore((s) => s.profile)

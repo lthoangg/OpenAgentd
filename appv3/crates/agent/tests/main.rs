@@ -72,6 +72,7 @@ mod side_question;
 mod skills_note;
 mod snapshot_maintenance;
 mod snapshot_size_cap;
+mod sse_contract;
 mod steer_model_switch;
 mod stop_and_send;
 mod stop_dismisses_question;

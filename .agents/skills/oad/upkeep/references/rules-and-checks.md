@@ -10,7 +10,7 @@ the rule depends on you reading it, for the reason given.
 | A folder holds at most 60 source files (warns over 40); wider ones listed in `scripts/layers.toml` may only shrink | `scripts/check_folder_width.py` (`make guardrails`) |
 | A failing structure check does not hide the others: read every failure, not the first | `make guardrails` runs all four checks before it exits |
 | No `dbg!`, `todo!`, `unimplemented!` in Rust | `[workspace.lints]` in `appv3/Cargo.toml`, clippy `-D warnings` |
-| Every published SSE event is listed in `sse_events.json` | `appv3/crates/agent/src/events.rs` (debug builds), `web/src/__tests__/api/sse-contract.test.ts` |
+| Every published SSE event is listed in `sse_events.json` | `appv3/crates/agent/tests/sse_contract.rs` (reads the source), `appv3/crates/agent/src/events.rs` (debug builds), `web/src/__tests__/api/sse-contract.test.ts` |
 | `app_guide` is the only text that describes the app | `appv3/crates/agent/tests/runtime_protocol.rs`, `web/src/__tests__/api/app-guide-contract.test.tsx` |
 | Hidden attribution is stored in append-only conversation history, not the system prompt | `appv3/crates/agent/tests/request_snapshot.rs`, `appv3/crates/agent/tests/workspace_note.rs`, and the attribution unit tests |
 | Changing the commit attribution default leaves existing sessions unchanged | `commit_attribution_changes_only_for_new_sessions` in `appv3/crates/agent/tests/permission_gate.rs` |

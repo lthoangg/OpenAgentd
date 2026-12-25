@@ -27,9 +27,11 @@ export interface RecentWorkspace {
 
 /** The sidebar's workspaces, last used first, without Chat and folders that are gone. */
 export function recentWorkspaces(tree: CodingWorkspaceTreeResponse): RecentWorkspace[] {
+  // Same-format UTC stamps: compared as they are, not by the reader's locale.
+  const used = (repo: { last_activity_at?: string | null }) => repo.last_activity_at ?? ''
   return tree.repositories
     .filter((repo) => !repo.missing && !sameWorkspacePath(repo.path, tree.chat?.path))
-    .sort((a, b) => (b.last_activity_at ?? '').localeCompare(a.last_activity_at ?? ''))
+    .sort((a, b) => (used(a) === used(b) ? 0 : used(a) < used(b) ? 1 : -1))
     .slice(0, MAX_RECENT)
     .map((repo) => ({ name: workspaceLabel(repo.path), path: repo.path }))
 }

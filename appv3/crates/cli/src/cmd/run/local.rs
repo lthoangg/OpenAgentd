@@ -96,7 +96,7 @@ impl Local {
     }
 
     pub async fn delete(&self, session_id: &str) -> Result<()> {
-        appv3_api::routes::agent::chat::delete_session(&self.pool, session_id).await?;
+        appv3_agent::session_delete::delete_session(&self.pool, session_id).await?;
         Ok(())
     }
 

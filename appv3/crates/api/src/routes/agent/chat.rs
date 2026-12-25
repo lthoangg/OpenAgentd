@@ -31,14 +31,6 @@ mod history;
 mod sessions;
 mod workspaces;
 
-/// Deletes a session with everything it left (rows, uploads, snapshots,
-/// subagents, background commands), as `DELETE /sessions/{id}` does;
-/// `false` when there is no such session. `agentd run --ephemeral` uses it
-/// when it runs the agent in its own process.
-pub async fn delete_session(pool: &DbPool, session_id: &str) -> anyhow::Result<bool> {
-    sessions::delete_session(pool, session_id).await.map_err(|e| anyhow::anyhow!("{e:?}"))
-}
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/chat", post(agent_chat))

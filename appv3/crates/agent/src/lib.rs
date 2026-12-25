@@ -38,6 +38,7 @@ pub mod scheduler;
 pub mod service;
 pub mod session;
 pub mod session_activity;
+pub mod session_delete;
 pub mod session_frozen;
 pub mod session_now;
 pub mod session_profile;

@@ -11,8 +11,7 @@ use crate::util::*;
 use crate::AppState;
 use appv3_agent::session_activity::{self, Snapshot, TurnRunning};
 use appv3_agent::session_now;
-use appv3_agent::{manager, store};
-use appv3_core::settings;
+use appv3_agent::store;
 use appv3_db::api::{session_response, MessagesView, SessionOverlay};
 use appv3_db::{self as db, DbPool};
 use axum::extract::{Path as AxPath, State};
@@ -404,57 +403,6 @@ pub(super) async fn save_run_settings(
     Ok(db::update_session(pool, sid, upd).await?.unwrap_or(row))
 }
 
-/// `chat_service.delete_session`.
-pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult<bool> {
-    if db::get_session(pool, session_id).await?.is_none() {
-        return Ok(false);
-    }
-    let tree = db::session_descendants(pool, session_id).await?;
-    let ids: HashSet<String> = tree.iter().map(|(id, _)| db::codec::api_uuid(id)).collect();
-    // Its scheduled tasks go first, so none starts it again.
-    appv3_agent::scheduler::remove_for_deleted_sessions(pool, &ids).await?;
-    for sid in &ids {
-        // Its delegates stop with it, before it does, so none reports to it
-        // and starts it again; their links go with its row.
-        appv3_agent::delegation::stop_all(pool, sid).await;
-    }
-    manager::stop_for_deleted_sessions(&ids).await;
-    for sid in &ids {
-        appv3_agent::side_question::stop_session(sid);
-        // Its background commands end with it, before their logs go.
-        appv3_agent::background_commands::stop_for_deleted_session(sid).await;
-        // Its browser pages stop running out of sight, unless another session uses them.
-        appv3_agent::tools::preview::release_session(sid);
-    }
-    let pages = appv3_agent::mcp_apps::pages_of(pool, &ids.iter().cloned().collect::<Vec<_>>()).await;
-    db::delete_session_rows(pool, session_id).await?;
-    if !pages.is_empty() {
-        appv3_agent::mcp_apps::remove_unused_pages(pool, Some(pages)).await;
-    }
-    let s = settings();
-    for sid in &ids {
-        store().clear(sid);
-        appv3_agent::mcp_apps::forget_session(sid);
-        appv3_agent::snapshot::remove(sid).await;
-        let uploads = s.uploads_dir(sid);
-        let artifacts = s.data_dir.join("sessions").join(sid);
-        let sid2 = sid.clone();
-        blocking(move || {
-            for (p, label) in [(uploads, "uploads_dir"), (artifacts, "session_metadata")] {
-                if p.exists() {
-                    match std::fs::remove_dir_all(&p) {
-                        Ok(()) => tracing::info!("{}_deleted session_id={}", label, sid2),
-                        Err(e) => tracing::error!("session_path_cleanup_failed path={} label={} error={}", p.display(), label, e),
-                    }
-                }
-            }
-        })
-        .await;
-    }
-    tracing::info!("session_deleted session_id={}", session_id);
-    Ok(true)
-}
-
 /// `DELETE /sessions/{id}`. With `?remove_worktree=true`, an
 /// OpenAgentd worktree the session ran in goes too once nothing else uses
 /// it and nothing would be lost; the answer says what happened to it.
@@ -462,7 +410,7 @@ pub(super) async fn delete_session_route(State(st): State<AppState>, AxPath(raw)
     let sid = path_uuid("session_id", &raw)?;
     let remove_worktree = q.opt("remove_worktree").is_some_and(|v| v == "true" || v == "1");
     let workspace = if remove_worktree { db::get_session(&st.pool, &sid).await?.map(|s| s.workspace).filter(|w| !w.is_empty()) } else { None };
-    if !delete_session(&st.pool, &sid).await? {
+    if !appv3_agent::session_delete::delete_session(&st.pool, &sid).await? {
         return Err(ApiError::not_found("Session not found."));
     }
     if !remove_worktree {

@@ -9,7 +9,7 @@ use anyhow::{anyhow, Result};
 use appv3_agent::agent::limits::OneShotLimits;
 use appv3_agent::service::RawAttachment;
 use appv3_agent::session::AgentSession;
-use appv3_agent::session_activity::{self, SessionActivity};
+use appv3_agent::session_activity;
 use appv3_agent::{background_commands, manager, service, stream_store};
 use std::sync::Arc;
 
@@ -87,7 +87,7 @@ impl Local {
     /// waits for a background command (or a session it sent work to) whose
     /// report starts its next turn.
     pub async fn owes_a_turn(&self, session_id: &str) -> bool {
-        matches!(session_activity::current(&self.pool, session_id).await, SessionActivity::Working | SessionActivity::Waiting)
+        session_activity::will_run(&self.pool, session_id).await
     }
 
     pub async fn interrupt(&self, session_id: &str) {

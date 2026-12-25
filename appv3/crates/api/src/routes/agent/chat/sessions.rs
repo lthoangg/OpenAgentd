@@ -263,8 +263,17 @@ pub(super) async fn session_detail(State(st): State<AppState>, AxPath(raw): AxPa
     let goal = db::live_session_goal(&st.pool, &sid).await?;
     let (goal_status, goal_turns) = (goal.as_ref().map(|g| g.status.clone()), goal.as_ref().map(|g| (g.turns_used, g.max_turns)));
     let sent_from = sent_from_by_id(&st.pool, std::iter::once(&root)).await?.into_values().next();
-    let activity = Some(session_activity::current(&st.pool, &sid).await.as_str());
-    let m = session_json(&root, &SessionOverlay { running: store().is_running(&sid), activity, goal_status, goal_turns, sent_from, ..Default::default() });
+    // First, as in `session_activity::will_run`.
+    let held = session_activity::holds_turn(&sid);
+    let activity = session_activity::current(&st.pool, &sid).await;
+    let turn_closing = held && activity == session_activity::SessionActivity::Idle;
+    let activity = Some(activity.as_str());
+    let mut m = session_json(&root, &SessionOverlay { running: store().is_running(&sid), activity, goal_status, goal_turns, sent_from, ..Default::default() });
+    // Its turn has ended for clients and may still bring another one:
+    // `agentd run` waits for it.
+    if turn_closing {
+        m.insert("turn_closing".into(), Value::Bool(true));
+    }
     Ok(json_status(StatusCode::OK, &WithMessages { session: m, messages: MessagesView(&lead) }))
 }
 

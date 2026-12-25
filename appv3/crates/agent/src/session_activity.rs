@@ -235,6 +235,25 @@ pub async fn current(pool: &DbPool, session_id: &str) -> SessionActivity {
     }
 }
 
+/// Whether a turn of `session_id` holds it now: one runs, or ran and is
+/// still closing. A row queued while it closes starts the next turn before
+/// it lets go, though its stream has ended by then.
+pub fn holds_turn(session_id: &str) -> bool {
+    crate::manager::find_live_session_serving_session(&db::codec::api_uuid(session_id)).is_some_and(|s| s.is_busy())
+}
+
+/// Whether `session_id` runs, or will run again by itself. `agentd run` ends
+/// once this is false.
+pub async fn will_run(pool: &DbPool, session_id: &str) -> bool {
+    // First: a turn that lets go after this has started what comes next.
+    let held = holds_turn(session_id);
+    match current(pool, session_id).await {
+        SessionActivity::Working | SessionActivity::Waiting => true,
+        SessionActivity::NeedsInput => false,
+        SessionActivity::Idle => held,
+    }
+}
+
 /// `payload` (a turn or command event of `session_id`) with the session's
 /// `activity` now, so a client sets the row from the event alone.
 pub async fn with_activity(pool: &DbPool, session_id: &str, mut payload: serde_json::Value) -> serde_json::Value {

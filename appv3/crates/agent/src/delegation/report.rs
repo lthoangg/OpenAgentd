@@ -3,6 +3,45 @@
 
 use appv3_db::{self as db, DbPool};
 use serde_json::{Map, Value};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+/// Reports being written, by the API id of the session they are for.
+static ON_THE_WAY: LazyLock<Mutex<HashMap<String, usize>>> = LazyLock::new(Default::default);
+
+/// A report on its way to its session: the link that owes it is closed
+/// before the report is queued, and until this is dropped the session still
+/// waits for it ([`super::has_pending_work`]). Take it before closing the link.
+pub(crate) struct OnTheWay(String);
+
+impl OnTheWay {
+    pub(crate) fn to(session: &str) -> OnTheWay {
+        let key = db::codec::api_uuid(session);
+        *ON_THE_WAY.lock().unwrap().entry(key.clone()).or_default() += 1;
+        OnTheWay(key)
+    }
+}
+
+impl Drop for OnTheWay {
+    fn drop(&mut self) {
+        let mut reports = ON_THE_WAY.lock().unwrap();
+        if let Some(n) = reports.get_mut(&self.0) {
+            *n -= 1;
+            if *n == 0 {
+                reports.remove(&self.0);
+            }
+        }
+    }
+}
+
+/// The sessions a report is on its way to, as API ids.
+pub(super) fn receivers() -> Vec<String> {
+    ON_THE_WAY.lock().unwrap().keys().cloned().collect()
+}
+
+pub(super) fn is_on_the_way(session: &str) -> bool {
+    ON_THE_WAY.lock().unwrap().contains_key(&db::codec::api_uuid(session))
+}
 
 /// Queue an agent-authored user row (`extra` names who wrote it) on
 /// `session` and start its turn when it is idle; a busy turn picks it up.

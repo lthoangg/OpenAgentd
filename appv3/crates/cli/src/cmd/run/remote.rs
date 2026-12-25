@@ -109,11 +109,12 @@ impl Remote {
 
     /// `(a turn runs, the session will run again by itself)`: the second
     /// also holds while it waits for a background command (or a session it
-    /// sent work to) whose report starts its next turn.
+    /// sent work to) whose report starts its next turn, and while a turn is
+    /// still closing, since one queued meanwhile starts then.
     pub async fn state(&self, session_id: &str) -> Result<(bool, bool)> {
         let s = self.session(session_id).await?;
         let running = s.get("running").and_then(Value::as_bool).unwrap_or(false);
-        let owes = running || matches!(s.get("activity").and_then(Value::as_str), Some("working" | "waiting"));
+        let owes = running || matches!(s.get("activity").and_then(Value::as_str), Some("working" | "waiting")) || s.get("turn_closing").and_then(Value::as_bool) == Some(true);
         Ok((running, owes))
     }
 

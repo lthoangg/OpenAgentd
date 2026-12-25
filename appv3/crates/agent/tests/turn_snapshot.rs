@@ -5,7 +5,7 @@
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::revert::{self, BoundaryShift};
 use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::Agent;
+use appv3_agent::{snapshot, Agent};
 use appv3_db::DbPool;
 use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::LlmProvider;
@@ -46,6 +46,15 @@ impl Fixture {
     /// A session in `root/<name>` whose file starts as `turn 0` and that has
     /// run `turns` editing turns.
     async fn new(root: &Path, name: &str, turns: usize) -> Self {
+        let fixture = Self::ready(root, name, turns).await;
+        for n in 1..=turns {
+            fixture.turn(n).await;
+        }
+        fixture
+    }
+
+    /// [`Fixture::new`] before its first turn, able to run `turns` of them.
+    async fn ready(root: &Path, name: &str, turns: usize) -> Self {
         let workspace = root.join(name);
         std::fs::create_dir_all(&workspace).unwrap();
         let file = workspace.join("example.txt");
@@ -58,15 +67,22 @@ impl Fixture {
         let tool = Arc::new(EditFile { path: file.clone(), calls: AtomicUsize::new(0) });
         let agent = Agent::new(provider, "worker", "You are a test agent.", vec![tool], Some("mock:mock".into()));
         let session = AgentSession::new(agent, None, Some(workspace.display().to_string()), pool.clone(), factory, None);
-        let fixture = Self { session, pool, sid: uuid::Uuid::now_v7().to_string(), file };
-        for n in 1..=turns {
-            let message = UserMessage { content: format!("edit {n}"), session_id: fixture.sid.clone(), origin: "user".into(), ..Default::default() };
-            fixture.session.handle_user_message(message).await.unwrap();
-            tokio::time::timeout(Duration::from_secs(10), fixture.session.wait_turn_finished()).await.expect("the editing turn finishes");
-            assert_eq!(fixture.session.state(), "idle", "the turn failed: {:?}", fixture.session.last_error());
-            assert_eq!(fixture.read(), format!("turn {n}\n"), "the tool did not edit its fixture");
-        }
-        fixture
+        Self { session, pool, sid: uuid::Uuid::now_v7().to_string(), file }
+    }
+
+    /// Runs the `n`th editing turn.
+    async fn turn(&self, n: usize) {
+        let message = UserMessage { content: format!("edit {n}"), session_id: self.sid.clone(), origin: "user".into(), ..Default::default() };
+        self.session.handle_user_message(message).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(10), self.session.wait_turn_finished()).await.expect("the editing turn finishes");
+        assert_eq!(self.session.state(), "idle", "the turn failed: {:?}", self.session.last_error());
+        assert_eq!(self.read(), format!("turn {n}\n"), "the tool did not edit its fixture");
+    }
+
+    /// The background sweep over every session, as the timer runs it.
+    async fn sweep(&self) {
+        let (swept, _) = snapshot::retention::sweep_snapshots(&self.pool, Some(256 * 1024 * 1024)).await.unwrap();
+        assert_eq!(swept, 1);
     }
 
     fn read(&self) -> String {
@@ -152,4 +168,48 @@ async fn undo_and_redo_restore_the_boundaries_around_a_turns_edits() {
     assert_eq!(f.read(), "turn 1\n");
     f.redo_all().await;
     assert_eq!(f.read(), "turn 2\n");
+}
+
+/// The background sweep may run at any point between a turn, its undo and the
+/// redo: it keeps every snapshot they still restore.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_and_redo_still_work_after_a_sweep() {
+    let root = tempfile::tempdir().unwrap();
+    crate::common::setup_roots(root.path());
+    if !snapshot::is_available() {
+        return;
+    }
+
+    // The redo point is no message's snapshot.
+    let f = Fixture::new(root.path(), "undo-sweep-redo", 1).await;
+    f.undo(false).await;
+    f.sweep().await;
+    f.redo_all().await;
+    assert_eq!(f.read(), "turn 1\n");
+
+    // Two undos, and a sweep after each.
+    let f = Fixture::new(root.path(), "two-undos", 2).await;
+    f.undo(false).await;
+    f.sweep().await;
+    f.undo(false).await;
+    f.sweep().await;
+    assert_eq!(f.read(), "turn 0\n");
+    f.redo_all().await;
+    assert_eq!(f.read(), "turn 2\n");
+
+    // The turn's end was snapshotted for its file list, and the sweep drops
+    // that snapshot. The undo's redo point is the same tree: taken again.
+    let f = Fixture::new(root.path(), "sweep-undo-redo", 1).await;
+    f.sweep().await;
+    f.undo(false).await;
+    f.redo_all().await;
+    assert_eq!(f.read(), "turn 1\n");
+
+    // And so is the snapshot before the next turn.
+    let f = Fixture::ready(root.path(), "sweep-turn-undo", 2).await;
+    f.turn(1).await;
+    f.sweep().await;
+    f.turn(2).await;
+    f.undo(false).await;
+    assert_eq!(f.read(), "turn 1\n");
 }

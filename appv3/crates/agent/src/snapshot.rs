@@ -449,6 +449,9 @@ pub async fn prune(session_id: &str, keep: &[String], max_bytes: Option<u64>, pr
     let protected: HashSet<String> = protected.iter().filter(|t| !t.is_empty()).cloned().collect();
     let l = lock(session_id);
     let _g = l.lock().await;
+    // The last snapshot may go below; an unchanged workspace would then be
+    // given its hash again instead of being written.
+    LAST_HASHES.lock().unwrap().retain(|k, _| k.0 != session_id);
     let existing = list_snapshot_refs(&gitdir).await;
     let wanted: HashSet<&String> = ordered.iter().collect();
     for tree in &ordered {

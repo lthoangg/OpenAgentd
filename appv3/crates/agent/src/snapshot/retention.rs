@@ -25,7 +25,9 @@ fn maintenance_enabled() -> bool {
     }
 }
 
-/// `(ordered_keep, protected)` snapshot hashes for a session (db-form id).
+/// `(ordered_keep, protected)` snapshot hashes for a session (db-form id),
+/// oldest first. The redo point, which no message names, is both: it goes in
+/// front, since the size cap takes the last entry for the newest snapshot.
 pub async fn collect_keep_snapshots(pool: &appv3_db::DbPool, db_sid: &str) -> anyhow::Result<(Vec<String>, Vec<String>)> {
     let mut ordered: Vec<String> = Vec::new();
     for s in appv3_db::snapshot_marks(pool, db_sid).await? {
@@ -34,6 +36,9 @@ pub async fn collect_keep_snapshots(pool: &appv3_db::DbPool, db_sid: &str) -> an
         }
     }
     let anchor = appv3_db::get_session(pool, db_sid).await?.and_then(|s| s.redo_anchor());
+    if let Some(a) = anchor.as_ref().filter(|a| !ordered.contains(a)) {
+        ordered.insert(0, a.clone());
+    }
     Ok((ordered, anchor.into_iter().collect()))
 }
 

@@ -13,7 +13,7 @@ import { FilePreviewSubPanel } from '@/components/WorkspacePanel/FilePreviewSubP
 import type { ChangedFileInfo } from '@/components/WorkspacePanel/diff-helpers'
 import type { DockTab } from '@/components/WorkspacePanel/dock-tabs'
 import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
-import { revealFile, revealFileLabel } from '@/lib/reveal-file'
+import { revealFile, revealFileLabel } from '@/lib/files/reveal-file'
 import { useToastStore } from '@/stores/useToastStore'
 
 let gone = false

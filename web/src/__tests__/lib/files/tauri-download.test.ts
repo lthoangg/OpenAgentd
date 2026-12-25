@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { blobToBase64 } from '@/lib/tauri-download'
+import { blobToBase64 } from '@/lib/files/tauri-download'
 
 // `blobToBase64` feeds `save_workspace_file` for `blob:` sources (attachment
 // previews), so it has to survive attachments up to the shell's 100 MB cap.

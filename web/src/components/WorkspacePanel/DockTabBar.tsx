@@ -62,7 +62,7 @@ import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { takeDockAddMenuRequest, useDockAddMenuRequest } from './dock-add-menu-request'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
-import { revealFile, revealFileLabel } from '@/lib/reveal-file'
+import { revealFile, revealFileLabel } from '@/lib/files/reveal-file'
 
 /** The one glyph size of the strip's action buttons (and, in the tabs, of the ×). */
 const STRIP_ICON = 14

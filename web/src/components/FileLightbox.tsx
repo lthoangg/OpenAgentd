@@ -39,7 +39,7 @@ import { useImageReveal } from '@/hooks/useImageReveal'
 import { zoomInFrom, zoomOutTo } from '@/lib/lightbox-zoom'
 import { useKeyLayer, useShortcut } from '@/lib/keyboard/hooks'
 import { resolveApiUrl } from '@/api/client'
-import { tauriDownload } from '@/lib/tauri-download'
+import { tauriDownload } from '@/lib/files/tauri-download'
 import { PdfDocumentViewer } from './PdfDocumentViewer'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

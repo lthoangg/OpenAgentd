@@ -240,7 +240,7 @@ describe("ImageLightbox", () => {
   it("downloads image via tauriDownload on success", async () => {
     const user = userEvent.setup()
     const download = mock(async () => {})
-    mock.module("@/lib/tauri-download", () => ({ tauriDownload: download }))
+    mock.module("@/lib/files/tauri-download", () => ({ tauriDownload: download }))
 
     const { ImageLightbox: FreshImageLightbox } = await import("@/components/ImageLightbox")
 

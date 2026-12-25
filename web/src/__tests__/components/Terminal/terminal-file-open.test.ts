@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { openTerminalFileLink } from '@/components/Terminal/terminal-file-open'
-import { onOpenWorkspaceFileRequest } from '@/lib/open-file-request'
+import { onOpenWorkspaceFileRequest } from '@/lib/files/open-file-request'
 import { useToastStore } from '@/stores/useToastStore'
 import type { FileRef } from '@/utils/file-refs'
 

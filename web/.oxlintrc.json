@@ -78,7 +78,7 @@
         "src/lib/server-probe.ts",
         "src/components/FileLightbox.tsx",
         "src/components/AgentChatView/helpers.ts",
-        "src/lib/tauri-download.ts"
+        "src/lib/files/tauri-download.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"

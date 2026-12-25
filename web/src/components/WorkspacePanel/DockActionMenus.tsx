@@ -14,7 +14,7 @@ import { MenuAction } from '@/components/ui/menu/menu-action'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { ChangedFileInfo } from './diff-helpers'
 import { copyText } from '@/lib/copy-text'
-import { revealFile, revealFileLabel } from '@/lib/reveal-file'
+import { revealFile, revealFileLabel } from '@/lib/files/reveal-file'
 import type { CommitAction, GitActions, GitActionsEvent } from './git-actions-state'
 
 export interface DockActionMenusProps {

@@ -543,6 +543,27 @@ async fn the_sweep_drops_a_finished_turn_and_a_streaming_one_nobody_watches() {
     assert!(s.is_running("watched"), "a turn with a client attached is renewed, not dropped");
 }
 
+/// A turn may wait hours on an approval with no client attached.
+#[tokio::test]
+async fn the_sweep_leaves_a_turn_alone_while_its_session_runs_it() {
+    let s = leak();
+    for sid in ["unwatched", "watched"] {
+        s.init_turn(sid, false);
+        s.push_event(sid, &events::message("a", "Deploying.", None), false);
+    }
+    let owners = [s.own_turn("unwatched"), s.own_turn("watched")];
+    let _sub = s.attach("watched").unwrap();
+    let later = Instant::now() + MAX_TURN_LIFETIME + Duration::from_secs(1);
+    s.sweep(later);
+    for sid in ["unwatched", "watched"] {
+        assert!(s.is_running(sid), "{sid}");
+        assert_eq!(s.attach(sid).unwrap().replay.len(), 1, "{sid} keeps what it replays");
+    }
+    drop(owners);
+    s.sweep(later);
+    assert!(!s.has_turn("unwatched"), "a turn nobody runs expires");
+}
+
 /// The next turn starting while the old one ends, and the sweep, from
 /// several threads: whatever the order, a client can attach exactly when the
 /// store says the turn runs.

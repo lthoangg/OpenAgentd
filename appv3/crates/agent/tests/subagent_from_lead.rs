@@ -12,7 +12,6 @@ use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use std::time::Duration;
 
 use common::lead::start_lead;
 use common::wait_until;
@@ -58,7 +57,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     let child = lead.delegate_sid("agent#1").await;
     let worker = manager::find_live_session_serving_session(&child).expect("the delegate is live");
     wait_until("the command to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    common::wait_until_async("the task row", async || rows_starting(pool, &child, "check every crate").await.len() == 1).await;
     let tasks = rows_starting(pool, &child, "check every crate").await;
     assert_eq!(tasks.len(), 1);
     tag(&tasks[0]);

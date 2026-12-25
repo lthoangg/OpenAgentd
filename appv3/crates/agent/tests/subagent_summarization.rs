@@ -106,7 +106,7 @@ async fn an_idle_member_compacts_without_reporting_again() {
     let pool = team.pool.clone();
     wait_until_async("the member's idle compaction", async || count_rows(&pool, &member_sid, true, "%MEMBER-IDLE-SUMMARY%").await == 1).await;
     tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("compaction turn finishes");
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    wait_until_async("the lead to get the report", async || count_rows(&team.pool, &team.sid, false, "%REPORT-OF-THE-TASK%").await == 1).await;
 
     assert_eq!(count_rows(&team.pool, &team.sid, false, "%REPORT-OF-THE-TASK%").await, 1, "the lead got the report once");
     assert_eq!(count_rows(&team.pool, &team.sid, false, "%MEMBER-IDLE-SUMMARY%").await, 0, "the compaction reached the lead");

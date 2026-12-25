@@ -1,0 +1,85 @@
+/**
+ * What a Markdown media ``src`` names and the URL it loads from. The pieces
+ * drawn from it are in ``components/media/MarkdownMedia``.
+ */
+import { withTokenParam } from '@/api/auth'
+import { apiUrl } from '@/api/base-url'
+import { resolveApiUrl } from '@/api/client'
+
+const _VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v'] as const
+
+/** Return true if ``src`` references a file with a video extension. */
+export function isVideoSrc(src: string | undefined): boolean {
+  if (!src) return false
+  // Strip query string / fragment before extension check so
+  // ``/api/agent/abc/media/clip.mp4?cache=123`` still matches.
+  const cleaned = src.split(/[?#]/, 1)[0].toLowerCase()
+  return _VIDEO_EXTENSIONS.some((ext) => cleaned.endsWith(ext))
+}
+
+/**
+ * Extract the display filename from a markdown media ``src`` or raw markdown URL.
+ *
+ * Examples:
+ * - "chart.png" -> "chart.png"
+ * - "output/plots/density.png" -> "density.png"
+ * - "http://example.com/demo.mp4?v=1#t=0" -> "demo.mp4"
+ * - "my%20file.png" -> "my file.png"
+ * - "data:image/png;base64,..." -> null
+ * - "blob:..." -> null
+ */
+export function extractFileName(rawSrc?: string, resolvedSrc?: string): string | null {
+  const target = rawSrc || resolvedSrc
+  if (!target) return null
+  if (target.startsWith('data:') || target.startsWith('blob:')) return null
+  const pathOnly = target.split('?')[0].split('#')[0]
+  if (!pathOnly) return null
+  const cleaned = pathOnly.replace(/\/+$/, '')
+  if (!cleaned) return null
+  const lastSegment = cleaned.substring(cleaned.lastIndexOf('/') + 1)
+  if (!lastSegment) return null
+  try {
+    return decodeURIComponent(lastSegment)
+  } catch {
+    return lastSegment
+  }
+}
+
+/**
+ * Rewrite a markdown media ``src`` for rendering.
+ *
+ * Used for both images and videos — videos reach this helper through the
+ * same ``![alt](file.ext)`` markdown path as images, because browsers don't
+ * natively embed ``<video>`` from markdown. The downstream renderer
+ * (``components/media/MarkdownMedia``) inspects the extension via ``isVideoSrc`` and swaps in
+ * a ``<video controls>`` element when appropriate.
+ *
+ * Rules:
+ * - Absolute URLs (http/https), data:, blob:, and protocol-relative (`//...`)
+ *   pass through unchanged.
+ * - Bare relative paths are resolved against the agent workspace via the
+ *   backend media proxy: ``/api/agent/{sessionId}/media/{src}``.
+ * - When no ``sessionId`` is available (e.g. standalone previews), the raw
+ *   src is returned — the browser will show a broken image, which is the
+ *   correct signal that the renderer lacks a session context.
+ *
+ * Exported for direct unit testing.
+ */
+export function resolveImageSrc(src: string | undefined, sessionId?: string): string | undefined {
+  if (!src) return src
+  // Absolute / external / inline — passthrough.
+  if (/^(https?:)?\/\//i.test(src)) return src
+  if (src.startsWith('data:') || src.startsWith('blob:')) return src
+  // Already points at our API — passthrough (avoid double-prefixing).
+  if (src.startsWith('/api/')) return resolveApiUrl(src)
+  // Bare path but no session to anchor against — passthrough (broken image).
+  if (!sessionId) return src
+  // Strip any leading ``./`` and any leading ``/`` to keep the proxy URL clean.
+  const cleaned = src.replace(/^\.\//, '').replace(/^\/+/, '')
+  return withTokenParam(apiUrl(`/agent/${encodeURIComponent(sessionId)}/media/${cleaned}`))
+}
+
+/** A bare path that ``resolveImageSrc`` would anchor to a workspace. */
+export function isRelativeMediaSrc(src: string): boolean {
+  return !/^(https?:)?\/\//i.test(src) && !/^(data|blob):/i.test(src) && !src.startsWith('/api/')
+}

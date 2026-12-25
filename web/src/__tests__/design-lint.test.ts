@@ -43,7 +43,7 @@ const RULES: Rule[] = [
     pattern: /(?<![\w-])(?:bg|text|border|ring)-(?:white|black)(?![\w/-])/g,
     allow: {
       // Rendered content: image/video letterbox, PDF page, web preview.
-      'utils/markdown.tsx': 1,
+      'components/media/MarkdownMedia.tsx': 1,
       'components/PdfDocumentViewer.tsx': 1,
       'components/FileViewerPanel.tsx': 1,
       'components/Preview/PreviewTabView.tsx': 2,

@@ -20,7 +20,7 @@ import { TEXT_FILE_EXTENSIONS as TEXT_EXTENSIONS } from '@/utils/file-extensions
 import { IconButton } from '@/components/ui/icon-button'
 import { IconSwap } from '@/components/ui/swap'
 import { useToastStore } from '@/stores/useToastStore'
-import { isVideoSrc } from '@/utils/workspace'
+import { isVideoSrc } from '@/utils/media-src'
 import { PdfThumbnail } from './PdfThumbnail'
 import { DeletedFilePreview } from './viewers/DeletedFilePreview'
 import { extOf, isMarkdownFile, isTableFile, MAX_GUESSED_TEXT_BYTES, MAX_TEXT_PREVIEW_BYTES } from './viewers/file-kind'

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "bun:test";
 import "@testing-library/jest-dom";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { MarkdownBlock } from "@/utils/markdown";
-import { isVideoSrc } from "@/utils/workspace";
+import { isVideoSrc } from "@/utils/media-src";
 
 afterEach(() => cleanup());
 

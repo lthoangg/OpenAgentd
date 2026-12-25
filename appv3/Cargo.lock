@@ -156,7 +156,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "appv3-agent"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "appv3-core",
@@ -194,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-api"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "appv3-agent",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-cli"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "appv3-agent",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-core"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-db"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "appv3-core",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-jsplugin"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "appv3-core",
  "appv3-plugin-host",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-kernel"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-luauplugin"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "appv3-plugin-host",
  "appv3-plugins",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-mcp"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "appv3-agent",
@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-memory"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "appv3-core",
  "chrono",
@@ -437,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-plugin-host"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "appv3-core",
  "appv3-plugins",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-plugin-install"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "dunce",
  "libc",
@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-plugins"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "dunce",
  "serde_json",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-preview"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "appv3-core",
  "appv3-tools",
@@ -506,7 +506,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-providers"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anyhow",
  "appv3-core",
@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-terminal"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "appv3-core",
  "appv3-tools",
@@ -555,7 +555,7 @@ dependencies = [
 
 [[package]]
 name = "appv3-tools"
-version = "4.6.0"
+version = "4.7.0"
 dependencies = [
  "anydoc",
  "anyhow",

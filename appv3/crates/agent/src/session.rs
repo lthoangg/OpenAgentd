@@ -640,7 +640,7 @@ impl AgentSession {
         // is saved and the turn starts, so no edit can land before the snapshot.
         let ws = self.workspace();
         let ws_dir = session_workspace_dir(&sid, Some(&ws));
-        let (snapshot, prepared) = tokio::join!(crate::snapshot::track(&sid, &ws_dir), self.prepare_user_turn(&sid, &ws, &m));
+        let (snapshot, prepared) = tokio::join!(crate::snapshot::track_mark(&sid, &ws_dir), self.prepare_user_turn(&sid, &ws, &m));
         let settings = prepared?;
 
         let mut extra = m.extra.clone().unwrap_or_default();
@@ -663,7 +663,7 @@ impl AgentSession {
             extra.insert("mentions".into(), json!(ms));
         }
         if let Some(snap) = snapshot {
-            extra.insert("snapshot".into(), Value::String(snap));
+            snap.stamp(&mut extra);
         }
         if let Some(skill) = &m.skill {
             extra.insert("skill".into(), crate::skills::invocation::skill_chip(skill));

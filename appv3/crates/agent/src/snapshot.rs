@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use appv3_core::settings::settings;
+use appv3_db::SnapshotMark;
 use tokio::io::AsyncWriteExt;
 
 pub mod retention;
@@ -34,7 +35,7 @@ const MAX_FILE_SIZE: u64 = 2 * 1024 * 1024;
 /// waits for its snapshot before it starts, so a workspace past this (a
 /// folder of run outputs with no `.gitignore`) goes without one rather than
 /// hold the turn while every file is hashed.
-const MAX_NEW_FILES: usize = 20_000;
+pub(crate) const MAX_NEW_FILES: usize = 20_000;
 const CORE_FLAGS: &[&str] =
     &["--no-optional-locks", "-c", "core.longpaths=true", "-c", "core.symlinks=true", "-c", "core.autocrlf=false", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false"];
 const MAINTENANCE_INTERVAL: u64 = 16;
@@ -567,9 +568,16 @@ async fn init_repo(gitdir: &Path, worktree: &Path) -> bool {
     }
 }
 
-/// Snapshot the workspace and return its tree hash (`None` on any failure,
-/// for chat workspaces, or past [`MAX_NEW_FILES`] new files).
+/// Snapshot the workspace and return its tree hash; `None` when
+/// [`track_mark`] has none.
 pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
+    track_mark(session_id, workspace).await?.taken()
+}
+
+/// Snapshot the workspace: its tree hash, or why there is none (a failure, or
+/// more than [`MAX_NEW_FILES`] new files). `None` for a chat workspace or a
+/// missing folder, which have no snapshots.
+pub async fn track_mark(session_id: &str, workspace: &Path) -> Option<SnapshotMark> {
     if !workspace.is_dir() {
         return None;
     }
@@ -582,9 +590,12 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
     let l = lock(session_id);
     let _g = l.lock().await;
     if !init_repo(&gitdir, workspace).await {
-        return None;
+        return Some(SnapshotMark::Skipped(SnapshotMark::FAILED));
     }
-    let hash = track_gix(session_id, &gitdir, workspace, &key).await?;
+    let hash = match track_gix(session_id, &gitdir, workspace, &key).await {
+        SnapshotMark::Taken(hash) => hash,
+        skipped => return Some(skipped),
+    };
     LAST_HASHES.lock().unwrap().insert(key, hash.clone());
     let n = {
         let mut c = TRACK_COUNTS.lock().unwrap();
@@ -596,25 +607,25 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
         schedule_maintenance(session_id, gitdir);
     }
     tracing::debug!("snapshot_tracked session_id={} hash={} elapsed_ms={}", session_id, hash, started.elapsed().as_millis());
-    Some(hash)
+    Some(SnapshotMark::Taken(hash))
 }
 
-async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> Option<String> {
+async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> SnapshotMark {
     let last = LAST_HASHES.lock().unwrap().get(key).cloned();
     let (g2, w2) = (gitdir.to_path_buf(), workspace.to_path_buf());
     match tokio::task::spawn_blocking(move || crate::snapshot_gix::track(&g2, &w2, last.as_deref(), MAX_FILE_SIZE, MAX_NEW_FILES)).await {
-        Ok(Ok(h)) => Some(h),
+        Ok(Ok(h)) => SnapshotMark::Taken(h),
         Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
             tracing::warn!("snapshot_skipped session_id={} reason=too_many_new_files limit={} workspace={}", session_id, MAX_NEW_FILES, workspace.display());
-            None
+            SnapshotMark::Skipped(SnapshotMark::TOO_MANY_NEW_FILES)
         }
         Ok(Err(e)) => {
             tracing::warn!("snapshot_track_failed session_id={} error={}", session_id, e);
-            None
+            SnapshotMark::Skipped(SnapshotMark::FAILED)
         }
         Err(e) => {
             tracing::warn!("snapshot_track_failed session_id={} error={}", session_id, e);
-            None
+            SnapshotMark::Skipped(SnapshotMark::FAILED)
         }
     }
 }
@@ -749,7 +760,7 @@ pub async fn release_queued(pool: &appv3_db::DbPool, session_id: &str) -> anyhow
 /// [`appv3_db::Released::starts_turn`] says whether one should.
 pub async fn release_queued_for_turn(pool: &appv3_db::DbPool, session_id: &str) -> anyhow::Result<appv3_db::Released> {
     let snap = snapshot_for_queue(pool, session_id, true).await?;
-    appv3_db::release_queued_for_turn(pool, session_id, snap.as_deref()).await
+    appv3_db::release_queued_for_turn(pool, session_id, snap.as_ref()).await
 }
 
 /// What a running turn reads before its next step: [`release_queued`]
@@ -760,18 +771,18 @@ pub async fn release_queued_steers(pool: &appv3_db::DbPool, session_id: &str) ->
 
 async fn release_queued_with(pool: &appv3_db::DbPool, session_id: &str, include_held: bool) -> anyhow::Result<Vec<appv3_db::SessionMessage>> {
     let snap = snapshot_for_queue(pool, session_id, include_held).await?;
-    appv3_db::release_queued_user_messages_with(pool, session_id, snap.as_deref(), include_held).await
+    appv3_db::release_queued_user_messages_with(pool, session_id, snap.as_ref(), include_held).await
 }
 
-/// The workspace snapshot the rows a release moves are stamped with, taken
+/// The snapshot mark the rows a release moves are stamped with, taken
 /// only when there is something to move.
-async fn snapshot_for_queue(pool: &appv3_db::DbPool, session_id: &str, include_held: bool) -> anyhow::Result<Option<String>> {
+async fn snapshot_for_queue(pool: &appv3_db::DbPool, session_id: &str, include_held: bool) -> anyhow::Result<Option<SnapshotMark>> {
     let mut snap = None;
     let any = if include_held { appv3_db::has_queued_user_messages(pool, session_id).await? } else { appv3_db::has_queued_steers(pool, session_id).await? };
     if any {
         if let Some(row) = appv3_db::get_session(pool, session_id).await? {
             let ws = crate::session::session_workspace_dir(session_id, Some(&row.workspace));
-            snap = track(session_id, &ws).await;
+            snap = track_mark(session_id, &ws).await;
         }
     }
     Ok(snap)

@@ -264,14 +264,14 @@ fn scan_exit_code(lower: &str) -> Option<i64> {
 /// OpenAI reasoning items), which the agent reads from the database, and
 /// server bookkeeping (the stop reason, the credential id, the undo
 /// snapshot). `attachments` goes out beside `extra` instead.
-const DISPLAY_STRIPPED_EXTRA_FIELDS: [&str; 8] =
-    ["parts", "raw_content_blocks", "reasoning_signature", "reasoning_items", "finish_reason", "credential_id", "snapshot", "attachments"];
+const DISPLAY_STRIPPED_EXTRA_FIELDS: [&str; 9] =
+    ["parts", "raw_content_blocks", "reasoning_signature", "reasoning_items", "finish_reason", "credential_id", "snapshot", "snapshot_skipped", "attachments"];
 /// The `usage` fields the web reads (`utils/messages.ts`); of `cost`, only
 /// `estimated_usd`. Change them together.
 const DISPLAY_USAGE_FIELDS: [&str; 5] = ["input", "output", "cache", "cache_percent", "estimated_cost_usd"];
 /// The stored keys that send `extra` through the rewriting path, quoted as
 /// they appear in the JSON text.
-const DISPLAY_REWRITTEN_EXTRA_KEYS: [&str; 10] = [
+const DISPLAY_REWRITTEN_EXTRA_KEYS: [&str; 11] = [
     "\"parts\"",
     "\"raw_content_blocks\"",
     "\"reasoning_signature\"",
@@ -279,6 +279,7 @@ const DISPLAY_REWRITTEN_EXTRA_KEYS: [&str; 10] = [
     "\"finish_reason\"",
     "\"credential_id\"",
     "\"snapshot\"",
+    "\"snapshot_skipped\"",
     "\"attachments\"",
     "\"is_continuation\"",
     "\"usage\"",
@@ -958,6 +959,8 @@ mod tests {
         user.extra = Some(r#"{"snapshot": "abc123", "mentions": ["a.rs"]}"#.into());
         assert_eq!(message_response(&user)["extra"], json!({"mentions": ["a.rs"]}));
         assert_eq!(render_row(&user).extra_bytes, r#"{"mentions":["a.rs"]}"#.len());
+        user.extra = Some(r#"{"snapshot_skipped": "failed", "mentions": ["a.rs"]}"#.into());
+        assert_eq!(message_response(&user)["extra"], json!({"mentions": ["a.rs"]}));
     }
 
     #[test]

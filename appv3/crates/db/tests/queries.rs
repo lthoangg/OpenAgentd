@@ -3,7 +3,7 @@
 use appv3_db::codec::{api_uuid, db_id};
 use appv3_db::migrations::{SchemaState, ALEMBIC_HEAD};
 use appv3_db::queries::*;
-use appv3_db::{api, create_pool};
+use appv3_db::{api, create_pool, SnapshotMark};
 
 async fn fresh() -> (tempfile::TempDir, appv3_db::DbPool) {
     let dir = tempfile::tempdir().unwrap();
@@ -423,7 +423,7 @@ async fn released_queued_messages_move_to_the_tail() {
     let reply = save_message(&pool, &s.id, NewMessage::user("meanwhile")).await.unwrap();
     let revision = |pool: appv3_db::DbPool, id: String| async move { get_session(&pool, &id).await.unwrap().unwrap().history_structure_revision };
     let before = revision(pool.clone(), s.id.clone()).await;
-    let released = release_queued_user_messages(&pool, &s.id, Some("abc")).await.unwrap();
+    let released = release_queued_user_messages(&pool, &s.id, Some(&SnapshotMark::Taken("abc".into()))).await.unwrap();
     assert_eq!(released.len(), 1);
     assert_eq!(released[0].id, queued.id);
     assert_eq!(released[0].kind, "chat");
@@ -681,11 +681,15 @@ async fn queued_messages_promote_to_tail() {
     assert!(q.extra_json().is_none_or(|e| e.get("queue_status").is_none()), "the status lives in `kind` alone");
     assert!(llm_window_rows(&pool, &s.id, true).await.unwrap().iter().all(|r| r.kind != "queued"));
     save_message(&pool, &s.id, NewMessage::assistant(Some("reply".into()))).await.unwrap();
-    let released = release_queued_user_messages(&pool, &s.id, Some("snap1")).await.unwrap();
+    let released = release_queued_user_messages(&pool, &s.id, Some(&SnapshotMark::Taken("snap1".into()))).await.unwrap();
     assert_eq!(released.len(), 1);
     let win = llm_window_rows(&pool, &s.id, true).await.unwrap();
     assert_eq!(win.last().unwrap().content.as_deref(), Some("later"));
     assert_eq!(win.last().unwrap().snapshot().as_deref(), Some("snap1"));
+    // Without a snapshot the row says why, and is not taken for one.
+    save_message(&pool, &s.id, NewMessage { kind: Some("queued".into()), ..NewMessage::user("last") }).await.unwrap();
+    let row = release_queued_user_messages(&pool, &s.id, Some(&SnapshotMark::Skipped(SnapshotMark::TOO_MANY_NEW_FILES))).await.unwrap().remove(0);
+    assert_eq!((row.snapshot(), row.snapshot_skipped().as_deref()), (None, Some("too_many_new_files")));
 }
 
 /// A message held until the turn ends is skipped by a running turn's read,

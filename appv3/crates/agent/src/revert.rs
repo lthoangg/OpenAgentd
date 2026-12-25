@@ -31,6 +31,13 @@ fn workspace_of(session_id: &str, session: &ChatSession) -> std::path::PathBuf {
     crate::session::session_workspace_dir(session_id, Some(&session.workspace))
 }
 
+/// Why undo cannot take back the files of a turn that started without a
+/// snapshot (`why`: [`db::SnapshotMark::Skipped`]).
+fn no_snapshot_message(why: &str) -> String {
+    let because = if why == db::SnapshotMark::TOO_MANY_NEW_FILES { format!(": the workspace had more than {} new files", snapshot::MAX_NEW_FILES) } else { String::new() };
+    format!("This turn started without a file snapshot{because}. Its file changes cannot be undone. Use /undo-messages to undo the message and keep the files.")
+}
+
 /// Step the boundary back one prompt. `keep_files` moves the conversation
 /// only: no snapshot is taken or restored. Within a chain whose files were
 /// already rolled back, a messages-only step leaves them where they are and
@@ -48,6 +55,9 @@ pub async fn undo_session_messages(pool: DbPool, session_id: String, keep_files:
         db::update_session(&pool, &session_id, db::SessionUpdate { revert: Some(Some(state)), ..Default::default() }).await?;
         crate::goal::clear_undone_goal(&pool, &session_id, &target).await?;
         return Ok(BoundaryShift::ok(Some(target), RestoreResult { ok: true, ..Default::default() }, chain_kept));
+    }
+    if let Some(why) = target.snapshot_skipped() {
+        return Ok(BoundaryShift::fail(&no_snapshot_message(&why)));
     }
     let ws = workspace_of(&session_id, &session);
     let mut anchor = session.redo_anchor();
@@ -97,6 +107,10 @@ pub async fn redo_session_messages(pool: DbPool, session_id: String) -> anyhow::
             None
         }
         Some(n) => {
+            // An undo of messages stepped over this turn on the way back.
+            if !keep_files && n.snapshot_skipped().is_some() {
+                return Ok(BoundaryShift::fail("The next turn started without a file snapshot, so redo cannot stop there. Use /redo-all to bring everything back."));
+            }
             if let Some(ns) = n.snapshot().filter(|_| !keep_files) {
                 result = snapshot::restore(&session_id, &ws, &ns, false).await;
                 if !result.ok {

@@ -90,10 +90,15 @@ impl Fixture {
     }
 
     async fn undo(&self, keep_files: bool) -> BoundaryShift {
-        let op = move |pool, sid| revert::undo_session_messages(pool, sid, keep_files);
-        let shift = self.session.handle_boundary_command(&self.sid, "undo", "Nothing to undo.", op).await.unwrap();
+        let shift = self.try_undo(keep_files).await.unwrap();
         assert!(shift.applied);
         shift
+    }
+
+    /// The undo, or the message a refused one shows.
+    async fn try_undo(&self, keep_files: bool) -> Result<BoundaryShift, String> {
+        let op = move |pool, sid| revert::undo_session_messages(pool, sid, keep_files);
+        self.session.handle_boundary_command(&self.sid, "undo", "Nothing to undo.", op).await.map_err(|e| e.to_string())
     }
 
     async fn redo(&self) {
@@ -212,4 +217,50 @@ async fn undo_and_redo_still_work_after_a_sweep() {
     f.turn(2).await;
     f.undo(false).await;
     assert_eq!(f.read(), "turn 1\n");
+}
+
+/// A turn that started without a snapshot cannot give its files back: undo
+/// says so and changes nothing, and undoing its messages still works.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_refuses_a_turn_whose_snapshot_was_skipped() {
+    let root = tempfile::tempdir().unwrap();
+    crate::common::setup_roots(root.path());
+
+    // More new files than a snapshot takes, for the second turn only.
+    let f = Fixture::ready(root.path(), "many-files", 3).await;
+    f.turn(1).await;
+    let runs = f.file.with_file_name("runs");
+    std::fs::create_dir(&runs).unwrap();
+    for i in 0..20_001 {
+        std::fs::File::create(runs.join(i.to_string())).unwrap();
+    }
+    f.turn(2).await;
+    std::fs::remove_dir_all(&runs).unwrap();
+    f.turn(3).await;
+
+    f.undo(false).await;
+    assert_eq!(f.read(), "turn 2\n");
+    let refusal = f.try_undo(false).await.unwrap_err();
+    assert!(refusal.contains("more than 20000 new files") && refusal.contains("/undo-messages"), "{refusal}");
+    assert_eq!(f.read(), "turn 2\n");
+    // Nothing moved: messages-only steps over that same turn, and the one
+    // before it has a snapshot.
+    f.undo(true).await;
+    f.undo(false).await;
+    assert_eq!(f.read(), "turn 0\n");
+    // Redo cannot stop where there is no snapshot, but the tip comes back.
+    let redo = f.session.handle_boundary_command(&f.sid, "redo", "Nothing to redo.", revert::redo_session_messages).await.unwrap_err().to_string();
+    assert!(redo.contains("/redo-all"), "{redo}");
+    assert_eq!(f.read(), "turn 0\n");
+    f.redo_all().await;
+    assert_eq!(f.read(), "turn 3\n");
+
+    // The snapshot failed: the repo's folder cannot be made.
+    let f = Fixture::ready(root.path(), "failed", 1).await;
+    let gitdir = snapshot::snapshot_dir(&f.sid);
+    std::fs::create_dir_all(gitdir.parent().unwrap()).unwrap();
+    std::fs::write(&gitdir, "in the way").unwrap();
+    f.turn(1).await;
+    let refusal = f.try_undo(false).await.unwrap_err();
+    assert!(refusal.starts_with("This turn started without a file snapshot."), "{refusal}");
 }

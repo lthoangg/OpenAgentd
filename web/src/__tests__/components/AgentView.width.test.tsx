@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test"
 import { act, cleanup, render } from "@testing-library/react"
 import { AgentView } from "@/components/AgentView"
-import { _resetScrollMemoryForTests } from "@/hooks/saved-scroll-position"
+import { _resetScrollMemoryForTests } from "@/hooks/transcript-scroll/saved-scroll-position"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { useDisplayPrefsStore } from "@/stores/useDisplayPrefsStore"
 import type { ContentBlock } from "@/api/types"

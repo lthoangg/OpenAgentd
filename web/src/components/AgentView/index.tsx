@@ -57,7 +57,7 @@ import { isHistoryKnown, isHistoryLoading } from '@/stores/useAgentStore/history
 import { HistoryUnavailable } from './HistoryUnavailable'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
-import { olderZonePx, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { olderZonePx, useAutoFollowScroll } from '@/hooks/transcript-scroll/useAutoFollowScroll'
 import { useDismissKeyboardOnTouch } from '@/hooks/use-mobile-viewport'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'

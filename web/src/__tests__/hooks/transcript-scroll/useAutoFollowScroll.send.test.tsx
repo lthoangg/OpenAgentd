@@ -6,9 +6,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, render } from '@testing-library/react'
-import { useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
-import { _resetScrollMemoryForTests } from '@/hooks/saved-scroll-position'
-import { useFakeTimers } from '../fake-timers'
+import { useAutoFollowScroll } from '@/hooks/transcript-scroll/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/transcript-scroll/saved-scroll-position'
+import { useFakeTimers } from '../../fake-timers'
 
 let hook: ReturnType<typeof useAutoFollowScroll> | null = null
 const originalResizeObserver = globalThis.ResizeObserver

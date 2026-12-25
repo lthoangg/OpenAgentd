@@ -6,10 +6,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
-import { _resetScrollMemoryForTests } from '@/hooks/saved-scroll-position'
-import { useStickyFold } from '@/hooks/useStickyFold'
-import { useFakeTimers } from '../fake-timers'
+import { useAutoFollowScroll } from '@/hooks/transcript-scroll/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/transcript-scroll/saved-scroll-position'
+import { useStickyFold } from '@/hooks/transcript-scroll/useStickyFold'
+import { useFakeTimers } from '../../fake-timers'
 
 let hook: ReturnType<typeof useAutoFollowScroll> | null = null
 let observers: ResizeObserverCallback[] = []

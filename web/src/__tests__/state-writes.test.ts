@@ -163,11 +163,11 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: ['stores/useAgentStore/stream-slice.ts'],
   },
   'transcript follow': {
-    file: 'hooks/follow-state.ts',
+    file: 'hooks/transcript-scroll/follow-state.ts',
     fields: ['followMode.current'],
     initial: [],
     heldIn: {
-      file: 'hooks/useAutoFollowScroll.ts',
+      file: 'hooks/transcript-scroll/useAutoFollowScroll.ts',
       siblings: { showScrollBtn: 'whether the jump-to-latest button shows, drawn from the scroll position' },
     },
   },

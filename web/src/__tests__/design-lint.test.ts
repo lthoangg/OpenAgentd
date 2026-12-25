@@ -221,7 +221,7 @@ const RULES: Rule[] = [
     pattern: /(?<![\w-])-?z-(?!(?:[012]|[1-8]0|9999)(?![\w-]))\d+(?![\w-])/g,
     allow: {
       // 11: the pinned fold header, over in-block controls (10), under a panel's chrome (20).
-      'hooks/useStickyFold.ts': 1,
+      'hooks/transcript-scroll/useStickyFold.ts': 1,
       // 25: the desktop drawer's backdrop, over a panel's chrome (20), under the drawer (30).
       // (Two: the class, and the second line of the JSX comment that explains it.)
       'components/Sidebar.tsx': 2,

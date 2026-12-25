@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { FOLLOWING, followMachine, followsEnd, type FollowEvent, type FollowMode } from '@/hooks/follow-state'
+import { FOLLOWING, followMachine, followsEnd, type FollowEvent, type FollowMode } from '@/hooks/transcript-scroll/follow-state'
 import { IllegalTransition } from '@/utils/machine'
 
 const STATES: FollowMode[] = [{ kind: 'following' }, { kind: 'reading' }, { kind: 'settling' }]

@@ -42,6 +42,7 @@ pub mod session_delete;
 pub mod session_frozen;
 pub mod session_now;
 pub mod session_profile;
+pub mod session_settings;
 pub mod side_question;
 pub mod skills;
 pub mod skills_note;

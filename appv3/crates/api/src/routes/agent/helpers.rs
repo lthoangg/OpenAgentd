@@ -32,6 +32,13 @@ pub fn goal_err(e: appv3_agent::goal::GoalError) -> ApiError {
     }
 }
 
+pub fn session_settings_err(e: appv3_agent::session_settings::SessionSettingsError) -> ApiError {
+    match e {
+        appv3_agent::session_settings::SessionSettingsError::Invalid(m) => ApiError::unprocessable(m),
+        appv3_agent::session_settings::SessionSettingsError::Db(e) => ApiError::internal(format!("{e:#}")),
+    }
+}
+
 pub async fn get_or_start(ws: &str, sid: Option<&str>) -> ApiResult<Option<Arc<AgentSession>>> {
     manager::get_or_start_agent_session(ws, sid).await.map_err(manager_err)
 }

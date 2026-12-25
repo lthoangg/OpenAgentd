@@ -21,9 +21,7 @@ use axum::Router;
 use bytes::Bytes;
 use history::{agent_history, tool_call_arguments, tool_result};
 use serde_json::{json, Value};
-use sessions::{
-    command_output, delete_session_route, list_sessions, resolve_session, save_run_settings, session_detail, session_team, session_waiting, stop_command, update_session,
-};
+use sessions::{command_output, delete_session_route, list_sessions, resolve_session, session_detail, session_team, session_waiting, stop_command, update_session};
 use std::path::{Path, PathBuf};
 use workspaces::{browse_workspace, register_session_workspace, relocate_workspace, update_visibility, validate_workspace, workspace_tree};
 
@@ -222,7 +220,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
             }
         };
         let model_change = if model_provided { Some(model.clone()) } else { None };
-        save_run_settings(&st.pool, &sid, row, model_change, None, Some(Some(cred))).await?;
+        appv3_agent::session_settings::save_run_settings(&st.pool, &sid, row, model_change, None, Some(Some(cred))).await.map_err(session_settings_err)?;
     }
     let message = message.unwrap_or_default();
     let mut extra = serde_json::Map::new();

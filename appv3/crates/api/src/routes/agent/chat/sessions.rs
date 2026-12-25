@@ -5,7 +5,6 @@
 use super::super::helpers::*;
 use super::super::worktrees;
 use super::history::WithMessages;
-use super::workspaces::register_session_workspace;
 use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
@@ -232,24 +231,7 @@ pub(super) async fn resolve_session(State(st): State<AppState>, raw: Bytes) -> A
     } else {
         validate_workspace_or_422(&workspace, true)?
     };
-    let mut session = None;
-    if !create {
-        session = db::get_latest_top_level_session(&st.pool, &workspace).await?;
-    }
-    let created = session.is_none();
-    let session = match session {
-        Some(s) => s,
-        None => {
-            db::create_session(&st.pool, db::NewSession { workspace: workspace.clone(), model, thinking_level: thinking, agent_name: Some("code".into()), ..Default::default() })
-                .await?
-        }
-    };
-    // A new session can start pinned to an account.
-    let session = match credential.filter(|_| created) {
-        Some(cred) => save_run_settings(&st.pool, &session.id.clone(), session, None, None, Some(Some(cred))).await?,
-        None => session,
-    };
-    register_session_workspace(&st.pool, &workspace).await?;
+    let (session, created) = appv3_agent::session_settings::resolve_session(&st.pool, workspace, model, thinking, create, credential).await.map_err(session_settings_err)?;
     let mut m = session_json(&session, &SessionOverlay::default());
     m.insert("created".into(), json!(created));
     Ok(json(Value::Object(m)))
@@ -355,52 +337,9 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
         row = db::update_session(&st.pool, &sid, db::SessionUpdate::user_title(t)).await?.unwrap_or(row);
     }
     if model.is_some() || thinking.is_some() || credential.is_some() {
-        row = save_run_settings(&st.pool, &sid, row, model, thinking, credential).await?;
+        row = appv3_agent::session_settings::save_run_settings(&st.pool, &sid, row, model, thinking, credential).await.map_err(session_settings_err)?;
     }
     Ok(json(Value::Object(session_json(&row, &SessionOverlay { running: store().is_running(&sid), ..Default::default() }))))
-}
-
-/// Store a session's model, thinking level and pinned credential (each
-/// `Some` field; `Some(None)` clears it). A pinned credential must be an
-/// enabled credential of the session model's provider, from a provider that
-/// pools its credentials; changing the model to another provider returns
-/// the session to Auto.
-pub(super) async fn save_run_settings(
-    pool: &DbPool,
-    sid: &str,
-    row: db::ChatSession,
-    model: Option<Option<String>>,
-    thinking: Option<Option<String>>,
-    credential: Option<Option<String>>,
-) -> ApiResult<db::ChatSession> {
-    let effective_model = match &model {
-        Some(m) => m.clone(),
-        None => row.model.clone(),
-    };
-    let provider_of = |m: &Option<String>| m.as_deref().and_then(|m| m.split_once(':')).map(|(p, _)| p.to_string());
-    let mut credential = credential;
-    if let Some(Some(id)) = &credential {
-        let Some(owner) = appv3_providers::pool::credential_provider(id) else {
-            return Err(ApiError::unprocessable("That account or key no longer exists."));
-        };
-        if provider_of(&effective_model).is_some_and(|p| p != owner) {
-            return Err(ApiError::unprocessable("That account or key belongs to another provider than the session's model."));
-        }
-        if !appv3_providers::pool::pin_usable(&owner, id) {
-            return Err(ApiError::unprocessable("That account or key is turned off, or the provider's key comes from the server's environment."));
-        }
-        // Picking an account is the user forcing it: one cooling after a
-        // 429 is tried on the next request instead of being skipped for
-        // hours. If it fails again it cools down again and the turn moves on.
-        appv3_core::credentials::clear_cooldown(&owner, id);
-    } else if credential.is_none() && model.is_some() {
-        let pinned_provider = row.credential_id.as_deref().and_then(appv3_providers::pool::credential_provider);
-        if pinned_provider.is_some() && pinned_provider != provider_of(&effective_model) {
-            credential = Some(None);
-        }
-    }
-    let upd = db::SessionUpdate { model, thinking_level: thinking, credential_id: credential, ..Default::default() };
-    Ok(db::update_session(pool, sid, upd).await?.unwrap_or(row))
 }
 
 /// `DELETE /sessions/{id}`. With `?remove_worktree=true`, an

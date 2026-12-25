@@ -41,6 +41,9 @@ export async function tauriDownload(url: string, filename: string): Promise<bool
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       if (url.startsWith('blob:')) {
+        // Fetches directly (the `no-restricted-globals` exception in
+        // `.oxlintrc.json`): a `blob:` URL is browser-local — Rust cannot
+        // fetch it — and is not a backend call `src/api/` owns.
         const blob = await fetch(url).then((r) => r.blob())
         const base64 = await blobToBase64(blob)
         return await invoke<boolean>('save_workspace_file', { request: { base64, filename } })

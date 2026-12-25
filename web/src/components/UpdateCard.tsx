@@ -13,7 +13,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, m } from 'framer-motion'
 import { hashKey } from '@tanstack/react-query'
-import { checkForUpdates as invokeCheckForUpdates, downloadUpdate as invokeDownloadUpdate, hasInAppUpdates, installUpdate as invokeInstallUpdate, readUpdateState, restartTimeoutMs, takeUpdatedVersion, type UpdateStatus } from '@/lib/updater'
+import { checkForUpdates as invokeCheckForUpdates, downloadUpdate as invokeDownloadUpdate, hasInAppUpdates, installUpdate as invokeInstallUpdate, listenUpdaterEvents, readUpdateState, restartTimeoutMs, takeUpdatedVersion, type UpdateStatus } from '@/lib/updater'
 import { NoticeLine } from '@/components/NoticeLine'
 import {
   NO_UPDATE,
@@ -56,23 +56,6 @@ function subscribeToSessions(onChange: () => void): () => void {
   return queryClient.getQueryCache().subscribe((event) => {
     if (event.query.queryHash === ACTIVE_SESSIONS_HASH) onChange()
   })
-}
-
-async function listenUpdaterEvents(callbacks: {
-  onStatus: (status: UpdateStatus) => void
-  onCheckRequested: () => void
-}): Promise<() => void> {
-  const { listen } = await import('@tauri-apps/api/event')
-  const unlistenStatus = await listen<UpdateStatus>('updater-status', (event) => {
-    callbacks.onStatus(event.payload)
-  })
-  const unlistenCheck = await listen('updater-check-requested', () => {
-    callbacks.onCheckRequested()
-  })
-  return () => {
-    void unlistenStatus()
-    void unlistenCheck()
-  }
 }
 
 const pushToast = (toast: Parameters<ReturnType<typeof useToastStore.getState>['push']>[0]) => useToastStore.getState().push(toast)

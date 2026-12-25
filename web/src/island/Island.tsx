@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+// no-restricted-imports exception (.oxlintrc.json): island.html is the
+// island window's own entry; it runs only inside the shell.
 import { invoke } from '@tauri-apps/api/core'
 import { Check, CircleAlert, CircleX, Pause, WifiOff, X } from 'lucide-react'
 import { DURATIONS_S } from '@/lib/motion'

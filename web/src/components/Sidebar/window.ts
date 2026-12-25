@@ -14,6 +14,8 @@ export async function openSessionInNewWindow(options: {
   session: SessionResponse
   importCore?: () => Promise<{ invoke: (command: string, args: Record<string, string>) => Promise<unknown> }>
 }): Promise<void> {
+  // no-restricted-imports exception (.oxlintrc.json): a small desktop helper
+  // asking the shell for a new window; the import is injectable for tests.
   const core = await (options.importCore ?? (() => import('@tauri-apps/api/core')))()
   await core.invoke('app_new_window', {
     initialPath: `/${options.session.id}`,

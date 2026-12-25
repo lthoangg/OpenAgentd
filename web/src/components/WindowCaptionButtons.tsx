@@ -14,6 +14,8 @@
  * start below them (``html[data-window-caption]`` in index.css).
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+// no-restricted-imports exception (.oxlintrc.json): the Windows caption
+// buttons drive the window itself (minimize, maximize, close).
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'

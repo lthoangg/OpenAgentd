@@ -209,6 +209,10 @@ export function filterBaseSlashCommands(ctx: FilterSlashCommandsContext): SlashC
 export async function attachmentToFile(att: MessageAttachment): Promise<File | null> {
   const url = resolveApiUrl(att.url)
   if (!url) return null
+  // Fetches directly (the `no-restricted-globals` exception in
+  // `.oxlintrc.json`): an attachment URL may be the `blob:` URL of an
+  // optimistic upload; `resolveApiUrl` (src/api) already turns a backend
+  // path into its tokenized URL, the rest are browser-local.
   const res = await fetch(url)
   if (!res.ok) return null
   const blob = await res.blob()

@@ -21,6 +21,8 @@ import { getPlatform } from '@/hooks/use-platform'
 // no-ops. The dev server happens to round-trip the dynamic import fast
 // enough to hide the bug; release bundles split it into a separate
 // chunk loaded over ``tauri://`` and the latency is enough to break it.
+// (no-restricted-imports exception in .oxlintrc.json: the sync import is
+// the point of this file.)
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 type DragProps = {

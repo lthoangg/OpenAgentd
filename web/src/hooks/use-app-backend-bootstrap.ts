@@ -73,6 +73,8 @@ async function listenWebviewBackendEvents(callbacks: {
   onReady: (payload: { base_url: string; token?: string | null }) => void
   onError: (message: string | null) => void
 }): Promise<() => void> {
+  // no-restricted-imports exception (.oxlintrc.json): cold-start bootstrap
+  // owns the window-scoped backend-ready/backend-error listeners.
   const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
   const currentWindow = getCurrentWebviewWindow()
   const unlistenReady = await currentWindow.listen<{ base_url: string; token?: string | null }>(

@@ -222,6 +222,20 @@ export async function closePreview(id: string, { keepAgentPage = false }: { keep
   return true
 }
 
+/**
+ * Tell the shell which agent pages this window's Preview tabs show, so it
+ * keeps no second copy of them. An older shell without the command simply
+ * keeps its own copies, which is why a failure is silent.
+ */
+export async function reportAgentPagesShown(previewIds: string[]): Promise<void> {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    await invoke('agent_pages_shown', { previewIds })
+  } catch {
+    // An older shell without the command: its own copies decide.
+  }
+}
+
 /** A page the agent opened and still uses, on one of the server's listeners. */
 export interface AgentPage {
   previewId: string

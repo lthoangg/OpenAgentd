@@ -40,6 +40,9 @@ interface UnreadState {
 /** Tell the desktop shell, which clears the notch and the other windows. */
 function reportRead(sessionId: string): void {
   if (!isDesktopShell()) return
+  // no-restricted-imports exceptions (.oxlintrc.json): the unread store
+  // reports a read to the shell and hears reads from it; the two shell
+  // touches stay with the state they clear.
   void import('@tauri-apps/api/core')
     .then(({ invoke }) => invoke('session_read', { sessionId }))
     .catch(() => {})

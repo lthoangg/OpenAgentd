@@ -21,6 +21,17 @@
         "message": "Call the backend through src/api/, which owns backend URLs and auth injection."
       }
     ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@tauri-apps/**"],
+            "message": "Native access lives in the shared adapters (src/api/, src/lib/): import @tauri-apps there, behind a platform check, and call through them."
+          }
+        ]
+      }
+    ],
     "eslint/no-unused-vars": [
       "error",
       {
@@ -55,13 +66,13 @@
         "react/rules-of-hooks": "off",
         "typescript/no-explicit-any": "off",
         "typescript/await-thenable": "off",
-        "no-restricted-globals": "off"
+        "no-restricted-globals": "off",
+        "no-restricted-imports": "off"
       }
     },
     {
       "files": [
         "src/api/**",
-        "src/components/FileViewerPanel.tsx",
         "src/components/viewers/useFileText.ts",
         "src/hooks/useDeepLinkRouter.ts",
         "src/lib/server-probe.ts",
@@ -71,6 +82,28 @@
       ],
       "rules": {
         "no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": [
+        "src/api/**",
+        "src/lib/**",
+        "src/hooks/use-platform.ts",
+        "src/hooks/use-shell-event.ts",
+        "src/hooks/use-tauri-drag.ts",
+        "src/hooks/useDeepLinkRouter.ts",
+        "src/hooks/useConnectLink.ts",
+        "src/hooks/use-app-backend-bootstrap.ts",
+        "src/hooks/use-phone-cloud-sync.tsx",
+        "src/island/Island.tsx",
+        "src/tray/TrayPopup.tsx",
+        "src/components/WindowCaptionButtons.tsx",
+        "src/components/Sidebar/window.ts",
+        "src/components/Sidebar/browser.ts",
+        "src/stores/useUnreadStore.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     },
     {
@@ -85,7 +118,8 @@
               { "name": "class-variance-authority", "message": "ui/ primitives use the local variant maps (see ui/button.tsx)." }
             ],
             "patterns": [
-              { "group": ["@radix-ui/*", "@base-ui/*", "@base-ui-components/*", "@headlessui/*"], "message": "ui/ primitives are dependency-free; build on the existing ones in this folder." }
+              { "group": ["@radix-ui/*", "@base-ui/*", "@base-ui-components/*", "@headlessui/*"], "message": "ui/ primitives are dependency-free; build on the existing ones in this folder." },
+              { "group": ["@tauri-apps/**"], "message": "Native access lives in the shared adapters (src/api/, src/lib/): import @tauri-apps there, behind a platform check, and call through them." }
             ]
           }
         ]

@@ -81,3 +81,25 @@ export async function fetchReleaseNotes(version: string): Promise<ReleaseNotes> 
   const { invoke } = await import('@tauri-apps/api/core')
   return invoke<ReleaseNotes>('updater_release_notes', { version })
 }
+
+/**
+ * The shell's update events: a download's progress (`updater-status`) and a
+ * check the app menu asked for (`updater-check-requested`). Returns the
+ * unsubscribe; call it when the listener's surface unmounts.
+ */
+export async function listenUpdaterEvents(callbacks: {
+  onStatus: (status: UpdateStatus) => void
+  onCheckRequested: () => void
+}): Promise<() => void> {
+  const { listen } = await import('@tauri-apps/api/event')
+  const unlistenStatus = await listen<UpdateStatus>('updater-status', (event) => {
+    callbacks.onStatus(event.payload)
+  })
+  const unlistenCheck = await listen('updater-check-requested', () => {
+    callbacks.onCheckRequested()
+  })
+  return () => {
+    void unlistenStatus()
+    void unlistenCheck()
+  }
+}

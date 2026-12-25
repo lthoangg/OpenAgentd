@@ -58,6 +58,8 @@ if (typeof window !== 'undefined') {
   })
 
   if ('__TAURI_INTERNALS__' in window) {
+    // no-restricted-imports exception (.oxlintrc.json): this module is the
+    // platform-detection adapter every platform gate reads.
     void import('@tauri-apps/api/window')
       .then(({ getCurrentWindow }) => {
         const win = getCurrentWindow()

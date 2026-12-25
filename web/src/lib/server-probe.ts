@@ -1,4 +1,8 @@
-/** Quick reachability and access-key checks for a candidate backend origin. */
+/** Quick reachability and access-key checks for a candidate backend origin.
+ *
+ *  Fetches directly (the `no-restricted-globals` exception in
+ *  `.oxlintrc.json`): a probe targets a candidate origin *before* a server
+ *  is chosen, while `src/api/` always targets the server in use. */
 
 const PROBE_TIMEOUT_MS = 1500
 

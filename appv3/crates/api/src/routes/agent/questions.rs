@@ -1,12 +1,12 @@
 //! `questions.py` and the session plan, with its approval.
 
-use super::helpers::{get_or_start, goal_err, resolve_agent_for_existing_session};
+use super::helpers::{goal_err, resolve_agent_for_existing_session};
 use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::plan::decision::ApproveError;
 use appv3_agent::plan::{self, PlanDoc};
-use appv3_agent::{broadcaster, events, manager, store, Envelope};
+use appv3_agent::{broadcaster, events, store};
 use appv3_db::{self as db, DbPool};
 use axum::extract::{Path as AxPath, State};
 use axum::response::Response;
@@ -116,60 +116,6 @@ fn validate_answers(questions: &[Value], answers: &[Vec<String>], max_chars: usi
     Ok(())
 }
 
-async fn end_turn(pool: &DbPool, sid: &str) {
-    store().push_event(sid, &Envelope::from_parts("done", json!({})), false);
-    store().mark_done(sid);
-    let payload = appv3_agent::session_activity::with_activity(pool, sid, json!({"session_id": sid, "status": "completed"})).await;
-    broadcaster::publish("session_turn_completed", payload);
-}
-
-async fn resume_agent(pool: &DbPool, sid: &str, qid: &str) -> bool {
-    // Resume only a live session in the row's workspace; another one bound
-    // to this id would run the resumed turn's tools in the wrong directory.
-    let row = db::get_session(pool, sid).await.ok().flatten();
-    let persisted = row.as_ref().filter(|r| !r.workspace.is_empty()).map(|r| manager::validate_workspace(&r.workspace, false).unwrap_or_else(|_| r.workspace.clone()));
-    let live = manager::find_live_session_serving_session(sid).filter(|a| match &persisted {
-        Some(ws) if a.workspace() != *ws => {
-            tracing::warn!("question_resume_workspace_mismatch session_id={} live={} persisted={}", sid, a.workspace(), ws);
-            false
-        }
-        _ => true,
-    });
-    let agent = match live {
-        Some(a) => a,
-        None => {
-            let Some(row) = row else {
-                tracing::warn!("question_resume_session_not_resumable session_id={}", sid);
-                return false;
-            };
-            if row.workspace.is_empty() {
-                tracing::warn!("question_resume_session_not_resumable session_id={} workspace=None", sid);
-                return false;
-            }
-            match get_or_start(&row.workspace, Some(sid)).await {
-                Ok(Some(a)) => a,
-                _ => {
-                    tracing::warn!("question_resume_no_live_agent session_id={}", sid);
-                    return false;
-                }
-            }
-        }
-    };
-    if agent.session_id() != sid {
-        if agent.is_busy() {
-            tracing::warn!("question_resume_agent_busy_elsewhere session_id={} current_sid={}", sid, agent.session_id());
-            return false;
-        }
-        if agent.attach_to_session(sid, None).await.is_err() {
-            return false;
-        }
-    }
-    // A turn still running (the question opened beside other tool calls)
-    // takes the answer itself; it counts as resumed.
-    agent.resume_after_answer(qid).await;
-    true
-}
-
 async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(String, String)>, body: Bytes) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &sid_raw)?;
     let qid = path_uuid("question_id", &qid_raw)?;
@@ -191,28 +137,25 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
         return Err(ApiError::conflict("Question already resolved."));
     }
     store().push_event(&sid, &events::question_answered(&qid, &sid, &av), true);
-    let resumed = resume_agent(&st.pool, &sid, &qid).await;
+    let resumed = appv3_agent::question::resume_agent(&st.pool, &sid, &qid).await;
     if !resumed {
-        end_turn(&st.pool, &sid).await;
+        appv3_agent::question::end_turn(&st.pool, &sid).await;
     }
     tracing::info!("question_answered session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
 }
 
-/// Close a confirmation card: **Apply** runs its stored change on the
-/// server (never the agent), then the turn resumes with the outcome.
 async fn answer_confirm_change(pool: &DbPool, sid: &str, qid: &str, row: &db::PendingQuestion, answers: &[Vec<String>]) -> ApiResult<Response> {
     validate_answers(&row.questions(), answers, appv3_agent::confirm::MAX_ANSWER_CHARS)?;
-    let Some(_) = appv3_agent::confirm::answer(pool, sid, qid, answers).await.map_err(ApiError::internal)? else {
-        return Err(ApiError::conflict("Question already resolved."));
-    };
-    store().push_event(sid, &events::question_answered(qid, sid, &json!(answers)), true);
-    let resumed = resume_agent(pool, sid, qid).await;
-    if !resumed {
-        end_turn(pool, sid).await;
-    }
-    tracing::info!("confirm_change_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
+    let resumed = appv3_agent::confirm::answer_and_resume(pool, sid, qid, answers).await.map_err(confirm_answer_err)?;
     Ok(json(json!({"status": "ok", "resumed": resumed})))
+}
+
+fn confirm_answer_err(e: appv3_agent::confirm::ConfirmAnswerError) -> ApiError {
+    match e {
+        appv3_agent::confirm::ConfirmAnswerError::AlreadyResolved => ApiError::conflict("Question already resolved."),
+        appv3_agent::confirm::ConfirmAnswerError::Internal(e) => ApiError::internal(e),
+    }
 }
 
 /// An approval's `keep_going`: absent, `null` or `false` for none;

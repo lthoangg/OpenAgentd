@@ -172,6 +172,34 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     Ok(Some(text))
 }
 
+/// Close a confirmation card: **Apply** runs its stored change on the
+/// server (never the agent), then the turn resumes with the outcome. The
+/// answer is `false` when no live agent took it and the turn ended instead.
+/// The caller has checked the answers' length.
+pub async fn answer_and_resume(pool: &DbPool, session_id: &str, question_id: &str, answers: &[Vec<String>]) -> Result<bool, ConfirmAnswerError> {
+    let Some(_) = answer(pool, session_id, question_id, answers).await? else {
+        return Err(ConfirmAnswerError::AlreadyResolved);
+    };
+    crate::store().push_event(session_id, &crate::events::question_answered(question_id, session_id, &json!(answers)), true);
+    let resumed = crate::question::resume_agent(pool, session_id, question_id).await;
+    if !resumed {
+        crate::question::end_turn(pool, session_id).await;
+    }
+    tracing::info!("confirm_change_answer_handled session_id={} question_id={} resumed={}", session_id, question_id, resumed);
+    Ok(resumed)
+}
+
+/// Why closing a confirmation card failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfirmAnswerError {
+    /// The card is no longer open: the 409 detail.
+    #[error("Question already resolved.")]
+    AlreadyResolved,
+    /// Storing or announcing the answer failed: the plain 500.
+    #[error(transparent)]
+    Internal(#[from] anyhow::Error),
+}
+
 async fn apply(pool: &DbPool, row: &PendingQuestion) -> Result<String, String> {
     let change = change_of(row).ok_or("the card holds no change.")?;
     let ty = change["type"].as_str().unwrap_or_default().to_string();

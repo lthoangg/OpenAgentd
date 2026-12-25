@@ -12,9 +12,14 @@
 //! (a test scans the crate for any other): the table decides the status
 //! written, the query's own `WHERE status = 'pending'` decides a race.
 
+use crate::broadcaster;
+use crate::events::Envelope;
+use crate::manager;
+use crate::session_activity;
+use crate::stream_store::store;
 use appv3_core::machine::Machine;
 use appv3_db::{self as db, DbPool, PendingQuestion, QuestionHold};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// Why a question closed without an answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -231,6 +236,65 @@ impl Tracked {
         }
         spent
     }
+}
+
+/// End the session's turn for the clients: the stream reports done, and
+/// the session's activity reads completed.
+pub async fn end_turn(pool: &DbPool, sid: &str) {
+    store().push_event(sid, &Envelope::from_parts("done", json!({})), false);
+    store().mark_done(sid);
+    let payload = session_activity::with_activity(pool, sid, json!({"session_id": sid, "status": "completed"})).await;
+    broadcaster::publish("session_turn_completed", payload);
+}
+
+/// Hand the answer to the session's agent: the live one serving it, or a
+/// session started for it in the row's workspace. `false` when no agent can
+/// take it, and the caller ends the turn.
+pub async fn resume_agent(pool: &DbPool, sid: &str, qid: &str) -> bool {
+    // Resume only a live session in the row's workspace; another one bound
+    // to this id would run the resumed turn's tools in the wrong directory.
+    let row = db::get_session(pool, sid).await.ok().flatten();
+    let persisted = row.as_ref().filter(|r| !r.workspace.is_empty()).map(|r| manager::validate_workspace(&r.workspace, false).unwrap_or_else(|_| r.workspace.clone()));
+    let live = manager::find_live_session_serving_session(sid).filter(|a| match &persisted {
+        Some(ws) if a.workspace() != *ws => {
+            tracing::warn!("question_resume_workspace_mismatch session_id={} live={} persisted={}", sid, a.workspace(), ws);
+            false
+        }
+        _ => true,
+    });
+    let agent = match live {
+        Some(a) => a,
+        None => {
+            let Some(row) = row else {
+                tracing::warn!("question_resume_session_not_resumable session_id={}", sid);
+                return false;
+            };
+            if row.workspace.is_empty() {
+                tracing::warn!("question_resume_session_not_resumable session_id={} workspace=None", sid);
+                return false;
+            }
+            match manager::get_or_start_agent_session(&row.workspace, Some(sid)).await {
+                Ok(Some(a)) => a,
+                _ => {
+                    tracing::warn!("question_resume_no_live_agent session_id={}", sid);
+                    return false;
+                }
+            }
+        }
+    };
+    if agent.session_id() != sid {
+        if agent.is_busy() {
+            tracing::warn!("question_resume_agent_busy_elsewhere session_id={} current_sid={}", sid, agent.session_id());
+            return false;
+        }
+        if agent.attach_to_session(sid, None).await.is_err() {
+            return false;
+        }
+    }
+    // A turn still running (the question opened beside other tool calls)
+    // takes the answer itself; it counts as resumed.
+    agent.resume_after_answer(qid).await;
+    true
 }
 
 #[cfg(test)]

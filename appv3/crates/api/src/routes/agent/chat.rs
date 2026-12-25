@@ -8,7 +8,7 @@ use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
 use crate::sse::sse_response;
 use crate::util::*;
 use crate::AppState;
-use appv3_agent::service::RawAttachment;
+use appv3_agent::service::{QueueArgs, RawAttachment};
 use appv3_agent::session::SessionError;
 use appv3_agent::{manager, store};
 use appv3_core::settings;
@@ -262,7 +262,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         if !hold_until_turn_end {
             agent.supersede_for_user_message(&sid).await;
         }
-        let qid = persist_queued_user_message(
+        let qid = appv3_agent::service::persist_queued_user_message(
             &st.pool,
             QueueArgs {
                 agent: &agent,
@@ -281,7 +281,8 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
                 extra: extra.clone(),
             },
         )
-        .await?;
+        .await
+        .map_err(queue_err)?;
         if !agent.is_busy() {
             agent.activate_queued_user_messages(&sid).await;
         } else if agent.is_stopping() {

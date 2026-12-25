@@ -2,10 +2,10 @@
 
 use crate::error::{ApiError, ApiResult};
 use appv3_agent::manager;
-use appv3_agent::service::{categorize, RawAttachment, GLOBAL_SIZE_LIMIT, MENTION_MAX_BYTES};
+use appv3_agent::service::{categorize, GLOBAL_SIZE_LIMIT, MENTION_MAX_BYTES};
 use appv3_agent::session::{session_workspace_dir, AgentSession};
-use appv3_db::{self as db, DbPool, NewMessage};
-use serde_json::{json, Map, Value};
+use appv3_db::{self as db, DbPool};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -36,6 +36,13 @@ pub fn session_settings_err(e: appv3_agent::session_settings::SessionSettingsErr
     match e {
         appv3_agent::session_settings::SessionSettingsError::Invalid(m) => ApiError::unprocessable(m),
         appv3_agent::session_settings::SessionSettingsError::Db(e) => ApiError::internal(format!("{e:#}")),
+    }
+}
+
+pub fn queue_err(e: appv3_agent::service::QueueError) -> ApiError {
+    match e {
+        appv3_agent::service::QueueError::Attachment(e) => ApiError::new(e.status, e.message),
+        appv3_agent::service::QueueError::Db(e) => ApiError::internal(format!("{e:#}")),
     }
 }
 
@@ -104,102 +111,6 @@ pub async fn resolve_chat_agent(pool: &DbPool, session_id: Option<String>, works
     };
     let agent = require_started(&ws, Some(&sid)).await?;
     Ok(ResolvedChatAgent { agent, session_id: sid, existed_id, workspace: Some(ws) })
-}
-
-pub struct QueueArgs<'a> {
-    pub agent: &'a AgentSession,
-    pub session_id: &'a str,
-    pub workspace: Option<&'a str>,
-    pub message: &'a str,
-    pub attachments: &'a [RawAttachment],
-    pub mention_context_blocks: &'a [String],
-    /// The skill the message runs (`/name args`), saved attached to it.
-    pub skill: Option<&'a appv3_agent::skills::invocation::SkillInvocation>,
-    pub mentions: Option<&'a Vec<String>>,
-    pub model: Option<String>,
-    pub model_provided: bool,
-    pub thinking_level: Option<String>,
-    pub thinking_level_provided: bool,
-    /// "Queue until done": the running turn does not read it; it starts a
-    /// turn of its own once that one ends (`db::HOLD_UNTIL_TURN_END`).
-    pub hold_until_turn_end: bool,
-    /// More keys for the row's `extra` (a plan decision).
-    pub extra: Option<Map<String, Value>>,
-}
-
-/// `persist_queued_user_message` → queued message id.
-pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> ApiResult<String> {
-    let mut metas: Vec<Value> = vec![];
-    if !a.attachments.is_empty() {
-        metas = appv3_agent::service::validate_and_persist_attachments(a.attachments, Some(a.session_id), a.workspace).await.map_err(|e| ApiError::new(e.status, e.message))?.1;
-    }
-    let agent_model = a.agent.model_id();
-    let mut extra = a.extra.clone().unwrap_or_default();
-    let eff = a.model.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| agent_model.clone());
-    if !eff.is_empty() {
-        extra.insert("model".into(), json!(eff));
-    }
-    if let Some(t) = a.thinking_level.as_ref().filter(|t| !t.is_empty()) {
-        extra.insert("thinking_level".into(), json!(t));
-    }
-    if !metas.is_empty() {
-        extra.insert("attachments".into(), Value::Array(metas.clone()));
-    }
-    if let Some(m) = a.mentions.filter(|m| !m.is_empty()) {
-        extra.insert("mentions".into(), json!(m));
-    }
-    if let Some(skill) = a.skill {
-        extra.insert("skill".into(), appv3_agent::skills::invocation::skill_chip(skill));
-    }
-    if let Some(row) = db::get_session(pool, a.session_id).await? {
-        let mut upd = db::SessionUpdate::default();
-        if a.model_provided {
-            upd.model = Some(a.model.clone());
-        }
-        if a.thinking_level_provided {
-            upd.thinking_level = Some(a.thinking_level.clone());
-        }
-        let row = db::update_session(pool, a.session_id, upd).await?.unwrap_or(row);
-        let eff = row.model.clone().filter(|m| !m.is_empty()).unwrap_or(agent_model);
-        if !eff.is_empty() {
-            extra.insert("model".into(), json!(eff));
-        }
-        if let Some(t) = row.thinking_level.as_ref().filter(|t| !t.is_empty()) {
-            extra.insert("thinking_level".into(), json!(t));
-        }
-    }
-    let queued = if a.hold_until_turn_end {
-        db::save_held_user_message(pool, a.session_id, a.message, Some(extra)).await?
-    } else {
-        db::save_queued_user_message(pool, a.session_id, a.message, Some(extra)).await?
-    };
-    appv3_agent::broadcaster::publish_session_activity(a.session_id, &queued.created_at);
-    let qid = db::codec::api_uuid(&queued.id);
-    if let Some(skill) = a.skill {
-        let earlier = db::first_skill_load(pool, a.session_id, &skill.name).await?;
-        let skill = appv3_agent::skills::invocation::repeat_invocation(skill.clone(), earlier.as_deref());
-        db::save_message(pool, a.session_id, appv3_agent::skills::invocation::skill_load_note(&skill, Some(&qid))).await?;
-    }
-    for block in a.mention_context_blocks {
-        let mut e = Map::new();
-        e.insert("hidden_from_user".into(), json!(true));
-        e.insert("hidden_from_summary".into(), json!(true));
-        e.insert("attachment_for_message_id".into(), json!(qid));
-        e.insert("mention_context".into(), json!(true));
-        db::save_message(pool, a.session_id, NewMessage { extra: Some(e), ..NewMessage::user(block.clone()) }).await?;
-    }
-    // `state` and `stream_running` are what a client is shown; a message
-    // queued while they read idle is one sent to a session that looked finished.
-    tracing::info!(
-        "agent_chat_queued session_id={} message_id={} attachments={} state={} stream_running={} held={}",
-        a.session_id,
-        qid,
-        metas.len(),
-        a.agent.state(),
-        appv3_agent::store().is_running(a.session_id),
-        a.hold_until_turn_end
-    );
-    Ok(qid)
 }
 
 // ── @-mentions ──────────────────────────────────────────────────────────────
@@ -417,85 +328,6 @@ pub fn build_mention_context_blocks(message: &str, session_id: &str, workspace: 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// "Queue until done" from the composer: the row waits for the running
-    /// turn to end, on the server, so it survives the client going away.
-    #[tokio::test]
-    async fn a_held_message_is_queued_with_the_hold_flag() {
-        use appv3_providers::mock::MockProvider;
-        let dir = tempfile::tempdir().unwrap();
-        let pool = db::create_pool(dir.path().join("t.db")).await.unwrap();
-        let provider: Arc<dyn appv3_providers::LlmProvider> = Arc::new(MockProvider::new(vec![]));
-        let p2 = provider.clone();
-        let factory: appv3_agent::loader::ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-        let agent = appv3_agent::Agent::new(provider, "code", "Hi", vec![], Some("mock:mock".into()));
-        let session = AgentSession::new(agent, None, Some(dir.path().display().to_string()), pool.clone(), factory, None);
-        let new = db::NewSession { id: Some(uuid::Uuid::now_v7()), workspace: dir.path().display().to_string(), ..Default::default() };
-        let sid = db::codec::api_uuid(&db::create_session(&pool, new).await.unwrap().id);
-        let args = |message: &'static str, hold: bool| QueueArgs {
-            agent: &session,
-            session_id: &sid,
-            workspace: None,
-            message,
-            attachments: &[],
-            mention_context_blocks: &[],
-            skill: None,
-            mentions: None,
-            model: None,
-            model_provided: false,
-            thinking_level: None,
-            thinking_level_provided: false,
-            hold_until_turn_end: hold,
-            extra: None,
-        };
-        persist_queued_user_message(&pool, args("steer", false)).await.unwrap();
-        persist_queued_user_message(&pool, args("then deploy", true)).await.unwrap();
-        assert!(db::has_queued_user_messages(&pool, &sid).await.unwrap());
-        let rows = db::release_queued_user_messages_with(&pool, &sid, None, false).await.unwrap();
-        let texts: Vec<_> = rows.iter().map(|r| r.content.clone().unwrap_or_default()).collect();
-        assert_eq!(texts, vec!["steer"], "a held message was offered to the running turn");
-        assert!(db::has_queued_user_messages(&pool, &sid).await.unwrap(), "the held message is still queued");
-        assert!(!db::has_queued_steers(&pool, &sid).await.unwrap());
-    }
-
-    /// A queued `/name args` message brings its skill: the skill's text is
-    /// saved attached to it, moves with it when released, and is pinned.
-    #[tokio::test]
-    async fn a_queued_skill_message_brings_its_skill() {
-        use appv3_providers::mock::MockProvider;
-        let dir = tempfile::tempdir().unwrap();
-        let pool = db::create_pool(dir.path().join("t.db")).await.unwrap();
-        let provider: Arc<dyn appv3_providers::LlmProvider> = Arc::new(MockProvider::new(vec![]));
-        let p2 = provider.clone();
-        let factory: appv3_agent::loader::ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-        let agent = appv3_agent::Agent::new(provider, "code", "Hi", vec![], Some("mock:mock".into()));
-        let session = AgentSession::new(agent, None, Some(dir.path().display().to_string()), pool.clone(), factory, None);
-        let new = db::NewSession { id: Some(uuid::Uuid::now_v7()), workspace: dir.path().display().to_string(), ..Default::default() };
-        let sid = db::codec::api_uuid(&db::create_session(&pool, new).await.unwrap().id);
-        let skill = appv3_agent::skills::invocation::SkillInvocation { name: "impeccable".into(), arguments: "polish".into(), text: "SKILL\n\nARGUMENTS: polish".into() };
-        let args = QueueArgs {
-            agent: &session,
-            session_id: &sid,
-            workspace: None,
-            message: "/impeccable polish",
-            attachments: &[],
-            mention_context_blocks: &[],
-            skill: Some(&skill),
-            mentions: None,
-            model: None,
-            model_provided: false,
-            thinking_level: None,
-            thinking_level_provided: false,
-            hold_until_turn_end: false,
-            extra: None,
-        };
-        persist_queued_user_message(&pool, args).await.unwrap();
-        let rows = db::release_queued_user_messages(&pool, &sid, None).await.unwrap();
-        let got: Vec<_> = rows.iter().map(|r| (r.content.clone().unwrap_or_default(), r.pinned)).collect();
-        assert_eq!(got, vec![("/impeccable polish".to_string(), false), ("SKILL\n\nARGUMENTS: polish".to_string(), true)]);
-        assert_eq!(rows[0].extra_json().unwrap()["skill"], json!({"name": "impeccable", "arguments": "polish"}));
-        assert_eq!(rows[1].extra_json().unwrap()["skill_load"], json!("impeccable"));
-    }
 
     #[test]
     fn line_refs() {

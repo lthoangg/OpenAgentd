@@ -6,7 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { _resetScrollMemoryForTests, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/saved-scroll-position'
 import { useStickyFold } from '@/hooks/useStickyFold'
 import { useFakeTimers } from '../fake-timers'
 

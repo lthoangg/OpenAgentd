@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, render } from '@testing-library/react'
 import { AgentView } from '@/components/AgentView'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { _resetScrollMemoryForTests } from '@/hooks/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/saved-scroll-position'
 import type { ContentBlock } from '@/api/types'
 
 beforeEach(() => {

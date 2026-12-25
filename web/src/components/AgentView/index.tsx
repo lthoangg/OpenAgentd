@@ -382,7 +382,7 @@ export function AgentView({
   const lastContent = lastBlock
     ? `${lastBlock.id}:${lastBlock.content?.length ?? -1}:${lastBlock.toolOutput?.length ?? -1}:${lastBlock.toolResult?.length ?? -1}:${lastBlock.toolDone ? 1 : 0}:${lastBlock.toolArgs?.length ?? -1}`
     : ''
-  const isUserMessage = lastBlock ? isTypedPromptBlock(lastBlock) : false
+  const lastPromptId = lastBlock && isTypedPromptBlock(lastBlock) ? lastBlock.id : undefined
   const isEmpty = !isWorking && !fork &&
     !blocks.some((b) => b.type !== 'compaction') &&
     !liveTail.some((b) => b.type !== 'compaction') &&
@@ -415,7 +415,7 @@ export function AgentView({
     totalLen,
     lastContent,
     sessionId,
-    isUserMessage,
+    promptId: lastPromptId,
     isEmpty,
     columnWidth: column,
     onLoadOlderTop: handleLoadOlderTopTrigger,

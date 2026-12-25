@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DURATIONS_S, prefersReducedMotion } from '@/lib/motion'
 import { FOLLOWING, followMachine, followsEnd, type FollowEvent, type FollowMode } from './follow-state'
+import { findBlock, firstBlockInView, savedPositions, type SavedPosition } from './saved-scroll-position'
 
 const SCROLL_THRESHOLD = 40
 /** Sending from up to this many screens above the end glides there; further jumps. */
@@ -46,52 +47,6 @@ export function shiftTranscriptView(el: HTMLElement, dy: number): void {
   else el.scrollTop += dy
 }
 
-/**
- * Where each session was left scrolled up: the first block in view, its
- * offset from the viewport top and its height. A session left at the bottom has no entry
- * and keeps following. In memory only, like the rest of the view state.
- */
-interface SavedPosition {
-  anchorId: string
-  offset: number
-  height: number
-}
-const savedPositions = new Map<string, SavedPosition>()
-
-/** The block a session was left scrolled up at, if it was: the view returns there. */
-export function savedAnchorId(sessionId: string): string | undefined {
-  return savedPositions.get(sessionId)?.anchorId
-}
-
-export function _resetScrollMemoryForTests(): void {
-  savedPositions.clear()
-}
-
-/** The first ``[data-block-id]`` whose bottom is below the viewport top. */
-export function firstBlockInView(root: HTMLElement): HTMLElement | null {
-  const blocks = root.querySelectorAll<HTMLElement>('[data-block-id]')
-  const top = root.getBoundingClientRect().top
-  // Blocks are in document order, so their bottoms only grow: bisect.
-  let lo = 0
-  let hi = blocks.length - 1
-  let found: HTMLElement | null = null
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1
-    if (blocks[mid].getBoundingClientRect().bottom > top) {
-      found = blocks[mid]
-      hi = mid - 1
-    } else {
-      lo = mid + 1
-    }
-  }
-  return found
-}
-
-function findBlock(root: HTMLElement, id: string): HTMLElement | null {
-  for (const el of root.querySelectorAll<HTMLElement>('[data-block-id]')) if (el.dataset.blockId === id) return el
-  return null
-}
-
 function isInsideScrollableChild(root: HTMLElement, target: EventTarget | null, deltaY: number): boolean {
   if (!target || !(target instanceof Element)) return false
   let curr: Element | null = target
@@ -116,7 +71,8 @@ export interface UseAutoFollowScrollOptions {
   totalLen?: number
   lastContent?: string
   sessionId?: string
-  isUserMessage?: boolean
+  /** The last block, when it is a prompt the user wrote. */
+  promptId?: string
   isEmpty?: boolean
   /** The column's width setting: a change reflows every block, and the reader keeps their place in the one they are in. */
   columnWidth?: string
@@ -131,7 +87,7 @@ export interface UseAutoFollowScrollOptions {
 }
 
 export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
-  const { totalLen, lastContent, sessionId, isUserMessage, isEmpty, columnWidth, onLoadOlderTop, topInset, onScrollRest, onViewShift } = options
+  const { totalLen, lastContent, sessionId, promptId, isEmpty, columnWidth, onLoadOlderTop, topInset, onScrollRest, onViewShift } = options
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -143,9 +99,13 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
   const lastScrollTopRef = useRef(0)
   const lastScrollHeightRef = useRef(0)
   const lastContentHeightRef = useRef(0)
+  const lastViewHeightRef = useRef(0)
   const smoothScrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const smoothScrollFinishRef = useRef<(() => void) | null>(null)
   const userScrollIntentUntilRef = useRef(0)
+  // A wheel or a finger moved a following view up: where it was, until the
+  // gesture ends (``settleNudge``).
+  const nudgeFromRef = useRef<number | null>(null)
   const pointerDownRef = useRef(false)
   const [showScrollBtn, setShowScrollBtn] = useState(false)
   // ``showScrollBtn`` for the listeners, which must not re-render to read it.
@@ -191,6 +151,14 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     if (followMode.current.kind !== 'settling' && foldTimerRef.current) {
       clearTimeout(foldTimerRef.current)
       foldTimerRef.current = null
+    }
+    if (followsEnd(followMode.current)) {
+      nudgeFromRef.current = null
+      // Forgotten here, not on the scroll event a glide ends with: WebKit
+      // sends none, and the chat would open at the old place next time. A
+      // return still waiting for its block follows the end only until then.
+      const sid = sessionIdRef.current
+      if (sid && !pendingRestoreRef.current) savedPositions.delete(sid)
     }
     syncAnchor()
   }, [syncAnchor])
@@ -281,24 +249,46 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     scrollToBottom('smooth')
   }, [scrollToBottom])
 
+  /** Put a view that follows the end back on it, unless the reader or a glide has hold of it. */
+  const keepEnd = useCallback(() => {
+    const el = scrollRef.current
+    if (!el || !followsEnd(followMode.current) || pointerDownRef.current) return
+    // A glide to the end is under way; it settles on the new end itself.
+    if (smoothScrollFinishRef.current) return
+    const target = Math.max(0, el.scrollHeight - el.clientHeight)
+    if (Math.abs(el.scrollTop - target) > 0.5) {
+      el.scrollTop = target
+      lastScrollTopRef.current = el.scrollTop
+    }
+  }, [])
+
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     lastScrollTopRef.current = el.scrollTop
     lastScrollHeightRef.current = el.scrollHeight
+    lastViewHeightRef.current = el.clientHeight
     if (contentRef.current) {
       lastContentHeightRef.current = contentRef.current.getBoundingClientRect().height
     }
 
     const touchScroll = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
     let restTimer: ReturnType<typeof setTimeout> | null = null
+    // Where a touch scroll under way has itself brought the view, apart from
+    // what this hook wrote: put on the end mid-glide, an iOS view glides on
+    // from its own place, above it. Touch events cannot tell the two apart,
+    // since iOS sends none for a finger that lands on a gliding view.
+    let glideTop: number | null = null
     const scheduleRest = () => {
       if (!touchScroll) return
       if (restTimer) clearTimeout(restTimer)
       restTimer = setTimeout(() => {
         restTimer = null
         // The finger is still down: its lift schedules this again.
-        if (!touchDownRef.current) onScrollRestRef.current?.()
+        if (touchDownRef.current) return
+        glideTop = null
+        keepEnd()
+        onScrollRestRef.current?.()
       }, SCROLL_REST_MS)
     }
     const onScroll = () => {
@@ -311,6 +301,14 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const prevScrollHeight = lastScrollHeightRef.current
       lastScrollHeightRef.current = currentScrollHeight
 
+      const scrolledFrom = glideTop ?? prevScrollTop
+      // A write of this hook's is already the last known place. Past the end
+      // (a bounce) counts as the end.
+      if (touchScroll && currentScrollTop !== prevScrollTop) glideTop = Math.min(currentScrollTop, currentScrollHeight - el.clientHeight)
+
+      const prevViewHeight = lastViewHeightRef.current
+      lastViewHeightRef.current = el.clientHeight
+
       const content = contentRef.current
       const currentContentHeight = content ? content.getBoundingClientRect().height : 0
       const prevContentHeight = lastContentHeightRef.current
@@ -321,36 +319,40 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       if (isProgrammaticScrollRef.current) return
       const dist = currentScrollHeight - currentScrollTop - el.clientHeight
       const atBottom = dist <= SCROLL_THRESHOLD
-      // Content got shorter since the last look: the browser moved the view
+      // Content got shorter since the last look, or the view taller (a sent
+      // draft gives the composer's lines back): the browser moved the view
       // (a clamp to the new bottom), not the reader.
-      const layoutShrank =
+      const layoutClamped =
         (prevScrollHeight > 0 && currentScrollHeight < prevScrollHeight) ||
-        (prevContentHeight > 0 && currentContentHeight < prevContentHeight)
+        (prevContentHeight > 0 && currentContentHeight < prevContentHeight) ||
+        (prevViewHeight > 0 && el.clientHeight > prevViewHeight)
 
       if (atBottom) {
         // Only the reader's own scroll re-attaches. A rebuild that shrinks
         // the transcript (a turn's end-of-turn sync closing the folds they
         // opened) can clamp them onto the bottom, and following from there
         // would pull them away from what they were reading.
-        if (Date.now() >= userScrollIntentUntilRef.current && (followsEnd(followMode.current) || !layoutShrank)) {
+        // Nor does a view on its way up: a prompt jump that starts at the end
+        // passes through here, and following would take it back.
+        const wentUp = currentScrollTop < prevScrollTop
+        if (Date.now() >= userScrollIntentUntilRef.current && (followsEnd(followMode.current) || (!layoutClamped && !wentUp))) {
           move({ type: 'follow' })
           setChip(false)
-        } else if (layoutShrank && !followsEnd(followMode.current)) {
+        } else if (layoutClamped && !followsEnd(followMode.current)) {
           // Set down on the end, the reader has nothing left to jump to.
           // They follow again once they scroll down themselves.
           setChip(false)
         }
       } else if (followsEnd(followMode.current)) {
-        if (!layoutShrank && !document.documentElement.hasAttribute('data-keyboard-open')) {
-          const isScrollUp = currentScrollTop < prevScrollTop
-          if (isScrollUp) {
+        if (!layoutClamped && !document.documentElement.hasAttribute('data-keyboard-open')) {
+          if (currentScrollTop < scrolledFrom) {
             move({ type: 'leave' })
             setChip(true)
           }
         }
       } else if (followMode.current.kind === 'settling') {
         // While a fold closes, only the reader moves the view up without a shrink.
-        if (!layoutShrank && currentScrollTop < prevScrollTop) {
+        if (!layoutClamped && currentScrollTop < prevScrollTop) {
           move({ type: 'leave' })
           setChip(true)
         }
@@ -368,6 +370,12 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       if (firstTurnTop <= olderZonePx(el.clientHeight)) onLoadOlderTopRef.current?.(touchScroll)
       scheduleRest()
       scheduleSave()
+      if (nudgeFromRef.current !== null) {
+        // Judged as the reader moves, not when it is over: the runway made at
+        // rest changes ``scrollTop`` under them.
+        if (nudgeFromRef.current - currentScrollTop > SCROLL_THRESHOLD) nudgeFromRef.current = null
+        else scheduleNudge()
+      }
     }
 
     // Remember where the reader is, once a frame while they scroll, so a
@@ -390,11 +398,30 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       })
     }
 
+    // A trackpad's bounce, a finger that slipped: the view was at the end and
+    // is still beside it once the gesture is over, so it follows again. Until
+    // then it is the reader's, or many small steps up would never add up.
+    let nudgeTimer: ReturnType<typeof setTimeout> | null = null
+    const scheduleNudge = () => {
+      if (nudgeTimer) clearTimeout(nudgeTimer)
+      nudgeTimer = setTimeout(settleNudge, USER_SCROLL_INTENT_MS)
+    }
+    const settleNudge = () => {
+      nudgeTimer = null
+      // The finger's lift schedules this again.
+      if (nudgeFromRef.current === null || touchDownRef.current) return
+      nudgeFromRef.current = null
+      scrollToBottom()
+    }
+
     const detachForUserScrollUp = () => {
       pendingRestoreRef.current = null
       userScrollIntentUntilRef.current = Date.now() + USER_SCROLL_INTENT_MS
       if (el.scrollHeight - el.clientHeight <= 1) return
       const wasFollowing = followsEnd(followMode.current)
+      // The browser may have scrolled before it sends the wheel event, so
+      // where the view was is what the last look saw.
+      const from = Math.max(lastScrollTopRef.current, el.scrollTop)
       move({ type: 'leave' })
       if (wasFollowing) {
         // A glide to the end is under way: the reader took the view back.
@@ -405,7 +432,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
           if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollTop, behavior: 'instant' })
           lastScrollTopRef.current = el.scrollTop
           finishGlide()
-        }
+        } else nudgeFromRef.current = from
       }
       setChip(true)
     }
@@ -427,6 +454,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
         return
       }
       detachForUserScrollUp()
+      if (nudgeFromRef.current !== null) scheduleNudge()
       // A scroll up at the top moves nothing and fires no scroll event: a
       // reader who got there while a page was landing would wait for ever.
       if (el.scrollTop - (topInsetRef.current?.() ?? 0) <= 1) onLoadOlderTopRef.current?.(false)
@@ -442,6 +470,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       if (e.touches.length > 0) return
       touchDownRef.current = false
       scheduleRest()
+      if (nudgeFromRef.current !== null) scheduleNudge()
     }
     const onTouchMove = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY
@@ -462,8 +491,10 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const target = e.target as HTMLElement | null
       if (target && target !== document.body && !el.contains(target)) return
       if (target && (target.isContentEditable || EDITABLE_TAGS.has(target.tagName))) return
-      if (up) detachForUserScrollUp()
-      else resumeAtEnd()
+      if (up) {
+        detachForUserScrollUp()
+        nudgeFromRef.current = null
+      } else resumeAtEnd()
     }
 
     // A fold closing in place shifts the view through here (``shiftTranscriptView``).
@@ -486,7 +517,8 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       foldTimerRef.current = setTimeout(settleFold, FOLD_SETTLE_MS)
     })
 
-    const onPointerDown = () => { pointerDownRef.current = true }
+    // Only the button that selects text; a context menu can swallow the release.
+    const onPointerDown = (e: PointerEvent) => { pointerDownRef.current = !(e.button > 0) }
     const onPointerUp = () => {
       if (!pointerDownRef.current) return
       pointerDownRef.current = false
@@ -504,10 +536,12 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     el.addEventListener('pointerdown', onPointerDown, { passive: true })
     window.addEventListener('pointerup', onPointerUp, { passive: true })
     window.addEventListener('pointercancel', onPointerUp, { passive: true })
+    window.addEventListener('contextmenu', onPointerUp, { passive: true })
     document.addEventListener('keydown', onKeyDown)
 
     return () => {
       if (restTimer) clearTimeout(restTimer)
+      if (nudgeTimer) clearTimeout(nudgeTimer)
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('touchstart', onTouchStart)
@@ -517,6 +551,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       el.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerUp)
+      window.removeEventListener('contextmenu', onPointerUp)
       document.removeEventListener('keydown', onKeyDown)
       viewShifters.delete(el)
       // A fold mid-close when the transcript goes: its timer goes with it.
@@ -524,7 +559,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       cancelAnimationFrame(saveFrameRef.current)
       saveFrameRef.current = 0
     }
-  }, [move, scrollToBottom, setChip])
+  }, [keepEnd, move, scrollToBottom, setChip])
 
   // A view too short to scroll never comes to rest by scrolling, so on touch
   // a session's content appearing counts as a rest once (the transcript
@@ -561,6 +596,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     cancelAnimationFrame(saveFrameRef.current)
     saveFrameRef.current = 0
     const saved = sessionId ? savedPositions.get(sessionId) : undefined
+    nudgeFromRef.current = null
     pendingRestoreRef.current = saved ? { ...saved, until: Date.now() + RESTORE_WAIT_MS } : null
   }, [sessionId])
 
@@ -592,9 +628,15 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     onViewShiftRef.current?.()
   }, [columnWidth])
 
+  const seenRef = useRef<{ sessionId?: string; totalLen: number; promptId?: string }>({ totalLen: 0 })
   useLayoutEffect(() => {
     let behavior: ScrollBehavior = 'auto'
-    if (isUserMessage) {
+    // A prompt added to the chat on screen, not one that was already last when
+    // an older page landed or the chat was opened.
+    const seen = seenRef.current
+    const sent = promptId !== undefined && promptId !== seen.promptId && seen.sessionId === sessionId && seen.totalLen > 0 && (totalLen ?? 0) > seen.totalLen
+    seenRef.current = { sessionId, totalLen: totalLen ?? 0, promptId: promptId ?? (seen.sessionId === sessionId ? seen.promptId : undefined) }
+    if (sent) {
       // Sending in a session returns it to the live end: a glide when the
       // reader was a short way up (as a prompt jump within two screens),
       // a jump from further back.
@@ -609,13 +651,15 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     if (pendingRestoreRef.current && tryRestore()) return
     if (followsEnd(followMode.current)) {
       syncAnchor()
+      // Pressed on the transcript (selecting text): the lift pins the end.
+      if (pointerDownRef.current && !sent) return
       // A glide to the end is under way (Jump to latest, a send): a delta
       // must not cut it short with an instant write; it lands on the end
       // as it finishes.
       if (behavior === 'auto' && smoothScrollFinishRef.current) return
       scrollToBottom(behavior)
     }
-  }, [totalLen, lastContent, isUserMessage, move, scrollToBottom, syncAnchor, tryRestore])
+  }, [totalLen, lastContent, promptId, sessionId, move, scrollToBottom, syncAnchor, tryRestore])
 
   useEffect(() => {
     if (!isEmpty) return
@@ -623,19 +667,6 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     setChip(false)
     if (scrollRef.current) scrollRef.current.scrollTop = 0
   }, [isEmpty, move, setChip])
-
-  /** Put a view that follows the end back on it, unless the reader or a glide has hold of it. */
-  const keepEnd = useCallback(() => {
-    const el = scrollRef.current
-    if (!el || !followsEnd(followMode.current) || pointerDownRef.current) return
-    // A glide to the end is under way; it settles on the new end itself.
-    if (smoothScrollFinishRef.current) return
-    const target = Math.max(0, el.scrollHeight - el.clientHeight)
-    if (Math.abs(el.scrollTop - target) > 0.5) {
-      el.scrollTop = target
-      lastScrollTopRef.current = el.scrollTop
-    }
-  }, [])
 
   const hasContent = !isEmpty
   useEffect(() => {
@@ -652,6 +683,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       // not read as the reader scrolling up from where they were before.
       lastContentHeightRef.current = nextContentHeight
       lastScrollHeightRef.current = el.scrollHeight
+      lastViewHeightRef.current = el.clientHeight
       lastScrollTopRef.current = el.scrollTop
       if (!followsEnd(followMode.current)) {
         // Content arrived below a reader set down on the end: the way back is open again.
@@ -709,7 +741,10 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
   /** The end is kept in view as content arrives. */
   const isFollowing = useCallback(() => followsEnd(followMode.current), [])
   /** The app moved the view away from the end (a prompt jump): stop following it. */
-  const stopFollowing = useCallback(() => move({ type: 'leave' }), [move])
+  const stopFollowing = useCallback(() => {
+    nudgeFromRef.current = null
+    move({ type: 'leave' })
+  }, [move])
 
   return {
     scrollRef,

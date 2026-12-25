@@ -6,14 +6,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, render } from '@testing-library/react'
-import { _resetScrollMemoryForTests, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/saved-scroll-position'
 import { useFakeTimers } from '../fake-timers'
 
 let hook: ReturnType<typeof useAutoFollowScroll> | null = null
 const originalResizeObserver = globalThis.ResizeObserver
 
-function Harness({ totalLen, isUserMessage, lastContent }: { totalLen: number; isUserMessage: boolean; lastContent: string }) {
-  hook = useAutoFollowScroll({ totalLen, isUserMessage, lastContent, isEmpty: false })
+function Harness({ totalLen, promptId, lastContent }: { totalLen: number; promptId?: string; lastContent: string }) {
+  hook = useAutoFollowScroll({ totalLen, promptId, lastContent, isEmpty: false })
   return (
     <div ref={hook.scrollRef}>
       <div ref={hook.contentRef}>content</div>
@@ -48,7 +49,7 @@ function fakeScroller(el: HTMLDivElement) {
 }
 
 function setup(scrollTop: number) {
-  const view = render(<Harness totalLen={1} isUserMessage={false} lastContent="a" />)
+  const view = render(<Harness totalLen={1} lastContent="a" />)
   const el = hook!.scrollRef.current!
   const scroller = fakeScroller(el)
   scroller.box.scrollTop = scrollTop
@@ -59,14 +60,14 @@ function setup(scrollTop: number) {
 describe('useAutoFollowScroll — sending', () => {
   it('glides to the end when the reader was a screen up', () => {
     const { rerender, glides, box } = setup(1800)
-    rerender(<Harness totalLen={2} isUserMessage lastContent="hi" />)
+    rerender(<Harness totalLen={2} promptId="p1" lastContent="hi" />)
     expect(glides).toEqual([{ top: 2400, behavior: 'smooth' }])
     expect(box.scrollTop).toBe(1800)
   })
 
   it('jumps when the reader was far back', () => {
     const { rerender, glides, box } = setup(0)
-    rerender(<Harness totalLen={2} isUserMessage lastContent="hi" />)
+    rerender(<Harness totalLen={2} promptId="p1" lastContent="hi" />)
     expect(glides).toEqual([])
     expect(box.scrollTop).toBe(2400)
   })
@@ -75,11 +76,11 @@ describe('useAutoFollowScroll — sending', () => {
     // Hold the glide's fallback timer: a slow parallel run must not end it.
     const timers = useFakeTimers()
     const { rerender, glides, box, el } = setup(1800)
-    rerender(<Harness totalLen={2} isUserMessage lastContent="hi" />)
+    rerender(<Harness totalLen={2} promptId="p1" lastContent="hi" />)
     expect(glides).toHaveLength(1)
 
     box.scrollHeight = 3200
-    rerender(<Harness totalLen={3} isUserMessage={false} lastContent="hello" />)
+    rerender(<Harness totalLen={3} lastContent="hello" />)
     expect(box.scrollTop).toBe(1800)
 
     act(() => { el.dispatchEvent(new Event('scrollend')) })

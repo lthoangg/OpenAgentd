@@ -1,5 +1,5 @@
 /** Where transcript rows are in the page, for the view hold and prompt jumps. */
-import { firstBlockInView, savedAnchorId } from '@/hooks/useAutoFollowScroll'
+import { firstBlockInView, savedAnchorId } from '@/hooks/saved-scroll-position'
 import type { TurnItem } from '@/utils/turns'
 
 /** ``el``'s top in the scroller's content, which scrolling does not change. */

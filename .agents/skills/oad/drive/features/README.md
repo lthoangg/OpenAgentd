@@ -8,6 +8,7 @@ view; find code paths in the source when you need them.
 | Feature | Journey | What a pass proves |
 |---|---|---|
 | [Send a message](message.md) | `message` | A new session in a folder opened through the UI; the reply streams in; the server stored the turn |
+| [Opening a chat at its end](follow-end.md) | `follow-end` | Chats of 6, 12 and 24 one-line exchanges open at the last reply; so does one after Jump to latest and a look at another chat, and one opened while it runs; a nudge up at the end does not stop following |
 | [Opening a chat whose history does not come](history-load.md) | `history-load` | A chat whose history request fails says "Can't reach the server" with Retry, not "Ask anything"; Retry loads it |
 | [Reload while a tool runs](tool-reload.md) | `tool-reload` | The reply is saved before its tool ends; after a reload the running call shows once and ends in place |
 | [Links in the transcript](links.md) | `links` | Bare URLs in a reply and in the prompt bubble are links without the sentence's period; a public one opens in a new tab, a `localhost` one in the Preview tab |

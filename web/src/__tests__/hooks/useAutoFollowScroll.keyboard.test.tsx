@@ -6,7 +6,8 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, render } from '@testing-library/react'
-import { KEYBOARD_SETTLE_MS, _resetScrollMemoryForTests, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { KEYBOARD_SETTLE_MS, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/saved-scroll-position'
 
 let hook: ReturnType<typeof useAutoFollowScroll> | null = null
 

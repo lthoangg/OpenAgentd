@@ -68,13 +68,14 @@ impl Without {
     }
 
     /// Whether a request refused with `e` is worth sending again this way.
-    /// Only a 400 says a model takes no images: a request that is too large
-    /// with them says nothing about the model.
+    /// Only a 400, or llama-server's 500 (the one 500 that is not retried, see
+    /// `retry::is_retryable_http`), says a model takes no images: a request
+    /// that is too large with them says nothing about the model.
     pub(super) fn answers(&self, e: &ModelError) -> bool {
         let ModelError::Agent(AgentError::Request { status: Some(status), .. }) = e else { return false };
         match self {
             Without::Files(_) => matches!(status, 400 | 413 | 415 | 422),
-            Without::Images => *status == 400,
+            Without::Images => matches!(status, 400 | 500),
         }
     }
 

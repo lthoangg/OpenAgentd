@@ -922,6 +922,24 @@ async fn a_summary_refused_over_media_is_asked_again_without_it() {
     assert_eq!(provider.calls.lock().unwrap().len(), 1, "no media: the refusal stands");
 }
 
+/// llama-server without a projector refuses images with a 500: the summary
+/// goes again without them, not five times with them.
+#[tokio::test(start_paused = true)]
+async fn a_summary_refused_over_images_with_a_server_error_is_asked_again_without_them() {
+    let body = r#"{"error":{"code":500,"message":"image input is not supported - hint: provide the mmproj","type":"server_error"}}"#;
+    let refusal = appv3_providers::mock::MockTurn::Error(appv3_providers::ProviderError::http(500, "http://localhost:8080/v1", body.into(), vec![]));
+    let picture = ChatMessage::User {
+        content: None,
+        parts: Some(vec![ContentBlock::text("look"), ContentBlock::ImageData { data: "iVBORw0KGgo=".into(), media_type: "image/png".into() }]),
+        meta: Default::default(),
+    };
+    let provider = Arc::new(MockProvider::new(vec![refusal, MockProvider::text("Summary.")]));
+    let state = compact_with(&hook_with(provider.clone()), vec![picture, ChatMessage::assistant("Seen.")]).await;
+    summary_index(&state);
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    assert!(!format!("{:?}", summariser_request(&provider, 1)).contains("ImageData"));
+}
+
 /// A provider may let a summary request call a tool (Gemini keeps the
 /// declarations for the cache and does not enforce `tool_choice: none`); the
 /// summary is then asked again with no tools at all.

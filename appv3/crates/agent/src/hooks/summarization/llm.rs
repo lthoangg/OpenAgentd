@@ -184,9 +184,10 @@ struct SummaryReply {
     called_tool: bool,
 }
 
-/// The provider rejected the request itself (malformed, or too long).
+/// The provider rejected the request itself (malformed, too long, or a 500
+/// over its images: the one 500 that is not retried).
 fn refused(result: &Result<SummaryReply, crate::streaming::ModelError>) -> bool {
-    matches!(result, Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400 | 413), .. })))
+    matches!(result, Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400 | 413 | 500), .. })))
 }
 
 /// Characters kept of each end of a result [`cut_newest_results`] cuts.

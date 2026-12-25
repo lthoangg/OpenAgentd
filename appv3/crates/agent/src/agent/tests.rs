@@ -515,6 +515,46 @@ async fn images_refused_by_the_provider_are_left_out_and_the_turn_goes_on() {
     assert_eq!(sent_images(&provider.calls.lock().unwrap()[2].0), 0, "a text-only model is not sent images again");
 }
 
+fn http_500(message: &str) -> appv3_providers::mock::MockTurn {
+    let body = serde_json::json!({"error": {"code": 500, "message": message, "type": "server_error"}}).to_string();
+    appv3_providers::mock::MockTurn::Error(appv3_providers::ProviderError::http(500, "http://localhost:8080/v1", body, vec![]))
+}
+
+/// llama-server without a projector refuses images with a 500. That is the
+/// same refusal as a 400, not a server error to wait out.
+#[tokio::test(start_paused = true)]
+async fn images_refused_with_a_server_error_are_left_out_too() {
+    use appv3_providers::mock::MockProvider;
+    let model = "mock:llama-text-only";
+    let refusal = http_500("image input is not supported - hint: if this is unexpected, you may need to provide the mmproj");
+    let provider = Arc::new(MockProvider::new(vec![refusal, MockProvider::text("I can't see it."), MockProvider::text("Still here.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some(model.into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![with_image("what is this?")], run_opts(root.path(), None)).await.unwrap();
+    agent.run(vec![with_image("and this?")], run_opts(root.path(), None)).await.unwrap();
+
+    let sent: Vec<usize> = provider.calls.lock().unwrap().iter().map(|c| sent_images(&c.0)).collect();
+    assert_eq!(sent, [1, 0, 0], "one retry, then the model is known to take none");
+}
+
+/// Any other 500 is a server that is unwell: the same request goes again,
+/// images included, and the model keeps taking them.
+#[tokio::test(start_paused = true)]
+async fn an_ordinary_server_error_keeps_the_images() {
+    use appv3_providers::mock::MockProvider;
+    let model = "mock:unwell";
+    let provider = Arc::new(MockProvider::new(vec![http_500("failed to process image"), MockProvider::text("A chart.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some(model.into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![with_image("what is this?")], run_opts(root.path(), None)).await.unwrap();
+
+    let sent: Vec<usize> = provider.calls.lock().unwrap().iter().map(|c| sent_images(&c.0)).collect();
+    assert_eq!(sent, [1, 1]);
+    assert!(appv3_providers::registry::may_take_images(Some(model)));
+}
+
 /// A 400 for a request without images is the request's fault: no retry.
 #[tokio::test(start_paused = true)]
 async fn a_refused_request_without_images_is_not_retried() {

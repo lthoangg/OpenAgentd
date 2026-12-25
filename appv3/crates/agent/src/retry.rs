@@ -226,8 +226,19 @@ pub fn network_retry_delay() -> f64 {
     NETWORK_RETRY_MIN_DELAY + rand::random::<f64>() * (NETWORK_RETRY_MAX_DELAY - NETWORK_RETRY_MIN_DELAY)
 }
 
-/// Whether an HTTP status/body is retryable.
+/// llama-server's answer to an image when it runs without a projector: a 500,
+/// though the request is refused for good. Its other 500s stay server errors.
+fn refuses_images(status: u16, body: &str) -> bool {
+    status == 500
+        && serde_json::from_str::<Value>(body).is_ok_and(|b| b.pointer("/error/message").and_then(Value::as_str).is_some_and(|m| m.starts_with("image input is not supported")))
+}
+
+/// Whether an HTTP status/body is retryable. Of the 500s, only an image
+/// refusal is not, so a 500 that ends as [`AgentError::Request`] is one.
 pub fn is_retryable_http(status: u16, body: &str) -> bool {
+    if refuses_images(status, body) {
+        return false;
+    }
     if status == 408 || status == 429 {
         return true;
     }

@@ -142,6 +142,13 @@ function loadSessionKey(generation: number, sessionId: string, workspace?: strin
   return `${generation}\u0000${sessionId}\u0000${workspace ?? ''}`
 }
 
+/**
+ * Loads are numbered as they start: one that lands after a load started later
+ * describes an older moment, and is dropped.
+ */
+let lastLoadStarted = 0
+let newestLoadLanded = 0
+
 /** See `loadSession` in `types.ts`. */
 type LoadSessionOptions = Parameters<AgentStore['loadSession']>[2]
 
@@ -153,6 +160,8 @@ async function loadSessionImpl(
   options?: LoadSessionOptions,
 ): Promise<void> {
   const gen = get()._sessionGeneration
+  const load = ++lastLoadStarted
+  const superseded = () => get()._sessionGeneration !== gen || load < newestLoadLanded
   const settingsSeq = get().runSettingsState.seq
   // A fresh open (history not here yet) may take the page a sidebar hover
   // prefetched. Its earlier start time only treats more live content as
@@ -177,7 +186,8 @@ async function loadSessionImpl(
     const history = await (prefetched?.promise.catch(() => sessionHistory(sessionId)) ?? sessionHistory(sessionId))
     if (options?.holdUntil) await options.holdUntil.catch(() => {})
 
-    if (get()._sessionGeneration !== gen) return
+    if (superseded()) return
+    newestLoadLanded = load
 
     set((draft) => {
       draft.sessionId = sessionId
@@ -435,7 +445,7 @@ async function loadSessionImpl(
       void get().loadAgentStatus(workspace, gen, sessionId)
     }
   } catch (err) {
-    if (get()._sessionGeneration !== gen) return
+    if (superseded()) return
     set((draft) => {
       // A dropped connection is the banner's to report, so it raises no
       // toast; the transcript says it could not load and offers Retry
@@ -477,6 +487,11 @@ export function loadSessionOnce(
   })
   inflightLoadSession.set(inflightKey, promise)
   return promise
+}
+
+/** A page asked for earlier in this visit is still on its way. */
+export function isLoadInflight(generation: number, sessionId: string, workspace?: string | null): boolean {
+  return inflightLoadSession.has(loadSessionKey(generation, sessionId, workspace))
 }
 
 /** Let the next load of this visit fetch afresh instead of joining the one in flight. */

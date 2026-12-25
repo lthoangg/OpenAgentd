@@ -16,7 +16,7 @@ const mockSessionHistory = mock(async () => ({})) as any
 }))
 
 import { useAgentStore } from "@/stores/useAgentStore"
-import { runOf } from "@/stores/useAgentStore/run-state"
+import { isRunLive, runOf } from "@/stores/useAgentStore/run-state"
 import type { ContentBlock } from "@/api/types"
 
 const id = (n: number) => `01a18c00-0000-7000-8000-00000000000${n}`
@@ -209,5 +209,39 @@ describe("a tool running at the re-attach", () => {
 
     attach().onEvent("tool_start", { agent: "lead", name: "shell", tool_call_id: "c1", arguments: "{}", elapsed_ms: 300_000 })
     expect(elapsed()).toBeGreaterThanOrEqual(300_000)
+  })
+})
+
+describe("history reads that land out of order", () => {
+  it("keeps the newer page when an older one lands last", async () => {
+    const landing: Array<(page: unknown) => void> = []
+    mockSessionHistory.mockImplementation(() => new Promise((resolve) => landing.push(resolve)))
+    const older = store().loadSession("s1", "/repo")
+    const newer = store().reconcileTurnTail("s1", "/repo")
+    await settle()
+
+    landing[1](page([user, reply(2, "Final answer.")], false))
+    await newer
+    landing[0](page([user], true))
+    await older
+    expect(shown()).toEqual(["user:go", "text:Final answer."])
+    expect(isRunLive(store().sessionRun)).toBe(false)
+  })
+
+  it("keeps the finished turn when a page asked for during it lands last", async () => {
+    const landing: Array<(page: unknown) => void> = []
+    mockSessionHistory.mockImplementation(() => new Promise((resolve) => landing.push(resolve)))
+    mockSessionHistorySince.mockImplementation(async () => page([reply(2, "Final answer.")], false))
+    const older = store().loadSession("s1", "/repo")
+    useAgentStore.setState({ sessionRun: runOf(false) })
+    const newer = store().reconcileTurnTail("s1", "/repo")
+    await settle()
+
+    landing[1]?.(page([user, reply(2, "Final answer.")], false))
+    await newer
+    landing[0](page([user], true))
+    await older
+    expect(shown()).toEqual(["user:go", "text:Final answer."])
+    expect(isRunLive(store().sessionRun)).toBe(false)
   })
 })

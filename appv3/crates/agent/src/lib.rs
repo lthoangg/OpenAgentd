@@ -56,6 +56,7 @@ pub mod turn_files;
 pub mod util;
 pub mod workspace_changes;
 pub mod workspace_files;
+pub mod workspace_git;
 pub mod workspace_groups;
 pub mod workspace_messages;
 pub mod workspace_note;

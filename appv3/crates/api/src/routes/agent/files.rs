@@ -9,6 +9,7 @@ use crate::util::*;
 use crate::AppState;
 use appv3_agent::manager;
 use appv3_agent::session::session_workspace_dir;
+use appv3_agent::workspace_git::READ_ONLY_GIT;
 use appv3_db as db;
 use appv3_tools::ignores::{is_gitignored, is_skipped_in_ignored_dir, load_gitignore, BUILD_DIR_NAMES, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
 use axum::extract::{Path as AxPath, State};
@@ -38,19 +39,6 @@ const JUNK_FILE_NAMES: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini"];
 fn is_unlisted_ignored_name(name: &str) -> bool {
     JUNK_FILE_NAMES.contains(&name) || name == ".env" || name.starts_with(".env.")
 }
-/// Global flags for the panels' read-only git calls, which run after every
-/// agent tool call. Without them `git status` and `git diff` take
-/// `.git/index.lock` to save a refreshed index, so the agent's own `git
-/// add`/`commit` collides with them, and a killed call strands the lock.
-/// `git diff` ignores `--no-optional-locks`, hence `diff.autoRefreshIndex`.
-/// `core.fsmonitor=false` and `log.showSignature=false`: a repo's own config
-/// must not command a program from these calls; the diff-producing ones add
-/// `--no-ext-diff --no-textconv` for the same reason. The boundary, by
-/// decision: a `filter.*.clean` the repo configures still runs, because Git
-/// LFS needs it, and the user's own discard, undo and revert run git as the
-/// user would, hooks included.
-const READ_ONLY_GIT: [&str; 7] = ["--no-optional-locks", "-c", "diff.autoRefreshIndex=false", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false"];
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/{session_id}/uploads/{filename}", get(get_upload))

@@ -1,8 +1,10 @@
 //! Reading a turn's stream events: the reply, what ended the run, the
 //! usage, and the files the agent edited.
 
+use super::remote::{newest_reply, replies_between};
 use crate::cli::RunOutput;
 use serde_json::{json, Map, Value};
+
 use std::collections::BTreeSet;
 use std::io::Write;
 
@@ -75,6 +77,11 @@ pub struct Follow {
     pub saw_done: bool,
     /// A later turn began: its first reply text starts a new paragraph.
     pub new_turn: bool,
+    /// Where the turn being read starts in `reply`.
+    turn_start: usize,
+    /// The first and last reply ids the turn's `done` named: the outer
+    /// `None` is a server that names none, the inner a turn with no reply.
+    replies: Option<Option<(String, String)>>,
     /// The run checks its work before it ends (`--final-check`): it answers
     /// more than once, and its last answer is its result.
     pub final_check: bool,
@@ -112,6 +119,8 @@ impl Follow {
             saw_events: false,
             saw_done: false,
             new_turn: false,
+            turn_start: 0,
+            replies: None,
             final_check: false,
             limits: None,
             call_text: String::new(),
@@ -203,6 +212,10 @@ impl Follow {
             }
             "done" => {
                 self.saw_done = true;
+                self.replies = data.get("metadata").and_then(|m| m.get("replies")).map(|r| {
+                    let id = |k: &str| r.get(k).and_then(Value::as_str).map(String::from);
+                    id("first").zip(id("last"))
+                });
                 return Ok(Step::Done);
             }
             _ => {}
@@ -215,6 +228,45 @@ impl Follow {
     pub fn next_turn(&mut self) {
         self.saw_done = false;
         self.new_turn = true;
+        self.turn_start = self.reply.len();
+        self.replies = None;
+    }
+
+    /// After a followed turn ended: adds the replies in `messages` (the
+    /// history, oldest first) between `seen` and that turn's first, which
+    /// belong to a turn that ran unseen before it, and moves `seen` to the
+    /// turn's last. Replies after that one are left for the next look.
+    pub fn account(&mut self, out: &mut impl Write, messages: &[Value], seen: &mut Option<String>) -> std::io::Result<()> {
+        match self.replies.take() {
+            None => *seen = newest_reply(messages).or(seen.take()),
+            Some(None) => {}
+            Some(Some((first, last))) => {
+                if seen.is_some() {
+                    self.add_missed(out, &replies_between(messages, seen.as_deref(), &first))?;
+                }
+                *seen = Some(last);
+            }
+        }
+        Ok(())
+    }
+
+    /// Puts `text` before the reply of the turn just read. Text output has
+    /// printed that reply by now, so there it comes after.
+    fn add_missed(&mut self, out: &mut impl Write, text: &str) -> std::io::Result<()> {
+        if self.reply.len() == self.turn_start {
+            return self.add_unseen(out, text);
+        }
+        if text.is_empty() {
+            return Ok(());
+        }
+        if self.output == RunOutput::Text {
+            write!(out, "\n\n{text}")?;
+            out.flush()?;
+        }
+        // A later turn's reply already starts with its blank line.
+        let text = if self.turn_start == 0 { format!("{text}\n\n") } else { format!("\n\n{text}") };
+        self.reply.insert_str(self.turn_start, &text);
+        Ok(())
     }
 
     /// Replies of turns that ran without the run seeing their events, read
@@ -344,6 +396,67 @@ mod tests {
         f.add_unseen(&mut out, "").unwrap();
         assert_eq!(f.reply, "Started.\n\nBuilt.\n\nChecked.");
         assert_eq!(String::from_utf8(out).unwrap(), f.reply);
+    }
+
+    fn history(replies: &[(&str, &str)]) -> Vec<Value> {
+        let prompt = json!({"id": "p", "role": "user", "content": "go"});
+        std::iter::once(prompt).chain(replies.iter().map(|(id, text)| json!({"id": id, "role": "assistant", "content": text}))).collect()
+    }
+
+    /// Reads one turn that says `text` and whose `done` carries `metadata`.
+    fn read_turn(f: &mut Follow, text: &str, metadata: Value) {
+        let mut out = Vec::new();
+        f.on(&mut out, "message", &json!({"agent": "code", "text": text}).to_string()).unwrap();
+        f.on(&mut out, "done", &json!({"metadata": metadata}).to_string()).unwrap();
+    }
+
+    /// A follow-up turn that is over before the history is read is not taken
+    /// for shown: its reply is still there to add, once.
+    #[test]
+    fn a_follow_up_that_ends_before_the_next_look_is_not_lost() {
+        let mut f = follow(RunOutput::Result);
+        let mut out = Vec::new();
+        let mut seen = Some("p".to_string());
+        read_turn(&mut f, "Started.", json!({"replies": {"first": "a", "last": "a"}}));
+        let messages = history(&[("a", "Started."), ("b", "Built.")]);
+        f.account(&mut out, &messages, &mut seen).unwrap();
+        assert_eq!(seen.as_deref(), Some("a"));
+        f.add_unseen(&mut out, &super::super::remote::replies_since(&messages, seen.as_deref())).unwrap();
+        assert_eq!(f.reply, "Started.\n\nBuilt.");
+    }
+
+    /// The first turn, or one between two followed turns, ended unseen: its
+    /// reply goes where it was said.
+    #[test]
+    fn a_turn_missed_before_a_followed_one_is_added_in_its_place() {
+        let mut out = Vec::new();
+        let mut f = follow(RunOutput::Result);
+        let mut seen = Some("p".to_string());
+        read_turn(&mut f, "Second.", json!({"replies": {"first": "b", "last": "b"}}));
+        f.account(&mut out, &history(&[("a", "First."), ("b", "Second.")]), &mut seen).unwrap();
+        assert_eq!(f.reply, "First.\n\nSecond.");
+
+        f.next_turn();
+        read_turn(&mut f, "Fourth.", json!({"replies": {"first": "d", "last": "d"}}));
+        f.account(&mut out, &history(&[("a", "First."), ("b", "Second."), ("c", "Third."), ("d", "Fourth.")]), &mut seen).unwrap();
+        assert_eq!(f.reply, "First.\n\nSecond.\n\nThird.\n\nFourth.");
+        assert_eq!(seen.as_deref(), Some("d"));
+        assert!(out.is_empty(), "result output prints nothing until the end");
+    }
+
+    #[test]
+    fn a_turn_without_a_reply_or_from_an_older_server_adds_nothing() {
+        let mut out = Vec::new();
+        let messages = history(&[("a", "Started.")]);
+        let mut f = follow(RunOutput::Text);
+        let mut seen = Some("p".to_string());
+        f.on(&mut out, "done", r#"{"metadata":{"replies":null}}"#).unwrap();
+        f.account(&mut out, &messages, &mut seen).unwrap();
+        assert_eq!(seen.as_deref(), Some("p"));
+        f.on(&mut out, "done", r#"{"metadata":{}}"#).unwrap();
+        f.account(&mut out, &messages, &mut seen).unwrap();
+        assert_eq!(seen.as_deref(), Some("a"), "an older server names no replies");
+        assert!(out.is_empty() && f.reply.is_empty());
     }
 
     #[test]

@@ -549,6 +549,9 @@ async fn turn_prompt_authors_tell_the_user_from_agents() {
     let a1 = save_message(&pool, &s.id, NewMessage::assistant(Some("a1".into()))).await.unwrap();
     let boundary = last_assistant_seq(&pool, &s.id).await.unwrap();
     assert_eq!(boundary, a1.seq);
+    let a1_id = appv3_db::codec::api_uuid(&a1.id);
+    assert_eq!(turn_reply_span(&pool, &s.id, 0).await.unwrap(), Some((a1_id.clone(), a1_id)));
+    assert_eq!(turn_reply_span(&pool, &s.id, boundary).await.unwrap(), None, "no reply since");
     assert_eq!(turn_prompt_authors(&pool, &s.id, boundary).await.unwrap(), TurnPromptAuthors::default(), "nothing since");
 
     let with = |k: &str, v: serde_json::Value| {

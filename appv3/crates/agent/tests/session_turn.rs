@@ -70,6 +70,10 @@ async fn tool_turn_persists_and_streams_like_v2() {
     assert_eq!(roles, vec!["user", "assistant", "tool", "assistant"]);
     assert_eq!(appv3_db::codec::api_uuid(&rows[0].id), mid);
     assert_eq!(rows[3].content.as_deref(), Some("The file says hello world."));
+    // `done` names the turn's own replies, for a reader of the history.
+    let done: serde_json::Value = serde_json::from_str(&events.last().unwrap().1).unwrap();
+    let id = |i: usize| appv3_db::codec::api_uuid(&rows[i].id);
+    assert_eq!(done["metadata"]["replies"], serde_json::json!({"first": id(1), "last": id(3)}));
     // No reasoning streamed, so there is no thinking time to record.
     assert!(rows[3].extra_json().unwrap().get("thinking_duration_ms").is_none());
     let tc = rows[1].tool_calls_json().unwrap();

@@ -660,6 +660,15 @@ impl AgentSession {
                 done_meta["changed_files"] = files;
             }
         }
+        // Which replies are this turn's: a reader of the history (`agentd
+        // run`) can tell them from those of a turn it did not follow.
+        let floor = self.turn_floor.lock().unwrap().as_ref().filter(|(s, _)| s == session_id).map(|(_, seq)| *seq);
+        if let Some(seq) = floor {
+            match db::turn_reply_span(&self.pool, session_id, seq).await {
+                Ok(span) => done_meta["replies"] = json!(span.map(|(first, last)| json!({"first": first, "last": last}))),
+                Err(e) => tracing::warn!("turn_replies_failed session_id={} error={}", session_id, e),
+            }
+        }
         store().push_event(session_id, &events::done(Some(done_meta)), true);
         store().mark_done(session_id);
         crate::session_activity::set_housekeeping(session_id, false);

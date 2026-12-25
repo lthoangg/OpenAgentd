@@ -51,11 +51,12 @@ impl Local {
             skill,
             ..Default::default()
         };
-        let (session_id, _, _) = service::dispatch_user_message(&session, dispatch).await.map_err(|e| anyhow!("{e}"))?;
+        let (session_id, _, message_id) = service::dispatch_user_message(&session, dispatch).await.map_err(|e| anyhow!("{e}"))?;
         let events = attach(&session_id).unwrap_or_else(|| Box::pin(futures::stream::empty()));
         let lead = vec![session.name()];
         let turn_started = tokio::sync::Mutex::new(appv3_agent::broadcaster::broadcaster().tap("session_turn_started"));
-        Ok(Local { pool, session, turn_started, started: Some(Started { session_id, events, lead }) })
+        let message_id = Some(appv3_db::codec::api_uuid(&message_id));
+        Ok(Local { pool, session, turn_started, started: Some(Started { session_id, message_id, events, lead }) })
     }
 
     /// The events of the turn running now, if one runs.
@@ -66,7 +67,7 @@ impl Local {
     /// The lead's newest messages, oldest first, as the API shows them.
     pub async fn messages(&self, session_id: &str) -> Result<Vec<serde_json::Value>> {
         let (rows, _, _) = appv3_db::history_page(&self.pool, session_id, None).await?;
-        Ok(rows.iter().map(|m| serde_json::json!({"id": m.id, "role": m.role, "kind": m.kind, "content": m.content})).collect())
+        Ok(rows.iter().map(|m| serde_json::json!({"id": appv3_db::codec::api_uuid(&m.id), "role": m.role, "kind": m.kind, "content": m.content})).collect())
     }
 
     /// Waits up to `most` for a turn of `session_id` to start.

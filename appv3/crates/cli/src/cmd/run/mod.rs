@@ -171,6 +171,8 @@ impl Backend {
 /// the lead agent's events carry.
 struct Started {
     session_id: String,
+    /// The id of the message the run sent.
+    message_id: Option<String>,
     events: Events,
     lead: Vec<String>,
 }
@@ -284,7 +286,10 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
             (Backend::Local(l), started)
         }
     };
-    let Started { session_id, mut events, lead } = started;
+    // `seen`: the newest message the run has accounted for. Replies after it
+    // that no followed turn shows (a turn that ran and ended between two
+    // looks) are read from the history.
+    let Started { session_id, message_id: mut seen, mut events, lead } = started;
     tracing::info!("run_phase turn_started backend={}", if matches!(backend, Backend::Local(_)) { "local" } else { "server" });
     let mut f = Follow::new(output, lead);
     f.final_check = args.final_check;
@@ -298,11 +303,11 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
     let mut ending = follow_events(&mut f, &mut events, deadline).await?;
     drop(events);
     if matches!(ending, Ending::Ended) {
-        settle_if_unseen(&mut f, &backend, &session_id, deadline, args, output).await?;
+        settle_if_unseen(&mut f, &backend, &session_id, deadline, args, output, &mut seen).await?;
+        if f.saw_done && f.end.is_none() {
+            f.account(&mut std::io::stdout().lock(), &backend.messages(&session_id).await?, &mut seen)?;
+        }
     }
-    // The newest reply the run has shown: a turn that ran and ended between
-    // two looks (too quickly to attach to) is read from the history after it.
-    let mut seen = if matches!(ending, Ending::Ended) && f.end.is_none() { remote::newest_reply(&backend.messages(&session_id).await?) } else { None };
     while matches!(ending, Ending::Ended) && f.end.is_none() {
         ending = match next_turn(&backend, &session_id, deadline).await? {
             Next::Idle => {
@@ -317,7 +322,7 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
                 let ending = follow_events(&mut f, &mut events, deadline).await?;
                 drop(events);
                 if f.saw_done {
-                    seen = remote::newest_reply(&backend.messages(&session_id).await?);
+                    f.account(&mut std::io::stdout().lock(), &backend.messages(&session_id).await?, &mut seen)?;
                 }
                 ending
             }
@@ -350,17 +355,26 @@ fn timed_out(args: &RunArgs) -> End {
 /// Through a server, a turn that ended before the stream attached (or whose
 /// stream broke off) is read from the history: every reply since the run's
 /// message, of which text output prints what it has not printed yet.
-async fn settle_if_unseen(f: &mut Follow, backend: &Backend, session_id: &str, deadline: Option<tokio::time::Instant>, args: &RunArgs, output: RunOutput) -> Result<()> {
+async fn settle_if_unseen(
+    f: &mut Follow,
+    backend: &Backend,
+    session_id: &str,
+    deadline: Option<tokio::time::Instant>,
+    args: &RunArgs,
+    output: RunOutput,
+    seen: &mut Option<String>,
+) -> Result<()> {
     let Backend::Remote(r) = backend else { return Ok(()) };
     if f.saw_done || f.end.is_some() {
         return Ok(());
     }
     match r.settle(session_id, deadline).await? {
-        Some(reply) => {
+        Some((reply, newest)) => {
             if output == RunOutput::Text {
                 print!("{}", reply.strip_prefix(f.reply.as_str()).unwrap_or(&reply));
             }
             f.reply = reply;
+            *seen = newest.or(seen.take());
         }
         None => {
             backend.interrupt(session_id).await;

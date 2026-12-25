@@ -62,6 +62,7 @@ import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { takeDockAddMenuRequest, useDockAddMenuRequest } from './dock-add-menu-request'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
+import { revealFile, revealFileLabel } from '@/lib/reveal-file'
 
 /** The one glyph size of the strip's action buttons (and, in the tabs, of the ×). */
 const STRIP_ICON = 14
@@ -192,6 +193,9 @@ function tabPath(tab: DockTab, workspace: string): string | null {
   return absoluteWorkspacePath(workspace, path)
 }
 
+/** Whether the tab's file is gone from the workspace: nothing to reveal. */
+const isDeleted = (tab: DockTab) => (tab.type === 'file' ? tab.file.deleted === true : tab.type === 'diff' && tab.status === 'D')
+
 /**
  * The tab-strip items every tab's menu shares (terminal tabs add theirs
  * first), in order and groups: closing, then keeping, then the path. Close all stands apart from the
@@ -218,6 +222,7 @@ function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOther
   const hasRight = index >= 0 && index < tabs.length - 1
   const path = tabPath(tab, workspace)
   const changedPath = tab.type === 'diff' ? tab.path : tab.type === 'file' ? tab.file.path : null
+  const revealLabel = path && !isDeleted(tab) ? revealFileLabel() : null
   const item = (label: string, run: () => void, disabled = false, keys?: string) => (
     <MenuAction key={label} onDismiss={dismiss} onSelect={run} disabled={disabled} shortcut={keys}>
       {label}
@@ -236,6 +241,7 @@ function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOther
       preview && onKeep && item('Keep open', () => onKeep(tab.id)),
     ],
     [
+      path && revealLabel && item(revealLabel, () => { void revealFile(workspace, path) }),
       path && item('Copy path', () => { void copyText(path) }),
       changedPath && onRevealInGit && item('Show in Changes', () => onRevealInGit(changedPath)),
     ],

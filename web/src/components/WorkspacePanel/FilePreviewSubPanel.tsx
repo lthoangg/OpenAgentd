@@ -12,6 +12,7 @@ import { FilePreviewContent, CopyFileButton, canCopyFileContents } from '../File
 import { isMarkdownFile, isTableFile, type FileView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { copyText } from '@/lib/copy-text'
+import { revealFile, revealFileLabel } from '@/lib/reveal-file'
 import { downloadWorkspaceFile } from '@/lib/workspace-download'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
@@ -115,14 +116,17 @@ const ALWAYS_LISTED = () => true
  * the keyboard) opens a menu to copy it, absolute or relative; on a phone a
  * long-press opens the same choices as a sheet.
  */
-function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: string; mobile: boolean }) {
-  // The one copy menu while it shows: at the pointer, or (``at`` null) a phone's sheet.
+function FilePathLabel({ workspace, path, deleted, mobile }: { workspace: string; path: string; deleted: boolean; mobile: boolean }) {
+  // The one path menu while it shows: at the pointer, or (``at`` null) a phone's sheet.
   const [pathMenu, setPathMenu] = useState<{ at: { x: number; y: number } | null } | null>(null)
   const menuAt = pathMenu?.at ?? null
   const closeMenu = () => setPathMenu(null)
   const copyAbsolute = () => { void copyText(absoluteWorkspacePath(workspace, path)) }
   const copyRelative = () => { void copyText(path) }
+  const revealLabel = deleted ? null : revealFileLabel()
+  const reveal = () => { void revealFile(workspace, path) }
   const sheetItems: ActionSheetItem[] = [
+    ...(revealLabel ? [{ id: 'reveal', label: revealLabel, run: reveal }] : []),
     { id: 'copy-path', label: 'Copy path', run: copyAbsolute },
     { id: 'copy-relative-path', label: 'Copy relative path', run: copyRelative },
   ]
@@ -164,6 +168,11 @@ function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: s
       </Tooltip>
       {menuAt && (
         <ContextMenu at={menuAt} label={`Actions for ${path}`} onDismiss={closeMenu}>
+          {revealLabel && (
+            <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { closeMenu(); reveal() }}>
+              {revealLabel}
+            </button>
+          )}
           <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { closeMenu(); copyAbsolute() }}>
             Copy path
           </button>
@@ -257,7 +266,7 @@ export function FilePreviewSubPanel({
           </>
         }
       >
-        <FilePathLabel workspace={workspace} path={file.path} mobile={mobile} />
+        <FilePathLabel workspace={workspace} path={file.path} deleted={deleted} mobile={mobile} />
         {file.size > 0 && (
           <span className="hidden shrink-0 font-mono text-meta text-(--color-text-muted) md:inline">{formatBytes(file.size)}</span>
         )}

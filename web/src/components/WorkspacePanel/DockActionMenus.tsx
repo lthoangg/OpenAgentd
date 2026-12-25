@@ -14,6 +14,7 @@ import { MenuAction } from '@/components/ui/menu/menu-action'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { ChangedFileInfo } from './diff-helpers'
 import { copyText } from '@/lib/copy-text'
+import { revealFile, revealFileLabel } from '@/lib/reveal-file'
 import type { CommitAction, GitActions, GitActionsEvent } from './git-actions-state'
 
 export interface DockActionMenusProps {
@@ -58,6 +59,7 @@ export function DockActionMenus({
   const close = () => send({ type: 'close' })
   const askDiscard = (file: ChangedFileInfo) => send({ type: 'askDiscard', file })
   const askCommit = (action: CommitAction) => send({ type: 'askCommit', action })
+  const revealLabel = revealFileLabel()
   // The phone's sheets: the same choices as the right-click menus, as the
   // app's ActionSheet (destructive last). A row closes the sheet first.
   const file = actions.kind === 'fileMenu' && actions.at === null ? actions.file : null
@@ -65,6 +67,7 @@ export function DockActionMenus({
     ? [
         ...(hasWorkingDiff(file.path) ? [{ id: 'diff', label: 'Open diff in tab', run: () => onOpenDiffTab(file) }] : []),
         ...(file.status !== 'D' ? [{ id: 'open', label: 'Open file', run: () => onOpenFile(file.path) }] : []),
+        ...(revealLabel && file.status !== 'D' ? [{ id: 'reveal', label: revealLabel, run: () => { void revealFile(workspace, file.path) } }] : []),
         { id: 'copy-path', label: 'Copy path', run: () => copy(absoluteWorkspacePath(workspace, file.path)) },
         { id: 'copy-relative-path', label: 'Copy relative path', run: () => copy(file.path) },
         { id: 'discard', label: 'Discard changes…', danger: true, separatorBefore: true, run: () => askDiscard(file) },
@@ -147,6 +150,7 @@ export function DockActionMenus({
           <ContextMenu label={`Actions for ${f.path}`} onDismiss={close} at={fileMenu.at}>
             {hasWorkingDiff(f.path) && <MenuAction onDismiss={close} onSelect={() => onOpenDiffTab(f)}>Open diff in tab</MenuAction>}
             {f.status !== 'D' && <MenuAction onDismiss={close} onSelect={() => onOpenFile(f.path)}>Open file</MenuAction>}
+            {revealLabel && f.status !== 'D' && <MenuAction onDismiss={close} onSelect={() => { void revealFile(workspace, f.path) }}>{revealLabel}</MenuAction>}
             <MenuAction onDismiss={close} onSelect={() => copy(absoluteWorkspacePath(workspace, f.path))}>Copy path</MenuAction>
             <MenuAction onDismiss={close} onSelect={() => copy(f.path)}>Copy relative path</MenuAction>
             {MENU_DIVIDER}

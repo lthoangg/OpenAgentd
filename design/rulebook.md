@@ -230,7 +230,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 - **Provisional tab**: a file, diff or attachment opened from a list, a link or Quick Open opens as the canvas's one provisional tab, title in *italics*, and the next one replaces it. Double-click, Keep open, a comment on it, or moving it keeps it. Its tooltip and `aria-description` say so; its name stays the file's.
 - **Drag**: a tab slides along the strip (mouse and pen; touch scrolls it) and its neighbours make room; Escape puts it back. There is one strip and no panes.
 - **Overflow**: when the strip cannot show every tab, a `N ⌄` button lists them all (`menuitemradio`, the open one checked), N being how many are out of sight.
-- **Menu** (right-click, Shift+F10), in groups: Close, Close others, Close to the right | Close all | Keep open | Copy path, Show in Changes. Moving along the strip is the drag's and `⌥⇧←/→`'s. A right-click on the strip's free end opens the "+" menu there.
+- **Menu** (right-click, Shift+F10), in groups: Close, Close others, Close to the right | Close all | Keep open | Reveal in Finder (the desktop app, a server on this computer), Copy path, Show in Changes. Moving along the strip is the drag's and `⌥⇧←/→`'s. A right-click on the strip's free end opens the "+" menu there.
 - **Stepping**: `Ctrl+Tab` / `Ctrl+Shift+Tab` everywhere, plus the platform's pair: `⌘⇧]` / `⌘⇧[` on macOS, `Ctrl+PageDown` / `Ctrl+PageUp` elsewhere.
 - **Active Tab**: the sidebar's current-row wash (`listRowSurface(true)`, full `bg-key`), `text-(--color-text)`. No coloured edge, no border.
 - **Inactive Tab**: no fill, `text-(--color-text-muted)`, the sidebar row's hover wash.

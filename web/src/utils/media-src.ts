@@ -7,15 +7,24 @@ import { apiUrl } from '@/api/base-url'
 import { resolveApiUrl } from '@/api/client'
 import { workspaceRelativePath } from '@/utils/file-refs'
 
-const _VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v'] as const
+const _VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v']
+const _AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.wav', '.ogg', '.oga', '.opus', '.flac', '.aac', '.weba']
+
+export type MediaKind = 'image' | 'video' | 'audio'
 
 /** Return true if ``src`` references a file with a video extension. */
 export function isVideoSrc(src: string | undefined): boolean {
-  if (!src) return false
+  return src !== undefined && mediaKind(src) === 'video'
+}
+
+/** What to draw ``src`` with, by its extension: an image unless it names a video or audio file. */
+export function mediaKind(src: string): MediaKind {
   // Strip query string / fragment before extension check so
   // ``/api/agent/abc/media/clip.mp4?cache=123`` still matches.
   const cleaned = src.split(/[?#]/, 1)[0].toLowerCase()
-  return _VIDEO_EXTENSIONS.some((ext) => cleaned.endsWith(ext))
+  if (_VIDEO_EXTENSIONS.some((ext) => cleaned.endsWith(ext))) return 'video'
+  if (_AUDIO_EXTENSIONS.some((ext) => cleaned.endsWith(ext))) return 'audio'
+  return 'image'
 }
 
 /**
@@ -63,11 +72,8 @@ function insideWorkspace(src: string, workspace: string | undefined): string | n
 /**
  * Rewrite a markdown media ``src`` for rendering.
  *
- * Used for both images and videos — videos reach this helper through the
- * same ``![alt](file.ext)`` markdown path as images, because browsers don't
- * natively embed ``<video>`` from markdown. The downstream renderer
- * (``components/media/MarkdownMedia``) inspects the extension via ``isVideoSrc`` and swaps in
- * a ``<video controls>`` element when appropriate.
+ * Images, videos and audio all arrive as ``![alt](file.ext)``;
+ * ``components/media/MarkdownMedia`` picks the element with ``mediaKind``.
  *
  * Rules:
  * - Absolute URLs (http/https), data:, blob:, and protocol-relative (`//...`)

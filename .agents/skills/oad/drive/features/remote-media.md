@@ -1,8 +1,8 @@
 # Media from another site
 
-An image or video a reply points at another website shows a compact
-placeholder — "Image from example.com" with a **Load image** / **Load
-video** button, and the alt text when there is one — and loads only what
+An image, video or audio file a reply points at another website shows a
+compact placeholder — "Image from example.com" with a **Load image** /
+**Load video** / **Load audio** button, and the alt text when there is one — and loads only what
 the person asks for, one item at a time. The host shown is the real one
 (punycode for lookalikes, no userinfo). Workspace files, `data:`, `blob:`
 and this server's own `/api/` URLs load as before.
@@ -14,7 +14,7 @@ and this server's own `/api/` URLs load as before.
 - One click loads that one item; the keyboard loads it too.
 - An address stays loaded until the page is reloaded, also when the next
   message redraws the reply; an item that changes address asks again.
-- Markdown images, reference-style images, videos (extension routing),
+- Markdown images, reference-style images, videos and audio (extension routing),
   raw HTML images (`allowHtml`) and a `<picture>`'s remote `srcset`
   candidate are all covered; a remote `srcset` candidate is dropped.
 

@@ -1,13 +1,34 @@
-/** Images and videos inside Markdown prose (``utils/markdown``). */
+/** Images, videos and audio inside Markdown prose (``utils/markdown``). */
 import { memo, useState } from 'react'
-import { FileVideo, ImageOff } from 'lucide-react'
+import { FileHeadphone, FileVideo, ImageOff, type LucideIcon } from 'lucide-react'
 import { ImageLightbox } from '@/components/ImageLightbox'
 import { RemoteMediaPlaceholder } from '@/components/media/RemoteMedia'
 import { useImageReveal } from '@/hooks/useImageReveal'
 import { useImageBox } from '@/lib/image-size'
 import { cn } from '@/lib/utils'
-import { extractFileName, isVideoSrc } from '@/utils/media-src'
+import { extractFileName, mediaKind } from '@/utils/media-src'
 import { isRemoteMediaSrc, useRemoteMediaAsked } from '@/utils/remote-media'
+
+function FileCaption({ name }: { name: string | null }) {
+  if (!name) return null
+  return <span className="mt-1 block text-center text-xs text-(--color-text-muted) break-all">{name}</span>
+}
+
+/** Stands where media that cannot load would be, so the text around it holds. */
+function MediaUnavailable({ icon: Icon, label, fileName }: { icon: LucideIcon; label: string; fileName: string | null }) {
+  return (
+    <span className="my-2 inline-block max-w-full">
+      <span
+        className="inline-flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)"
+        title={label}
+      >
+        <Icon size={14} />
+        {label}
+      </span>
+      <FileCaption name={fileName} />
+    </span>
+  )
+}
 
 /** Inline video inside markdown prose.
  *
@@ -52,22 +73,7 @@ const MarkdownVideo = memo(function MarkdownVideo({
   const fileName = extractFileName(rawSrc, src)
 
   if (errored) {
-    return (
-      <span className="my-2 inline-block max-w-full">
-        <span
-          className="inline-flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)"
-          title={alt || 'Video unavailable'}
-        >
-          <FileVideo size={14} />
-          {alt || 'Video unavailable'}
-        </span>
-        {fileName && (
-          <span className="mt-1 block text-center text-xs text-(--color-text-muted) break-all">
-            {fileName}
-          </span>
-        )}
-      </span>
-    )
+    return <MediaUnavailable icon={FileVideo} label={alt || 'Video unavailable'} fileName={fileName} />
   }
 
   return (
@@ -96,25 +102,56 @@ const MarkdownVideo = memo(function MarkdownVideo({
         {/* Fallback text for environments without <video> support (rare). */}
         {alt || 'Video content'}
       </video>
-      {fileName && (
-        <span className="mt-1 block text-center text-xs text-(--color-text-muted) break-all">
-          {fileName}
-        </span>
-      )}
+      <FileCaption name={fileName} />
     </span>
   )
 })
 
-/** Inline image (or video) inside markdown prose.
+/**
+ * Inline audio inside markdown prose: its title, the native player and the
+ * file name. Memoized, and quiet about passing errors, for the reasons
+ * ``MarkdownVideo`` gives.
+ */
+const MarkdownAudio = memo(function MarkdownAudio({ src, alt, title, rawSrc }: {
+  src: string
+  alt: string
+  title?: string
+  rawSrc?: string
+}) {
+  const [errored, setErrored] = useState(false)
+  const fileName = extractFileName(rawSrc, src)
+
+  if (errored) return <MediaUnavailable icon={FileHeadphone} label={alt || 'Audio unavailable'} fileName={fileName} />
+
+  return (
+    <span className="my-2 block max-w-sm">
+      {alt && <span className="mb-1 block break-words">{alt}</span>}
+      <audio
+        src={src}
+        title={title}
+        aria-label={alt || fileName || 'Audio'}
+        controls
+        preload="metadata"
+        onError={(e) => {
+          const el = e.currentTarget
+          if (el.networkState === el.NETWORK_NO_SOURCE) setErrored(true)
+        }}
+        className="block w-full"
+      />
+      <FileCaption name={fileName} />
+    </span>
+  )
+})
+
+/** Inline image (or video, or audio) inside markdown prose.
  *
  * Clicks open the shared ``ImageLightbox`` for a full-screen preview —
  * identical UX to user-uploaded ``ImageAttachment`` thumbnails.  On load
  * failure, renders a compact broken-image placeholder instead of leaving
  * a blank alt-text gap that breaks paragraph flow.
  *
- * When ``src`` ends in a known video extension, delegates to ``MarkdownVideo``
- * so a generated clip embedded as ``![prompt](clip.mp4)`` gets an inline
- * HTML5 player without a new markdown syntax.
+ * A video or audio extension draws ``MarkdownVideo`` or ``MarkdownAudio``
+ * instead, so ``![prompt](clip.mp4)`` gets a player without a new syntax.
  */
 export function MarkdownImage({
   src,
@@ -143,36 +180,17 @@ export function MarkdownImage({
   const fileName = extractFileName(rawSrc, src)
 
   if (!src || errored) {
-    return (
-      <span className="my-2 inline-block max-w-full">
-        <span
-          className="inline-flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)"
-          title={alt || 'Image unavailable'}
-        >
-          <ImageOff size={14} />
-          {alt || 'Image unavailable'}
-        </span>
-        {fileName && (
-          <span className="mt-1 block text-center text-xs text-(--color-text-muted) break-all">
-            {fileName}
-          </span>
-        )}
-      </span>
-    )
+    return <MediaUnavailable icon={ImageOff} label={alt || 'Image unavailable'} fileName={fileName} />
   }
 
-  // Media from another site loads only when the person asks; the video
-  // placeholder leads to the same player.
+  const kind = mediaKind(src)
+  // Media from another site loads only when the person asks.
   if (isRemoteMediaSrc(src) && !remoteAsked) {
-    return <RemoteMediaPlaceholder kind={isVideoSrc(src) ? 'video' : 'image'} src={src} alt={alt} onLoad={askForRemote} />
+    return <RemoteMediaPlaceholder kind={kind} src={src} alt={alt} onLoad={askForRemote} />
   }
 
-  // Videos travel through the same ``![alt](path)`` markdown as images but
-  // render as <video> — extension-based routing keeps the markdown authoring
-  // contract identical for image and video tools.
-  if (isVideoSrc(src)) {
-    return <MarkdownVideo src={src} alt={alt} title={title} rawSrc={rawSrc} />
-  }
+  if (kind === 'video') return <MarkdownVideo src={src} alt={alt} title={title} rawSrc={rawSrc} />
+  if (kind === 'audio') return <MarkdownAudio src={src} alt={alt} title={title} rawSrc={rawSrc} />
 
   return (
     <span className="my-2 inline-block max-w-full">
@@ -212,11 +230,7 @@ export function MarkdownImage({
           )}
         />
       </button>
-      {fileName && (
-        <span className="mt-1 block text-center text-xs text-(--color-text-muted) break-all">
-          {fileName}
-        </span>
-      )}
+      <FileCaption name={fileName} />
       <ImageLightbox
         src={src}
         alt={alt}

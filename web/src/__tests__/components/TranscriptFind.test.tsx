@@ -3,7 +3,7 @@
  * through them with Enter / Shift+Enter, and closes on Escape.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { TranscriptFind } from '@/components/TranscriptFind'
 
@@ -38,6 +38,30 @@ describe('TranscriptFind', () => {
     expect(screen.getByRole('status').textContent).toBe('1 of 2')
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
     expect(screen.getByRole('status').textContent).toBe('2 of 2')
+  })
+
+  it('does not scroll back to its match when the transcript changes under it', async () => {
+    const scrolled: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.textContent ?? '') }
+    try {
+      const { container } = renderFind()
+      const box = screen.getByRole('searchbox', { name: 'Find in session' })
+      fireEvent.change(box, { target: { value: 'pool' } })
+      expect(scrolled).toHaveLength(1)
+
+      // A streamed reply adds a match below.
+      const line = document.createElement('p')
+      line.textContent = 'Another pool.'
+      container.querySelector('.oa-chat-scroll')!.append(line)
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('1 of 3'))
+      expect(scrolled).toHaveLength(1)
+
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(scrolled).toHaveLength(2)
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it('says so when nothing matches', () => {

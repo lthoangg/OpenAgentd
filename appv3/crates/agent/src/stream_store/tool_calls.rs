@@ -4,6 +4,7 @@
 
 use crate::events::{self, Envelope};
 use serde_json::{json, Map, Value};
+use std::time::{Duration, Instant};
 
 /// What a `tool_end` says about a result that stayed on the server; the
 /// replay says the same.
@@ -39,12 +40,14 @@ pub(super) struct ToolCallReplay {
     /// The announcement's own metadata, when it had any.
     metadata: Option<Value>,
     phase: ToolPhase,
+    started_at: Option<Instant>,
+    ended_at: Option<Instant>,
 }
 
 impl ToolCallReplay {
     /// A `tool_call` event.
     pub(super) fn announced(id: Option<&str>, name: &str, agent: &str, metadata: Option<Value>) -> Self {
-        Self { id: id.map(String::from), name: name.into(), agent: agent.into(), arguments: Value::Null, metadata, phase: ToolPhase::Announced }
+        Self { id: id.map(String::from), name: name.into(), agent: agent.into(), arguments: Value::Null, metadata, phase: ToolPhase::Announced, started_at: None, ended_at: None }
     }
 
     pub(super) fn agent(&self) -> &str {
@@ -73,6 +76,11 @@ impl ToolCallReplay {
         self.phase == ToolPhase::Announced && self.agent == agent && self.id.as_deref().is_some_and(|id| ids.iter().any(|i| i == id))
     }
 
+    /// How long the call has run, or ran.
+    fn elapsed(&self) -> Option<Duration> {
+        Some(self.ended_at.unwrap_or_else(Instant::now).saturating_duration_since(self.started_at?))
+    }
+
     fn claim_agent(&mut self, agent: &str) {
         if !agent.is_empty() && self.agent.is_empty() {
             self.agent = agent.into();
@@ -86,6 +94,10 @@ impl ToolCallReplay {
         if self.phase.started() {
             let mut e = events::tool_start(&self.agent, id, &self.name, None);
             e.data.insert("arguments".into(), self.arguments.clone());
+            // Only the replay says so: the client may never have seen the start.
+            if let Some(elapsed) = self.elapsed() {
+                e.data.insert("elapsed_ms".into(), json!(elapsed.as_millis() as u64));
+            }
             out.push(e);
         }
         if let ToolPhase::Ended { result, omitted, .. } = &self.phase {
@@ -132,6 +144,7 @@ pub(super) fn match_tool_start(tcs: &mut Vec<ToolCallReplay>, id: Option<&str>, 
     });
     if let Some(tc) = hit {
         tc.arguments = arguments;
+        tc.started_at = Some(Instant::now());
         tc.phase = match std::mem::replace(&mut tc.phase, ToolPhase::Announced) {
             ToolPhase::Ended { result, omitted, .. } => ToolPhase::Ended { started: true, result, omitted },
             _ => ToolPhase::Running,
@@ -139,7 +152,16 @@ pub(super) fn match_tool_start(tcs: &mut Vec<ToolCallReplay>, id: Option<&str>, 
         tc.claim_agent(agent);
         return;
     }
-    tcs.push(ToolCallReplay { id: id.map(String::from), name: name.into(), agent: agent.into(), arguments, metadata: None, phase: ToolPhase::Running });
+    tcs.push(ToolCallReplay {
+        id: id.map(String::from),
+        name: name.into(),
+        agent: agent.into(),
+        arguments,
+        metadata: None,
+        phase: ToolPhase::Running,
+        started_at: Some(Instant::now()),
+        ended_at: None,
+    });
 }
 
 /// `_tool_state.match_tool_end`: the call with this id, else the newest
@@ -151,7 +173,16 @@ pub(super) fn match_tool_end(tcs: &mut Vec<ToolCallReplay>, id: Option<&str>, na
     let hit = by_id.or_else(|| tcs.iter().rposition(|tc| tc.name == name && !tc.phase.ended()));
     let Some(i) = hit else {
         let phase = ToolPhase::Ended { started: true, result, omitted };
-        tcs.push(ToolCallReplay { id: id.map(String::from), name: name.into(), agent: agent.into(), arguments: Value::Null, metadata: None, phase });
+        tcs.push(ToolCallReplay {
+            id: id.map(String::from),
+            name: name.into(),
+            agent: agent.into(),
+            arguments: Value::Null,
+            metadata: None,
+            phase,
+            started_at: None,
+            ended_at: None,
+        });
         return;
     };
     let tc = &mut tcs[i];
@@ -166,5 +197,6 @@ pub(super) fn match_tool_end(tcs: &mut Vec<ToolCallReplay>, id: Option<&str>, na
         }
     }
     tc.phase = ToolPhase::Ended { started, result, omitted: merged };
+    tc.ended_at.get_or_insert_with(Instant::now);
     tc.claim_agent(agent);
 }

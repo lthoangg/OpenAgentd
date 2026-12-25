@@ -51,6 +51,22 @@ function olderThanPage(shown: readonly ContentBlock[], page: readonly ContentBlo
 }
 
 /**
+ * A page's rows say neither when a running call started nor what it printed
+ * so far: its card keeps both from the one shown.
+ */
+function keepRunningTools(stream: AgentStream, page: ContentBlock[]): ContentBlock[] {
+  const running = new Map(
+    [...readBlocks(stream.blocks), ...readBlocks(stream.currentBlocks)]
+      .filter((b) => b.type === 'tool' && b.toolCallId && !b.toolDone)
+      .map((b) => [b.toolCallId, b]),
+  )
+  return page.map((b) => {
+    const shown = b.type === 'tool' && !b.toolDone ? running.get(b.toolCallId) : undefined
+    return shown ? { ...b, startedAt: shown.startedAt, toolOutput: shown.toolOutput } : b
+  })
+}
+
+/**
  * Replace a stream's confirmed rows with a history page's, applying the
  * revert boundary. Provider errors only this client saw (they never persist)
  * are kept. ``keepLive``: the live blocks hold newer content and stay, so
@@ -68,7 +84,7 @@ function installPage(
   )
   if (!keepLive) revokeBlobUrlsFromBlocks(stream.currentBlocks)
   const orphans: Record<string, OrphanToolResult> = {}
-  const page = parseAgentBlocks(messages, orphans)
+  const page = keepRunningTools(stream, parseAgentBlocks(messages, orphans))
   const older = olderThanPage(readBlocks(stream.blocks), page)
   // A result the page cut from its call finishes the kept card, if it is one.
   stream.blocks = older.length > 0 ? [...applyOrphanToolResults(older, orphans), ...page] : page

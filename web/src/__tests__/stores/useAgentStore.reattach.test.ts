@@ -178,3 +178,36 @@ describe("text cut mid-step", () => {
     expect(shown()).toEqual(["user:go", "thinking:T1.", "text:X1.", "thinking:T2.", "text:X2. More."])
   })
 })
+
+describe("a tool running at the re-attach", () => {
+  const card = () => shownBlocks().find((b) => b.toolCallId === "c1")!
+  const elapsed = () => Date.now() - card().startedAt!
+  const running = (startedAt: number): ContentBlock => ({ id: "c1", type: "tool", content: "", toolName: "shell", toolArgs: "{}", toolCallId: "c1", toolDone: false, toolOutput: "line 1\n", startedAt })
+
+  it("keeps its clock and its output when the history page brings its row", async () => {
+    seed([running(Date.now() - 300_000)])
+    mockSessionHistory.mockImplementation(async () => page([user, reply(2, "", "c1")]))
+    await store().loadSession("s1", "/repo")
+
+    expect(card().toolOutput).toBe("line 1\n")
+    expect(elapsed()).toBeGreaterThanOrEqual(300_000)
+  })
+
+  it("takes its clock from the replay when this client never saw it start", async () => {
+    const feed = attach()
+    feed.onEvent("tool_call", { agent: "lead", name: "shell", tool_call_id: "c1" })
+    feed.onEvent("tool_start", { agent: "lead", name: "shell", tool_call_id: "c1", arguments: "{}", elapsed_ms: 300_000 })
+    expect(elapsed()).toBeGreaterThanOrEqual(300_000)
+
+    feed.onEvent("tool_end", { agent: "lead", name: "shell", tool_call_id: "c1", result: "ok" })
+    expect(card().durationMs).toBeGreaterThanOrEqual(300_000)
+  })
+
+  it("takes its clock from the replay for a card the history brought", async () => {
+    mockSessionHistory.mockImplementation(async () => page([user, reply(2, "", "c1")]))
+    await store().loadSession("s1", "/repo")
+
+    attach().onEvent("tool_start", { agent: "lead", name: "shell", tool_call_id: "c1", arguments: "{}", elapsed_ms: 300_000 })
+    expect(elapsed()).toBeGreaterThanOrEqual(300_000)
+  })
+})

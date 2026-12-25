@@ -11,6 +11,7 @@ import {
   appendToolOutputInto,
   completeToolInto,
   readBlocks,
+  toolStartedAt,
 } from '@/utils/blocks'
 import type { ToolResultArrival } from '@/utils/blocks'
 import { answererOf } from '@/utils/messages'
@@ -174,6 +175,7 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
     ensureAgent(draft, agent)
     markTurnStarted(draft)
     const toolCallId = d.tool_call_id as string | undefined
+    const elapsedMs = typeof d.elapsed_ms === 'number' ? d.elapsed_ms : undefined
     // Mirrors addTool's own match condition.
     const hasLive = readBlocks(draft.agentStreams[agent].currentBlocks).some(
       (b) =>
@@ -187,7 +189,7 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
     if (!hasLive && findConfirmedTool(draft, agent, toolCallId)) {
       // Its clock starts here, as a live card's does.
       const card = draft.agentStreams[agent].blocks.find((b) => b.type === 'tool' && b.toolCallId === toolCallId)
-      if (card && !card.toolDone) card.startedAt ??= Date.now()
+      if (card && !card.toolDone) card.startedAt = toolStartedAt(card.startedAt, elapsedMs)
       return
     }
     addToolInto(
@@ -196,6 +198,7 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
       d.arguments as string | undefined,
       toolCallId,
       typeof d.duration_ms === 'number' ? d.duration_ms : undefined,
+      elapsedMs,
     )
   })
 }

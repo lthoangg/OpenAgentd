@@ -313,6 +313,12 @@ export function initTool(
   return initToolInto(next, name, toolCallId, durationMs) ? next : blocks
 }
 
+/** When a call started, by this client's clock: a replayed ``tool_start`` says how long it has run. */
+export function toolStartedAt(shown: number | undefined, elapsedMs: number | undefined): number {
+  const now = Date.now()
+  return Math.min(shown ?? now, now - (elapsedMs ?? 0))
+}
+
 /** tool_start event — args assembled, execution starting. Fills in args on existing block.
  *  If block already has args (reconnect replay), skip the update — idempotent.
  *  See ``initToolInto``. */
@@ -322,6 +328,7 @@ export function addToolInto(
   args?: string,
   toolCallId?: string,
   durationMs?: number,
+  elapsedMs?: number,
 ): boolean {
   // Find existing block by toolCallId first, then by name (no-args-yet pending).
   const view = readBlocks(blocks)
@@ -338,7 +345,7 @@ export function addToolInto(
         ...block,
         toolArgs: args,
         durationMs: durationMs ?? block.durationMs,
-        startedAt: block.startedAt ?? Date.now(),
+        startedAt: toolStartedAt(block.startedAt, elapsedMs),
       }
       return true
     }
@@ -353,7 +360,7 @@ export function addToolInto(
     toolDone: false,
     toolCallId,
     durationMs,
-    startedAt: Date.now(),
+    startedAt: toolStartedAt(undefined, elapsedMs),
   })
   return true
 }

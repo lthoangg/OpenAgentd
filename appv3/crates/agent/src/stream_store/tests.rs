@@ -564,6 +564,25 @@ async fn the_sweep_leaves_a_turn_alone_while_its_session_runs_it() {
     assert!(!s.has_turn("unwatched"), "a turn nobody runs expires");
 }
 
+/// A client that attaches while a tool runs, or after it ran, shows how long it took.
+#[tokio::test]
+async fn an_attach_says_how_long_a_tool_has_run() {
+    let s = leak();
+    s.init_turn("el", false);
+    for id in ["ended", "running"] {
+        s.push_event("el", &events::tool_call("a", Some(id), "read", None), false);
+        s.push_event("el", &events::tool_start("a", Some(id), "read", Some("{}")), false);
+    }
+    std::thread::sleep(Duration::from_millis(20));
+    s.push_event("el", &events::tool_end("a", Some("ended"), "read", Some("ok"), None), false);
+    std::thread::sleep(Duration::from_millis(200));
+    let sub = s.attach("el").unwrap();
+    let elapsed: Vec<u64> =
+        sub.replay.iter().filter(|e| e.event == "tool_start").map(|e| serde_json::from_str::<Value>(&e.data).unwrap()["elapsed_ms"].as_u64().unwrap()).collect();
+    assert!(elapsed[0] >= 20 && elapsed[0] < elapsed[1], "the ended call's clock stopped: {elapsed:?}");
+    assert!(elapsed[1] >= 220, "{elapsed:?}");
+}
+
 /// The next turn starting while the old one ends, and the sweep, from
 /// several threads: whatever the order, a client can attach exactly when the
 /// store says the turn runs.

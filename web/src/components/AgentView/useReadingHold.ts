@@ -85,16 +85,22 @@ export function useReadingHold({ scrollRef, contentRef, sessionId, active, isFol
     return true
   }, [note, scrollRef])
 
-  /** Size the runway, the view kept where it is. Only at rest: it writes ``scrollTop``. */
+  /**
+   * Size the runway, the view kept where it is; one that shows nothing but
+   * the runway (a fling outran a slow page) comes back to the first turn.
+   * Only at rest: it writes ``scrollTop``.
+   */
   const setRunway = useCallback((px: number) => {
     const root = scrollRef.current
     const el = runwayRef.current
     if (!root || !el) return
     const next = Math.max(0, Math.round(px))
     const dy = next - runwayPx()
-    if (dy === 0) return
+    const top = root.scrollTop + dy
+    const blank = next - top >= root.clientHeight && next > 0
+    if (dy === 0 && !blank) return
     el.style.height = `${next}px`
-    root.scrollTop += dy
+    root.scrollTop = blank ? next - root.clientHeight / 2 : top
     note()
   }, [note, runwayPx, scrollRef])
 

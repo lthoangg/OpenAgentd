@@ -168,7 +168,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   first turn is the same), and they are asked for two screens ahead. On
   touch they land in a runway of empty room kept above the first turn
   (sixty screens, sized only while the scroll rests), so a fling is not
-  stopped by a scroll write or by the end of what is loaded.
+  stopped by a scroll write or by the end of what is loaded. A fling that
+  outruns a slow page and rests in that empty room comes back to the first
+  turn.
 - **Loading placeholders wait a beat.** Skeletons match the geometry of what
   replaces them, and fade in after `fast` (`oa-fade-in-late`), so a fast load
   never flashes one. A saved session shows a transcript skeleton, not the

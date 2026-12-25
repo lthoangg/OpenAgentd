@@ -237,6 +237,36 @@ describe("loadOlderMessages", () => {
     expect(useAgentStore.getState().historyPaging).toEqual({ kind: "idle", cursor: "c1", epoch: 0 })
   })
 
+  it("says a page is about to land just before it does", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "c1", epoch: 0 }, leadName: "lead", agentStreams: { lead: makeStream({ blocks: [] }) } })
+    mockSessionHistory.mockImplementation(() => Promise.resolve(olderPage(["a0"])))
+    const blocksAtCall: number[] = []
+    await useAgentStore.getState().loadOlderMessages(() => {
+      blocksAtCall.push(useAgentStore.getState().agentStreams.lead.blocks.length)
+    })
+    expect(blocksAtCall).toEqual([0])
+    expect(useAgentStore.getState().agentStreams.lead.blocks).toHaveLength(1)
+  })
+
+  it("does not say so when the page fails", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "c1", epoch: 0 }, leadName: "lead" })
+    mockSessionHistory.mockImplementation(() => Promise.reject(new Error("offline")))
+    let called = false
+    await useAgentStore.getState().loadOlderMessages(() => { called = true }).catch(() => {})
+    expect(called).toBe(false)
+  })
+
+  it("does not say so when the history was replaced while the page was on its way", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "c1", epoch: 0 }, leadName: "lead" })
+    mockSessionHistory.mockImplementation(() => {
+      useAgentStore.setState({ sessionId: "sess-2", historyPaging: { kind: "idle", cursor: "c9", epoch: 1 } })
+      return Promise.resolve(olderPage(["a0"]))
+    })
+    let called = false
+    await useAgentStore.getState().loadOlderMessages(() => { called = true })
+    expect(called).toBe(false)
+  })
+
   it("prepends older blocks to lead stream", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",

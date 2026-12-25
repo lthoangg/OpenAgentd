@@ -147,4 +147,18 @@ describe('useReadingHold', () => {
     expect(root.scrollTop).toBe(1550)
     expect(topOf('b5')).toBe(before)
   })
+
+  it('comes back to the first turn when the scroll rests where only the runway shows', () => {
+    const { root, scroll, topOf, heightAt } = open({ runway: 5000 })
+    Object.defineProperty(root, 'clientHeight', { value: 500, configurable: true })
+    // The first turn is still in view: the reader is left where they are.
+    scroll(4700)
+    act(() => hold.setRunway(5000))
+    expect(root.scrollTop).toBe(4700)
+
+    scroll(1000)
+    act(() => hold.setRunway(5000))
+    expect(topOf('b0')).toBe(250)
+    expect(heightAt('[data-history-runway]')).toBe('5000px')
+  })
 })

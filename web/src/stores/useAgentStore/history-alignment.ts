@@ -69,8 +69,14 @@ export function dropSnapshotCoveredBlocks(stream: AgentStream, countAtFetchStart
   stream.currentBlocks = stream.currentBlocks.slice(countAtFetchStart)
 }
 
-/** Same block from two sources: the live SSE copy and the server's parse. */
-function isSameBlock(live: ContentBlock, persisted: ContentBlock): boolean {
+/**
+ * Same block from two sources: the live SSE copy and the server's parse.
+ * ``settled``: other live blocks follow, so nothing more streams into this
+ * one. Text or thinking that then holds only the start of the saved block was
+ * cut by a lost connection. Text still streaming is never matched that way:
+ * its first words may open an earlier step too.
+ */
+function isSameBlock(live: ContentBlock, persisted: ContentBlock, settled: boolean): boolean {
   if (live.type !== persisted.type) return false
   if (live.id && persisted.id && live.id === persisted.id) return true
 
@@ -88,6 +94,7 @@ function isSameBlock(live: ContentBlock, persisted: ContentBlock): boolean {
   if (live.extra?.from_agent || persisted.extra?.from_agent) {
     return live.content === persisted.content && (live.extra?.from_agent ?? '') === (persisted.extra?.from_agent ?? '')
   }
+  if (settled && (live.type === 'text' || live.type === 'thinking') && live.content.trim() !== '' && persisted.content.startsWith(live.content)) return true
   return live.content === persisted.content
 }
 
@@ -154,28 +161,23 @@ export function dropSnapshotAlignedPrefix(stream: AgentStream, limit: number) {
 
   const currentTurnPersisted = stream.blocks.slice(lastUserIdx)
 
-  // Anchor on the first live block that must have a persisted counterpart.
-  let anchorIdx = 0
-  while (anchorIdx < limit && anchorIdx < stream.currentBlocks.length && isEphemeralLive(stream.currentBlocks[anchorIdx])) {
-    anchorIdx++
-  }
-  if (anchorIdx >= limit || anchorIdx >= stream.currentBlocks.length) return
-  const anchorLive = stream.currentBlocks[anchorIdx]
+  const settled = (li: number) => li < stream.currentBlocks.length - 1
 
+  // Anchor on the first live block that has a persisted counterpart. Notices
+  // and reasoning may have none and are passed over; the first block that must
+  // have one decides. Reasoning anchors only once settled.
+  const end = Math.min(limit, stream.currentBlocks.length)
   let startIdx = -1
-  if (anchorLive.type === 'user' && !anchorLive.extra?.from_agent) {
-    // An optimistic user bubble may only align with the turn *start* —
-    // matching deeper would let an older identical send swallow a re-send.
-    if (isSameBlock(anchorLive, currentTurnPersisted[0])) {
-      startIdx = 0
+  for (let li = 0; li < end && startIdx === -1; li++) {
+    const live = stream.currentBlocks[li]
+    if (live.type === 'user' && !live.extra?.from_agent) {
+      // An optimistic user bubble may only align with the turn *start* —
+      // matching deeper would let an older identical send swallow a re-send.
+      if (isSameBlock(live, currentTurnPersisted[0], settled(li))) startIdx = 0
+    } else if (!isEphemeralLive(live) || settled(li)) {
+      startIdx = currentTurnPersisted.findIndex((persisted) => isSameBlock(live, persisted, settled(li)))
     }
-  } else {
-    for (let j = 0; j < currentTurnPersisted.length; j++) {
-      if (isSameBlock(anchorLive, currentTurnPersisted[j])) {
-        startIdx = j
-        break
-      }
-    }
+    if (!isEphemeralLive(live)) break
   }
 
   if (startIdx === -1) return
@@ -187,7 +189,7 @@ export function dropSnapshotAlignedPrefix(stream: AgentStream, limit: number) {
   let pi = startIdx
   let matchCount = 0
   while (li < limit && li < stream.currentBlocks.length && pi < currentTurnPersisted.length) {
-    if (isSameBlock(stream.currentBlocks[li], currentTurnPersisted[pi])) {
+    if (isSameBlock(stream.currentBlocks[li], currentTurnPersisted[pi], settled(li))) {
       li++
       pi++
       matchCount = li

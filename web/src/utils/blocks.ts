@@ -157,19 +157,15 @@ export function countBlocksAfter(blocks: ContentBlock[], id: string, liveTail: C
 }
 
 /**
- * True when `incoming` is a reconnect replay of everything already in
- * `existing` rather than the next live delta fragment.
+ * How much of a replayed snapshot the trailing `type` blocks already show,
+ * or null when it is not a replay of them.
  *
- * The backend resends the *whole* accumulated turn text as one chunk when a
- * client (re)attaches mid-stream (`memory_stream_store.attach` emits at most
- * one `ThinkingEvent` and one `MessageEvent` per agent, each a full snapshot,
- * before any live events). Blindly concatenating that replay doubles the
- * visible text — the "duplicate messages during streaming, fixed only by
- * reload" failure mode.
- *
- * Uses `>=`, not `>`: a reconnect with no new tokens generated since the
- * disconnect replays a snapshot *exactly* equal to what the client already
- * has, not longer — a strict `>` still doubles that case.
+ * The backend resends the text of the step in progress as one chunk per kind
+ * when a client (re)attaches (`StreamStore::attach`), and appending it doubled
+ * the visible text. A step that thought and spoke in turns shows as several
+ * blocks of a kind, whose text the snapshot joins, so it is compared with the
+ * last block, then the last two, and so on; the longest match wins. A snapshot
+ * may equal what is shown (nothing new since the cut).
  *
  * IMPORTANT: this test is only sound when a replay is actually possible.
  * A prefix match is ambiguous — a genuine delta can also start with the
@@ -177,10 +173,18 @@ export function countBlocksAfter(blocks: ContentBlock[], id: string, liveTail: C
  * treating those as replays silently *drops* real tokens, corrupting the
  * rendered markdown. Callers must therefore pass `replayPossible` and only
  * set it for the first chunk of each kind after an attach. See
- * `appendStreamingText` in `sse-reducer.ts`.
+ * `appendStreamingText` in `sse-content.ts`.
  */
-function isReplaySnapshot(existing: string, incoming: string): boolean {
-  return incoming.length >= existing.length && incoming.startsWith(existing)
+function replayedLength(view: readonly ContentBlock[], type: 'text' | 'thinking', incoming: string): number | null {
+  let shown = ''
+  let covered: number | null = null
+  // A user block ends the turn the snapshot describes — never reach past it.
+  for (let i = view.length - 1; i >= 0 && view[i].type !== 'user' && shown.length <= incoming.length; i--) {
+    if (view[i].type !== type) continue
+    shown = view[i].content + shown
+    if (incoming.startsWith(shown)) covered = shown.length
+  }
+  return covered
 }
 
 /**
@@ -197,36 +201,22 @@ export function appendStreamedInto(
   text: string,
   replayPossible: boolean,
 ): void {
-  const lastIdx = blocks.length - 1
-  const last = blocks[lastIdx]
-
-  // Common case: keep filling the open block of this kind.
-  if (last && last.type === type) {
-    blocks[lastIdx] = {
-      ...last,
-      content: replayPossible && isReplaySnapshot(last.content, text) ? text : last.content + text,
-    }
-    return
-  }
-
-  // Attach replay whose snapshot belongs to an *earlier* block of this kind in
-  // the same turn. The backend replays the full accumulated thinking and the
-  // full accumulated content as one chunk each, but a turn that emitted
-  // thinking and then text ends with a `text` block — so the thinking snapshot
-  // finds the wrong block type at the tail. Appending it there duplicated the
-  // whole turn on every mid-turn reconnect (the dedup above could never fire).
-  // Rewriting the matching block in place is only safe because `replayPossible`
-  // marks a real attach: during live streaming a thinking chunk arriving after
-  // text is a legitimately *new* reasoning block and must not be merged back.
   if (replayPossible) {
     const view = readBlocks(blocks)
-    for (let i = lastIdx; i >= 0; i--) {
-      const block = view[i]
-      // A user block ends the turn the snapshot describes — never reach past it.
-      if (block.type === 'user') break
-      if (block.type !== type) continue
-      if (!isReplaySnapshot(block.content, text)) break
-      blocks[i] = { ...block, content: text }
+    const covered = replayedLength(view, type, text)
+    if (covered !== null) {
+      const i = view.map((block) => block.type).lastIndexOf(type)
+      blocks[i] = { ...view[i], content: view[i].content + text.slice(covered) }
+      return
+    }
+    // Not a replay of what is shown: the feed was cut in an earlier step, and
+    // this is the text of a later one. It must not join the text left there.
+  } else {
+    // Common case: keep filling the open block of this kind.
+    const lastIdx = blocks.length - 1
+    const last = blocks[lastIdx]
+    if (last?.type === type) {
+      blocks[lastIdx] = { ...last, content: last.content + text }
       return
     }
   }

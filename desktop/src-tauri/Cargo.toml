@@ -97,6 +97,11 @@ windows = { version = "0.62", features = [
     # SendInput: the page-drawn maximize button opens Snap Layouts (Win+Z,
     # src/caption.rs).
     "Win32_UI_Input_KeyboardAndMouse",
+    # Session toasts with a tag, posted and withdrawn through WinRT
+    # (src/notifications.rs): the toast XML, the notification API, HSTRING.
+    "Data_Xml_Dom",
+    "Foundation",
+    "UI_Notifications",
 ] }
 
 [features]

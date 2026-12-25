@@ -4,8 +4,9 @@
 //!
 //! A session has one notification at a time: a newer one takes the place of
 //! the earlier, and reading the session anywhere in the app takes its
-//! notification down ([`session_read`]). macOS and Linux; a Windows toast
-//! cannot be withdrawn yet (the toast library gives no handle on one).
+//! notification down ([`session_read`]). On Windows the toast is posted
+//! through WinRT directly — notify-rust gives no handle on a shown toast —
+//! and carries a tag derived from its session, which is what withdraws it.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -16,6 +17,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::servers::ServerId;
 use crate::window::show_main_window;
+
+mod windows_toast;
 
 #[cfg(target_os = "macos")]
 fn notification_application_identifier(dev: bool, identifier: &str) -> &str {
@@ -113,17 +116,20 @@ impl<T> Default for Board<T> {
 
 impl<T> Board<T> {
     /// `session` has a notification on screen. Answers its number, for
-    /// [`gone`](Self::gone). The caller has taken the earlier one down.
-    fn post(&mut self, session: &str, takedown: T) -> u64 {
+    /// [`gone`](Self::gone), and the entry the cap pushed out, if any: its
+    /// caller still has to take it down — or, on Windows, end its wait,
+    /// which would otherwise park for the life of the process.
+    fn post(&mut self, session: &str, takedown: T) -> (u64, Option<T>) {
+        let mut evicted = None;
         if self.posted.len() >= MAX_POSTED && !self.posted.contains_key(session) {
             let oldest = self.posted.iter().min_by_key(|(_, (number, _))| *number).map(|(session, _)| session.clone());
             if let Some(oldest) = oldest {
-                self.posted.remove(&oldest);
+                evicted = self.posted.remove(&oldest).map(|(_, takedown)| takedown);
             }
         }
         self.last += 1;
         self.posted.insert(session.to_string(), (self.last, takedown));
-        self.last
+        (self.last, evicted)
     }
 
     /// The session's notification, for the caller to take down: the session
@@ -146,18 +152,22 @@ impl<T> Board<T> {
 /// waits for a click.
 #[cfg(all(unix, not(target_os = "macos")))]
 type Shown = std::sync::Arc<notify_rust::NotificationHandle>;
-#[cfg(not(all(unix, not(target_os = "macos"))))]
+#[cfg(target_os = "macos")]
 type Shown = notify_rust::NotificationHandle;
+/// A shown Windows toast and the channel its handlers report clicks on.
+#[cfg(target_os = "windows")]
+type Shown = windows_toast::Shown;
 
 /// What takes a notification down again. macOS: its title and body, since
 /// `NSUserNotificationCenter` hands back no id for one. Linux: its handle.
-/// Windows: nothing.
+/// Windows: its tag, which the notification history finds it by, and the
+/// wait's channel, so withdrawing it ends the thread parked on its click.
 #[cfg(target_os = "macos")]
 type Takedown = (String, String);
 #[cfg(all(unix, not(target_os = "macos")))]
 type Takedown = Shown;
 #[cfg(target_os = "windows")]
-type Takedown = ();
+type Takedown = windows_toast::Takedown;
 
 fn board() -> std::sync::MutexGuard<'static, Board<Takedown>> {
     static BOARD: std::sync::OnceLock<Mutex<Board<Takedown>>> = std::sync::OnceLock::new();
@@ -175,17 +185,23 @@ fn shown(handle: notify_rust::NotificationHandle, _title: &str, _body: &str) -> 
     (handle.clone(), handle)
 }
 
-#[cfg(target_os = "windows")]
-fn shown(handle: notify_rust::NotificationHandle, _title: &str, _body: &str) -> (Shown, Takedown) {
-    (handle, ())
-}
-
 /// Block until the person acts on the notification or it leaves the screen,
 /// then call `on_action` with the action's id (`default`: a click on it;
 /// `__closed`: it went away).
-#[cfg(not(all(unix, not(target_os = "macos"))))]
+#[cfg(target_os = "macos")]
 fn wait_for_action(shown: Shown, on_action: impl FnOnce(&str)) {
     shown.wait_for_action(on_action);
+}
+
+/// Block until the person acts on the toast or it leaves the screen. Its
+/// WinRT handlers send the action's id (`default`, `answer:0`, …), or
+/// `__closed` when the toast went away.
+#[cfg(target_os = "windows")]
+fn wait_for_action(shown: Shown, on_action: impl FnOnce(&str)) {
+    match shown.events.recv() {
+        Ok(action) => on_action(&action),
+        Err(_) => on_action("__closed"),
+    }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -214,8 +230,26 @@ fn take_down(handle: Takedown) {
     tauri::async_runtime::block_on(handle.close_async());
 }
 
+/// Take a Windows toast off the screen and out of the notification list:
+/// the notification history finds it by the tag it was posted with.
 #[cfg(target_os = "windows")]
-fn take_down(_: Takedown) {}
+fn take_down(takedown: Takedown) {
+    windows_toast::remove(&takedown.tag);
+    // The removal reports nothing back for a toast already gone, so the
+    // wait ends here rather than on a dismissal that may never come.
+    let _ = takedown.closer.send("__closed".to_string());
+}
+
+/// A board entry the cap pushed out: nothing will withdraw its notification
+/// anymore. On Windows the thread parked on its click must not stay for the
+/// life of the process either, so its wait ends; the toast itself stays.
+#[cfg(not(target_os = "windows"))]
+fn end_evicted_wait(_takedown: Takedown) {}
+
+#[cfg(target_os = "windows")]
+fn end_evicted_wait(takedown: Takedown) {
+    let _ = takedown.closer.send("__closed".to_string());
+}
 
 /// `session` (an `island::id_key`) was read somewhere in the app: its
 /// notification has nothing left to say.
@@ -382,40 +416,79 @@ pub fn show_desktop_notification(
         if let Some(earlier) = session.as_deref().and_then(|session| board().take(session)) {
             take_down(earlier);
         }
-        let mut notification = notify_rust::Notification::new();
-        notification
-            .summary(&summary)
-            .body(&payload.body);
-        if routes_clicks {
-            for (id, label) in notification_actions(&choices, open_label(asks, question.as_ref()), cfg!(target_os = "macos")) {
-                notification.action(&id, &label);
-            }
-        }
+        let actions: Vec<(String, String)> = if routes_clicks {
+            notification_actions(&choices, open_label(asks, question.as_ref()), cfg!(target_os = "macos"))
+        } else {
+            Vec::new()
+        };
 
-        match notification.show() {
-            Ok(handle) => {
-                let (shown, takedown) = shown(handle, &summary, &payload.body);
-                let posted = session.as_deref().map(|session| (session, board().post(session, takedown)));
-                wait_for_action(shown, |action| {
-                    if let (Some(choice), Some(question), Some(session_id)) =
-                        (picked_choice(action, &choices), question.as_ref(), payload.session_id.as_deref())
-                    {
-                        // A button: post the answer. If the server refuses it
-                        // (not a "no longer open", which clears the question
-                        // everywhere), open the session to answer it there.
-                        let answers = vec![vec![choice.to_string()]];
-                        let sent = crate::island::answer_question(&app, &server, session_id, &question.id, &answers);
-                        if let Err(error) = tauri::async_runtime::block_on(sent) {
-                            log::warn!("desktop_notification_answer_failed error={error:#}");
-                            open_from_notification(&app, &sender, server, Some(session_id));
-                        }
-                        return;
+        // Windows posts the toast itself, through WinRT, so it can carry the
+        // session's tag: that is what withdraws it when the session is read.
+        #[cfg(target_os = "windows")]
+        let posted_toast = windows_toast::show(
+            &summary,
+            &payload.body,
+            &actions,
+            session
+                .as_deref()
+                .map(|session| windows_toast::toast_tag(server.key(), session))
+                .as_deref(),
+        )
+        .map_err(|error| format!("{error:?}"));
+        #[cfg(not(target_os = "windows"))]
+        let posted_toast = {
+            let mut notification = notify_rust::Notification::new();
+            notification
+                .summary(&summary)
+                .body(&payload.body);
+            for (id, label) in &actions {
+                notification.action(id, label);
+            }
+            notification
+                .show()
+                .map(|handle| shown(handle, &summary, &payload.body))
+                .map_err(|error| format!("{error:?}"))
+        };
+
+        match posted_toast {
+            Ok((shown, takedown)) => {
+                let posted = session.as_deref().map(|session| {
+                    let (number, evicted) = board().post(session, takedown);
+                    // The pushed-out entry will never be withdrawn; its wait
+                    // must not park for the life of the process either.
+                    if let Some(evicted) = evicted {
+                        end_evicted_wait(evicted);
                     }
-                    if action != "default" {
-                        return;
-                    }
-                    open_from_notification(&app, &sender, server, payload.session_id.as_deref());
+                    (session, number)
                 });
+                // A toast that timed out keeps its wait: it moved to the
+                // notification list, still to be read, and reading the
+                // session withdraws it. Past the cap a notification shows
+                // without its buttons and nothing routes a click to it: on
+                // Windows the thread does not wait, and the board keeps the
+                // entry so reading the session takes it down.
+                if routes_clicks || !cfg!(target_os = "windows") {
+                    wait_for_action(shown, |action| {
+                        if let (Some(choice), Some(question), Some(session_id)) =
+                            (picked_choice(action, &choices), question.as_ref(), payload.session_id.as_deref())
+                        {
+                            // A button: post the answer. If the server refuses it
+                            // (not a "no longer open", which clears the question
+                            // everywhere), open the session to answer it there.
+                            let answers = vec![vec![choice.to_string()]];
+                            let sent = crate::island::answer_question(&app, &server, session_id, &question.id, &answers);
+                            if let Err(error) = tauri::async_runtime::block_on(sent) {
+                                log::warn!("desktop_notification_answer_failed error={error:#}");
+                                open_from_notification(&app, &sender, server, Some(session_id));
+                            }
+                            return;
+                        }
+                        if action != "default" {
+                            return;
+                        }
+                        open_from_notification(&app, &sender, server, payload.session_id.as_deref());
+                    });
+                }
                 // The wait saw it leave the screen. Without buttons macOS
                 // does not wait: it stays up until its session is read.
                 if let (Some((session, number)), true) = (posted, routes_clicks) {
@@ -423,7 +496,7 @@ pub fn show_desktop_notification(
                 }
             }
             Err(error) => {
-                log::warn!("desktop_notification_failed error={error:#}");
+                log::warn!("desktop_notification_failed error={error}");
                 if let Some(id) = payload.notification_id.as_deref() {
                     forget_notification_request(id);
                 }
@@ -616,12 +689,12 @@ mod tests {
     #[test]
     fn a_notification_that_left_by_itself_is_forgotten_but_not_its_successor() {
         let mut board = Board::default();
-        let first = board.post("a", "first");
+        let (first, _) = board.post("a", "first");
         board.gone("a", first);
         assert_eq!(board.take("a"), None, "clicked or closed: nothing to take down");
 
         // The earlier one's wait ends after the newer one was posted.
-        let earlier = board.post("a", "earlier");
+        let (earlier, _) = board.post("a", "earlier");
         board.take("a");
         board.post("a", "newer");
         board.gone("a", earlier);
@@ -637,6 +710,21 @@ mod tests {
         assert_eq!(board.take("s0"), None);
         assert_eq!(board.take("s1"), Some(1));
         assert_eq!(board.take(&format!("s{MAX_POSTED}")), Some(MAX_POSTED));
+    }
+
+    #[test]
+    fn posting_past_the_cap_hands_back_the_entry_it_pushed_out() {
+        let mut board = Board::default();
+        for n in 0..MAX_POSTED {
+            board.post(&format!("s{n}"), n);
+        }
+        let (number, evicted) = board.post(&format!("s{MAX_POSTED}"), MAX_POSTED);
+        assert_eq!(number, MAX_POSTED as u64 + 1);
+        assert_eq!(evicted, Some(0), "the oldest entry comes back to be taken down");
+        // A post that pushes nothing out hands back nothing.
+        board.take("s1");
+        let (_, evicted) = board.post("fresh", 99);
+        assert_eq!(evicted, None);
     }
 
     // The only check of the Linux half that runs it: a session bus with a

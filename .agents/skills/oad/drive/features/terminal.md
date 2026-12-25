@@ -76,3 +76,14 @@ A shell in the session's workspace, inside the canvas.
   keeps focus. The palette hands focus back to the chat as it closes, which
   is the macOS case. The step then closes its terminal and the panel, or the
   launcher step after it does not settle.
+- After a reload the reattached terminal takes focus by itself and its keys
+  reach the shell within a couple of seconds (verified: a key typed with no
+  click left a running program), but the "Terminal input" field does not
+  exist until xterm reopens, and under load that window outlasts a short
+  wait. The reload step therefore waits for the replay on `.xterm-rows`,
+  clicks the `.xterm-screen` surface, and checks the screen changed — not
+  for the field.
+- On a tablet (820px) the chat-focus step is skipped: a touched terminal
+  never takes focus by itself (the soft keyboard would rise), and the canvas
+  covers the chat. The other steps pass there — the composer click waits
+  until the canvas closes after the shell exits.

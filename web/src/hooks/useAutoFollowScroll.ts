@@ -624,6 +624,19 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     if (scrollRef.current) scrollRef.current.scrollTop = 0
   }, [isEmpty, move, setChip])
 
+  /** Put a view that follows the end back on it, unless the reader or a glide has hold of it. */
+  const keepEnd = useCallback(() => {
+    const el = scrollRef.current
+    if (!el || !followsEnd(followMode.current) || pointerDownRef.current) return
+    // A glide to the end is under way; it settles on the new end itself.
+    if (smoothScrollFinishRef.current) return
+    const target = Math.max(0, el.scrollHeight - el.clientHeight)
+    if (Math.abs(el.scrollTop - target) > 0.5) {
+      el.scrollTop = target
+      lastScrollTopRef.current = el.scrollTop
+    }
+  }, [])
+
   const hasContent = !isEmpty
   useEffect(() => {
     const el = scrollRef.current
@@ -645,25 +658,18 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
         if (followMode.current.kind === 'reading' && el.scrollHeight - el.clientHeight - el.scrollTop > SCROLL_THRESHOLD) setChip(true)
         return
       }
-      if (pointerDownRef.current) return
-      // A glide to the end is under way; it settles on the new end itself.
-      if (smoothScrollFinishRef.current) return
       // A smaller view keeps the end in view every frame, the keyboard's
       // rise included: the shell eases its height on the keyboard's curve
       // (index.css, data-vp-rise), and the end rides up with the composer.
       // Left to the settle below, it slid under the composer and snapped
       // back once the keyboard stopped (a hitch, on-device report).
-      const target = Math.max(0, el.scrollHeight - el.clientHeight)
-      if (Math.abs(el.scrollTop - target) > 0.5) {
-        el.scrollTop = target
-        lastScrollTopRef.current = el.scrollTop
-      }
+      keepEnd()
     })
     ro.observe(content)
     ro.observe(el)
     if (anchorRef.current) ro.observe(anchorRef.current)
     return () => ro.disconnect()
-  }, [hasContent, setChip])
+  }, [hasContent, keepEnd, setChip])
 
   // A backstop for the soft keyboard: the observer above keeps the end in
   // view as the scrollport shrinks, and this re-pins once more after the
@@ -710,6 +716,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     contentRef,
     anchorRef,
     isFollowing,
+    keepEnd,
     stopFollowing,
     showScrollBtn,
     scrollToBottom,

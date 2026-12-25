@@ -55,6 +55,8 @@ interface Options {
    * false when it could not, and the first row in view that stays is held.
    */
   holdPlace?: () => boolean
+  /** Puts a view that follows the end back on it after a change (``useAutoFollowScroll``). */
+  keepEnd?: () => void
   /** Another part of the view is holding the reader's place; wait for it. */
   isHeld: () => boolean
   /**
@@ -112,7 +114,7 @@ export interface TranscriptWindow {
 
 const whole = (n: number): WindowRange => ({ first: 0, last: n })
 
-export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, holdPlace, cacheKey, startNear, enabled: wanted = true }: Options): TranscriptWindow {
+export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, holdPlace, keepEnd, cacheKey, startNear, enabled: wanted = true }: Options): TranscriptWindow {
   const [switchedOn] = useState(windowEnabled)
   const enabled = switchedOn && wanted
   const [restored] = useState(() => {
@@ -166,10 +168,12 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
   const isFollowingRef = useRef(isFollowing)
   const isHeldRef = useRef(isHeld)
   const holdPlaceRef = useRef(holdPlace)
+  const keepEndRef = useRef(keepEnd)
   useEffect(() => {
     isFollowingRef.current = isFollowing
     isHeldRef.current = isHeld
     holdPlaceRef.current = holdPlace
+    keepEndRef.current = keepEnd
   })
 
   /** A row to keep in place across the next change: its key and top in the content. */
@@ -220,19 +224,31 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     return true
   }, [apply, containerRef, enabled, scrollRef])
 
-  // After a change: put the anchor row back where it was.
+  const measures = measuresRef.current
+  const before = spacerHeight(keys, 0, range.first, measures)
+  const after = spacerHeight(keys, range.last, keys.length, measures)
+
+  // After a change, of the drawn rows or only of the height guessed above
+  // them: put what the reader was looking at back where it was.
   useLayoutEffect(() => {
     const anchor = anchorRef.current
     const root = scrollRef.current
     const container = containerRef.current
     anchorRef.current = null
-    if (!anchor || !root || !container || isHeldRef.current()) return
-    if (holdPlaceRef.current?.()) return
+    if (!root || !container || isHeldRef.current()) return
+    // Following: the end is what stays put. Held on a row, a corrected guess
+    // of the height above moved a chat that had just opened up from its end;
+    // left alone, the view was blank until the next resize put it back.
+    if (isFollowingRef.current()) {
+      keepEndRef.current?.()
+      return
+    }
+    if (holdPlaceRef.current?.() || !anchor) return
     const el = rowElements(container).find((row) => row.dataset.windowRow === anchor.key)
     if (!el) return
     const dy = contentTop(root, el) - anchor.top
     if (Math.abs(dy) >= 1) root.scrollTop += dy
-  }, [containerRef, range.first, range.last, scrollRef])
+  }, [before, containerRef, range.first, range.last, scrollRef])
 
   // A fresh list, once the view is in place (the chat put at its end or
   // where the reader left off, by layout effects that ran first): grow to
@@ -316,13 +332,5 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     apply(startRange(keysRef.current, measuresRef.current, null, (KEEP_SCREENS + 1) * height), true)
   }, [apply, enabled, scrollRef])
 
-  const measures = measuresRef.current
-  return {
-    first: range.first,
-    last: range.last,
-    before: spacerHeight(keys, 0, range.first, measures),
-    after: spacerHeight(keys, range.last, keys.length, measures),
-    drawAround,
-    drawEnd,
-  }
+  return { first: range.first, last: range.last, before, after, drawAround, drawEnd }
 }

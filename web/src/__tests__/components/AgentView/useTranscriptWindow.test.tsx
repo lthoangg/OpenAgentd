@@ -18,6 +18,10 @@ const keys = Array.from({ length: 200 }, (_, i) => `r${i}`)
 let win: TranscriptWindow | null = null
 let scroller: HTMLDivElement | null = null
 let scrollTop = 0
+let following = false
+let rowHeight = ROW
+let holdPlace: (() => boolean) | undefined
+let keepEnd: (() => void) | undefined
 const realRect = HTMLElement.prototype.getBoundingClientRect
 
 /** Tops of the list's children, in content px. */
@@ -26,7 +30,7 @@ function layout(list: HTMLElement): Map<Element, { top: number; height: number }
   let y = 0
   Array.from(list.children).forEach((child, i) => {
     const el = child as HTMLElement
-    const height = el.dataset.windowSpacer ? parseFloat(el.style.height) : ROW
+    const height = el.dataset.windowSpacer ? parseFloat(el.style.height) : rowHeight
     if (i > 0) y += GAP
     boxes.set(el, { top: y, height })
     y += height
@@ -48,7 +52,7 @@ function fakeLayout() {
 function Harness() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  win = useTranscriptWindow({ scrollRef, containerRef: listRef, keys, layoutKey: 'detailed', isFollowing: () => false, isHeld: () => false })
+  win = useTranscriptWindow({ scrollRef, containerRef: listRef, keys, layoutKey: 'detailed', isFollowing: () => following, isHeld: () => false, holdPlace, keepEnd })
   const rows = []
   for (let i = win.first; i < win.last; i++) rows.push(<div key={keys[i]} data-window-row={keys[i]}>{keys[i]}</div>)
   return (
@@ -87,6 +91,10 @@ async function scrollToRow(index: number) {
 
 beforeEach(() => {
   scrollTop = 0
+  following = false
+  rowHeight = ROW
+  holdPlace = undefined
+  keepEnd = undefined
   fakeLayout()
 })
 
@@ -128,6 +136,30 @@ describe('useTranscriptWindow', () => {
     await waitFor(() => expect(container.querySelector('[data-window-row="r10"]')).toBeNull())
     act(() => win!.drawAround(10))
     expect(container.querySelector('[data-window-row="r10"]')).not.toBeNull()
+  })
+
+  it('holds the place of a reader, and keeps the end for a view that follows it', async () => {
+    let holds = 0
+    let ends = 0
+    holdPlace = () => { holds += 1; return true }
+    keepEnd = () => { ends += 1 }
+    mount()
+    await scrollToRow(100)
+    await waitFor(() => expect(win!.first).toBeGreaterThan(80))
+    expect(holds).toBeGreaterThan(0)
+    expect(ends).toBe(0)
+
+    // At the end, following: the rows above are drawn and dropped, and the
+    // height guessed for them is corrected. Held, that correction moved the
+    // view up from the end, and a chat opened far above its last turn.
+    // The end is put back in the same commit, before paint: left to the next
+    // resize, a chat opened on a blank view and drew the rows it uncovered.
+    holds = 0
+    following = true
+    await scrollToRow(110)
+    await waitFor(() => expect(win!.last).toBe(keys.length))
+    expect(holds).toBe(0)
+    expect(ends).toBeGreaterThan(0)
   })
 
   it('draws every row with the switch off', async () => {
@@ -175,7 +207,7 @@ describe('useTranscriptWindow: opening a session', () => {
         scrollTop += list.querySelector<HTMLElement>(`[data-window-row="r${near}"]`)?.getBoundingClientRect().top ?? 0
       }
     })
-    win = useTranscriptWindow({ scrollRef, containerRef: listRef, keys: rowKeys, layoutKey: 'detailed', isFollowing: () => near === null, isHeld: () => false, startNear: () => near })
+    win = useTranscriptWindow({ scrollRef, containerRef: listRef, keys: rowKeys, layoutKey: 'detailed', isFollowing: () => near === null, isHeld: () => false, holdPlace, startNear: () => near })
     const rows = []
     for (let i = win.first; i < win.last; i++) rows.push(<div key={rowKeys[i]} data-window-row={rowKeys[i]}>{rowKeys[i]}</div>)
     return (
@@ -225,6 +257,26 @@ describe('useTranscriptWindow: opening a session', () => {
     expect(container.querySelector('[data-window-row="r60"]')).not.toBeNull()
     expect(container.querySelectorAll('[data-window-row]').length).toBeLessThan(40)
     expect(container.querySelector('[data-window-row="r199"]')).toBeNull()
+  })
+
+  it('holds the reader when a render alone changes the height guessed above them', async () => {
+    let holds = 0
+    holdPlace = () => { holds += 1; return false }
+    const { rerender } = render(<Chat rowKeys={keys} near={100} />)
+    const { first, last, before } = win!
+    // The drawn rows turn out taller: the rows above, never drawn, are
+    // guessed taller too, but only the next render (a reply starting) says so.
+    rowHeight = ROW + 1
+    await act(async () => {
+      scroller!.dispatchEvent(new Event('scroll'))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    holds = 0
+    rerender(<Chat rowKeys={keys} near={100} />)
+
+    expect(win).toMatchObject({ first, last })
+    expect(win!.before).toBeGreaterThan(before)
+    expect(holds).toBeGreaterThan(0)
   })
 
   it('draws every row where the page has no layout', () => {

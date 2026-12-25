@@ -59,6 +59,10 @@ pub struct Credential {
     /// provider is ready.
     #[serde(default, skip_serializing_if = "is_false")]
     pub backup: bool,
+    /// The provider refused this key ([`set_rejected`]). A new key starts
+    /// without the mark.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub rejected: bool,
     /// Values named like the environment variables they stand in for
     /// (`OPENAI_API_KEY`, `ROUTER9_BASE_URL`, …).
     #[serde(default, skip_serializing_if = "IndexMap::is_empty", deserialize_with = "scalar_map")]
@@ -344,6 +348,12 @@ pub fn update_at<R>(path: &Path, f: impl FnOnce(&mut CredentialsFile) -> R) -> R
     };
     let mut next = current.clone();
     let r = f(&mut next);
+    // What the provider said was about the values it was sent.
+    for (provider_id, credentials) in &mut next.providers {
+        for c in credentials.iter_mut().filter(|c| c.rejected) {
+            c.rejected = current.find(provider_id, &c.id).is_some_and(|before| before.values == c.values);
+        }
+    }
     if next != current {
         next.version = SCHEMA_VERSION;
         crate::secret_files::write_secret_file(path, &next.to_yaml()).map_err(io)?;
@@ -466,6 +476,30 @@ pub fn cooldown(provider_id: &str, id: &str) -> Option<Cooldown> {
 
 pub fn clear_cooldown(provider_id: &str, id: &str) {
     state().lock().unwrap().cooldowns.remove(&(provider_id.to_string(), id.to_string()));
+}
+
+/// Record what the provider answered to the key `values` of credential `id`:
+/// refused, or accepted. Kept in the file, so Settings still says so after a
+/// restart. Nothing is written when that is what it says already, or when the
+/// key was replaced since the request went out.
+pub fn set_rejected(provider_id: &str, id: &str, values: &IndexMap<String, String>, rejected: bool) {
+    let changes = |c: &Credential| c.rejected != rejected && c.values == *values;
+    if !snapshot().find(provider_id, id).is_some_and(changes) {
+        return;
+    }
+    let saved = update(|f| {
+        if let Some(c) = f.find_mut(provider_id, id).filter(|c| changes(c)) {
+            c.rejected = rejected;
+        }
+    });
+    if !rejected {
+        // The wait its refusal started is over too.
+        clear_cooldown(provider_id, id);
+    }
+    match saved {
+        Ok(()) => tracing::info!("provider_credential_rejected provider={} credential={} rejected={}", provider_id, id, rejected),
+        Err(e) => tracing::warn!("provider_credential_rejected_not_saved provider={} credential={} error={}", provider_id, id, e),
+    }
 }
 
 /// What a usage reading says of a credential: nearly full until `until` (unix
@@ -613,6 +647,19 @@ mod tests {
         let back = CredentialsFile::parse(&text).unwrap();
         assert_eq!(back, f);
         assert_eq!(back.provider("openai").iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["b", "a"]);
+    }
+
+    #[test]
+    fn a_new_key_starts_without_the_rejected_mark() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("credentials.yaml");
+        update_at(&p, |f| f.provider_mut("openai").push(cred("a", "sk-1"))).unwrap();
+        update_at(&p, |f| f.find_mut("openai", "a").unwrap().rejected = true).unwrap();
+        update_at(&p, |f| f.find_mut("openai", "a").unwrap().label = "Work".into()).unwrap();
+        assert!(load_from(&p).unwrap().provider("openai")[0].rejected, "a rename keeps it");
+        update_at(&p, |f| f.find_mut("openai", "a").unwrap().values.insert("OPENAI_API_KEY".into(), "sk-2".into())).unwrap();
+        assert!(!load_from(&p).unwrap().provider("openai")[0].rejected);
+        assert!(!std::fs::read_to_string(&p).unwrap().contains("rejected"), "nothing is written for a good key");
     }
 
     #[test]

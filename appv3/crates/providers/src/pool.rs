@@ -17,6 +17,7 @@ use crate::oauth::TokenSlot;
 use crate::types::*;
 use appv3_core::credentials::{self as store, Credential};
 use futures::StreamExt;
+use indexmap::IndexMap;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -219,6 +220,12 @@ impl PooledProvider {
         Ok(std::iter::once(first).chain(rest).collect())
     }
 
+    /// What the member built for credential `id` sends.
+    fn sent_key(&self, id: String) -> SentKey {
+        let values = self.members.lock().unwrap().get(&id).filter(|(c, _)| c.oauth.is_none()).map(|(c, _)| c.values.clone()).unwrap_or_default();
+        SentKey { provider_id: self.provider_id.clone(), id, values }
+    }
+
     fn on_build_failure(&self, c: &Credential, e: &ProviderError) {
         tracing::warn!("provider_credential_unusable provider={} credential={} error={}", self.provider_id, c.id, e);
         if matches!(e, ProviderError::Auth(_) | ProviderError::Unconfigured(_)) || matches!(e.status(), Some(401 | 403)) {
@@ -263,6 +270,29 @@ impl PooledProvider {
             }
         }
         Err(last.expect("at least one candidate"))
+    }
+}
+
+/// The stored key a request goes out with. What the provider answers says
+/// whether it still takes it, which Settings and the model picker show.
+#[derive(Clone)]
+struct SentKey {
+    provider_id: String,
+    id: String,
+    /// Empty for a sign-in: its token renews by itself.
+    values: IndexMap<String, String>,
+}
+
+impl SentKey {
+    fn accepted(&self) {
+        store::set_rejected(&self.provider_id, &self.id, &self.values, false);
+    }
+
+    fn failed(&self, e: ProviderError) -> ProviderError {
+        if !self.values.is_empty() && crate::rejection::key_rejected(&e) {
+            store::set_rejected(&self.provider_id, &self.id, &self.values, true);
+        }
+        tag(e, &self.id)
     }
 }
 
@@ -315,12 +345,22 @@ impl LlmProvider for PooledProvider {
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let (id, p) = self.member().await?;
-        p.chat(messages, tools, kwargs).await.map_err(|e| tag(e, &id))
+        let key = self.sent_key(id);
+        let reply = p.chat(messages, tools, kwargs).await.map_err(|e| key.failed(e))?;
+        key.accepted();
+        Ok(reply)
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let (id, p) = self.member().await?;
-        let s = p.stream(messages, tools, kwargs).await.map_err(|e| tag(e, &id))?;
-        Ok(Box::pin(s.map(move |r| r.map_err(|e| tag(e, &id)))))
+        let key = self.sent_key(id);
+        let s = p.stream(messages, tools, kwargs).await.map_err(|e| key.failed(e))?;
+        let mut first = true;
+        Ok(Box::pin(s.map(move |r| {
+            if r.is_ok() && std::mem::take(&mut first) {
+                key.accepted();
+            }
+            r.map_err(|e| key.failed(e))
+        })))
     }
     /// A credential that is out of quota or rejected moves the search to the
     /// next ready credential, as a chat turn would.
@@ -329,8 +369,12 @@ impl LlmProvider for PooledProvider {
         let mut last = None;
         for _ in 0..tries {
             let (id, p) = self.member().await?;
-            match p.web_search(query, max).await.map_err(|e| tag(e, &id)) {
-                Ok(a) => return Ok(a),
+            let key = self.sent_key(id);
+            match p.web_search(query, max).await.map_err(|e| key.failed(e)) {
+                Ok(a) => {
+                    key.accepted();
+                    return Ok(a);
+                }
                 Err(e) => {
                     let reason = match e.status() {
                         Some(429 | 402) => "rate_limit",

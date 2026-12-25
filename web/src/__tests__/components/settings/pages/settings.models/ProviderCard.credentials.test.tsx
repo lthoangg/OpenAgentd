@@ -184,6 +184,14 @@ describe('ProviderCard — several API keys', () => {
     expect(within(row).getByText('Used until a key in rotation resets.')).toBeTruthy()
   })
 
+  it('says when the provider rejected the only key, instead of Connected', () => {
+    renderCard({ ...openai, stored_credentials: [credential({ id: 'cred_a', status: 'rejected' })] })
+    expect(screen.queryByText('Connected')).toBeNull()
+    const row = rows('OpenAI keys')[0]
+    expect(within(row).getByText('Key rejected').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('error')
+    expect(within(row).getByText('OpenAI rejected this key. Replace it, or test it again.')).toBeTruthy()
+  })
+
   it('shows key statuses as chips', () => {
     renderCard(openai)
     const list = rows('OpenAI keys')

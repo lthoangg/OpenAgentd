@@ -154,6 +154,7 @@ const QUOTA_TONE_CLASS = {
 function AccountState({ account, providerId, usage, keyed }: { account: StoredCredential; providerId: string; usage: boolean; keyed: boolean }) {
   const query = useProviderUsageQuery(providerId, usage && (account.status === 'ready' || account.status === 'cooling_down'), account.id)
   if (account.status === 'needs_reconnect') return <Chip tone="error">Reconnect</Chip>
+  if (account.status === 'rejected') return <Chip tone="error">Key rejected</Chip>
   const quota = usage ? quotaSegments(query.data) : null
   const cooling = account.status === 'cooling_down'
   if (quota === null) {

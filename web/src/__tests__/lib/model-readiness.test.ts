@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { ProviderInfo } from '@/api/client'
-import { detectedProviders, modelReadiness } from '@/lib/model-readiness'
+import { detectedProviders, keyProblem, modelReadiness } from '@/lib/model-readiness'
 
 function provider(id: string, overrides: Partial<ProviderInfo> = {}): ProviderInfo {
   return {
@@ -65,7 +65,37 @@ describe('modelReadiness', () => {
   })
 })
 
+describe('keyProblem', () => {
+  const rejected = { ...storedKey, status: 'rejected' as const }
+  const problemOf = (overrides: Partial<ProviderInfo>) => {
+    const providers = [provider('anthropic', { label: 'Anthropic', is_configured: true, ...overrides })]
+    return keyProblem(providers, modelReadiness(providers, 'anthropic:x'))
+  }
+
+  it('names a provider that rejected every key in use, without blocking the send', () => {
+    expect(problemOf({ stored_credentials: [rejected] })).toEqual({ label: 'Anthropic', model: 'anthropic:x', rejected: true })
+    const providers = [provider('anthropic', { is_configured: true, stored_credentials: [rejected] })]
+    expect(modelReadiness(providers, 'anthropic:x').status).toBe('ready')
+    expect(problemOf({ stored_credentials: [rejected, { ...storedKey, id: 'c2', status: 'disabled' }] })?.rejected).toBe(true)
+  })
+
+  it('says nothing while another key, or an exported one, can serve', () => {
+    expect(problemOf({ stored_credentials: [rejected, { ...storedKey, id: 'c2' }] })).toBeNull()
+    expect(problemOf({ stored_credentials: [rejected], env_pinned: true })).toBeNull()
+    expect(problemOf({ stored_credentials: [{ ...storedKey, status: 'cooling_down' }] })).toBeNull()
+  })
+
+  it('names a provider that is not connected', () => {
+    expect(problemOf({ is_configured: false })).toEqual({ label: 'Anthropic', model: 'anthropic:x', rejected: false })
+  })
+})
+
 describe('detectedProviders', () => {
+  it('leaves out a provider that rejected its saved key', () => {
+    const list = [provider('anthropic', { is_configured: true, stored_credentials: [{ ...storedKey, status: 'rejected' }] })]
+    expect(detectedProviders(list)).toEqual([])
+  })
+
   it('lists providers that already work, saved first, then exported keys, then local daemons', () => {
     const list = [
       provider('local', { kind: 'local', is_configured: true }),

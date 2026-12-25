@@ -3,6 +3,7 @@
 //! [`crate::streaming`]).
 
 use crate::errors::AgentError;
+use appv3_providers::rejection::blames_the_model;
 use appv3_providers::ProviderError;
 use chrono::{Local, Timelike, Utc};
 use regex::Regex;
@@ -495,15 +496,6 @@ pub fn extract_provider_error_message(body: &str) -> Option<String> {
         }
     }
     None
-}
-
-/// `blames_the_model`.
-pub fn blames_the_model(detail: Option<&str>) -> bool {
-    static R: OnceLock<Regex> = OnceLock::new();
-    let re = R.get_or_init(|| {
-        Regex::new(r"(?is)\bmodel\b.*\b(not supported|unsupported|unavailable|not available|does not exist|not found|no access|decommissioned|deprecated|retired)\b").unwrap()
-    });
-    detail.map(|d| !d.is_empty() && re.is_match(d)).unwrap_or(false)
 }
 
 /// `classify_provider_http_error`.

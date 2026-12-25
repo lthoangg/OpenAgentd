@@ -15,6 +15,10 @@ primary button.
   provider named, the provider list.
 - ⌘↵ runs the primary button, not Retry.
 - The notice, its lead and its sentence survive a reload.
+- The saved key is marked: Settings shows "Key rejected" instead of
+  Connected, and a new session on that provider says so in the problem strip
+  without blocking Send (`rejected-key`). A request that works, or a new key,
+  clears it.
 
 ## How to get to it (user POV)
 

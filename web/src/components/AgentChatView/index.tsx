@@ -42,6 +42,7 @@ import { useChatPlanComments } from './useChatPlanComments'
 import { useDockCover } from './useDockCover'
 import { usePlanTabShown } from '../PlanReview/plan-surface'
 import { useSessionLinks } from './useSessionLinks'
+import { keyProblem } from '@/lib/model-readiness'
 import { useLeadModel } from './useLeadModel'
 import { useChatSessionState } from './useChatSessionState'
 import { useSessionWork } from './useSessionWork'
@@ -451,13 +452,16 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   useStrandedFocusGuard(!isMobile, returnFocusToComposer)
   useStartInComposer(!isMobile && !isSessionLoading, sessionIdState, returnFocusToComposer, takeQuietOpen)
 
-  const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
+  // A new session's setup card asks for a provider that is not connected, and
+  // a chat's stopped run says that its key was rejected: the strip says the rest.
+  const problem = keyProblem(providersData?.providers, modelReady)
+  const keyTrouble = problem?.rejected === isDraft ? problem : null
   // Right after the setup card connects a model: the optional read-only step.
   const gettingStartedOffered = useGettingStartedStore((s) => s.offered)
   const usageProfileFirst = useGettingStartedStore((s) => s.profile)
   const openModels = useCallback(() => openSettings('models'), [openSettings])
   const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
-  useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
+  useKeyProblem(keyTrouble, { onFix: openModels, onChooseModel: chooseModel })
 
   const handleRetry = useCallback(() => {
     if (effectiveWorkspace) void retryLatestPrompt(effectiveWorkspace)
@@ -656,7 +660,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         {findOpen && !isMobile && <TranscriptFind onClose={closeFind} />}
         {/* The draft screen carries its own setup card instead; a chat whose
             provider went away says so in the strip (useKeyProblem). */}
-        {!isDraft && !missingProvider && (
+        {!isDraft && !keyTrouble && (
           <ProviderSetupNotice
             setupMessage={setupRequired?.message ?? null}
             hasConfiguredProvider={!needsModelSetup}

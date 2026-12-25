@@ -17,6 +17,7 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderModelSettingsMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
 import { useToastStore } from '@/stores/useToastStore'
+import { keysRejected } from '@/lib/model-readiness'
 import { DAEMON_BASE_URL, isConnectedProvider, kindSubline, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
 import { ProviderUsageBlock } from './ProfileUsage'
 import { HostedAccountPanel } from './HostedAccountPanel'
@@ -384,6 +385,8 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
   const yours = provider.is_configured || provider.is_saved
   const status: { label: string; tone: ChipTone; dot: boolean } | null = isConfiguredButUnreachable
     ? { label: 'Unreachable', tone: 'warning', dot: true }
+    : isConnected && !provider.is_disconnected && keysRejected(provider)
+      ? { label: 'Key rejected', tone: 'error', dot: true }
     : isConnected && !provider.is_disconnected
       ? { label: 'Connected', tone: 'success', dot: true }
       : null

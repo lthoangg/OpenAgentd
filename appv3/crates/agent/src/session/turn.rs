@@ -210,7 +210,7 @@ impl AgentSession {
                     forget_provider_credentials(Some(p));
                 }
                 if let AgentError::Request { status, message, .. } = &e {
-                    if *status == Some(404) || crate::retry::blames_the_model(Some(message.as_str())) {
+                    if *status == Some(404) || appv3_providers::rejection::blames_the_model(Some(message.as_str())) {
                         let m = runtime_model.clone().or_else(|| self.agent().model_id.clone());
                         forget_retired_model(m.as_deref());
                     }

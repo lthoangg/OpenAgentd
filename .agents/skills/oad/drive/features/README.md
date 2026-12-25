@@ -92,6 +92,7 @@ view; find code paths in the source when you need them.
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 | [A first message that never lands](failed-first-message.md) | `failed-first-message` | A dropped first send brings the text and an attached file back into the draft's box with no session created; what is typed since stays, a second Send works, and a slow failure never overwrites text typed meanwhile |
 | [A rejected key's notice](provider-auth-notice.md) | `provider-auth-notice` | A 401 from the provider stops the run with a notice that names the provider and leads with Fix key (Settings at that provider); Retry stays secondary, ⌘↵ follows the lead, and it all survives a reload |
+| [A rejected key's notice](provider-auth-notice.md) | `rejected-key` | A saved key the provider answered 401 to reads "Key rejected" in Settings and is named above a new session, after a reload too; a message that works takes it back |
 | [Media from another site](remote-media.md) | `remote-media` | An image or video at another website shows a placeholder naming its real host and loads only on a click (pointer or keyboard); nothing goes to the other host before it; workspace images load as before |
 
 Not mapped yet: the command palette, attachments,

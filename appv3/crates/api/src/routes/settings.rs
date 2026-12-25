@@ -608,6 +608,13 @@ async fn test_provider(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Resp
         None => credential_overrides(&id, credential_id.as_deref())?,
     };
     overrides.extend(entry_values(entry, &token, &extra).into_iter().filter(|(_, v)| !v.is_empty()));
+    // A test of the stored key as it is also says whether it is still taken.
+    let stored = scoped.as_ref().filter(|_| overrides.is_empty()).and_then(|cid| cred_store::snapshot().find(&id, cid).filter(|c| c.oauth.is_none()).cloned());
+    let note = |rejected: bool| {
+        if let Some(c) = &stored {
+            cred_store::set_rejected(&id, &c.id, &c.values, rejected);
+        }
+    };
     let started = std::time::Instant::now();
     let res: Result<(), String> = async {
         let pm = format!("{id}:{model}");
@@ -619,7 +626,13 @@ async fn test_provider(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Resp
         .map_err(|e| e.to_string())?;
         let mut kw = appv3_providers::Kwargs::new();
         kw.insert("max_tokens".into(), json!(1));
-        p.chat(&[appv3_providers::ChatMessage::user("ping")], None, &kw).await.map_err(|e| e.to_string())?;
+        p.chat(&[appv3_providers::ChatMessage::user("ping")], None, &kw).await.map_err(|e| {
+            if appv3_providers::rejection::key_rejected(&e) {
+                note(true);
+            }
+            e.to_string()
+        })?;
+        note(false);
         Ok(())
     }
     .await;
@@ -766,6 +779,8 @@ pub fn credential_meta(entry: &Value, c: &cred_store::Credential, next: bool) ->
         "disabled"
     } else if needs_reconnect {
         "needs_reconnect"
+    } else if c.rejected {
+        "rejected"
     } else if cooldown.is_some() {
         "cooling_down"
     } else {

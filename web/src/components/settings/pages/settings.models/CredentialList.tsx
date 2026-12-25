@@ -83,6 +83,7 @@ function StatusChips({ c, ctx, limit }: { c: StoredCredential; ctx: RowContext; 
       {c.status === 'ready' && !limit && <StatusChip status={STATUS.ready} />}
       {c.status === 'disabled' && <Chip>Hidden</Chip>}
       {c.status === 'needs_reconnect' && <Chip tone="error">Reconnect required</Chip>}
+      {c.status === 'rejected' && <Chip tone="error">Key rejected</Chip>}
       {c.status === 'cooling_down' && !limit && <CooldownPill reason={c.cooldown_reason} until={c.cooldown_until} />}
     </>
   )
@@ -99,6 +100,7 @@ function rowCaption(c: StoredCredential, ctx: RowContext, limit: UsageLimitReach
   }
   if (c.disabled || c.status === 'disabled') return 'Hidden: saved, but not used until you show it.'
   if (c.status === 'needs_reconnect') return `${ctx.provider.label} ended this sign-in. It is skipped until you reconnect.`
+  if (c.status === 'rejected') return `${ctx.provider.label} rejected this key. Replace it, or test it again.`
   if (c.status === 'cooling_down' || limit) return 'Skipped until its limit resets.'
   if (!c.next || ctx.count < 2) return null
   return c.backup && ctx.hasRotation ? `Used until a ${ctx.noun} in rotation resets.` : 'The next new session starts here.'

@@ -351,7 +351,8 @@ export type ProviderInfo = {
   hosted_account?: string | null
 }
 
-export type StoredCredentialStatus = 'ready' | 'cooling_down' | 'needs_reconnect' | 'disabled'
+/** `rejected`: the provider refused the saved key; it stays so until a request with it works or it is replaced. */
+export type StoredCredentialStatus = 'ready' | 'cooling_down' | 'needs_reconnect' | 'rejected' | 'disabled'
 
 /** One stored credential of a provider. Never carries a secret value. */
 export type StoredCredential = {

@@ -367,7 +367,7 @@ export const createHistorySlice: StateCreator<
     })
   },
 
-  loadOlderMessages: async () => {
+  loadOlderMessages: async (beforeLand) => {
     const { sessionId, historyPaging } = get()
     const boundaryTime = revertBoundaryTime(get().revertState)
     if (!sessionId || historyPaging.cursor === null || !canRequestOlder(historyPaging)) return
@@ -375,6 +375,7 @@ export const createHistorySlice: StateCreator<
     set((draft) => { applyHistoryPaging(draft, { type: 'request' }) })
     try {
       const history = await sessionHistory(sessionId, from)
+      if (isCurrentPage(get().historyPaging, epoch, from)) beforeLand?.()
       set((draft) => {
         // A switch or a reload since the request: the page belongs to history no longer shown.
         if (isCurrentPage(draft.historyPaging, epoch, from)) prependOlderPage(draft, history, boundaryTime)

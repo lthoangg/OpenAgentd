@@ -1,4 +1,4 @@
-// size-ceiling: 974 — one body: the render window, earlier turns landing under a view hold (touch runway), and prompt jumps share refs with the auto-follow scroller
+// size-ceiling: 964 — one body: the render window, earlier turns landing under a view hold (touch runway), and prompt jumps share refs with the auto-follow scroller
 /**
  * AgentView — single-agent full-width view (viewMode === 'agent').
  *
@@ -45,7 +45,9 @@ import { PendingDots } from './PendingDots'
 import { QuotaWaitNotice, useQuotaWait } from './QuotaWaitNotice'
 import { PROMPT_JUMP_MARGIN, nextPromptTurn, previousPromptTurn, promptElements, promptJumpTarget, turnIndexOfBlock } from './prompt-nav'
 import { blockElement, contentTop, savedTurnIndex, turnKey } from './transcript-dom'
+import { isTouch, useReadingHold } from './useReadingHold'
 import { useTranscriptWindow } from './useTranscriptWindow'
+import { useScrollEdgeMark } from './useScrollEdgeMark'
 import { TranscriptRows } from './TranscriptRows'
 import { TranscriptWindowContext } from './WindowedList'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
@@ -77,11 +79,12 @@ const TOUCH_TURN_RENDER_STEP = 16
 const TOUCH_FLING_RENDER_STEP = 4
 /**
  * Touch: empty room kept above the first turn while there is more to come,
- * in screens. Earlier turns land in it without moving the view; it is
- * topped up whenever the scroll rests.
+ * in screens. Earlier turns land in it without moving the view; topped up
+ * only at rest, it must last a run of flings (3000px each on an iPhone).
  */
-const RUNWAY_SCREENS = 3
-const isTouch = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+const RUNWAY_SCREENS = 60
+/** With this many loaded turns or fewer left to reveal, the next page is asked for. */
+const PREFETCH_HIDDEN_TURNS = 24
 const turnRenderStep = () => (isTouch() ? TOUCH_TURN_RENDER_STEP : TURN_RENDER_STEP)
 const ENTER_EASE = `cubic-bezier(${EASINGS.out.join(', ')})`
 /** Older pages a reload may fetch on its own to reach a prompt (100 rows each). */
@@ -222,16 +225,12 @@ export function AgentView({
   const pinnedPrompt = shownPinnedPrompt && pinnedPromptShows(shownPinnedPrompt, hold ? null : leadRevertTime) ? shownPinnedPrompt : null
   const hiddenTurnCountRef = useRef(0)
   const onLoadOlderTopRef = useRef<(moving?: boolean) => void>(() => {})
-  // Touch history loading, with its runway (see ``loadOlderOnTouch``).
-  const [touchHistory] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
-  const runwayRef = useRef<HTMLDivElement>(null)
   const fillAtRestRef = useRef<() => void>(() => {})
-  /** The runway's height; its inline style is the record, so a remount resets it. */
-  const runwayPx = useCallback(() => parseFloat(runwayRef.current?.style.height ?? '') || 0, [])
-  const setRunwayPx = useCallback((px: number) => {
-    if (runwayRef.current) runwayRef.current.style.height = `${Math.max(0, Math.round(px))}px`
-  }, [])
   const onScrollRest = useCallback(() => fillAtRestRef.current(), [])
+  // The hold below needs the scroller this hook makes, which asks it back.
+  const readingHoldRef = useRef<ReturnType<typeof useReadingHold> | null>(null)
+  const topInset = useCallback(() => readingHoldRef.current?.runwayPx() ?? 0, [])
+  const onViewShift = useCallback(() => readingHoldRef.current?.note(), [])
 
   // The store puts the prompt back in the composer via ``pendingDraft``.
   const handleEdit = useCallback((blockId: string) => {
@@ -419,8 +418,15 @@ export function AgentView({
     isEmpty,
     columnWidth: column,
     onLoadOlderTop: handleLoadOlderTopTrigger,
-    topInset: runwayPx,
+    topInset,
     onScrollRest,
+    onViewShift,
+  })
+  const readingHold = useReadingHold({ scrollRef, contentRef, sessionId, active: !isEmpty, isFollowing })
+  // Touch loads history into a runway (see ``loadOlderOnTouch``).
+  const { touch: touchHistory, runwayRef, runwayPx, setRunway, note: noteReading, correct: holdPlace } = readingHold
+  useLayoutEffect(() => {
+    readingHoldRef.current = readingHold
   })
   // Phone: drag or tap the transcript to put the keyboard away.
   useDismissKeyboardOnTouch(scrollRef)
@@ -430,31 +436,13 @@ export function AgentView({
   const rowsRef = useRef<HTMLDivElement>(null)
   const isHeld = useCallback(() => viewHoldRef.current !== null || promptJumpRef.current !== null, [])
   const layoutKey = readerTranscript ? 'reader' : 'detailed'
-  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld, startNear: () => savedTurnIndex(sessionId, visibleTurnItems) })
+  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld, holdPlace, startNear: () => savedTurnIndex(sessionId, visibleTurnItems) })
   // Long lists inside turns window themselves the same way (``WindowedList``).
-  const windowContext = useMemo(() => ({ scrollRef, isFollowing, isHeld, layoutKey }), [isFollowing, isHeld, layoutKey, scrollRef])
+  const windowContext = useMemo(() => ({ scrollRef, isFollowing, isHeld, holdPlace, layoutKey }), [holdPlace, isFollowing, isHeld, layoutKey, scrollRef])
   const { drawAround, drawEnd } = win
   const drawnFrom = hiddenTurnCount + win.first
 
-  // An attribute on the shell, not state: a scroll never re-renders the chat.
-  useEffect(() => {
-    const el = scrollRef.current
-    const shell = marksScrollEdge ? el?.closest('[data-chat-shell]') : null
-    if (!el || !shell) return
-    let scrolled: boolean | null = null
-    const sync = () => {
-      const next = el.scrollTop > 1
-      if (next === scrolled) return
-      scrolled = next
-      shell.toggleAttribute('data-transcript-scrolled', next)
-    }
-    sync()
-    el.addEventListener('scroll', sync, { passive: true })
-    return () => {
-      el.removeEventListener('scroll', sync)
-      shell.removeAttribute('data-transcript-scrolled')
-    }
-  }, [marksScrollEdge, scrollRef])
+  useScrollEdgeMark(scrollRef, marksScrollEdge)
 
   // A switch fades the next session's transcript in once it has something to
   // show, before paint so its first frame never shows at full strength. The
@@ -483,6 +471,7 @@ export function AgentView({
     const root = scrollRef.current
     let hold = viewHoldRef.current
     if (!hold) {
+      if (!holdPlace()) noteReading()
       const anchor = root?.querySelector<HTMLElement>('[data-block-id]')
       hold = {
         sessionId,
@@ -491,9 +480,6 @@ export function AgentView({
         pending: 0,
       }
       viewHoldRef.current = hold
-      // The hold shifts the view itself; native anchoring (on while reading,
-      // index.css) would shift it a second time.
-      if (root) root.dataset.viewHold = ''
     }
     hold.pending += 1
     const held = hold
@@ -502,16 +488,42 @@ export function AgentView({
       held.pending -= 1
       if (held.pending === 0 && viewHoldRef.current === held) {
         viewHoldRef.current = null
-        delete scrollRef.current?.dataset.viewHold
       }
     })
-  }, [scrollRef, sessionId])
+  }, [holdPlace, noteReading, scrollRef, sessionId])
 
   const showEarlierTurns = useCallback(() => {
     const release = holdView()
-    setRenderedTurnCount((count) => Math.min(turnItems.length, count + turnRenderStep()))
+    // Committed now, so the hold sees it before its release frame.
+    flushSync(() => setRenderedTurnCount((count) => Math.min(turnItems.length, count + turnRenderStep())))
     release()
   }, [holdView, turnItems.length])
+
+  /** The next page, its turns past the render window: they come in as hidden ones do. */
+  const loadOlderPage = useCallback(() => {
+    const lengthAsked = turnItemsLengthRef.current
+    let release: (() => void) | undefined
+    // Held only as it lands. Held while it loads, the transcript would not
+    // draw rows, or make up for an image, until the network answered.
+    return useAgentStore.getState().loadOlderMessages(() => {
+      const lengthBefore = turnItemsLengthRef.current
+      setRenderedTurnCount((count) => Math.min(count, lengthBefore))
+      release = holdView()
+    }).catch(() => {}).finally(() => {
+      release?.()
+      // The reader may be resting near the top, with no scroll to ask
+      // again. Only when the page brought turns: an empty one would ask forever.
+      requestAnimationFrame(() => {
+        if (turnItemsLengthRef.current > lengthAsked) fillAtRestRef.current()
+      })
+    })
+  }, [holdView])
+
+  /** Few loaded turns are left to reveal: have the next page in before they run out. */
+  const prefetchOlder = useCallback(() => {
+    if (hiddenTurnCountRef.current > PREFETCH_HIDDEN_TURNS || !canRequestOlder(useAgentStore.getState().historyPaging)) return
+    void loadOlderPage()
+  }, [loadOlderPage])
 
   // A reveal on its way to the screen: the scroll events of one frame ask once.
   const revealBusyRef = useRef(false)
@@ -537,48 +549,35 @@ export function AgentView({
       flushSync(() => setRenderedTurnCount((count) => Math.min(turnItemsLengthRef.current, count + step)))
       release()
       requestAnimationFrame(() => { revealBusyRef.current = false })
+      prefetchOlder()
       return true
     }
     if (!canRequestOlder(useAgentStore.getState().historyPaging)) return false
-    // The page's turns land past the render window, to come in as above.
-    const lengthBefore = turnItemsLengthRef.current
-    setRenderedTurnCount((count) => Math.min(count, lengthBefore))
-    const release = holdView()
-    void useAgentStore.getState().loadOlderMessages().finally(() => {
-      release()
-      // The reader may be resting near the top, with no scroll to ask
-      // again. Only when the page brought turns: an empty one would ask forever.
-      requestAnimationFrame(() => {
-        if (turnItemsLengthRef.current > lengthBefore) fillAtRestRef.current()
-      })
-    })
+    void loadOlderPage()
     return true
-  }, [holdView, runwayPx, scrollRef])
+  }, [holdView, loadOlderPage, prefetchOlder, runwayPx, scrollRef])
 
   /**
-   * At rest on touch: size the runway (three screens while there is more
-   * to come and the reader is scrolled up, none otherwise), then bring in
-   * earlier turns while the first one is near the top, a step a frame.
+   * At rest near the top: bring in earlier turns with no scroll to ask. On
+   * touch, first size the runway (while there is more to come and the turns
+   * fill the view, so it is there before the reader first scrolls up), then
+   * a step a frame.
    */
   const fillAtRest = useCallback(() => {
     const root = scrollRef.current
-    if (!touchHistory || !root || viewHoldRef.current || promptJumpRef.current || !isScrollAtRest()) return
+    if (!root || viewHoldRef.current || promptJumpRef.current) return
+    if (!touchHistory) {
+      if (hiddenTurnCountRef.current > 0 && root.scrollTop <= olderZonePx(root.clientHeight)) showEarlierTurns()
+      return
+    }
+    if (!isScrollAtRest()) return
     const more = hiddenTurnCountRef.current > 0 || hasOlderHistory(useAgentStore.getState().historyPaging)
     const current = runwayPx()
-    const target = more && !isFollowing() ? RUNWAY_SCREENS * root.clientHeight : 0
-    if (more ? target > current : current > 0) {
-      // Resized with the view held by hand: native anchoring (on while
-      // reading) must not shift it as well.
-      const anchor = root.querySelector<HTMLElement>('[data-block-id]')
-      const before = anchor?.getBoundingClientRect().top
-      root.dataset.viewHold = ''
-      setRunwayPx(target)
-      root.scrollTop += before === undefined || !anchor ? target - current : anchor.getBoundingClientRect().top - before
-      requestAnimationFrame(() => { if (!viewHoldRef.current) delete root.dataset.viewHold })
-    }
-    if (root.scrollTop - runwayPx() > olderZonePx(root.clientHeight, true)) return
+    if (!more) setRunway(0)
+    else if (root.scrollHeight - current > root.clientHeight) setRunway(Math.max(current, RUNWAY_SCREENS * root.clientHeight))
+    if (root.scrollTop - runwayPx() > olderZonePx(root.clientHeight)) return
     if (loadOlderOnTouch(false)) requestAnimationFrame(() => fillAtRestRef.current())
-  }, [isFollowing, isScrollAtRest, loadOlderOnTouch, runwayPx, scrollRef, setRunwayPx, touchHistory])
+  }, [isScrollAtRest, loadOlderOnTouch, runwayPx, scrollRef, setRunway, showEarlierTurns, touchHistory])
   useEffect(() => {
     fillAtRestRef.current = fillAtRest
   })
@@ -588,13 +587,11 @@ export function AgentView({
       loadOlderOnTouch(moving)
     } else if (hiddenTurnCountRef.current > 0) {
       showEarlierTurns()
+      prefetchOlder()
     } else if (canRequestOlder(useAgentStore.getState().historyPaging)) {
-      const release = holdView()
-      void useAgentStore.getState().loadOlderMessages().finally(() => {
-        release()
-      })
+      void loadOlderPage()
     }
-  }, [holdView, loadOlderOnTouch, showEarlierTurns, touchHistory])
+  }, [loadOlderOnTouch, loadOlderPage, prefetchOlder, showEarlierTurns, touchHistory])
 
   // Keep the refs in sync so callbacks/listeners always see
   // the latest values without needing to re-register listeners. At commit,
@@ -674,25 +671,18 @@ export function AgentView({
     if (!hold || !root) return
     if (hold.sessionId !== sessionId) {
       viewHoldRef.current = null
-      delete root.dataset.viewHold
       promptJumpRef.current = null
       return
     }
     const anchor = hold.anchorId === null ? undefined : blockElement(root, hold.anchorId)
-    if (anchor) {
-      const top = contentTop(root, anchor)
-      let dy = top - hold.anchorTop
-      // Touch: what landed above fills the runway first, so the view stays
-      // put without a scrollTop write (see ``loadOlderOnTouch``).
-      const runway = dy > 0 ? runwayPx() : 0
-      if (runway > 0) {
-        const taken = Math.min(dy, runway)
-        setRunwayPx(runway - taken)
-        dy -= taken
-      }
+    // What landed fills the runway first on touch, so the view stays put
+    // without a scrollTop write (``useReadingHold``).
+    if (!holdPlace() && anchor) {
+      const dy = contentTop(root, anchor) - hold.anchorTop
       if (dy !== 0) root.scrollTop += dy
-      hold.anchorTop = runway > 0 ? contentTop(root, anchor) : top
+      noteReading()
     }
+    if (anchor) hold.anchorTop = contentTop(root, anchor)
     const jump = promptJumpRef.current
     if (!jump?.jump) return
     const target = jump.targetId !== null
@@ -713,7 +703,7 @@ export function AgentView({
     }
     promptJumpRef.current = null
     scrollPromptIntoView(prompt)
-  }, [drawAround, hiddenTurnCount, runwayPx, scrollPromptIntoView, scrollRef, sessionId, setRunwayPx, turnItems, win.first, win.last])
+  }, [drawAround, hiddenTurnCount, holdPlace, noteReading, scrollPromptIntoView, scrollRef, sessionId, turnItems, win.first, win.last])
 
   // Scrolling by hand while earlier turns load means the reader went elsewhere.
   const cancelPromptJump = useCallback(() => {
@@ -874,7 +864,7 @@ export function AgentView({
            </div>
          )}
          <TranscriptWindowContext.Provider value={windowContext}>
-         <div ref={rowsRef} className="space-y-3">
+         <div ref={rowsRef} data-window-rows="" className="space-y-3">
               {fork && hiddenTurnCount === 0 && <ForkDivider fork={fork} more={hasMoreHistory} onOpenSession={onOpenSession} />}
               {/* Turns past the render window, and older pages, come in as the
                   reader scrolls to the top (``handleLoadOlderTop``). */}

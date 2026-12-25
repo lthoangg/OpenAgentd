@@ -20,6 +20,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { contentTop } from './transcript-dom'
 import { measureStrides, nextRange, reconcileRange, spacerHeight, startRange, type WindowMeasures, type WindowRange } from '@/utils/transcript-window'
 
 /** Screens of rows kept drawn above and below the view, and the drop line. */
@@ -49,6 +50,11 @@ interface Options {
   layoutKey: string
   /** Following the live end: every row through the end stays drawn. */
   isFollowing: () => boolean
+  /**
+   * Keeps the reader's place across a change itself (``useReadingHold``);
+   * false when it could not, and the first row in view that stays is held.
+   */
+  holdPlace?: () => boolean
   /** Another part of the view is holding the reader's place; wait for it. */
   isHeld: () => boolean
   /**
@@ -106,7 +112,7 @@ export interface TranscriptWindow {
 
 const whole = (n: number): WindowRange => ({ first: 0, last: n })
 
-export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, cacheKey, startNear, enabled: wanted = true }: Options): TranscriptWindow {
+export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, holdPlace, cacheKey, startNear, enabled: wanted = true }: Options): TranscriptWindow {
   const [switchedOn] = useState(windowEnabled)
   const enabled = switchedOn && wanted
   const [restored] = useState(() => {
@@ -159,12 +165,14 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
   })
   const isFollowingRef = useRef(isFollowing)
   const isHeldRef = useRef(isHeld)
+  const holdPlaceRef = useRef(holdPlace)
   useEffect(() => {
     isFollowingRef.current = isFollowing
     isHeldRef.current = isHeld
+    holdPlaceRef.current = holdPlace
   })
 
-  /** A row to keep in place across the next change: its key and top on screen. */
+  /** A row to keep in place across the next change: its key and top in the content. */
   const anchorRef = useRef<{ key: string; top: number } | null>(null)
 
   const apply = useCallback((next: WindowRange, sync: boolean) => {
@@ -201,7 +209,7 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     let anchor: { key: string; top: number } | null = null
     for (let j = 0; j < drawn.length && !anchor; j++) {
       const index = at.first + j
-      if (index >= next.first && index < next.last && boxes[j].bottom - viewTop > 0) anchor = { key: rowKeys[index], top: boxes[j].top - viewTop }
+      if (index >= next.first && index < next.last && boxes[j].bottom - viewTop > 0) anchor = { key: rowKeys[index], top: boxes[j].top - viewTop + root.scrollTop }
     }
     anchorRef.current = anchor
     // The list is on screen but none of its drawn rows are (a drag of the
@@ -219,9 +227,10 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     const container = containerRef.current
     anchorRef.current = null
     if (!anchor || !root || !container || isHeldRef.current()) return
+    if (holdPlaceRef.current?.()) return
     const el = rowElements(container).find((row) => row.dataset.windowRow === anchor.key)
     if (!el) return
-    const dy = el.getBoundingClientRect().top - root.getBoundingClientRect().top - anchor.top
+    const dy = contentTop(root, el) - anchor.top
     if (Math.abs(dy) >= 1) root.scrollTop += dy
   }, [containerRef, range.first, range.last, scrollRef])
 

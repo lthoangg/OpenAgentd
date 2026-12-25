@@ -7,17 +7,17 @@ const SCROLL_THRESHOLD = 40
 const SMOOTH_SEND_SCREENS = 2
 /** ms with no scroll event and no finger down before a touch scroll counts as at rest. */
 const SCROLL_REST_MS = 140
-/** On touch, earlier turns start coming in this many screens above the first one. */
+/** Earlier turns start coming in this many screens above the first one. */
 const OLDER_PREFETCH_SCREENS = 2
 const OLDER_ZONE_MIN_PX = 300
 
 /**
  * How close (px) the first turn may come to the top of the view before
- * earlier ones are asked for. With a mouse, near the very top; on touch,
- * two screens ahead, so they are in before a fling gets there.
+ * earlier ones are asked for: two screens ahead, so they are in before a
+ * fling, of a finger or a trackpad, gets there.
  */
-export function olderZonePx(clientHeight: number, touch: boolean): number {
-  return touch ? Math.max(OLDER_ZONE_MIN_PX, clientHeight * OLDER_PREFETCH_SCREENS) : OLDER_ZONE_MIN_PX
+export function olderZonePx(clientHeight: number): number {
+  return Math.max(OLDER_ZONE_MIN_PX, clientHeight * OLDER_PREFETCH_SCREENS)
 }
 const USER_SCROLL_INTENT_MS = 250
 /** Quiet time after the last visual-viewport resize before the keyboard counts as settled. */
@@ -68,7 +68,7 @@ export function _resetScrollMemoryForTests(): void {
 }
 
 /** The first ``[data-block-id]`` whose bottom is below the viewport top. */
-function firstBlockInView(root: HTMLElement): HTMLElement | null {
+export function firstBlockInView(root: HTMLElement): HTMLElement | null {
   const blocks = root.querySelectorAll<HTMLElement>('[data-block-id]')
   const top = root.getBoundingClientRect().top
   // Blocks are in document order, so their bottoms only grow: bisect.
@@ -126,10 +126,12 @@ export interface UseAutoFollowScrollOptions {
   topInset?: () => number
   /** A touch scroll has come to rest: nothing moving, no finger down. */
   onScrollRest?: () => void
+  /** The hook moved the view by hand to keep the reader's place (a fold closing, a new column width). */
+  onViewShift?: () => void
 }
 
 export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
-  const { totalLen, lastContent, sessionId, isUserMessage, isEmpty, columnWidth, onLoadOlderTop, topInset, onScrollRest } = options
+  const { totalLen, lastContent, sessionId, isUserMessage, isEmpty, columnWidth, onLoadOlderTop, topInset, onScrollRest, onViewShift } = options
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -158,11 +160,13 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
   const onLoadOlderTopRef = useRef(onLoadOlderTop)
   const topInsetRef = useRef(topInset)
   const onScrollRestRef = useRef(onScrollRest)
+  const onViewShiftRef = useRef(onViewShift)
   useEffect(() => {
     onLoadOlderTopRef.current = onLoadOlderTop
     topInsetRef.current = topInset
     onScrollRestRef.current = onScrollRest
-  }, [onLoadOlderTop, onScrollRest, topInset])
+    onViewShiftRef.current = onViewShift
+  }, [onLoadOlderTop, onScrollRest, onViewShift, topInset])
   // Touch scroll state, for ``isScrollAtRest``.
   const touchDownRef = useRef(false)
   const lastScrollAtRef = useRef(0)
@@ -173,20 +177,11 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     [],
   )
 
-  // Two anchoring modes, keyed on ``data-follow`` (index.css):
-  // - ``live``: the scroller opts out of native anchoring and this hook keeps
-  //   the bottom in view (the ResizeObserver below). The sentinel's own
-  //   ``overflow-anchor`` is kept in step for engines that honour it.
-  // - ``reading``: the reader scrolled up, so the scroller opts in and the
-  //   browser holds the first visible block still when content above it
-  //   grows or shrinks (an image, KaTeX, a late highlight, a tool row).
+  // The mode on the scroller, for inspection and tests: ``live``, this hook
+  // keeps the bottom in view (the ResizeObserver below); ``reading``,
+  // ``AgentView/useReadingHold`` keeps what is being read in place.
   const syncAnchor = useCallback(() => {
-    const following = followsEnd(followMode.current)
-    const el = scrollRef.current
-    if (el) el.dataset.follow = following ? 'live' : 'reading'
-    const anchor = anchorRef.current
-    if (!anchor) return
-    anchor.style.overflowAnchor = following ? 'auto' : 'none'
+    if (scrollRef.current) scrollRef.current.dataset.follow = followsEnd(followMode.current) ? 'live' : 'reading'
   }, [])
 
   /** The one way the follow mode changes; leaving ``settling`` drops its timer. */
@@ -370,7 +365,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       // runway above, so the turns in view never move and nothing writes
       // scrollTop, which would stop the fling (an iOS flicker, on-device).
       const firstTurnTop = currentScrollTop - (topInsetRef.current?.() ?? 0)
-      if (firstTurnTop <= olderZonePx(el.clientHeight, touchScroll)) onLoadOlderTopRef.current?.(touchScroll)
+      if (firstTurnTop <= olderZonePx(el.clientHeight)) onLoadOlderTopRef.current?.(touchScroll)
       scheduleRest()
       scheduleSave()
     }
@@ -483,6 +478,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const following = followsEnd(followMode.current)
       el.scrollTop += dy
       lastScrollTopRef.current = el.scrollTop
+      onViewShiftRef.current?.()
       if (!following) return
       // Pinning the end while the fold closes would pull its header off the
       // place it was pressed; the fold has the view until it lands.
@@ -593,6 +589,7 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     const offset = saved.offset < 0 && saved.height > 0 ? saved.offset * (box.height / saved.height) : saved.offset
     el.scrollTop += box.top - el.getBoundingClientRect().top - offset
     lastScrollTopRef.current = el.scrollTop
+    onViewShiftRef.current?.()
   }, [columnWidth])
 
   useLayoutEffect(() => {

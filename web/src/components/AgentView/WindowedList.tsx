@@ -13,6 +13,7 @@ export interface TranscriptWindowContextValue {
   scrollRef: RefObject<HTMLElement | null>
   isFollowing: () => boolean
   isHeld: () => boolean
+  holdPlace?: () => boolean
   /** ``reader`` or ``detailed``: measured heights belong to one. */
   layoutKey: string
 }
@@ -43,6 +44,7 @@ export function WindowedList({ keys, cacheKey, className, renderRow }: {
     layoutKey: context?.layoutKey ?? '',
     isFollowing: context?.isFollowing ?? never,
     isHeld: context?.isHeld ?? never,
+    holdPlace: context?.holdPlace,
     cacheKey: `${context?.layoutKey ?? ''}:${cacheKey}`,
     enabled: context !== null && keys.length >= LIST_WINDOW_FROM,
   })

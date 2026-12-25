@@ -182,13 +182,16 @@ describe("MarkdownBlock image rendering", () => {
     expect(img).toHaveAttribute("src", "foo.png");
   });
 
-  it("sets loading=lazy and decoding=async", () => {
-    render(
-      <MarkdownBlock content="![c](c.png)" sessionId={sid} />,
-    );
+  it("loads an image in a chat before it comes into view", () => {
+    render(<MarkdownBlock content="![c](c.png)" sessionId={sid} />);
     const img = screen.getByRole("img", { name: /c/i });
-    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img).toHaveAttribute("loading", "eager");
     expect(img).toHaveAttribute("decoding", "async");
+  });
+
+  it("leaves an image in a document until it is near", () => {
+    render(<MarkdownBlock content={`![c](/api/agent/${sid}/media/c.png)`} />);
+    expect(screen.getByRole("img", { name: "c" })).toHaveAttribute("loading", "lazy");
   });
 
   it("always sets alt (empty string if missing)", () => {

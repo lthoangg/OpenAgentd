@@ -16,7 +16,7 @@ import type { ContentBlock } from "@/api/types"
 
 // ── Store mock ────────────────────────────────────────────────────────────────
 
-const mockLoadOlderMessages = mock(() => Promise.resolve())
+const mockLoadOlderMessages = mock((..._args: unknown[]): Promise<void> => Promise.resolve())
 
 const storeState = {
   sessionId: "sess-1",
@@ -89,6 +89,7 @@ async function scrollTo(el: HTMLDivElement, scrollTop: number) {
 
 afterEach(() => {
   cleanup()
+  localStorage.removeItem('oa.transcript.window')
   mockLoadOlderMessages.mockClear()
   storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
   document.documentElement.removeAttribute("data-keyboard-open")
@@ -135,8 +136,9 @@ describe("AgentView — scroll-to-top pagination", () => {
       <AgentView blocks={[block("b1")]} currentBlocks={[]} isWorking={false} />,
     )
     const el = getScrollEl(container)
-    setScrollProps(el, { scrollTop: 400, scrollHeight: 1000, clientHeight: 500 })
-    await scrollTo(el, 400)
+    // Two screens or less from the top asks; this is just past that.
+    setScrollProps(el, { scrollTop: 1100, scrollHeight: 3000, clientHeight: 500 })
+    await scrollTo(el, 1100)
     expect(mockLoadOlderMessages).not.toHaveBeenCalled()
   })
 
@@ -150,53 +152,46 @@ describe("AgentView — scroll-to-top pagination", () => {
     expect(container.querySelector("button[aria-label*='earlier']")).toBeNull()
   })
 
-  it("calls showEarlierTurns (not loadOlderMessages) when hiddenTurnCount > 0", async () => {
+  it("reveals loaded turns first, and asks for a page only when few are left", async () => {
     storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
-    const manyBlocks = makeTurns(90)
+    // 220 items, 80 rendered: two reveals of 80 to go.
+    // Every revealed turn drawn, so what a reveal brought can be counted.
+    localStorage.setItem('oa.transcript.window', 'off')
     const { container } = render(
-      <AgentView blocks={manyBlocks} currentBlocks={[]} isWorking={false} />,
+      <AgentView blocks={makeTurns(110)} currentBlocks={[]} isWorking={false} />,
     )
     const el = getScrollEl(container)
     setScrollProps(el, { scrollTop: 0, scrollHeight: 5000, clientHeight: 500 })
     await scrollTo(el, 0)
-    // loadOlderMessages must NOT fire — local hidden turns should be shown first
+    // One reveal, down to item 60 (u30); 60 hidden turns are plenty.
+    expect(container.querySelector('[data-block-id="u30"]')).not.toBeNull()
+    expect(container.querySelector('[data-block-id="u29"]')).toBeNull()
     expect(mockLoadOlderMessages).not.toHaveBeenCalled()
-    // 180 items, 80 rendered: one reveal brings 80 more, down to item 20 (u10).
-    expect(container.querySelector('[data-block-id="u10"]')).not.toBeNull()
-    expect(container.querySelector('[data-block-id="u9"]')).toBeNull()
+
+    await scrollTo(el, 0)
+    expect(container.querySelector('[data-block-id="u0"]')).not.toBeNull()
+    expect(mockLoadOlderMessages).toHaveBeenCalledTimes(1)
   })
 
-  it("calls loadOlderMessages after all local hidden turns are revealed (stale-closure regression)", async () => {
+  it("asks again after a page has landed and been revealed (stale-closure regression)", async () => {
     storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
-
-    // makeTurns(n) produces 2n TurnItems (one user + one assistant per iteration).
-    // INITIAL_RENDERED_TURNS=80 so we need ≤40 turns to keep hiddenTurnCount=0 initially.
-    const blocks = makeTurns(30) // 60 TurnItems — all within the 80-item window
+    const blocks = makeTurns(30) // 60 items, all rendered
     const { container, rerender } = render(
       <AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />,
     )
     const el = getScrollEl(container)
     setScrollProps(el, { scrollTop: 0, scrollHeight: 5000, clientHeight: 500 })
-
-    // First scroll: hiddenTurnCount=0 → loadOlderMessages fires
     await scrollTo(el, 0)
     expect(mockLoadOlderMessages).toHaveBeenCalledTimes(1)
     mockLoadOlderMessages.mockClear()
 
-    // Simulate server returning 50 older turns (prepended): TurnItems grows to 160 → hiddenTurnCount=80
-    const olderBlocks = makeTurns(50, "old-")
     await act(async () => {
-      rerender(<AgentView blocks={[...olderBlocks, ...blocks]} currentBlocks={[]} isWorking={false} />)
+      rerender(<AgentView blocks={[...makeTurns(50, "old-"), ...blocks]} currentBlocks={[]} isWorking={false} />)
     })
-
-    // Scroll to top: hiddenTurnCount=80 → showEarlierTurns fires (NOT loadOlderMessages)
     setScrollProps(el, { scrollTop: 0, scrollHeight: 6000, clientHeight: 500 })
     await scrollTo(el, 0)
-    expect(mockLoadOlderMessages).not.toHaveBeenCalled()
 
-    // renderedTurnCount expanded to 160; hiddenTurnCount back to 0.
-    // Scroll to top again → loadOlderMessages must fire (stale-closure regression test).
-    await scrollTo(el, 0)
+    expect(container.querySelector('[data-block-id="old-u0"]')).not.toBeNull()
     expect(mockLoadOlderMessages).toHaveBeenCalledTimes(1)
   })
 
@@ -322,7 +317,9 @@ describe("AgentView — earlier turns landing above the view", () => {
 
   /** The reader scrolled up by hand to ``scrollTop``. */
   async function readAt(el: HTMLDivElement, scrollTop: number) {
-    setScrollProps(el, { scrollTop: 1500, scrollHeight: 5000, clientHeight: 500 })
+    setScrollProps(el, { scrollTop: 4500, scrollHeight: 5000, clientHeight: 500 })
+    // At the live end first: a browser reports the layout settling there.
+    await scrollTo(el, 4500)
     await act(async () => {
       el.dispatchEvent(new WheelEvent("wheel", { deltaY: -10, bubbles: true }))
     })
@@ -334,42 +331,33 @@ describe("AgentView — earlier turns landing above the view", () => {
     const blocks = makeTurns(3)
     const { container, rerender } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
     const el = getScrollEl(container)
-    // Two older turns are four blocks: 400px above what the reader sees.
-    mockLoadOlderMessages.mockImplementation(async () => {
-      rerender(<AgentView blocks={[...makeTurns(2, "old-"), ...blocks]} currentBlocks={[]} isWorking={false} />)
-    })
+    let land = () => {}
+    mockLoadOlderMessages.mockImplementation((...args: unknown[]) => new Promise<void>((resolve) => {
+      land = () => {
+        ;(args[0] as () => void)()
+        rerender(<AgentView blocks={[...makeTurns(2, "old-"), ...blocks]} currentBlocks={[]} isWorking={false} />)
+        resolve()
+      }
+    }))
 
-    await readAt(el, 150)
-
+    await readAt(el, 250)
     expect(mockLoadOlderMessages).toHaveBeenCalledTimes(1)
+    // The reader goes on while it loads: that move stays theirs.
+    await scrollTo(el, 150)
+    // A page lands hidden, then comes in by itself for a reader waiting there.
+    act(() => land())
+    // Waited for outside act, which would put the commit off past the hold.
+    await waitFor(() => expect(container.querySelector('[data-block-id="old-u0"]')).not.toBeNull())
+
+    // Two older turns are four blocks: 400px above what the reader sees.
     expect(el.scrollTop).toBe(550)
-  })
-
-  // The hold compensates for the page itself; native anchoring (on while
-  // reading) would shift the view a second time, so it pauses for the hold.
-  it("pauses native anchoring while a page loads above the reader", async () => {
-    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
-    const blocks = makeTurns(3)
-    const { container, rerender } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
-    const el = getScrollEl(container)
-    let holdDuringLoad: string | undefined
-    mockLoadOlderMessages.mockImplementation(async () => {
-      holdDuringLoad = el.dataset.viewHold
-      rerender(<AgentView blocks={[...makeTurns(2, "old-"), ...blocks]} currentBlocks={[]} isWorking={false} />)
-    })
-
-    await readAt(el, 150)
-    await act(async () => { await new Promise((r) => requestAnimationFrame(r)) })
-
-    expect(holdDuringLoad).toBe("")
-    expect(el.dataset.viewHold).toBeUndefined()
   })
 
   it("keeps the view where the reader was when earlier turns are revealed", async () => {
     // 45 turns are 90 items; the 80 rendered leave 10 items (10 blocks) hidden.
     const { container } = render(<AgentView blocks={makeTurns(45)} currentBlocks={[]} isWorking={false} />)
     const el = getScrollEl(container)
-    await readAt(el, 400)
+    await readAt(el, 1100)
 
     // Near the top, which reveals them. One synchronous act, as a browser
     // commits the reveal before the hold's release frame.
@@ -442,8 +430,8 @@ describe("AgentView — earlier turns landing above the view", () => {
 
       await rest()
 
-      expect(runwayOf(container)).toBe("1500px")
-      expect(el.scrollTop).toBe(4500)
+      expect(runwayOf(container)).toBe("30000px")
+      expect(el.scrollTop).toBe(33_000)
       expect(firstTop(container, "u40")).toBe(before)
     })
 
@@ -458,14 +446,14 @@ describe("AgentView — earlier turns landing above the view", () => {
       // slow the machine: past the rest delay, the rest's top-up writes scrollTop.
       const clock = spyOn(performance, "now").mockReturnValue(performance.now())
       try {
-        await scrollTo(el, 2400)
+        await scrollTo(el, 30_900)
       } finally {
         clock.mockRestore()
       }
 
       expect(container.querySelectorAll("[data-block-id]").length).toBe(16 + 4)
-      expect(el.scrollTop).toBe(2400)
-      expect(runwayOf(container)).toBe("1100px")
+      expect(el.scrollTop).toBe(30_900)
+      expect(runwayOf(container)).toBe("29600px")
     })
 
     it("mid-fling with no runway yet, waits for the scroll to rest", async () => {
@@ -484,10 +472,10 @@ describe("AgentView — earlier turns landing above the view", () => {
       const el = getScrollEl(container)
       await readAt(el, 3000)
       await rest()
-      expect(runwayOf(container)).toBe("1500px")
+      expect(runwayOf(container)).toBe("30000px")
 
       storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
-      await scrollTo(el, 4400)
+      await scrollTo(el, 32_900)
       const before = firstTop(container, "u0")
       await rest()
 
@@ -500,7 +488,8 @@ describe("AgentView — earlier turns landing above the view", () => {
       const blocks = makeTurns(3)
       const { container, rerender } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
       const el = getScrollEl(container)
-      mockLoadOlderMessages.mockImplementation(async () => {
+      mockLoadOlderMessages.mockImplementation(async (...args: unknown[]) => {
+        ;(args[0] as () => void)()
         rerender(<AgentView blocks={[...makeTurns(20, "old-"), ...blocks]} currentBlocks={[]} isWorking={false} />)
       })
       await readAt(el, 800)
@@ -510,10 +499,11 @@ describe("AgentView — earlier turns landing above the view", () => {
       // than when an act scope ends.
       await new Promise((r) => setTimeout(r, 500))
 
-      expect(mockLoadOlderMessages).toHaveBeenCalledTimes(1)
+      // One step of the page came in; few are left, so the next is asked for.
+      expect(mockLoadOlderMessages).toHaveBeenCalledTimes(2)
       expect(container.querySelectorAll("[data-block-id]").length).toBe(6 + 16)
       expect(firstTop(container, "u0")).toBe(before)
-      expect(runwayOf(container)).toBe("1500px")
+      expect(runwayOf(container)).toBe("30000px")
     })
   })
 })

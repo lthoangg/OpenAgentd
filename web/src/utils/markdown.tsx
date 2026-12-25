@@ -334,6 +334,7 @@ const MarkdownVideo = memo(function MarkdownVideo({
   rawSrc?: string
 }) {
   const [errored, setErrored] = useState(false)
+  const box = useImageBox(src)
   const fileName = extractFileName(rawSrc, src)
 
   if (errored) {
@@ -363,6 +364,10 @@ const MarkdownVideo = memo(function MarkdownVideo({
         controls
         preload="metadata"
         playsInline
+        width={box.width}
+        height={box.height}
+        style={box.style}
+        onLoadedMetadata={box.onLoadedMetadata}
         onError={(e) => {
           // Only treat as terminal when the element reports NO_SOURCE.
           // Transient errors during buffering/codec negotiation are otherwise
@@ -372,7 +377,7 @@ const MarkdownVideo = memo(function MarkdownVideo({
             setErrored(true)
           }
         }}
-        className="block max-h-[80vh] max-w-full rounded-control border border-(--color-border-subtle) bg-black"
+        className="block h-auto max-h-[80vh] max-w-full rounded-control border border-(--color-border-subtle) bg-black"
       >
         {/* Fallback text for environments without <video> support (rare). */}
         {alt || 'Video content'}
@@ -421,6 +426,7 @@ function MarkdownImage({
   const [fades] = useState(() => !box.pending)
   const { ref: revealRef, reveal, revealProps } = useImageReveal(src)
   const fileName = extractFileName(rawSrc, src)
+  const inTranscript = useContext(MarkdownSessionContext) !== undefined
 
   if (!src || errored) {
     return (
@@ -467,14 +473,17 @@ function MarkdownImage({
           src={src}
           alt={alt}
           title={title}
-          loading="lazy"
+          // The transcript draws only the turns near the screen, so an image
+          // in one is due: lazy, WebKit starts it as it comes into view and
+          // it grows there. A document (no session) still waits.
+          loading={inTranscript ? 'eager' : 'lazy'}
           decoding="async"
           width={box.width}
           height={box.height}
           // A remembered size reserves the exact box ``max-w-full`` /
           // ``max-h-[80vh]`` would give the loaded image; a first load holds
           // a placeholder instead of collapsing to 0px.
-          style={box.width && box.height ? { maxWidth: `min(100%, calc(80vh * ${box.width / box.height}))` } : undefined}
+          style={box.style}
           data-pending={box.pending ? '' : undefined}
           data-revealed={fades ? revealProps['data-revealed'] : undefined}
           onLoad={(e) => {

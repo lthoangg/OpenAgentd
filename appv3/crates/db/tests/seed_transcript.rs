@@ -15,6 +15,9 @@
 //!   `First turn <mark>`, the last answer `Final turn <mark>`.
 //! - `huge`: one prompt answered by OAD_SEED_TURNS shell calls and a final
 //!   answer, all one turn.
+//! - `media`: like `chat` without the shell calls; every other answer shows
+//!   an image (`shots/<i>.png`), and every sixth a video (`shots/<i>.webm`),
+//!   which the caller puts in the workspace folder.
 
 use appv3_db::create_pool;
 use appv3_db::queries::*;
@@ -88,6 +91,19 @@ fn seed_transcript() {
                     }
                 }
             }
+            "media" => {
+                for i in 0..turns {
+                    let prompt = if i == 0 { format!("First turn {mark}: show the screens") } else { format!("Turn {i}: show the next screen") };
+                    save_message_id(&mut tx, &sid, NewMessage::user(prompt)).await.unwrap();
+                    let shown = match i % 6 {
+                        0 => format!("![Clip {i}](shots/{i}.webm)\n\n"),
+                        2 | 4 => format!("![Screen {i}](shots/{i}.png)\n\n"),
+                        _ => String::new(),
+                    };
+                    let name = if i == turns - 1 { format!("Final turn {mark}") } else { format!("Step {i}") };
+                    save_message_id(&mut tx, &sid, NewMessage::assistant(Some(format!("{shown}{}", section(&name))))).await.unwrap();
+                }
+            }
             "huge" => {
                 save_message_id(&mut tx, &sid, NewMessage::user(format!("First turn {mark}: check every billing case"))).await.unwrap();
                 for i in 0..turns {
@@ -99,7 +115,7 @@ fn seed_transcript() {
                 }
                 save_message_id(&mut tx, &sid, NewMessage::assistant(Some(format!("Final turn {mark}\n\n{}", section("Final"))))).await.unwrap();
             }
-            other => panic!("OAD_SEED_SHAPE must be chat or huge, not {other}"),
+            other => panic!("OAD_SEED_SHAPE must be chat, huge or media, not {other}"),
         }
         tx.commit().await.unwrap();
         println!("SEEDED id={}", appv3_db::codec::api_uuid(&sid));

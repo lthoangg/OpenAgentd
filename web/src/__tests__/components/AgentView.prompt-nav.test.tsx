@@ -313,14 +313,16 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
     let finish = () => {}
     const loadOlderUntilPrompt = mock(() => new Promise<boolean>((resolve) => {
       finish = () => {
-        // The page pushes the first prompt 900px down.
-        TOPS = { ...TOPS, u1: PROMPT_JUMP_MARGIN + 900 }
+        // The page pushes every prompt 900px down.
+        TOPS = { ...TOPS, u1: PROMPT_JUMP_MARGIN + 900, u2: 5_900, u3: 5_900 }
         view.rerender(<AgentView blocks={[...turn('older'), ...BLOCKS]} currentBlocks={[]} isWorking={false} />)
         resolve(true)
       }
     }))
     useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt })
     el.scrollTop = 2_000
+    // Tops here are on screen whatever scrollTop is, so the view settles first.
+    act(() => { fireEvent.scroll(el) })
 
     act(() => pressPrevious())
     fireEvent.wheel(el, { deltaY: -120 })

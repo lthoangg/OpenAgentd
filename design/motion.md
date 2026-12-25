@@ -150,8 +150,10 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 
 #### The transcript: still, loading, switching
 
-- **The transcript holds still.** While you read history, the scroller anchors
-  to the first visible block, and images reserve their box before they load.
+- **The transcript holds still.** While you read history, what is at the top
+  of the view stays where it is, whatever loads above it
+  (`AgentView/useReadingHold`; the browser's own anchoring is off), and
+  images and videos reserve their box from the second time they are drawn.
   Following the stream, it writes at most one scroll per frame. A send or
   Jump to latest within two screens glides to the end (further back it
   jumps; under reduced motion it always jumps), and no instant write cuts a
@@ -163,9 +165,10 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   frame. On a phone the header's bottom line shows only once the transcript
   scrolls under it. Earlier turns never move what is on screen: new turns
   at the end never hide one at the top (the hidden count holds while the
-  first turn is the same), and on touch earlier turns land in a runway of
-  empty room kept above the first turn (three screens, sized only while
-  the scroll rests), so a fling is never stopped by a scroll write.
+  first turn is the same), and they are asked for two screens ahead. On
+  touch they land in a runway of empty room kept above the first turn
+  (sixty screens, sized only while the scroll rests), so a fling is not
+  stopped by a scroll write or by the end of what is loaded.
 - **Loading placeholders wait a beat.** Skeletons match the geometry of what
   replaces them, and fade in after `fast` (`oa-fade-in-late`), so a fast load
   never flashes one. A saved session shows a transcript skeleton, not the

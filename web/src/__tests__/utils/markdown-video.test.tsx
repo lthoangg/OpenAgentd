@@ -502,3 +502,19 @@ describe("MarkdownBlock mixed video and image content", () => {
     expect(document.querySelector("video")).not.toBeNull();
   });
 });
+
+describe("a video drawn again", () => {
+  it("reserves the size it had, so it does not grow above the reader", () => {
+    const show = () => render(<MarkdownBlock content="![clip](sized.mp4)" sessionId="s1" />).container.querySelector("video")!;
+    const first = show();
+    expect(first).not.toHaveAttribute("width");
+    Object.defineProperty(first, "videoWidth", { value: 640 });
+    Object.defineProperty(first, "videoHeight", { value: 360 });
+    fireEvent.loadedMetadata(first);
+    cleanup();
+
+    const again = show();
+    expect(again).toHaveAttribute("width", "640");
+    expect(again).toHaveAttribute("height", "360");
+  });
+});

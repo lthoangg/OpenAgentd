@@ -338,7 +338,6 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
             <img
               src={item.src}
               alt={item.name}
-              loading="lazy"
               width={box.width}
               height={box.height}
               data-pending={box.pending ? '' : undefined}

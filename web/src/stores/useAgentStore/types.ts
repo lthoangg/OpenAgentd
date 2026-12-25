@@ -399,7 +399,8 @@ interface AgentStoreActions {
    */
   catchUpLiveTurn: (sessionId: string, workspace: string | null) => Promise<'attach' | 'reload' | 'stale'>
   beginResolvedSession: (sessionId: string | null, options: { workspace: string; model?: string | null; thinkingLevel?: string | null; credentialId?: string | null; skipInitialRestore?: boolean }) => void
-  loadOlderMessages: () => Promise<void>
+  /** ``beforeLand`` runs right before the page's rows go in (not when the request fails or the session moved on). */
+  loadOlderMessages: (beforeLand?: () => void) => Promise<void>
   /**
    * Load older pages until one holds a prompt the user wrote (at most
    * ``maxPages``), prepending them in a single update. Resolves whether a

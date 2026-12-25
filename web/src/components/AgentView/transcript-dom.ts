@@ -1,10 +1,33 @@
 /** Where transcript rows are in the page, for the view hold and prompt jumps. */
-import { savedAnchorId } from '@/hooks/useAutoFollowScroll'
+import { firstBlockInView, savedAnchorId } from '@/hooks/useAutoFollowScroll'
 import type { TurnItem } from '@/utils/turns'
 
 /** ``el``'s top in the scroller's content, which scrolling does not change. */
 export function contentTop(root: HTMLElement, el: HTMLElement): number {
   return el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop
+}
+
+/**
+ * The first thing the reader can see from its top: the block at the top of
+ * the view when it starts there, else the first part of it that does (a
+ * paragraph under an image that is scrolled away). With no such part, the
+ * innermost one across the top edge.
+ */
+export function readingElement(root: HTMLElement): { el: HTMLElement; block: HTMLElement } | null {
+  const block = firstBlockInView(root)
+  if (!block) return null
+  const viewTop = root.getBoundingClientRect().top
+  let el = block
+  for (let depth = 0; depth < 12 && el.getBoundingClientRect().top < viewTop; depth++) {
+    const inner = Array.from(el.children).find((child): child is HTMLElement => {
+      if (!(child instanceof HTMLElement)) return false
+      const box = child.getBoundingClientRect()
+      return box.height > 0 && box.bottom > viewTop
+    })
+    if (!inner) break
+    el = inner
+  }
+  return { el, block }
 }
 
 export function blockElement(root: HTMLElement, id: string): HTMLElement | undefined {

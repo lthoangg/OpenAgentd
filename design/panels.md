@@ -9,6 +9,8 @@ Keyboard shortcuts, the Computers dialog) are roomier than
 the working surfaces. Text stays at the same sizes. They compose the shared
 primitives in `components/ui/`:
 
+### The shared primitives
+
 - **Sections.** `PanelSection`: a titled section whose title and description
   sit above its card (see Section cards).
 - **Rows.** `PanelRow` is a 56px row with the label and description on the
@@ -28,6 +30,9 @@ primitives in `components/ui/`:
 - **Tokens.** `ui/panel-tokens.ts` holds the type steps (`TEXT`), icon sizes,
   row padding and `OVERLAY_BODY`. Do not hand-roll caps strips, nested cards
   or ad-hoc notice boxes on these surfaces.
+
+### Copy and terms
+
 - **Copy.** Sentence case for titles, labels and buttons. One short
   description per page and per section; long explanations belong in the
   docs, not on the page. Command palette commands are sentence case too,
@@ -57,6 +62,9 @@ primitives in `components/ui/`:
   provider and each row shows only the model; typing `openai:` still finds
   them. The run chip is the one label: it names the model alone, in sans,
   with the ID in its tooltip (Composer → the run chip).
+
+### Plain words for Remote control
+
 - **Plain words for Remote control.** Adding a device and using your
   computers from anywhere are first-run screens, so every word on that path
   is an everyday one. Shared strings live in
@@ -110,6 +118,9 @@ primitives in `components/ui/`:
 
   "Your OpenAgentd account" stays the name of what a person signs in to. Code
   identifiers, hostnames, API paths and storage keys keep "cloud".
+
+### One name per thing
+
 - **One name per thing.** Workspace (not project or repo), Worktree,
   Rename, Automations (not scheduled tasks), canvas (not Review panel),
   Changes and History (the two Git
@@ -123,6 +134,8 @@ primitives in `components/ui/`:
   done or Stop and send, on every device. A failure starts "Couldn't …",
   the button that tries again is Retry, and what cannot come back "can't be
   undone".
+
+### The Settings shell
 
 Settings adds its own shell on top:
 
@@ -155,6 +168,9 @@ Settings adds its own shell on top:
   narrow or short for the sidebar, keeps the overlay header
   (`OverlayHeader`) with Back and Done; in dark mode it is `bg-page` with
   no bottom line, so it reads as the card's top.
+
+### Model providers, rows and phones
+
 - **Model providers.** One filter on top searches every provider by name
   and a connected one by its model ids ("large" finds a provider with a
   model of that name, its subline says "1 model matches", and opening it
@@ -177,6 +193,9 @@ Settings adds its own shell on top:
   with Back in the overlay header. A skill or connector editor brings its
   own Back, so the overlay's Back hides while one is open: one Back on
   screen.
+
+### Counts, saving, loading, deleting and search
+
 - **Counts.** A filter or a group says its size after its name, "Connected
   2", "Skills 3"; nothing for none. One helper (`lib/plural`) writes "1 key"
   and "3 keys".
@@ -203,6 +222,9 @@ Settings adds its own shell on top:
   it. The phone page list has the same field. In a mouse window below
   900px the nav is an icon rail whose search opens in a dialog; a touch
   screen keeps the labelled list at every width.
+
+### Models, Agents and Local servers
+
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
@@ -244,6 +266,8 @@ expression itself shows in Full detail, or when it has no wording. The form
 is two pages: three questions (What should it do?, When?, Where?) and where
 the reply goes, then More options (Name, Stop after, Time zone, Session ID).
 
+### On phones
+
 On phones (`useIsMobile`) the overlay header carries the title and Back, so
 the detail and create panes drop their own title and close button. Run now
 and Pause move to a bottom bar of labelled buttons, form footer buttons go
@@ -264,6 +288,8 @@ shrinks to one line naming the page (and its errors); scrolling up or a tap
 brings the tools back. It stays whole while commenting or with the console
 open.
 
+### The tab and the address
+
 - **The tab** says the page's `<title>`; without one, the file it shows or
   the server's host. A new tab opens the page the chat named last, else the
   last page opened here, else `localhost:5173`.
@@ -283,6 +309,9 @@ open.
   address; ↑ ↓ and ↵ choose. On a phone the list opens upward in 44pt
   rows. The size's name and the agent's chip give way by the panel's width
   (`@lg`), not the window's.
+
+### Commenting and the console
+
 - **Commenting says it is on.** While picking, a line in the notice slot
   reads "Click an element to comment" (Tap on a phone) with Esc and
   **Done**; on a phone it sits just above the bar.
@@ -298,6 +327,9 @@ open.
   last 20 errors and the page's address into the composer as a paragraph,
   unsent, and returns a phone to the chat. A phone's "⋯" row reads **Hide
   console** while open.
+
+### Size and public sites
+
 - **Size.** A fixed size draws a caption under the page, "390 × 844 · 62%"
   (the scale is left out at 100%); in Responsive the size button says the
   page's size for a moment while the panel is resized (not on a phone),

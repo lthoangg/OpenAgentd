@@ -83,6 +83,8 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   └───────────────┘   └───────────────────────────────┘   └─────────────────────┘
 ```
 
+#### Panels, zones and geometry
+
 - **Each panel has its own header.** The sidebar's holds the macOS traffic
   lights' room, then Hide sidebar, Search and New session; its foot the
   computer and Settings ([`navigation.md`](navigation.md)). The chat's
@@ -110,6 +112,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   Open/closed and sizes are per window (`sessionStorage`); the tabs per
   session (`oa.dockTabs.v1`); terminals per workspace.
   Reset Layout puts the sizes back.
+
+#### Narrow windows, toggles and folds
+
 - **Narrow windows.** From 1280px the three panels sit side by side. From
   1024px opening the canvas folds the sidebar into a drawer over the chat
   (scrim; a click outside or Escape closes it), and `Mod+B` brings it back
@@ -149,6 +154,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   (height and opacity, `base`); rows leaving stay on screen until the fold
   has closed over them. A segmented control's fill slides to the new choice
   (`useSegmentIndicator`), and a switch's thumb ends on `ease-spring-soft`.
+
+#### Search, focus and separators
+
 - **Search sessions** (`Mod+Shift+F`) focuses the sidebar's search field,
   showing the sidebar first if it was hidden; a focused terminal keeps the
   chord for its shell. (Focus mode, which held this key, went in v3.46.0:
@@ -161,6 +169,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
 - **Separators are controls.** Resize handles are 6px, keyboard-focusable
   `role="separator"` elements (arrows ±16px, Shift ±64px, Home/End, Enter or
   double-click to reset) whose 1px line lights up in `focus-ring`.
+
+#### Toolbars and scrollbars
+
 - **One toolbar, one scroller per view.** A view gets at most one 32px toolbar
   under the tab bar and one scrolling region (the sidebar is the exception:
   its session list scrolls and Scheduled scrolls on its own). Lists are flat `divide-y` rows at
@@ -172,6 +183,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   thumb has the gap's 8px to grab. Only the thumb takes the pointer there:
   the rest of the gap still resizes the sidebar and drags the window. A
   phone keeps its native scrolling.
+
+#### Views and the tab strip
+
 - **The canvas holds views, not just files.** Views: Changes and History
   (the two Git tabs, only in a repository), Plan (only while there is a
   plan), Result (only while the chat has a goal), Side questions,
@@ -187,6 +201,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   room; Escape puts it back. Closing the open tab shows the tab used before
   it, else its right neighbour. The Preview tab's page sits in a layer over
   the views, so it and its unsent comments survive a switch of tab.
+
+#### Terminals
+
 - **Terminals are tabs like any other.** A shell opens right after the open
   tab, and documents open beside it. There is no terminal pane and nothing
   hides one. Terminals have no key: Open Terminal (the palette, the View

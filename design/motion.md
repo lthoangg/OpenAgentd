@@ -7,6 +7,8 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 Motion is functional: it explains where something came from, then gets out of
 the way.
 
+### Durations
+
 | Token | Duration | Use |
 |---|---|---|
 | `instant` | 80ms | Hover, press, color change |
@@ -17,6 +19,8 @@ the way.
 | `linger` | 2000ms | Attention washes: a tint that holds, then drains (the sidebar row of a freshly titled session) |
 | `drift` | 20000ms | One cycle of a theme's drifting gradient wash (a theme file's `effects.wash.drift`), slow enough not to draw the eye |
 
+### Easings
+
 Easings: `ease-out` `cubic-bezier(.16,1,.3,1)` for entrances, `ease-in-out`
 `cubic-bezier(.4,0,.2,1)` for state changes, `ease-spring-soft`
 `cubic-bezier(.34,1.2,.64,1)` and `ease-spring-snappy`
@@ -25,11 +29,15 @@ Easings: `ease-out` `cubic-bezier(.16,1,.3,1)` for entrances, `ease-in-out`
 TypeScript reads the same values from `lib/motion.ts` (`DURATIONS_S`,
 `EASINGS`); `motion.test.ts` keeps the two in step.
 
+### Rules
+
 The animation library owns the CSS `transform` property. Never use `transform`
 for layout (no `translateX(-50%)` centering) — center fixed elements with
 `margin: auto` against `left: 0; right: 0`.
 
 **Rules.** `design-lint.test.ts` enforces the first four.
+
+#### What design-lint enforces
 
 - **Tokens only.** Write `duration-(--motion-*)` and `ease-(--ease-*)`, never
   `duration-200`, Tailwind's `ease-out`, a literal `cubic-bezier(`, or a bare
@@ -51,6 +59,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   palette's one highlight pill gliding between rows; and a stage panel's
   column showing or hiding (below), whose panel keeps its width so only the
   chat beside it relayouts.
+
+#### Openings, entrances and gestures
+
 - **Everything that opens also closes, and can change its mind.** Popovers,
   menus and suggestion lists grow in at `base` (`fast` for small lists) from
   their anchor (`origin-*`), on the Web Animations API
@@ -69,6 +80,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   release, settles on a critically damped spring seeded with the release
   velocity. It stops hard at both edges: no rubber band, no overshoot. Sheets
   close the same way. A long-pressed row lifts (`scale-[0.98]`) while held.
+
+#### Lists and replacements
+
 - **Lists move, not cut.** Reordered rows and dock tabs slide with FLIP
   (`hooks/useFlipReorder`, vertical or horizontal) from where they are drawn;
   a new tab fades in; a dragged tab lifts (scale 1.02 and a shadow) and lands
@@ -82,6 +96,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   figures); a badge whose count grows bumps once (`useBadgeBump`). A view
   that replaces another in place crossfades at `fast` (`oa-fade-in-fast`).
   A new message rises in at `base` (`oa-rise-in`).
+
+#### Controls, thumbs and tabs
+
 - **Controls answer the press.** On touch, a pressed button sinks slightly
   (`pointer-coarse:active:scale-*`); on desktop it only darkens. A switch
   thumb stretches toward where it will go and can be dragged; a checkbox
@@ -117,6 +134,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   than down, never within 16px of the screen edge, and has no rubber band
   where there is no tab. Reduced motion: the lists crossfade at `instant`
   and everything else jumps; a swipe still follows the finger.
+
+#### Live words, windows and images
+
 - **Live words shimmer, never pulse.** A label the agent is still working on
   ("Thinking…", a running tool's name and target) carries a light sweep (`oa-shimmer`) over a
   muted base that keeps AA contrast; a dot, mark or skeleton breathes
@@ -127,6 +147,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 - **Images appear decoded.** An image fades in at `fast` once decoded
   (`hooks/useImageReveal`) into the box it already reserved, never painting
   in from the top.
+
+#### The transcript: still, loading, switching
+
 - **The transcript holds still.** While you read history, the scroller anchors
   to the first visible block, and images reserve their box before they load.
   Following the stream, it writes at most one scroll per frame. A send or
@@ -152,6 +175,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   session viewed recently shows its last transcript instead). The next one is
   scrolled into place before paint and fades in over `fast` (`ease-out`).
   Loading states never take the whole pane while a chat is on screen.
+
+#### Titles and a live caret
+
 - **Automated titles are revealed, manual ones are not.** A `title_update` from
   the agent lifts the old title out over `base` and wipes the new one in left
   to right over `glacial` (`ease-out`, after an `instant` beat). Its sidebar row
@@ -162,6 +188,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   `glacial` (`steps(1)`, on or off, never a fade). Code blocks and tables get
   none, and it goes the moment the answer ends. Under reduced motion it stands
   still.
+
+#### Stage panels and the composer
+
 - **Stage panels slide, and the chat follows their edge.** The canvas and the
   sidebar (⌘B, and the drawer of a 1024 to 1279 window) show by sliding
   their column's width open at `base` (`ease-sheet`) and hide by sliding it
@@ -186,6 +215,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   (`.oa-stage-fade`).
   A page that replaces the one in the Preview tab crossfades in, and the
   Result tab's content fades in as the tab arrives, both at `fast`.
+
+#### Reduced motion
+
 - **Reduced motion snaps.** Every animation drops to ~0ms and transitions are
   off (`0s`, not a tiny duration: an element that declares no transition has
   `transition-property: all`, so any duration turned every change, inherited

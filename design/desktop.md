@@ -48,6 +48,8 @@ flash is fully exposed there.
 
 ### Desktop chrome
 
+#### The macOS window
+
 The macOS window uses `titleBarStyle: "Overlay"` with `hiddenTitle: true`, so the
 app's own 36px `app-header` *is* the title bar. The traffic lights are placed
 in the header of the first stage panel (the sidebar, or the chat while the
@@ -59,6 +61,8 @@ corner. `mac-traffic-inset` is 82px from the panel's edge (the 62px button
 group ends 74px in, plus an 8px gap); the sidebar toggle after them starts
 8px further on, the gap native Mac apps leave. Reference window is 1280×820,
 floor 820×640.
+
+#### The Windows window
 
 The Windows window has no system frame (`decorations: false`, shadow kept,
 `window.rs`): the header is the title bar there too. `WindowCaptionButtons`
@@ -73,6 +77,8 @@ and phone-width modal cards below the header, so nothing of theirs sits under
 the window's Close. Full screen hides the buttons, as Windows hides its title
 bar. Linux keeps the system frame.
 
+#### Inside Tauri
+
 Inside Tauri, `lib/desktop-shell.ts` sets `<html data-shell="desktop">`. Under
 it, chrome is `user-select: none` with the arrow cursor on buttons (links keep
 the pointer), and only content selects: inputs, `.selectable-text`,
@@ -84,6 +90,8 @@ code blocks keep the system's menu and selection (`ChatContextMenu.tsx`).
 While another app has focus, `data-window-inactive` hides focus rings, turns
 text selection to `--bg-key` and mutes `aria-current` items, the way Finder
 greys its selection. The browser build keeps the browser's behaviour.
+
+#### What the desktop shell hands the OS
 
 The desktop shell hands the OS what belongs to the window; menus, dropdowns
 and pickers inside the page stay the app's own (see Floating Menus & Context
@@ -198,6 +206,8 @@ where a mockup disagrees with this file (a 40px title bar, a 720px column, a
 blue running dot, 10/14px radii, a canvas that overlays below 1100px),
 this file wins.
 
+#### The phone's pieces and status
+
 - **The phone's pieces, at pointer density.** A piece the phone already has
   (the pinned question, the plan bar, the diff's Wrap toggle, the one-line
   folder banner, the task switch) is the
@@ -218,6 +228,9 @@ this file wins.
   focus ring (lint `stray-blue`). Needs you is the one sidebar section above
   the workspaces; there is no Running section, and a workspace with a
   running or waiting session stays unfolded, so its marks are in sight.
+
+#### Above the composer, run control and trouble
+
 - **Above the composer, in the flow.** The open question is pinned there
   (orange frame; 1–9 pick an option and ⌘↵ sends once focus is in it; the
   transcript draws no card of its own for it), then a plan awaiting approval as one
@@ -237,6 +250,9 @@ this file wins.
   sign-in offers **Sign in to {server}** under the call. A view that fails
   to render says so in its own place (**Retry**, **Copy error details**)
   while the header and sidebar keep working.
+
+#### Reading, keyboard and lists
+
 - **Reading.** The model chip names the model in sans; the `provider:model`
   ID stays mono in its tooltip and the picker. Full keeps
   one row per tool call (folding is Simple's job), and a failed

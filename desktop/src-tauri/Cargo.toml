@@ -81,7 +81,8 @@ objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSArray", "NSString", "NSURL", "NSObject", "NSAppleEventDescriptor", "NSAppleEventManager", "objc2-core-foundation"] }
 # NSHapticFeedback: the alignment tick on a snapping drag (src/haptics.rs).
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSResponder", "NSScreen", "NSWindow", "NSView", "NSHapticFeedback", "objc2-core-foundation"] }
+# NSApplication, NSMenu, NSMenuItem: the Dock menu (src/recent_workspaces.rs).
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSWindow", "NSView", "NSHapticFeedback", "objc2-core-foundation"] }
 
 [target.'cfg(windows)'.dependencies]
 # The HWND handed to it comes from Tauri's `window.hwnd()`, so this stays on

@@ -26,6 +26,7 @@ fn main() {
                 "cloud_link_route",
                 "set_tray_session",
                 "set_menu_text_size",
+                "set_recent_workspaces",
                 "show_app_menu",
                 "show_snap_layouts",
                 "set_attention_badge",

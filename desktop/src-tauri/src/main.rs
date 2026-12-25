@@ -28,6 +28,7 @@ mod shell_prefs;
 mod badge;
 mod context_menu;
 mod app_menu;
+mod recent_workspaces;
 mod account;
 mod approval;
 mod presence;
@@ -782,6 +783,7 @@ fn main() {
             preview_relay::preview_relay_close,
             menu::set_tray_session,
             app_menu::set_menu_text_size,
+            recent_workspaces::set_recent_workspaces,
             context_menu::show_app_menu,
             caption::show_snap_layouts,
             badge::set_attention_badge,

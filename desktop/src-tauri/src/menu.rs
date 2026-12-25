@@ -166,6 +166,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
         true,
         Some("CmdOrCtrl+O"),
     )?;
+    let file_open_recent = crate::recent_workspaces::submenu(app)?;
     let view_quick_open = MenuItem::with_id(
         app,
         MENU_QUICK_OPEN,
@@ -363,6 +364,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
         .item(&file_new_window)
         .separator()
         .item(&file_open_workspace)
+        .item(&file_open_recent)
         .separator()
         // Predefined ⌘W: an open dock tab claims the key first, so ⌘W closes
         // the tab and falls back to the window when none is open. The app
@@ -720,9 +722,9 @@ pub fn set_tray_session(app: AppHandle, text: String) -> Result<(), String> {
 }
 
 pub fn handle_desktop_menu(app: &AppHandle, id: &str) {
-    // The Text Size items have ids of their own kind; everything else is a
-    // plain app menu item.
-    if crate::app_menu::handle_menu_event(app, id) {
+    // The Text Size and Open Recent items have ids of their own kind;
+    // everything else is a plain app menu item.
+    if crate::app_menu::handle_menu_event(app, id) || crate::recent_workspaces::handle_menu_event(app, id) {
         return;
     }
     match id {

@@ -20,6 +20,11 @@ const STABLE_FOR: Duration = Duration::from_secs(60);
 /// The wait before the first new try; each next one doubles it, up to 30 times it.
 const RECONNECT_UNIT: Duration = if cfg!(test) { Duration::from_millis(10) } else { Duration::from_secs(1) };
 
+/// The wait between tries once the quick ones have not reached the server.
+const SLOW_RETRY: Duration = if cfg!(test) { Duration::from_millis(50) } else { Duration::from_secs(60) };
+/// What a server in that state shows, in the lists and to the agent.
+const UNREACHABLE: &str = "Can't reach the server. Trying again every minute.";
+
 /// The wait before reconnect try `tries` (1 is the first).
 fn reconnect_delay(tries: u32) -> Duration {
     (RECONNECT_UNIT * 2u32.saturating_pow(tries - 1)).min(RECONNECT_UNIT * 30)
@@ -36,20 +41,20 @@ enum Served {
 /// What a failed connection means for the runner.
 enum Verdict {
     NeedsAuth(String),
-    /// `retry`: trying again can help (the server was not reached or did not answer).
-    /// `transient`: the first start's failure is a network one (a valid remote
-    /// server not reached or not answering in time), so a first start is worth
-    /// another try; a missing command, a bad config or a sign-in need is not.
+    /// `retry`: trying again can help.
+    /// `unreachable`: a valid remote server was not reached or did not answer
+    /// in time, so even a first start is worth another try, for as long as it
+    /// takes; a missing command, a bad config or an error answer is not.
     Failed {
         message: String,
         retry: bool,
-        transient: bool,
+        unreachable: bool,
     },
 }
 
-/// Whether a first start's failure is one a later try can recover from: a
-/// valid http(s) remote that was not reached or did not answer in time.
-fn worth_retrying_first_start(cfg: &ServerConfig, e: &McpError) -> bool {
+/// Whether the failure is a valid http(s) remote that was not reached or did
+/// not answer in time.
+fn is_unreachable(cfg: &ServerConfig, e: &McpError) -> bool {
     let ServerConfig::Http { url, .. } = cfg else { return false };
     let remote = url::Url::parse(url).map(|u| matches!(u.scheme(), "http" | "https")).unwrap_or(false);
     remote && (matches!(e, McpError::Transport("ConnectError" | "ReadTimeout", _)) || matches!(e, McpError::Deadline(..)))
@@ -71,26 +76,29 @@ fn judge(name: &str, cfg: &ServerConfig, err: RunError) -> Verdict {
     // Signing in would not help it, so it is an error, not `auth_required`.
     if matches!(cfg, ServerConfig::Http { .. }) && !cfg.signs_in_with_oauth() && is_http_auth_failure(&e.to_string()) {
         let message = format!("MCP server '{name}' did not accept its Authorization header ({e}). Update the header in Settings -> MCP.");
-        return Verdict::Failed { message, retry: false, transient: false };
+        return Verdict::Failed { message, retry: false, unreachable: false };
     }
     if is_oauth_registration_failure(&e) || unresolved_client_id(cfg) {
         let m = oauth_credentials_required_message(name);
         tracing::warn!("mcp_server_auth_required name={} transport={} err={}", name, cfg.transport(), m);
         return Verdict::NeedsAuth(m);
     }
-    Verdict::Failed { message: e.formatted(), retry: true, transient: worth_retrying_first_start(cfg, &e) }
+    Verdict::Failed { message: e.formatted(), retry: true, unreachable: is_unreachable(cfg, &e) }
 }
 
 /// Runs a server for as long as the runner lives: the first start ends in
 /// ready, auth required or error; a ready server that loses its connection is
 /// started again with a growing wait, up to [`MAX_RECONNECTS`] tries in a row.
+/// A remote server those tries do not reach is tried every [`SLOW_RETRY`]
+/// until it answers, whatever it answers.
 pub(crate) async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: Arc<sessions::SessionStore>) {
     // Reconnect tries since the last stable connection; `lost_once`: a
     // connection was lost, so a failed start is a failed try, not a first start.
     let mut tries = 0u32;
     let mut lost_once = false;
     loop {
-        let (error, retry) = match serve(&name, &cfg, &runner, &kept).await {
+        let slow = runner.state() == RunnerState::Unreachable;
+        let (error, retry, unreachable) = match serve(&name, &cfg, &runner, &kept, slow).await {
             Ok(Served::Stopped) => {
                 runner.settle(RunnerEvent::Finished, None);
                 return;
@@ -100,45 +108,57 @@ pub(crate) async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runn
                     tries = 0;
                 }
                 lost_once = true;
-                ("The connection to the server closed.".to_string(), true)
+                ("The connection to the server closed.".to_string(), true, false)
             }
             Err(e) => match judge(&name, &cfg, e) {
                 Verdict::NeedsAuth(m) => {
                     runner.settle(RunnerEvent::NeedsAuth, Some(m));
                     return;
                 }
-                Verdict::Failed { message, retry, transient } => (message, retry && (lost_once || transient)),
+                // A server that answers a slow try with an error was reached: that is final.
+                Verdict::Failed { message, retry, unreachable } => (message, retry && ((lost_once && !slow) || unreachable), unreachable),
             },
         };
         tries += 1;
-        if !retry || tries > MAX_RECONNECTS {
+        let wait = if unreachable && (slow || tries > MAX_RECONNECTS) {
+            if slow {
+                tracing::debug!("mcp_server_still_unreachable name={} transport={} err={}", name, cfg.transport(), error);
+            } else {
+                tracing::warn!("mcp_server_unreachable name={} transport={} retry_s={} err={}", name, cfg.transport(), SLOW_RETRY.as_secs(), error);
+                if !runner.settle(RunnerEvent::Unreachable, Some(format!("{UNREACHABLE}\n{error}"))) {
+                    return finish_stop(&runner).await;
+                }
+            }
+            // Once it is back, a new loss gets its quick tries again.
+            tries = 0;
+            SLOW_RETRY
+        } else if !retry || tries > MAX_RECONNECTS {
             let message = if lost_once && retry { format!("{error} It did not come back after {MAX_RECONNECTS} tries.") } else { error };
             // The failure is final here: a retry that follows is logged as `mcp_server_reconnecting`.
             tracing::error!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), message);
             // After a stop got there first this is refused, and the stop ends the runner.
             if !runner.settle(RunnerEvent::Failed, Some(message)) {
-                wait_stopping(runner.state.subscribe()).await;
-                runner.settle(RunnerEvent::Finished, None);
+                finish_stop(&runner).await;
             }
             return;
-        }
-        tracing::warn!("mcp_server_reconnecting name={} transport={} try={} err={}", name, cfg.transport(), tries, error);
-        // A ready server goes back to `starting`; a start already being
-        // retried (a lost connection, or a first start worth trying again)
-        // is there already. A stop that got there first ends the runner.
-        let reconnecting = match runner.state() {
-            RunnerState::Ready => runner.lose(format!("{error} Reconnecting.")),
-            RunnerState::Starting => true,
-            _ => false,
+        } else {
+            tracing::warn!("mcp_server_reconnecting name={} transport={} try={} err={}", name, cfg.transport(), tries, error);
+            // A ready server goes back to `starting`; a start already being
+            // retried (a lost connection, or a first start worth trying again)
+            // is there already. A stop that got there first ends the runner.
+            let reconnecting = match runner.state() {
+                RunnerState::Ready => runner.lose(format!("{error} Reconnecting.")),
+                RunnerState::Starting => true,
+                _ => false,
+            };
+            if !reconnecting {
+                return finish_stop(&runner).await;
+            }
+            reconnect_delay(tries)
         };
-        if !reconnecting {
-            wait_stopping(runner.state.subscribe()).await;
-            runner.settle(RunnerEvent::Finished, None);
-            return;
-        }
         let stopping = runner.state.subscribe();
         tokio::select! {
-            _ = tokio::time::sleep(reconnect_delay(tries)) => {}
+            _ = tokio::time::sleep(wait) => {}
             _ = wait_stopping(stopping) => {
                 runner.settle(RunnerEvent::Finished, None);
                 return;
@@ -147,11 +167,19 @@ pub(crate) async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runn
     }
 }
 
+/// Ends a runner whose move was refused because a stop got there first.
+async fn finish_stop(runner: &Runner) {
+    wait_stopping(runner.state.subscribe()).await;
+    runner.settle(RunnerEvent::Finished, None);
+}
+
 /// One connection of a runner: connect, list the tools, become ready, then
-/// wait for a stop or for the connection to end.
-async fn serve(name: &str, cfg: &ServerConfig, runner: &Arc<Runner>, kept: &Arc<sessions::SessionStore>) -> Result<Served, RunError> {
+/// wait for a stop or for the connection to end. The handshake of a `slow` try
+/// leaves no trace spans.
+async fn serve(name: &str, cfg: &ServerConfig, runner: &Arc<Runner>, kept: &Arc<sessions::SessionStore>, slow: bool) -> Result<Served, RunError> {
     let keep = || runner.state().keeps_session();
     let client = Arc::new(connect(name, runner.plugin.as_deref(), cfg).await?);
+    client.set_untraced(slow);
     let setup = open_session(&client, name, cfg, kept);
     let stopping = runner.state.subscribe();
     let defs = tokio::select! {
@@ -170,6 +198,7 @@ async fn serve(name: &str, cfg: &ServerConfig, runner: &Arc<Runner>, kept: &Arc<
             return Ok(Served::Stopped);
         }
     };
+    client.set_untraced(false);
     let weak: std::sync::Weak<dyn SessionProvider> = Arc::downgrade(&(runner.clone() as Arc<dyn SessionProvider>));
     let display = runner.display_name().to_string();
     let tools: Vec<Arc<McpTool>> = defs.into_iter().map(|d| Arc::new(McpTool::new(&display, d, weak.clone()).on_runner(name))).collect();
@@ -193,3 +222,6 @@ async fn serve(name: &str, cfg: &ServerConfig, runner: &Arc<Runner>, kept: &Arc<
     close_session(&client, name, keep(), kept).await;
     Ok(Served::Stopped)
 }
+
+#[cfg(test)]
+mod tests;

@@ -277,10 +277,12 @@ use appv3_core::machine::{check_table, Machine};
 use state::{ManagerEvent, ManagerMachine, ManagerState, RunnerEvent, RunnerMachine};
 use RunnerState::*;
 
-const RUNNER_STATES: [RunnerState; 8] = [Stopped, Starting, Ready, Error, AuthRequired, NeedsApproval, Stopping { keep_session: false }, Stopping { keep_session: true }];
-const RUNNER_EVENTS: [RunnerEvent; 7] = [
+const RUNNER_STATES: [RunnerState; 9] =
+    [Stopped, Starting, Ready, Unreachable, Error, AuthRequired, NeedsApproval, Stopping { keep_session: false }, Stopping { keep_session: true }];
+const RUNNER_EVENTS: [RunnerEvent; 8] = [
     RunnerEvent::Ready,
     RunnerEvent::Failed,
+    RunnerEvent::Unreachable,
     RunnerEvent::Lost,
     RunnerEvent::NeedsAuth,
     RunnerEvent::Stop { keep_session: false },
@@ -288,13 +290,13 @@ const RUNNER_EVENTS: [RunnerEvent; 7] = [
     RunnerEvent::Finished,
 ];
 
-/// Every runner starts once: only `starting` settles, and only a ready
-/// server can still stop or fail. A settled runner never changes again.
+/// Every runner starts once: only a ready server, or one still being tried
+/// slowly, changes after it settled. Any other settled runner is final.
 #[test]
 fn runner_transitions_follow_the_table() {
     check_table::<RunnerMachine>(&RUNNER_STATES, &RUNNER_EVENTS);
-    assert_eq!(RUNNER_STATES.map(|s| s.server_state().as_str()), ["stopped", "starting", "ready", "error", "auth_required", "needs_approval", "stopped", "stopped"]);
-    assert_eq!(RUNNER_STATES.map(RunnerState::settled), [true, false, true, true, true, true, false, false]);
+    assert_eq!(RUNNER_STATES.map(|s| s.server_state().as_str()), ["stopped", "starting", "ready", "error", "error", "auth_required", "needs_approval", "stopped", "stopped"]);
+    assert_eq!(RUNNER_STATES.map(RunnerState::settled), [true, false, true, true, true, true, true, false, false]);
 }
 
 #[test]

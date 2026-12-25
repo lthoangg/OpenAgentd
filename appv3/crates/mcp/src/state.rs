@@ -39,13 +39,16 @@ impl std::fmt::Display for ServerState {
 /// `Stopping` are the unsettled states: the others end the start attempt, and
 /// only `Ready` means the server is usable. A ready server can still stop,
 /// fail, or lose its connection, which takes it back to `Starting` while the
-/// runner connects again; every other settled state is final, so a late
+/// runner connects again, and an `Unreachable` one can become ready; every other settled state is final, so a late
 /// completion cannot overwrite it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RunnerState {
     Stopped,
     Starting,
     Ready,
+    /// The quick tries did not reach the server; the runner keeps trying
+    /// slowly. Reads as `error`, and nothing waits for it.
+    Unreachable,
     Error,
     AuthRequired,
     /// A project's server the user has not approved (as it is now): it does
@@ -68,7 +71,7 @@ impl RunnerState {
             RunnerState::Stopped | RunnerState::Stopping { .. } => ServerState::Stopped,
             RunnerState::Starting => ServerState::Starting,
             RunnerState::Ready => ServerState::Ready,
-            RunnerState::Error => ServerState::Error,
+            RunnerState::Unreachable | RunnerState::Error => ServerState::Error,
             RunnerState::AuthRequired => ServerState::AuthRequired,
             RunnerState::NeedsApproval => ServerState::NeedsApproval,
         }
@@ -91,6 +94,8 @@ pub(crate) enum RunnerEvent {
     Ready,
     /// The start attempt failed, or the runner gave up reconnecting.
     Failed,
+    /// The quick tries ran out without reaching the server.
+    Unreachable,
     /// A ready server's connection ended: the runner connects again.
     Lost,
     /// The server needs the user to sign in, or to add OAuth credentials.
@@ -109,7 +114,13 @@ impl Machine for RunnerMachine {
         ("starting", "ready", "ready"),
         ("starting", "failed", "error"),
         ("starting", "needs_auth", "auth_required"),
+        ("starting", "unreachable", "unreachable"),
         ("starting", "stop", "stopping"),
+        // A slow try reached the server, which is ready or answers with an error.
+        ("unreachable", "ready", "ready"),
+        ("unreachable", "failed", "error"),
+        ("unreachable", "needs_auth", "auth_required"),
+        ("unreachable", "stop", "stopping"),
         ("ready", "stop", "stopping"),
         // The server's connection ended on its own: connect again, or give up.
         ("ready", "lost", "starting"),
@@ -129,6 +140,7 @@ impl Machine for RunnerMachine {
             RunnerState::Stopped => "stopped",
             RunnerState::Starting => "starting",
             RunnerState::Ready => "ready",
+            RunnerState::Unreachable => "unreachable",
             RunnerState::Error => "error",
             RunnerState::AuthRequired => "auth_required",
             RunnerState::NeedsApproval => "needs_approval",
@@ -140,6 +152,7 @@ impl Machine for RunnerMachine {
         match e {
             RunnerEvent::Ready => "ready",
             RunnerEvent::Failed => "failed",
+            RunnerEvent::Unreachable => "unreachable",
             RunnerEvent::Lost => "lost",
             RunnerEvent::NeedsAuth => "needs_auth",
             RunnerEvent::Stop { .. } => "stop",
@@ -150,11 +163,12 @@ impl Machine for RunnerMachine {
     fn step(s: &RunnerState, e: &RunnerEvent) -> Option<RunnerState> {
         use RunnerState::*;
         match (s, e) {
-            (Starting, RunnerEvent::Ready) => Some(Ready),
-            (Starting | Ready | Stopping { .. }, RunnerEvent::Failed) => Some(Error),
+            (Starting | Unreachable, RunnerEvent::Ready) => Some(Ready),
+            (Starting, RunnerEvent::Unreachable) => Some(Unreachable),
+            (Starting | Unreachable | Ready | Stopping { .. }, RunnerEvent::Failed) => Some(Error),
             (Ready, RunnerEvent::Lost) => Some(Starting),
-            (Starting | Stopping { .. }, RunnerEvent::NeedsAuth) => Some(AuthRequired),
-            (Starting | Ready, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *keep_session }),
+            (Starting | Unreachable | Stopping { .. }, RunnerEvent::NeedsAuth) => Some(AuthRequired),
+            (Starting | Unreachable | Ready, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *keep_session }),
             (Stopping { keep_session: kept }, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *kept || *keep_session }),
             (Stopping { .. }, RunnerEvent::Finished) => Some(Stopped),
             _ => None,

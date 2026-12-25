@@ -190,8 +190,8 @@ impl Runner {
         });
         moved
     }
-    /// `Starting` → `Ready` with the server's client and tools; `false` (and
-    /// nothing kept) when the runner is no longer starting.
+    /// `Starting` or `Unreachable` → `Ready` with the server's client and tools; `false` (and
+    /// nothing kept) when the runner is no longer trying.
     fn become_ready(&self, client: Arc<McpClient>, tools: Vec<Arc<McpTool>>) -> bool {
         let mut d = self.details.lock().unwrap();
         if RunnerMachine::step(&self.state(), &RunnerEvent::Ready).is_none() {
@@ -214,11 +214,12 @@ impl Runner {
         let _d = self.details.lock().unwrap();
         self.step_locked(RunnerEvent::Stop { keep_session }).is_some()
     }
-    /// Ends the runner with `event` (`Failed`, `NeedsAuth` or `Finished`),
-    /// dropping its client and tools. `false` when the runner already
-    /// settled for good: a stale completion changes nothing.
+    /// Ends the start attempt with `event` (`Failed`, `NeedsAuth` or
+    /// `Finished`, which end the runner, or `Unreachable`), dropping its client
+    /// and tools. `false` when the runner already settled for good: a stale
+    /// completion changes nothing.
     fn settle(&self, event: RunnerEvent, error: Option<String>) -> bool {
-        debug_assert!(matches!(event, RunnerEvent::Failed | RunnerEvent::NeedsAuth | RunnerEvent::Finished), "{event:?} is not a way to settle");
+        debug_assert!(matches!(event, RunnerEvent::Failed | RunnerEvent::Unreachable | RunnerEvent::NeedsAuth | RunnerEvent::Finished), "{event:?} is not a way to settle");
         let mut d = self.details.lock().unwrap();
         let from = self.state();
         if RunnerMachine::step(&from, &event).is_none() {

@@ -57,9 +57,13 @@ impl Fixture {
     }
 
     /// [`Fixture::new`] before its first turn, able to run `turns` of them.
+    /// The workspace also holds a file over 1 KiB: git reports a repo's size
+    /// in whole KiB, on Windows from file bytes, and the sweep skips a repo
+    /// of size 0.
     async fn ready(root: &Path, name: &str, turns: usize) -> Self {
         let workspace = root.join(name);
         std::fs::create_dir_all(&workspace).unwrap();
+        std::fs::write(workspace.join("asset.bin"), crate::common::noise(8 * 1024, 1)).unwrap();
         let file = workspace.join("example.txt");
         std::fs::write(&file, "turn 0\n").unwrap();
         let pool = appv3_db::create_pool(root.join(format!("{name}.db"))).await.unwrap();

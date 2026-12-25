@@ -20,7 +20,8 @@ fn git(dir: &std::path::Path, args: &[&str]) -> String {
 fn repo() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     git(d.path(), &["init", "-q", "-b", "main"]);
-    for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")] {
+    // Git for Windows defaults to core.autocrlf=true, which would check files out as CRLF.
+    for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")] {
         git(d.path(), &["config", k, v]);
     }
     std::fs::write(d.path().join("a.txt"), "a\n").unwrap();

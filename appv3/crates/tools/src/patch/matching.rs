@@ -70,13 +70,18 @@ pub(super) fn adjust_indent(window: &[String], old: &[String], new: &[String]) -
     new.to_vec()
 }
 
-/// The block's non-blank old lines (context and `-`), compared without
-/// trailing whitespace, as consecutive non-blank file lines from `scope`
-/// with only blank lines between them. Returns the window `start..end` and
-/// the text to write in its place, or nothing unless exactly one window
-/// matches. A block with no text, or a blank `-` line (no defined file
-/// line to remove), is not placed.
-pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> Option<(usize, usize, Vec<String>)> {
+struct BlankSearch {
+    /// The block's non-blank old lines, by index.
+    want: Vec<usize>,
+    /// The file's non-blank lines from the scope, by index.
+    text: Vec<usize>,
+    /// Where in `text` the block starts, once per match.
+    hits: Vec<usize>,
+}
+
+/// Every place [`find_blank_tolerant`] would accept, or nothing for a block
+/// it does not place.
+fn blank_search(lines: &[String], c: &Chunk, scope: usize) -> Option<BlankSearch> {
     let old_ops: Vec<Op> = c.ops.iter().copied().filter(|op| *op != Op::Add).collect();
     if old_ops.len() != c.old.len() || c.old.iter().zip(&old_ops).any(|(l, op)| *op == Op::Del && l.trim().is_empty()) {
         return None;
@@ -86,7 +91,18 @@ pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> 
     if want.is_empty() || want.len() > text.len() {
         return None;
     }
-    let hits: Vec<usize> = (0..=text.len() - want.len()).filter(|&j| want.iter().enumerate().all(|(n, &oi)| lines[text[j + n]].trim_end() == c.old[oi].trim_end())).collect();
+    let hits = (0..=text.len() - want.len()).filter(|&j| want.iter().enumerate().all(|(n, &oi)| lines[text[j + n]].trim_end() == c.old[oi].trim_end())).collect();
+    Some(BlankSearch { want, text, hits })
+}
+
+/// The block's non-blank old lines (context and `-`), compared without
+/// trailing whitespace, as consecutive non-blank file lines from `scope`
+/// with only blank lines between them. Returns the window `start..end` and
+/// the text to write in its place, or nothing unless exactly one window
+/// matches. A block with no text, or a blank `-` line (no defined file
+/// line to remove), is not placed.
+pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> Option<(usize, usize, Vec<String>)> {
+    let BlankSearch { want, text, hits } = blank_search(lines, c, scope)?;
     let [j] = hits[..] else { return None };
     let at: HashMap<usize, usize> = want.iter().enumerate().map(|(n, &oi)| (oi, text[j + n])).collect();
     let (start, end) = (at[&want[0]], at[&want[want.len() - 1]] + 1);
@@ -139,8 +155,25 @@ pub(super) fn find_above_cursor(lines: &[String], c: &Chunk, written: &[Written]
         (starts, old, new) = (find(&c.raw_old), &c.raw_old, &c.raw_new);
     }
     let [s] = starts[..] else { return None };
-    if written.iter().any(|w| s < w.end && w.start < s + old.len()) {
-        return None;
-    }
-    Some((s, old.clone(), new.clone()))
+    clear_of(written, s, old.len()).then(|| (s, old.clone(), new.clone()))
+}
+
+/// Whether `len` lines from `start` hold nothing an earlier hunk wrote.
+fn clear_of(written: &[Written], start: usize, len: usize) -> bool {
+    !written.iter().any(|w| start < w.end && w.start < start + len)
+}
+
+/// Where else, in the `limit` lines above the search, a hunk fits by the rule
+/// that placed it (`old` is the text it matched). File order rules these out,
+/// so they matter only once the patch turns out not to follow it.
+pub(super) fn fits_above(lines: &[String], c: &Chunk, rule: &str, old: &[String], written: &[Written], limit: usize) -> Vec<usize> {
+    let starts = match rule {
+        // Matched once in the whole file.
+        "above_cursor" => return vec![],
+        "exact" => find_matches(lines, old, false),
+        "indent" => find_indent_tolerant(lines, &c.old),
+        "blank_lines" => blank_search(lines, c, 0).map(|b| b.hits.iter().map(|&j| b.text[j]).collect()).unwrap_or_default(),
+        _ => find_matches(lines, old, true),
+    };
+    starts.into_iter().filter(|&s| s < limit && clear_of(written, s, old.len())).collect()
 }

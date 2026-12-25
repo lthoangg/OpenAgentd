@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 mod matching;
-use matching::{adjust_indent, find_above_cursor, find_blank_tolerant, find_indent_tolerant, find_matches, strip_line_numbers};
+use matching::{adjust_indent, find_above_cursor, find_blank_tolerant, find_indent_tolerant, find_matches, fits_above, strip_line_numbers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -267,7 +267,7 @@ fn lines_str(starts: &[usize]) -> String {
     s
 }
 
-fn find_anchor(content: &[String], anchor: &str, path: &str, scope_start: usize, literal: bool) -> Result<usize, ToolError> {
+fn anchor_matches(content: &[String], anchor: &str, scope_start: usize, literal: bool) -> Vec<usize> {
     let a = vec![anchor.to_string()];
     let mut starts: Vec<usize> = find_matches(content, &a, false).into_iter().filter(|s| *s >= scope_start).collect();
     if starts.is_empty() {
@@ -290,6 +290,11 @@ fn find_anchor(content: &[String], anchor: &str, path: &str, scope_start: usize,
             .map(|(i, _)| i)
             .collect();
     }
+    starts
+}
+
+fn find_anchor(content: &[String], anchor: &str, path: &str, scope_start: usize, literal: bool) -> Result<usize, ToolError> {
+    let starts = anchor_matches(content, anchor, scope_start, literal);
     if starts.is_empty() {
         return Err(verr(format!("Could not find scope anchor in {path}: {}. Check that it matches a unique line in the current file.", crate::py_repr_str(anchor))));
     }
@@ -348,6 +353,15 @@ fn ambiguous_error(path: &str, starts: &[usize], old: &[String]) -> ToolError {
     ))
 }
 
+/// A hunk placed below the one before it, in a patch that then turned out not
+/// to list its hunks in file order: `starts` are all the places it fits.
+fn out_of_order_error(path: &str, starts: &[usize], old: &[String]) -> ToolError {
+    verr(format!(
+        "{}\nThe hunks are not listed in file order, so their order does not say which location is meant. List the hunks from the top of the file to the bottom, or add the context lines.",
+        ambiguous_error(path, starts, old)
+    ))
+}
+
 /// `name:count` for each rule that placed a hunk, for the `patch_applied`
 /// log line: how often a looser rule decided where an edit went.
 fn rule_counts(rules: &[&str]) -> String {
@@ -364,6 +378,9 @@ struct Written {
     start: usize,
     end: usize,
     delta: i64,
+    /// When the hunk also fits above the search that placed it: every place
+    /// it fits, as line indexes of the file before the patch.
+    choices: Vec<usize>,
 }
 
 fn shift(at: usize, d: i64) -> usize {
@@ -382,6 +399,8 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
     }
     let mut cursor = 0usize;
     let mut written: Vec<Written> = vec![];
+    // The hunk behind each of `written`.
+    let mut placed: Vec<&Chunk> = vec![];
     let mut rules = vec![];
     for c in chunks {
         let (mut old, mut new) = (c.old.clone(), c.new.clone());
@@ -497,6 +516,32 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 actual_new = an;
             }
         }
+        let rule = rules[rules.len() - 1];
+        if rule == "above_cursor" {
+            // The patch is not in file order, so an earlier hunk that was
+            // placed by that order was a guess.
+            if let Some((w, c)) = written.iter().zip(&placed).find(|(w, _)| !w.choices.is_empty()) {
+                return Err(out_of_order_error(path, &w.choices, &c.old));
+            }
+        }
+        let mut choices = match &c.scope_anchor {
+            None if old.is_empty() => vec![],
+            None => fits_above(&lines, c, rule, &old, &written, cursor),
+            // Under an anchor, only what follows a copy of it further up.
+            Some(a) => match anchor_matches(&lines[..cursor], a, 0, c.scope_is_literal)[..] {
+                [] => vec![],
+                [first, ..] if old.is_empty() => vec![first + 1],
+                [first, ..] => fits_above(&lines, c, rule, &old, &written, cursor).into_iter().filter(|s| *s > first).collect(),
+            },
+        };
+        if !choices.is_empty() {
+            choices.push(start);
+            for s in &mut choices {
+                let above: i64 = written.iter().filter(|w| w.start <= *s).map(|w| w.delta).sum();
+                *s = shift(*s, -above);
+            }
+        }
+        placed.push(c);
         let (end, n) = (start + old.len(), actual_new.len());
         let d = n as i64 - old.len() as i64;
         lines.splice(start..end, actual_new);
@@ -507,7 +552,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 (w.start, w.end) = (shift(w.start, d), shift(w.end, d));
             }
         }
-        written.push(Written { start, end: start + n, delta: d });
+        written.push(Written { start, end: start + n, delta: d, choices });
         // A hunk applied above the cursor moves it by its line change, so
         // later hunks still search below the earlier ones.
         cursor = if cursor >= end { shift(cursor, d) } else { cursor.max(start + n) };

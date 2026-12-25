@@ -487,6 +487,48 @@ fn a_hunk_above_the_cursor_is_refused_when_unsure() {
     }
 }
 
+/// Hunks listed bottom to top: the second one was placed on the only copy
+/// below the first, but the third shows the patch is not in file order, so
+/// the copy above may be the one meant. Nothing is applied.
+#[test]
+fn hunks_listed_bottom_to_top_do_not_edit_another_function() {
+    let file = "def a():\n    x = 0\n\ndef b():\n    return None\n\ndef c():\n    pass\n\ndef d():\n    return None\n";
+    let tail = "@@\n-    x = 0\n+    x = 1";
+    for second in [
+        "@@\n-    return None\n+    return 2",
+        // Placed by a looser rule: trailing whitespace, indentation.
+        "@@\n-    return None  \n+    return 2",
+        "@@\n-return None\n+return 2",
+    ] {
+        let e = apply_hunks(file, &format!("@@\n-    pass\n+    return 3\n{second}\n{tail}")).unwrap_err().to_string();
+        assert!(e.starts_with("Patch context is ambiguous in f.txt.\nFound 2 matching locations at line 5, line 11."), "{second}: {e}");
+        assert!(e.contains("not listed in file order"), "{e}");
+    }
+    // With blank lines dropped from the block.
+    let blank = "x\nb\n\nend\nc\nb\n\nend\n";
+    let e = apply_hunks(blank, "@@\n-c\n+C\n@@\n b\n-end\n+END\n@@\n-x\n+X").unwrap_err().to_string();
+    assert!(e.contains("at line 2, line 6"), "{e}");
+    // Under an anchor that is also above.
+    let twice = "a\nfn f\n  1\nmid\nfn f\n  1\n";
+    let e = apply_hunks(twice, "@@\n-mid\n+MID\n@@ fn f\n-  1\n+  2\n@@\n-a\n+A").unwrap_err().to_string();
+    assert!(e.contains("not listed in file order"), "{e}");
+    // Listed in file order, or with enough context, the same edits apply.
+    let ordered = apply_hunks(file, &format!("{tail}\n@@\n def b():\n-    return None\n+    return 2\n@@\n-    pass\n+    return 3")).unwrap().0;
+    let reversed = apply_hunks(file, &format!("@@\n-    pass\n+    return 3\n@@\n def b():\n-    return None\n+    return 2\n{tail}")).unwrap().0;
+    assert_eq!(ordered, reversed);
+    assert!(ordered.contains("def b():\n    return 2\n") && ordered.ends_with("def d():\n    return None\n"), "{ordered}");
+}
+
+/// The line numbers in the refusal are the file's, whatever the hunks before
+/// it added or removed, and text an earlier hunk wrote is not a second copy.
+#[test]
+fn an_out_of_order_refusal_counts_lines_in_the_file_as_it_is() {
+    let e = apply_hunks("a\nk\nb\nc\nk\n", "@@\n-b\n+b1\n+b2\n+b3\n@@\n-k\n+K\n@@\n-a\n+A").unwrap_err().to_string();
+    assert!(e.contains("at line 2, line 5"), "{e}");
+    let (out, _) = apply_hunks("a\nb\nk\n", "@@\n-b\n+k\n@@\n-k\n+K\n@@\n-a\n+A").unwrap();
+    assert_eq!(out, "A\nk\nK\n");
+}
+
 /// A miss shows the file's current lines where the block most likely
 /// belongs, so the model can copy them instead of reading the file again.
 #[test]

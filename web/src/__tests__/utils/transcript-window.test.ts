@@ -105,6 +105,11 @@ describe('reconcileRange', () => {
     expect(reconcileRange(prev, next, { first: 0, last: 6 })).toEqual({ first: 0, last: 9 })
   })
 
+  it('draws only the nearest of many rows that land above', () => {
+    const page = Array.from({ length: 80 }, (_, i) => `p${i}`)
+    expect(reconcileRange(keys(10), [...page, ...keys(10)], { first: 0, last: 6 })).toEqual({ first: 64, last: 86 })
+  })
+
   it('draws everything when the drawn rows are gone', () => {
     expect(reconcileRange(keys(10), ['x', 'y'], { first: 4, last: 6 })).toEqual({ first: 0, last: 2 })
   })

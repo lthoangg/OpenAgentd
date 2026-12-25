@@ -320,18 +320,6 @@ fn new_ctx(root: PathBuf, backend: Backend) -> Arc<Ctx> {
     })
 }
 
-/// Test-only: register `root` as watched, with no OS watcher behind it, so
-/// a test of what the listing cache does with a watched root does not wait
-/// on the system's file events (slow when many test processes start
-/// watchers at once). Its generation moves only when the test moves it.
-#[cfg(test)]
-pub(crate) fn watch_without_events(root: &Path) -> PathBuf {
-    let root = dunce::canonicalize(root).unwrap();
-    let entry = Entry { watch: Watch::Running { ctx: new_ctx(root.clone(), Backend::Recursive), _watcher: None }, last_touch: Instant::now() };
-    registry().lock().unwrap().insert(root.clone(), entry);
-    root
-}
-
 fn start(root: PathBuf, backend: Backend) -> notify::Result<(Arc<Ctx>, SharedWatcher)> {
     let ctx = new_ctx(root, backend);
     let (tx, rx) = channel::<Msg>();

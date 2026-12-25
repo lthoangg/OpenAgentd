@@ -2,10 +2,11 @@
 //! diffs, the branch history and one commit's diff, and the discard, undo
 //! and revert actions.
 
-use super::{safe_resolve, validated, MAX_FILES_LISTED};
+use super::{safe_resolve, validated};
 use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use appv3_agent::workspace_git::{self, git, READ_ONLY_GIT};
+use appv3_agent::workspace_listing::MAX_FILES_LISTED;
 use axum::response::Response;
 use bytes::Bytes;
 use serde_json::{json, Value};

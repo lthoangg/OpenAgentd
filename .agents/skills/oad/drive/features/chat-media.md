@@ -20,5 +20,6 @@ may be relative or the full path inside the workspace.
 
 - The stub repeats the first 200 characters of a prompt, so each file goes in
   its own message.
-- `scripts/media/` holds the tiny clip and the silent voice file it plays.
+- `.agents/skills/oad/drive/scripts/media/` holds the tiny clip and the silent
+  voice file it plays.
 - Media at another website is `remote-media`.

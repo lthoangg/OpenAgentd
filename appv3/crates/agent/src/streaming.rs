@@ -63,7 +63,7 @@ impl StreamTiming {
     /// output; `None` without tokens or a measurable window.
     pub fn output_tokens_per_second(&self, output_tokens: i64) -> Option<f64> {
         let window = self.generation.filter(|g| *g >= MIN_GENERATION)?;
-        (output_tokens > 0).then(|| output_tokens as f64 / window.as_secs_f64())
+        (output_tokens > 0).then_some(output_tokens as f64 / window.as_secs_f64())
     }
 }
 

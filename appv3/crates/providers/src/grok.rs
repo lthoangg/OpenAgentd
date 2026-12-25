@@ -551,7 +551,7 @@ fn limits(values: &Map<String, Value>) -> Vec<UsageLimit> {
     let reported = number(values.get("creditUsagePercent"));
     let monthly_limit = cents(values, "monthlyLimit").unwrap_or(0);
     let used = cents(values, "used").unwrap_or(0);
-    let legacy = (monthly_limit > 0).then(|| used as f64 / monthly_limit as f64 * 100.0);
+    let legacy = (monthly_limit > 0).then_some(used as f64 / monthly_limit as f64 * 100.0);
     let mut out = vec![];
     if start.is_some() || end.is_some() || reported.is_some() || legacy.is_some() {
         out.push(UsageLimit {

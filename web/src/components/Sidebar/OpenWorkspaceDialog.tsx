@@ -1,5 +1,6 @@
-// Not compiled, as when this code was part of Sidebar, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
+// Not compiled: the React Compiler bails out of this file — "Cannot access
+// refs during render" (a ref is passed to a function) — with or without the
+// directive.
 'use no memo'
 /**
  * Open workspace…: where a new workspace folder comes from. The desktop app

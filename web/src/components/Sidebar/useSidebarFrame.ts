@@ -1,5 +1,6 @@
-// Not compiled, as when this code was part of Sidebar, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
+// Compiles cleanly (checked with the oxc React transform), but the memoized
+// code takes the eager bundle over its gzip budget; keep it uncompiled until
+// the budget has room.
 'use no memo'
 /**
  * The sidebar column's frame: its width (stored, clamped to the window, and

@@ -26,8 +26,9 @@
  * the last active tab, preview pages and their unsent comments, and scroll
  * positions are all there when it reopens. Queries pause while it is closed.
  */
-// Not compiled: the React Compiler skipped WorkspacePanel (a ref written in
-// render) before its split; compiling it is a change of its own to verify.
+// Not compiled: the React Compiler bails out of this file over its lazy
+// import() ("Handle Import expressions"), with or without the directive;
+// compiling it waits on oxc lowering import expressions.
 'use no memo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'

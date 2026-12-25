@@ -1,3 +1,7 @@
+// Compiles cleanly (checked with the oxc React transform), but the memoized
+// code takes the eager bundle over its gzip budget; keep it uncompiled until
+// the budget has room.
+'use no memo'
 /**
  * What the run deck's "+" control may do to the draft: attach files (the
  * native picker in the app, else the hidden file input), start an ``@`` or
@@ -5,9 +9,6 @@
  * ``/btw ``, or ``/`` to open the commands and skills picker). The last two focus the message box inside the tap, so iOS
  * raises its keyboard.
  */
-// Not compiled, as when this code was part of InputComposer, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import type { ComposerActions } from '../composer/PlusMenu'
 import type { DesignFeedback } from '@/lib/design-feedback'

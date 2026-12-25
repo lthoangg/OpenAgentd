@@ -1,12 +1,13 @@
+// Compiles cleanly (checked with the oxc React transform), but the memoized
+// code takes the eager bundle over its gzip budget; keep it uncompiled until
+// the budget has room.
+'use no memo'
 /**
  * Send, and Stop while a turn runs: the one inverted pill in the composer.
  * Mid-turn with a draft it splits into Steer and a chevron of the other ways
  * to send (deliveries.ts); a phone keeps one pill and offers them on a long
  * press instead.
  */
-// Not compiled, as when this code was part of InputComposer, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useState, useRef } from 'react'
 import { ArrowUp, Loader2, Square } from 'lucide-react'
 import { useHasSwapped } from '@/components/ui/swap'

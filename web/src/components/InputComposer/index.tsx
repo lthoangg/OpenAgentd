@@ -1,5 +1,5 @@
-// Not compiled: the React Compiler skipped InputComposer (a ref read in
-// render) before its split; compiling it is a change of its own to verify.
+// Not compiled: the React Compiler bails out of this file on its own —
+// "reportedValueRef cannot be modified" — with or without the directive.
 'use no memo'
 import { useId, useRef, useState, useCallback, forwardRef, useEffect, type ReactNode } from 'react'
 import { Paperclip } from 'lucide-react'

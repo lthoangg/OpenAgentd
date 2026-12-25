@@ -42,8 +42,9 @@ export function useCheckoutFilter({
   activeWorkspace: string | null
   activeWorktreeSource: string | null | undefined
 }) {
-  // Not compiled, as when this code was part of Sidebar, which the React
-  // Compiler skipped; compiling it is a change of its own to verify.
+  // Compiles cleanly (checked with the oxc React transform), but the memoized
+  // code takes the eager bundle over its gzip budget; keep it uncompiled
+  // until the budget has room.
   'use no memo'
   // Repository path → the one checkout its list shows (its own path or a
   // worktree's). Absent means every checkout.
@@ -181,8 +182,9 @@ export function CheckoutMenu({
   worktreeActions: WorktreeActions
   refreshWorkspaceTree: () => Promise<void>
 }) {
-  // Not compiled, as when this code was part of Sidebar, which the React
-  // Compiler skipped; compiling it is a change of its own to verify.
+  // Compiles cleanly (checked with the oxc React transform), but the memoized
+  // code takes the eager bundle over its gzip budget; keep it uncompiled
+  // until the budget has room.
   'use no memo'
   const { openWorktreeDialog, handleWorktreeEdit, setRemoveWorktreeTarget, worktreeRemovals } = worktreeActions
   const queryClient = useQueryClient()

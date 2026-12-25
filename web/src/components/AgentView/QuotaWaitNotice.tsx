@@ -124,8 +124,9 @@ export function useQuotaWait({ blocks, liveTail, isTurnOpen, sessionId, held }: 
   /** A switch holds another session's transcript on screen. */
   held: boolean
 }) {
-  // Not compiled, as when this code was part of AgentView, which the React
-  // Compiler skipped; compiling it is a change of its own to verify.
+  // Compiles cleanly (checked with the oxc React transform), but the memoized
+  // code takes the eager bundle over its gzip budget; keep it uncompiled
+  // until the budget has room.
   'use no memo'
   const activeQuotaWait = useMemo(
     () => latestActiveQuotaWait(blocks, liveTail),

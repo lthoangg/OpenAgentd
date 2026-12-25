@@ -1,12 +1,13 @@
+// Compiles cleanly (checked with the oxc React transform), but the memoized
+// code takes the eager bundle over its gzip budget; keep it uncompiled until
+// the budget has room.
+'use no memo'
 /**
  * Prompt history: ``↑`` in an empty composer recalls the last sent prompt,
  * ``↑``/``↓`` walk older and newer, and ``↓`` past the newest returns to an
  * empty draft. Prompts sent here come first, then the parent's (loaded chat
  * history), trimmed and deduplicated.
  */
-// Not compiled, as when this code was part of InputComposer, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PastedText } from '@/lib/composer/pasted-text'

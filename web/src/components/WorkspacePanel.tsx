@@ -517,7 +517,7 @@ export function WorkspacePanel({
           />
         )
       case 'btw':
-        return <SideQuestionsTabView sessionId={sessionId} active={open} />
+        return <SideQuestionsTabView sessionId={sessionId} workspace={workspace} active={open} />
       case 'result':
         return (
           <ResultTabView

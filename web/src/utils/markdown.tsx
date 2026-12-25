@@ -17,7 +17,7 @@ import { autolinksExtension } from '@tanstack/markdown/extensions/autolinks'
 import { CopyButton } from '@/components/ui/copy-button'
 import { lazySurface } from '@/lib/lazy-surface'
 import { CodeBlock } from '@/components/CodeBlock'
-import { FileRefCode, MarkdownLink } from '@/components/FileRefLink'
+import { FileRefCode, FileRefContext, MarkdownLink } from '@/components/FileRefLink'
 import { tokenizeCode } from '@/utils/code-highlight'
 import { type SafeHtmlOptions, renderSafeHtml, renderSafeWrapper, safeHtmlMarkdownExtension } from '@/utils/readme-html'
 import { isRelativeMediaSrc, resolveImageSrc } from '@/utils/media-src'
@@ -531,9 +531,13 @@ function MarkdownImg({ src, alt, title }: React.ImgHTMLAttributes<HTMLImageEleme
   const sessionId = useContext(MarkdownSessionContext)
   const resolveMedia = useContext(MarkdownMediaContext)
   const raw = typeof src === 'string' ? src : undefined
-  const resolved = raw && resolveMedia && isRelativeMediaSrc(raw) ? resolveMedia(raw) : resolveImageSrc(raw, sessionId)
+  const workspace = useContext(FileRefContext)?.workspace
+  const resolved = raw && resolveMedia && isRelativeMediaSrc(raw) ? resolveMedia(raw) : resolveImageSrc(raw, sessionId, workspace)
   return (
     <MarkdownImage
+      // A new address starts over: one that failed must not keep the next
+      // from loading (the workspace can arrive after the first render).
+      key={resolved}
       rawSrc={raw}
       src={resolved}
       alt={alt ?? ''}

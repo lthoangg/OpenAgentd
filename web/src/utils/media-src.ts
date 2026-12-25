@@ -5,6 +5,7 @@
 import { withTokenParam } from '@/api/auth'
 import { apiUrl } from '@/api/base-url'
 import { resolveApiUrl } from '@/api/client'
+import { workspaceRelativePath } from '@/utils/file-refs'
 
 const _VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.m4v'] as const
 
@@ -45,6 +46,20 @@ export function extractFileName(rawSrc?: string, resolvedSrc?: string): string |
   }
 }
 
+/** A full path inside ``workspace`` as a URL path relative to it, else null. */
+function insideWorkspace(src: string, workspace: string | undefined): string | null {
+  if (!workspace || !src.startsWith('/')) return null
+  const [, path, suffix] = /^([^?#]*)(.*)$/s.exec(src) ?? []
+  let decoded = path
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    // A bare "%" in a file name: the path was never encoded.
+  }
+  const relative = workspaceRelativePath(decoded, workspace)
+  return relative && relative.split('/').map(encodeURIComponent).join('/') + suffix
+}
+
 /**
  * Rewrite a markdown media ``src`` for rendering.
  *
@@ -59,13 +74,15 @@ export function extractFileName(rawSrc?: string, resolvedSrc?: string): string |
  *   pass through unchanged.
  * - Bare relative paths are resolved against the agent workspace via the
  *   backend media proxy: ``/api/agent/{sessionId}/media/{src}``.
+ * - A full path inside ``workspace`` is made relative to it first, as file
+ *   links are. Any other leading ``/`` means the workspace root.
  * - When no ``sessionId`` is available (e.g. standalone previews), the raw
  *   src is returned — the browser will show a broken image, which is the
  *   correct signal that the renderer lacks a session context.
  *
  * Exported for direct unit testing.
  */
-export function resolveImageSrc(src: string | undefined, sessionId?: string): string | undefined {
+export function resolveImageSrc(src: string | undefined, sessionId?: string, workspace?: string): string | undefined {
   if (!src) return src
   // Absolute / external / inline — passthrough.
   if (/^(https?:)?\/\//i.test(src)) return src
@@ -75,7 +92,7 @@ export function resolveImageSrc(src: string | undefined, sessionId?: string): st
   // Bare path but no session to anchor against — passthrough (broken image).
   if (!sessionId) return src
   // Strip any leading ``./`` and any leading ``/`` to keep the proxy URL clean.
-  const cleaned = src.replace(/^\.\//, '').replace(/^\/+/, '')
+  const cleaned = insideWorkspace(src, workspace) ?? src.replace(/^\.\//, '').replace(/^\/+/, '')
   return withTokenParam(apiUrl(`/agent/${encodeURIComponent(sessionId)}/media/${cleaned}`))
 }
 

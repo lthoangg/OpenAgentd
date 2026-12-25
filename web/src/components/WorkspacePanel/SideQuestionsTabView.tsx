@@ -26,11 +26,12 @@ import { DockLinesSkeleton } from './DockSkeleton'
 
 export interface SideQuestionsTabViewProps {
   sessionId: string | null
+  workspace: string
   /** The dock is open: read the stored side questions. */
   active: boolean
 }
 
-export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabViewProps) {
+export function SideQuestionsTabView({ sessionId, workspace, active }: SideQuestionsTabViewProps) {
   const btw = useSideQuestions(sessionId, { countEnabled: false, listEnabled: active })
   const { exchanges } = btw
   const [confirmClear, setConfirmClear] = useState(false)
@@ -97,7 +98,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
                   aria-label={exchange.question}
                   className="flex flex-col gap-1 px-4 py-3"
                 >
-                  <ExchangeView exchange={exchange} sessionId={sessionId} />
+                  <ExchangeView exchange={exchange} sessionId={sessionId} workspace={workspace} />
                   <div className="flex justify-end gap-0.5">
                     {exchange.status === 'streaming' && (
                       <Button size="xs" variant="quiet" onClick={() => onStop(exchange)}>Stop</Button>

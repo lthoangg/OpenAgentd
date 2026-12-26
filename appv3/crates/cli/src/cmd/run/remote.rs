@@ -75,6 +75,21 @@ fn position(messages: &[Value], id: &str) -> Option<usize> {
     messages.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(id))
 }
 
+/// The replies from message `first` to message `last` that come before what
+/// `streamed` shows. The server drops a step from the stream's replay once it
+/// is saved, so a stream joined late lacks the turn's first steps. None when
+/// `streamed` is not the end of these replies.
+pub fn replies_not_streamed(messages: &[Value], first: &str, last: &str, streamed: &str) -> String {
+    let Some(end) = position(messages, last) else { return String::new() };
+    let start = position(messages, first).unwrap_or(0).min(end);
+    let replies: Vec<String> = messages[start..=end].iter().filter(|m| is_reply(m)).filter_map(|m| text(m, "content")).collect();
+    // The stream and the history separate steps differently.
+    let letters = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let streamed = letters(streamed);
+    let missed = (0..=replies.len()).find(|&n| letters(&replies[n..].concat()) == streamed).unwrap_or(0);
+    replies[..missed].join("\n\n")
+}
+
 impl Remote {
     pub fn new(client: Client, workspace: String) -> Remote {
         Remote { client, workspace, message_id: Mutex::new(None) }

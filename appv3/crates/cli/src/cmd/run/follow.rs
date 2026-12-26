@@ -1,7 +1,7 @@
 //! Reading a turn's stream events: the reply, what ended the run, the
 //! usage, and the files the agent edited.
 
-use super::remote::{newest_reply, replies_between};
+use super::remote::{newest_reply, replies_between, replies_not_streamed};
 use crate::cli::RunOutput;
 use serde_json::{json, Map, Value};
 
@@ -234,16 +234,18 @@ impl Follow {
 
     /// After a followed turn ended: adds the replies in `messages` (the
     /// history, oldest first) between `seen` and that turn's first, which
-    /// belong to a turn that ran unseen before it, and moves `seen` to the
-    /// turn's last. Replies after that one are left for the next look.
+    /// belong to a turn that ran unseen before it, and the turn's own that
+    /// its stream was joined too late to show. Moves `seen` to the turn's
+    /// last; replies after that one are left for the next look.
     pub fn account(&mut self, out: &mut impl Write, messages: &[Value], seen: &mut Option<String>) -> std::io::Result<()> {
         match self.replies.take() {
             None => *seen = newest_reply(messages).or(seen.take()),
             Some(None) => {}
             Some(Some((first, last))) => {
-                if seen.is_some() {
-                    self.add_missed(out, &replies_between(messages, seen.as_deref(), &first))?;
-                }
+                let before = seen.as_deref().map(|s| replies_between(messages, Some(s), &first)).unwrap_or_default();
+                let own = replies_not_streamed(messages, &first, &last, &self.reply[self.turn_start..]);
+                let missed: Vec<String> = [before, own].into_iter().filter(|t| !t.is_empty()).collect();
+                self.add_missed(out, &missed.join("\n\n"))?;
                 *seen = Some(last);
             }
         }
@@ -442,6 +444,54 @@ mod tests {
         assert_eq!(f.reply, "First.\n\nSecond.\n\nThird.\n\nFourth.");
         assert_eq!(seen.as_deref(), Some("d"));
         assert!(out.is_empty(), "result output prints nothing until the end");
+    }
+
+    /// A stream joined once a step is saved no longer carries that step.
+    #[test]
+    fn a_turn_joined_after_its_reply_was_saved_still_adds_it() {
+        let messages = history(&[("a", "Started."), ("b", "Built.")]);
+        for output in [RunOutput::Result, RunOutput::Text] {
+            let mut f = follow(output);
+            let mut out = Vec::new();
+            let mut seen = Some("p".to_string());
+            f.on(&mut out, "message", r#"{"agent":"code","text":"Started."}"#).unwrap();
+            f.on(&mut out, "done", r#"{"metadata":{"replies":{"first":"a","last":"a"}}}"#).unwrap();
+            f.account(&mut out, &messages, &mut seen).unwrap();
+            f.next_turn();
+            f.on(&mut out, "done", r#"{"metadata":{"replies":{"first":"b","last":"b"}}}"#).unwrap();
+            f.account(&mut out, &messages, &mut seen).unwrap();
+            f.add_unseen(&mut out, &super::super::remote::replies_since(&messages, seen.as_deref())).unwrap();
+            assert_eq!(f.reply, "Started.\n\nBuilt.");
+            let printed = if output == RunOutput::Text { "Started.\n\nBuilt." } else { "" };
+            assert_eq!(String::from_utf8(out).unwrap(), printed);
+        }
+    }
+
+    #[test]
+    fn a_turn_joined_after_its_first_step_adds_that_step_before_the_rest() {
+        let messages = history(&[("a", "Started."), ("b", "Looking."), ("c", "Reading.\n"), ("d", "Built.")]);
+        let mut f = follow(RunOutput::Result);
+        let mut out = Vec::new();
+        let mut seen = Some("p".to_string());
+        read_turn(&mut f, "Started.", json!({"replies": {"first": "a", "last": "a"}}));
+        f.account(&mut out, &messages, &mut seen).unwrap();
+        f.next_turn();
+        f.on(&mut out, "message", r#"{"agent":"code","text":"Reading."}"#).unwrap();
+        read_turn(&mut f, "Built.", json!({"replies": {"first": "b", "last": "d"}}));
+        f.account(&mut out, &messages, &mut seen).unwrap();
+        assert_eq!(f.reply, "Started.\n\nLooking.\n\nReading.Built.");
+    }
+
+    #[test]
+    fn a_turn_streamed_in_full_is_not_added_again() {
+        let messages = history(&[("a", "Looking."), ("b", "Built.")]);
+        let mut f = follow(RunOutput::Result);
+        let mut out = Vec::new();
+        let mut seen = Some("p".to_string());
+        f.on(&mut out, "message", r#"{"agent":"code","text":"Looking."}"#).unwrap();
+        read_turn(&mut f, "Built.", json!({"replies": {"first": "a", "last": "b"}}));
+        f.account(&mut out, &messages, &mut seen).unwrap();
+        assert_eq!(f.reply, "Looking.Built.");
     }
 
     #[test]

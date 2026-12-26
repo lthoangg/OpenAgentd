@@ -101,9 +101,11 @@ impl AgentSession {
         // bound to another session while the turn runs, so the end clears
         // this one, not whatever `session_id()` reads by then.
         let marked_sid = sid.clone();
-        if !sid.is_empty() {
+        // Held until this future ends or is dropped.
+        let _owner = (!sid.is_empty()).then(|| {
             store().init_turn(&sid, true);
-        }
+            store().own_turn(&sid)
+        });
         if !sid.is_empty() && self.parent_session_id.is_none() {
             // A new run always takes its own floor: a turn that paused on a
             // question closed by a Stop, a dismiss or a new message never

@@ -267,6 +267,7 @@ export function ChatComposer({
   const btwPanel = sideQuestionsTabShown ? null : (
     <BtwPanel
       sessionId={sessionId || null}
+      workspace={workspace}
       countEnabled={hasVisibleBlocks}
       chipOnly={sideQuestionsInDock}
       onReopen={sideQuestionsInDock && sessionId ? () => onOpenSideQuestions(sessionId) : undefined}

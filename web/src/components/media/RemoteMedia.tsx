@@ -5,29 +5,36 @@
  * had (scripts/layers.toml), so the pure rules are in utils and the
  * drawn pieces are components.
  */
-import { FileVideo, ImageOff } from 'lucide-react'
+import { FileHeadphone, FileVideo, ImageOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import type { MediaKind } from '@/utils/media-src'
 import { remoteMediaHost, useRemoteMediaAsked } from '@/utils/remote-media'
+
+const KINDS = {
+  image: { noun: 'Image', load: 'Load image', Icon: ImageOff },
+  video: { noun: 'Video', load: 'Load video', Icon: FileVideo },
+  audio: { noun: 'Audio', load: 'Load audio', Icon: FileHeadphone },
+}
 
 /** The placeholder: what the item is, from where, and the one way to load it. */
 export function RemoteMediaPlaceholder({ kind, src, alt, onLoad }: {
-  kind: 'image' | 'video'
+  kind: MediaKind
   src: string
   alt?: string
   onLoad: () => void
 }) {
   const host = remoteMediaHost(src)
-  const noun = kind === 'video' ? 'Video' : 'Image'
+  const { noun, load, Icon } = KINDS[kind]
   return (
     <span className="my-2 inline-block max-w-full">
       <span
         className="inline-flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)"
         title={alt || undefined}
       >
-        {kind === 'video' ? <FileVideo size={14} /> : <ImageOff size={14} />}
+        <Icon size={14} />
         <span className="min-w-0 break-all">{`${noun} from ${host ?? 'another site'}${alt ? `: ${alt}` : ''}`}</span>
         <Button type="button" size="xs" variant="secondary" onClick={onLoad}>
-          {kind === 'video' ? 'Load video' : 'Load image'}
+          {load}
         </Button>
       </span>
     </span>

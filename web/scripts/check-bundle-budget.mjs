@@ -40,7 +40,7 @@ export function measureBundle(directory) {
 // Surfaces kept out of the startup path (`web/src/lib/lazy-surface.tsx`):
 // each loads on first use or while the app is idle after it starts. A static
 // import from startup code would quietly put it back; this check fails then.
-export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView', 'PhoneDashboard', 'MermaidBlock', 'DesignFeedbackViews', 'PlanCommentsViews', 'OpenWorkspaceView', 'ApprovalCard']
+export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView', 'PhoneDashboard', 'MermaidBlock', 'DesignFeedbackViews', 'PlanCommentsViews', 'OpenWorkspaceView', 'ApprovalCard', 'TranscriptFind']
 
 // The startup path loads everything not behind a dynamic import. History:
 // features had grown it from 2.37 MB / 705 kB gzip (early October) to
@@ -293,6 +293,9 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Holding the reader's place by hand (`useReadingHold`) went 0.9 kB over
 // eagerGzipBytes; the approval card, drawn only when a tool call waits
 // for one, moved behind lazySurface instead.
+// Following the end of a chat, the audio player and stream re-attach fixes
+// went 1.1 kB over eagerGzipBytes; the Find in session bar, drawn only once
+// opened, moved behind lazySurface instead.
 export const LIMITS = { eagerBytes: 2_039_140, eagerGzipBytes: 690_000, largestChunkBytes: 1_031_800 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */

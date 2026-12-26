@@ -20,7 +20,7 @@ use crate::queue::SubQueue;
 use crate::util::truthy;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 pub const STREAM_TTL: Duration = Duration::from_secs(3600);
@@ -106,6 +106,8 @@ struct DeltaStats {
 struct TurnState {
     /// Where the turn is: streaming, or finished with its error.
     life: Lifecycle,
+    /// Alive while a session runs this turn ([`StreamStore::own_turn`]).
+    owner: Weak<()>,
     // Insertion order is kept.
     content: Vec<(String, String)>,
     thinking: Vec<(String, String)>,
@@ -203,6 +205,7 @@ impl TurnState {
         life.apply(first);
         Self {
             life,
+            owner: Weak::new(),
             content: Vec::new(),
             thinking: Vec::new(),
             tool_calls: Vec::new(),
@@ -371,6 +374,17 @@ impl StreamStore {
             }
         }
         turns.insert(session_id.to_string(), TurnState::fresh(now));
+    }
+
+    /// Mark the turn as run by the caller until the returned guard drops: a
+    /// turn may be silent for hours (a long tool call, an approval nobody has
+    /// answered), and the sweep must not take it for one left behind.
+    pub fn own_turn(&self, session_id: &str) -> Arc<()> {
+        let owner = Arc::new(());
+        if let Some(state) = self.turns.lock().unwrap().get_mut(session_id) {
+            state.owner = Arc::downgrade(&owner);
+        }
+        owner
     }
 
     pub fn has_turn(&self, session_id: &str) -> bool {
@@ -664,12 +678,13 @@ impl StreamStore {
         self.turns.lock().unwrap().get(session_id).map(|s| s.running()).unwrap_or(false)
     }
 
-    /// Expiry pass, instead of a timer per turn.
+    /// Expiry pass, instead of a timer per turn. A turn its session still
+    /// runs ([`Self::own_turn`]) does not expire.
     pub fn sweep(&self, now: Instant) {
         let mut turns = self.turns.lock().unwrap();
         let mut expired = Vec::new();
         for (sid, st) in turns.iter_mut() {
-            if !st.life.expired(now) {
+            if !st.life.expired(now) || (st.running() && st.owner.strong_count() > 0) {
                 continue;
             }
             st.flush_pending(sid);

@@ -95,7 +95,9 @@ export function TranscriptFind({ onClose }: { onClose: () => void }) {
 
   // Stepping between matches of the same search glides to the next one;
   // a new search (each key typed) jumps, so typing never trails a glide.
-  const lastRangesRef = useRef(ranges)
+  // Matches found again because the transcript changed move nothing: a
+  // streaming turn would keep taking the view back to the match.
+  const shownRef = useRef({ query, index })
   useEffect(() => {
     const registry = highlights()
     const range = ranges[index]
@@ -103,11 +105,13 @@ export function TranscriptFind({ onClose }: { onClose: () => void }) {
       registry.set(HIGHLIGHT_ALL, makeHighlight(ranges))
       registry.set(HIGHLIGHT_CURRENT, makeHighlight(range ? [range] : []))
     }
-    const stepping = lastRangesRef.current === ranges
-    lastRangesRef.current = ranges
+    const shown = shownRef.current
+    shownRef.current = { query, index }
+    if (shown.query === query && shown.index === index) return
+    const stepping = shown.query === query
     const behavior: ScrollBehavior = stepping && !prefersReducedMotion() ? 'smooth' : 'auto'
     range?.startContainer.parentElement?.scrollIntoView?.({ block: 'center', behavior })
-  }, [ranges, index])
+  }, [ranges, index, query])
   useEffect(() => () => {
     const registry = highlights()
     registry?.delete(HIGHLIGHT_ALL)

@@ -8,6 +8,7 @@ view; find code paths in the source when you need them.
 | Feature | Journey | What a pass proves |
 |---|---|---|
 | [Send a message](message.md) | `message` | A new session in a folder opened through the UI; the reply streams in; the server stored the turn |
+| [Opening a chat at its end](follow-end.md) | `follow-end` | Chats of 6, 12 and 24 one-line exchanges open at the last reply; so does one after Jump to latest and a look at another chat, and one opened while it runs; a nudge up at the end does not stop following |
 | [Opening a chat whose history does not come](history-load.md) | `history-load` | A chat whose history request fails says "Can't reach the server" with Retry, not "Ask anything"; Retry loads it |
 | [Reload while a tool runs](tool-reload.md) | `tool-reload` | The reply is saved before its tool ends; after a reload the running call shows once and ends in place |
 | [Links in the transcript](links.md) | `links` | Bare URLs in a reply and in the prompt bubble are links without the sentence's period; a public one opens in a new tab, a `localhost` one in the Preview tab |
@@ -94,7 +95,8 @@ view; find code paths in the source when you need them.
 | [A first message that never lands](failed-first-message.md) | `failed-first-message` | A dropped first send brings the text and an attached file back into the draft's box with no session created; what is typed since stays, a second Send works, and a slow failure never overwrites text typed meanwhile |
 | [A rejected key's notice](provider-auth-notice.md) | `provider-auth-notice` | A 401 from the provider stops the run with a notice that names the provider and leads with Fix key (Settings at that provider); Retry stays secondary, ⌘↵ follows the lead, and it all survives a reload |
 | [A rejected key's notice](provider-auth-notice.md) | `rejected-key` | A saved key the provider answered 401 to reads "Key rejected" in Settings and is named above a new session, after a reload too; a message that works takes it back |
-| [Media from another site](remote-media.md) | `remote-media` | An image or video at another website shows a placeholder naming its real host and loads only on a click (pointer or keyboard); nothing goes to the other host before it; workspace images load as before |
+| [Images, video and audio in a reply](chat-media.md) | `chat-media` | Workspace media a reply embeds by relative or full path is drawn and plays; a missing file shows a placeholder |
+| [Media from another site](remote-media.md) | `remote-media` | An image, video or audio file at another website shows a placeholder naming its real host and loads only on a click (pointer or keyboard); nothing goes to the other host before it; workspace images load as before |
 
 Not mapped yet: the command palette, attachments,
 undo, and everything native. Add a file and a journey when you change one of

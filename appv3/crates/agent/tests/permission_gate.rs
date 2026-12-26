@@ -335,6 +335,23 @@ async fn a_sub_agent_cannot_be_asked_so_it_is_refused() {
     assert_eq!(run.mark("r1").await.as_deref(), Some("refused_unattended"));
 }
 
+/// Nobody may answer for hours: the turn that waits is not swept meanwhile.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_turn_waiting_on_a_card_outlives_the_sweep() {
+    root();
+    rules("[{tool: read, action: ask}]");
+    let run = start("sweep", &[("r1", "read", &read("a.txt"))], None).await;
+    let (card, _) = run.card().await;
+    let store = appv3_agent::store();
+    let calls = || store.debug_state(&run.sid).map(|s| s["tool_calls"].clone());
+    let before = calls();
+    assert!(before.as_ref().is_some_and(|c| c.as_array().is_some_and(|c| !c.is_empty())), "{before:?}");
+    store.sweep(std::time::Instant::now() + appv3_agent::stream_store::MAX_TURN_LIFETIME + Duration::from_secs(1));
+    assert_eq!(calls(), before, "a client that attaches now still gets the whole step");
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stop_takes_the_card_away() {
     root();

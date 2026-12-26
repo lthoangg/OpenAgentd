@@ -61,7 +61,6 @@ import { stagePanelClass } from '../stage/StageLayout'
 import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
-import { TranscriptFind } from '@/components/TranscriptFind'
 import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
 import { CanvasCoverLead } from './CanvasCoverLead'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
@@ -92,6 +91,7 @@ const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'Workspace
 // Shown once, after first setup: kept out of the startup bundle.
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
+const TranscriptFind = lazySurface(() => import('@/components/TranscriptFind'), 'TranscriptFind')
 const DashboardView = lazySurface(() => import('../Dashboard/DashboardView'), 'DashboardView')
 
 const EMPTY_BLOCKS: ContentBlock[] = []

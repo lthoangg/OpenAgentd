@@ -475,6 +475,8 @@ describe("AgentView — earlier turns landing above the view", () => {
       expect(runwayOf(container)).toBe("30000px")
 
       storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
+      // The runway is part of what scrolls, as in a browser: the reader is above the end.
+      Object.defineProperty(el, "scrollHeight", { value: 35_000, configurable: true, writable: true })
       await scrollTo(el, 32_900)
       const before = firstTop(container, "u0")
       await rest()

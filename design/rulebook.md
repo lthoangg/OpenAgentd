@@ -186,7 +186,7 @@ width on hover — that causes a 1px layout jump.
 
 #### Transcript folds
 
-**Transcript folds** (`hooks/useStickyFold.ts`): anything in the transcript that
+**Transcript folds** (`hooks/transcript-scroll/useStickyFold.ts`): anything in the transcript that
 opens into a long body — the reader work row, the compaction divider, a long
 prompt or subagent report, a tool call's details, the "N files changed" list —
 pins its header (or its collapse control) to the top of the transcript while

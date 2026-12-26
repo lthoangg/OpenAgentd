@@ -11,6 +11,7 @@ import {
   appendToolOutputInto,
   completeToolInto,
   readBlocks,
+  toolStartedAt,
 } from '@/utils/blocks'
 import type { ToolResultArrival } from '@/utils/blocks'
 import { answererOf } from '@/utils/messages'
@@ -25,7 +26,8 @@ import {
 import { endAttachReplay } from './sse-turn'
 import { applyReplay, mayReplayText } from './replay-state'
 import { applyRun, runSince } from './run-state'
-import type { CacheInvalidation, AgentStore, StoreGet, StoreSet } from './types'
+import { dropSnapshotAlignedPrefix } from './history-alignment'
+import type { AgentStream, CacheInvalidation, AgentStore, StoreGet, StoreSet } from './types'
 import type { ContentBlock } from '@/api/types'
 
 type BufferedTextKind = 'message' | 'thinking'
@@ -44,6 +46,14 @@ function markTurnStarted(draft: AgentStore) {
   if (runSince(draft.sessionRun) === null) applyRun(draft, { type: 'mark_turn', at: Date.now() })
 }
 
+/**
+ * The first new block after an attach: what the feed was cut in is an earlier
+ * step, and goes when the history shown already holds that step whole.
+ */
+function dropSavedCut(stream: AgentStream) {
+  dropSnapshotAlignedPrefix(stream, stream.currentBlocks.length - 1)
+}
+
 function appendStreamingText(
   draft: AgentStore,
   agent: string,
@@ -57,13 +67,15 @@ function appendStreamingText(
   markTurnStarted(draft)
   // Only the first chunk of each kind after an attach can be a replay
   // snapshot; spending it makes later deltas concatenate unconditionally
-  // (see ``replay-state.ts`` and `isReplaySnapshot` in blocks.ts). With no
+  // (see ``replay-state.ts`` and `replayedLength` in blocks.ts). With no
   // attach there is no replay: the worst case is then visibly doubled text
   // that a reload clears, rather than silently swallowed tokens.
   const replayPossible = mayReplayText(draft.streamReplay, name, kind)
   if (replayPossible) applyReplay(draft, { type: 'text_chunk', agent: name, text: kind })
   const blockType = kind === 'thinking' ? 'thinking' : 'text'
+  const blocksBefore = stream.currentBlocks.length
   appendStreamedInto(stream.currentBlocks, blockType, text, replayPossible)
+  if (replayPossible && stream.currentBlocks.length > blocksBefore) dropSavedCut(stream)
   const last = stream.currentBlocks[stream.currentBlocks.length - 1]
   if (last?.type !== blockType) return
   if (blockType === 'text' && !last.startedAt) last.startedAt = Date.now()
@@ -141,16 +153,18 @@ export function onToolCall(set: StoreSet, d: Record<string, unknown>) {
     // Replay after a mid-turn reconcile: the card already lives in the
     // confirmed rows — recreating it live would render a duplicate.
     if (findConfirmedTool(draft, agent, d.tool_call_id as string | undefined)) return
-    const blocks = draft.agentStreams[agent].currentBlocks
+    const stream = draft.agentStreams[agent]
     const added = initToolInto(
-      blocks,
+      stream.currentBlocks,
       d.name as string,
       d.tool_call_id as string | undefined,
       typeof d.duration_ms === 'number' ? d.duration_ms : undefined,
     )
     // A reply that only calls tools still names its model (see ``promptModels``).
     const answerer = answererOf(d.metadata)
-    if (added && answerer) blocks[blocks.length - 1].extra = answerer
+    if (added && answerer) stream.currentBlocks[stream.currentBlocks.length - 1].extra = answerer
+    // The replay sends a step's text before its calls: with none, this step has none.
+    if (added && mayReplayText(draft.streamReplay, agent, 'message') && mayReplayText(draft.streamReplay, agent, 'thinking')) dropSavedCut(stream)
   })
 }
 
@@ -161,6 +175,7 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
     ensureAgent(draft, agent)
     markTurnStarted(draft)
     const toolCallId = d.tool_call_id as string | undefined
+    const elapsedMs = typeof d.elapsed_ms === 'number' ? d.elapsed_ms : undefined
     // Mirrors addTool's own match condition.
     const hasLive = readBlocks(draft.agentStreams[agent].currentBlocks).some(
       (b) =>
@@ -174,7 +189,7 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
     if (!hasLive && findConfirmedTool(draft, agent, toolCallId)) {
       // Its clock starts here, as a live card's does.
       const card = draft.agentStreams[agent].blocks.find((b) => b.type === 'tool' && b.toolCallId === toolCallId)
-      if (card && !card.toolDone) card.startedAt ??= Date.now()
+      if (card && !card.toolDone) card.startedAt = toolStartedAt(card.startedAt, elapsedMs)
       return
     }
     addToolInto(
@@ -183,6 +198,7 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
       d.arguments as string | undefined,
       toolCallId,
       typeof d.duration_ms === 'number' ? d.duration_ms : undefined,
+      elapsedMs,
     )
   })
 }

@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, beforeAll } from "bun:test";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { MarkdownBlock, resolveImageSrc, extractFileName } from "@/utils/markdown";
+import { FileRefContext } from "@/components/FileRefLink";
+import { MarkdownBlock } from "@/utils/markdown";
+import { extractFileName, resolveImageSrc } from "@/utils/media-src";
 import { prefetchSurfaces } from '@/lib/lazy-surface';
 
 // The viewer and notices load lazily; load them before the tests render.
@@ -134,6 +136,54 @@ describe("resolveImageSrc", () => {
 
   it("returns undefined for undefined src", () => {
     expect(resolveImageSrc(undefined, sid)).toBe(undefined);
+  });
+});
+
+describe("full paths inside the workspace", () => {
+  const sid = "019d9777-ebc9-770e-8b8c-698c9baa5d50";
+  const media = `/api/agent/${sid}/media`;
+
+  it("resolves a full path to its place in the workspace", () => {
+    expect(resolveImageSrc("/w/repo/out/a.png", sid, "/w/repo")).toBe(`${media}/out/a.png`);
+    expect(resolveImageSrc("/w/repo/out/a.mp4", sid, "/w/repo/")).toBe(`${media}/out/a.mp4`);
+  });
+
+  it("matches a folder with a space, written encoded or not", () => {
+    expect(resolveImageSrc("/w/my%20repo/new%20cut/a.mp4", sid, "/w/my repo")).toBe(`${media}/new%20cut/a.mp4`);
+    expect(resolveImageSrc("/w/my repo/new cut/a.mp4", sid, "/w/my repo")).toBe(`${media}/new%20cut/a.mp4`);
+  });
+
+  it("keeps the characters a URL reserves inside a file name", () => {
+    expect(resolveImageSrc("/w/repo/a%23b%3F.png", sid, "/w/repo")).toBe(`${media}/a%23b%3F.png`);
+    expect(resolveImageSrc("/w/repo/100%.png", sid, "/w/repo")).toBe(`${media}/100%25.png`);
+  });
+
+  it("keeps a clip's start time", () => {
+    expect(resolveImageSrc("/w/repo/a.mp4#t=10", sid, "/w/repo")).toBe(`${media}/a.mp4#t=10`);
+  });
+
+  it("never turns a path outside the workspace into a file inside it", () => {
+    expect(resolveImageSrc("/w/repo-old/a.png", sid, "/w/repo")).toBe(`${media}/w/repo-old/a.png`);
+    expect(resolveImageSrc("/w/repo/../a.png", sid, "/w/repo")).not.toBe(`${media}/a.png`);
+    expect(resolveImageSrc("/w/repo/%2e%2e/a.png", sid, "/w/repo")).not.toBe(`${media}/a.png`);
+  });
+
+  it("keeps a leading slash as the workspace root", () => {
+    expect(resolveImageSrc("/chart.png", sid, "/w/repo")).toBe(`${media}/chart.png`);
+  });
+
+  it("draws an image and a video by full path, also when the workspace arrives late", () => {
+    const reply = (workspace?: string) => (
+      <FileRefContext.Provider value={{ workspace, canOpen: () => true, open: () => {} }}>
+        <MarkdownBlock content={"![a](/w/repo/out/a.png)\n\n![b](/w/repo/out/b.mp4)"} sessionId={sid} />
+      </FileRefContext.Provider>
+    );
+    const { container, rerender } = render(reply());
+    fireEvent.error(container.querySelector("img")!);
+    expect(container.querySelector("img")).toBeNull();
+    rerender(reply("/w/repo"));
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(`${media}/out/a.png`);
+    expect(container.querySelector("video")?.getAttribute("src")).toBe(`${media}/out/b.mp4`);
   });
 });
 

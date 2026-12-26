@@ -57,7 +57,7 @@ import { isHistoryKnown, isHistoryLoading } from '@/stores/useAgentStore/history
 import { HistoryUnavailable } from './HistoryUnavailable'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
-import { olderZonePx, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { olderZonePx, useAutoFollowScroll } from '@/hooks/transcript-scroll/useAutoFollowScroll'
 import { useDismissKeyboardOnTouch } from '@/hooks/use-mobile-viewport'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
@@ -382,7 +382,7 @@ export function AgentView({
   const lastContent = lastBlock
     ? `${lastBlock.id}:${lastBlock.content?.length ?? -1}:${lastBlock.toolOutput?.length ?? -1}:${lastBlock.toolResult?.length ?? -1}:${lastBlock.toolDone ? 1 : 0}:${lastBlock.toolArgs?.length ?? -1}`
     : ''
-  const isUserMessage = lastBlock ? isTypedPromptBlock(lastBlock) : false
+  const lastPromptId = lastBlock && isTypedPromptBlock(lastBlock) ? lastBlock.id : undefined
   const isEmpty = !isWorking && !fork &&
     !blocks.some((b) => b.type !== 'compaction') &&
     !liveTail.some((b) => b.type !== 'compaction') &&
@@ -406,6 +406,7 @@ export function AgentView({
     contentRef,
     anchorRef,
     isFollowing,
+    keepEnd,
     stopFollowing,
     showScrollBtn,
     jumpToLatest: jumpToEnd,
@@ -414,7 +415,7 @@ export function AgentView({
     totalLen,
     lastContent,
     sessionId,
-    isUserMessage,
+    promptId: lastPromptId,
     isEmpty,
     columnWidth: column,
     onLoadOlderTop: handleLoadOlderTopTrigger,
@@ -425,9 +426,7 @@ export function AgentView({
   const readingHold = useReadingHold({ scrollRef, contentRef, sessionId, active: !isEmpty, isFollowing })
   // Touch loads history into a runway (see ``loadOlderOnTouch``).
   const { touch: touchHistory, runwayRef, runwayPx, setRunway, note: noteReading, correct: holdPlace } = readingHold
-  useLayoutEffect(() => {
-    readingHoldRef.current = readingHold
-  })
+  useLayoutEffect(() => { readingHoldRef.current = readingHold })
   // Phone: drag or tap the transcript to put the keyboard away.
   useDismissKeyboardOnTouch(scrollRef)
 
@@ -436,9 +435,9 @@ export function AgentView({
   const rowsRef = useRef<HTMLDivElement>(null)
   const isHeld = useCallback(() => viewHoldRef.current !== null || promptJumpRef.current !== null, [])
   const layoutKey = readerTranscript ? 'reader' : 'detailed'
-  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld, holdPlace, startNear: () => savedTurnIndex(sessionId, visibleTurnItems) })
+  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld, holdPlace, keepEnd, startNear: () => savedTurnIndex(sessionId, visibleTurnItems) })
   // Long lists inside turns window themselves the same way (``WindowedList``).
-  const windowContext = useMemo(() => ({ scrollRef, isFollowing, isHeld, holdPlace, layoutKey }), [holdPlace, isFollowing, isHeld, layoutKey, scrollRef])
+  const windowContext = useMemo(() => ({ scrollRef, isFollowing, isHeld, holdPlace, keepEnd, layoutKey }), [holdPlace, isFollowing, isHeld, keepEnd, layoutKey, scrollRef])
   const { drawAround, drawEnd } = win
   const drawnFrom = hiddenTurnCount + win.first
 

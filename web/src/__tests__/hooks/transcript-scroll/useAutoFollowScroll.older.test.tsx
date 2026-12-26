@@ -6,7 +6,8 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, render } from '@testing-library/react'
-import { _resetScrollMemoryForTests, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
+import { useAutoFollowScroll } from '@/hooks/transcript-scroll/useAutoFollowScroll'
+import { _resetScrollMemoryForTests } from '@/hooks/transcript-scroll/saved-scroll-position'
 
 let hook: ReturnType<typeof useAutoFollowScroll> | null = null
 const asked: boolean[] = []

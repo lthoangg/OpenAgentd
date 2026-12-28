@@ -418,6 +418,17 @@ fn image_widths(parts: &[ContentBlock]) -> Vec<u32> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn missing_image_in_script_suggests_checking_output_before_retrying() {
+    let ws = workspace("missing-image");
+    let code = script(r#"return await tools.read({ path: 'frame-01.png' })"#);
+    let run = turn("missing-image", &ws, &[("img", "script", &code)]).await;
+    assert!(run.result("img").contains("List the output directory"));
+    std::fs::write(ws.join("frame-01.png"), appv3_providers::images::fixtures::png(32, 20)).unwrap();
+    let recovered = turn("created-image", &ws, &[("new", "script", &code)]).await;
+    assert_eq!(image_widths(&recovered.parts("new").unwrap()), vec![32]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn inner_image_calls_forward_images_to_model_and_transcript() {
     let ws = workspace("images-forward");
     let read_png = appv3_providers::images::fixtures::png(32, 20);

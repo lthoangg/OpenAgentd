@@ -281,6 +281,7 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
             (Backend::Remote(r), started)
         }
         None => {
+            appv3_core::otel::setup("openagentd-cli", None);
             let mut l = local::Local::start(pool.clone(), &message, limits.clone()).await?;
             let started = l.started.take().expect("a local run starts once");
             (Backend::Local(l), started)
@@ -430,14 +431,17 @@ fn footer(session_id: &str, color: bool) -> String {
 pub fn run(args: &RunArgs) -> Result<()> {
     appv3_core::env::init_env();
     appv3_core::env::load_config_env(&appv3_core::settings().config_dir);
-    crate::logging::setup("ERROR", "DEBUG", true);
     appv3_core::credentials::enable_shared_cooldowns();
+    crate::logging::setup("ERROR", "DEBUG", true);
     let input = Input::gather(args)?;
     // The agent's commands inherit this: see `AGENT_MARKER_ENV`.
     appv3_core::auth::mark_agent_process();
     appv3_agent::agent::mark_one_shot_run();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let res = rt.block_on(run_turn(args, input));
+    // Remote runs never initialized a writer in this process. Local runs
+    // must drain it even when startup, following or the turn itself failed.
+    appv3_core::otel::shutdown();
     rt.shutdown_background();
     res
 }

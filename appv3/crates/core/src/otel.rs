@@ -20,6 +20,7 @@ use serde_json::{json, Map, Value};
 use std::cell::Cell;
 use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -317,6 +318,7 @@ fn span_to_dict(s: &SpanData) -> (Value, u64, StatusCode, u128, u64) {
 // ── exporter ────────────────────────────────────────────────────────────────
 
 struct Otel {
+    cli: bool,
     spans: Option<JsonlWriter>,
     ratio: f64,
     slow_ns: u64,
@@ -352,12 +354,15 @@ fn trace_passes_ratio(trace_id: u128, ratio: f64) -> bool {
     ((trace_id as u64) as u128) < threshold
 }
 
-fn export_span((v, end, status, trace_id, duration): (Value, u64, StatusCode, u128, u64)) {
+fn export_span((mut v, end, status, trace_id, duration): (Value, u64, StatusCode, u128, u64)) {
     let Some(o) = OTEL.get() else { return };
     let Some(w) = &o.spans else { return };
     let keep = status == StatusCode::Error || duration >= o.slow_ns || trace_passes_ratio(trace_id, o.ratio);
     if keep {
         let ts = DateTime::<Utc>::from_timestamp((end / 1_000_000_000) as i64, (end % 1_000_000_000) as u32).unwrap_or_else(Utc::now);
+        if o.cli {
+            v["attributes"]["execution.mode"] = json!("cli");
+        }
         w.write(v, ts);
     }
 }
@@ -380,7 +385,7 @@ pub fn setup(service_name: &str, otel_dir: Option<&Path>) {
             Some(JsonlWriter::new(d, hourly_partition, "spans"))
         }
     };
-    let o = Otel { spans, ratio: sample_ratio(), slow_ns: slow_span_threshold_ns() };
+    let o = Otel { cli: service_name == "openagentd-cli", spans, ratio: sample_ratio(), slow_ns: slow_span_threshold_ns() };
     if OTEL.set(o).is_err() {
         return;
     }
@@ -418,6 +423,7 @@ enum Msg {
 
 /// Bounded-queue, drop-on-backpressure JSONL writer on a daemon thread.
 pub struct JsonlWriter {
+    dropped: AtomicU64,
     tx: SyncSender<Msg>,
     done: Mutex<Option<Receiver<()>>>,
     name: &'static str,
@@ -439,14 +445,20 @@ impl JsonlWriter {
                 let _ = done_tx.send(());
             })
             .ok();
-        Self { tx, done: Mutex::new(Some(done_rx)), name }
+        Self { tx, done: Mutex::new(Some(done_rx)), name, dropped: AtomicU64::new(0) }
     }
 
     /// Enqueue one record; `false` when dropped on backpressure.
     pub fn write(&self, obj: Value, ts: DateTime<Utc>) -> bool {
         match self.tx.try_send(Msg::Rec(obj, ts)) {
             Ok(()) => true,
-            Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => false,
+            Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => {
+                let count = self.dropped.fetch_add(1, Ordering::Relaxed) + 1;
+                if count.is_power_of_two() {
+                    tracing::warn!("jsonl_writer_dropped name={} count={count}", self.name);
+                }
+                false
+            }
         }
     }
 
@@ -704,6 +716,15 @@ pub fn sweep_retention_now() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn otel_queue_overflow_counts_drops_without_waiting() {
+        let (tx, _rx) = sync_channel(1);
+        let writer = JsonlWriter { tx, done: Mutex::new(None), name: "test", dropped: AtomicU64::new(0) };
+        assert!(writer.write(json!({}), Utc::now()));
+        assert!(!writer.write(json!({}), Utc::now()));
+        assert_eq!(writer.dropped.load(Ordering::Relaxed), 1);
+    }
 
     #[test]
     fn idle_writer_blocks_instead_of_polling() {

@@ -265,6 +265,7 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
         token.is_some() || std::env::var("OPENAGENTD_ACCESS_KEY").is_ok_and(|v| !v.is_empty()) || crate::net::server_settings()?.access_key.is_some_and(|k| !k.is_empty());
     crate::net::require_loopback_or_auth(&host, has_auth)?;
     appv3_core::env::load_config_env(&appv3_core::settings().config_dir);
+    appv3_core::credentials::enable_shared_cooldowns();
     init_logging(daemon);
     for n in appv3_core::env::env_notices() {
         tracing::warn!("env_notice {n}");

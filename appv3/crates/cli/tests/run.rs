@@ -66,6 +66,31 @@ fn agentd_run_full(root: &Path, base: &str, listed: bool, args: &[&str], env: &[
 }
 
 #[test]
+fn shared_cooldown_crosses_processes_but_not_profiles() {
+    use appv3_core::credentials as store;
+    if let Some(action) = std::env::var_os("TEST_COOLDOWN_ACTION") {
+        store::enable_shared_cooldowns();
+        let mut a = store::Credential::new("first");
+        a.id = "first".into();
+        let b = store::Credential::new("other");
+        match action.to_str().unwrap() {
+            "mark" => store::set_cooldown("example", &a.id, store::now_s() + 600.0, "quota"),
+            "clear" => store::clear_cooldown("example", &a.id),
+            state => assert_eq!(store::select("example", &[&a, &b]).unwrap().id == a.id, state == "ready"),
+        }
+        return;
+    }
+    let profile = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    for (path, action) in [(profile.path(), "mark"), (profile.path(), "skip"), (other.path(), "ready"), (profile.path(), "clear"), (profile.path(), "ready")] {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        common::sandbox(&mut cmd, path);
+        cmd.args(["--exact", "run::shared_cooldown_crosses_processes_but_not_profiles"]).env("TEST_COOLDOWN_ACTION", action);
+        assert!(cmd.status().unwrap().success(), "{action}");
+    }
+}
+
+#[test]
 fn a_run_prints_the_models_reply() {
     let root = tempfile::tempdir().unwrap();
     let (base, bodies) = provider(|_| says("Hello from the model."));

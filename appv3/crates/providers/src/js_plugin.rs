@@ -30,6 +30,9 @@ const DEFAULT_ANTHROPIC_BASE: &str = "https://api.anthropic.com";
 /// Map a JS exception to a provider error by its `kind`
 /// (`AuthError`, `ValueError`, `HttpError`, … from `openagentd`).
 pub fn provider_error(e: JsError) -> ProviderError {
+    if e.name == "InternalError" && e.message == "out of memory" {
+        return ProviderError::Other("plugin execution: out of memory".into());
+    }
     let msg = e.message.clone();
     match e.prop_str("kind") {
         Some("auth") => ProviderError::Auth(msg),

@@ -96,6 +96,34 @@ async fn summaries(h: &Harness) -> Vec<String> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn image_compaction_survives_reopening_saved_history() {
+    use appv3_db::{save_message, NewMessage};
+    use serde_json::json;
+    let tmp = tempfile::tempdir().unwrap();
+    let h = session_after_one_turn(tmp.path(), vec![MockProvider::text("Hi"), MockProvider::text("Image summary")], Duration::ZERO).await;
+    let mut call = NewMessage::assistant(None);
+    call.tool_calls = Some(json!([{"id":"r","type":"function","function":{"name":"read","arguments":"{}"}}]));
+    save_message(&h.pool, &h.sid, call).await.unwrap();
+    let mut tool = NewMessage::tool("r", "read", "Read image");
+    let image = json!({"type":"image_data","media_type":"image/png","data":"A".repeat(12 * 1024 * 1024)});
+    tool.extra = Some(serde_json::Map::from_iter([("parts".into(), json!([image, image, image]))]));
+    let saved = save_message(&h.pool, &h.sid, tool).await.unwrap();
+    let before = saved.extra.as_ref().unwrap().len();
+    h.session.handle_compact(&h.sid, Some(&h.ws)).await.unwrap();
+    h.session.wait_turn_finished().await;
+    assert_eq!(summaries(&h).await.len(), 1);
+    let sid = h.sid.clone();
+    h.pool.close().await;
+    drop(h);
+    let reopened = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
+    let rows = appv3_agent::history::get_messages_for_llm(&reopened, &sid).await.unwrap();
+    assert!(rows.iter().any(|m| m.meta().is_summary()));
+    assert!(!rows.iter().any(|m| matches!(m, ChatMessage::Tool { .. })));
+    let bytes: i64 = sqlx::query_scalar("SELECT length(extra) FROM session_messages WHERE id = ?").bind(saved.id).fetch_one(&reopened).await.unwrap();
+    assert_eq!(bytes as usize, before);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stop_and_send_during_compact_keeps_the_summary() {
     let tmp = tempfile::tempdir().unwrap();
     let h = session_after_one_turn(

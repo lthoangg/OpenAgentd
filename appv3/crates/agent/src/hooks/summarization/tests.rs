@@ -199,6 +199,35 @@ fn summariser_request(provider: &MockProvider, call: usize) -> Vec<ChatMessage> 
     provider.calls.lock().unwrap()[call].0.clone()
 }
 
+#[tokio::test]
+async fn image_compaction_bounds_only_the_request_in_both_modes() {
+    use appv3_providers::ContentBlock;
+    let image = ContentBlock::ImageData { data: "A".repeat(12 * 1024 * 1024).into(), media_type: "image/png".into() };
+    for forced in [false, true] {
+        let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
+        let [call, mut result] = tool_turn("r", "read", json!({"path":"image.png"}), "read image");
+        let ChatMessage::Tool { parts, .. } = &mut result else { unreachable!() };
+        *parts = Some(vec![image.clone(); 3]);
+        let mut state = AgentState::new(vec![ChatMessage::user("inspect"), call, result], String::new());
+        if forced {
+            state.mode = RunMode::Compaction;
+        }
+        assert!(hook_with(provider.clone()).summarise(&ctx(), &mut state, "sys").await);
+        let request = summariser_request(&provider, 0);
+        let count = |msgs: &[ChatMessage]| {
+            msgs.iter()
+                .map(|m| match m {
+                    ChatMessage::Tool { parts: Some(p), .. } => p.iter().filter(|b| **b == image).count(),
+                    _ => 0,
+                })
+                .sum::<usize>()
+        };
+        assert_eq!(count(&request), 2);
+        assert_eq!(count(&state.messages), 3);
+        assert_eq!(count(&state.messages_for_llm()), 0);
+    }
+}
+
 /// A `<workspace>` or `<project_instructions>` note as
 /// `workspace_note::transition` saves it and history loading yields it.
 fn workspace_note(key: &str, text: &str) -> ChatMessage {

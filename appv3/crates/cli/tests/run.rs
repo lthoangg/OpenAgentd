@@ -66,6 +66,88 @@ fn agentd_run_full(root: &Path, base: &str, listed: bool, args: &[&str], env: &[
 }
 
 #[test]
+fn shared_cooldown_crosses_processes_but_not_profiles() {
+    use appv3_core::credentials as store;
+    if let Some(action) = std::env::var_os("TEST_COOLDOWN_ACTION") {
+        store::enable_shared_cooldowns();
+        let mut a = store::Credential::new("first");
+        a.id = "first".into();
+        let b = store::Credential::new("other");
+        match action.to_str().unwrap() {
+            "mark" => store::set_cooldown("example", &a.id, store::now_s() + 600.0, "quota"),
+            "clear" => store::clear_cooldown("example", &a.id),
+            state => assert_eq!(store::select("example", &[&a, &b]).unwrap().id == a.id, state == "ready"),
+        }
+        return;
+    }
+    let profile = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    for (path, action) in [(profile.path(), "mark"), (profile.path(), "skip"), (other.path(), "ready"), (profile.path(), "clear"), (profile.path(), "ready")] {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        common::sandbox(&mut cmd, path);
+        cmd.args(["--exact", "run::shared_cooldown_crosses_processes_but_not_profiles"]).env("TEST_COOLDOWN_ACTION", action);
+        assert!(cmd.status().unwrap().success(), "{action}");
+    }
+}
+
+#[test]
+fn run_telemetry_concurrent_local_and_server_turns_have_distinct_roots() {
+    let local = tempfile::tempdir().unwrap();
+    let remote = tempfile::tempdir().unwrap();
+    let (first, local_requests) = provider(|n| match n {
+        0 => calls("read", json!({"path":"frame-missing.png"})),
+        _ => says("Checked output"),
+    });
+    let (second, server_requests) = provider(|_| says("From the server"));
+    let server = Server::start(remote.path(), &second);
+    let args = ["--model", "local:mock-1", "inspect"];
+    std::thread::scope(|scope| {
+        let child = scope.spawn(|| agentd_run(local.path(), &first, true, &args));
+        let ran = agentd_run(remote.path(), &second, true, &args);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        assert_eq!(child.join().unwrap().code, 0);
+    });
+    drop(server);
+    assert_eq!(server_requests.lock().unwrap().len(), 1);
+    let requests = local_requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert!(requests[1].contains("List the output directory"));
+    for (profile, standalone) in [(local.path(), true), (remote.path(), false)] {
+        let roots = run_roots(profile);
+        assert_eq!(roots.len(), 1);
+        assert_eq!(roots[0]["attributes"]["execution.mode"] == "cli", standalone);
+    }
+}
+
+fn run_roots(root: &Path) -> Vec<Value> {
+    let mut roots = Vec::new();
+    for file in std::fs::read_dir(root.join("state/otel/spans")).unwrap() {
+        for line in std::fs::read_to_string(file.unwrap().path()).unwrap().lines() {
+            let span: Value = serde_json::from_str(line).unwrap();
+            if span["name"].as_str().unwrap().starts_with("agent_run ") {
+                roots.push(span);
+            }
+        }
+    }
+    roots
+}
+
+#[test]
+fn run_telemetry_flushes_one_local_root_for_success_and_error() {
+    for success in [true, false] {
+        let root = tempfile::tempdir().unwrap();
+        let (base, _) =
+            provider(move |_| if success { says("ok") } else { http("400 Bad Request", "Content-Type: application/json\r\n", r#"{"error":{"message":"invalid input"}}"#) });
+        let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "hi"]);
+        assert_eq!(ran.code == 0, success, "{}", ran.stderr);
+        let roots = run_roots(root.path());
+        assert_eq!(roots.len(), 1);
+        assert_eq!(roots[0]["status"], if success { "OK" } else { "ERROR" });
+        assert_eq!(roots[0]["attributes"]["execution.mode"], "cli");
+    }
+}
+
+#[test]
 fn a_run_prints_the_models_reply() {
     let root = tempfile::tempdir().unwrap();
     let (base, bodies) = provider(|_| says("Hello from the model."));

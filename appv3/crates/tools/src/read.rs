@@ -339,7 +339,11 @@ impl Tool for ReadTool {
             let resolved = paths.resolve_input(&path)?;
             let rel = paths.display_path(&resolved);
             if !resolved.exists() {
-                return Err(ToolError::Execution(format!("File not found: {rel}{}", paths.absolute_path_hint(&path))));
+                let mut hint = paths.absolute_path_hint(&path);
+                if classify_file(&resolved) == "image" {
+                    hint.push_str("\nList the output directory to check the filename. If a command is creating images, wait for it to finish before retrying.");
+                }
+                return Err(ToolError::Execution(format!("File not found: {rel}{hint}")));
             }
             if resolved.is_dir() {
                 return Ok(ToolOutput::Text(format_directory(&resolved)?));
@@ -367,6 +371,25 @@ impl Tool for ReadTool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn missing_image_read_suggests_checking_actual_names_only_for_images() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ctx = ToolContext {
+            session_id: None,
+            agent_name: "test".into(),
+            tool_call_id: "r".into(),
+            paths: std::sync::Arc::new(crate::WorkspacePaths::new(tmp.path(), None)),
+            workspace: None,
+            output: None,
+            metadata: Default::default(),
+            messages: None,
+        };
+        for (path, image) in [("shot.JPG", true), ("shot.png", true), ("note.txt", false)] {
+            let error = ReadTool.run(&ctx, serde_json::json!({"path":path})).await.unwrap_err().to_string();
+            assert_eq!(error.contains("List the output directory"), image);
+        }
+    }
 
     /// The PR reviewer's case: with `workspace_only`, `read` returns nothing
     /// from outside the workspace, whatever path the model is talked into.

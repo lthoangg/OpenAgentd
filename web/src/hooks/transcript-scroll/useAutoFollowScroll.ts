@@ -191,19 +191,33 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       }
       isProgrammaticScrollRef.current = true
       el.scrollTo({ top: bottom, behavior: 'smooth' })
-      let finished = false
-      const finish = () => {
-        if (finished) return
-        finished = true
+      let continued = false
+      const settle = () => finish(true)
+      const finish = (reachedOrTimedOut = false) => {
+        if (smoothScrollFinishRef.current !== finish) {
+          el.removeEventListener('scrollend', settle)
+          return
+        }
+        const target = Math.max(0, el.scrollHeight - el.clientHeight)
+        // Late media can put much more content below the glide's original
+        // destination. Continue once rather than snapping that distance.
+        // The watchdog still settles immediately if the browser never glides.
+        if (reachedOrTimedOut && !continued && followsEnd(followMode.current) &&
+            Math.abs(el.scrollTop - bottom) <= 1 && target - bottom > SCROLL_THRESHOLD && !prefersReducedMotion()) {
+          continued = true
+          if (smoothScrollTimeoutRef.current) clearTimeout(smoothScrollTimeoutRef.current)
+          el.scrollTo({ top: target, behavior: 'smooth' })
+          smoothScrollTimeoutRef.current = setTimeout(settle, 600)
+          return
+        }
         smoothScrollFinishRef.current = null
         if (smoothScrollTimeoutRef.current) {
           clearTimeout(smoothScrollTimeoutRef.current)
           smoothScrollTimeoutRef.current = null
         }
-        el.removeEventListener('scrollend', finish)
+        el.removeEventListener('scrollend', settle)
         // The reader scrolled against the glide: they stay where they went.
         if (followsEnd(followMode.current)) {
-          const target = Math.max(0, el.scrollHeight - el.clientHeight)
           if (Math.abs(el.scrollTop - target) > 1) {
             el.scrollTop = target
             lastScrollTopRef.current = el.scrollTop
@@ -212,8 +226,8 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
         isProgrammaticScrollRef.current = false
       }
       smoothScrollFinishRef.current = finish
-      el.addEventListener('scrollend', finish)
-      smoothScrollTimeoutRef.current = setTimeout(finish, 600)
+      el.addEventListener('scrollend', settle)
+      smoothScrollTimeoutRef.current = setTimeout(settle, 600)
     } else {
       if (smoothScrollTimeoutRef.current) {
         clearTimeout(smoothScrollTimeoutRef.current)

@@ -336,9 +336,19 @@ async fn generate_inner(span: &Span, source: TitleSource, session_id: String, us
         let (provider, messages) = (provider.clone(), messages.clone());
         async move { tokio::time::timeout(TITLE_TIMEOUT, provider.chat(&messages, Some(&[]), &kw)).await }
     };
+    let rotate = |e: &ProviderError| {
+        let (reason, seconds) = crate::retry::credential_cooldown(e)?;
+        if !matches!(reason, "quota" | "rate_limit") {
+            return None;
+        }
+        provider.rotate_credential(e, reason, seconds)
+    };
     let mut attempt = call(kw.clone()).await;
     if let Ok(Err(e)) = &attempt {
-        if let Some(wait) = transient_wait(e) {
+        if rotate(e).is_some() {
+            span.set_attr("title_generation.retried", true);
+            attempt = call(kw.clone()).await;
+        } else if let Some(wait) = transient_wait(e) {
             tracing::info!("title_generation_retry_transient session_id={} wait_s={} first_error={}", session_id, wait.as_secs(), e);
             span.set_attr("title_generation.retried", true);
             tokio::time::sleep(wait).await;
@@ -612,6 +622,54 @@ mod tests {
 
     /// A rate limit on the title model left sessions named after the raw
     /// first message for good.
+    #[tokio::test]
+    async fn title_retries_once_on_a_ready_account_instead_of_waiting() {
+        use appv3_providers::{AssistantMessage, ChunkStream, ProviderResult, ToolSpec};
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        #[derive(Default)]
+        struct Pool {
+            kwargs: Kwargs,
+            rotated: AtomicBool,
+            calls: AtomicUsize,
+        }
+        #[async_trait::async_trait]
+        impl LlmProvider for Pool {
+            fn model(&self) -> &str {
+                "title"
+            }
+            fn provider_name(&self) -> Option<&str> {
+                None
+            }
+            fn base_kwargs(&self) -> &Kwargs {
+                &self.kwargs
+            }
+            async fn stream(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> ProviderResult<ChunkStream> {
+                unreachable!()
+            }
+            async fn chat(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> ProviderResult<AssistantMessage> {
+                self.calls.fetch_add(1, Ordering::Relaxed);
+                if self.rotated.load(Ordering::Relaxed) {
+                    Ok(AssistantMessage { content: Some("Printer setup".into()), ..Default::default() })
+                } else {
+                    Err(ProviderError::http(429, "limit", String::new(), vec![("retry-after".into(), "120".into())]))
+                }
+            }
+            fn rotate_credential(&self, _: &ProviderError, reason: &str, seconds: f64) -> Option<String> {
+                assert_eq!(reason, "quota");
+                assert!(seconds >= 120.0);
+                self.rotated.store(true, Ordering::Relaxed);
+                Some("ready".into())
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let db = appv3_db::create_pool(dir.path().join("test.db")).await.unwrap();
+        let id = session(&db, "install driver", Default::default()).await;
+        let provider = Arc::new(Pool::default());
+        generate_and_save_title(id.clone(), "install driver".into(), provider.clone(), db.clone()).await;
+        assert_eq!(provider.calls.load(Ordering::Relaxed), 2);
+        assert_eq!(title_of(&db, &id).await.as_deref(), Some("Printer setup"));
+    }
+
     #[test]
     fn a_rate_limit_or_dropped_connection_is_retried_once_soon() {
         let http = |status: u16, body: &str, headers: Vec<(&str, &str)>| ProviderError::Http {

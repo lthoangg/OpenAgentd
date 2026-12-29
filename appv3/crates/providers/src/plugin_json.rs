@@ -134,6 +134,36 @@ pub fn messages_to_json(ms: &[ChatMessage]) -> Value {
     Value::Array(ms.iter().map(message_to_json).collect())
 }
 
+/// Bound the outgoing copy before converting shared image data to JSON. The
+/// plugin heap holds parsed arguments, the result and its UTF-16 encoding at
+/// once. At 512 MiB, 90 MB passed after native parsing but 120 MB still
+/// exhausted the heap. Two 32 MiB payloads leave over a quarter of the
+/// smaller successful payload size for tools, text and plugin state.
+pub fn bound_plugin_images(messages: &mut [ChatMessage]) -> ProviderResult<()> {
+    let mut remaining = 32 * 1024 * 1024usize;
+    let current = messages.iter().rposition(|m| matches!(m, ChatMessage::User { .. }));
+    // Reserve the current user's attachments before considering tool output.
+    let others = (0..messages.len()).rev().filter(|i| Some(*i) != current);
+    for i in current.into_iter().chain(others) {
+        let (ChatMessage::User { parts: Some(parts), .. } | ChatMessage::Tool { parts: Some(parts), .. }) = &mut messages[i] else { continue };
+        for part in parts.iter_mut().rev() {
+            let size = match part {
+                ContentBlock::ImageData { data, .. } => data.len(),
+                ContentBlock::ImageUrl { url, .. } => url.len(),
+                _ => continue,
+            };
+            if let Some(left) = remaining.checked_sub(size) {
+                remaining = left;
+            } else if Some(i) == current {
+                return Err(ProviderError::Invalid("The attached images exceed the 32 MiB encoded image budget for plugin requests. Send fewer or smaller images.".into()));
+            } else {
+                *part = ContentBlock::text("[Image omitted to fit the request. Reread the original file if available, or ask for a smaller copy.]");
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn messages_from_json(v: &Value) -> Result<Vec<ChatMessage>, String> {
     v.as_array().ok_or("messages must be an array")?.iter().map(message_from_json).collect()
 }

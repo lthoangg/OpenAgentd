@@ -87,4 +87,56 @@ describe('useAutoFollowScroll — sending', () => {
     timers.restore()
     expect(box.scrollTop).toBe(2600)
   })
+
+  it.each(['scrollend', 'watchdog'] as const)('continues the glide after %s when late media grows the transcript', (settlesOn) => {
+    const timers = useFakeTimers()
+    try {
+      const { rerender, glides, box, el } = setup(1800)
+      rerender(<Harness totalLen={2} promptId="p1" lastContent="hi" />)
+      const settle = () => act(() => {
+        if (settlesOn === 'watchdog') timers.tick(600)
+        else el.dispatchEvent(new Event('scrollend'))
+      })
+
+      // Media dimensions arrive during the native glide. It still ends at
+      // its original destination, with a screen of new content below it.
+      box.scrollHeight += box.clientHeight
+      act(() => hook!.keepEnd())
+      expect(box.scrollTop).toBe(1800)
+      box.scrollTop = 2400
+      settle()
+
+      expect(box.scrollTop).toBe(2400)
+      expect(glides).toEqual([{ top: 2400, behavior: 'smooth' }, { top: 3000, behavior: 'smooth' }])
+      box.scrollTop = 3000
+      settle()
+      expect(hook!.isFollowing()).toBe(true)
+    } finally {
+      timers.restore()
+    }
+  })
+
+  it('does not start another glide if reduced motion was enabled while it was scrolling', () => {
+    const timers = useFakeTimers()
+    const matchMedia = window.matchMedia
+    try {
+      const { rerender, glides, box, el } = setup(1800)
+      rerender(<Harness totalLen={2} promptId="p1" lastContent="hi" />)
+      box.scrollHeight += box.clientHeight
+      box.scrollTop = 2400
+      window.matchMedia = (query) => {
+        const media = matchMedia.call(window, query)
+        if (query === '(prefers-reduced-motion: reduce)') Object.defineProperty(media, 'matches', { value: true })
+        return media
+      }
+
+      act(() => { el.dispatchEvent(new Event('scrollend')) })
+
+      expect(glides).toEqual([{ top: 2400, behavior: 'smooth' }])
+      expect(box.scrollTop).toBe(3000)
+    } finally {
+      window.matchMedia = matchMedia
+      timers.restore()
+    }
+  })
 })

@@ -9,7 +9,7 @@
 //!
 //! A source that fails (no key, bad key, quota, outage) hands the search to
 //! the next one, and the model is told why in one line. A source out of
-//! quota is skipped for [`QUOTA_COOLDOWN`]; one whose key was rejected until
+//! quota is skipped for its retry interval or [`QUOTA_COOLDOWN`]; one whose key was rejected until
 //! that key changes. An empty result is an answer and ends the search.
 //! Keys never appear in what the model or the log sees: errors are built
 //! from status codes, never from request URLs or response bodies.
@@ -58,6 +58,8 @@ impl Query {
 pub enum FailKind {
     /// Out of credits or rate limited: skipped for [`QUOTA_COOLDOWN`].
     Quota,
+    /// A rate limit with an explicit Retry-After interval.
+    RetryAfter(Duration),
     /// The key or login was rejected: skipped until the key changes.
     Auth,
     /// Anything else: tried again on the next search.
@@ -70,6 +72,13 @@ pub enum FailKind {
 pub struct SourceError(pub String, pub FailKind);
 
 impl SourceError {
+    fn retry_after(mut self, header: Option<&str>) -> Self {
+        if let Some(seconds) = header.and_then(|s| s.trim().parse::<u64>().ok()).filter(|&s| s > 0) {
+            self.1 = FailKind::RetryAfter(Duration::from_secs(seconds.min(86_400)));
+        }
+        self
+    }
+
     pub fn other(reason: impl Into<String>) -> Self {
         Self(reason.into(), FailKind::Other)
     }
@@ -128,6 +137,9 @@ async fn post_json_on(
     if !(200..300).contains(&status) {
         if (300..400).contains(&status) {
             return Err(SourceError::other(format!("{name} redirected the request (HTTP {status})")));
+        }
+        if status == 429 {
+            return Err(http_error(name, status).retry_after(resp.headers().get("retry-after").and_then(|h| h.to_str().ok())));
         }
         // Only a capped request's 402 reads its body: any other failure keeps
         // its status as the reason, even when the error body cannot be read.
@@ -277,6 +289,7 @@ impl Cooldowns {
 
     fn mark(&self, id: &str, e: &SourceError, key: Option<u64>) {
         let cooling = match e.1 {
+            FailKind::RetryAfter(delay) => Cooling { reason: e.0.clone(), until: Some(Instant::now() + delay), key: None },
             FailKind::Quota => Cooling { reason: e.0.clone(), until: Some(Instant::now() + QUOTA_COOLDOWN), key: None },
             // A rejected key waits for a new key; a rejected login (no key
             // to watch) waits like a quota.
@@ -325,33 +338,30 @@ fn skipped(label: &str, c: &CoolingInfo) -> String {
 /// One `web_search` call: try `order` top to bottom until a source answers.
 pub async fn route(sources: &dyn Sources, cooldowns: &Cooldowns, order: &[String], q: &Query) -> String {
     let mut notes: Vec<String> = vec![];
-    let mut cooled: Vec<&String> = vec![];
-    let mut tried = 0;
+    let mut earliest = None;
+    let mut tried = false;
     for id in order {
         let label = source_label(id);
         if let Some(c) = cooldowns.check(id, sources.key_fingerprint(id)) {
             notes.push(skipped(&label, &c));
-            cooled.push(id);
+            if let Some(secs) = c.retry_in_s {
+                earliest = Some(earliest.map_or(secs, |old: u64| old.min(secs)));
+            }
             continue;
         }
-        tried += 1;
+        tried = true;
         match attempt(sources, cooldowns, id, q).await {
             Ok(text) => return with_notes(&notes, id, &label, text),
             Err(reason) => notes.push(reason),
         }
     }
-    // Every source was cooling: try them anyway rather than search nothing.
-    if tried == 0 {
-        for id in cooled {
-            let label = source_label(id);
-            match attempt(sources, cooldowns, id, q).await {
-                Ok(text) => return with_notes(&[], id, &label, text),
-                Err(reason) => notes.push(reason),
-            }
-        }
-    }
+    tracing::info!("web_search_failed sources={} attempted={tried}", order.len());
     if notes.is_empty() {
         return "Web search failed: no search source is set up.".into();
+    }
+    if !tried {
+        let action = earliest.map_or_else(|| "Update a rejected key in Settings.".to_string(), |s| format!("Retry in {} min.", s.div_ceil(60)));
+        return format!("Web search failed: {}. {action}", notes.join("; "));
     }
     format!("Web search failed: {}.", notes.join("; "))
 }

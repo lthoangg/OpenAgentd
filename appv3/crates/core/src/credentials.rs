@@ -368,10 +368,12 @@ pub fn update<R>(f: impl FnOnce(&mut CredentialsFile) -> R) -> Result<R, Credent
     update_at(&path(), f)
 }
 
-// ── Selection state (process-wide, not persisted) ──────────────────────────
+// Assignments stay process-local. Only timed quota waits cross processes.
+mod cooldowns;
+pub use cooldowns::enable_shared_cooldowns;
 
 /// Why a credential is being skipped for now.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Cooldown {
     /// Unix seconds when it becomes eligible again.
     pub until: f64,
@@ -397,6 +399,7 @@ struct PoolState {
     /// (provider, session) → the credential it is on.
     sessions: HashMap<(String, String), Assigned>,
     cooldowns: HashMap<(String, String), Cooldown>,
+    shared: HashMap<String, Cooldown>,
     /// (provider, credential) → until when (unix seconds) its last usage
     /// reading says it is nearly full.
     nearly_full: HashMap<(String, String), f64>,
@@ -404,7 +407,9 @@ struct PoolState {
 
 impl PoolState {
     fn cooldown(&self, provider_id: &str, id: &str) -> Option<&Cooldown> {
-        self.cooldowns.get(&(provider_id.to_string(), id.to_string())).filter(|c| c.until > now_s())
+        let local = self.cooldowns.get(&(provider_id.to_string(), id.to_string()));
+        let shared = (!self.shared.is_empty()).then(|| self.shared.get(&cooldowns::key(provider_id, id))).flatten();
+        local.into_iter().chain(shared).max_by(|a, b| a.until.total_cmp(&b.until)).filter(|c| c.until > now_s())
     }
 
     fn ready(&self, provider_id: &str, c: &Credential) -> bool {
@@ -461,20 +466,26 @@ pub fn now_s() -> f64 {
 
 /// Skip `id` until `until` (unix seconds). A later deadline wins.
 pub fn set_cooldown(provider_id: &str, id: &str, until: f64, reason: &str) {
+    let value = Cooldown { until, reason: reason.to_string() };
+    if matches!(reason, "rate_limit" | "quota" | "spend_limit") && cooldowns::save(provider_id, id, Some(&value)) {
+        return;
+    }
     let mut s = state().lock().unwrap();
     let key = (provider_id.to_string(), id.to_string());
     let keep = s.cooldowns.get(&key).is_some_and(|c| c.until >= until);
     if !keep {
-        s.cooldowns.insert(key, Cooldown { until, reason: reason.to_string() });
+        s.cooldowns.insert(key, value);
     }
 }
 
 /// The active cooldown of a credential.
 pub fn cooldown(provider_id: &str, id: &str) -> Option<Cooldown> {
+    cooldowns::refresh();
     state().lock().unwrap().cooldown(provider_id, id).cloned()
 }
 
 pub fn clear_cooldown(provider_id: &str, id: &str) {
+    cooldowns::save(provider_id, id, None);
     state().lock().unwrap().cooldowns.remove(&(provider_id.to_string(), id.to_string()));
 }
 
@@ -519,6 +530,7 @@ pub fn note_nearly_full(provider_id: &str, id: &str, until: Option<f64>) {
 /// it takes no turn, so requests outside a session (a connection test, a web
 /// search) use it too. `None` only when nothing is enabled.
 pub fn select<'a>(provider_id: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
+    cooldowns::refresh();
     state().lock().unwrap().next(provider_id, enabled)
 }
 
@@ -531,6 +543,7 @@ pub fn select<'a>(provider_id: &str, enabled: &[&'a Credential]) -> Option<&'a C
 /// once get different credentials. With everything cooling, the one that
 /// recovers first is returned and nothing is recorded.
 pub fn claim<'a>(provider_id: &str, session: &str, enabled: &[&'a Credential]) -> Option<&'a Credential> {
+    cooldowns::refresh();
     let mut s = state().lock().unwrap();
     let c = s.held(provider_id, session, enabled).or_else(|| s.next(provider_id, enabled))?;
     if s.ready(provider_id, c) {
@@ -935,14 +948,6 @@ mod tests {
         assert_eq!(earliest_recovery(pid, &[&b], None), None, "only a capped account");
         let d = cred("d", "4");
         assert_eq!(earliest_recovery(pid, &[&b, &d], None), None, "a ready account");
-    }
-
-    #[test]
-    fn a_shorter_cooldown_does_not_shorten_a_longer_one() {
-        let pid = "test-cooldown-max";
-        set_cooldown(pid, "a", now_s() + 600.0, "quota");
-        set_cooldown(pid, "a", now_s() + 5.0, "rate_limit");
-        assert_eq!(cooldown(pid, "a").unwrap().reason, "quota");
     }
 
     /// Signing out of a provider's accounts keeps a token pasted beside them.

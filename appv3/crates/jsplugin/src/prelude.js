@@ -637,21 +637,27 @@
     const s = JSON.stringify(v === undefined ? null : v, (_k, x) => (typeof x === "bigint" ? Number(x) : x));
     return s === undefined ? "null" : s;
   }
-  globalThis.__oad_invoke = async (targetJson, method, argsJson, mode) => {
+  globalThis.__oad_invoke = async (targetJson, method, input, mode) => {
     const obj = resolveTarget(JSON.parse(targetJson));
     const f = obj[method];
     if (typeof f !== "function") throw new TypeError(`${method} is not a function`);
-    const args = reviveArgs(JSON.parse(argsJson));
+    const args = reviveArgs(input);
     const r = await f.apply(obj, args);
     if (r instanceof Error) throw r;
-    if (mode === "keep") {
-      if (r === null || typeof r !== "object") throw new TypeError(`${method}() must return an object`);
-      const id = nextHandle++;
-      HANDLES.set(id, r);
-      return `{"handle":${id},"methods":${JSON.stringify(methodNames(r))},"value":${toJson(r)}}`;
+    if (mode === "keep" && (r === null || typeof r !== "object")) throw new TypeError(`${method}() must return an object`);
+    try {
+      if (mode === "keep") {
+        const id = nextHandle++;
+        const result = `{"handle":${id},"methods":${JSON.stringify(methodNames(r))},"value":${toJson(r)}}`;
+        HANDLES.set(id, r);
+        return result;
+      }
+      if (mode === "args") return `{"value":${toJson(r)},"args":${toJson(args)}}`;
+      return `{"value":${toJson(r)}}`;
+    } catch (e) {
+      if (e instanceof InternalError && e.message === "out of memory") throw new Error("plugin result serialization: out of memory");
+      throw new Error("plugin result serialization failed");
     }
-    if (mode === "args") return `{"value":${toJson(r)},"args":${toJson(args)}}`;
-    return `{"value":${toJson(r)}}`;
   };
   globalThis.__oad_drop = (id) => {
     HANDLES.delete(id);
@@ -720,6 +726,7 @@
     return toJson({ value: { result: r === undefined ? null : r, actions } });
   };
   globalThis.__oad_error = (e) => {
+    if (e === null) return toJson({ name: "Error", message: "plugin threw null" });
     if (e instanceof Error) {
       const props = {};
       for (const k of Object.keys(e)) if (k !== "name" && k !== "message" && k !== "stack") props[k] = e[k];

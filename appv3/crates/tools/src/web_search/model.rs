@@ -55,7 +55,7 @@ pub(crate) fn reason(label: &str, e: &ProviderError) -> SourceError {
     match e.status() {
         Some(401 | 403) => SourceError(format!("{label} sign-in or key was rejected (HTTP {})", e.status().unwrap_or(401)), FailKind::Auth),
         Some(402) => SourceError(format!("{label} is out of credits (HTTP 402)"), FailKind::Quota),
-        Some(429) => SourceError(format!("{label} rate or usage limit reached (HTTP 429)"), FailKind::Quota),
+        Some(429) => SourceError(format!("{label} rate or usage limit reached (HTTP 429)"), FailKind::Quota).retry_after(e.header("retry-after")),
         Some(s) => SourceError(format!("{label} is unavailable (HTTP {s})"), FailKind::Other),
         None => match e {
             ProviderError::Network(_) | ProviderError::NetworkPermanent(_) => SourceError(format!("{label} could not be reached"), FailKind::Other),

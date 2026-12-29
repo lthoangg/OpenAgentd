@@ -108,3 +108,18 @@ pub(super) fn fallbacks(messages: &[ChatMessage], model: Option<&str>) -> std::v
     }
     out.into_iter()
 }
+
+#[test]
+fn image_budget_keeps_current_input_and_newest_tool_images_without_mutating_history() {
+    use appv3_providers::plugin_json::bound_plugin_images;
+    let image = ContentBlock::ImageData { data: "A".repeat(16 * 1024 * 1024).into(), media_type: "image/png".into() };
+    let user = |n| ChatMessage::User { content: None, parts: Some(vec![image.clone(); n]), meta: Default::default() };
+    let tool = ChatMessage::Tool { content: Some("read".into()), parts: Some(vec![image.clone()]), tool_call_id: "one".into(), name: None, meta: Default::default() };
+    let history = vec![user(1), user(1), tool.clone()];
+    let mut request = history.clone();
+    bound_plugin_images(&mut request).unwrap();
+    assert!(!has_images(&request[..1]));
+    assert_eq!(request[1..], history[1..]);
+    assert!(has_images(&history[..1]));
+    assert!(bound_plugin_images(&mut [user(3)]).is_err());
+}

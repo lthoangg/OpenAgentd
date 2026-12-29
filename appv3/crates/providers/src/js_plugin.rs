@@ -30,6 +30,9 @@ const DEFAULT_ANTHROPIC_BASE: &str = "https://api.anthropic.com";
 /// Map a JS exception to a provider error by its `kind`
 /// (`AuthError`, `ValueError`, `HttpError`, … from `openagentd`).
 pub fn provider_error(e: JsError) -> ProviderError {
+    if e.name == "InternalError" && e.message == "out of memory" {
+        return ProviderError::Other("plugin execution: out of memory".into());
+    }
     let msg = e.message.clone();
     match e.prop_str("kind") {
         Some("auth") => ProviderError::Auth(msg),
@@ -554,7 +557,8 @@ impl JsProvider {
         let mut msgs = messages.to_vec();
         let mut tls = tools.map(|t| t.to_vec());
         if self.methods.contains("transformInput") {
-            let r = self.call("transformInput", &[Self::call_json(messages, tools, &self.merged_kwargs(kwargs), stream)]).await?;
+            bound_plugin_images(&mut msgs)?;
+            let r = self.call("transformInput", &[Self::call_json(&msgs, tools, &self.merged_kwargs(kwargs), stream)]).await?;
             if let Some(m) = r.get("messages") {
                 msgs = messages_from_json(m).map_err(|e| ProviderError::Other(format!("transformInput: {e}")))?;
             }
@@ -575,7 +579,9 @@ impl JsProvider {
 
     /// `request()` → the HTTP request description (http base).
     async fn http_request(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs, stream: bool) -> ProviderResult<(Value, Value)> {
-        let call = Self::call_json(messages, tools, &self.merged_kwargs(kwargs), stream);
+        let mut msgs = messages.to_vec();
+        bound_plugin_images(&mut msgs)?;
+        let call = Self::call_json(&msgs, tools, &self.merged_kwargs(kwargs), stream);
         let req = self.call("request", std::slice::from_ref(&call)).await?;
         if req.get("url").and_then(|u| u.as_str()).is_none() {
             return Err(ProviderError::Other("request() must return an object with a url".into()));

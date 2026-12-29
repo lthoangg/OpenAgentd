@@ -643,6 +643,13 @@ impl SummarizationHook {
             request.push_str(plan::PLAN_SUMMARY_RULE);
         }
         msgs.push(ChatMessage::user(request));
+        // The final instruction is text-only. Every image here is historical,
+        // including attachments in the last user message before compaction.
+        if let Err(error) = appv3_providers::plugin_json::bound_plugin_images(&mut msgs) {
+            tracing::error!("summarization_image_budget_failed error={error}");
+            span.set_error();
+            return (false, false);
+        }
         span.set_attr("summarization.messages_to_summarise", to_summarise.len());
         span.set_attr("summarization.has_prior_summary", has_prior);
 

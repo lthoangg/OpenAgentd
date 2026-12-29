@@ -355,10 +355,22 @@ async fn when_every_source_fails_the_model_reads_every_reason() {
     let cd = Cooldowns::default();
     let out = route(&f, &cd, &order(&["exa", "firecrawl"]), &q()).await;
     assert_eq!(out, "Web search failed: Exa account is out of credits (HTTP 402); Firecrawl rate limit or quota reached (HTTP 429).");
-    // Both cooling: they are tried anyway rather than searching nothing.
-    f.calls();
-    route(&f, &cd, &order(&["exa", "firecrawl"]), &q()).await;
     assert_eq!(f.calls(), ["exa", "firecrawl"]);
+    let out = route(&f, &cd, &order(&["exa", "firecrawl"]), &q()).await;
+    assert!(f.calls().is_empty());
+    assert!(out.contains("Retry in 10 min"), "{out}");
+}
+
+#[tokio::test]
+async fn search_respects_retry_after_and_resumes_on_expiry() {
+    let error = appv3_providers::ProviderError::http(429, "limit", String::new(), vec![("retry-after".into(), "90".into())]);
+    let f = Fake::new(&[("exa", vec![Err(model::reason("Exa", &error)), Ok("recovered")])]);
+    let cd = Cooldowns::default();
+    let order = order(&["exa"]);
+    route(&f, &cd, &order, &q()).await;
+    assert!(matches!(cd.check("exa", None).unwrap().retry_in_s, Some(89..=90)));
+    cd.0.lock().unwrap().get_mut("exa").unwrap().until = Some(Instant::now());
+    assert_eq!(route(&f, &cd, &order, &q()).await, "recovered");
 }
 
 #[tokio::test]

@@ -48,9 +48,12 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
 
 ## Never
 
-- Do anything public or irreversible without asking: `git push`, a `gh`
-  command that writes, a release, signing or store submission, widening auth
-  or the network guard, or product and UI direction (propose it as a plan).
+- Do anything public or irreversible without asking: a `gh` command that
+  writes, a release, signing or store submission, widening auth or the
+  network guard, or product and UI direction (propose it as a plan). One
+  exception: in the maintainer's own checkout (a repository admin), push
+  verified commits straight to `main`, without a PR (`oad/commit`). Everyone
+  else opens a PR. Never force-push.
 - Take an external workspace root without `validate_workspace`
   (`appv3/crates/agent/src/manager.rs`), or join paths inside one by hand: use
   `safe_resolve` / `safe_join`.

@@ -78,8 +78,28 @@ git log --oneline -1
 
 Pre-commit hooks run file hygiene, `oxlint`, and `tsc` for `web/`. If a hook fails,
 fix the cause and commit again; never bypass it with `--no-verify`.
-Report the hash and a one-line summary. Pushing needs the maintainer's
-approval (root `AGENTS.md`, Never).
+Report the hash and a one-line summary.
+
+## 7. Push
+
+The maintainer and the agent working for them push to `main` directly, with no
+branch or PR: the maintainer is a repository admin, so branch protection lets
+the push through. Check with
+`gh api repos/lthoangg/openagentd --jq .permissions.admin`; when it is not
+`true`, open a PR instead (`CONTRIBUTING.md`).
+
+```bash
+git pull --rebase
+make verify-changed                  # before the push: it compares with upstream
+git push origin main
+gh run list --branch main --commit "$(git rev-parse HEAD)"
+```
+
+- Watch the CI runs the push started and fix a failure on `main` at once. A newer
+  push cancels a run in progress, so push finished work together.
+- `Fixes #<n>` in a commit body closes that issue on push. Use it only when every
+  acceptance criterion is met; otherwise write `Refs #<n>`.
+- A release, a tag or another `gh` write still needs asking (root `AGENTS.md`, Never).
 
 ## Several lanes at once
 

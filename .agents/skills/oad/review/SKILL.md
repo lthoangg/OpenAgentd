@@ -1,6 +1,6 @@
 ---
 name: oad/review
-description: OpenAgentd five-axis code review — correctness, readability, architecture, security, performance — with evidence for every finding. Use before merging, before opening a PR, or when asked to review a diff.
+description: OpenAgentd five-axis code review — correctness, readability, architecture, security, performance — with evidence for every finding. Use before pushing to main, before merging a contributor's PR, or when asked to review a diff.
 ---
 
 Review the diff (staged, branch vs `main`, or a named PR). Every finding cites a

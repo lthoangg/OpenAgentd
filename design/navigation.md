@@ -111,14 +111,14 @@ Default), with a 44px touch area.
 
 ## Notices
 
-**Notices** (toasts, the update notice, the TypeScript tools prompt) stack at
-the top right under the header, newest first, so the run deck and Send stay
-clear. A phone puts them at the bottom instead, near the thumb: full width
-between the safe-area insets, just above the composer (or Sessions' New
-session button), newest lowest, and a swipe down dismisses. The update notice
-and the tools prompt are one line each (`NoticeLine`): what it is, then at
-most two buttons, quiet one first. A line does not move, minimize or expand,
-and a failure it runs into goes to a toast.
+**Notices** (toasts, the update notice, the TypeScript tools prompt, a device
+that wants to join) stack at the top right under the header, newest first, so
+the run deck and Send stay clear. A phone puts them at the bottom instead, near
+the thumb: full width between the safe-area insets, just above the composer (or
+Sessions' New session button), newest lowest, and a swipe down dismisses. The
+update notice, the tools prompt and a device's request are one line each
+(`NoticeLine`): what it is, then at most two buttons, quiet one first. A line
+does not move, minimize or expand, and a failure it runs into goes to a toast.
 
 **Task cards** (`components/task-cards/TaskCard`) are the column's one larger
 part, for what waits on another app or device (a provider sign-in, an

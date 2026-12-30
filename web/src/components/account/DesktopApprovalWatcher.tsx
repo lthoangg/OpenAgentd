@@ -3,10 +3,12 @@
  * every few seconds whether a device signed in and waits (spec 4.5). A new request shows a
  * system notification with fixed text ("A device wants to join your
  * account", no device named) when the window is in the background, and a
- * prompt in the app; **Review** opens the approval sheet, which still needs
- * the 6-digit code. Desktop shell only; renders nothing otherwise.
+ * line in the notices column; **Review device** opens the approval sheet,
+ * which still needs the 6-digit code. **Later** hides the line; the request
+ * stays under Settings → Account devices. Desktop shell only.
  */
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, m } from 'framer-motion'
 
 import { isForbidden } from '@/api/client/_shared'
 import { pendingLabel } from '@/api/phone-cloud'
@@ -20,14 +22,17 @@ import {
   reviewRow,
   type ApprovalWatchEvent,
 } from '@/components/account/approval-watch-state'
+import { NoticeLine } from '@/components/NoticeLine'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { sendDesktopNotification } from '@/lib/desktop-notifications'
+import { noticePresence } from '@/lib/motion'
 import { useCloudPendingQuery, useCloudStatusQuery } from '@/queries/cloud'
 
 export const APPROVAL_TEXT = 'A device wants to join your account'
 
 export function DesktopApprovalWatcher() {
+  const reduced = useReducedMotion() ?? false
   const status = useCloudStatusQuery().data
   const signer = status?.state === 'connected' && status.signer
   // The machine sits in a ref so an effect that runs twice (strict mode)
@@ -72,28 +77,19 @@ export function DesktopApprovalWatcher() {
     })
   }, [pendingQ.data, asking])
 
-  if (reviewing) return <DesktopApprovalSheet row={reviewing} onClose={() => move({ type: 'closeSheet' })} />
-  if (!prompt) return null
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) moveIf({ type: 'notNow' }) }}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>{APPROVAL_TEXT}</DialogTitle>
-          <DialogDescription>{pendingLabel(prompt)}</DialogDescription>
-        </DialogHeader>
-        <p className="mt-4 text-xs leading-relaxed text-(--color-text-2)">
-          Only approve a device you are signing in right now. You will compare a 6-digit code with its screen.
-        </p>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => move({ type: 'notNow' })}>Not now</Button>
-          <Button
-            variant="primary"
-            onClick={() => move({ type: 'review' })}
-          >
-            Review
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <AnimatePresence>
+        {prompt && (
+          <m.div key={prompt.enrollment_id} className="pointer-events-none flex w-full justify-end" {...noticePresence(reduced)}>
+            <NoticeLine text={APPROVAL_TEXT} detail={pendingLabel(prompt)}>
+              <Button type="button" variant="quiet" size="xs" onClick={() => moveIf({ type: 'later' })}>Later</Button>
+              <Button type="button" size="xs" onClick={() => moveIf({ type: 'review' })}>Review device</Button>
+            </NoticeLine>
+          </m.div>
+        )}
+      </AnimatePresence>
+      {reviewing && <DesktopApprovalSheet row={reviewing} onClose={() => move({ type: 'closeSheet' })} />}
+    </>
   )
 }

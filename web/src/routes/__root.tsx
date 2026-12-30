@@ -35,10 +35,6 @@ import { AiDataConsent } from '@/components/AiDataConsent'
 import { CAPABILITY, useServerCapability } from '@/queries'
 import { takeQuietOpenFromRoute } from '@/lib/quiet-open'
 
-// A computer that approves devices hears about new requests (desktop app only).
-const DesktopApprovalWatcher = lazy(() =>
-  import('@/components/account/DesktopApprovalWatcher').then((module) => ({ default: module.DesktopApprovalWatcher })),
-)
 // The name of the computer in use is read once the app is up; nothing on the
 // first screen waits for it.
 const ComputerNameSync = lazy(() =>
@@ -221,13 +217,6 @@ export function Root() {
       <GlobalEventStream />
       <NeedsYouBadgeSync />
       <DetailSeed />
-      {isDesktopShell() && (
-        <Suspense fallback={null}>
-          <QuietErrorBoundary>
-            <DesktopApprovalWatcher />
-          </QuietErrorBoundary>
-        </Suspense>
-      )}
       {/* Only an app shell keeps names; a browser has nowhere to put one. */}
       {(isDesktopShell() || isMobileApp()) && (
         <Suspense fallback={null}>

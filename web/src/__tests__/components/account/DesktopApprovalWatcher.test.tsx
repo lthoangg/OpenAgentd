@@ -70,22 +70,34 @@ const refetch = (key: 'pending' | 'status') => act(async () => { await client.re
 const ROW2: CloudPending = { ...ROW, enrollment_id: 'enr-2', fingerprint: 'D4E5 F6A7', created_at: Date.now() } as CloudPending
 
 describe('DesktopApprovalWatcher', () => {
-  it('notifies with fixed text naming no device, and Review opens the approval sheet', async () => {
+  it('notifies with fixed text naming no device, in a line, and Review device opens the approval sheet', async () => {
     serve(SIGNER, () => HttpResponse.json([ROW]))
     server.use(http.post(BEGIN_URL, () => HttpResponse.json({ code: '418207', server: false, client: true })))
     renderWatcher()
 
-    const prompt = await screen.findByRole('dialog')
-    expect(within(prompt).getByText(APPROVAL_TEXT)).toBeTruthy()
+    const line = await screen.findByRole('status')
+    expect(within(line).getByText(APPROVAL_TEXT)).toBeTruthy()
+    // It interrupts nothing: no dialog until the person asks for one.
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(sendDesktopNotification).toHaveBeenCalledTimes(1)
     const sent = sendDesktopNotification.mock.calls[0][0] as { kind: string; title: string; body: string }
     expect(sent).toMatchObject({ kind: 'device_approval', title: 'OpenAgentd', body: 'A device wants to join your account' })
     expect(JSON.stringify(sent)).not.toContain('9C02')
 
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Review' }))
+    fireEvent.click(within(line).getByRole('button', { name: 'Review device' }))
     const sheet = await screen.findByRole('dialog')
     expect(await within(sheet).findByText('418 207')).toBeTruthy()
     expect(within(sheet).getByText('Add this device?')).toBeTruthy()
+  })
+
+  it('leaves on its own once the request ends elsewhere', async () => {
+    let rows: CloudPending[] = [ROW]
+    serve(SIGNER, () => HttpResponse.json(rows))
+    renderWatcher()
+    await screen.findByRole('status')
+    rows = []
+    await refetch('pending')
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
   it('does not ask while this computer does not approve devices', async () => {
@@ -94,7 +106,7 @@ describe('DesktopApprovalWatcher', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(pendingAsked).toBe(0)
     expect(sendDesktopNotification).not.toHaveBeenCalled()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
   it('stops asking a server that answers 403, and shows nothing', async () => {
@@ -103,40 +115,39 @@ describe('DesktopApprovalWatcher', () => {
     await waitFor(() => expect(pendingAsked).toBe(1))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(pendingAsked).toBe(1)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
-  it('prompts for a second approval that arrived while the first prompt was open, after Not now', async () => {
+  it('prompts for a second approval that arrived while the first line showed, after Later', async () => {
     let rows: CloudPending[] = [ROW]
     serve(SIGNER, () => HttpResponse.json(rows))
     renderWatcher()
-    const first = await screen.findByRole('dialog')
-    expect(within(first).getByText(/9C02 E1B7/)).toBeTruthy()
+    await screen.findByTitle(/9C02 E1B7/)
 
     rows = [ROW, ROW2]
     await refetch('pending')
     expect(sendDesktopNotification).toHaveBeenCalledTimes(2)
-    fireEvent.click(within(first).getByRole('button', { name: 'Not now' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
 
-    const second = await screen.findByText(/D4E5 F6A7/)
-    expect(second).toBeTruthy()
+    await screen.findByTitle(/D4E5 F6A7/)
+    await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(1))
     // The one dismissed is not asked about again.
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     await refetch('pending')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
-  it('prompts again for a new approval after Not now', async () => {
+  it('prompts again for a new approval after Later', async () => {
     let rows: CloudPending[] = [ROW]
     serve(SIGNER, () => HttpResponse.json(rows))
     renderWatcher()
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Not now' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Later' }))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
 
     rows = [ROW, ROW2]
     await refetch('pending')
-    expect(await screen.findByText(/D4E5 F6A7/)).toBeTruthy()
+    expect(await screen.findByTitle(/D4E5 F6A7/)).toBeTruthy()
   })
 
   it('asks again once this computer approves again after a 403', async () => {
@@ -160,6 +171,6 @@ describe('DesktopApprovalWatcher', () => {
     forbidden = false
     await refetch('status')
 
-    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(await screen.findByRole('status')).toBeTruthy()
   })
 })

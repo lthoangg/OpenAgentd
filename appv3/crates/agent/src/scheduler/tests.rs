@@ -366,3 +366,78 @@ async fn start_moves_a_symlinked_task_and_its_runs_to_the_resolved_path() {
     assert_eq!(db::get_session(&s.pool, &run.id).await.unwrap().unwrap().workspace, resolved);
     assert_eq!(db::get_session(&s.pool, &other.id).await.unwrap().unwrap().workspace, typed);
 }
+
+/// Wait until the stored task is as `done` wants it.
+async fn until(s: &TaskScheduler, slug: &str, done: impl Fn(&ScheduledTask) -> bool) -> ScheduledTask {
+    for _ in 0..500 {
+        let t = s.get_task(slug).await.unwrap().unwrap();
+        if done(&t) {
+            return t;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("{:?}", s.get_task(slug).await.unwrap());
+}
+
+fn in_ms(ms: i64) -> Option<String> {
+    Some(codec::dt_db(&(Utc::now() + chrono::Duration::milliseconds(ms))))
+}
+
+/// A daily task due shortly when the app stopped is still due shortly after
+/// it starts again: the interval used to be counted from the start.
+#[tokio::test]
+async fn a_restart_keeps_an_interval_tasks_next_run() {
+    let (s, _dir) = own_scheduler().await;
+    let mut t = hourly_task(&s, "daily").await;
+    t.next_fire_at = in_ms(300);
+    db::save_task(&s.pool, &t, &t.status).await.unwrap().unwrap();
+    s.start().await.unwrap();
+    until(&s, "daily", |t| t.run_count == 1).await;
+}
+
+#[tokio::test]
+async fn run_now_leaves_the_next_slot_where_it_was() {
+    let (s, _dir) = own_scheduler().await;
+    let mut t = hourly_task(&s, "by-hand").await;
+    t.next_fire_at = in_ms(600_000);
+    let t = db::save_task(&s.pool, &t, &t.status).await.unwrap().unwrap();
+    s.trigger("by-hand").await.unwrap();
+    let after = until(&s, "by-hand", |t| t.run_count == 1).await;
+    assert_eq!(after.next_fire_at, t.next_fire_at);
+}
+
+/// Run again on a task whose last allowed run failed: the retry takes that
+/// run's place. It used to be accepted and then refused as past `max_runs`.
+#[tokio::test]
+async fn run_again_retries_a_task_that_failed_its_last_allowed_run() {
+    let (s, _dir) = own_scheduler().await;
+    let mut t = hourly_task(&s, "again").await;
+    t.max_runs = Some(1);
+    let t = db::save_task(&s.pool, &t, &t.status).await.unwrap().unwrap();
+    s.clone().fire_task(t, 0, FireKind::RunNow).await;
+    let failed = until(&s, "again", |t| t.status == "failed").await;
+
+    s.trigger("again").await.unwrap();
+    let again = until(&s, "again", |t| t.status == "failed" && t.last_run_at != failed.last_run_at).await;
+    assert_eq!((again.run_count, again.enabled), (1, false), "one more run, and not past max_runs after it");
+}
+
+/// A one-time task whose session was busy is tried again shortly, and keeps
+/// that across a restart.
+#[tokio::test]
+async fn a_skipped_one_time_task_is_tried_again() {
+    let (s, _dir) = own_scheduler().await;
+    let mut t = hourly_task(&s, "once").await;
+    (t.schedule_type, t.every_seconds, t.at_datetime) = ("at".into(), None, in_ms(-1000));
+    let t = db::save_task(&s.pool, &t, &t.status).await.unwrap().unwrap();
+    s.reschedule_without_firing(&t, 0).await;
+    let mut t = s.get_task("once").await.unwrap().unwrap();
+    let wait = (dt(&t.next_fire_at).unwrap() - Utc::now()).num_seconds();
+    assert!(t.enabled && t.run_count == 0 && (20..=30).contains(&wait), "{t:?}");
+
+    t.next_fire_at = in_ms(300);
+    db::save_task(&s.pool, &t, &t.status).await.unwrap().unwrap();
+    s.start().await.unwrap();
+    assert_eq!(s.get_task("once").await.unwrap().unwrap().run_count, 0, "not before its next try");
+    until(&s, "once", |t| t.run_count == 1).await;
+}

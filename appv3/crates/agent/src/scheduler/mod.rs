@@ -260,7 +260,12 @@ fn record_run(t: &mut ScheduledTask, error: Option<String>, now: DateTime<Utc>) 
     t.last_error = error;
     let at_limit = used_up(t);
     if was_on {
-        t.next_fire_at = if at_limit { None } else { nf(t, Some(now)) };
+        t.next_fire_at = match stored_slot(t, now) {
+            _ if at_limit => None,
+            // Run now leaves a slot that is still ahead where it is.
+            Some(slot) if t.schedule_type != "at" => Some(codec::dt_db(&slot)),
+            _ => nf(t, Some(now)),
+        };
     }
     let ran = TaskEvent::Ran { failed, at_limit, one_shot: t.schedule_type == "at" };
     let _ = transition(t, ran);
@@ -301,7 +306,7 @@ fn run_message(t: &ScheduledTask, kind: FireKind, now: DateTime<Utc>) -> String 
     };
     let mut lines = vec![format!("[Scheduled Task: {}]", t.name), format!("Run {n}{of_max} of task slug '{}', {why}.", t.slug)];
     let mut last = match dt(&t.last_run_at) {
-        Some(d) if t.run_count > 0 => format!("Last fired {}.", local(d)),
+        Some(d) if t.run_count > 0 || t.last_error.is_some() => format!("Last fired {}.", local(d)),
         _ => "This is its first run.".to_string(),
     };
     if let Some(e) = t.last_error.as_deref().filter(|e| !e.is_empty()) {
@@ -327,6 +332,24 @@ async fn wait_until(slot: DateTime<Utc>, now: impl Fn() -> DateTime<Utc>) {
         }
         tokio::time::sleep(std::time::Duration::from_micros(left as u64).max(std::time::Duration::from_millis(1))).await;
     }
+}
+
+/// How soon a one-time task whose session was busy is tried again.
+const RETRY_ONCE_SECS: i64 = 30;
+
+/// The slot after one at `now` that did not run, or the first of a task put
+/// back on its schedule. A one-time task has only its own time: once that
+/// passed, it is tried again shortly.
+fn slot_after(t: &ScheduledTask, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    if t.schedule_type == "at" {
+        return dt(&t.at_datetime).map(|at| if at > now { at } else { now + chrono::Duration::seconds(RETRY_ONCE_SECS) });
+    }
+    dt(&nf(t, Some(now)))
+}
+
+/// The stored next run while it is still ahead: a restart must not move it.
+fn stored_slot(t: &ScheduledTask, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    dt(&t.next_fire_at).filter(|slot| *slot > now)
 }
 
 fn nf(t: &ScheduledTask, after: Option<DateTime<Utc>>) -> Option<String> {
@@ -433,19 +456,12 @@ impl TaskScheduler {
         let tasks: Vec<ScheduledTask> = db::list_tasks(&self.pool).await?.into_iter().filter(|t| t.enabled).collect();
         let now = Utc::now();
         for t in &tasks {
-            if dt(&t.next_fire_at).map(|n| n <= now).unwrap_or(false) {
+            let one_time = (t.schedule_type == "at" && t.run_count == 0).then(|| dt(&t.at_datetime)).flatten();
+            if dt(&t.next_fire_at).or(one_time).is_some_and(|slot| slot <= now) {
                 let v = self.version(&t.id);
                 let me = self.clone();
                 let tc = t.clone();
                 self.spawn_fire(&t.id, async move { me.fire_overdue_and_restart(tc, v).await });
-                continue;
-            }
-            if t.schedule_type == "at" && t.run_count == 0 && dt(&t.at_datetime).map(|a| a <= now).unwrap_or(false) {
-                let v = self.version(&t.id);
-                let me = self.clone();
-                let tc = t.clone();
-                let missed = FireKind::Missed(dt(&t.at_datetime).unwrap_or(now));
-                self.spawn_fire(&t.id, async move { me.fire_task(tc, v, missed).await });
             } else {
                 self.start_timer(t.clone());
             }
@@ -478,10 +494,10 @@ impl TaskScheduler {
 
     async fn fire_overdue_and_restart(self: Arc<Self>, task: ScheduledTask, v: u64) {
         let slug = task.slug.clone();
-        let missed = FireKind::Missed(dt(&task.next_fire_at).unwrap_or_else(Utc::now));
+        let missed = FireKind::Missed(dt(&task.at_datetime).or(dt(&task.next_fire_at)).unwrap_or_else(Utc::now));
         self.clone().fire_task(task, v, missed).await;
         if let Ok(Some(fresh)) = db::get_task_by_slug(&self.pool, &slug).await {
-            if fresh.enabled && fresh.schedule_type != "at" {
+            if fresh.enabled {
                 self.start_timer(fresh);
             }
         }
@@ -670,8 +686,13 @@ impl TaskScheduler {
             return Ok(());
         }
         if !TaskState::of(&t).enabled() {
+            // A retry of its last allowed run, or of a one-time task: it takes
+            // the failed run's place, or it would be past the limit.
+            if TaskState::of(&t) == (TaskState::Failed { retrying: false }) {
+                t.run_count = (t.run_count - 1).max(0);
+            }
             transition(&mut t, TaskEvent::RunNow)?;
-            t.next_fire_at = nf(&t, None);
+            t.next_fire_at = slot_after(&t, Utc::now()).map(|slot| codec::dt_db(&slot));
             t = self.persist(&t, &from).await?;
             self.start_timer(t.clone());
         }
@@ -730,7 +751,8 @@ impl TaskScheduler {
     }
 
     async fn timer_loop(self: Arc<Self>, mut task: ScheduledTask) {
-        while let Some(nxt) = next_fire(&task.schedule_type, task.cron_expression.as_deref(), task.every_seconds, dt(&task.at_datetime), &task.timezone, None, task.run_count) {
+        let mut next = stored_slot(&task, Utc::now()).or_else(|| dt(&nf(&task, None)));
+        while let Some(nxt) = next {
             wait_until(nxt, Utc::now).await;
             // Register the detached slot before an edit can invalidate its version.
             let fire = {
@@ -738,7 +760,7 @@ impl TaskScheduler {
                 if !self.st.lock().unwrap().timers.get(&task.slug).is_some_and(|h| h.id() == tokio::task::id()) {
                     return;
                 }
-                self.spawn_slot(task.clone(), nxt)
+                self.spawn_slot(task.clone(), dt(&task.at_datetime).unwrap_or(nxt))
             };
             let _ = fire.await;
             let fresh = match db::get_task_by_slug(&self.pool, &task.slug).await {
@@ -746,9 +768,11 @@ impl TaskScheduler {
                 _ => break,
             };
             task = fresh;
-            if !TaskState::of(&task).enabled() || exhausted(&task) || task.schedule_type == "at" {
+            if !TaskState::of(&task).enabled() || exhausted(&task) {
                 break;
             }
+            let now = Utc::now();
+            next = stored_slot(&task, now).or_else(|| slot_after(&task, now));
         }
         let mut st = self.st.lock().unwrap();
         if st.timers.get(&task.slug).is_some_and(|h| h.id() == tokio::task::id()) {
@@ -785,7 +809,7 @@ impl TaskScheduler {
             if TaskState::of(&t).enabled() && self.version(&task.id) == v {
                 let from = t.status.clone();
                 let _ = transition(&mut t, TaskEvent::Skip);
-                t.next_fire_at = nf(&t, Some(Utc::now()));
+                t.next_fire_at = slot_after(&t, Utc::now()).map(|slot| codec::dt_db(&slot));
                 let _ = self.persist(&t, &from).await;
             }
         }

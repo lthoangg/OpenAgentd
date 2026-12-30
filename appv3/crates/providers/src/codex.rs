@@ -100,14 +100,8 @@ impl CodexAuth {
         let tokens = match token_request(&[("grant_type", "refresh_token"), ("refresh_token", &source.refresh_token), ("client_id", CLIENT_ID)]).await {
             Ok(t) => t,
             Err(TokenError::Status(st, msg)) => {
-                // Another process (the CLI beside the server) may have used
-                // and rotated this refresh token first; its save stands.
-                let still_ours = Self::load(slot).is_none_or(|c| c.refresh_token == source.refresh_token);
-                if (st == 400 || st == 401) && still_ours {
-                    slot.revoke();
-                    crate::oauth::forget_models_if_disconnected("codex");
-                }
-                return Err(msg);
+                let newer = if st == 400 || st == 401 { slot.revoke_spent(&source.refresh_token) } else { None };
+                return newer.and_then(|d| Self::from_doc(&d)).filter(|c| !c.is_expired()).ok_or(msg);
             }
             Err(TokenError::Other(m)) => return Err(m),
         };

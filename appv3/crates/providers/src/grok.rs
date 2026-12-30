@@ -184,12 +184,9 @@ impl GrokAuth {
             return Ok(c.clone());
         }
         let source = current.unwrap_or_else(|| self.clone());
-        let forget = || {
+        let Some(rt) = source.refresh_token.clone() else {
             slot.revoke();
             crate::oauth::forget_models_if_disconnected("grok");
-        };
-        let Some(rt) = source.refresh_token.clone() else {
-            forget();
             return Err(RefreshError::Value("Grok Build OAuth session cannot be refreshed. Reconnect it.".into()));
         };
         let url = format!("{ISSUER}/oauth2/token");
@@ -209,8 +206,8 @@ impl GrokAuth {
                     let st = r.status().as_u16();
                     let body = r.text().await.unwrap_or_default();
                     if let RefreshFailure::Terminal = refresh_failure(st, &body) {
-                        forget();
-                        return Err(RefreshError::Value("Grok Build OAuth session was revoked. Reconnect it.".into()));
+                        let newer = slot.revoke_spent(&rt).and_then(|d| Self::from_doc(&d)).filter(|c| !c.is_expired());
+                        return newer.ok_or_else(|| RefreshError::Value("Grok Build OAuth session was revoked. Reconnect it.".into()));
                     }
                     RefreshError::Http(http_status_message(st, &url))
                 }

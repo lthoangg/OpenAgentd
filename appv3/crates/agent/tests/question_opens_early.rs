@@ -315,3 +315,36 @@ async fn duplicate_questions_open_early_as_one_card() {
     assert!(results.iter().any(|(id, c)| id == "ask_2" && c.starts_with("Merged into your other ask_human call")), "{results:?}");
     assert_eq!(h.session.state(), "idle");
 }
+
+/// After a restart the session is idle over its open question. A delegated
+/// agent's report waits for the answer instead of starting a turn that the
+/// answer would then be left to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_report_does_not_start_a_turn_over_an_open_question() {
+    let h = harness("report_over_question").await;
+    h.finish.notify_one();
+    h.turn_finished().await;
+    let question = h.open_question().await.expect("open");
+
+    // The next server process: the same rows, a new session.
+    let provider: Arc<dyn LlmProvider> = h.mock.clone();
+    let p2 = provider.clone();
+    let agent = Agent::new(provider, "restarted", "You are a test agent.", vec![], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, Some(h.sid.clone()), Some(h.session.workspace()), h.pool.clone(), Arc::new(move |_, _| Ok(p2.clone())), None);
+    appv3_db::save_queued_user_message(&h.pool, &h.sid, "the report", None).await.unwrap();
+    assert!(!session.activate_queued_user_messages(&h.sid).await);
+    assert!(!session.is_busy());
+    assert_eq!(h.model_calls(), 1);
+
+    session.handle_question_answer(&appv3_db::codec::api_uuid(&question.id), &json!([["a.rs"]])).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while h.model_calls() < 2 || session.is_busy() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the answer continues the turn");
+    assert!(h.tool_results(1).iter().any(|(id, text)| id == "ask_1" && text.contains("a.rs")), "{:?}", h.tool_results(1));
+    let read = (1..h.model_calls()).flat_map(|c| h.user_texts(c)).any(|t| t.contains("the report"));
+    assert!(read, "the report is read too");
+}

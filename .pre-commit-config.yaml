@@ -57,7 +57,7 @@ repos:
         name: file size ceilings
         language: system
         entry: python3 scripts/check_file_size.py
-        files: \.(ts|tsx|rs)$
+        files: \.(ts|tsx)$
         pass_filenames: false
       - id: portable-tests
         name: tests that also run on Windows

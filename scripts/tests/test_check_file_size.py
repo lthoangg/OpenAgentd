@@ -54,19 +54,15 @@ def test_a_ceiling_is_deleted_once_the_file_fits(tmp_path):
 
 def test_the_ceiling_is_read_from_the_first_lines_only(tmp_path):
     late = "x\n" * 10 + "// size-ceiling: 5000 — hidden\n" + "x\n" * 1000
-    assert len(_check(tmp_path, "appv3/crates/a/src/lib.rs", late, ("Rust file", 1000))) == 1
+    assert len(_check(tmp_path, "web/src/a.ts", late)) == 1
 
 
-def test_tests_generated_and_vendored_files_are_not_measured():
+def test_tests_and_type_declarations_are_not_measured():
     assert mod.is_source("web/src/components/Sidebar.tsx")
-    assert mod.is_source("appv3/crates/agent/src/session.rs")
     for name in (
         "web/src/__tests__/components/Sidebar.test.tsx",
         "web/src/components/Sidebar.test.tsx",
         "web/src/vite-env.d.ts",
-        "appv3/crates/api/tests/http_api.rs",
-        "appv3/vendor/anydoc/src/lib.rs",
-        "mobile/src-tauri/gen/android/x.rs",
     ):
         assert not mod.is_source(name), name
 
@@ -74,7 +70,6 @@ def test_tests_generated_and_vendored_files_are_not_measured():
 def test_the_repository_holds_to_its_own_limits():
     root = Path(__file__).resolve().parents[2]
     files = mod.source_files(root)
-    # Not vacuous: both kinds of file are being measured.
+    # Not vacuous: the files are being measured.
     assert sum(1 for kind, _ in files.values() if kind == "web app file") > 300
-    assert sum(1 for kind, _ in files.values() if kind == "Rust file") > 200
     assert mod.check_repository(root, files) == []

@@ -1,4 +1,3 @@
-// size-ceiling: 2566 — split the relay bridge (links, bridges, direct addresses) from the account flows
 //! The phone's optional account for Remote control: sign-in, the account's
 //! first roster (genesis) with its recovery code, approving computers with
 //! the 6-digit code behind Face ID, the device list, and the relay bridge

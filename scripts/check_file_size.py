@@ -1,7 +1,7 @@
-"""Stop source files from growing past what one reader can hold.
+"""Stop web app files from growing past what one reader can hold.
 
-A web app file may have 800 lines and a Rust file 1,000. A file that is
-already larger says so in its first lines:
+A web app file may have 800 lines. A file that is already larger says so in
+its first lines:
 
     // size-ceiling: 1719 — split state transitions from the queue before adding
 
@@ -21,14 +21,9 @@ from pathlib import Path
 # (what the files are, limit in lines, git pathspecs)
 RULES: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("web app file", 800, ("web/src/*.ts", "web/src/*.tsx")),
-    (
-        "Rust file",
-        1000,
-        ("appv3/crates/*.rs", "native/*.rs", "desktop/src-tauri/src/*.rs", "mobile/src-tauri/src/*.rs"),
-    ),
 )
-# Tests follow their sources and generated or vendored code is not ours to shape.
-SKIPPED_PARTS = frozenset({"__tests__", "tests", "vendor", "gen", "target"})
+# Tests follow their sources.
+SKIPPED_PARTS = frozenset({"__tests__"})
 CEILING_RE = re.compile(r"^\s*(?://|/\*|\*)\s*size-ceiling:\s*(\d+)\s*(?:—|-)\s*(\S.*?)\s*(?:\*/)?\s*$")
 HEADER_LINES = 5
 

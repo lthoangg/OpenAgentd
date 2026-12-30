@@ -99,13 +99,12 @@ fn outcome_json(o: &Outcome) -> Value {
 }
 
 /// The server's config, from `mcp.json` or the plugin that provides it.
-fn server_config(name: &str) -> ApiResult<(ServerConfig, Option<cfgmod::McpConfig>)> {
+fn server_config(name: &str) -> ApiResult<ServerConfig> {
     if let Some(sc) = mcp_manager().plugin_of(name).and_then(|_| mcp_manager().plugin_server_config(name)) {
-        return Ok((sc, None));
+        return Ok(sc);
     }
     let cfg = cfgmod::load_config().map_err(internal)?;
-    let Some(sc) = cfg.servers.get(name).cloned() else { return Err(ApiError::not_found(format!("MCP server '{name}' not found."))) };
-    Ok((sc, Some(cfg)))
+    cfg.servers.get(name).cloned().ok_or_else(|| ApiError::not_found(format!("MCP server '{name}' not found.")))
 }
 
 async fn start(AxPath(name): AxPath<String>, peer: Option<Extension<Peer>>, raw: Bytes) -> ApiResult<Response> {
@@ -113,7 +112,7 @@ async fn start(AxPath(name): AxPath<String>, peer: Option<Extension<Peer>>, raw:
     let mut b = Body::new(&v)?;
     let return_to = b.opt_str("return_to");
     b.finish(&["return_to"])?;
-    let (sc, user_cfg) = server_config(&name)?;
+    let sc = server_config(&name)?;
     if !sc.signs_in_with_oauth() {
         return Err(ApiError::bad_request(format!("MCP server '{name}' does not sign in with OAuth: it is a stdio server, or its Authorization header sets its credentials.")));
     }
@@ -147,14 +146,7 @@ async fn start(AxPath(name): AxPath<String>, peer: Option<Extension<Peer>>, raw:
             let res = mcp_manager().restart_server(&name, oauth::CLIENT_SIGN_IN_TIMEOUT + Duration::from_secs(30)).await;
             drop(gate);
             let outcome = match res {
-                Ok(st) if st.state == appv3_mcp::ServerState::Ready => {
-                    if let Some(cfg) = &user_cfg {
-                        if let Err(e) = cfgmod::save_config(cfg) {
-                            tracing::warn!("mcp_sign_in_save_failed server={} error={}", name, e);
-                        }
-                    }
-                    Outcome::Done(status_json(&st, Some(&sc)))
-                }
+                Ok(st) if st.state == appv3_mcp::ServerState::Ready => Outcome::Done(status_json(&st, Some(&sc))),
                 Ok(st) => Outcome::Failed(st.error.clone().unwrap_or_else(|| format!("MCP server '{name}' did not connect."))),
                 Err(e) => Outcome::Failed(e),
             };
@@ -192,7 +184,7 @@ async fn cancel(AxPath(name): AxPath<String>) -> ApiResult<Response> {
 
 /// Forget the tokens and the registered client; the connector stays.
 async fn sign_out(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    let (sc, _) = server_config(&name)?;
+    let sc = server_config(&name)?;
     oauth::disallow_interactive_oauth(&name);
     oauth::clear_cached_oauth(&name);
     sign_ins().lock().unwrap().remove(&name);

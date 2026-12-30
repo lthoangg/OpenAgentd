@@ -354,6 +354,64 @@ fn cleanup_removes_old_worktrees_through_git_and_keeps_work() {
     });
 }
 
+/// What decides is when a session was last used, not when it was created.
+#[test]
+fn cleanup_keeps_sessions_that_are_in_use() {
+    let sb = Sandbox::new();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let ids = rt.block_on(async {
+        let pool = appv3_db::create_pool(sb.path("data/openagentd.db")).await.unwrap();
+        let mut ids = std::collections::HashMap::new();
+        let ago = |days: i64| appv3_db::codec::dt_db(&(chrono::Utc::now() - chrono::Duration::days(days)));
+        // Every session is 60 days old; the number is when it was last used.
+        for (name, used) in
+            [("stale", 40), ("recent", 1), ("pinned", 40), ("running", 40), ("lead", 40), ("helper", 1), ("old lead", 40), ("old helper", 40), ("parent", 40), ("child", 1)]
+        {
+            let new = appv3_db::NewSession { title: Some(name.into()), workspace: sb.path("ws").display().to_string(), ..Default::default() };
+            let id = appv3_db::create_session(&pool, new).await.unwrap().id;
+            sqlx::query("UPDATE chat_sessions SET created_at = ?, last_message_at = ? WHERE id = ?").bind(ago(60)).bind(ago(used)).bind(&id).execute(&pool).await.unwrap();
+            ids.insert(name, id);
+        }
+        sqlx::query("UPDATE chat_sessions SET pinned_at = ? WHERE id = ?").bind(ago(50)).bind(&ids["pinned"]).execute(&pool).await.unwrap();
+        sqlx::query("UPDATE chat_sessions SET parent_session_id = ? WHERE id = ?").bind(&ids["parent"]).bind(&ids["child"]).execute(&pool).await.unwrap();
+        appv3_db::insert_inflight_turn(&pool, &ids["running"], "running", 0).await.unwrap();
+        for (from, to) in [("lead", "helper"), ("old lead", "old helper")] {
+            sqlx::query("INSERT INTO delegations (id, sender_session_id, session_id, handle, status, created_at, updated_at) VALUES (?, ?, ?, 'agent#1', 'answered', ?, ?)")
+                .bind(uuid::Uuid::now_v7().simple().to_string())
+                .bind(&ids[from])
+                .bind(&ids[to])
+                .bind(ago(50))
+                .bind(ago(50))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        pool.close().await;
+        ids
+    });
+    for name in ["stale", "recent"] {
+        let id = appv3_db::codec::api_uuid(&ids[name]);
+        sb.write(&format!("data/sessions/{id}/a.txt"), "x");
+    }
+
+    let dry = stdout(&sb.run(&["cleanup"]));
+    for name in ["stale", "old lead", "old helper"] {
+        assert!(dry.lines().any(|l| l.contains(name) && l.contains("40 days ago")), "the dry run names {name}: {dry}");
+    }
+    assert!(!dry.contains("recent") && !dry.contains("pinned"), "{dry}");
+
+    let o = sb.run(&["cleanup", "--apply"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    let mut left: Vec<String> = rt.block_on(async {
+        let pool = appv3_db::create_pool(sb.path("data/openagentd.db")).await.unwrap();
+        sqlx::query_scalar("SELECT title FROM chat_sessions").fetch_all(&pool).await.unwrap()
+    });
+    left.sort();
+    assert_eq!(left, ["child", "helper", "lead", "parent", "pinned", "recent", "running"]);
+    let files = |name: &str| sb.path(&format!("data/sessions/{}/a.txt", appv3_db::codec::api_uuid(&ids[name])));
+    assert!(files("recent").exists() && !files("stale").exists());
+}
+
 #[test]
 fn transfer_round_trip_redacts_secrets() {
     let sb = Sandbox::new();

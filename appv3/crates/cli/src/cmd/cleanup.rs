@@ -8,7 +8,7 @@ use appv3_core::pystr::thousands;
 use chrono::{DateTime, Utc};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::{Row, SqlitePool};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use appv3_agent::worktrees as wt;
@@ -27,7 +27,7 @@ struct CleanupResult {
     dry_run: bool,
     candidates: Vec<Candidate>,
     deleted: Vec<PathBuf>,
-    expired_sessions: usize,
+    expired_sessions: Vec<SessionRow>,
     expired_messages: i64,
     vacuum_reclaimed_bytes: Option<u64>,
     vacuum_error: Option<String>,
@@ -88,18 +88,59 @@ fn name(p: &Path) -> String {
 
 struct SessionRow {
     id: String,
+    title: String,
     workspace: String,
-    created_at: Option<DateTime<Utc>>,
+    /// The last message, or when the session was created.
+    last_used: Option<DateTime<Utc>>,
+    /// Pinned, or a turn is running in it.
+    in_use: bool,
+}
+
+/// The sessions last used before `cutoff`, least recently used first. Every
+/// session linked to one that stays (its parent, or either side of a
+/// delegation) stays too: their transcripts point at each other, and
+/// deleting a parent deletes its children.
+fn expired_sessions(rows: Vec<SessionRow>, links: &[(String, String)], cutoff: DateTime<Utc>) -> Vec<SessionRow> {
+    let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (a, b) in links {
+        next.entry(a).or_default().push(b);
+        next.entry(b).or_default().push(a);
+    }
+    let mut todo: Vec<&str> = rows.iter().filter(|r| r.in_use || r.last_used.is_none_or(|at| at >= cutoff)).map(|r| r.id.as_str()).collect();
+    let mut kept: HashSet<String> = HashSet::new();
+    while let Some(id) = todo.pop() {
+        if kept.insert(id.to_string()) {
+            todo.extend(next.get(id).into_iter().flatten());
+        }
+    }
+    let mut expired: Vec<SessionRow> = rows.into_iter().filter(|r| !kept.contains(&r.id)).collect();
+    expired.sort_by_key(|r| r.last_used);
+    expired
+}
+
+async fn session_links(db: &SqlitePool) -> Result<Vec<(String, String)>, sqlx::Error> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id, parent_session_id FROM chat_sessions WHERE parent_session_id IS NOT NULL \
+         UNION SELECT id, sent_from_session_id FROM chat_sessions WHERE sent_from_session_id IS NOT NULL \
+         UNION SELECT session_id, sender_session_id FROM delegations",
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows.iter().map(|(a, b)| (appv3_db::codec::api_uuid(a), appv3_db::codec::api_uuid(b))).collect())
 }
 
 async fn session_rows(db: &SqlitePool) -> Result<Option<Vec<SessionRow>>, sqlx::Error> {
-    match sqlx::query("SELECT id, workspace, created_at FROM chat_sessions").fetch_all(db).await {
+    let sql = "SELECT s.id, s.title, s.workspace, COALESCE(s.last_message_at, s.created_at), \
+               s.pinned_at IS NOT NULL OR EXISTS (SELECT 1 FROM inflight_turns t WHERE t.session_id = s.id) FROM chat_sessions s";
+    match sqlx::query(sql).fetch_all(db).await {
         Ok(rows) => Ok(Some(
             rows.iter()
                 .map(|r| SessionRow {
                     id: appv3_db::codec::api_uuid(&r.try_get::<String, _>(0).unwrap_or_default()),
-                    workspace: r.try_get::<String, _>(1).unwrap_or_default(),
-                    created_at: r.try_get::<String, _>(2).ok().and_then(|s| appv3_db::codec::parse_dt(&s)),
+                    title: r.try_get::<String, _>(1).unwrap_or_default(),
+                    workspace: r.try_get::<String, _>(2).unwrap_or_default(),
+                    last_used: r.try_get::<String, _>(3).ok().and_then(|s| appv3_db::codec::parse_dt(&s)),
+                    in_use: r.try_get::<bool, _>(4).unwrap_or(true),
                 })
                 .collect(),
         )),
@@ -126,18 +167,13 @@ async fn cleanup_generated_artifacts(db: &SqlitePool, db_path: &Path, older_than
         return Ok(CleanupResult { dry_run, not_initialized: true, ..Default::default() });
     };
     let live: HashSet<String> = rows.iter().map(|r| r.id.clone()).collect();
-    let mut expired: Vec<String> = vec![];
     // Every folder a session ran in: worktrees there are still in use.
-    let mut session_workspaces: HashSet<String> = HashSet::new();
-    for r in &rows {
-        session_workspaces.insert(resolve(Path::new(&r.workspace)).display().to_string());
-        if let (Some(c), Some(at)) = (cutoff, r.created_at) {
-            if at < c && !expired.contains(&r.id) {
-                expired.push(r.id.clone());
-            }
-        }
-    }
-    let coding: &HashSet<String> = &live;
+    let session_workspaces: HashSet<String> = rows.iter().map(|r| resolve(Path::new(&r.workspace)).display().to_string()).collect();
+    let mut expired = match cutoff {
+        Some(c) => expired_sessions(rows, &session_links(db).await?, c),
+        None => vec![],
+    };
+    let expired_ids: HashSet<&str> = expired.iter().map(|r| r.id.as_str()).collect();
     let mut candidates = vec![];
 
     for (rel, reason) in [(Path::new("logs").join("sessions"), "old session logs"), (PathBuf::from("telemetry"), "old telemetry files"), (PathBuf::from("otel"), "old otel files")]
@@ -149,21 +185,20 @@ async fn cleanup_generated_artifacts(db: &SqlitePool, db_path: &Path, older_than
             }
         }
     }
-    let scan = |root: PathBuf, expired_reason: (&'static str, &'static str), orphan_reason: &'static str, out: &mut Vec<Candidate>| {
+    let scan = |root: PathBuf, expired_reason: &'static str, orphan_reason: &'static str, out: &mut Vec<Candidate>| {
         for child in child_dirs(&root) {
             let n = name(&child);
-            if is_uuid(&n) && expired.contains(&n) {
-                let reason = if coding.contains(&n) { expired_reason.0 } else { expired_reason.1 };
+            if expired_ids.contains(n.as_str()) {
                 let bytes = dir_size(&child);
-                out.push(Candidate { path: child, reason, bytes, worktree_of: None });
+                out.push(Candidate { path: child, reason: expired_reason, bytes, worktree_of: None });
             } else if !live.contains(&n) && is_uuid(&n) && old_enough(&child, cutoff) {
                 let bytes = dir_size(&child);
                 out.push(Candidate { path: child, reason: orphan_reason, bytes, worktree_of: None });
             }
         }
     };
-    scan(s.data_dir.join(appv3_tools::paths::SESSIONS_DIR), ("expired coding session artifacts", "expired session artifacts"), "orphaned session artifacts", &mut candidates);
-    scan(s.state_dir.join("snapshot"), ("expired coding session snapshots", "expired session snapshots"), "old session snapshots", &mut candidates);
+    scan(s.data_dir.join(appv3_tools::paths::SESSIONS_DIR), "expired session artifacts", "orphaned session artifacts", &mut candidates);
+    scan(s.state_dir.join("snapshot"), "expired session snapshots", "old session snapshots", &mut candidates);
 
     // The current worktrees root and the pre-v3.50.0 one in the data dir.
     // One with uncommitted or untracked changes is left alone: it holds work.
@@ -181,7 +216,14 @@ async fn cleanup_generated_artifacts(db: &SqlitePool, db_path: &Path, older_than
         }
     }
 
-    let db_ids: Vec<String> = expired.iter().map(|id| appv3_db::codec::db_id(id)).collect();
+    // Sizing the folders above takes a while: leave out a session used since.
+    if let (false, Some(c), Some(rows)) = (dry_run || expired.is_empty(), cutoff, session_rows(db).await?) {
+        let now: HashSet<String> = expired_sessions(rows, &session_links(db).await?, c).into_iter().map(|r| r.id).collect();
+        candidates.retain(|c| !live.contains(&name(&c.path)) || now.contains(&name(&c.path)));
+        expired.retain(|r| now.contains(&r.id));
+    }
+
+    let db_ids: Vec<String> = expired.iter().map(|r| appv3_db::codec::db_id(&r.id)).collect();
     let in_list = || vec!["?"; db_ids.len()].join(", ");
     let mut expired_messages = 0;
     if !db_ids.is_empty() {
@@ -247,16 +289,7 @@ async fn cleanup_generated_artifacts(db: &SqlitePool, db_path: &Path, older_than
             }
         }
     }
-    Ok(CleanupResult {
-        dry_run,
-        candidates,
-        deleted,
-        expired_sessions: expired.len(),
-        expired_messages,
-        vacuum_reclaimed_bytes: reclaimed,
-        vacuum_error: verr,
-        not_initialized: false,
-    })
+    Ok(CleanupResult { dry_run, candidates, deleted, expired_sessions: expired, expired_messages, vacuum_reclaimed_bytes: reclaimed, vacuum_error: verr, not_initialized: false })
 }
 
 /// `VACUUM` + WAL checkpoint → `(size_before, size_after)`.
@@ -328,7 +361,17 @@ fn print_result(r: &CleanupResult, days: u32, limit: usize) {
     }
     let total: u64 = r.candidates.iter().map(|c| c.bytes).sum();
     let verb = if r.dry_run { "expire" } else { "removed" };
-    println!("  {} sessions · {} messages {}", bold(&thousands(r.expired_sessions)), bold(&thousands(r.expired_messages.max(0) as usize)), dim(verb));
+    println!("  {} sessions · {} messages {}", bold(&thousands(r.expired_sessions.len())), bold(&thousands(r.expired_messages.max(0) as usize)), dim(verb));
+    if r.dry_run && !r.expired_sessions.is_empty() {
+        ui::section("Sessions");
+        let mut table = Table::new();
+        for s in &r.expired_sessions {
+            let days = s.last_used.map(|at| (Utc::now() - at).num_days()).unwrap_or_default();
+            let title = if s.title.is_empty() { "Untitled" } else { s.title.as_str() };
+            table.row([s.id[..s.id.len().min(8)].to_string(), title.to_string(), dim(&format!("last used {days} days ago"))]);
+        }
+        table.print();
+    }
     if r.candidates.is_empty() {
         println!();
         ui::mark_line(&ui::ok_mark(), "No old files to remove");

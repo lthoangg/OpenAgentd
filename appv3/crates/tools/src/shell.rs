@@ -306,6 +306,31 @@ impl Collector {
             format!("{}\n...output truncated ({dropped} bytes omitted)...\n{}", strip_ansi(&String::from_utf8_lossy(&self.head)), strip_ansi(&String::from_utf8_lossy(&tail)));
         (tail_text(&combined, OUTPUT_MAX_LINES, OUTPUT_MAX_BYTES).0, true)
     }
+    /// Everything collected, for a log that carries on from here, and the
+    /// spill file is removed: the log replaces it. Only output past what the
+    /// spill file may hold, or that it could not be written to, is missing
+    /// between the start and the end.
+    fn take_all(&mut self) -> Vec<u8> {
+        self.file = None;
+        let tail = self.tail.iter().flatten();
+        let spilled = self.spill_path.take().and_then(|p| {
+            let all = std::fs::read(&p).ok();
+            let _ = std::fs::remove_file(&p);
+            all
+        });
+        let (mut all, whole) = match spilled {
+            Some(all) if !self.failed => (all, !self.capped),
+            _ => (self.head.clone(), false),
+        };
+        if !whole {
+            let missing = self.total.saturating_sub(all.len() + self.tail_bytes);
+            if missing > 0 {
+                all.extend_from_slice(format!("\n...about {missing} bytes of output dropped...\n").as_bytes());
+            }
+            all.extend(tail);
+        }
+        all
+    }
     fn finalize(&mut self) -> (String, bool) {
         self.file = None;
         let (inline, cut) = self.inline();
@@ -693,7 +718,13 @@ impl Tool for ShellTool {
                 give_back.notify_one();
                 if let Ok(Some(out)) = reading.await {
                     drop(live);
-                    let inline = collector.lock().unwrap().finalize().0;
+                    let ((mut inline, cut), so_far) = {
+                        let mut c = collector.lock().unwrap();
+                        (c.inline(), c.take_all())
+                    };
+                    if cut {
+                        inline = format!("...output truncated, the log below has more of it...\n\n{inline}");
+                    }
                     let spec = jobs::Start {
                         session_id: ctx.session_id.as_deref().unwrap_or(""),
                         dir: ctx.artifacts_dir().join(jobs::DIR),
@@ -704,8 +735,7 @@ impl Tool for ShellTool {
                         check_in: Some(jobs::check_in_every()),
                     };
                     // Until the job owns the process the guard still ends its group, so a failed hand-off leaves nothing running.
-                    let job = jobs::adopt(child, out, spec, inline.as_bytes(), Duration::from_secs(timeout_s))
-                        .map_err(|e| ToolError::Execution(format!("Command execution failed: {e}")))?;
+                    let job = jobs::adopt(child, out, spec, &so_far, Duration::from_secs(timeout_s)).map_err(|e| ToolError::Execution(format!("Command execution failed: {e}")))?;
                     group_guard.armed = false;
                     tracing::info!("shell_execute_handed_off number={} after_s={}{}", job.number, timeout_s, desc_tag);
                     return Ok(ToolOutput::Text(handed_off_text(&job, timeout_s, &inline)));

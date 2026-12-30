@@ -6,11 +6,12 @@
  *
  * Each row's one button says what adding takes: Add (free), Add and sign in
  * (the service's page opens on the click, so no popup blocker stops it) or
- * Add with key (a dialog; the key goes to the server's secret store and
- * never into a session). An entry for a connector still on an old address
+ * Add with key (the row opens for it; the key goes to the server's secret
+ * store and never into a session). An entry for a connector still on an old address
  * offers Update instead.
  */
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 
@@ -19,8 +20,8 @@ import { ConnectorIcon } from '@/components/ConnectorIcon'
 import { McpSignInWaiting } from '@/components/settings/McpSignInWaiting'
 import { SettingsListSkeleton, SettingsLoadError } from '@/components/settings/SettingsPage'
 import { PINNED_FILTER, TEXT } from '@/components/settings/tokens'
+import { ActionRow } from '@/components/ui/action-row'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { DisclosureButton } from '@/components/ui/link-row'
@@ -28,6 +29,7 @@ import { SearchBar } from '@/components/ui/search-bar'
 import { SectionCard } from '@/components/ui/section-card'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { openSignInWindow, signInToMcpServer } from '@/lib/mcp-sign-in'
+import { focusQuietly } from '@/lib/focus/quiet'
 import { plural } from '@/lib/plural'
 import { cn } from '@/lib/utils'
 import { queryKeys } from '@/queries/keys'
@@ -82,6 +84,11 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
   const update = useUpdateGalleryConnectorMutation()
   const [keyOpen, setKeyOpen] = useState(false)
   const [key, setKey] = useState('')
+  const keyButton = useRef<HTMLButtonElement>(null)
+  const keyHintId = useId()
+  const keyErrorId = useId()
+  /** Why the last key was not taken. */
+  const keyError = keyOpen && enable.isError ? errorMessage(enable.error) : null
   const busy = enable.isPending || update.isPending || signingIn !== null
 
   const fail = (title: string, err: unknown) => push({ tone: 'error', title, description: errorMessage(err) })
@@ -90,14 +97,25 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
     onAdded()
   }
 
+  const closeKey = () => {
+    setKeyOpen(false)
+    setKey('')
+    enable.reset()
+  }
+  const cancelKey = () => {
+    // The row's button is back before the focus goes to it.
+    flushSync(closeKey)
+    if (keyButton.current) focusQuietly(keyButton.current)
+  }
+
   const add = async (withKey?: string) => {
     try {
       await enable.mutateAsync({ id: entry.id, key: withKey })
-      setKeyOpen(false)
-      setKey('')
+      closeKey()
       added()
     } catch (err) {
-      fail(`Couldn't add ${entry.name}`, err)
+      // A key's failure shows under its field.
+      if (withKey === undefined) fail(`Couldn't add ${entry.name}`, err)
     }
   }
 
@@ -151,7 +169,7 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
       </Button>
     )
   } else {
-    action = <Button size="sm" disabled={busy} onClick={() => setKeyOpen(true)}>Add with key</Button>
+    action = keyOpen ? null : <Button ref={keyButton} size="sm" disabled={busy} onClick={() => setKeyOpen(true)}>Add with key</Button>
   }
   const keyAuth = typeof entry.auth === 'object' ? entry.auth : null
   const keyLabel = keyAuth?.key_label ?? 'Key'
@@ -170,28 +188,46 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
         <div className="shrink-0">{action}</div>
       </div>
       {signingIn && <McpSignInWaiting className="mt-2" onCancel={() => void cancelMcpSignIn(signingIn.name)} />}
-      {keyAuth && (
-        <Dialog open={keyOpen} onOpenChange={(open) => { if (!open) { setKeyOpen(false); setKey('') } }}>
-          <DialogContent size="md">
-            <DialogHeader>
-              <DialogTitle>Add {entry.name}</DialogTitle>
-              <DialogDescription>{entry.description} The key is stored on this computer and the agent never sees it.</DialogDescription>
-            </DialogHeader>
-            <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void add(key.trim()) }}>
-              <Input type="password" autoComplete="off" aria-label={keyLabel} placeholder={keyLabel} value={key}
-                onChange={(e) => setKey(e.target.value)} autoFocus />
-              {keyAuth.key_url && (
-                <a className={cn(TEXT.hint, 'underline')} href={keyAuth.key_url} target="_blank" rel="noreferrer noopener">
-                  Get a key
-                </a>
-              )}
-              <DialogFooter>
-                <Button type="button" onClick={() => { setKeyOpen(false); setKey('') }}>Cancel</Button>
-                <Button type="submit" variant="primary" pending={enable.isPending} disabled={enable.isPending || !key.trim()}>Add</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+      {keyAuth && keyOpen && (
+        <form
+          className="mt-2.5 space-y-2"
+          aria-label={`Add ${entry.name} with a key`}
+          onSubmit={(e) => { e.preventDefault(); if (key.trim() && !enable.isPending) void add(key.trim()) }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
+            // The form's own, not Settings'.
+            e.preventDefault()
+            e.stopPropagation()
+            if (!enable.isPending) cancelKey()
+          }}
+        >
+          <Input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={keyLabel}
+            aria-invalid={keyError !== null || undefined}
+            aria-describedby={keyError === null ? keyHintId : keyErrorId}
+            placeholder={keyLabel}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            autoFocus
+          />
+          {keyError !== null && <p id={keyErrorId} role="alert" className="text-meta text-(--color-error) [overflow-wrap:anywhere]">{`Couldn't add ${entry.name}. ${keyError}`}</p>}
+          <p id={keyHintId} className={TEXT.hint}>
+            Stored on this computer. The agent never sees it.
+            {keyAuth.key_url && (
+              <>
+                {' '}
+                <a className="underline" href={keyAuth.key_url} target="_blank" rel="noreferrer noopener">Get a key</a>
+              </>
+            )}
+          </p>
+          <ActionRow align="end">
+            <Button type="button" size="sm" disabled={enable.isPending} onClick={cancelKey}>Cancel</Button>
+            <Button type="submit" size="sm" variant="primary" pending={enable.isPending} disabled={enable.isPending || !key.trim()}>Add</Button>
+          </ActionRow>
+        </form>
       )}
     </li>
   )

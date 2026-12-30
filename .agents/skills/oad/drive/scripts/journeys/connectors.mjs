@@ -12,6 +12,8 @@ export default async function connectors({ page, expect, step, open, api, phone,
   const row = (name) => added.getByRole("listitem").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}\\b`) }) })
   // A ready-made row: its name, then what it does and its one button.
   const readyMade = (name) => toAdd.getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) })
+  // It has no logo, so its row starts with a monogram: found by its host.
+  const keyedRow = toAdd.getByRole("listitem").filter({ hasText: "keyed.example" })
   const handAdded = `drive-tools-${run}`
 
   // Both widths share one backend: start from none of them.
@@ -60,6 +62,37 @@ export default async function connectors({ page, expect, step, open, api, phone,
       await expect(rows.nth(0).getByRole("button")).toBeFocused()
       await page.keyboard.press("Tab")
       await expect(rows.nth(1).getByRole("button")).toBeFocused()
+    })
+
+    await step("Add with key opens the row for the key; a refused key says why there", async () => {
+      const list = /\/api\/mcp\/gallery(\?refresh=1)?$/
+      const enable = /\/api\/mcp\/gallery\/keyed\/enable$/
+      const keyed = { type: "connector", id: "keyed", name: "Keyed", description: "Notes and pages.", example: "Find my notes.", category: "work", url: "https://keyed.example/mcp", server: null, update_for: null,
+        auth: { header: "Authorization", template: "Bearer {key}", key_url: "https://keyed.example/tokens", key_label: "Access token" } }
+      await page.route(list, async (route) => {
+        const answer = await route.fetch()
+        const body = await answer.json()
+        // The page may have moved on from this request (a reload): nothing to answer then.
+        await route.fulfill({ response: answer, json: { ...body, entries: [keyed, ...body.entries] } }).catch(() => {})
+      })
+      await page.route(enable, (route) => route.fulfill({ status: 422, json: { detail: "Keyed refused this key." } }))
+      await openConnectors()
+      await keyedRow.getByRole("button", { name: "Add with key" }).click()
+      const field = keyedRow.getByLabel("Access token")
+      await expect(field).toBeFocused()
+      await field.fill(`wrong-${run}`)
+      await page.keyboard.press("Enter")
+      await expect(keyedRow.getByRole("alert")).toHaveText(/Couldn't add Keyed\. .*refused this key/)
+      await expect(field).toHaveValue(`wrong-${run}`)
+      await expect(keyedRow.getByRole("button", { name: "Add", exact: true })).toBeInViewport()
+    })
+
+    await step("Escape closes the key field, not Settings", async () => {
+      await page.keyboard.press("Escape")
+      await expect(keyedRow.getByLabel("Access token")).toHaveCount(0)
+      await expect(keyedRow.getByRole("button", { name: "Add with key" })).toBeFocused()
+      await page.unrouteAll({ behavior: "ignoreErrors" })
+      await openConnectors()
     })
 
     await step("Add puts Hugging Face under Added, connected, out of the list, and clears the filter", async () => {

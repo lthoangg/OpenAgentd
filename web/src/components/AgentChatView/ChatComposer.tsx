@@ -179,8 +179,8 @@ export function ChatComposer({
       const expanded = await expandUserCommand(content)
       await deliverFromComposer(ws, composerRef.current, { content: expanded, files, mentions }, delivery)
     },
-    giveBack: ({ content, files }) => {
-      composerRef.current?.setValue(content)
+    giveBack: ({ content, files, mentions }) => {
+      composerRef.current?.setValue(content, { mentions })
       if (files?.length) composerRef.current?.setFiles(files)
       showAgain()
     },

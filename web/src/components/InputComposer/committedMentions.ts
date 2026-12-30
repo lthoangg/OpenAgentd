@@ -38,13 +38,12 @@ export function useCommittedMentions({
   // Synchronise mentions with the actual textarea value: a mention survives
   // only while its ``@path`` / ``@path/`` token still resolves to a range in
   // the text (i.e. the user hasn't typed over or deleted it).
+  // Only ever drops what this render looked at: mentions set since, with text
+  // these ranges do not know yet (a draft being restored), are left alone.
   useEffect(() => {
-    setMentions((prev) => {
-      const present = new Set(mentionRanges.map((r) => r.path))
-      const next = prev.filter((path) => present.has(path))
-      return next.length !== prev.length ? next : prev
-    })
-  }, [mentionRanges])
+    const present = new Set(mentionRanges.map((r) => r.path))
+    if (mentions.some((path) => !present.has(path))) setMentions(mentions.filter((path) => present.has(path)))
+  }, [mentionRanges, mentions])
 
   /**
    * Select the whole mention under a collapsed caret, so that any edit or

@@ -116,8 +116,8 @@ export interface InputComposerProps {
    * disappears.
    */
   onHasContentChange?: (hasContent: boolean) => void
-  /** Called whenever the current unsent text changes. */
-  onValueChange?: (value: string) => void
+  /** Called whenever the current unsent text, or the ``@path`` mentions in it, change. */
+  onValueChange?: (value: string, mentions: readonly string[]) => void
   /** Called when the suggestions menu open state changes (slash, snippet, or mention). */
   onSuggestionsMenuChange?: (open: boolean) => void
   /** Newest-first prompt history supplied by the parent, e.g. loaded chat history. */
@@ -144,7 +144,8 @@ export interface InputComposerHandle {
    * or a closing panel, not the user steering to the composer.
    */
   focus: (options?: { expand?: boolean }) => void
-  setValue: (text: string) => void
+  /** Replace the text; ``mentions`` as in ``appendValue``. */
+  setValue: (text: string, options?: { mentions?: readonly string[] }) => void
   /**
    * ``paragraph`` puts a blank line, rather than a space, before the text.
    * ``mentions`` registers ``@path`` tokens inside ``text`` as committed
@@ -404,7 +405,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     // creates, and the clear reported afterwards (or never, when the chat's
     // composer remounts) left the sent text there as an unsent draft.
     reportedValueRef.current = ''
-    onValueChange?.('')
+    onValueChange?.('', [])
     onSubmit(
       message,
       files.length > 0 ? files : undefined,
@@ -461,19 +462,19 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const hasText = value.trim().length > 0
   // A paste, design feedback or plan comments alone are a sendable message.
   const hasMessage = hasText || pastedTexts.length > 0 || designFeedback.length > 0 || planComments !== null
-  // Report changes only: not the empty box a composer mounts with, nor a
-  // new `onValueChange` (another session's) holding the same text, either of
-  // which would write over the draft of the session being opened.
+  // Report changes only: the empty box a composer mounts with, or another
+  // session's `onValueChange`, would write over the draft being opened.
   const reportedValueRef = useRef<string | null>(null)
   useEffect(() => {
     // Drafts include the blocks, so a restored draft brings the chips back.
     const blocks = pastedTexts.length > 0 || designFeedback.length > 0 || planComments
-    const next = blocks ? composeMessageBlocks(value, designFeedback, planComments, pastedTexts) : value
+    const text = blocks ? composeMessageBlocks(value, designFeedback, planComments, pastedTexts) : value
+    const next = mentions.length > 0 ? JSON.stringify([text, mentions]) : text
     const previous = reportedValueRef.current
     reportedValueRef.current = next
     if (previous === null || previous === next) return
-    onValueChange?.(next)
-  }, [onValueChange, value, pastedTexts, designFeedback, planComments])
+    onValueChange?.(text, mentions)
+  }, [onValueChange, value, mentions, pastedTexts, designFeedback, planComments])
   useEffect(() => {
     onPlanCommentsChange?.(planComments)
   }, [onPlanCommentsChange, planComments])

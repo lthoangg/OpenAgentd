@@ -1,3 +1,6 @@
+import type { RefObject } from 'react'
+import type { PromptDraft } from '@/stores/useAgentStore/prompt-draft'
+import type { InputComposerHandle } from '../InputComposer'
 /**
  * Small pure helpers shared across the AgentChatView hooks.
  *
@@ -221,4 +224,13 @@ export async function attachmentToFile(att: MessageAttachment): Promise<File | n
     att.original_name ?? att.filename ?? 'attachment',
     { type: att.media_type ?? blob.type },
   )
+}
+
+/** Puts a prompt back in the composer, in place of what it holds; its files follow once read. */
+export function restorePrompt(composer: RefObject<InputComposerHandle | null>, draft: PromptDraft, done?: () => void): void {
+  composer.current?.setValue(draft.content, { mentions: draft.mentions })
+  void Promise.all(draft.attachments.map(attachmentToFile)).then((files) => {
+    composer.current?.setFiles(files.filter((file): file is File => file !== null))
+    done?.()
+  })
 }

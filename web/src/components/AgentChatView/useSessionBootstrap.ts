@@ -13,9 +13,9 @@
  *     (``lib/new-session``); the first message creates the session.
  *   - The desktop tray label (a no-op outside Tauri).
  *   - Composer-focus plumbing: the ``focus-chat-input`` custom event, the
- *     bare-character-starts-typing shortcut, and the ``queue:restore-draft``
- *     / ``undo:restore-draft`` custom events that repopulate the composer
- *     from the queued-message and undo affordances elsewhere in the tree.
+ *     bare-character-starts-typing shortcut, the ``queue:restore-draft``
+ *     event and the store's ``pendingDraft``, which put a queued or undone
+ *     message back in the composer.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
@@ -31,7 +31,8 @@ import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { setTraySession } from '@/lib/tray'
 import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 import { onComposerInsert } from '@/lib/composer/composer-insert'
-import { attachmentToFile } from './helpers'
+import { restorePrompt } from './helpers'
+import { promptDraft } from '@/stores/useAgentStore/prompt-draft'
 import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { shellResumed } from '@/lib/shell-resume'
 import { isDirectUserBlock } from '@/stores/useAgentStore/helpers'
@@ -40,7 +41,6 @@ import { composerDrafts } from '@/lib/composer-drafts'
 import { returnToComposer } from './heldMessages'
 import { nextPaint } from '@/lib/next-paint'
 import type { InputComposerHandle } from '../InputComposer'
-import type { MessageAttachment } from '@/api/types'
 
 export interface UseSessionBootstrapArgs {
   sessionId?: string
@@ -68,7 +68,7 @@ export interface UseSessionBootstrapArgs {
 export interface UseSessionBootstrapResult {
   isEmptyIdleSession: () => boolean
   handleNewSession: () => void
-  handleDraftValueChange: (value: string) => void
+  handleDraftValueChange: (value: string, mentions?: readonly string[]) => void
   handleAddFileComment: (path: string, startLine: number, endLine: number) => void
   /** The composer mounted (its ref is set): a waiting link prompt can go in. */
   handleComposerMount: () => void
@@ -133,7 +133,7 @@ export function useSessionBootstrap({
     }
 
     const draft = composerDrafts.get(sessionId)
-    inputRef.current?.setValue(draft?.value ?? '')
+    inputRef.current?.setValue(draft?.value ?? '', { mentions: draft?.mentions })
     inputRef.current?.setFiles([])
 
     // The history read and the live feed's attach run at once, so a running
@@ -174,15 +174,8 @@ export function useSessionBootstrap({
         // lands first in the reverted tail can't get restored into the
         // composer as if it were the user's draft.
         const undoneBlock = hiddenTail(store.revertState, store.leadName).find(isDirectUserBlock)
-        if (undoneBlock?.content || (undoneBlock?.attachments && undoneBlock.attachments.length > 0)) {
-          inputRef.current.setValue(undoneBlock.content ?? '')
-          if (undoneBlock.attachments && undoneBlock.attachments.length > 0) {
-            void Promise.all(undoneBlock.attachments.map((att) => attachmentToFile(att)))
-              .then((files) => {
-                inputRef.current?.setFiles(files.filter((f): f is File => f !== null))
-              })
-          }
-        }
+        const undone = undoneBlock && promptDraft(undoneBlock)
+        if (undone && (undone.content || undone.attachments.length > 0)) restorePrompt(inputRef, undone)
       }
     })()
 
@@ -283,14 +276,12 @@ export function useSessionBootstrap({
     if (!sessionId && !store.sessionId && !isRunLive(store.sessionRun)) return
     if (isEmptyIdleSession()) return
     store.disconnect()
-    // Eagerly delete the current session's draft before the store forgets
-    // its id. The InputComposer's onValueChange('') fires asynchronously
-    // after setValue(''), so by then the id is gone and the delete never
-    // happens — leaving the old '/new' text to reappear on switch-back.
-    const departingSessionId = store.sessionId
-    if (departingSessionId) composerDrafts.delete(departingSessionId)
-    inputRef.current?.setValue('')
-    inputRef.current?.setFiles([])
+    // The draft screen sets the box itself when it opens. Emptied here, a
+    // session's box would report it and delete that session's unsent text.
+    if (!sessionId) {
+      inputRef.current?.setValue('')
+      inputRef.current?.setFiles([])
+    }
     startNewSession({ navigate, workspace, current: { sessionId, workspace } })
   }, [inputRef, isEmptyIdleSession, navigate, sessionId, workspace])
 
@@ -298,14 +289,14 @@ export function useSessionBootstrap({
   // or indirectly via `window.dispatchEvent(new CustomEvent('focus-chat-input'))`
   // — the latter decouples future callers (buttons elsewhere, other views)
   // from this component's ref.
-  const handleDraftValueChange = useCallback((value: string) => {
+  const handleDraftValueChange = useCallback((value: string, mentions: readonly string[] = []) => {
     // The view's own session first: opening a session mounts its view (and
     // its empty composer) while the store still names the session being
     // left, whose draft an empty box would otherwise delete.
     const key = sessionId ?? useAgentStore.getState().sessionId ?? (workspace ? draftComposerKey(workspace) : null)
     if (!key) return
     if (value) {
-      composerDrafts.set(key, { value })
+      composerDrafts.set(key, { value, ...(mentions.length > 0 ? { mentions: [...mentions] } : {}) })
       return
     }
     composerDrafts.delete(key)
@@ -319,7 +310,7 @@ export function useSessionBootstrap({
       if (typeof document !== 'undefined' && document.hasFocus()) return
       const current = useAgentStore.getState().sessionId ?? (!sessionId && workspace ? draftComposerKey(workspace) : null)
       if (key !== current) return
-      inputRef.current?.setValue(draft?.value ?? '')
+      inputRef.current?.setValue(draft?.value ?? '', { mentions: draft?.mentions })
     })
   }, [inputRef, sessionId, workspace])
 
@@ -333,13 +324,15 @@ export function useSessionBootstrap({
     const previous = previousDraftWorkspaceRef.current
     previousDraftWorkspaceRef.current = draftWorkspace
     if (!draftWorkspace || previous === draftWorkspace) return
-    const typed = previous ? composerDrafts.get(draftComposerKey(previous))?.value : undefined
-    if (previous && typed) {
+    const typed = previous ? composerDrafts.get(draftComposerKey(previous)) : undefined
+    if (previous && typed?.value) {
       composerDrafts.delete(draftComposerKey(previous))
-      composerDrafts.set(draftComposerKey(draftWorkspace), { value: typed })
+      composerDrafts.set(draftComposerKey(draftWorkspace), typed)
       return
     }
-    inputRef.current?.setValue(composerDrafts.get(draftComposerKey(draftWorkspace))?.value ?? '')
+    const saved = composerDrafts.get(draftComposerKey(draftWorkspace))
+    inputRef.current?.setValue(saved?.value ?? '', { mentions: saved?.mentions })
+    inputRef.current?.setFiles([])
   }, [draftWorkspace, inputRef])
   // ``openagentd://new?prompt=…``: once this folder's draft is on screen
   // (after the effect above restored its text), add the link's text as its
@@ -430,30 +423,8 @@ export function useSessionBootstrap({
     if (!pendingDraft) return
     const draft = consumePendingDraft()
     if (!draft) return
-    inputRef.current?.setValue(draft.content)
-    void Promise.all((draft.attachments || []).map((att) => attachmentToFile(att)))
-      .then((files) => {
-        inputRef.current?.setFiles(files.filter((f): f is File => f !== null))
-        inputRef.current?.focus()
-      })
+    restorePrompt(inputRef, draft, () => inputRef.current?.focus())
   }, [pendingDraft, consumePendingDraft, inputRef])
-
-  // Fallback for custom events (backwards compatibility / external dispatch)
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ content?: string; attachments?: MessageAttachment[] }>).detail
-      const content = detail?.content ?? ''
-      const attachments = detail?.attachments ?? []
-      inputRef.current?.setValue(content)
-      void Promise.all(attachments.map((att) => attachmentToFile(att)))
-        .then((files) => {
-          inputRef.current?.setFiles(files.filter((f): f is File => f !== null))
-          inputRef.current?.focus()
-        })
-    }
-    window.addEventListener('undo:restore-draft', handler)
-    return () => window.removeEventListener('undo:restore-draft', handler)
-  }, [inputRef])
 
   // Push the active session/workspace label to the desktop tray. The
   // command is a no-op outside Tauri so this is safe to fire from the

@@ -61,10 +61,11 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
       // page to it as the keyboard rises shoved the whole shell up.
       else el.focus({ preventScroll: true })
     },
-    setValue: (text: string) => {
+    setValue: (text, options) => {
       // A restored message's blocks come back as chips.
       const split = splitMessageBlocks(text)
       setValue(split.text)
+      setMentions([...(options?.mentions ?? [])])
       setPastedTexts(split.pastedTexts)
       setDesignFeedback(split.designFeedback)
       setPlanComments(split.planComments)

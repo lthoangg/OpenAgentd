@@ -79,7 +79,7 @@ describe('retryLatestPrompt', () => {
     postAgentChat.mockImplementation(async () => { throw new Error('offline') })
 
     expect(await retryLatestPrompt('/repo')).toBe(false)
-    expect(useAgentStore.getState().pendingDraft).toEqual({ content: 'rename @src/a.ts', attachments: [] })
+    expect(useAgentStore.getState().pendingDraft).toEqual({ content: 'rename @src/a.ts', mentions: ['src/a.ts'], attachments: [] })
   })
 
   it('does nothing when there is no prompt to retry', async () => {

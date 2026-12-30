@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, afterEach, mock } from "bun:test"
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
-import { createRef } from "react"
+import { createRef, StrictMode, useEffect, useRef } from "react"
 import { InputComposer, type InputComposerHandle } from "@/components/InputComposer"
 
 mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
@@ -102,5 +102,55 @@ describe("InputComposer draft restore after a failed send", () => {
     act(() => ref.current!.restoreLastSubmission())
 
     expect(textarea().value).toBe("")
+  })
+})
+
+describe("InputComposer drafts keep their @file mentions", () => {
+  it("reports them with the text, and sends the files of a restored draft", () => {
+    const ref = createRef<InputComposerHandle>()
+    const drafts: Array<[string, readonly string[]]> = []
+    const sent: Array<string[] | undefined> = []
+    render(
+      <InputComposer
+        ref={ref}
+        onValueChange={(value, mentions) => { drafts.push([value, mentions]) }}
+        onSubmit={(_content, _files, mentions) => { sent.push(mentions) }}
+      />,
+    )
+    act(() => ref.current!.appendValue("read @src/a.ts ", { mentions: ["src/a.ts"] }))
+    expect(drafts.at(-1)).toEqual(["read @src/a.ts ", ["src/a.ts"]])
+
+    act(() => ref.current!.setValue(""))
+    expect(drafts.at(-1)).toEqual(["", []])
+    act(() => ref.current!.setValue("read @src/a.ts ", { mentions: ["src/a.ts"] }))
+    submit()
+    expect(sent).toEqual([["src/a.ts"]])
+  })
+
+  it("keeps the mentions of a draft restored while the box is mounting", () => {
+    const sent: Array<string[] | undefined> = []
+    function Chat() {
+      const ref = useRef<InputComposerHandle>(null)
+      const restored = useRef(false)
+      useEffect(() => {
+        if (restored.current) return
+        restored.current = true
+        ref.current!.setValue("read @src/a.ts ", { mentions: ["src/a.ts"] })
+      }, [])
+      return <InputComposer ref={ref} onSubmit={(_content, _files, mentions) => { sent.push(mentions) }} />
+    }
+    render(<StrictMode><Chat /></StrictMode>)
+    submit()
+    expect(sent).toEqual([["src/a.ts"]])
+  })
+
+  it("does not carry a mention over to text set without it", () => {
+    const ref = createRef<InputComposerHandle>()
+    const sent: Array<string[] | undefined> = []
+    render(<InputComposer ref={ref} onSubmit={(_content, _files, mentions) => { sent.push(mentions) }} />)
+    act(() => ref.current!.appendValue("@src/a.ts ", { mentions: ["src/a.ts"] }))
+    act(() => ref.current!.setValue("typed @src/a.ts"))
+    submit()
+    expect(sent).toEqual([undefined])
   })
 })

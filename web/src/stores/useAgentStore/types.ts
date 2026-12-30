@@ -5,6 +5,7 @@ import type {
   AgentCommandResponse,
   SessionSentFrom,
 } from '@/api/types'
+import type { PromptDraft } from './prompt-draft'
 import type { QuestionItem } from '@/api/question-types'
 import type { OrphanToolResult } from '@/utils/messages'
 import type { QuestionCard } from './question-state'
@@ -208,7 +209,7 @@ export interface AgentStoreState {
    */
   failureSlots: Failures
   setupRequired: SetupRequiredNotice | null
-  pendingDraft: { content: string; attachments?: MessageAttachment[] } | null
+  pendingDraft: PromptDraft | null
   _pendingMessages: PendingMessage[]
   /**
    * Queued messages with a cancel out, by id (``queued-message-state.ts``);
@@ -321,8 +322,8 @@ interface AgentStoreActions {
   revertToMessage: (blockId: string, options?: { restoreDraft?: boolean; keepFiles?: boolean }) => Promise<ContentBlock | null>
   redoAgent: () => Promise<AgentCommandResponse | undefined>
   redoAllAgent: () => Promise<AgentCommandResponse | undefined>
-  consumePendingDraft: () => { content: string; attachments?: MessageAttachment[] } | null
-  setPendingDraft: (draft: { content: string; attachments?: MessageAttachment[] } | null) => void
+  consumePendingDraft: () => PromptDraft | null
+  setPendingDraft: (draft: PromptDraft | null) => void
   /** ``keepGoal``: Stop & send, which leaves an active goal active. */
   stopAgent: (options?: { keepGoal?: boolean; target?: SendTarget }) => Promise<void>
   /**

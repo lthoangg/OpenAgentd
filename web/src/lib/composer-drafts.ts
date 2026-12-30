@@ -9,6 +9,8 @@ import { createPersistedDraftMap } from '@/lib/composer/persisted-drafts'
 
 export interface SessionDraft {
   value: string
+  /** The ``@path`` tokens in ``value`` that attach their files. */
+  mentions?: string[]
 }
 
 export const composerDrafts = createPersistedDraftMap<SessionDraft>({ storageKey: 'oa.drafts.composer.v1', max: 50 })

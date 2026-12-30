@@ -5,7 +5,7 @@
  */
 import type { StateCreator } from 'zustand'
 import { postAgentCommand } from '@/api/client'
-import { restoredPromptText } from '@/lib/goal'
+import { promptDraft } from './prompt-draft'
 import { useToastStore } from '@/stores/useToastStore'
 import { applyFailure } from './failure-state'
 import { actionError, isDirectUserBlock } from './helpers'
@@ -113,11 +113,9 @@ export const createRevertSlice: StateCreator<
         })
         applyRevert(draft, { type: 'undone', boundary: boundaryTime, keepsFiles: response.keep_files === true, hidden })
         const restored = restoreDraft && response.message?.role === 'user' && response.message.kind !== 'summary'
-          ? restoredPromptText(response.message.content ?? '', response.message.extra)
+          ? promptDraft(response.message)
           : null
-        if (restored !== null) {
-          draft.pendingDraft = { content: restored, attachments: response.message?.attachments ?? [] }
-        }
+        if (restored !== null) draft.pendingDraft = restored
       })
       return response
     } catch (err) {
@@ -153,15 +151,8 @@ export const createRevertSlice: StateCreator<
       if (!leadBlocks().some((block) => block.id === blockId)) break
     }
     if (leadBlocks().some((block) => block.id === blockId)) return null
-    const restored = restoreDraft ? restoredPromptText(target.content, target.extra) : null
-    if (restored !== null) {
-      set((draft) => {
-        // ``@path`` mentions come back from the restored text; restoring their
-        // attachments too would send each file twice.
-        const attachments = (target.attachments ?? []).filter((att) => att.source !== 'mention')
-        draft.pendingDraft = { content: restored, attachments }
-      })
-    }
+    const restored = restoreDraft ? promptDraft(target) : null
+    if (restored !== null) set((draft) => { draft.pendingDraft = restored })
     return target
   },
 

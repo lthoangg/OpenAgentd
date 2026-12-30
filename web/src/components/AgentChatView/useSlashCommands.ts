@@ -30,7 +30,6 @@ import { useCommandsQuery } from '@/queries/useCommandsQuery'
 import { CAPABILITY, useServerCapability } from '@/queries/useHealthQuery'
 import { useSnippetsQuery } from '@/queries/useSnippetsQuery'
 import { renderCommand, renderSnippet } from '@/api/client'
-import { restoredPromptText } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useOnboardStore } from '@/stores/useOnboardStore'
@@ -39,7 +38,8 @@ import { useToastStore } from '@/stores/useToastStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { type InputComposerHandle } from '../InputComposer'
 import type { SlashCommand, SnippetCommand } from '../InputComposer/commands'
-import { filterBaseSlashCommands, attachmentToFile } from './helpers'
+import { filterBaseSlashCommands } from './helpers'
+import { composerDrafts } from '@/lib/composer-drafts'
 import { stopTurn } from './heldMessages'
 
 /** Commands that act on an existing session's history. */
@@ -209,20 +209,7 @@ export function useSlashCommands({
         break
       case 'undo':
       case 'undo-messages':
-        void useAgentStore.getState().undoAgent({ keepFiles: id === 'undo-messages' }).then(async (response) => {
-          const message = response?.message
-          if (!message || message.role !== 'user' || message.kind === 'summary') return
-          // A goal's own turn gives nothing back.
-          const text = restoredPromptText(message.content ?? '', message.extra)
-          if (text === null) return
-          inputRef.current?.setValue(text)
-          const attachments = message.attachments ?? []
-          const files = (
-            await Promise.all(attachments.map((att) => attachmentToFile(att)))
-          ).filter((file): file is File => file !== null)
-          inputRef.current?.setFiles(files)
-          inputRef.current?.focus()
-        })
+        void useAgentStore.getState().undoAgent({ keepFiles: id === 'undo-messages' })
         break
       case 'redo':
         void useAgentStore.getState().redoAgent().then((response) => {
@@ -238,9 +225,13 @@ export function useSlashCommands({
           inputRef.current?.setFiles([])
         })
         break
-      case 'new':
+      case 'new': {
+        // The typed command is not text to come back to.
+        const { sessionId } = useAgentStore.getState()
+        if (sessionId && composerDrafts.get(sessionId)?.value.startsWith('/')) composerDrafts.delete(sessionId)
         handleNewSession()
         break
+      }
       case 'onboard':
         useOnboardStore.getState().show()
         break

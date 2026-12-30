@@ -408,9 +408,9 @@ describe('useSessionBootstrap undo draft-restore', () => {
     )
 
     await waitFor(() => expect(loadSession).toHaveBeenCalledWith('session-2', '/repo/app', FIRST_PAINT_HOLD))
-    await waitFor(() => expect(setValueMock).toHaveBeenCalledWith('the real undone message'))
+    await waitFor(() => expect(setValueMock).toHaveBeenCalledWith('the real undone message', { mentions: undefined }))
 
-    expect(setValueMock).toHaveBeenCalledWith('the real undone message')
+    expect(setValueMock).toHaveBeenCalledWith('the real undone message', { mentions: undefined })
     expect(setValueMock).not.toHaveBeenCalledWith('Earlier messages summarized')
   })
 })
@@ -626,6 +626,24 @@ describe('useSessionBootstrap new-session draft', () => {
     expect(resolveCalls.some((call) => String(call).includes('/sessions/resolve'))).toBe(false)
   })
 
+  it('keeps the unsent text of the session it leaves, mentions included', () => {
+    useAgentStore.setState({ sessionId: 'session-1', sessionRun: runOf(false) })
+    useAgentStore.setState({ leadName: 'lead', agentStreams: { lead: { ...createDefaultAgentStream(), blocks: [{ id: 'u1', type: 'user', content: 'hi', timestamp: new Date() }] } } } as never)
+    let result: ReturnType<typeof useSessionBootstrap> | null = null
+    // As the composer does: a box that is emptied reports it.
+    const setValue = mock((value: unknown) => { if (value === '') result?.handleDraftValueChange('', []) })
+    const props = { loadSession: mock(async () => {}), connectStream: mock(() => new AbortController()), inputRef: draftComposer(setValue), onResult: (r: ReturnType<typeof useSessionBootstrap>) => { result = r } }
+    const view = render(<Harness {...props} />)
+    act(() => { result!.handleDraftValueChange('see @src/a.ts', ['src/a.ts']) })
+    act(() => { result!.handleNewSession() })
+    expect(composerDrafts.get('session-1')).toEqual({ value: 'see @src/a.ts', mentions: ['src/a.ts'] })
+
+    view.rerender(<Harness {...props} sessionId={null} />)
+    view.rerender(<Harness {...props} />)
+    expect(setValue.mock.calls.at(-1)).toEqual(['see @src/a.ts', { mentions: ['src/a.ts'] }])
+    composerDrafts.delete('session-1')
+  })
+
   it('does nothing on an empty draft of the same workspace', () => {
     useAgentStore.setState({ sessionId: null, sessionRun: runOf(false) })
     const navigate = mock((..._args: unknown[]) => {})
@@ -766,7 +784,7 @@ describe('useSessionBootstrap draft in two windows', () => {
 
     otherWindowSaves([['session-1', { value: 'typed over there' }], ['session-2', { value: 'elsewhere' }]])
 
-    expect(setValue.mock.calls).toEqual([['typed over there']])
+    expect(setValue.mock.calls).toEqual([['typed over there', { mentions: undefined }]])
   })
 
   it('leaves the composer alone in the window the user is typing in', () => {

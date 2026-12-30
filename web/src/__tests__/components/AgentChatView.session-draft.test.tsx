@@ -73,7 +73,7 @@ describe('AgentChatView session drafts', () => {
 
     // Switch back to session-a — draft must be gone, not '/new'
     rerender(<AgentChatView sessionId="session-a" workspace="/repo/project" />)
-    expect(setValueMock).toHaveBeenLastCalledWith('')
+    expect(setValueMock).toHaveBeenLastCalledWith('', { mentions: undefined })
   })
 
   it('keeps a new-session draft per folder across a reload', () => {
@@ -83,7 +83,7 @@ describe('AgentChatView session drafts', () => {
 
     setValueMock.mockClear()
     render(<AgentChatView workspace="/repo/draft-reload" />)
-    expect(setValueMock).toHaveBeenLastCalledWith('half-typed idea')
+    expect(setValueMock).toHaveBeenLastCalledWith('half-typed idea', { mentions: undefined })
   })
 
   it('moves the draft text to the session its first message creates', () => {
@@ -93,27 +93,27 @@ describe('AgentChatView session drafts', () => {
     // The first POST /agent/chat returns the new id.
     useAgentStore.setState({ sessionId: 'created-from-draft' })
     rerender(<AgentChatView sessionId="created-from-draft" workspace="/repo/draft-move" />)
-    expect(setValueMock).toHaveBeenLastCalledWith('follow-up typed while sending')
+    expect(setValueMock).toHaveBeenLastCalledWith('follow-up typed while sending', { mentions: undefined })
 
     // The folder's draft is empty again for the next new session.
     useAgentStore.setState({ sessionId: null })
     setValueMock.mockClear()
     rerender(<AgentChatView workspace="/repo/draft-move" />)
-    expect(setValueMock).toHaveBeenLastCalledWith('')
+    expect(setValueMock).toHaveBeenLastCalledWith('', { mentions: undefined })
   })
 
   it('restores the unsent draft when switching back to a previous session', () => {
     const { rerender } = render(<AgentChatView sessionId="session-a" workspace="/repo/project" />)
 
-    expect(setValueMock).toHaveBeenLastCalledWith('')
+    expect(setValueMock).toHaveBeenLastCalledWith('', { mentions: undefined })
     latestOnValueChange?.('draft for a')
 
     rerender(<AgentChatView sessionId="session-b" workspace="/repo/project" />)
-    expect(setValueMock).toHaveBeenLastCalledWith('')
+    expect(setValueMock).toHaveBeenLastCalledWith('', { mentions: undefined })
     latestOnValueChange?.('draft for b')
 
     rerender(<AgentChatView sessionId="session-a" workspace="/repo/project" />)
-    expect(setValueMock).toHaveBeenLastCalledWith('draft for a')
+    expect(setValueMock).toHaveBeenLastCalledWith('draft for a', { mentions: undefined })
   })
 
   // The mocked lead agent has no model: nothing could run yet.

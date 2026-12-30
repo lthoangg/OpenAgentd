@@ -300,6 +300,22 @@ describe('useDeleteSessionMutation', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('Undo puts back only its own row, where it was, and keeps what changed since', async () => {
+    noContentFetch()
+    const { client, result } = deleting()
+    const key = queryKeys.session.sessions.workspace('/repo')
+    client.setQueryData(key, page(['a', 'b', 'c', 'd'].map((id) => session(id))))
+    const undo = new AbortController()
+    act(() => { result.current.mutate({ id: 'b', holdMs: 60_000, undo: undo.signal }) })
+    await waitFor(() => expect(idsIn(client)).toEqual(['a', 'c', 'd']))
+    // Meanwhile: another delete, a rename and a new session.
+    client.setQueryData(key, page([session('new'), session('a', { title: 'Renamed' }), session('d')]))
+
+    act(() => undo.abort())
+    await waitFor(() => expect(idsIn(client)).toEqual(['new', 'a', 'b', 'd']))
+    expect(client.getQueryData<ReturnType<typeof page>>(key)?.pages[0].data[1].title).toBe('Renamed')
+  })
+
   it('deletes once the undo window passes', async () => {
     const fetchMock = noContentFetch()
     const { client, result } = deleting()

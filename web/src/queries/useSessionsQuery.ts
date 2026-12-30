@@ -15,6 +15,16 @@ function keepRows(data: SessionPages, keep: (session: SessionResponse) => boolea
   return { ...data, pages: data.pages.map((page) => ({ ...page, data: page.data.filter(keep) })) }
 }
 
+/** `now` with the row `id` of `before` in it again, after the nearest row it followed that is still there. */
+function putRowBack(now: SessionPages, before: SessionPages, id: string): SessionPages {
+  const rows = before.pages.flatMap((page) => page.data)
+  const at = rows.findIndex((row) => row.id === id)
+  if (at < 0 || now.pages.length === 0 || now.pages.some((page) => page.data.some((row) => row.id === id))) return now
+  const spot = (of: string) => now.pages.flatMap((page, p) => page.data.flatMap((row, i) => (row.id === of ? [{ p, i: i + 1 }] : [])))[0]
+  const { p, i } = rows.slice(0, at).reverse().map((row) => spot(row.id)).find(Boolean) ?? { p: 0, i: 0 }
+  return { ...now, pages: now.pages.map((page, n) => (n === p ? { ...page, data: [...page.data.slice(0, i), rows[at], ...page.data.slice(i)] } : page)) }
+}
+
 // Module-level so TanStack memoizes the projection per cache update. An older
 // server ignores ``pinned``, so the client enforces the filter too.
 const withoutPinned = (data: SessionPages) => keepRows(data, (session) => !session.pinned_at)
@@ -304,8 +314,14 @@ export function useDeleteSessionMutation() {
       removeFromTeam(queryClient, id, parentId)
       return { lists }
     },
-    onError: (_error, _target, context) => {
-      for (const [key, data] of context?.lists ?? []) queryClient.setQueryData(key, data)
+    onError: (_error, target, context) => {
+      // Only this row, into the lists as they are now: other rows may have
+      // been deleted, renamed or added since.
+      const id = typeof target === 'string' ? target : target.id
+      for (const [key, before] of context?.lists ?? []) {
+        if (!before || !Array.isArray(before.pages)) continue
+        queryClient.setQueryData<SessionPages>(key, (now) => now && putRowBack(now, before, id))
+      }
       queryClient.invalidateQueries({ queryKey: ['session', 'team'] })
     },
     onSuccess: () => {

@@ -46,11 +46,35 @@ impl Event {
     }
 }
 
-/// `PurePosixPath.as_uri()` — `file://` + percent-quoted path (safe `/`).
+/// The `file://` address of a path, percent-quoted.
 pub fn path_as_uri(p: &Path) -> String {
-    let s = p.to_string_lossy();
-    let mut out = String::from("file://");
-    for b in s.as_bytes() {
+    file_uri(&p.to_string_lossy(), cfg!(windows))
+}
+
+/// `windows`: `C:\a` is `file:///C:/a` and `\\server\share\a` is
+/// `file://server/share/a`, with or without the `\\?\` prefix.
+fn file_uri(path: &str, windows: bool) -> String {
+    if !windows {
+        return format!("file://{}", quote_path(path));
+    }
+    let path = path.replace('\\', "/");
+    let path = match path.strip_prefix("//?/") {
+        Some(p) => p.strip_prefix("UNC/").map(|share| format!("//{share}")).unwrap_or_else(|| p.to_string()),
+        None => path,
+    };
+    if let Some(share) = path.strip_prefix("//") {
+        let (server, rest) = share.split_once('/').unwrap_or((share, ""));
+        return format!("file://{}/{}", server.to_ascii_lowercase(), quote_path(rest));
+    }
+    match path.split_once(':') {
+        Some((drive, rest)) if drive.len() == 1 => format!("file:///{}:{}", drive.to_ascii_uppercase(), quote_path(rest)),
+        _ => format!("file:///{}", quote_path(&path)),
+    }
+}
+
+fn quote_path(path: &str) -> String {
+    let mut out = String::new();
+    for b in path.as_bytes() {
         let c = *b as char;
         if c.is_ascii_alphanumeric() || "_.-~/".contains(c) {
             out.push(c);
@@ -59,6 +83,22 @@ pub fn path_as_uri(p: &Path) -> String {
         }
     }
     out
+}
+
+/// A server's address for a file, spelled as [`path_as_uri`] does: servers
+/// answer with their own quoting (`file:///c%3A/a` for `file:///C:/a`), and
+/// diagnostics are looked up by the address the document was opened with.
+fn own_spelling(uri: &str, windows: bool) -> String {
+    let decoded = uri.strip_prefix("file://").and_then(|rest| percent_encoding::percent_decode_str(rest).decode_utf8().ok());
+    match decoded {
+        // `/C:/a` is a drive; `server/share/a` a network path.
+        Some(p) if windows => match p.strip_prefix('/') {
+            Some(local) => file_uri(local, true),
+            None => file_uri(&format!("//{p}"), true),
+        },
+        Some(p) if p.starts_with('/') => file_uri(&p, false),
+        _ => uri.to_string(),
+    }
 }
 
 #[derive(Default)]
@@ -538,15 +578,59 @@ fn handle_message(inner: &Arc<Mutex<Inner>>, message: Value) -> Result<(), Strin
                     Some(Value::Array(a)) => a.clone(),
                     _ => vec![],
                 };
+                let uri = own_spelling(uri, cfg!(windows));
                 let mut g = inner.lock().unwrap();
                 g.latest.insert(uri.clone(), diags);
-                if let Some(ev) = g.events.get(uri) {
+                if let Some(ev) = g.events.get(&uri) {
                     ev.set();
                 }
             }
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod uri_tests {
+    use super::*;
+
+    #[test]
+    fn a_posix_path_is_quoted_after_the_scheme() {
+        assert_eq!(file_uri("/home/me/a b/é:x.ts", false), "file:///home/me/a%20b/%C3%A9%3Ax.ts");
+        assert_eq!(file_uri("/a\\b", false), "file:///a%5Cb");
+    }
+
+    #[test]
+    fn windows_drive_and_network_paths_are_valid_addresses() {
+        for (path, uri) in [
+            (r"C:\project\a.ts", "file:///C:/project/a.ts"),
+            (r"c:\my project\é#.ts", "file:///C:/my%20project/%C3%A9%23.ts"),
+            (r"\\?\C:\project\a.ts", "file:///C:/project/a.ts"),
+            (r"\\Server\share\a b.ts", "file://server/share/a%20b.ts"),
+            (r"\\?\UNC\server\share\a.ts", "file://server/share/a.ts"),
+        ] {
+            assert_eq!(file_uri(path, true), uri, "{path}");
+            assert_eq!(own_spelling(uri, true), uri, "{path}");
+        }
+    }
+
+    #[test]
+    fn an_address_a_server_spells_its_own_way_is_the_same_file() {
+        for theirs in ["file:///c%3A/project/a%20b.ts", "file:///c:/project/a%20b.ts", "file:///C:/project/a b.ts"] {
+            assert_eq!(own_spelling(theirs, true), "file:///C:/project/a%20b.ts", "{theirs}");
+        }
+        assert_eq!(own_spelling("file:///home/me/%28x%29@1.ts", false), file_uri("/home/me/(x)@1.ts", false));
+        assert_eq!(own_spelling("untitled:one", false), "untitled:one");
+    }
+
+    #[test]
+    fn diagnostics_are_found_by_the_address_the_document_was_opened_with() {
+        let path = if cfg!(windows) { r"C:\project\(a).ts" } else { "/project/(a).ts" };
+        let theirs = if cfg!(windows) { "file:///c%3A/project/(a).ts" } else { "file:///project/(a).ts" };
+        let inner = Arc::new(Mutex::new(Inner::default()));
+        handle_message(&inner, json!({"method": "textDocument/publishDiagnostics", "params": {"uri": theirs, "diagnostics": [{"message": "m"}]}})).unwrap();
+        assert_eq!(inner.lock().unwrap().latest[&path_as_uri(Path::new(path))].len(), 1);
+    }
 }
 
 #[cfg(test)]

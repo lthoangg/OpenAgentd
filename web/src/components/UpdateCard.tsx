@@ -10,7 +10,7 @@
  * be mobile data) and hands the install to the system. A check the user asked
  * for (the app menu) answers in a toast.
  */
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, m } from 'framer-motion'
 import { hashKey } from '@tanstack/react-query'
 import { checkForUpdates as invokeCheckForUpdates, downloadUpdate as invokeDownloadUpdate, hasInAppUpdates, installUpdate as invokeInstallUpdate, listenUpdaterEvents, readUpdateState, restartTimeoutMs, takeUpdatedVersion, type UpdateStatus } from '@/lib/updater'
@@ -31,11 +31,9 @@ import { failureToast } from '@/lib/failure-toast'
 import { noticePresence } from '@/lib/motion'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useProblemStripStore } from '@/stores/useProblemStripStore'
-
-// The notes bring the Markdown renderer: not at startup.
-const ReleaseNotesDialog = lazy(() => import('@/components/ReleaseNotesDialog').then((m) => ({ default: m.ReleaseNotesDialog })))
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Android: after a check that failed (opened before the network was up). */
@@ -298,7 +296,6 @@ export function UpdateCard() {
     return () => window.clearTimeout(timeout)
   }, [nextAutomaticCheckAt, runAutomaticUpdateCheck, tauriReady])
 
-  const [notesOf, setNotesOf] = useState<UpdateStatus | null>(null)
   const line = tauriReady ? updateLine(update, mobile) : null
 
   // The first window of the new version says so, once. The strip store
@@ -311,7 +308,7 @@ export function UpdateCard() {
       const dismiss = () => publish('updated', null)
       publish('updated', { severity: 'info', text: `Updated to OpenAgentd ${version}`, actions: [
         { label: 'Dismiss', quiet: true, run: dismiss },
-        { label: "What's new", run: () => { dismiss(); setNotesOf({ status: 'up_to_date', version }) } },
+        { label: "What's new", run: () => { dismiss(); useTaskCardStore.getState().showNotes({ version }) } },
       ] })
     }).catch(() => {})
   }, [tauriReady])
@@ -335,7 +332,7 @@ export function UpdateCard() {
           severity: missed ? 'warn' : 'info',
           text: missed ? `OpenAgentd ${version} wasn't installed` : `OpenAgentd ${version} is ready${onQuit ? '. It installs when you quit.' : ''}`,
           actions: [
-            { label: "What's new", quiet: true, run: () => setNotesOf({ status: 'downloaded', version, notes }) },
+            { label: "What's new", quiet: true, run: () => { if (version) useTaskCardStore.getState().showNotes({ version, fallbackNotes: notes }) } },
             { label: 'Later', quiet: true, run: handleLater },
             working
               ? { label: 'Restart when agents finish', run: () => { moveIf({ type: 'wait' }) } }
@@ -346,10 +343,8 @@ export function UpdateCard() {
   }, [ready, waiting, working, version, missed, onQuit, notes, publish, moveIf, installUpdate, handleLater])
 
   return (
-    <>
     <AnimatePresence>
-      {/* Its own notes cover it: the column sits above the page they dim. */}
-      {line && !ready && !notesOf && (
+      {line && !ready && (
         <m.aside
           key="update-notice"
           className="pointer-events-none flex w-full justify-end"
@@ -360,7 +355,7 @@ export function UpdateCard() {
           {line === 'downloading' && <NoticeLine busy text={downloadingText(status)} />}
           {line === 'available' && (
             <NoticeLine text={`OpenAgentd ${status.version} is available`}>
-              <Button type="button" variant="quiet" size="xs" onClick={() => setNotesOf(status)}>What's new</Button>
+              <Button type="button" variant="quiet" size="xs" onClick={() => { if (status.version) useTaskCardStore.getState().showNotes({ version: status.version, fallbackNotes: status.notes }) }}>What's new</Button>
               <Button type="button" variant="quiet" size="xs" onClick={handleLater}>Later</Button>
               <Button type="button" variant="primary" size="xs" onClick={() => void downloadUpdate()}>Download update</Button>
             </NoticeLine>
@@ -380,12 +375,6 @@ export function UpdateCard() {
         </m.aside>
       )}
     </AnimatePresence>
-    {notesOf?.version && (
-      <Suspense fallback={null}>
-        <ReleaseNotesDialog version={notesOf.version} fallbackNotes={notesOf.notes} onClose={() => setNotesOf(null)} />
-      </Suspense>
-    )}
-    </>
   )
 }
 

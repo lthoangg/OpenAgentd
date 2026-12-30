@@ -120,6 +120,15 @@ and the tools prompt are one line each (`NoticeLine`): what it is, then at
 most two buttons, quiet one first. A line does not move, minimize or expand,
 and a failure it runs into goes to a toast.
 
+**Task cards** (`components/task-cards/TaskCard`) are the column's one larger part, for what
+waits on another app or device, or is only read (release notes): 384px wide on a desktop,
+the column's width on a phone, a title, its actions and ×, and a body that scrolls. A
+card sits beside the work, never over it: no scrim and no focus trap, and one
+is open at a time. It takes the focus when a press opens it and gives it back;
+Escape inside it closes the card only. Settings' own trap lets Tab through to
+it. Do not open a dialog for something a person waits on or reads while
+working.
+
 ## Command palette
 
 **Command palette** (⌘K) is one overlay. Empty, it lists commands; typed, it

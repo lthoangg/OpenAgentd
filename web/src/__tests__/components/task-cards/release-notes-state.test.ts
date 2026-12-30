@@ -9,7 +9,7 @@ import {
   releaseNotesStep,
   type ReleaseNotesEvent,
   type ReleaseNotesLoad,
-} from '@/components/release-notes-state'
+} from '@/components/task-cards/release-notes-state'
 
 const notes = { body: 'Fixed things', url: 'https://example.com' } as ReleaseNotes
 const run = (events: ReleaseNotesEvent[]) => events.reduce(releaseNotesStep, NO_RELEASE_NOTES)

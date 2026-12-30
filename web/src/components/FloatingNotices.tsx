@@ -16,6 +16,7 @@
  * nearest the bottom edge.
  */
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { TaskCards } from '@/components/task-cards/TaskCards'
 import { ToastStack } from '@/components/ToastStack'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { isDesktopShell } from '@/lib/desktop-shell'
@@ -85,6 +86,7 @@ export function FloatingNotices() {
         ? 'phone-floating-notices pointer-events-none fixed z-60 flex flex-col-reverse items-end gap-2'
         : 'mobile-safe-floating pointer-events-none fixed z-60 flex flex-col items-end gap-2'}
     >
+      <TaskCards />
       <ToastStack edge={phone ? 'bottom' : 'top'} />
       <LspInstallPrompt />
       <UpdateCard />

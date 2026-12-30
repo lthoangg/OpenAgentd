@@ -10,7 +10,7 @@ import { AlertTriangle } from 'lucide-react'
 
 import { PRIVACY_URL } from '@/components/AiDataConsent'
 
-import { ReleaseNotesButton } from '@/components/ReleaseNotesDialog'
+import { ReleaseNotesButton } from '@/components/task-cards/ReleaseNotesButton'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'

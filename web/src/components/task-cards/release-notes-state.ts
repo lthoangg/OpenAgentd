@@ -2,9 +2,9 @@ import type { ReleaseNotes } from '@/lib/updater'
 import { defineMachine } from '@/utils/machine'
 
 /**
- * The release notes a "See release notes" dialog shows
- * (``ReleaseNotesDialog``): each open (and Retry) asks GitHub again, and the
- * notes read last stay on screen meanwhile and after a failure.
+ * The release notes a card shows (``ReleaseNotesCard``): each open (and
+ * Retry) asks GitHub again, and the notes read last stay on screen meanwhile
+ * and after a failure.
  *
  * ``n`` is the request's generation: each ``load`` makes the next, and an
  * answer carries the ``n`` it was asked with, so the answer to an earlier

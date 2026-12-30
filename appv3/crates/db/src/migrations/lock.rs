@@ -105,7 +105,9 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert!(!open.is_finished(), "migrated while another process had the database open");
         drop(other);
-        let pool = tokio::time::timeout(Duration::from_secs(5), open).await.unwrap().unwrap().unwrap();
+        // Long enough for every revision on a busy CI disk, and shorter than
+        // SOLE_USE_WAIT, so giving up on the lock does not pass as noticing it.
+        let pool = tokio::time::timeout(Duration::from_secs(15), open).await.unwrap().unwrap().unwrap();
         assert!(super::super::at_head(&mut pool.acquire().await.unwrap()).await.unwrap());
     }
 }

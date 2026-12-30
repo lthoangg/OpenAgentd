@@ -46,6 +46,13 @@ fn function_call_args(fc: &Value) -> String {
     fc.get("args").map(Value::to_string).unwrap_or_else(|| "{}".into())
 }
 
+/// A `functionCall`'s own id, or a made-up one. Two calls to the same tool in
+/// one reply must differ, or the second reads as a repeat of the first. The
+/// `call_` prefix marks an id Gemini never sent ([`convert_messages`]).
+fn function_call_id(fc: &Value, name: &str) -> String {
+    fc.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("call_{name}_{}", uuid::Uuid::new_v4().simple()))
+}
+
 fn text_part(t: &str) -> Value {
     json!({"text": t})
 }
@@ -355,7 +362,8 @@ impl GoogleGenAiProvider {
         let i = |k: &str| meta.get(k).and_then(|v| v.as_i64());
         Usage {
             prompt_tokens: i("promptTokenCount").unwrap_or(0),
-            completion_tokens: i("candidatesTokenCount").unwrap_or(0),
+            // Thinking is counted apart from the reply but billed as output.
+            completion_tokens: i("candidatesTokenCount").unwrap_or(0) + i("thoughtsTokenCount").unwrap_or(0),
             total_tokens: i("totalTokenCount").unwrap_or(0),
             cached_tokens: i("cachedContentTokenCount"),
             thoughts_tokens: i("thoughtsTokenCount"),
@@ -411,7 +419,7 @@ impl LlmProvider for GoogleGenAiProvider {
             }
             if let Some(fc) = p.get("functionCall") {
                 let name = fc["name"].as_str().unwrap_or("");
-                let id = fc.get("id").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| format!("call_{name}_{}", now_ts()));
+                let id = function_call_id(fc, name);
                 let mut tc = ToolCall::new(id, name, function_call_args(fc));
                 tc.function.thought_signature = p.get("thoughtSignature").and_then(|v| v.as_str()).map(String::from);
                 tcs.push(tc);
@@ -473,7 +481,7 @@ impl LlmProvider for GoogleGenAiProvider {
                     }
                     if let Some(fc) = p.get("functionCall") {
                         let name = fc["name"].as_str().unwrap_or("").to_string();
-                        let id = fc.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("call_{name}_{}", now_ts()));
+                        let id = function_call_id(fc, &name);
                         let n = idx_by_id.len() as i64;
                         let idx = *idx_by_id.entry(id.clone()).or_insert(n);
                         let first = emitted.insert(id.clone());
@@ -666,5 +674,35 @@ mod tests {
         let details = refusal.delta.stop_details.as_ref().expect("refusal carried no stop_details");
         assert_eq!(details["category"], "PROHIBITED_CONTENT");
         assert!(details["explanation"].as_str().is_some_and(|e| e.contains("PROHIBITED_CONTENT")), "{details}");
+    }
+
+    /// Two calls to one tool, sent without ids, and one that has its own.
+    const CALLS: &str = r#"[{"functionCall":{"name":"read","args":{"path":"a"}}},{"functionCall":{"name":"read","args":{"path":"b"}}},{"functionCall":{"id":"fc-9","name":"read","args":{"path":"c"}}}]"#;
+
+    #[tokio::test]
+    async fn calls_to_one_tool_without_ids_all_arrive_streamed() {
+        let base = gemini_sse_server(format!("data: {{\"candidates\":[{{\"content\":{{\"parts\":{CALLS}}},\"finishReason\":\"STOP\"}}]}}\n\n")).await;
+        let chunks = gemini_stream(&base).await;
+        let calls: Vec<_> = chunks.iter().filter_map(|c| c.choices.first()).flat_map(|c| c.delta.tool_calls.clone().unwrap_or_default()).collect();
+        let args: Vec<_> = calls.iter().map(|c| (c.index, c.function.as_ref().and_then(|f| f.arguments.as_deref()))).collect();
+        assert_eq!(args, [(Some(0), Some(r#"{"path":"a"}"#)), (Some(1), Some(r#"{"path":"b"}"#)), (Some(2), Some(r#"{"path":"c"}"#))]);
+        assert_eq!(calls[2].id.as_deref(), Some("fc-9"), "the provider's id is kept");
+    }
+
+    #[tokio::test]
+    async fn calls_to_one_tool_without_ids_get_their_own_whole() {
+        let base = gemini_sse_server(format!("{{\"candidates\":[{{\"content\":{{\"parts\":{CALLS}}}}}]}}")).await;
+        let p = GoogleGenAiProvider::new("test-key", "gemini-test", &base, Kwargs::new()).unwrap();
+        let calls = p.chat(&[ChatMessage::user("hi")], None, &Kwargs::new()).await.unwrap().tool_calls.unwrap();
+        let ids: HashSet<_> = calls.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids.len(), 3, "{ids:?}");
+        assert!(ids.contains("fc-9"));
+    }
+
+    /// Gemini counts thinking apart from the reply but bills it as output.
+    #[test]
+    fn thinking_counts_as_output() {
+        let u = GoogleGenAiProvider::usage_of(&json!({"promptTokenCount": 10, "candidatesTokenCount": 5, "thoughtsTokenCount": 7, "totalTokenCount": 22}));
+        assert_eq!((u.prompt_tokens, u.completion_tokens, u.thoughts_tokens, u.total_tokens), (10, 12, Some(7), 22));
     }
 }

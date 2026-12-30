@@ -57,11 +57,37 @@ pub fn newest_reply(messages: &[Value]) -> Option<String> {
     messages.iter().rev().find(|m| is_reply(m)).and_then(|m| text(m, "id"))
 }
 
-/// The replies in `messages` (oldest first) after the reply `mark`
-/// ([`newest_reply`] of an earlier read; all of them when `None`).
+/// The replies in `messages` (oldest first) after the message `mark` (all of
+/// them when it is `None`, or older than the page).
 pub fn replies_since(messages: &[Value], mark: Option<&str>) -> String {
-    let start = mark.and_then(|id| messages.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(id))).map_or(0, |i| i + 1);
+    let start = mark.and_then(|id| position(messages, id)).map_or(0, |i| i + 1);
     messages[start..].iter().filter(|m| is_reply(m)).filter_map(|m| text(m, "content")).collect::<Vec<_>>().join("\n\n")
+}
+
+/// [`replies_since`] `mark` that come before the message `next`; none when
+/// `next` is not on the page.
+pub fn replies_between(messages: &[Value], mark: Option<&str>, next: &str) -> String {
+    let end = position(messages, next).unwrap_or(0);
+    replies_since(&messages[..end], mark)
+}
+
+fn position(messages: &[Value], id: &str) -> Option<usize> {
+    messages.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(id))
+}
+
+/// The replies from message `first` to message `last` that come before what
+/// `streamed` shows. The server drops a step from the stream's replay once it
+/// is saved, so a stream joined late lacks the turn's first steps. None when
+/// `streamed` is not the end of these replies.
+pub fn replies_not_streamed(messages: &[Value], first: &str, last: &str, streamed: &str) -> String {
+    let Some(end) = position(messages, last) else { return String::new() };
+    let start = position(messages, first).unwrap_or(0).min(end);
+    let replies: Vec<String> = messages[start..=end].iter().filter(|m| is_reply(m)).filter_map(|m| text(m, "content")).collect();
+    // The stream and the history separate steps differently.
+    let letters = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let streamed = letters(streamed);
+    let missed = (0..=replies.len()).find(|&n| letters(&replies[n..].concat()) == streamed).unwrap_or(0);
+    replies[..missed].join("\n\n")
 }
 
 impl Remote {
@@ -90,10 +116,10 @@ impl Remote {
             }
             return Err(hinted("this session is busy with another turn", "wait for it to end, or leave out --continue/--session to start a new session"));
         }
-        *self.message_id.lock().unwrap() = message_id;
+        *self.message_id.lock().unwrap() = message_id.clone();
         let events: super::Events = Box::pin(self.client.events(&format!("/api/agent/{session_id}/stream")).await?);
         let lead = self.client.get(&format!("/api/agent/sessions/{session_id}")).await.ok().and_then(|s| text(&s, "agent_name")).into_iter().collect();
-        Ok(Started { session_id, events, lead })
+        Ok(Started { session_id, message_id, events, lead })
     }
 
     pub async fn interrupt(&self, session_id: &str) {
@@ -109,11 +135,12 @@ impl Remote {
 
     /// `(a turn runs, the session will run again by itself)`: the second
     /// also holds while it waits for a background command (or a session it
-    /// sent work to) whose report starts its next turn.
+    /// sent work to) whose report starts its next turn, and while a turn is
+    /// still closing, since one queued meanwhile starts then.
     pub async fn state(&self, session_id: &str) -> Result<(bool, bool)> {
         let s = self.session(session_id).await?;
         let running = s.get("running").and_then(Value::as_bool).unwrap_or(false);
-        let owes = running || matches!(s.get("activity").and_then(Value::as_str), Some("working" | "waiting"));
+        let owes = running || matches!(s.get("activity").and_then(Value::as_str), Some("working" | "waiting")) || s.get("turn_closing").and_then(Value::as_bool) == Some(true);
         Ok((running, owes))
     }
 
@@ -135,9 +162,9 @@ impl Remote {
         Ok(Some(Box::pin(self.client.events(&format!("/api/agent/{session_id}/stream")).await?)))
     }
 
-    /// Waits for the turn to end and reads its reply from the history;
-    /// `None` when `deadline` passes first.
-    pub async fn settle(&self, session_id: &str, deadline: Option<tokio::time::Instant>) -> Result<Option<String>> {
+    /// Waits for the turn to end and reads its reply from the history, with
+    /// the id of the newest one read; `None` when `deadline` passes first.
+    pub async fn settle(&self, session_id: &str, deadline: Option<tokio::time::Instant>) -> Result<Option<(String, Option<String>)>> {
         loop {
             let s = self.client.get(&format!("/api/agent/sessions/{session_id}")).await?;
             if !s.get("running").and_then(Value::as_bool).unwrap_or(false) {
@@ -150,7 +177,8 @@ impl Remote {
         }
         let history = self.client.get(&format!("/api/agent/{session_id}/history")).await?;
         let mid = self.message_id.lock().unwrap().clone();
-        Ok(Some(replies_after(&history, mid.as_deref())))
+        let newest = history.get("lead").unwrap_or(&history).get("messages").and_then(Value::as_array).and_then(|m| newest_reply(m));
+        Ok(Some((replies_after(&history, mid.as_deref()), newest)))
     }
 }
 

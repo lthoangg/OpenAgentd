@@ -68,13 +68,14 @@ impl Without {
     }
 
     /// Whether a request refused with `e` is worth sending again this way.
-    /// Only a 400 says a model takes no images: a request that is too large
-    /// with them says nothing about the model.
+    /// Only a 400, or llama-server's 500 (the one 500 that is not retried, see
+    /// `retry::is_retryable_http`), says a model takes no images: a request
+    /// that is too large with them says nothing about the model.
     pub(super) fn answers(&self, e: &ModelError) -> bool {
         let ModelError::Agent(AgentError::Request { status: Some(status), .. }) = e else { return false };
         match self {
             Without::Files(_) => matches!(status, 400 | 413 | 415 | 422),
-            Without::Images => *status == 400,
+            Without::Images => matches!(status, 400 | 500),
         }
     }
 
@@ -106,4 +107,19 @@ pub(super) fn fallbacks(messages: &[ChatMessage], model: Option<&str>) -> std::v
         out.push(Fallback { messages: less, without: Without::Images });
     }
     out.into_iter()
+}
+
+#[test]
+fn image_budget_keeps_current_input_and_newest_tool_images_without_mutating_history() {
+    use appv3_providers::plugin_json::bound_plugin_images;
+    let image = ContentBlock::ImageData { data: "A".repeat(16 * 1024 * 1024).into(), media_type: "image/png".into() };
+    let user = |n| ChatMessage::User { content: None, parts: Some(vec![image.clone(); n]), meta: Default::default() };
+    let tool = ChatMessage::Tool { content: Some("read".into()), parts: Some(vec![image.clone()]), tool_call_id: "one".into(), name: None, meta: Default::default() };
+    let history = vec![user(1), user(1), tool.clone()];
+    let mut request = history.clone();
+    bound_plugin_images(&mut request).unwrap();
+    assert!(!has_images(&request[..1]));
+    assert_eq!(request[1..], history[1..]);
+    assert!(has_images(&history[..1]));
+    assert!(bound_plugin_images(&mut [user(3)]).is_err());
 }

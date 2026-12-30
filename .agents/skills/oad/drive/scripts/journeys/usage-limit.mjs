@@ -7,8 +7,8 @@ export default async function usageLimit({ page, expect, step, open, run }) {
   const nowS = () => Math.floor(Date.now() / 1000)
   const spent = `spent-${run}@example.com`
   const fresh = `fresh-${run}@example.com`
-  const account = (id, label, inUse) => ({
-    id, label, disabled: false, kind: "oauth", hint: null, settings: {}, status: "ready", in_use: inUse, cooldown_until: null, cooldown_reason: null,
+  const account = (id, label, next) => ({
+    id, label, disabled: false, kind: "oauth", hint: null, settings: {}, status: "ready", backup: false, next, cooldown_until: null, cooldown_reason: null,
   })
   // A plan with a 5-hour and a weekly window; `weekly` is the weekly window's percent.
   const usage = (weekly) => ({
@@ -70,7 +70,7 @@ export default async function usageLimit({ page, expect, step, open, run }) {
 
   await step("the used-up account says Usage limit reached, not Ready", async () => {
     await expect(row(spent)).toContainText(/Usage limit reached · resets in 5[01]h/)
-    await expect(row(spent)).toContainText("Skipped until its limit resets; the next account is used meanwhile.")
+    await expect(row(spent)).toContainText("Skipped until its limit resets.")
     await expect(row(spent).getByText("Ready", { exact: true })).toHaveCount(0)
     await expect(row(fresh)).toContainText("Ready")
     await row(spent).scrollIntoViewIfNeeded()

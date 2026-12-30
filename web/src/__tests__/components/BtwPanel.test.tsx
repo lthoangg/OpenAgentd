@@ -39,7 +39,7 @@ function renderPanel(countEnabled = true, extra: { chipOnly?: boolean; onReopen?
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <BtwPanel sessionId={S} countEnabled={countEnabled} {...extra} />
+      <BtwPanel sessionId={S} workspace="/w/repo" countEnabled={countEnabled} {...extra} />
     </QueryClientProvider>,
   )
 }

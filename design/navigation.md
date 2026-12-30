@@ -111,14 +111,32 @@ Default), with a 44px touch area.
 
 ## Notices
 
-**Notices** (toasts, the update notice, the TypeScript tools prompt) stack at
-the top right under the header, newest first, so the run deck and Send stay
-clear. A phone puts them at the bottom instead, near the thumb: full width
-between the safe-area insets, just above the composer (or Sessions' New
-session button), newest lowest, and a swipe down dismisses. The update notice
-and the tools prompt are one line each (`NoticeLine`): what it is, then at
-most two buttons, quiet one first. A line does not move, minimize or expand,
-and a failure it runs into goes to a toast.
+**Notices** (toasts, the update notice, the TypeScript tools prompt, a device
+that wants to join) stack at the top right under the header, newest first, so
+the run deck and Send stay clear. A phone puts them at the bottom instead, near
+the thumb: full width between the safe-area insets, just above the composer (or
+Sessions' New session button), newest lowest, and a swipe down dismisses. The
+update notice, the tools prompt and a device's request are one line each
+(`NoticeLine`): what it is, then at most two buttons, quiet one first. A line
+does not move, minimize or expand, and a failure it runs into goes to a toast.
+
+**Task cards** (`components/task-cards/TaskCard`) are the column's one larger
+part, for what waits on another app or device (a provider sign-in, an
+invitation for a new device), or is only read (release notes): 384px wide on a
+desktop, the column's width on a phone, a title, its actions and ×, a body that
+scrolls and the task's buttons fixed under it. A card sits beside the work,
+never over it: no scrim and no focus trap, and one is open at a time. It takes
+the focus when a press opens it and gives it back; Escape inside it closes the
+card only. Settings' own trap lets Tab through to it. Do not open a dialog for
+something a person waits on or reads while working.
+
+A card whose task goes on without it folds instead of closing: − or Escape
+leaves one line (a notice) in its place that says what is awaited, with Open,
+and opening another card folds it. Only a button named for it (Cancel sign-in,
+Cancel invitation) ends the task. A task that fails while folded says so on its
+line, with Dismiss and Retry; one that finishes leaves, with a toast. A
+decision that needs full attention (Review device: is this the right device?)
+still opens a dialog, and closing it answers nothing.
 
 ## Command palette
 

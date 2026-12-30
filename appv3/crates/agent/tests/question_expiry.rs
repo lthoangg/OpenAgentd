@@ -19,22 +19,7 @@ const WINDOW: Duration = Duration::from_millis(300);
 
 /// Roots for this test's process, with `settings` as its `settings.yaml`.
 fn setup(root: &Path, settings: &str) {
-    for (key, directory) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(key, root.join(directory));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), format!("title_generation:\n  enabled: false\n{settings}")).unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+    crate::common::setup_roots_with(root, "mock:mock", settings);
 }
 
 fn ask(id: &str) -> MockTurn {
@@ -257,7 +242,6 @@ async fn past_question(pool: &appv3_db::DbPool, ws: &str, millis_ago: i64, kind:
 async fn after_a_restart_a_question_inside_the_window_still_expires_on_time() {
     let tmp = tempfile::tempdir().unwrap();
     setup(tmp.path(), "");
-    crate::common::set_default_model("mock:mock");
     let pool = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done what I could. Which file?")]));
     let llm: Arc<dyn LlmProvider> = provider.clone();

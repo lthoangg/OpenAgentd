@@ -5,10 +5,11 @@
 //! last, with `None` fields serialised as `null` like `model_dump(mode="json")`.
 //!
 //! `data/sse_events.json` lists every event type per stream and is shared
-//! with the web client: [`check_contract`] panics in debug builds on an
-//! event it does not list, and `web/src/__tests__/api/sse-contract.test.ts`
-//! checks the web unions against it. A new event needs the JSON entry, its
-//! Rust producer, and its web type and handler.
+//! with the web client. `tests/sse_contract.rs` checks the source's event
+//! names against it, [`check_contract`] panics in debug builds on an event it
+//! does not list, and `web/src/__tests__/api/sse-contract.test.ts` checks the
+//! web unions. A new event needs the JSON entry, its Rust producer, and its
+//! web type and handler.
 
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, OnceLock};

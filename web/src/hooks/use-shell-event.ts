@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+// no-restricted-imports exception (.oxlintrc.json): this hook is the shared
+// adapter for native shell events.
 import { listen } from '@tauri-apps/api/event'
 
 /**

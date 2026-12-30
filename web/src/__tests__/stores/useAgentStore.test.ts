@@ -562,6 +562,17 @@ describe("_handleSSEEvent: message", () => {
     expect(block.extra).toEqual({ model: "openai:gpt-5", thinking_level: "high" });
   });
 
+  it("stamps the live answer with the account it came from", () => {
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: agentStream({ status: "working" }) } });
+    useAgentStore.getState()._handleSSEEvent("message", {
+      agent: "lead",
+      text: "hi",
+      metadata: { model: "openai:gpt-5", credential_label: "Work" },
+    });
+    const [block] = useAgentStore.getState().agentStreams.lead.currentBlocks;
+    expect(block.extra).toEqual({ model: "openai:gpt-5", credential_label: "Work" });
+  });
+
   it("stamps live thinking with the model from the delta", () => {
     useAgentStore.setState({ leadName: "lead", agentStreams: { lead: agentStream({ status: "working" }) } });
     useAgentStore.getState()._handleSSEEvent("thinking", {

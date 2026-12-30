@@ -256,7 +256,7 @@ pub async fn relocate_summary(pool: &DbPool, from: &str, to: &str) -> Result<Rel
 /// `to`, in one transaction: sessions, scheduled tasks, sidebar rows (their
 /// own paths and the repository they are filed under), and group
 /// memberships. When `to` already has a row, the two merge: `to`'s row stays
-/// (shown again), `from`'s goes, and group memberships are unioned. A row
+/// (shown again; a hidden or removed row inside the folder stays so), `from`'s goes, and group memberships are unioned. A row
 /// still named after `from`'s folder takes `to`'s folder name.
 ///
 /// Paths in old messages and tool calls are history and stay as they were.
@@ -301,10 +301,15 @@ pub async fn relocate_workspace(pool: &DbPool, from: &str, to: &str) -> Result<(
     }
     for row in &rows {
         let Some(new_path) = rebase_path(&row.path, from, to) else { continue };
+        // The relocated workspace itself is shown; one inside it that the
+        // user hid or removed stays that way.
+        let shown = row.path == from || row.state() == WorkspaceState::Live;
         let existing = get_in(&mut tx, &new_path).await?;
         match existing {
             Some(target) => {
-                transition(&mut tx, &target, WorkspaceEvent::Register { hidden: false }, &now).await?;
+                if shown {
+                    transition(&mut tx, &target, WorkspaceEvent::Register { hidden: false }, &now).await?;
+                }
                 sqlx::query("DELETE FROM coding_workspaces WHERE id = ?").bind(&row.id).execute(&mut *tx).await?;
             }
             None => {
@@ -314,7 +319,9 @@ pub async fn relocate_workspace(pool: &DbPool, from: &str, to: &str) -> Result<(
                     Some(n) => n.to_string(),
                 };
                 sqlx::query("UPDATE coding_workspaces SET path = ?, name = ? WHERE id = ?").bind(&new_path).bind(renamed).bind(&row.id).execute(&mut *tx).await?;
-                transition(&mut tx, row, WorkspaceEvent::Register { hidden: false }, &now).await?;
+                if shown {
+                    transition(&mut tx, row, WorkspaceEvent::Register { hidden: false }, &now).await?;
+                }
             }
         }
     }
@@ -518,6 +525,32 @@ mod tests {
         assert_eq!(members.iter().map(|(_, p)| p.as_str()).collect::<Vec<_>>(), vec![to]);
         // A sibling sharing the prefix is untouched.
         assert!(get_workspace_by_path(&pool, &other).await.unwrap().is_some());
+    }
+
+    /// Only the relocated workspace is brought back to the sidebar. What the
+    /// user hid or removed inside it stays that way.
+    #[tokio::test]
+    async fn relocating_keeps_hidden_and_removed_workspaces_inside_out_of_the_sidebar() {
+        let (d, pool) = fresh().await;
+        let (from, to) = (at(&d, "agentd"), at(&d, "openagentd"));
+        let sub = |root: &str, name: &str| resolve_path(&Path::new(root).join(name).to_string_lossy());
+        upsert_coding_workspace(&pool, &from, "repo", None, None, false, true).await.unwrap();
+        for name in ["shown", "hidden", "removed", "merged-hidden", "merged-shown"] {
+            upsert_coding_workspace(&pool, &sub(&from, name), "folder", Some(&from), None, false, false).await.unwrap();
+        }
+        hide_coding_workspace(&pool, &sub(&from, "hidden")).await.unwrap();
+        mark_coding_workspace_deleted(&pool, &sub(&from, "removed")).await.unwrap();
+        hide_coding_workspace(&pool, &sub(&from, "merged-hidden")).await.unwrap();
+        // Two of them have a hidden row at the new folder already.
+        for name in ["merged-hidden", "merged-shown"] {
+            upsert_coding_workspace(&pool, &sub(&to, name), "folder", Some(&to), None, false, true).await.unwrap();
+        }
+
+        relocate_workspace(&pool, &from, &to).await.unwrap();
+        let listed: Vec<String> = list_visible_coding_workspaces(&pool).await.unwrap().into_iter().map(|w| w.path).collect();
+        assert_eq!(sorted(listed), sorted(vec![to.clone(), sub(&to, "shown"), sub(&to, "merged-shown")]));
+        let removed = get_workspace_by_path(&pool, &sub(&to, "removed")).await.unwrap().unwrap();
+        assert_eq!(removed.state(), WorkspaceState::Deleted);
     }
 
     #[tokio::test]

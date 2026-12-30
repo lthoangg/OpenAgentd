@@ -78,7 +78,7 @@ export interface ComposerProps {
   onDesignFeedbackRemoved?: (feedback: DesignFeedback) => void
   onPlanCommentsRemoved?: (block: PlanCommentsBlock) => void
   onPlanCommentsChange?: (block: PlanCommentsBlock | null) => void
-  onValueChange?: (value: string) => void
+  onValueChange?: (value: string, mentions: readonly string[]) => void
   /** The run deck's "+" control. */
   renderPlus?: (actions: ComposerActions) => ReactNode
   /** Run deck controls: the model chip (before Send). */
@@ -119,7 +119,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   const innerRef = useRef<InputComposerHandle | null>(null)
   useImperativeHandle(ref, () => ({
     focus: (options) => innerRef.current?.focus(options),
-    setValue: (text) => innerRef.current?.setValue(text),
+    setValue: (text, options) => innerRef.current?.setValue(text, options),
     appendValue: (text, options) => innerRef.current?.appendValue(text, options),
     addDesignFeedback: (feedback) => innerRef.current?.addDesignFeedback(feedback),
     addPlanComments: (block) => innerRef.current?.addPlanComments(block),

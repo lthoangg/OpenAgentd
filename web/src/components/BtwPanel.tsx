@@ -38,6 +38,7 @@ import { ExchangeView, SideQuestionsMenu, SIDE_QUESTIONS_COPY as COPY } from './
 
 interface BtwPanelProps {
   sessionId: string | null
+  workspace: string | null
   /** Fetch the stored count for the reopen chip (the session has messages). */
   countEnabled: boolean
   /** Never show the panel, only the chip (the dock shows side questions). */
@@ -46,7 +47,7 @@ interface BtwPanelProps {
   onReopen?: () => void
 }
 
-export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }: BtwPanelProps) {
+export function BtwPanel({ sessionId, workspace, countEnabled, chipOnly = false, onReopen }: BtwPanelProps) {
   const btw = useSideQuestions(sessionId, { countEnabled, listEnabled: chipOnly ? false : undefined })
   const [confirmClear, setConfirmClear] = useState(false)
   const { exchanges, view } = btw
@@ -183,7 +184,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
       </header>
       <div className={cn('min-h-0 scroll-y overscroll-contain touch-pan-y px-3 py-2', !isPhone && 'max-h-[calc(var(--app-vh,100vh)*0.4)]')}>
         {current ? (
-          <ExchangeView exchange={current} sessionId={sessionId} />
+          <ExchangeView exchange={current} sessionId={sessionId} workspace={workspace} />
         ) : btw.isLoading ? (
           <DockLinesSkeleton label="Loading side questions" lines={3} className="oa-fade-in-late py-1" />
         ) : (

@@ -38,7 +38,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { apiBaseUrl } from '@/api/base-url'
-import { listAgentPages, openPreview, previewMode } from '@/api/preview'
+import { listAgentPages, openPreview, previewMode, reportAgentPagesShown } from '@/api/preview'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useQuery } from '@tanstack/react-query'
 import { getAppBackendStatus, isBuiltInServer } from '@/lib/app-backend'
@@ -224,15 +224,6 @@ function useDocumentVisible(): boolean {
   return visible
 }
 
-async function reportShownPages(previewIds: string[]): Promise<void> {
-  try {
-    const { invoke } = await import('@tauri-apps/api/core')
-    await invoke('agent_pages_shown', { previewIds })
-  } catch {
-    // An older shell without the command: its own copies decide.
-  }
-}
-
 /**
  * Tells the shell which agent pages this window's Preview tabs show while
  * it is in sight (none while hidden: a paused tab answers nothing), so the
@@ -244,9 +235,9 @@ function ShellShownPages() {
   const shown = visible ? [...new Set(Object.values(tabs).flatMap((tab) => (tab.previewId ? [tab.previewId] : [])))].sort() : []
   const key = shown.join('\n')
   useEffect(() => {
-    void reportShownPages(key ? key.split('\n') : [])
+    void reportAgentPagesShown(key ? key.split('\n') : [])
   }, [key])
-  useEffect(() => () => void reportShownPages([]), [])
+  useEffect(() => () => void reportAgentPagesShown([]), [])
   return null
 }
 

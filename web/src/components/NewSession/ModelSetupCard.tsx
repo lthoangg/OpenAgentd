@@ -36,15 +36,10 @@ import { inlineFailure } from '@/lib/inline-failure'
 import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 
 // Loaded only when the server has the hosted model.
 const HostedModelOption = lazySurface(() => import('./HostedModelOption'), 'HostedModelOption')
-
-// Opened only to sign in with a subscription.
-const OAuthLoginDialog = lazySurface(
-  () => import('@/components/settings/pages/settings.models/OAuthLoginDialog'),
-  'OAuthLoginDialog',
-)
 
 function shortLabel(provider: ProviderInfo): string {
   return QUICK_PICK_LABELS[provider.id] ?? provider.label
@@ -87,7 +82,6 @@ export function ModelSetupCard({
   const currentModel = readiness.status === 'needs-provider' ? readiness.model : null
   const [selectedId, setSelectedId] = useState<string | null>(needsProvider?.kind === 'api_key' ? needsProvider.id : null)
   const [apiKey, setApiKey] = useState('')
-  const [oauthProvider, setOauthProvider] = useState<ProviderInfo | null>(null)
   // One request at a time and what the last one said (model-setup-state).
   // A ref, so a second press in the same frame finds the first running;
   // ``setup`` mirrors it for drawing.
@@ -176,7 +170,7 @@ export function ModelSetupCard({
   const handlePick = (provider: ProviderInfo) => {
     if (modelSetupMachine.can(modelSetup.current, { type: 'pick' })) move({ type: 'pick' })
     if (provider.kind === 'oauth') {
-      setOauthProvider(provider)
+      useTaskCardStore.getState().startSignIn({ provider })
       return
     }
     setSelectedId((current) => (current === provider.id ? null : provider.id))
@@ -309,7 +303,7 @@ export function ModelSetupCard({
 
       {needsProvider && needsProvider.kind === 'oauth' && (
         <div className="mt-3">
-          <Button size="sm" variant="primary" onClick={() => setOauthProvider(needsProvider)}>
+          <Button size="sm" variant="primary" onClick={() => useTaskCardStore.getState().startSignIn({ provider: needsProvider })}>
             Sign in to {shortLabel(needsProvider)}
           </Button>
         </div>
@@ -347,16 +341,6 @@ export function ModelSetupCard({
           More models
         </Button>
       </div>
-
-      {oauthProvider && (
-        <OAuthLoginDialog
-          provider={oauthProvider}
-          open
-          onOpenChange={(open) => {
-            if (!open) setOauthProvider(null)
-          }}
-        />
-      )}
     </section>
   )
   if (!hosted || (needsProvider && needsProvider.id !== hosted.id)) return card(null)

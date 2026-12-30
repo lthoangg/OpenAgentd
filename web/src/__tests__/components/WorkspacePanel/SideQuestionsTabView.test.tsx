@@ -44,7 +44,7 @@ function renderTab(active = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <SideQuestionsTabView sessionId={S} active={active} />
+      <SideQuestionsTabView sessionId={S} workspace="/w/repo" active={active} />
     </QueryClientProvider>,
   )
 }
@@ -69,6 +69,12 @@ afterEach(() => {
 })
 
 describe('SideQuestionsTabView', () => {
+  it('shows an image an answer names by its full path', async () => {
+    items = [row('a', '![shot](/w/repo/out/a.png)')]
+    renderTab()
+    expect((await screen.findByAltText('shot')).getAttribute('src')).toBe('/api/agent/s1/media/out/a.png')
+  })
+
   it('lists every side question of the session, oldest first', async () => {
     renderTab()
     expect(await screen.findByText('second answer')).toBeTruthy()

@@ -79,7 +79,7 @@ describe('ModelsSettingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     expect(await screen.findByText('ABCD-1234')).toBeTruthy()
-    expect(screen.getByText('Enter it on GitHub to let Copilot in. Keep this window open until you have signed in.')).toBeTruthy()
+    expect(screen.getByText('Enter it on GitHub to let Copilot in.')).toBeTruthy()
     const copyCode = screen.getByLabelText('Copy code')
     // Touch size comes from the one floor every Button gets on a coarse pointer (index.css).
     expect(copyCode.getAttribute('data-slot')).toBe('button')
@@ -89,7 +89,7 @@ describe('ModelsSettingsPage', () => {
     expect(screen.queryByText(/personal ChatGPT account/)).toBeNull()
   })
 
-  it('keeps OAuth dialog connected when mobile reports load failed after success', async () => {
+  it('says signed in and nothing else when mobile reports load failed after success', async () => {
     server.use(
       providersHandler([providerRow('codex', { label: 'Codex', description: 'Codex OAuth provider', kind: 'oauth', is_configured: false, is_saved: false, is_reachable: null })]),
       http.get('http://localhost/api/auth/codex/login', () => new Response(
@@ -113,7 +113,7 @@ describe('ModelsSettingsPage', () => {
     expect(await screen.findByText('Codex')).toBeTruthy()
     fireEvent.click(screen.getAllByRole('button', { name: /Connect/i }).at(-1)!)
 
-    expect(await screen.findByText('Signed in.')).toBeTruthy()
+    expect(await screen.findByText('Signed in to Codex')).toBeTruthy()
     await act(async () => { await Promise.resolve() })
     expect(screen.queryByText('Load failed')).toBeNull()
   })

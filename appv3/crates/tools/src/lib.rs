@@ -181,6 +181,12 @@ pub trait Tool: Send + Sync {
     fn definition_for(&self, _ctx: &ToolContext) -> Value {
         self.definition()
     }
+    /// The arguments with every name spelled the way `run` resolves it, for a
+    /// tool that takes one thing under several spellings: permission rules
+    /// judge these, and these run. `None` when it cannot tell now.
+    fn resolved_args(&self, _ctx: &ToolContext, _args: &Value) -> Option<Value> {
+        None
+    }
     /// Run with raw LLM arguments (already JSON-parsed).
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult;
 }

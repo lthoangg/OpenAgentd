@@ -48,9 +48,12 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
 
 ## Never
 
-- Do anything public or irreversible without asking: `git push`, a `gh`
-  command that writes, a release, signing or store submission, widening auth
-  or the network guard, or product and UI direction (propose it as a plan).
+- Do anything public or irreversible without asking: a `gh` command that
+  writes, a release, signing or store submission, widening auth or the
+  network guard, or product and UI direction (propose it as a plan). One
+  exception: in the maintainer's own checkout (a repository admin), push
+  verified commits straight to `main`, without a PR (`oad/commit`). Everyone
+  else opens a PR. Never force-push.
 - Take an external workspace root without `validate_workspace`
   (`appv3/crates/agent/src/manager.rs`), or join paths inside one by hand: use
   `safe_resolve` / `safe_join`.
@@ -92,14 +95,16 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
   the one it lives in; the path table in `scripts/verify_changed.py` is that
   list. API or SSE changes need backend and web checks, and SSE event types
   must match `appv3/crates/agent/data/sse_events.json`.
-- CI also runs `bun run build` in `web/` (bundle budget, chunk cycles);
+- CI also runs `bun run build` in `web/` (lazy surfaces, chunk cycles);
   `make verify-web` does not.
 - A source checkout runs as development: its database, config, logs and
   telemetry live under the ignored `.openagentd/dev/`, never the installed
   app's state.
-- `pre-commit install` adds a commit hook (hygiene, file-size ceilings,
-  portable-test and secret scans, `oxlint` and `tsc` for `web/src`) and a
+- `pre-commit install` adds a commit hook (hygiene, portable-test and secret scans, `oxlint` and `tsc` for `web/src`) and a
   push hook (`make verify-quick`). Fix what a hook reports; never bypass it.
+  The commit hook takes uncommitted changes out of the checkout while it runs,
+  so never commit during a build or test there; `oad/commit` says when
+  parallel lanes need their own worktrees.
 - The builds and test runs of the verify targets take turns across every
   checkout on the machine (`scripts/machine_lock.py`) and use half the cores
   (`JOBS=…` changes it), so several agents verifying at once do not starve it.

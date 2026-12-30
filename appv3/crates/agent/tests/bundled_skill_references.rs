@@ -7,20 +7,6 @@ use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::json;
 use std::sync::Arc;
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 fn text(out: ToolOutput) -> String {
     match out {
         ToolOutput::Text(t) => t,
@@ -31,7 +17,7 @@ fn text(out: ToolOutput) -> String {
 #[tokio::test]
 async fn self_healing_references_are_readable_but_not_writable() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let stale = root.path().join("cache/v3-builtin-skills/skill-installer");
     std::fs::create_dir_all(&stale).unwrap();
     std::fs::write(stale.join("SKILL.md"), "---\nname: skill-installer\ndescription: old\n---\nold\n").unwrap();

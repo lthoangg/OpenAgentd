@@ -176,11 +176,14 @@ pub async fn resolve_held_question(pool: &DbPool, hold: &QuestionHold, status: &
         ("answered", None) => format_answers_for_model(&row.questions(), row.answers_json().as_ref()),
         _ => resolution_text(status).to_string(),
     };
-    let placeholder = sqlx::query_as::<_, SessionMessage>("SELECT * FROM session_messages WHERE session_id = ? AND tool_call_id = ? LIMIT 1")
-        .bind(&row.session_id)
-        .bind(&row.tool_call_id)
-        .fetch_optional(pool)
-        .await?;
+    // The id alone may name an earlier question's result too; only the open one is marked.
+    let placeholder = sqlx::query_as::<_, SessionMessage>(
+        "SELECT * FROM session_messages WHERE session_id = ? AND tool_call_id = ? AND json_extract(extra, '$.pending_question') ORDER BY seq DESC, id DESC LIMIT 1",
+    )
+    .bind(&row.session_id)
+    .bind(&row.tool_call_id)
+    .fetch_optional(pool)
+    .await?;
     if let Some(p) = placeholder {
         let mut extra = match p.extra_json() {
             Some(Value::Object(m)) => m,

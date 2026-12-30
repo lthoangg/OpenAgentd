@@ -1,4 +1,3 @@
-// size-ceiling: 1108 — split the tray menu formatting from the fetch and cache before adding
 //! Connected OAuth provider usage — fetch + tray formatting.
 //!
 //! Mirrors ``app/api/schemas/settings.py``'s ``ProviderUsageSummaryBody`` /

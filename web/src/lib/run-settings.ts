@@ -63,7 +63,7 @@ export function effectiveRun(session: RunChoice, agent: RunChoice): RunChoice & 
 }
 
 /**
- * The accounts a session can be pinned to, in the order they are tried. One
+ * The accounts a session can be pinned to. One
  * is enough: the account menu then shows its limits and reset times. `null`
  * when there is none (no enabled account, a single-key provider, or a key
  * exported in the server's environment, which overrides the stored ones).
@@ -74,7 +74,7 @@ export function accountChoices(provider: ProviderInfo | undefined): StoredCreden
   if (provider?.kind === 'account') {
     const tag = provider.hosted_account
     if (!tag) return null
-    return [{ id: tag, label: 'OpenAgentd account', disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', in_use: true, cooldown_until: null, cooldown_reason: null }]
+    return [{ id: tag, label: 'OpenAgentd account', disabled: false, kind: 'oauth', hint: null, settings: {}, status: 'ready', backup: false, next: true, cooldown_until: null, cooldown_reason: null }]
   }
   if (!provider || provider.env_pinned || provider.supports_multiple_credentials === false) return null
   const enabled = (provider.stored_credentials ?? []).filter((c) => !c.disabled)
@@ -87,10 +87,11 @@ const usable = (c: StoredCredential) => c.status === 'ready'
 /**
  * The account a session runs on, for the run chip and the picker. A locked
  * account while it has room; else the one that last answered (`servedLabel`,
- * the newest account a turn or a switch named) or the provider's account in
- * use, whichever has room; else the first account with room. With every
- * account limited, the lock or the provider's choice, as the next request
- * waits for it.
+ * the newest account a turn or a switch named), where the session stays while
+ * it has room; else the account next in turn, where a new session starts. A
+ * session leaves a backup as soon as an account in the rotation has room.
+ * With every account limited, the lock or the one next in turn, as the next
+ * request waits for it.
  */
 export function accountInUse(
   accounts: StoredCredential[] | null,
@@ -100,13 +101,11 @@ export function accountInUse(
   if (!accounts || accounts.length === 0) return null
   const locked = lockedId ? accounts.find((c) => c.id === lockedId) ?? null : null
   const served = servedLabel ? accounts.find((c) => c.label === servedLabel) ?? null : null
-  const shared = accounts.find((c) => c.in_use) ?? null
-  // Unlocked, the next request goes to the provider's shared choice; a lock
-  // that fell through stays on the account the session moved to.
-  const order = locked ? [locked, served, shared] : [shared, served]
-  return order.find((c): c is StoredCredential => c !== null && usable(c))
+  const next = accounts.find((c) => c.next) ?? null
+  const relieved = served?.backup === true && accounts.some((c) => !c.backup && usable(c))
+  return [locked, relieved ? null : served, next].find((c): c is StoredCredential => c !== null && usable(c))
     ?? accounts.find(usable)
-    ?? locked ?? shared ?? served ?? accounts[0]
+    ?? locked ?? next ?? served ?? accounts[0]
 }
 
 type QuotaTone = 'muted' | 'warning' | 'error'

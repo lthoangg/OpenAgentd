@@ -88,6 +88,8 @@ stopped turn says why and since when, lists its ways forward and has
 **Copy details**. Content text in cards is at least 12px (`text-xs`);
 `text-meta` is for chips and meta lines.
 
+### The Plan tab on a phone
+
 On a phone the Plan tab's answers are two full-width 44px buttons under the
 thumb (`PlanPhoneAnswers`): the left one sends the comments from the plan
 (**Send comment**, **Send N comments**) or, with none, is **Reply in chat**
@@ -142,6 +144,8 @@ beside it, on a phone and on desktop; its popover has the numbers, where it
 summarizes, and "Summarize now". With a mouse, the
 stacked chip (below) is 36px: its two lines need it.
 
+### The add menu, paste and new lines
+
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Commands and skills, Side question
   and, once the agent has one, Connectors (state in words, Sign in,
   on/off) under them on the sidebar wash. The deck has no connector
@@ -162,6 +166,9 @@ stacked chip (below) is 36px: its two lines need it.
   item the marker goes and the list ends. Enter means the same everywhere,
   code blocks included: ↵ sends, ⇧↵ adds a line, and during a turn ⌘↵ /
   Ctrl+↵ stops it and sends (⌥↵ queues).
+
+### The run chip and its menus
+
 - **The run chip** names the model in sans (`claude-sonnet-4-6`), a label
   rather than an ID to copy, then the thinking level and a pinned account in
   words. The `provider:model` ID is in mono in its tooltip
@@ -194,6 +201,9 @@ stacked chip (below) is 36px: its two lines need it.
   never moves under the typing. A popover placed above its trigger is held by
   its bottom edge (`ui/popover`), so a change of height never leaves it
   hanging.
+
+### The run sheet on phones
+
 - **The run sheet** (phones) holds the same three menus as tabs, one list at
   a time at touch size, in one sheet "Model and thinking" that keeps its
   height on every tab. The tab bar sits at the foot of the sheet, in the
@@ -207,6 +217,9 @@ stacked chip (below) is 36px: its two lines need it.
   the tab changes past 30% of the width or on a flick (design/motion.md →
   Expanding tabs). While the model search has the keyboard up, the bar steps
   aside.
+
+### The ring, Send and the tray
+
 - **The context ring** opens the numbers and "Summarize now".
 - **Send** is a keycap fill until there is something to send, then Bark. It is
   36px on a touch tablet like the controls beside it (32px on a phone), so

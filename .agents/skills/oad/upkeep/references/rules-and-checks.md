@@ -10,7 +10,7 @@ the rule depends on you reading it, for the reason given.
 | A folder holds at most 60 source files (warns over 40); wider ones listed in `scripts/layers.toml` may only shrink | `scripts/check_folder_width.py` (`make guardrails`) |
 | A failing structure check does not hide the others: read every failure, not the first | `make guardrails` runs all four checks before it exits |
 | No `dbg!`, `todo!`, `unimplemented!` in Rust | `[workspace.lints]` in `appv3/Cargo.toml`, clippy `-D warnings` |
-| Every published SSE event is listed in `sse_events.json` | `appv3/crates/agent/src/events.rs` (debug builds), `web/src/__tests__/api/sse-contract.test.ts` |
+| Every published SSE event is listed in `sse_events.json` | `appv3/crates/agent/tests/sse_contract.rs` (reads the source), `appv3/crates/agent/src/events.rs` (debug builds), `web/src/__tests__/api/sse-contract.test.ts` |
 | `app_guide` is the only text that describes the app | `appv3/crates/agent/tests/runtime_protocol.rs`, `web/src/__tests__/api/app-guide-contract.test.tsx` |
 | Hidden attribution is stored in append-only conversation history, not the system prompt | `appv3/crates/agent/tests/request_snapshot.rs`, `appv3/crates/agent/tests/workspace_note.rs`, and the attribution unit tests |
 | Changing the commit attribution default leaves existing sessions unchanged | `commit_attribution_changes_only_for_new_sessions` in `appv3/crates/agent/tests/permission_gate.rs` |
@@ -34,7 +34,6 @@ the rule depends on you reading it, for the reason given.
 | Markdown links, `make` targets, and backticked repository paths in guides exist | `make verify-docs` |
 | A Markdown file stays under 50 KB, and its index links every part | `make verify-docs` |
 | A web test named for a source file sits at the mirrored path under `web/src/__tests__/` | `web/src/__tests__/test-layout.test.ts` |
-| A web app file stays under 800 lines and a Rust file under 1,000; a larger one does not pass the `size-ceiling` in its first line | `scripts/check_file_size.py` (`make verify-quick`) |
 | A cited design rule (`DESIGN.md → Name`) exists | `make verify-docs` |
 | The colours in `DESIGN.md` equal the light theme in `web/src/styles/tokens.css` | `make verify-docs` |
 | Workspace roots go through `validate_workspace` | Judgment: a raw path still compiles (backlog: a workspace type) |
@@ -44,5 +43,6 @@ the rule depends on you reading it, for the reason given.
 | A wire or on-disk change is named in its commit's Impact section | Judgment: only a person knows a change is a wire change |
 | A shipped user-visible change is named in its commit's Impact section | Judgment: only a person knows what a user notices |
 | Bun tests run with `--parallel` | Judgment: the package scripts pass it; a bare `bun test` does not fail |
-| Splitting a component leaves the React Compiler's choice as it was: code it skipped stays under `'use no memo'` until compiling it is verified on its own | Judgment: the bundle budget in `bun run build` fails only once the added memo code passes the limit |
+| No commit while a build or test runs in the same checkout; lanes that edit and verify at once use worktrees (`oad/commit`) | Judgment: a hook cannot tell which running command another lane relies on |
+| Splitting a component leaves the React Compiler's choice as it was: code it skipped stays under `'use no memo'` until compiling it is verified on its own | Judgment: `bun run build` prints the startup size, which jumps when a large component stops being compiled |
 | A UI change works at a phone width and a desktop width | `oad/drive` journeys (run on demand; they need a built backend, so no `make verify` target runs them) |

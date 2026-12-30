@@ -725,6 +725,8 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
             AfterTurn::Done
         };
         let event = DelegationEvent::TurnEnded { outcome: turn, then, error: error.clone() };
+        // Until its report is queued, the sender still waits for it.
+        let _on_the_way = delegation::report::OnTheWay::to(&source);
         let (row, effect) = match delegation::state::transition(pool, &row, &event).await {
             Ok(Moved::To(row, effect)) => (row, effect),
             Ok(Moved::Refused(_) | Moved::Lost) => continue,

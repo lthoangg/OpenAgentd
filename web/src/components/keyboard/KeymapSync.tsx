@@ -24,7 +24,7 @@ import { runPluginCommand } from '@/components/plugins/run-plugin-command'
 import { pluginKeyBindings } from './keymap-model'
 
 export function KeymapSync() {
-  'use no memo' // Rebuilds its entries from the live shortcut table on every render; verify before compiling it.
+  'use no memo' // Entries come from the live shortcut table, which an effect updates after render; memoizing them could miss a remap. Verify before compiling.
   const { data: keymap } = useKeybindingsQuery()
   const { data } = usePluginContributionsQuery()
   useEffect(() => {

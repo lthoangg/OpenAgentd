@@ -1,3 +1,6 @@
+import type { RefObject } from 'react'
+import type { PromptDraft } from '@/stores/useAgentStore/prompt-draft'
+import type { InputComposerHandle } from '../InputComposer'
 /**
  * Small pure helpers shared across the AgentChatView hooks.
  *
@@ -209,6 +212,10 @@ export function filterBaseSlashCommands(ctx: FilterSlashCommandsContext): SlashC
 export async function attachmentToFile(att: MessageAttachment): Promise<File | null> {
   const url = resolveApiUrl(att.url)
   if (!url) return null
+  // Fetches directly (the `no-restricted-globals` exception in
+  // `.oxlintrc.json`): an attachment URL may be the `blob:` URL of an
+  // optimistic upload; `resolveApiUrl` (src/api) already turns a backend
+  // path into its tokenized URL, the rest are browser-local.
   const res = await fetch(url)
   if (!res.ok) return null
   const blob = await res.blob()
@@ -217,4 +224,13 @@ export async function attachmentToFile(att: MessageAttachment): Promise<File | n
     att.original_name ?? att.filename ?? 'attachment',
     { type: att.media_type ?? blob.type },
   )
+}
+
+/** Puts a prompt back in the composer, in place of what it holds; its files follow once read. */
+export function restorePrompt(composer: RefObject<InputComposerHandle | null>, draft: PromptDraft, done?: () => void): void {
+  composer.current?.setValue(draft.content, { mentions: draft.mentions })
+  void Promise.all(draft.attachments.map(attachmentToFile)).then((files) => {
+    composer.current?.setFiles(files.filter((file): file is File => file !== null))
+    done?.()
+  })
 }

@@ -25,7 +25,18 @@ pub fn setup(root: &std::path::Path) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
 }
 
-/// OpenAI-compatible server: the bearer key `limited` gets a quota 429,
+/// What the server refuses some keys with, whatever they ask.
+fn refusal(key: &str) -> Option<(u16, &'static str)> {
+    match key {
+        "revoked" => Some((401, r#"{"error":{"code":"invalid_api_key","message":"Incorrect API key provided."}}"#)),
+        "narrow" => Some((403, r#"{"error":{"message":"This key may not use this model."}}"#)),
+        "down" => Some((503, r#"{"error":{"message":"overloaded"}}"#)),
+        _ => None,
+    }
+}
+
+/// OpenAI-compatible server: the bearer key `limited` gets a quota 429, the
+/// keys of [`refusal`] that answer,
 /// any other key a one-word streamed answer naming the key.
 pub async fn fake_server() -> (String, Arc<Mutex<Vec<String>>>) {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -53,6 +64,8 @@ pub async fn fake_server() -> (String, Arc<Mutex<Vec<String>>>) {
             let resp = if key == "limited" {
                 let body = r#"{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}"#;
                 format!("HTTP/1.1 429 Too Many Requests\r\ncontent-type: application/json\r\nretry-after: 120\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+            } else if let Some((status, body)) = refusal(&key) {
+                format!("HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
             } else {
                 let body = format!(
                     "data: {{\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{{\"index\":0,\"delta\":{{\"content\":\"{key}\"}},\"finish_reason\":null}}]}}\n\ndata: {{\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{{\"index\":0,\"delta\":{{}},\"finish_reason\":\"stop\"}}]}}\n\ndata: [DONE]\n\n"

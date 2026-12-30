@@ -31,6 +31,25 @@ export function modelReadiness(
   return { status: 'ready', model }
 }
 
+/** Whether every key saved for `provider` that could serve a request was refused by it. */
+export function keysRejected(provider: ProviderInfo): boolean {
+  if (provider.env_pinned) return false
+  const used = provider.stored_credentials?.filter((c) => c.status !== 'disabled') ?? []
+  return used.length > 0 && used.every((c) => c.status === 'rejected')
+}
+
+/**
+ * Why `ready` cannot be right for a chat: the model's provider went away, or
+ * refused its key. A refused key does not stop a send, which is how it is
+ * found to work again; the chat only says so.
+ */
+export function keyProblem(providers: readonly ProviderInfo[] | undefined, ready: ModelReadiness): { label: string; model: string; rejected: boolean } | null {
+  if (ready.status === 'needs-provider') return { label: ready.provider.label, model: ready.model, rejected: false }
+  if (ready.status !== 'ready') return null
+  const provider = providers?.find((item) => item.id === ready.model.split(':', 1)[0])
+  return provider && keysRejected(provider) ? { label: provider.label, model: ready.model, rejected: true } : null
+}
+
 export type DetectedProvider = {
   provider: ProviderInfo
   /** saved: a key or sign-in stored here; env: an exported variable; local: a local server that answered. */
@@ -46,7 +65,7 @@ export function detectedProviders(providers: readonly ProviderInfo[] | undefined
   if (!providers) return []
   const out: DetectedProvider[] = []
   for (const provider of providers) {
-    if (!provider.is_configured || provider.is_disconnected) continue
+    if (!provider.is_configured || provider.is_disconnected || keysRejected(provider)) continue
     // The hosted model has its own offer, with the notice (HostedModelOption).
     if (provider.kind === 'account') continue
     if (provider.kind === 'local') {

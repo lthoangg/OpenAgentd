@@ -318,8 +318,16 @@ async fn timers_keep_firing_after_a_background_job_is_interrupted() {
     // The timer's spin is interrupted with no call running.
     tokio::time::sleep(limits.busy * 2).await;
     p.call(&t, "arm", &[], Mode::Value).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(p.call(&t, "check", &[], Mode::Value).await.unwrap().value, json!(true));
+    // The timer fires on its own: poll for it instead of sleeping a fixed time.
+    let mut fired = false;
+    for _ in 0..100 {
+        fired = p.call(&t, "check", &[], Mode::Value).await.unwrap().value == json!(true);
+        if fired {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(fired, "the timer did not fire after the interruption");
 }
 
 #[cfg(unix)]

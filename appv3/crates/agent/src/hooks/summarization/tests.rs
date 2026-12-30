@@ -2,8 +2,11 @@ use super::threshold::cached_custom_threshold;
 use super::*;
 use appv3_providers::mock::MockProvider;
 
-fn hook(keep_last: usize) -> SummarizationHook {
-    hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")])), keep_last)
+mod folded_results;
+mod overflow;
+
+fn hook() -> SummarizationHook {
+    hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")])))
 }
 
 /// The per-model-call threshold read is served from memory until
@@ -39,15 +42,15 @@ fn custom_threshold_is_cached_until_settings_yaml_changes() {
     assert_eq!(cached_custom_threshold(&path), None);
 }
 
-fn hook_with(provider: Arc<MockProvider>, keep_last: usize) -> SummarizationHook {
+fn hook_with(provider: Arc<MockProvider>) -> SummarizationHook {
     SummarizationHook {
         provider,
         model_id: None,
         custom_threshold: Arc::new(|| Some(1)),
-        keep_last,
         summary_prompt: "test summary prompt".into(),
         max_token_length: 0,
         context_window: None,
+        longest_prompt: None,
         min_since_last: 0,
         support_interrupt: true,
         at_last_summary: Mutex::new(0),
@@ -88,8 +91,8 @@ fn mode_note(mode: &str) -> ChatMessage {
     m
 }
 
-async fn compact(keep_last: usize, messages: Vec<ChatMessage>) -> AgentState {
-    compact_with(&hook(keep_last), messages).await
+async fn compact(messages: Vec<ChatMessage>) -> AgentState {
+    compact_with(&hook(), messages).await
 }
 
 fn ctx() -> RunContext {
@@ -140,23 +143,26 @@ async fn forced_compaction_marks_its_summary() {
         summary.meta().extra.as_ref().and_then(|e| e.get("forced")).cloned()
     };
 
-    let auto = compact(0, history()).await;
+    let auto = compact(history()).await;
     assert_eq!(forced_of(&auto), None);
 
     let mut state = AgentState::new(history(), String::new());
     state.mode = RunMode::Compaction;
-    assert!(hook(0).summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
+    assert!(hook().summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
     assert_eq!(forced_of(&state), Some(json!(true)));
 }
 
 /// Anthropic binds a signed thinking block to the conversation before
-/// it. Our summary replaces that conversation, so a kept turn sent with
-/// its old thinking fails with "bound to a different conversation".
+/// it. Our summary replaces that conversation, so a reply kept for the skill
+/// it loaded fails with "bound to a different conversation" if it is sent
+/// with its old thinking.
 #[tokio::test]
-async fn kept_turns_lose_their_signed_thinking_after_a_summary() {
+async fn a_reply_kept_for_its_skill_loses_its_signed_thinking() {
+    let [call, result] = tool_turn("s1", "skill", json!({"skill_name": "deploy"}), "SKILL BODY");
     let thought = |text: &str| {
         let mut a = appv3_providers::AssistantMessage {
             content: Some(text.into()),
+            tool_calls: call.as_assistant().unwrap().tool_calls.clone(),
             reasoning_content: Some("why".into()),
             reasoning_signature: Some("sig".into()),
             raw_content_blocks: Some(vec![json!({"type": "thinking", "thinking": "why", "signature": "sig"}), json!({"type": "text", "text": text})]),
@@ -167,14 +173,14 @@ async fn kept_turns_lose_their_signed_thinking_after_a_summary() {
         a.meta.extra = Some(extra);
         ChatMessage::Assistant(a)
     };
-    let history = vec![ChatMessage::user("one"), thought("first reply"), ChatMessage::user("two"), thought("second reply")];
 
-    let state = compact(1, history).await;
+    let state = compact(vec![ChatMessage::user("one"), thought("Loading it."), result]).await;
 
-    let (_, kept) = find(&state, "second reply");
+    let (_, kept) = find(&state, "Loading it.");
+    assert!(!kept.meta().exclude_from_context);
     let ChatMessage::Assistant(a) = kept else { panic!("not an assistant message") };
     assert_eq!(a.reasoning_signature, None);
-    assert_eq!(a.raw_content_blocks.as_deref(), Some(&[json!({"type": "text", "text": "second reply"})][..]));
+    assert_eq!(a.raw_content_blocks.as_deref(), Some(&[json!({"type": "text", "text": "Loading it."})][..]));
     assert_eq!(a.reasoning_content.as_deref(), Some("why"), "the readable reasoning stays");
     assert!(a.meta.extra.as_ref().is_none_or(|e| !e.contains_key("reasoning_signature")));
 }
@@ -185,25 +191,41 @@ fn save_plan(dir: &std::path::Path, body: &str) {
     plan::save_agent(dir, plan::PlanTarget::DataDir, plan::PlanChange::Write(body)).unwrap();
 }
 
-/// A pinned `<session_plan>` note as an earlier compaction left it.
-fn plan_note() -> ChatMessage {
-    let mut m = ChatMessage::user(format!("<session_plan path=\"plan.md\">\n{PLAN}\n</session_plan>"));
-    let meta = m.meta_mut();
-    meta.kind = "note".into();
-    meta.pinned = true;
-    let mut extra = Map::new();
-    extra.insert("hidden_from_user".into(), json!(true));
-    extra.insert(plan::SESSION_PLAN_KEY.into(), json!(true));
-    meta.extra = Some(extra);
-    m
-}
-
 fn plan_notes(state: &AgentState) -> Vec<(usize, &ChatMessage)> {
     state.messages.iter().enumerate().filter(|(_, m)| extra_truthy(m, plan::SESSION_PLAN_KEY)).collect()
 }
 
 fn summariser_request(provider: &MockProvider, call: usize) -> Vec<ChatMessage> {
     provider.calls.lock().unwrap()[call].0.clone()
+}
+
+#[tokio::test]
+async fn image_compaction_bounds_only_the_request_in_both_modes() {
+    use appv3_providers::ContentBlock;
+    let image = ContentBlock::ImageData { data: "A".repeat(12 * 1024 * 1024).into(), media_type: "image/png".into() };
+    for forced in [false, true] {
+        let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
+        let [call, mut result] = tool_turn("r", "read", json!({"path":"image.png"}), "read image");
+        let ChatMessage::Tool { parts, .. } = &mut result else { unreachable!() };
+        *parts = Some(vec![image.clone(); 3]);
+        let mut state = AgentState::new(vec![ChatMessage::user("inspect"), call, result], String::new());
+        if forced {
+            state.mode = RunMode::Compaction;
+        }
+        assert!(hook_with(provider.clone()).summarise(&ctx(), &mut state, "sys").await);
+        let request = summariser_request(&provider, 0);
+        let count = |msgs: &[ChatMessage]| {
+            msgs.iter()
+                .map(|m| match m {
+                    ChatMessage::Tool { parts: Some(p), .. } => p.iter().filter(|b| **b == image).count(),
+                    _ => 0,
+                })
+                .sum::<usize>()
+        };
+        assert_eq!(count(&request), 2);
+        assert_eq!(count(&state.messages), 3);
+        assert_eq!(count(&state.messages_for_llm()), 0);
+    }
 }
 
 /// A `<workspace>` or `<project_instructions>` note as
@@ -235,7 +257,7 @@ const ATTRIBUTION: &str = "<attribution>Commit and pull request instructions.</a
 #[tokio::test]
 async fn workspace_and_project_instructions_stay_through_compaction() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     let mut state = compact_with(
         &hook,
         vec![
@@ -271,21 +293,18 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
 #[tokio::test]
 async fn only_the_newest_workspace_and_instructions_notes_survive_compaction() {
     let (ws2, rules2) = ("<workspace>\nYour workspace is now `/other`.\n</workspace>", "<project_instructions source=\"AGENTS.md\">\nOther rule.\n</project_instructions>");
-    let state = compact(
-        0,
-        vec![
-            workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
-            workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
-            workspace_note(appv3_db::DATE_NOTE_KEY, DAY1),
-            ChatMessage::user("Fix it."),
-            ChatMessage::assistant("Fixed."),
-            workspace_note(appv3_db::WORKSPACE_NOTE_KEY, ws2),
-            workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, rules2),
-            workspace_note(appv3_db::DATE_NOTE_KEY, DAY2),
-            ChatMessage::user("Port it."),
-            ChatMessage::assistant("Ported."),
-        ],
-    )
+    let state = compact(vec![
+        workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
+        workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
+        workspace_note(appv3_db::DATE_NOTE_KEY, DAY1),
+        ChatMessage::user("Fix it."),
+        ChatMessage::assistant("Fixed."),
+        workspace_note(appv3_db::WORKSPACE_NOTE_KEY, ws2),
+        workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, rules2),
+        workspace_note(appv3_db::DATE_NOTE_KEY, DAY2),
+        ChatMessage::user("Port it."),
+        ChatMessage::assistant("Ported."),
+    ])
     .await;
 
     assert!(visible(&state, ws2) && visible(&state, rules2) && visible(&state, DAY2));
@@ -309,21 +328,18 @@ fn skills_note(text: &str, full: bool, skills: &[(&str, &str)]) -> ChatMessage {
 #[tokio::test]
 async fn compaction_keeps_a_full_skill_list() {
     let (full, delta) = ("<available_skills>\nFULL deploy\n</available_skills>", "<available_skills>\nADDED review\n</available_skills>");
-    let kept = compact(0, vec![skills_note(full, true, &[("deploy", "Ship.")]), ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")]).await;
+    let kept = compact(vec![skills_note(full, true, &[("deploy", "Ship.")]), ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")]).await;
     let (i, note) = find(&kept, full);
     assert!(visible(&kept, full) && note.meta().pinned && i < summary_index(&kept));
 
-    let state = compact(
-        0,
-        vec![
-            skills_note(full, true, &[("deploy", "Ship.")]),
-            ChatMessage::user("Fix it."),
-            ChatMessage::assistant("Fixed."),
-            skills_note(delta, false, &[("deploy", "Ship."), ("review", "Review.")]),
-            ChatMessage::user("Port it."),
-            ChatMessage::assistant("Ported."),
-        ],
-    )
+    let state = compact(vec![
+        skills_note(full, true, &[("deploy", "Ship.")]),
+        ChatMessage::user("Fix it."),
+        ChatMessage::assistant("Fixed."),
+        skills_note(delta, false, &[("deploy", "Ship."), ("review", "Review.")]),
+        ChatMessage::user("Port it."),
+        ChatMessage::assistant("Ported."),
+    ])
     .await;
     assert!(!visible(&state, full) && !visible(&state, delta), "both folded away");
     let restated = crate::skills_note::full_text(&[("deploy".to_string(), "Ship.".to_string()), ("review".into(), "Review.".into())].into_iter().collect());
@@ -345,21 +361,18 @@ fn agents_note(text: &str, full: bool, agents: &[(&str, &str)]) -> ChatMessage {
 #[tokio::test]
 async fn compaction_keeps_a_full_agent_list() {
     let (full, delta) = ("<agents>\nFULL media\n</agents>", "<agents>\nADDED writer\n</agents>");
-    let kept = compact(0, vec![agents_note(full, true, &[("media", "Edits video.")]), ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")]).await;
+    let kept = compact(vec![agents_note(full, true, &[("media", "Edits video.")]), ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")]).await;
     let (i, note) = find(&kept, full);
     assert!(visible(&kept, full) && note.meta().pinned && i < summary_index(&kept));
 
-    let state = compact(
-        0,
-        vec![
-            agents_note(full, true, &[("media", "Edits video.")]),
-            ChatMessage::user("Fix it."),
-            ChatMessage::assistant("Fixed."),
-            agents_note(delta, false, &[("media", "Edits video."), ("writer", "Writes docs.")]),
-            ChatMessage::user("Port it."),
-            ChatMessage::assistant("Ported."),
-        ],
-    )
+    let state = compact(vec![
+        agents_note(full, true, &[("media", "Edits video.")]),
+        ChatMessage::user("Fix it."),
+        ChatMessage::assistant("Fixed."),
+        agents_note(delta, false, &[("media", "Edits video."), ("writer", "Writes docs.")]),
+        ChatMessage::user("Port it."),
+        ChatMessage::assistant("Ported."),
+    ])
     .await;
     assert!(!visible(&state, full) && !visible(&state, delta), "both folded away");
     let restated = crate::agents_note::full_text(&[("media".to_string(), "Edits video.".to_string()), ("writer".into(), "Writes docs.".into())].into_iter().collect());
@@ -379,7 +392,7 @@ async fn compaction_lists_the_background_commands_still_running_after_the_summar
     let spec = jobs::Start { session_id: "s-compact", dir: dir.path().join(jobs::DIR), command: "make dev", description: "", wait: false, reports: true, check_in: None };
     let job = jobs::start(cmd, spec).unwrap();
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider, 0);
+    let hook = hook_with(provider);
     let ctx = RunContext { session_id: Some("s-compact".into()), ..ctx() };
     let mut state = AgentState::new(vec![ChatMessage::user("Start the server."), ChatMessage::assistant("Started.")], String::new());
     assert!(hook.summarise(&ctx, &mut state, "sys").await);
@@ -401,7 +414,7 @@ async fn compaction_lists_the_background_commands_still_running_after_the_summar
     assert!(notes(&state).iter().all(|(_, m)| m.meta().exclude_from_context), "a stale note stayed in context");
 }
 
-/// Coding workspaces keep no assistant message verbatim, so without the
+/// A summary keeps no assistant message verbatim, so without the
 /// note the approved plan only survived as summary bullets and the agent
 /// drifted off it after compaction.
 #[tokio::test]
@@ -409,7 +422,7 @@ async fn compaction_restates_the_saved_plan_before_the_summary() {
     let dir = tempfile::tempdir().unwrap();
     save_plan(dir.path(), PLAN);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider.clone(), 0).with_plan_dir(dir.path().to_path_buf());
+    let hook = hook_with(provider.clone()).with_plan_dir(dir.path().to_path_buf());
     let state =
         compact_with(&hook, vec![mode_note("code"), ChatMessage::user("Plan it."), ChatMessage::assistant("Plan submitted."), ChatMessage::assistant("Implementing step 1.")])
             .await;
@@ -431,7 +444,7 @@ async fn a_later_compaction_replaces_the_plan_note() {
     let dir = tempfile::tempdir().unwrap();
     save_plan(dir.path(), PLAN);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider.clone(), 0).with_plan_dir(dir.path().to_path_buf());
+    let hook = hook_with(provider.clone()).with_plan_dir(dir.path().to_path_buf());
     let mut state = compact_with(&hook, vec![ChatMessage::user("Plan it."), ChatMessage::assistant("Plan written.")]).await;
     save_plan(dir.path(), "## Steps\n1. Build\n2. Test\n3. Ship");
     state.messages.push(ChatMessage::user("Add a ship step."));
@@ -482,7 +495,7 @@ fn goal_note() -> ChatMessage {
 #[tokio::test]
 async fn summary_request_extends_the_main_turn_with_a_live_goal_note() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     let mut state = AgentState::new(
         vec![mode_note("code"), goal_note(), ChatMessage::user("Redesign settings."), ChatMessage::assistant("Step 1 done."), ChatMessage::assistant("Step 2 done.")],
         String::new(),
@@ -498,7 +511,7 @@ async fn second_summary_request_extends_the_main_turn_with_the_plan_note() {
     let dir = tempfile::tempdir().unwrap();
     save_plan(dir.path(), PLAN);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider.clone(), 0).with_plan_dir(dir.path().to_path_buf());
+    let hook = hook_with(provider.clone()).with_plan_dir(dir.path().to_path_buf());
     let mut state = compact_with(&hook, vec![mode_note("code"), ChatMessage::user("Build it."), ChatMessage::assistant("Building.")]).await;
     state.messages.push(ChatMessage::user("Now test it."));
     state.messages.push(ChatMessage::assistant("Tests pass."));
@@ -512,7 +525,7 @@ async fn second_summary_request_extends_the_main_turn_with_the_plan_note() {
 #[tokio::test]
 async fn live_goal_note_is_summarised_like_any_message() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     let note = goal_note();
     let note_text = note.content().unwrap().to_string();
     let mut state = AgentState::new(vec![note, ChatMessage::user("Redesign settings."), ChatMessage::assistant("Step 1 done.")], String::new());
@@ -537,33 +550,10 @@ fn summary_prompts_carry_an_active_goal_note_forward() {
 async fn no_plan_file_adds_no_note_or_rule() {
     let dir = tempfile::tempdir().unwrap();
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider.clone(), 0).with_plan_dir(dir.path().to_path_buf());
+    let hook = hook_with(provider.clone()).with_plan_dir(dir.path().to_path_buf());
     let state = compact_with(&hook, vec![ChatMessage::user("Hi."), ChatMessage::assistant("Hello.")]).await;
     assert!(plan_notes(&state).is_empty());
     assert!(!summariser_request(&provider, 0).last().unwrap().content().unwrap().contains(plan::PLAN_SUMMARY_RULE));
-}
-
-#[tokio::test]
-async fn plan_note_still_in_the_kept_window_is_not_duplicated() {
-    let dir = tempfile::tempdir().unwrap();
-    save_plan(dir.path(), PLAN);
-    let hook = hook(2).with_plan_dir(dir.path().to_path_buf());
-    let state = compact_with(
-        &hook,
-        vec![
-            ChatMessage::user("first"),
-            ChatMessage::assistant("first reply"),
-            ChatMessage::user("second"),
-            ChatMessage::assistant("second reply"),
-            plan_note(),
-            ChatMessage::user("third"),
-            ChatMessage::assistant("third reply"),
-        ],
-    )
-    .await;
-    let notes = plan_notes(&state);
-    assert_eq!(notes.len(), 1, "the kept note is not restated again");
-    assert!(!notes[0].1.meta().exclude_from_context);
 }
 
 /// A mid-turn compaction leaves the agent resuming from the summary
@@ -572,7 +562,7 @@ async fn plan_note_still_in_the_kept_window_is_not_duplicated() {
 /// keep the plain summary.
 #[tokio::test]
 async fn the_model_sees_the_summary_framed_as_a_handoff() {
-    let state = compact(0, vec![ChatMessage::user("Fix the login bug."), ChatMessage::assistant("Reading auth.rs.")]).await;
+    let state = compact(vec![ChatMessage::user("Fix the login bug."), ChatMessage::assistant("Reading auth.rs.")]).await;
     let stored = &state.messages[summary_index(&state)];
     assert_eq!(stored.content(), Some("Summary."), "the stored summary must stay unwrapped");
 
@@ -588,7 +578,7 @@ async fn the_model_sees_the_summary_framed_as_a_handoff() {
 #[tokio::test]
 async fn the_summariser_sees_a_prior_summary_as_the_main_model_did() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     let mut state = compact_with(&hook, vec![ChatMessage::user("Fix the login bug."), ChatMessage::assistant("Reading auth.rs.")]).await;
     let main_view = state.messages_for_llm().into_iter().find(|m| m.meta().is_summary()).unwrap();
     state.messages.push(ChatMessage::user("Also fix logout."));
@@ -601,7 +591,7 @@ async fn the_summariser_sees_a_prior_summary_as_the_main_model_did() {
     assert!(prior.content().unwrap().starts_with(main_view.content().unwrap()), "{:?}", prior.content());
 }
 
-/// The handoff needs the verbatim latest request (coding keeps no message
+/// The handoff needs the verbatim latest request (a summary keeps no message
 /// verbatim) and the user's open task list, which otherwise shrinks to a
 /// one-line paraphrase and has to be pasted in again.
 #[test]
@@ -629,6 +619,14 @@ fn coding_summary_template_keeps_sections_in_order() {
     assert!(prompt.contains("Start your response with exactly `## Goal`."));
 }
 
+/// "Make the second one shorter" needs the text the assistant last wrote,
+/// and the summary is all that is left of it.
+#[test]
+fn chat_summary_quotes_a_draft_the_user_may_still_refer_to() {
+    let prompt = prompts::s("summary_chat");
+    assert!(prompt.contains("quote a draft, a list of options, or an open question verbatim"));
+}
+
 #[test]
 fn plan_rule_keeps_plan_steps_out_of_open_work() {
     assert!(plan::PLAN_SUMMARY_RULE.contains("Open Work From the User"));
@@ -645,7 +643,7 @@ fn summary_instruction(provider: &MockProvider, call: usize) -> String {
 #[tokio::test]
 async fn the_summariser_is_told_which_message_the_user_wrote() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     compact_with(
         &hook,
         vec![ChatMessage::user("Plan the login fix."), ChatMessage::assistant("Plan submitted."), mode_note("code"), ChatMessage::assistant("Implementing step 1.")],
@@ -669,7 +667,7 @@ async fn a_goal_reminder_is_not_the_latest_request() {
     reminder.meta_mut().extra = Some(extra);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     compact_with(
-        &hook_with(provider.clone(), 0),
+        &hook_with(provider.clone()),
         vec![ChatMessage::user("Make the tests pass."), ChatMessage::assistant("Ran tests."), reminder, ChatMessage::assistant("Fixed one.")],
     )
     .await;
@@ -683,7 +681,7 @@ async fn a_goal_reminder_is_not_the_latest_request() {
 #[tokio::test]
 async fn no_new_prompt_since_the_prior_summary_keeps_its_request() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider.clone(), 0);
+    let hook = hook_with(provider.clone());
     let mut state = compact_with(&hook, vec![ChatMessage::user("Fix the login bug."), ChatMessage::assistant("Reading auth.rs.")]).await;
     state.messages.push(mode_note("code"));
     state.messages.push(ChatMessage::assistant("Editing auth.rs."));
@@ -704,7 +702,7 @@ async fn a_workspace_request_is_quoted_without_its_routing_header() {
     sent.meta_mut().extra = Some(extra);
     let sent = crate::history::apply_llm_content_overrides(vec![sent]).remove(0);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    compact_with(&hook_with(provider.clone(), 0), vec![sent, ChatMessage::assistant("Updating.")]).await;
+    compact_with(&hook_with(provider.clone()), vec![sent, ChatMessage::assistant("Updating.")]).await;
 
     let instruction = summary_instruction(&provider, 0);
     assert!(instruction.contains("<latest_user_message>\nUpdate the site for v3.30.\n</latest_user_message>"), "{instruction}");
@@ -731,7 +729,7 @@ async fn a_fork_keeps_its_task_not_the_first_copied_prompt() {
         m
     };
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider, 0).keeping_brief();
+    let hook = hook_with(provider).keeping_brief();
     let state = compact_with(
         &hook,
         vec![
@@ -757,7 +755,7 @@ fn sent_max_tokens(provider: &MockProvider, call: usize) -> Option<i64> {
 #[tokio::test]
 async fn summary_budget_shrinks_to_the_room_left_in_the_context() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let mut hook = hook_with(provider.clone(), 0);
+    let mut hook = hook_with(provider.clone());
     hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
     hook.context_window = Some(262_144);
     let history = "x".repeat(700_000);
@@ -771,7 +769,7 @@ async fn summary_budget_shrinks_to_the_room_left_in_the_context() {
 #[tokio::test]
 async fn summary_budget_keeps_the_cap_when_the_context_has_room() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let mut hook = hook_with(provider.clone(), 0);
+    let mut hook = hook_with(provider.clone());
     hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
     hook.context_window = Some(262_144);
     compact_with(&hook, vec![ChatMessage::user("x".repeat(40_000)), reply_with_usage("Done.", 12_000)]).await;
@@ -783,7 +781,7 @@ async fn summary_budget_keeps_the_cap_when_the_context_has_room() {
 #[tokio::test]
 async fn unknown_context_window_sends_no_max_tokens() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let mut hook = hook_with(provider.clone(), 0);
+    let mut hook = hook_with(provider.clone());
     hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
     compact_with(&hook, vec![ChatMessage::user("Hi."), reply_with_usage("Hello.", 246_735)]).await;
     assert_eq!(sent_max_tokens(&provider, 0), None);
@@ -802,13 +800,13 @@ async fn on_summary_runs_only_after_a_successful_summary() {
     let ctx = RunContext { session_id: Some("s-retitle".into()), ..ctx() };
     let history = || vec![ChatMessage::user("Fix the login page."), ChatMessage::assistant("Done."), mode_note("code")];
 
-    let hook = hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")])), 0).with_on_summary(record(&seen));
+    let hook = hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]))).with_on_summary(record(&seen));
     let mut state = AgentState::new(history(), String::new());
     assert!(hook.summarise(&ctx, &mut state, "sys").await);
     assert_eq!(*seen.lock().unwrap(), vec![("s-retitle".to_string(), "Summary.".to_string(), Some("Fix the login page.".to_string()))]);
 
     // An empty summary writes nothing and calls nothing.
-    let hook = hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("")])), 0).with_on_summary(record(&seen));
+    let hook = hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("")]))).with_on_summary(record(&seen));
     let mut state = AgentState::new(history(), String::new());
     assert!(!hook.summarise(&ctx, &mut state, "sys").await);
     assert_eq!(seen.lock().unwrap().len(), 1);
@@ -819,7 +817,7 @@ async fn on_summary_runs_only_after_a_successful_summary() {
 #[tokio::test]
 async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text(""), MockProvider::text("Summary.")]));
-    let hook = hook_with(provider.clone(), 1);
+    let hook = hook_with(provider.clone());
     let mut state =
         AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed."), ChatMessage::user("More."), ChatMessage::assistant("Done.")], String::new());
     state.last_prompt_tokens = 100;
@@ -857,7 +855,7 @@ async fn compaction_puts_the_session_log_just_before_the_summary() {
     history.extend(edit("c2", "src/main.rs"));
     history.push(ChatMessage::assistant("Still failing."));
 
-    let state = compact(0, history).await;
+    let state = compact(history).await;
 
     let notes = log_notes(&state);
     assert_eq!(notes.len(), 1, "one session log in context");
@@ -875,7 +873,7 @@ async fn compaction_puts_the_session_log_just_before_the_summary() {
 #[tokio::test]
 async fn a_second_compaction_keeps_what_the_first_log_recorded() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider, 0);
+    let hook = hook_with(provider);
     let mut first = vec![ChatMessage::user("Fix it.")];
     first.extend(edit("c1", "src/a.rs"));
     first.extend(tool_turn("c2", "shell", json!({"command": "make test"}), "[Failed — exit code 2]"));
@@ -898,7 +896,7 @@ async fn a_second_compaction_keeps_what_the_first_log_recorded() {
 
 #[tokio::test]
 async fn a_session_without_tool_calls_gets_no_session_log() {
-    let state = compact(0, vec![ChatMessage::user("Hi."), ChatMessage::assistant("Hello.")]).await;
+    let state = compact(vec![ChatMessage::user("Hi."), ChatMessage::assistant("Hello.")]).await;
     assert!(log_notes(&state).is_empty());
 }
 
@@ -934,7 +932,7 @@ async fn a_summary_refused_over_media_is_asked_again_without_it() {
     };
 
     let provider = Arc::new(MockProvider::new(vec![refused(), MockProvider::text("Summary.")]));
-    let state = compact_with(&hook_with(provider.clone(), 0), watch()).await;
+    let state = compact_with(&hook_with(provider.clone()), watch()).await;
     summary_index(&state);
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
     let parts: Vec<ContentBlock> = summariser_request(&provider, 1)
@@ -949,8 +947,26 @@ async fn a_summary_refused_over_media_is_asked_again_without_it() {
 
     let provider = Arc::new(MockProvider::new(vec![refused(), MockProvider::text("Summary.")]));
     let mut state = AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")], String::new());
-    assert!(!hook_with(provider.clone(), 0).summarise(&ctx(), &mut state, "sys").await);
+    assert!(!hook_with(provider.clone()).summarise(&ctx(), &mut state, "sys").await);
     assert_eq!(provider.calls.lock().unwrap().len(), 1, "no media: the refusal stands");
+}
+
+/// llama-server without a projector refuses images with a 500: the summary
+/// goes again without them, not five times with them.
+#[tokio::test(start_paused = true)]
+async fn a_summary_refused_over_images_with_a_server_error_is_asked_again_without_them() {
+    let body = r#"{"error":{"code":500,"message":"image input is not supported - hint: provide the mmproj","type":"server_error"}}"#;
+    let refusal = appv3_providers::mock::MockTurn::Error(appv3_providers::ProviderError::http(500, "http://localhost:8080/v1", body.into(), vec![]));
+    let picture = ChatMessage::User {
+        content: None,
+        parts: Some(vec![ContentBlock::text("look"), ContentBlock::ImageData { data: "iVBORw0KGgo=".into(), media_type: "image/png".into() }]),
+        meta: Default::default(),
+    };
+    let provider = Arc::new(MockProvider::new(vec![refusal, MockProvider::text("Summary.")]));
+    let state = compact_with(&hook_with(provider.clone()), vec![picture, ChatMessage::assistant("Seen.")]).await;
+    summary_index(&state);
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    assert!(!format!("{:?}", summariser_request(&provider, 1)).contains("ImageData"));
 }
 
 /// A provider may let a summary request call a tool (Gemini keeps the
@@ -961,7 +977,7 @@ async fn a_summary_that_calls_a_tool_is_asked_again_without_tools() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "read", "{}"), MockProvider::text("Summary.")]));
     let mut state = AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")], String::new());
     state.tool_defs = vec![json!({"type": "function", "function": {"name": "read", "parameters": {"type": "object"}}})];
-    assert!(hook_with(provider.clone(), 0).summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
+    assert!(hook_with(provider.clone()).summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
     summary_index(&state);
     let calls = provider.calls.lock().unwrap();
     assert_eq!(calls.len(), 2);

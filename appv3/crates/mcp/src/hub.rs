@@ -20,6 +20,7 @@
 
 use crate::tool::McpTool;
 use crate::{project, McpManager, RunnerState, ServerState, ServerStatus};
+use appv3_agent::permissions::without_server;
 use appv3_agent::plugins::{extra_tools, ExtraTool};
 use appv3_tools::args::Args;
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
@@ -223,6 +224,13 @@ fn parse_arguments(v: Option<&Value>) -> Result<Map<String, Value>, ToolError> {
     }
 }
 
+/// The one of `server`'s `tools` a call names. A tool whose own name starts
+/// with the server's wins over the spelling with the server in front.
+fn named<'t>(tools: &'t [Found], server: &str, tool: &str) -> Option<&'t Found> {
+    let find = |name: &str| tools.iter().find(|t| t.tool() == name);
+    find(tool).or_else(|| find(without_server(server, tool)?))
+}
+
 /// The plugins `tools` come from, in order.
 fn plugin_names(tools: &[Arc<ExtraTool>]) -> Vec<String> {
     let mut names: Vec<String> = vec![];
@@ -388,11 +396,7 @@ impl McpHubTool {
             self.check_server(server, &plugins, workspace)?;
         }
         let tools = self.candidates(Some(server), &plugin_tools, workspace);
-        // Also take the `<server>_<tool>` name older transcripts used, and
-        // `<plugin>/<tool>`, how Settings names a plugin's tool.
-        let bare = ["_", ".", "/"].iter().find_map(|sep| tool.strip_prefix(&format!("{server}{sep}")));
-        let found = tools.iter().find(|t| t.tool() == tool).or_else(|| bare.and_then(|b| tools.iter().find(|t| t.tool() == b))).cloned();
-        let Some(t) = found else {
+        let Some(t) = named(&tools, server, tool).cloned() else {
             let close: Vec<String> = rank(tool, Some(server), &tools, 3).iter().map(|t| t.tool().to_string()).collect();
             let hint = if close.is_empty() { " Search to see its tools.".to_string() } else { format!(" Closest: {}.", close.join(", ")) };
             let owner = if from_plugin { format!("Plugin '{server}'") } else { format!("MCP server '{server}'") };
@@ -473,6 +477,17 @@ impl Tool for McpHubTool {
             self.describe(workspace)
         });
         definition(&servers)
+    }
+
+    /// A call with its tool's real name, so a rule for the tool matches every
+    /// spelling [`named`] takes.
+    fn resolved_args(&self, ctx: &ToolContext, args: &Value) -> Option<Value> {
+        let field = |k: &str| args.get(k).and_then(Value::as_str).map(str::trim);
+        let (server, tool) = (field("server")?, field("tool")?);
+        let tools = self.candidates(Some(server), &self.plugin_tools(), ctx.workspace.as_deref());
+        let mut out = args.clone();
+        out["tool"] = json!(named(&tools, server, tool)?.tool());
+        Some(out)
     }
 
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {

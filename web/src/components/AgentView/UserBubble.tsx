@@ -25,7 +25,7 @@ import { Collapsible } from '@/components/ui/collapsible'
 import type { MessageAttachment } from '@/api/types'
 import { Chip, chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
-import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
+import { PINNED_HEADER, useStickyFold } from '@/hooks/transcript-scroll/useStickyFold'
 import { useImageBox } from '@/lib/image-size'
 import { DURATIONS_S, EASINGS, cssEasing } from '@/lib/motion'
 import { replyLabel, type ReplyFrom, type SentFrom } from '@/utils/workspace-messages'
@@ -338,7 +338,6 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
             <img
               src={item.src}
               alt={item.name}
-              loading="lazy"
               width={box.width}
               height={box.height}
               data-pending={box.pending ? '' : undefined}

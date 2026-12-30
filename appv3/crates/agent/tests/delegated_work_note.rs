@@ -103,7 +103,6 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
     lead.say("build it").await;
     lead.team(json!({"message": "Port the parser."})).await;
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
-    // Enough replies that chat mode keeps its last three after the summary.
     lead.say("one").await;
     lead.say("two").await;
     // The mock reports 10 prompt tokens per call: the next turn summarises before its first answer.
@@ -118,8 +117,7 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
         (wire(&calls[5].0), wire(&calls[6].0))
     };
     assert!(after_summary.iter().any(|m| m.contains("SUMMARY-OF-THE-SESSION")) && after_summary.iter().any(|m| m.contains("<delegated_work>")), "{after_summary:#?}");
-    // Chat mode keeps its last replies after the summary; coding keeps none.
-    assert_eq!(after_summary.iter().any(|m| m.ends_with(": Answer two.")), chat, "{after_summary:#?}");
+    assert!(!after_summary.iter().any(|m| m.contains("Answer two.")), "the summary replaces every reply: {after_summary:#?}");
     assert_eq!(next[..after_summary.len().min(next.len())], after_summary[..], "the next turn does not start with the request before it");
     lead.team(json!({"action": "stop", "target": "agent#1"})).await;
 }

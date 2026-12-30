@@ -48,7 +48,7 @@ describe('Sessions settings: Questions', () => {
     expect(screen.getByText(/After 4 minutes\. The agent finishes what does not need your answer/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('radio', { name: 'Use its recommendation' }))
-    expect(screen.getByText(/goes on with the option it recommended/)).toBeTruthy()
+    expect(screen.getByText(/goes on with the option it recommended.*still waits for your yes before anything destructive or public\./)).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
     await waitFor(() => expect(bodies).toEqual([{ on_no_reply: 'recommend' }]))

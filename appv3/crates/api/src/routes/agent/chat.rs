@@ -8,7 +8,7 @@ use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
 use crate::sse::sse_response;
 use crate::util::*;
 use crate::AppState;
-use appv3_agent::service::RawAttachment;
+use appv3_agent::service::{QueueArgs, RawAttachment};
 use appv3_agent::session::SessionError;
 use appv3_agent::{manager, store};
 use appv3_core::settings;
@@ -21,23 +21,13 @@ use axum::Router;
 use bytes::Bytes;
 use history::{agent_history, tool_call_arguments, tool_result};
 use serde_json::{json, Value};
-use sessions::{
-    command_output, delete_session_route, list_sessions, resolve_session, save_run_settings, session_detail, session_team, session_waiting, stop_command, update_session,
-};
+use sessions::{command_output, delete_session_route, list_sessions, resolve_session, session_detail, session_team, session_waiting, stop_command, update_session};
 use std::path::{Path, PathBuf};
 use workspaces::{browse_workspace, register_session_workspace, relocate_workspace, update_visibility, validate_workspace, workspace_tree};
 
 mod history;
 mod sessions;
 mod workspaces;
-
-/// Deletes a session with everything it left (rows, uploads, snapshots,
-/// subagents, background commands), as `DELETE /sessions/{id}` does;
-/// `false` when there is no such session. `agentd run --ephemeral` uses it
-/// when it runs the agent in its own process.
-pub async fn delete_session(pool: &DbPool, session_id: &str) -> anyhow::Result<bool> {
-    sessions::delete_session(pool, session_id).await.map_err(|e| anyhow::anyhow!("{e:?}"))
-}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -230,7 +220,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
             }
         };
         let model_change = if model_provided { Some(model.clone()) } else { None };
-        save_run_settings(&st.pool, &sid, row, model_change, None, Some(Some(cred))).await?;
+        appv3_agent::session_settings::save_run_settings(&st.pool, &sid, row, model_change, None, Some(Some(cred))).await.map_err(session_settings_err)?;
     }
     let message = message.unwrap_or_default();
     let mut extra = serde_json::Map::new();
@@ -272,7 +262,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         if !hold_until_turn_end {
             agent.supersede_for_user_message(&sid).await;
         }
-        let qid = persist_queued_user_message(
+        let qid = appv3_agent::service::persist_queued_user_message(
             &st.pool,
             QueueArgs {
                 agent: &agent,
@@ -291,7 +281,8 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
                 extra: extra.clone(),
             },
         )
-        .await?;
+        .await
+        .map_err(queue_err)?;
         if !agent.is_busy() {
             agent.activate_queued_user_messages(&sid).await;
         } else if agent.is_stopping() {
@@ -403,7 +394,18 @@ async fn agent_command(State(st): State<AppState>, raw: Bytes) -> ApiResult<Resp
     let shift_resp = |cmd: &str, shift: &appv3_agent::revert::BoundaryShift| {
         let message = shift.target.as_ref().map(message_response).unwrap_or(Value::Null);
         let changed_paths = json!({"added": shift.added, "modified": shift.modified, "removed": shift.removed});
-        json_code(202, json!({"status": "accepted", "session_id": session_id, "command": cmd, "message": message, "changed_paths": changed_paths, "keep_files": shift.keep_files}))
+        json_code(
+            202,
+            json!({
+                "status": "accepted",
+                "session_id": session_id,
+                "command": cmd,
+                "message": message,
+                "changed_paths": changed_paths,
+                "kept_folders": shift.kept_folders,
+                "keep_files": shift.keep_files,
+            }),
+        )
     };
     match command.as_str() {
         "compact" => {

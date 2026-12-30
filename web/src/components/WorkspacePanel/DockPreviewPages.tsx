@@ -4,9 +4,6 @@
  * under the tab strip (a moved iframe reloads). A new page replaces the one
  * shown, and the listener of the page it replaced closes.
  */
-// Not compiled, as when this code was part of WorkspacePanel, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useCallback, useRef } from 'react'
 import { closePreview, type PreviewTarget, previewTargetKey } from '@/api/preview'
 import type { DesignFeedback } from '@/lib/design-feedback'

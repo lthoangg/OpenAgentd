@@ -148,10 +148,13 @@ export function nextRange(
   return { first, last }
 }
 
+/** Most rows drawn at once when many land above the first: 80 in one commit cost a 70-80 ms frame. */
+const LANDED_ROWS = 16
+
 /**
- * The range after the row list changed: drawn rows stay drawn by key, rows
- * added at an edge that was drawn are drawn, and a list that was wholly
- * drawn is wholly drawn. A list that starts afresh (it was empty, or none of
+ * The range after the row list changed: drawn rows stay drawn by key, and
+ * rows added at an edge that was drawn are drawn, above it only the nearest
+ * ``LANDED_ROWS`` (the rest come in as the reader nears them). A list that starts afresh (it was empty, or none of
  * its drawn rows are left) gets ``start``'s range, by default every row.
  */
 export function reconcileRange(
@@ -172,7 +175,7 @@ export function reconcileRange(
   for (let i = range.last - 1; i >= range.first && last < 0; i--) last = (index.get(prev[i]) ?? -2) + 1
   if (first < 0 || last <= 0) return start(n)
   // Rows that arrived at a drawn edge are drawn with it.
-  if (range.first === 0) first = 0
+  if (range.first === 0) first = Math.max(0, first - LANDED_ROWS)
   if (range.last === prev.length) last = n
   return first < last ? { first, last } : start(n)
 }

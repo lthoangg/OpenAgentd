@@ -92,6 +92,8 @@ export const fx = {
   workspaceGroupsData: [] as Array<{ id: string; name: string; brief: string | null }>,
   groupIdsByRepo: {} as Record<string, string[]>,
   setGroupsRequests: [] as Array<{ workspace: string; group_ids: string[] }>,
+  /** What `GET /scheduler/tasks` lists; none, as on a new install. */
+  scheduledTasks: [] as Array<{ name: string; deleted_with: string[] }>,
   /** Workspaces the tree reports as plain folders (not in a Git working tree). */
   plainFolders: new Set<string>(),
 }
@@ -298,6 +300,7 @@ export function resetSidebarHarness() {
   fx.groupIdsByRepo = {}
   fx.plainFolders = new Set()
   fx.setGroupsRequests = []
+  fx.scheduledTasks = []
   useSidebarViewStore.setState({ collapsedGroups: [] })
   fx.workspaceHasNextPage = false
   fx.workspaceIsFetchingNextPage = false
@@ -357,9 +360,8 @@ export function resetSidebarHarness() {
     if (url.includes('/api/agent/workspace/tree')) {
       return new Response(JSON.stringify(workspaceTreeResponse()))
     }
-    // No scheduled task, as on a new install; a test with tasks answers this itself.
     if (url.includes('/api/scheduler/tasks')) {
-      return new Response(JSON.stringify({ tasks: [] }))
+      return new Response(JSON.stringify({ tasks: fx.scheduledTasks }))
     }
     if (url.endsWith('/api/agent/sessions/resolve')) {
       // Resolving a session in a workspace un-hides it.

@@ -32,7 +32,7 @@ mod lock;
 use lock::{hold_shared, migration_lock, wait_for_sole_use};
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000045";
+pub const ALEMBIC_HEAD: &str = "00000046";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -139,7 +139,11 @@ pub const ALEMBIC_HEAD: &str = "00000045";
 ///   (titled `[Scheduled Task: <name>]` and the run's header) take the task's
 ///   name in `scheduled_task_name` and the title "Run N", so session lists
 ///   fold them under their task (`agent::scheduler`).
-pub const MIGRATIONS: [(&str, &str); 24] = [
+/// - 00000046: `pending_questions.tool_call_id` is no longer unique. Some
+///   models number their calls per conversation, so the same id comes back
+///   in another session, or later in the same one. SQLite drops a table
+///   constraint only by rebuilding the table.
+pub const MIGRATIONS: [(&str, &str); 25] = [
     ("00000022", include_str!("../resources/migrations/00000022.sql")),
     ("00000023", include_str!("../resources/migrations/00000023.sql")),
     ("00000024", include_str!("../resources/migrations/00000024.sql")),
@@ -164,6 +168,7 @@ pub const MIGRATIONS: [(&str, &str); 24] = [
     ("00000043", include_str!("../resources/migrations/00000043.sql")),
     ("00000044", include_str!("../resources/migrations/00000044.sql")),
     ("00000045", include_str!("../resources/migrations/00000045.sql")),
+    ("00000046", include_str!("../resources/migrations/00000046.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -492,7 +497,7 @@ CREATE TABLE coding_workspaces (
 	PRIMARY KEY (id), 
 	CONSTRAINT uq_coding_workspaces_path UNIQUE (path)
 );
-CREATE TABLE pending_questions (
+CREATE TABLE "pending_questions" (
 	id CHAR(32) NOT NULL, 
 	session_id CHAR(32) NOT NULL, 
 	tool_call_id VARCHAR(100) NOT NULL, 
@@ -502,8 +507,7 @@ CREATE TABLE pending_questions (
 	created_at DATETIME NOT NULL, 
 	answered_at DATETIME, 
 	PRIMARY KEY (id), 
-	FOREIGN KEY(session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE, 
-	CONSTRAINT uq_pending_questions_tool_call_id UNIQUE (tool_call_id)
+	FOREIGN KEY(session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE
 );
 CREATE TABLE "scheduled_task" (
 	id CHAR(32) NOT NULL, 
@@ -909,6 +913,33 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
         let revs: Vec<(String, i64)> = sqlx::query_as("SELECT id, history_revision FROM chat_sessions ORDER BY id").fetch_all(&mut conn).await.unwrap();
         assert_eq!(revs, [("a".to_string(), 1), ("b".to_string(), 0)]);
         assert!(!column_names(&mut conn, "chat_sessions").await.unwrap().iter().any(|c| c == "interaction_mode"));
+    }
+
+    /// 00000046 rebuilds the questions table: every row stays, and an id used
+    /// before can be used again.
+    #[tokio::test]
+    async fn questions_survive_dropping_the_unique_call_id() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        for (rev, sql) in MIGRATIONS.iter().take_while(|(r, _)| *r <= "00000045") {
+            apply(&mut conn, rev, sql).await.unwrap();
+        }
+        let now = "2026-01-01 00:00:00.000000";
+        exec(&mut conn, &format!("INSERT INTO chat_sessions (id, created_at, updated_at, workspace) VALUES ('a', '{now}', '{now}', '/w'), ('b', '{now}', '{now}', '/w')"))
+            .await
+            .unwrap();
+        let ask = |id: &str, sid: &str, call: &str, status: &str| {
+            format!("INSERT INTO pending_questions (id, session_id, tool_call_id, payload, status, answers, created_at) VALUES ('{id}', '{sid}', '{call}', '{{}}', '{status}', '[1]', '{now}')")
+        };
+        exec(&mut conn, &ask("q1", "a", "c:0", "answered")).await.unwrap();
+        exec(&mut conn, &ask("q2", "a", "c:1", "pending")).await.unwrap();
+        upgrade(&mut conn).await.unwrap();
+        let rows: Vec<(String, String, String, String, String)> =
+            sqlx::query_as("SELECT id, session_id, tool_call_id, status, answers FROM pending_questions ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        let row = |id: &str, call: &str, status: &str| (id.into(), "a".into(), call.into(), status.into(), "[1]".into());
+        assert_eq!(rows, [row("q1", "c:0", "answered"), row("q2", "c:1", "pending")]);
+        exec(&mut conn, &ask("q3", "b", "c:0", "pending")).await.unwrap();
+        assert!(exec(&mut conn, &ask("q4", "b", "c:2", "pending")).await.is_err(), "still one open question per session");
+        assert!(exec(&mut conn, &ask("q5", "a", "c:3", "bogus")).await.is_err(), "still only known statuses");
     }
 
     /// 00000045 marks the runs an older build left unmarked with their

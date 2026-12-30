@@ -368,36 +368,11 @@ describe('useSlashCommands', () => {
     expect(ids).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'redo', 'redo-all', 'new', 'init', 'onboard'])
   })
 
-  const undone = (content: string, extra: Record<string, unknown> | null): AgentCommandResponse => ({
-    status: 'accepted', session_id: 'session-1', command: 'undo',
-    message: {
-      id: 'm1', role: 'user', content, reasoning_content: null, tool_calls: null,
-      tool_call_id: null, name: null, extra, created_at: null, attachments: null,
-    },
-  })
-
-  it('/undo gives the undone prompt back as it was written', async () => {
-    undo.mockImplementation(async () => undone('tests pass', null))
+  // The store puts the undone prompt back in the composer (``prompt-draft.ts``).
+  it.each<[string, boolean]>([['undo', false], ['undo-messages', true]])('/%s undoes, files kept: %p', async (id, keepFiles) => {
     const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
-    await act(async () => { result.current.handleSlashCommand('undo') })
-    expect(undo).toHaveBeenLastCalledWith({ keepFiles: false })
-    expect(inputRef.current.setValue).toHaveBeenCalledWith('tests pass')
-  })
-
-  it('/undo-messages undoes with the files kept and gives the prompt back too', async () => {
-    undo.mockImplementation(async () => undone('tests pass', null))
-    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
-    await act(async () => { result.current.handleSlashCommand('undo-messages') })
-    expect(undo).toHaveBeenLastCalledWith({ keepFiles: true })
-    expect(inputRef.current.setValue).toHaveBeenCalledWith('tests pass')
-  })
-
-  it('/undo of a goal turn leaves the composer alone: its text is a hidden reminder', async () => {
-    undo.mockImplementation(async () => undone('<goal_reminder turn="2">', { goal_turn: { turn: 2, max_turns: 50 } }))
-    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
-    await act(async () => { result.current.handleSlashCommand('undo') })
-    expect(inputRef.current.setValue).not.toHaveBeenCalled()
-    expect(inputRef.current.setFiles).not.toHaveBeenCalled()
+    await act(async () => { result.current.handleSlashCommand(id) })
+    expect(undo).toHaveBeenLastCalledWith({ keepFiles })
   })
 
   it('a bare /btw reopens the session side questions', async () => {

@@ -13,33 +13,11 @@ use appv3_agent::session::UserMessage;
 use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::{ChatMessage, ChunkStream, Kwargs, LlmProvider, ProviderResult, ToolSpec};
 use async_trait::async_trait;
-use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use common::wait_until_async;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
 
 /// The first model call waits for `gate`; every later one answers at once.
 struct GatedProvider {
@@ -83,7 +61,7 @@ async fn answered(pool: &appv3_db::DbPool, sid: &str) -> bool {
 async fn a_second_session_cannot_take_over_a_running_turn_and_its_mark_is_cleared() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let provider = Arc::new(GatedProvider { gate: tokio::sync::Notify::new(), calls: AtomicUsize::new(0), kw: Kwargs::new() });
     let shared: Arc<dyn LlmProvider> = provider.clone();

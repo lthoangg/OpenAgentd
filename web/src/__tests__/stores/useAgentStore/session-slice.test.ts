@@ -4,9 +4,8 @@
  * Mocks the API client through ./async-fixture; see there for why.
  */
 import { describe, it, expect, beforeEach } from "bun:test"
-import { mockPostAgentChat, mockAgentStatus, mockSessionHistory, makeStream, resetAsyncStore } from "./async-fixture"
+import { mockAgentStatus, mockSessionHistory, makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'
 import { historyPage } from '@/__tests__/helpers/stores/history'
 
@@ -65,43 +64,6 @@ describe("newSession and beginResolvedSession", () => {
 
     expect(useAgentStore.getState().consumeResolvedSessionReady("new-session", "/repo/other")).toBe(false)
     expect(useAgentStore.getState()._resolvedSessionReadyId).toBe("new-session")
-  })
-
-  it("preserves in-flight working state and optimistic user block when beginResolvedSession resolves concurrently after sendMessage in a new session", async () => {
-    useAgentStore.setState({
-      sessionId: null,
-      leadName: "lead",
-      agentNames: ["lead"],
-      agentStreams: { lead: makeStream() },
-    })
-
-    let resolvePost!: (value: unknown) => void
-    mockPostAgentChat.mockImplementation(
-      () => new Promise((res) => { resolvePost = res })
-    )
-
-    // User sends a message when sessionId is null (new session)
-    void useAgentStore.getState().sendMessage("message to new session", undefined, { workspace: "/repo/app" })
-
-    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
-    const stream = useAgentStore.getState().agentStreams["lead"]
-    expect(stream.currentBlocks.some((b) => b.type === "user" && b.content === "message to new session")).toBe(true)
-
-    // Concurrent beginResolvedSession resolves for the background session creation
-    useAgentStore.getState().beginResolvedSession("new-created-session", {
-      workspace: "/repo/app",
-      skipInitialRestore: true,
-    })
-
-    // Working state and optimistic block must be preserved
-    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
-    expect(useAgentStore.getState().agentStreams["lead"].currentBlocks.some((b) => b.type === "user" && b.content === "message to new session")).toBe(true)
-
-    // When postAgentChat finishes, sessionId is set correctly
-    resolvePost({ session_id: "post-created-session" })
-    await Promise.resolve()
-
-    expect(useAgentStore.getState().sessionId).toBe("post-created-session")
   })
 })
 

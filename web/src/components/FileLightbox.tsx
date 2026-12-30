@@ -39,7 +39,7 @@ import { useImageReveal } from '@/hooks/useImageReveal'
 import { zoomInFrom, zoomOutTo } from '@/lib/lightbox-zoom'
 import { useKeyLayer, useShortcut } from '@/lib/keyboard/hooks'
 import { resolveApiUrl } from '@/api/client'
-import { tauriDownload } from '@/lib/tauri-download'
+import { tauriDownload } from '@/lib/files/tauri-download'
 import { PdfDocumentViewer } from './PdfDocumentViewer'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -277,6 +277,9 @@ export function FileLightboxText({ item }: { item: FileLightboxItem }) {
     if (content !== null || failed) return
     if (!item.src) return
     let cancelled = false
+    // Fetches directly (the `no-restricted-globals` exception in
+    // `.oxlintrc.json`): a text item's `src` is the preview strip's
+    // `blob:` URL, which the browser made and `src/api/` does not own.
     fetch(item.src)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)

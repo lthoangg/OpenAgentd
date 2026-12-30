@@ -7,13 +7,12 @@
  * Only in the desktop app, signed in to an account it can add devices to,
  * with no phone in it yet. Either button answers it for good; closing the
  * app without answering does not. Settings → Account devices has the same
- * sheet at any time.
+ * card at any time.
  */
 import { useState } from 'react'
 import { AnimatePresence, m } from 'framer-motion'
 
 import { isPhoneDevice } from '@/api/phone-cloud'
-import { DesktopAddDeviceSheet } from '@/components/account/DesktopAddDeviceSheet'
 import { NoticeLine } from '@/components/NoticeLine'
 import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -21,11 +20,12 @@ import { canApproveHere } from '@/lib/approval-proof'
 import { noticePresence } from '@/lib/motion'
 import { useDesktopCloudDevices, useDesktopCloudStatus } from '@/queries/cloud-light'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 
 export const ADD_PHONE_ANSWERED_KEY = 'openagentd.add-phone.answered'
 
-/** `open`: not answered yet; `adding`: its sheet is open; `answered`: never again. */
-type Offer = 'open' | 'adding' | 'answered'
+/** `open`: not answered yet; `answered`: never again. */
+type Offer = 'open' | 'answered'
 
 function firstOffer(): Offer {
   try {
@@ -52,26 +52,23 @@ export function AddPhoneOffer() {
   const devices = useDesktopCloudDevices(offered && canAdd).data
   const showing = offered && canAdd && devices !== undefined && !devices.some(isPhoneDevice)
 
-  const answer = (next: 'adding' | 'answered') => {
+  const answer = () => {
     try {
       window.localStorage.setItem(ADD_PHONE_ANSWERED_KEY, '1')
     } catch { /* asked again after a restart */ }
-    setOffer(next)
+    setOffer('answered')
   }
 
   return (
-    <>
-      <AnimatePresence>
-        {showing && (
-          <m.div key="add-phone" className="pointer-events-none flex w-full justify-end" {...noticePresence(reduced)}>
-            <NoticeLine aria-label="Add your phone" text="Use your sessions from your phone">
-              <Button type="button" variant="quiet" size="xs" onClick={() => answer('answered')}>Not now</Button>
-              <Button type="button" variant="primary" size="xs" onClick={() => answer('adding')}>Add your phone</Button>
-            </NoticeLine>
-          </m.div>
-        )}
-      </AnimatePresence>
-      {offer === 'adding' && <DesktopAddDeviceSheet onClose={() => setOffer('answered')} />}
-    </>
+    <AnimatePresence>
+      {showing && (
+        <m.div key="add-phone" className="pointer-events-none flex w-full justify-end" {...noticePresence(reduced)}>
+          <NoticeLine aria-label="Add your phone" text="Use your sessions from your phone">
+            <Button type="button" variant="quiet" size="xs" onClick={answer}>Not now</Button>
+            <Button type="button" variant="primary" size="xs" onClick={() => { answer(); useTaskCardStore.getState().startInvite('computer') }}>Add your phone</Button>
+          </NoticeLine>
+        </m.div>
+      )}
+    </AnimatePresence>
   )
 }

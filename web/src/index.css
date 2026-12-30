@@ -1086,21 +1086,13 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 /* ─────────────────────────────────────────────────────────────
  * Chat transcript scroller
  * ─────────────────────────────────────────────────────────────
- * Following the stream (``data-follow="live"``), the scroller opts out
- * of scroll anchoring: native anchoring holds the first *visible* block
- * still, which would stop the view from following, so
- * ``useAutoFollowScroll`` keeps the bottom in view instead.
- *
- * Reading history (``data-follow="reading"``), it opts in: the browser
- * holds the block being read still when content above it changes size
- * (an image, KaTeX, a late highlight, a tool row). A view hold
- * (``data-view-hold``, earlier turns landing) compensates by hand, so
- * anchoring pauses for it rather than shift the view twice. */
+ * The browser never anchors it. Following the stream,
+ * ``useAutoFollowScroll`` keeps the bottom in view; reading history,
+ * ``AgentView/useReadingHold`` keeps what is being read in place when
+ * content above it changes size. Native anchoring on top of either moved
+ * the view twice. */
 .oa-chat-scroll {
   overflow-anchor: none;
-}
-.oa-chat-scroll[data-follow='reading']:not([data-view-hold]) {
-  overflow-anchor: auto;
 }
 
 /* From md up the timeline scrubber (AgentView/TimelineScrubber) is the

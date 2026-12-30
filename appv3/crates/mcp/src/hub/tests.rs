@@ -398,3 +398,33 @@ async fn servers_refuses_an_unknown_status_and_says_what_it_takes() {
     let def = definition("Servers: x.");
     assert_eq!(def["function"]["parameters"]["properties"]["status"]["items"]["enum"], json!(["active", "disabled", "available"]));
 }
+
+/// Rules judge the tool that runs, whichever spelling the call used.
+#[test]
+fn every_spelling_of_a_tool_is_judged_by_its_real_name() {
+    use appv3_agent::permissions::{always_allow_rule, decide};
+    use appv3_core::runtime_settings::permissions::{Action, Rule, Subject};
+    let rule = |server: &str, name: Option<&str>, action| Rule { subject: Subject::Mcp { server: server.into(), name: name.map(Into::into) }, action };
+    let defs = ["send_email", "mail_box"].map(|n| json!({"name": n, "description": ""}));
+    let hub = hub_with_test_kit(manager_with("mail", defs.to_vec()));
+    let judged = |server: &str, tool: &str| {
+        let call = json!({"action": "call", "server": server, "tool": tool, "arguments": {"to": "a"}});
+        let out = hub.resolved_args(&ctx(), &call).unwrap();
+        assert_eq!(out["arguments"], call["arguments"]);
+        out.to_string()
+    };
+    for tool in ["send_email", "mail_send_email", "mail.send_email", "mail/send_email", " mail_send_email "] {
+        let args = judged("mail", tool);
+        for action in [Action::Allow, Action::Ask, Action::Deny] {
+            let rules = [rule("mail", Some("send_*"), action), rule("mail", None, Action::Ask)];
+            assert_eq!(decide(&rules, "mcp", &args).action, action, "{tool}");
+        }
+        let always = always_allow_rule(&[rule("mail", None, Action::Ask)], "mcp", &args);
+        assert_eq!(always, Some(rule("mail", Some("send_email"), Action::Allow)), "{tool}");
+    }
+    // A tool whose real name starts with the server's.
+    assert_eq!(decide(&[rule("mail", Some("mail_box"), Action::Deny)], "mcp", &judged("mail", "mail_box")).action, Action::Deny);
+    assert_eq!(decide(&[rule("test-kit", Some("publish"), Action::Deny)], "mcp", &judged("test-kit", "test-kit/publish")).action, Action::Deny);
+    let unknown = json!({"action": "call", "server": "mail", "tool": "mail_nope"});
+    assert_eq!(hub.resolved_args(&ctx(), &unknown), None, "not a tool now: the gate judges both spellings");
+}

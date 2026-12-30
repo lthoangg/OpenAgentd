@@ -107,7 +107,7 @@ describe('RunChip', () => {
   const part = (name: 'thinking' | 'account') => document.querySelector(`[data-run-chip-part="${name}"]`) as HTMLElement | null
 
   it('names the model in sans, then the level and the account in use, each a part of its own', () => {
-    const account = { id: 'w', label: 'Work', disabled: false, kind: 'oauth' as const, hint: null, settings: {}, status: 'ready' as const, in_use: false, cooldown_until: null, cooldown_reason: null }
+    const account = { id: 'w', label: 'Work', disabled: false, kind: 'oauth' as const, hint: null, settings: {}, status: 'ready' as const, backup: false, next: false, cooldown_until: null, cooldown_reason: null }
     wrap(<RunChip settings={runSettings({ inUseAccount: account, accounts: [account, { ...account, id: 'h', label: 'Home' }] })} />)
     const chip = document.querySelector('[data-run-chip]') as HTMLElement
     expect(chip.textContent).toBe('claude-sonnet-4-5·High·Work')
@@ -126,7 +126,7 @@ describe('RunChip', () => {
   })
 
   it('names the account a locked session moved to, never Auto', () => {
-    const account = { id: 'w', label: 'Work', disabled: false, kind: 'oauth' as const, hint: null, settings: {}, status: 'cooling_down' as const, in_use: false, cooldown_until: null, cooldown_reason: null }
+    const account = { id: 'w', label: 'Work', disabled: false, kind: 'oauth' as const, hint: null, settings: {}, status: 'cooling_down' as const, backup: false, next: false, cooldown_until: null, cooldown_reason: null }
     const home = { ...account, id: 'h', label: 'Home', status: 'ready' as const }
     wrap(<RunChip settings={runSettings({ pinnedAccount: account, credentialId: 'w', inUseAccount: home, accounts: [account, home] })} />)
     expect(part('account')?.textContent).toBe('Home')

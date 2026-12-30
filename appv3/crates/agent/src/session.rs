@@ -640,7 +640,7 @@ impl AgentSession {
         // is saved and the turn starts, so no edit can land before the snapshot.
         let ws = self.workspace();
         let ws_dir = session_workspace_dir(&sid, Some(&ws));
-        let (snapshot, prepared) = tokio::join!(crate::snapshot::track(&sid, &ws_dir), self.prepare_user_turn(&sid, &ws, &m));
+        let (snapshot, prepared) = tokio::join!(crate::snapshot::track_mark(&sid, &ws_dir), self.prepare_user_turn(&sid, &ws, &m));
         let settings = prepared?;
 
         let mut extra = m.extra.clone().unwrap_or_default();
@@ -663,7 +663,7 @@ impl AgentSession {
             extra.insert("mentions".into(), json!(ms));
         }
         if let Some(snap) = snapshot {
-            extra.insert("snapshot".into(), Value::String(snap));
+            snap.stamp(&mut extra);
         }
         if let Some(skill) = &m.skill {
             extra.insert("skill".into(), crate::skills::invocation::skill_chip(skill));
@@ -859,6 +859,13 @@ impl AgentSession {
     /// transcript for the next turn and start none.
     pub(crate) async fn activate_queued_with(&self, session_id: &str, origin: TurnOrigin) -> bool {
         debug_assert!(origin.implies().from_queue, "{origin:?} does not start on queued rows");
+        // A session paused on a question is busy, except after a restart. The
+        // rows wait for the answer, whose turn reads them: a turn started here
+        // would run over the question, and its answer would be left to it.
+        if db::get_pending_question(&self.pool, session_id).await.ok().flatten().is_some() {
+            tracing::info!("activate_queued_waits_for_answer session_id={}", session_id);
+            return false;
+        }
         // Claimed before the rows are released, so a Stop pending on the
         // turn that is ending (which refuses the claim) leaves them queued.
         let Some(was_owned) = self.try_claim() else {

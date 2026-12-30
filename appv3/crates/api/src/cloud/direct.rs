@@ -123,7 +123,7 @@ pub async fn run(keys: Arc<HostKeys>, handler: Arc<dyn HostHandler>, sessions: S
                 if bound.contains_key(&ip) {
                     continue;
                 }
-                let Some((l, p)) = bind(ip, port.or(s.port)).await else { continue };
+                let Some((l, p)) = bind(ip, port, s.port).await else { continue };
                 if port.is_none() {
                     port = Some(p);
                     if s.port != Some(p) {
@@ -148,12 +148,13 @@ pub async fn run(keys: Arc<HostKeys>, handler: Arc<dyn HostHandler>, sessions: S
     }
 }
 
-/// Binds `ip` on `port`, else on [`direct::DEFAULT_PORT`], else on a port
-/// the system picks (only when no port is in use yet).
-async fn bind(ip: IpAddr, port: Option<u16>) -> Option<(TcpListener, u16)> {
-    let tries: Vec<u16> = match port {
+/// Binds `ip` on `in_use`, the port the other addresses are on: all of them
+/// share one. While there is none, tries the `saved` port, then
+/// [`direct::DEFAULT_PORT`], then a port the system picks.
+async fn bind(ip: IpAddr, in_use: Option<u16>, saved: Option<u16>) -> Option<(TcpListener, u16)> {
+    let tries: Vec<u16> = match in_use {
         Some(p) => vec![p],
-        None => vec![direct::DEFAULT_PORT, 0],
+        None => saved.into_iter().chain([direct::DEFAULT_PORT, 0]).collect(),
     };
     for p in tries {
         match TcpListener::bind(SocketAddr::new(ip, p)).await {
@@ -220,6 +221,20 @@ mod tests {
         assert!(!setting_from(Ok(b"{not json".to_vec())).on);
         assert!(!setting_from(Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))).on);
         assert_eq!(setting_from(Ok(br#"{"on":false,"port":4181}"#.to_vec())), Setting { on: false, port: Some(4181) });
+    }
+
+    #[tokio::test]
+    async fn a_saved_port_another_program_took_gives_way_to_a_free_one() {
+        let ip = IpAddr::from([127, 0, 0, 1]);
+        let other = TcpListener::bind((ip, 0)).await.unwrap();
+        let taken = other.local_addr().unwrap().port();
+        let (_l, port) = bind(ip, None, Some(taken)).await.expect("another port");
+        assert_ne!(port, taken);
+        // The addresses share one port, so a second one never picks its own.
+        assert!(bind(ip, Some(taken), Some(taken)).await.is_none());
+        drop(other);
+        let (_l, port) = bind(ip, None, Some(taken)).await.expect("the saved port");
+        assert_eq!(port, taken, "a free saved port is kept");
     }
 
     #[test]

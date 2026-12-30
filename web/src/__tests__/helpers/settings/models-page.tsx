@@ -9,6 +9,8 @@ import { http, HttpResponse } from 'msw'
 import type { ProvidersListBody } from '@/api/client'
 import { ToastStack } from '@/components/ToastStack'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
+import { TaskCards } from '@/components/task-cards/TaskCards'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { renderWithQuery, testQueryClient } from './query'
 import { useSettingsServer } from './server'
 
@@ -63,11 +65,13 @@ export function providersHandler(providers: ProviderRow[], hasAnyConfigured = tr
   return http.get('http://localhost/api/settings/providers', () => HttpResponse.json({ has_any_configured: hasAnyConfigured, providers }), options)
 }
 
-/** The page and its toast stack, with retries off. */
+/** The page, the task cards its sign-ins open in and the toast stack, with retries off. */
 export function renderModelsPage(client: QueryClient = testQueryClient({}, { retry: false })) {
+  useTaskCardStore.setState({ notes: null, signIns: [], open: null })
   return renderWithQuery(
     <>
       <ModelsSettingsPage />
+      <TaskCards />
       <ToastStack />
     </>,
     client,

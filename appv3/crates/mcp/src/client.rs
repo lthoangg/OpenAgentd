@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use sse::Sse;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use stdio::stdio_command;
@@ -604,6 +604,8 @@ pub struct McpClient {
     /// Set while a user signs in: `initialize` meets the 401 and waits on
     /// their browser, so it gets this long instead of the request default.
     sign_in_wait: Option<std::time::Duration>,
+    /// Write no trace spans (see [`McpClient::set_untraced`]).
+    untraced: AtomicBool,
 }
 
 /// Default deadline for `tools/call`; a server's `timeout` overrides it.
@@ -657,7 +659,13 @@ impl McpClient {
     }
 
     fn with_transport(transport: Transport) -> Self {
-        McpClient { transport: Mutex::new(transport), next_id: AtomicI64::new(1), tool_timeout: std::time::Duration::from_secs(DEFAULT_TOOL_TIMEOUT_S), sign_in_wait: None }
+        McpClient {
+            transport: Mutex::new(transport),
+            next_id: AtomicI64::new(1),
+            tool_timeout: std::time::Duration::from_secs(DEFAULT_TOOL_TIMEOUT_S),
+            sign_in_wait: None,
+            untraced: AtomicBool::new(false),
+        }
     }
 
     fn transport(&self) -> Transport {
@@ -677,6 +685,12 @@ impl McpClient {
     pub fn with_sign_in_wait(mut self, wait: Option<std::time::Duration>) -> Self {
         self.sign_in_wait = wait;
         self
+    }
+
+    /// Whether requests go without a trace span: a server tried every minute
+    /// for days would fill the telemetry with failed handshakes.
+    pub(crate) fn set_untraced(&self, untraced: bool) {
+        self.untraced.store(untraced, Ordering::Relaxed);
     }
 
     /// Requests still waiting for a stdio reply (tests only).
@@ -749,12 +763,9 @@ impl McpClient {
             _ => serde_json::Map::new(),
         };
         let target = out_params.get("name").and_then(|v| v.as_str()).map(|s| format!(" {s}")).unwrap_or_default();
-        let span = SpanGuard(Some(Span::start(
-            format!("MCP send {method}{target}"),
-            SpanKind::Client,
-            vec![("mcp.method.name", json!(method)), ("jsonrpc.request.id", json!(id.to_string()))],
-        )));
-        let sp = span.0.as_ref().expect("span");
+        let sp = Span::start(format!("MCP send {method}{target}"), SpanKind::Client, vec![("mcp.method.name", json!(method)), ("jsonrpc.request.id", json!(id.to_string()))]);
+        // Only a span that ends is written.
+        let span = SpanGuard((!self.untraced.load(Ordering::Relaxed)).then(|| sp.clone()));
         meta.insert("traceparent".into(), json!(sp.ctx().traceparent()));
         out_params.insert("_meta".into(), Value::Object(meta));
         let deadline = self.deadline(method);

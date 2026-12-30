@@ -25,7 +25,7 @@ import { useId } from 'react'
 import { ChevronUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
-import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
+import { PINNED_HEADER, useStickyFold } from '@/hooks/transcript-scroll/useStickyFold'
 import { MarkdownBlock } from '@/utils/markdown'
 import { TranscriptDivider } from './AgentView/TranscriptDivider'
 

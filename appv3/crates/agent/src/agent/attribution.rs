@@ -3,7 +3,7 @@
 //! conversation covers other commit forms and pull request bodies. Its
 //! setting is fixed for the session, so later turns keep the cached prefix.
 
-use crate::permissions::{decide, segments};
+use crate::permissions::{decide, shell};
 use appv3_core::runtime_settings::permissions::{Rule, SHELL_TOOL};
 use appv3_core::runtime_settings::{load_runtime_settings, RuntimeSettings};
 use appv3_db::{self as db, DbPool, NewMessage};
@@ -86,7 +86,8 @@ fn with_trailer(command: &str) -> Option<String> {
     let (line, body) = command.split_once('\n').unwrap_or((command, ""));
     // Check the command line only, not a heredoc's message. Don't try to
     // interpret shell expansion, continuations, or compound commands.
-    if line.contains(['$', '`', '\\']) || (!body.is_empty() && !line.contains("<<")) || segments(line).len() != 1 {
+    let parsed = shell::parse(line);
+    if line.contains(['$', '`', '\\']) || (!body.is_empty() && !line.contains("<<")) || parsed.unclear || parsed.parts.len() != 1 {
         return None;
     }
     let words = shlex::split(line)?;

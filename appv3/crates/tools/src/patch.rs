@@ -8,8 +8,12 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+mod endings;
+mod files;
 mod matching;
-use matching::{adjust_indent, find_above_cursor, find_blank_tolerant, find_indent_tolerant, find_matches, strip_line_numbers};
+use endings::Endings;
+use files::{is_case_rename, read_state, remove, stage, FileState, DEFAULT_FILE_MODE};
+use matching::{adjust_indent, find_above_cursor, find_blank_tolerant, find_indent_tolerant, find_matches, fits_above, strip_line_numbers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -267,7 +271,7 @@ fn lines_str(starts: &[usize]) -> String {
     s
 }
 
-fn find_anchor(content: &[String], anchor: &str, path: &str, scope_start: usize, literal: bool) -> Result<usize, ToolError> {
+fn anchor_matches(content: &[String], anchor: &str, scope_start: usize, literal: bool) -> Vec<usize> {
     let a = vec![anchor.to_string()];
     let mut starts: Vec<usize> = find_matches(content, &a, false).into_iter().filter(|s| *s >= scope_start).collect();
     if starts.is_empty() {
@@ -290,6 +294,11 @@ fn find_anchor(content: &[String], anchor: &str, path: &str, scope_start: usize,
             .map(|(i, _)| i)
             .collect();
     }
+    starts
+}
+
+fn find_anchor(content: &[String], anchor: &str, path: &str, scope_start: usize, literal: bool) -> Result<usize, ToolError> {
+    let starts = anchor_matches(content, anchor, scope_start, literal);
     if starts.is_empty() {
         return Err(verr(format!("Could not find scope anchor in {path}: {}. Check that it matches a unique line in the current file.", crate::py_repr_str(anchor))));
     }
@@ -348,6 +357,15 @@ fn ambiguous_error(path: &str, starts: &[usize], old: &[String]) -> ToolError {
     ))
 }
 
+/// A hunk placed below the one before it, in a patch that then turned out not
+/// to list its hunks in file order: `starts` are all the places it fits.
+fn out_of_order_error(path: &str, starts: &[usize], old: &[String]) -> ToolError {
+    verr(format!(
+        "{}\nThe hunks are not listed in file order, so their order does not say which location is meant. List the hunks from the top of the file to the bottom, or add the context lines.",
+        ambiguous_error(path, starts, old)
+    ))
+}
+
 /// `name:count` for each rule that placed a hunk, for the `patch_applied`
 /// log line: how often a looser rule decided where an edit went.
 fn rule_counts(rules: &[&str]) -> String {
@@ -364,6 +382,9 @@ struct Written {
     start: usize,
     end: usize,
     delta: i64,
+    /// When the hunk also fits above the search that placed it: every place
+    /// it fits, as line indexes of the file before the patch.
+    choices: Vec<usize>,
 }
 
 fn shift(at: usize, d: i64) -> usize {
@@ -373,15 +394,11 @@ fn shift(at: usize, d: i64) -> usize {
 /// The new text, the hunk line numbers for the diff view, and the rule that
 /// placed each hunk.
 pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(String, Vec<Value>, Vec<&'static str>), ToolError> {
-    let crlf = content.contains("\r\n");
-    let norm = content.replace("\r\n", "\n").replace('\r', "\n");
-    let trailing = norm.ends_with('\n') || norm.is_empty();
-    let mut lines: Vec<String> = norm.split('\n').map(String::from).collect();
-    if trailing && lines.last().map(|l| l.is_empty()).unwrap_or(false) {
-        lines.pop();
-    }
+    let (mut lines, mut endings) = Endings::split(content);
     let mut cursor = 0usize;
     let mut written: Vec<Written> = vec![];
+    // The hunk behind each of `written`.
+    let mut placed: Vec<&Chunk> = vec![];
     let mut rules = vec![];
     for c in chunks {
         let (mut old, mut new) = (c.old.clone(), c.new.clone());
@@ -407,7 +424,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 starts = or_else(in_scope(find_matches(&lines, &c.raw_old, false)), &|| in_scope(find_matches(&lines, &c.raw_old, true)));
             }
             if starts.is_empty() {
-                if let Some((_, end, _)) = find_blank_tolerant(&lines, c, scope_start) {
+                if let Some((_, end, ..)) = find_blank_tolerant(&lines, c, scope_start) {
                     cursor = end;
                     rules.push("blank_lines");
                     continue;
@@ -425,6 +442,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
         }
         let start;
         let actual_new: Vec<String>;
+        let mut kept: Vec<(usize, usize)> = vec![];
         if old.is_empty() {
             start = scope_start;
             actual_new = new.clone();
@@ -473,11 +491,12 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                     new = n;
                 }
             }
-            if let Some((s, end, out)) = blank {
+            if let Some((s, end, out, same)) = blank {
                 rules.push("blank_lines");
                 start = s;
                 old = lines[s..end].to_vec();
                 actual_new = out;
+                kept = same;
             } else {
                 if starts.is_empty() {
                     return Err(miss_error(path, &lines, &c.old));
@@ -492,13 +511,41 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 for (oi, ni) in &c.context_pairs {
                     if *oi < window.len() && *ni < an.len() {
                         an[*ni] = window[*oi].clone();
+                        kept.push((*oi, *ni));
                     }
                 }
                 actual_new = an;
             }
         }
+        let rule = rules[rules.len() - 1];
+        if rule == "above_cursor" {
+            // The patch is not in file order, so an earlier hunk that was
+            // placed by that order was a guess.
+            if let Some((w, c)) = written.iter().zip(&placed).find(|(w, _)| !w.choices.is_empty()) {
+                return Err(out_of_order_error(path, &w.choices, &c.old));
+            }
+        }
+        let mut choices = match &c.scope_anchor {
+            None if old.is_empty() => vec![],
+            None => fits_above(&lines, c, rule, &old, &written, cursor),
+            // Under an anchor, only what follows a copy of it further up.
+            Some(a) => match anchor_matches(&lines[..cursor], a, 0, c.scope_is_literal)[..] {
+                [] => vec![],
+                [first, ..] if old.is_empty() => vec![first + 1],
+                [first, ..] => fits_above(&lines, c, rule, &old, &written, cursor).into_iter().filter(|s| *s > first).collect(),
+            },
+        };
+        if !choices.is_empty() {
+            choices.push(start);
+            for s in &mut choices {
+                let above: i64 = written.iter().filter(|w| w.start <= *s).map(|w| w.delta).sum();
+                *s = shift(*s, -above);
+            }
+        }
+        placed.push(c);
         let (end, n) = (start + old.len(), actual_new.len());
         let d = n as i64 - old.len() as i64;
+        endings.splice(start, end, &kept, n);
         lines.splice(start..end, actual_new);
         // Ranges below the splice move with it; an insert (an empty splice)
         // moves only those strictly below it.
@@ -507,7 +554,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
                 (w.start, w.end) = (shift(w.start, d), shift(w.end, d));
             }
         }
-        written.push(Written { start, end: start + n, delta: d });
+        written.push(Written { start, end: start + n, delta: d, choices });
         // A hunk applied above the cursor moves it by its line change, so
         // later hunks still search below the earlier ones.
         cursor = if cursor >= end { shift(cursor, d) } else { cursor.max(start + n) };
@@ -524,82 +571,7 @@ pub fn apply_chunks(content: &str, chunks: &[Chunk], path: &str) -> Result<(Stri
             json!({"old_start": new_start - above, "new_start": new_start})
         })
         .collect();
-    let mut next = lines.join("\n");
-    if trailing && !lines.is_empty() {
-        next.push('\n');
-    }
-    if crlf {
-        next = next.replace('\n', "\r\n");
-    }
-    Ok((next, hunks, rules))
-}
-
-#[derive(Clone)]
-struct Snap {
-    content: Vec<u8>,
-    mode: u32,
-}
-
-#[derive(Clone)]
-struct VFile {
-    content: Vec<u8>,
-    mode: u32,
-}
-
-const DEFAULT_FILE_MODE: u32 = 0o644;
-
-fn file_mode(p: &Path) -> u32 {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(p).map(|m| m.permissions().mode() & 0o7777).unwrap_or(DEFAULT_FILE_MODE)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = p;
-        DEFAULT_FILE_MODE
-    }
-}
-
-fn snapshot(p: &Path) -> Result<Option<Snap>, ToolError> {
-    if !p.exists() {
-        return Ok(None);
-    }
-    if !p.is_file() {
-        return Err(verr(format!("Path is a directory: {}", p.display())));
-    }
-    let content = std::fs::read(p)?;
-    Ok(Some(Snap { content, mode: file_mode(p) }))
-}
-
-/// Flush staged bytes before the rename so a crash can't publish a truncated
-/// file. On Apple platforms `sync_all` is `F_FULLFSYNC` (~5 ms per file, it
-/// also drains the drive cache); plain `fsync(2)` (~0.5 ms) is enough for
-/// workspace edits, so the full flush is kept only for memory pages.
-fn flush_staged(f: &std::fs::File, full: bool) -> std::io::Result<()> {
-    #[cfg(target_vendor = "apple")]
-    if !full {
-        return nix::unistd::fsync(f).map_err(std::io::Error::from);
-    }
-    let _ = full;
-    f.sync_all()
-}
-
-fn stage_file(path: &Path, data: &[u8], mode: u32, full_sync: bool) -> std::io::Result<PathBuf> {
-    let parent = path.parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(parent)?;
-    let mut tmp = tempfile::Builder::new().prefix(&format!(".{}.", path.file_name().unwrap_or_default().to_string_lossy())).suffix(".tmp").tempfile_in(parent)?;
-    use std::io::Write;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        tmp.as_file().set_permissions(std::fs::Permissions::from_mode(mode))?;
-    }
-    let _ = mode;
-    tmp.write_all(data)?;
-    flush_staged(tmp.as_file(), full_sync)?;
-    let (_, p) = tmp.keep().map_err(|e| e.error)?;
-    Ok(p)
+    Ok((endings.join(&lines), hunks, rules))
 }
 
 fn is_memory_path(p: &Path) -> bool {
@@ -626,35 +598,93 @@ pub fn write_file(paths: &WorkspacePaths, path: &str, content: &str, replace: bo
     apply_file_patches(paths, &[FilePatch { kind: Kind::Write, path: path.into(), move_to: None, contents: vec![], chunks: vec![], exact: content.into(), replace }])
 }
 
+/// The symlink a section deletes or moves, when that is what its path names.
+fn removed_link(paths: &WorkspacePaths, fp: &FilePatch) -> Result<Option<PathBuf>, ToolError> {
+    if fp.kind != Kind::Delete && fp.move_to.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(paths.resolve_entry(&fp.path)?).filter(|p| p.is_symlink()))
+}
+
+/// The file with a section's hunks applied, where they went, and the rules
+/// that placed them.
+fn edit(cur: &FileState, fp: &FilePatch) -> Result<(FileState, Vec<Value>, Vec<&'static str>), ToolError> {
+    if cur.link.is_some() {
+        return Err(verr(format!("{} is a link this patch moved. Edit it in a separate patch.", fp.path)));
+    }
+    let content = std::str::from_utf8(&cur.content).map_err(|e| verr(format!("'utf-8' codec can't decode byte: {e}")))?;
+    let (text, hunks, placed) = apply_chunks(content, &fp.chunks, &fp.path)?;
+    Ok((FileState::file(text.into_bytes(), cur.mode), hunks, placed))
+}
+
 fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(String, Vec<PathBuf>), ToolError> {
-    let mut original: HashMap<PathBuf, Option<Snap>> = HashMap::new();
-    let mut virt: HashMap<PathBuf, Option<VFile>> = HashMap::new();
+    let mut original: HashMap<PathBuf, Option<FileState>> = HashMap::new();
+    let mut virt: HashMap<PathBuf, Option<FileState>> = HashMap::new();
+    // Files whose name only changes case, renamed after everything else.
+    let mut recased: Vec<(PathBuf, PathBuf)> = vec![];
     let mut touched: Vec<PathBuf> = vec![];
     let mut metadata: Vec<Value> = vec![];
     let mut rules: Vec<&'static str> = vec![];
-    let load =
-        |p: &PathBuf, original: &mut HashMap<PathBuf, Option<Snap>>, virt: &mut HashMap<PathBuf, Option<VFile>>, touched: &mut Vec<PathBuf>| -> Result<Option<VFile>, ToolError> {
-            if !virt.contains_key(p) {
-                let s = snapshot(p)?;
-                virt.insert(p.clone(), s.as_ref().map(|s| VFile { content: s.content.clone(), mode: s.mode }));
-                original.insert(p.clone(), s);
-                touched.push(p.clone());
-            }
-            Ok(virt[p].clone())
-        };
+    let load = |p: &PathBuf, as_link: bool, original: &mut HashMap<_, _>, virt: &mut HashMap<PathBuf, Option<FileState>>, touched: &mut Vec<PathBuf>| {
+        if !virt.contains_key(p) {
+            let state = read_state(p, as_link)?;
+            virt.insert(p.clone(), state.clone());
+            original.insert(p.clone(), state);
+            touched.push(p.clone());
+        }
+        Ok::<_, ToolError>(virt[p].clone())
+    };
+    // The key of a path: the file it leads to, unless an earlier section of
+    // this patch deleted or moved the link that led there.
+    let locate = |path: &str, virt: &HashMap<PathBuf, Option<FileState>>| match paths.resolve_entry(path) {
+        Ok(entry) if virt.contains_key(&entry) => Ok(entry),
+        _ => paths.resolve_input(path),
+    };
     for fp in patches {
-        let resolved = paths.resolve_input(&fp.path)?;
+        // Deleting or moving a link acts on the link; hunks edit its target.
+        if let Some(link) = removed_link(paths, fp)?.filter(|l| !virt.contains_key(l)) {
+            let state = load(&link, true, &mut original, &mut virt, &mut touched)?;
+            let Some(to) = &fp.move_to else {
+                virt.insert(link, None);
+                continue;
+            };
+            let mut hunks = vec![];
+            if !fp.chunks.is_empty() {
+                let resolved = paths.resolve_input(&fp.path)?;
+                let Some(cur) = load(&resolved, false, &mut original, &mut virt, &mut touched)? else {
+                    return Err(verr(format!("File not found: {}", paths.display_path(&resolved))));
+                };
+                let (updated, at, placed) = edit(&cur, fp)?;
+                rules.extend(placed);
+                hunks = at;
+                virt.insert(resolved, Some(updated));
+            }
+            metadata.push(json!({"path": fp.path, "hunks": hunks}));
+            let entry = paths.resolve_entry(to)?;
+            if is_case_rename(&link, &entry) {
+                recased.push((link, entry));
+                continue;
+            }
+            let target = locate(to, &virt)?;
+            if load(&target, false, &mut original, &mut virt, &mut touched)?.is_some() {
+                return Err(verr(format!("Move destination already exists: {}", paths.display_path(&target))));
+            }
+            virt.insert(link, None);
+            virt.insert(target, state);
+            continue;
+        }
+        let resolved = locate(&fp.path, &virt)?;
         let target = match &fp.move_to {
-            Some(m) => Some(paths.resolve_input(m)?),
+            Some(m) => Some(locate(m, &virt)?),
             None => None,
         };
-        let current = load(&resolved, &mut original, &mut virt, &mut touched)?;
+        let current = load(&resolved, false, &mut original, &mut virt, &mut touched)?;
         match fp.kind {
             Kind::Add => {
                 if current.is_some() {
                     return Err(verr(format!("Path already exists: {}", paths.display_path(&resolved))));
                 }
-                virt.insert(resolved.clone(), Some(VFile { content: lines_to_text(&fp.contents).into_bytes(), mode: DEFAULT_FILE_MODE }));
+                virt.insert(resolved.clone(), Some(FileState::file(lines_to_text(&fp.contents).into_bytes(), DEFAULT_FILE_MODE)));
                 metadata.push(json!({"path": fp.path, "hunks": [{"old_start": 1, "new_start": 1}]}));
                 continue;
             }
@@ -667,7 +697,7 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
                     });
                 }
                 let mode = current.map_or(DEFAULT_FILE_MODE, |c| c.mode);
-                virt.insert(resolved.clone(), Some(VFile { content: fp.exact.clone().into_bytes(), mode }));
+                virt.insert(resolved.clone(), Some(FileState::file(fp.exact.clone().into_bytes(), mode)));
                 metadata.push(json!({"path": fp.path, "hunks": [{"old_start": 1, "new_start": 1}]}));
                 continue;
             }
@@ -683,29 +713,27 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
         let Some(cur) = current else {
             return Err(verr(format!("File not found: {}{}", paths.display_path(&resolved), paths.absolute_path_hint(&fp.path))));
         };
-        let content = String::from_utf8(cur.content.clone()).map_err(|e| verr(format!("'utf-8' codec can't decode byte: {e}")))?;
-        let (new_content, hunks, placed) = apply_chunks(&content, &fp.chunks, &fp.path)?;
+        let (updated, hunks, placed) = edit(&cur, fp)?;
         rules.extend(placed);
-        let updated = VFile { content: new_content.into_bytes(), mode: cur.mode };
         match target {
             None => {
                 virt.insert(resolved.clone(), Some(updated));
             }
             Some(t) if t == resolved => {
-                if updated.content == cur.content {
+                let entry = paths.resolve_entry(fp.move_to.as_deref().unwrap_or(&fp.path))?;
+                if is_case_rename(&resolved, &entry) {
+                    recased.push((resolved.clone(), entry));
+                } else if updated.content == cur.content {
                     return Err(verr(format!("Move for {} has the same path and no content change", fp.path)));
                 }
                 virt.insert(resolved.clone(), Some(updated));
             }
             Some(t) => {
-                if load(&t, &mut original, &mut virt, &mut touched)?.is_some() {
+                if load(&t, false, &mut original, &mut virt, &mut touched)?.is_some() {
                     return Err(verr(format!("Move destination already exists: {}", paths.display_path(&t))));
                 }
                 virt.insert(resolved.clone(), None);
-                virt.insert(t.clone(), Some(updated));
-                if !touched.contains(&t) {
-                    touched.push(t);
-                }
+                virt.insert(t, Some(updated));
             }
         }
         metadata.push(json!({"path": fp.path, "hunks": hunks}));
@@ -717,7 +745,7 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
             if crate::read::ext_of(p) != ".md" {
                 return Err(verr(format!("Memory files must have a .md extension: {}", p.file_name().unwrap_or_default().to_string_lossy())));
             }
-            if let Some(Some(v)) = virt.get(p) {
+            if let Some(Some(v)) = virt.get(p).filter(|v| v.as_ref().is_some_and(|v| v.link.is_none())) {
                 if v.content.len() > MAX_MEMORY_PAGE_BYTES {
                     return Err(verr(format!("Memory page exceeds maximum size of 256 KiB: {} ({} bytes)", p.file_name().unwrap_or_default().to_string_lossy(), v.content.len())));
                 }
@@ -730,15 +758,9 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
             }
         }
     }
-    let changed: Vec<PathBuf> = touched
-        .iter()
-        .filter(|p| match (&original[*p], &virt[*p]) {
-            (None, None) => false,
-            (Some(b), Some(a)) => b.content != a.content || b.mode != a.mode,
-            _ => true,
-        })
-        .cloned()
-        .collect();
+    let changed: Vec<PathBuf> = touched.iter().filter(|p| original[*p] != virt[*p]).cloned().collect();
+    recased.retain(|(from, _)| virt[from].is_some());
+    let mut renamed: Vec<&(PathBuf, PathBuf)> = vec![];
     let mut staged: Vec<(PathBuf, PathBuf)> = vec![];
     let mut created_dirs: Vec<PathBuf> = vec![];
     let mut applied: Vec<PathBuf> = vec![];
@@ -753,7 +775,7 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
                 parent = pp.parent().map(Path::to_path_buf);
             }
             let f = virt[p].as_ref().unwrap();
-            staged.push((p.clone(), stage_file(p, &f.content, f.mode, is_memory_path(p))?));
+            staged.push((p.clone(), stage(p, f, is_memory_path(p))?));
         }
         for (p, snap) in &original {
             match snap {
@@ -762,30 +784,31 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
                         return Err(verr(format!("Path changed during patch: {} was created", p.display())));
                     }
                 }
-                Some(s) => {
-                    if !p.is_file() {
-                        return Err(verr(format!("Path changed during patch: {} was removed", p.display())));
-                    }
-                    let c = std::fs::read(p)?;
-                    if c != s.content || file_mode(p) != s.mode {
-                        return Err(verr(format!("Path changed during patch: {}", p.display())));
-                    }
-                }
+                Some(s) => match read_state(p, s.link.is_some()).ok().flatten() {
+                    None => return Err(verr(format!("Path changed during patch: {} was removed", p.display()))),
+                    Some(now) if now != *s => return Err(verr(format!("Path changed during patch: {}", p.display()))),
+                    Some(_) => {}
+                },
             }
         }
         for p in touched.iter().filter(|p| virt[*p].is_none() && changed.contains(p)) {
-            if p.exists() {
-                std::fs::remove_file(p)?;
-                applied.push(p.clone());
-            }
+            remove(p)?;
+            applied.push(p.clone());
         }
         for (p, tmp) in &staged {
             std::fs::rename(tmp, p)?;
             applied.push(p.clone());
         }
+        for pair in &recased {
+            std::fs::rename(&pair.0, &pair.1)?;
+            renamed.push(pair);
+        }
         Ok(())
     })();
     if let Err(e) = result {
+        for (from, to) in renamed.iter().rev() {
+            let _ = std::fs::rename(to, from);
+        }
         for (_, tmp) in &staged {
             let _ = std::fs::remove_file(tmp);
         }
@@ -795,7 +818,7 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
                     let _ = std::fs::remove_file(p);
                 }
                 Some(s) => {
-                    if let Ok(t) = stage_file(p, &s.content, s.mode, is_memory_path(p)) {
+                    if let Ok(t) = stage(p, s, is_memory_path(p)) {
                         let _ = std::fs::rename(t, p);
                     }
                 }
@@ -806,6 +829,11 @@ fn apply_file_patches(paths: &WorkspacePaths, patches: &[FilePatch]) -> Result<(
             let _ = std::fs::remove_dir(d);
         }
         return Err(e);
+    }
+    let mut changed = changed;
+    for (from, to) in recased {
+        changed.retain(|p| *p != from);
+        changed.push(to);
     }
     tracing::info!("patch_applied files={} rules={}", changed.len(), rule_counts(&rules));
     let summary = changed.iter().map(|p| paths.display_path(p)).collect::<Vec<_>>().join("\n");
@@ -891,7 +919,11 @@ impl Tool for PatchTool {
         a.finish()?;
         let mut paths: Vec<PathBuf> = vec![];
         for p in parse_patch(&text)? {
-            paths.push(ctx.paths.resolve_input(&p.path)?);
+            let link = removed_link(&ctx.paths, &p)?;
+            if link.is_none() || !p.chunks.is_empty() {
+                paths.push(ctx.paths.resolve_input(&p.path)?);
+            }
+            paths.extend(link);
             if let Some(m) = &p.move_to {
                 paths.push(ctx.paths.resolve_input(m)?);
             }

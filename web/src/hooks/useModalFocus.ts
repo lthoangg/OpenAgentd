@@ -99,19 +99,22 @@ export function useModalFocus(
       // Only what Tab reaches: a roving group (segmented control, radio list)
       // keeps its other options at tabindex="-1", and wrapping at one of
       // those let focus walk out of the modal into the page behind.
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+      const reachable = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )).filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0 && isVisible(el))
-      if (focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
+      const own = reachable(dialog)
+      if (own.length === 0) return
+      // An open task card sits above the modal and works beside it: Tab goes
+      // on from the modal's last control into the card, and back round.
+      const card = Array.from(document.querySelectorAll<HTMLElement>('[data-task-card]')).find((el) => !dialog.contains(el))
+      const beside = card ? reachable(card) : []
+      const ring = [...own, ...beside]
+      const at = document.activeElement
+      const edges = event.shiftKey ? [own[0], beside[0], card] : [own.at(-1), beside.at(-1)]
+      if (!at || !edges.includes(at as HTMLElement)) return
+      const from = at === card ? own.length : ring.indexOf(at as HTMLElement)
+      event.preventDefault()
+      ring.at((from + (event.shiftKey ? -1 : 1)) % ring.length)?.focus()
     }
 
     document.addEventListener('keydown', handleKeyDown)

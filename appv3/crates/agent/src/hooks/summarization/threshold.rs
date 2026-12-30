@@ -12,11 +12,16 @@ pub fn prompt_token_threshold_for_model(model_id: Option<&str>) -> i64 {
 }
 
 fn threshold_for_limits(l: &ModelLimits) -> i64 {
-    let known: Vec<i64> = [l.context_length, l.max_input_tokens].into_iter().flatten().collect();
-    match known.iter().min() {
-        Some(m) => (*m as f64 * CONTEXT_RATIO) as i64,
+    match longest_prompt(l) {
+        Some(m) => (m as f64 * CONTEXT_RATIO) as i64,
         None => DEFAULT_PROMPT_TOKEN_THRESHOLD,
     }
+}
+
+/// The longest prompt the model takes, when the registry knows it: some
+/// models take less than their context window.
+pub(super) fn longest_prompt(l: &ModelLimits) -> Option<i64> {
+    [l.context_length, l.max_input_tokens].into_iter().flatten().min()
 }
 
 pub fn resolve_prompt_token_threshold(model_id: Option<&str>, custom: Option<i64>) -> i64 {

@@ -45,7 +45,28 @@ fn rules(list: &str) {
 }
 
 fn tools() -> Vec<ToolRef> {
-    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(RecordShell)]
+    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(RecordShell), Arc::new(MailHub)]
+}
+
+/// An `mcp` tool with a `mail` server that has one tool, `send_email`. It
+/// answers with the tool name it was given.
+struct MailHub;
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for MailHub {
+    fn name(&self) -> &str {
+        "mcp"
+    }
+
+    fn resolved_args(&self, _ctx: &appv3_tools::ToolContext, args: &Value) -> Option<Value> {
+        let mut out = args.clone();
+        out["tool"] = json!(["send_email", "mail_send_email"].contains(&args["tool"].as_str()?).then_some("send_email")?);
+        Some(out)
+    }
+
+    async fn run(&self, _ctx: &appv3_tools::ToolContext, args: Value) -> appv3_tools::ToolResult {
+        Ok(appv3_tools::ToolOutput::text(format!("ran {}", args["tool"].as_str().unwrap())))
+    }
 }
 
 /// Observe what dispatch would run without creating a real commit.
@@ -335,6 +356,23 @@ async fn a_sub_agent_cannot_be_asked_so_it_is_refused() {
     assert_eq!(run.mark("r1").await.as_deref(), Some("refused_unattended"));
 }
 
+/// Nobody may answer for hours: the turn that waits is not swept meanwhile.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_turn_waiting_on_a_card_outlives_the_sweep() {
+    root();
+    rules("[{tool: read, action: ask}]");
+    let run = start("sweep", &[("r1", "read", &read("a.txt"))], None).await;
+    let (card, _) = run.card().await;
+    let store = appv3_agent::store();
+    let calls = || store.debug_state(&run.sid).map(|s| s["tool_calls"].clone());
+    let before = calls();
+    assert!(before.as_ref().is_some_and(|c| c.as_array().is_some_and(|c| !c.is_empty())), "{before:?}");
+    store.sweep(std::time::Instant::now() + appv3_agent::stream_store::MAX_TURN_LIFETIME + Duration::from_secs(1));
+    assert_eq!(calls(), before, "a client that attaches now still gets the whole step");
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stop_takes_the_card_away() {
     root();
@@ -385,4 +423,72 @@ async fn workspace_only_keeps_reads_in_the_workspace() {
         let text = run.result(id);
         assert!(text.contains("File access is limited to the workspace") && !text.contains("sk-test"), "{id}: {text}");
     }
+}
+
+/// Breaking `settings.yaml` by hand must not lift the rules it held.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_broken_settings_file_keeps_denying() {
+    root();
+    rules("[{tool: read, action: deny}]");
+    let run = start("before-break", &[("r1", "read", &read("a.txt"))], None).await;
+    run.finish().await;
+    std::fs::write(root().join("config/settings.yaml"), "permissions: [unclosed\n").unwrap();
+    let run = start("after-break", &[("r1", "read", &read("a.txt"))], None).await;
+    run.finish().await;
+    assert!(run.result("r1").starts_with("Error: Denied by the user's permission rule \"read: deny\""), "{}", run.result("r1"));
+}
+
+/// A rule for one MCP tool holds for a call that puts the server's name in
+/// front, and for a tool the server does not list yet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_mcp_rule_holds_for_every_spelling_of_the_tool() {
+    root();
+    let call = |tool: &str| json!({"action": "call", "server": "mail", "tool": tool, "arguments": {}}).to_string();
+    let (known, unlisted) = (call("mail_send_email"), call("mail_send_draft"));
+    rules("[{tool: mcp, server: mail, name: 'send_*', action: deny}]");
+    let run = start("mcp-deny", &[("m1", "mcp", &known), ("m2", "mcp", &unlisted)], None).await;
+    run.finish().await;
+    for id in ["m1", "m2"] {
+        assert!(run.result(id).starts_with("Error: Denied by"), "{id}: {}", run.result(id));
+    }
+    rules("[{tool: mcp, server: mail, action: ask}]");
+    let run = start("mcp-ask", &[("m1", "mcp", &known)], None).await;
+    let (card, _) = run.card().await;
+    assert_eq!(card.subject, "mail / send_email");
+    assert_eq!(card.always.as_ref().map(|r| r.to_string()).as_deref(), Some("mcp: mail/send_email: allow"));
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+    assert_eq!(run.result("m1"), "ran send_email", "the call that was judged is the one that runs");
+}
+
+/// A command the rules cannot check from its text: refused when a rule denies
+/// some command, else asked about, without an Always allow; refused with
+/// nobody there; and it runs when there are no rules.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unclear_command_is_refused_or_asked_about() {
+    root();
+    let command = json!({"command": "bash -c \"$SCRIPT\""}).to_string(); // posix-only: RecordShell never runs it
+    rules("[{tool: shell, command: 'git push *', action: deny}]");
+    let run = start("unclear-deny", &[("s1", "shell", &command)], None).await;
+    run.finish().await;
+    let text = run.result("s1");
+    assert!(text.starts_with("Error: Denied: the command cannot be checked") && text.contains("shell: git push *: deny"), "{text}");
+
+    rules("[{tool: shell, command: 'bash *', action: allow}, {tool: shell, action: ask}]");
+    let run = start("unclear-ask", &[("s1", "shell", &command)], None).await;
+    let (card, _) = run.card().await;
+    assert_eq!(card.reasons, [approvals::Reason::Unclear]);
+    assert_eq!(card.always, None);
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+    assert_eq!(run.result("s1"), "bash -c \"$SCRIPT\"");
+
+    let run = start("unclear-unattended", &[("s1", "shell", &command)], Some(uuid::Uuid::now_v7().to_string())).await;
+    run.finish().await;
+    assert_eq!(run.mark("s1").await.as_deref(), Some("refused_unattended"));
+
+    rules("[]");
+    let run = start("unclear-free", &[("s1", "shell", &command)], None).await;
+    run.finish().await;
+    assert_eq!(run.mark("s1").await, None);
 }

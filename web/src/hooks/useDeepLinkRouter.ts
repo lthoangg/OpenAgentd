@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { useRouter } from '@tanstack/react-router'
+// no-restricted-imports exception (.oxlintrc.json): deep-link routing owns
+// the shell's deep-link listeners (desktop delivery and the plugin replay).
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
@@ -163,6 +165,10 @@ export function parseDeepLinkUrl(urlStr: string): DeepLinkParsed {
 
 async function processOAuthCallback(provider: string, code: string): Promise<boolean> {
   try {
+    // Fetches directly (the `no-restricted-globals` exception in
+    // `.oxlintrc.json`): the exchange treats any 2xx as success without
+    // reading the body, which src/api's `submitOAuthCallback` does not —
+    // its parsed result is the sign-in reply the settings dialog shows.
     const res = await fetch(withTokenParam(`${apiBaseUrl()}/auth/${encodeURIComponent(provider)}/callback`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

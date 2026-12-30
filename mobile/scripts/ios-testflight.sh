@@ -103,7 +103,9 @@ CI=true make -C "$src/mobile" ios-init
 app="$src/mobile/src-tauri/gen/apple/build/openagentd-mobile_iOS.xcarchive/Products/Applications/OpenAgentd.app"
 [ -d "$app" ] || die "no archived app at $app"
 ! codesign -dv "$app" 2>/dev/null || die "the archived app is signed; sign-ipa-appstore.sh must be the only signer"
-plutil -extract NSFaceIDUsageDescription raw "$app/Info.plist" >/dev/null || die "the archived app has no NSFaceIDUsageDescription"
+for key in NSFaceIDUsageDescription NSPhotoLibraryAddUsageDescription; do
+  plutil -extract "$key" raw "$app/Info.plist" >/dev/null || die "the archived app has no $key"
+done
 built=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
 [ "$built" = "$version" ] || die "the archive is version $built, not $version"
 

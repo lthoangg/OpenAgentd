@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+// no-restricted-imports exception (.oxlintrc.json): tray.html is the tray
+// popup window's own entry; it runs only inside the shell.
 import { invoke } from '@tauri-apps/api/core'
 import { Plug, RefreshCw, WifiOff } from 'lucide-react'
 import { Mark, Name } from '@/components/brand/Logo'

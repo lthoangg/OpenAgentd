@@ -1,15 +1,16 @@
 //! A Stop that lands while a summary is being written lets the summary
 //! finish: the work is saved, the turn ends right after it, and a message
 //! sent with "Stop and send" runs on the compacted context. Before, the
-//! force-stop grace period dropped the summary call mid-flight.
+//! force-stop grace period dropped the summary call mid-flight. A turn that
+//! fails after its summary keeps it too.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::Agent;
-use appv3_providers::mock::MockProvider;
-use appv3_providers::{AssistantMessage, ChatMessage, ChunkStream, Kwargs, LlmProvider, ProviderResult, ToolSpec};
+use appv3_providers::mock::{MockProvider, MockTurn};
+use appv3_providers::{AssistantMessage, ChatMessage, ChunkStream, Kwargs, LlmProvider, ProviderError, ProviderResult, ToolSpec};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -61,7 +62,7 @@ impl Harness {
 }
 
 /// A session whose first turn has ended, on a provider whose summary request takes `delay`.
-async fn session_after_one_turn(root: &std::path::Path, turns: Vec<appv3_providers::mock::MockTurn>, delay: Duration) -> Harness {
+async fn session_after_one_turn(root: &std::path::Path, turns: Vec<MockTurn>, delay: Duration) -> Harness {
     common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let ws = root.join("project");
@@ -82,9 +83,44 @@ async fn session_after_one_turn(root: &std::path::Path, turns: Vec<appv3_provide
     Harness { pool, sid, ws, session, mock, started }
 }
 
+/// The first turn's prompt already crosses this: the next turn compacts first.
+fn summarise_from_the_next_turn() {
+    let mut cfg = appv3_core::runtime_settings::load_runtime_settings().unwrap();
+    cfg.summarization.prompt_token_threshold = Some(1);
+    appv3_core::runtime_settings::save_runtime_settings(&cfg).unwrap();
+}
+
 async fn summaries(h: &Harness) -> Vec<String> {
     let rows = appv3_db::llm_window_rows(&h.pool, &h.sid, true).await.unwrap();
     rows.into_iter().filter(|r| r.kind == "summary").map(|r| r.content.unwrap_or_default()).collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn image_compaction_survives_reopening_saved_history() {
+    use appv3_db::{save_message, NewMessage};
+    use serde_json::json;
+    let tmp = tempfile::tempdir().unwrap();
+    let h = session_after_one_turn(tmp.path(), vec![MockProvider::text("Hi"), MockProvider::text("Image summary")], Duration::ZERO).await;
+    let mut call = NewMessage::assistant(None);
+    call.tool_calls = Some(json!([{"id":"r","type":"function","function":{"name":"read","arguments":"{}"}}]));
+    save_message(&h.pool, &h.sid, call).await.unwrap();
+    let mut tool = NewMessage::tool("r", "read", "Read image");
+    let image = json!({"type":"image_data","media_type":"image/png","data":"A".repeat(12 * 1024 * 1024)});
+    tool.extra = Some(serde_json::Map::from_iter([("parts".into(), json!([image, image, image]))]));
+    let saved = save_message(&h.pool, &h.sid, tool).await.unwrap();
+    let before = saved.extra.as_ref().unwrap().len();
+    h.session.handle_compact(&h.sid, Some(&h.ws)).await.unwrap();
+    h.session.wait_turn_finished().await;
+    assert_eq!(summaries(&h).await.len(), 1);
+    let sid = h.sid.clone();
+    h.pool.close().await;
+    drop(h);
+    let reopened = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
+    let rows = appv3_agent::history::get_messages_for_llm(&reopened, &sid).await.unwrap();
+    assert!(rows.iter().any(|m| m.meta().is_summary()));
+    assert!(!rows.iter().any(|m| matches!(m, ChatMessage::Tool { .. })));
+    let bytes: i64 = sqlx::query_scalar("SELECT length(extra) FROM session_messages WHERE id = ?").bind(saved.id).fetch_one(&reopened).await.unwrap();
+    assert_eq!(bytes as usize, before);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -124,10 +160,7 @@ async fn stop_during_auto_compaction_keeps_the_summary() {
         Duration::from_millis(600),
     )
     .await;
-    // The first turn's prompt already crosses this: the next turn compacts first.
-    let mut cfg = appv3_core::runtime_settings::load_runtime_settings().unwrap();
-    cfg.summarization.prompt_token_threshold = Some(1);
-    appv3_core::runtime_settings::save_runtime_settings(&cfg).unwrap();
+    summarise_from_the_next_turn();
 
     h.session.handle_user_message(UserMessage { content: "more".into(), session_id: h.sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     common::wait_until("the summary request", || h.started() == 2).await;
@@ -136,4 +169,30 @@ async fn stop_during_auto_compaction_keeps_the_summary() {
 
     assert_eq!(summaries(&h).await, vec!["SUMMARY-OF-THE-SESSION".to_string()], "the summary was saved");
     assert_eq!(h.mock.calls.lock().unwrap().len(), 2, "the stopped turn made no model call after the summary");
+}
+
+/// A call that ends the turn with an error drops everything not saved yet.
+/// The summary written just before it is paid for, so the next turn runs on
+/// it instead of asking for another.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_summary_is_kept_when_the_call_after_it_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let refused = MockTurn::Error(ProviderError::http(401, "https://provider.test/v1", "bad key".into(), vec![]));
+    let h = session_after_one_turn(
+        tmp.path(),
+        vec![MockProvider::text("Hi there."), MockProvider::text("SUMMARY-OF-THE-SESSION"), refused, MockProvider::text("Next answer.")],
+        Duration::ZERO,
+    )
+    .await;
+    summarise_from_the_next_turn();
+    for text in ["more", "again"] {
+        h.session.handle_user_message(UserMessage { content: text.into(), session_id: h.sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(20), h.session.wait_turn_finished()).await.expect("turn ends");
+    }
+
+    let calls = h.mock.calls.lock().unwrap();
+    assert_eq!(calls.len(), 4, "a reply, a summary, the refused call, and one call on the same summary");
+    let request: Vec<&str> = calls[3].0.iter().filter_map(|m| m.content()).collect();
+    assert!(request.iter().any(|t| t.contains("SUMMARY-OF-THE-SESSION")), "{request:?}");
+    assert!(request.last().unwrap().contains("again"), "{request:?}");
 }

@@ -220,7 +220,7 @@ describe("appendThinking", () => {
 
   it("replaces instead of doubling when a reconnect replays the full accumulated thinking (reconnect replay dedup)", () => {
     // The backend resends the *entire* accumulated turn text as one chunk
-    // when a client (re)attaches mid-stream (see memory_stream_store.attach).
+    // when a client (re)attaches mid-stream (see `StreamStore::attach`).
     // A live delta is a short new fragment; a replay chunk already contains
     // everything rendered so far as a prefix. The caller signals that an
     // attach just happened via the third argument.

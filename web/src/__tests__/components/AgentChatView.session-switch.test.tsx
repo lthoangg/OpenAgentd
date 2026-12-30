@@ -157,13 +157,13 @@ describe('AgentChatView — switching sessions', () => {
     expect(screen.queryByText('No workspace attached')).toBeNull()
   })
 
-  it('keeps the transcript of a session whose folder is gone, under a banner', () => {
+  it('keeps the transcript of a session whose folder is gone, under a banner', async () => {
     workspaceTree = { repositories: [{ path: '/repo/gone', name: 'gone', worktrees: [], missing: true }], groups: [] }
     useAgentStore.setState({ sessionId: 'session-g', _workspace: '/repo/gone' })
     render(<AgentChatView sessionId="session-g" workspace="/repo/gone" />)
 
     expect(screen.getByTestId('transcript')).toBeTruthy()
-    expect(screen.getByText(/was moved or deleted/).textContent).toContain('gone was moved or deleted')
+    expect((await screen.findByText(/was moved or deleted/)).textContent).toContain('gone was moved or deleted')
     expect(screen.getByRole('button', { name: 'Open workspace…' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Hide from sidebar' })).toBeTruthy()
   })

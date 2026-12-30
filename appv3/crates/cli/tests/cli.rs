@@ -354,6 +354,64 @@ fn cleanup_removes_old_worktrees_through_git_and_keeps_work() {
     });
 }
 
+/// What decides is when a session was last used, not when it was created.
+#[test]
+fn cleanup_keeps_sessions_that_are_in_use() {
+    let sb = Sandbox::new();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let ids = rt.block_on(async {
+        let pool = appv3_db::create_pool(sb.path("data/openagentd.db")).await.unwrap();
+        let mut ids = std::collections::HashMap::new();
+        let ago = |days: i64| appv3_db::codec::dt_db(&(chrono::Utc::now() - chrono::Duration::days(days)));
+        // Every session is 60 days old; the number is when it was last used.
+        for (name, used) in
+            [("stale", 40), ("recent", 1), ("pinned", 40), ("running", 40), ("lead", 40), ("helper", 1), ("old lead", 40), ("old helper", 40), ("parent", 40), ("child", 1)]
+        {
+            let new = appv3_db::NewSession { title: Some(name.into()), workspace: sb.path("ws").display().to_string(), ..Default::default() };
+            let id = appv3_db::create_session(&pool, new).await.unwrap().id;
+            sqlx::query("UPDATE chat_sessions SET created_at = ?, last_message_at = ? WHERE id = ?").bind(ago(60)).bind(ago(used)).bind(&id).execute(&pool).await.unwrap();
+            ids.insert(name, id);
+        }
+        sqlx::query("UPDATE chat_sessions SET pinned_at = ? WHERE id = ?").bind(ago(50)).bind(&ids["pinned"]).execute(&pool).await.unwrap();
+        sqlx::query("UPDATE chat_sessions SET parent_session_id = ? WHERE id = ?").bind(&ids["parent"]).bind(&ids["child"]).execute(&pool).await.unwrap();
+        appv3_db::insert_inflight_turn(&pool, &ids["running"], "running", 0).await.unwrap();
+        for (from, to) in [("lead", "helper"), ("old lead", "old helper")] {
+            sqlx::query("INSERT INTO delegations (id, sender_session_id, session_id, handle, status, created_at, updated_at) VALUES (?, ?, ?, 'agent#1', 'answered', ?, ?)")
+                .bind(uuid::Uuid::now_v7().simple().to_string())
+                .bind(&ids[from])
+                .bind(&ids[to])
+                .bind(ago(50))
+                .bind(ago(50))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        pool.close().await;
+        ids
+    });
+    for name in ["stale", "recent"] {
+        let id = appv3_db::codec::api_uuid(&ids[name]);
+        sb.write(&format!("data/sessions/{id}/a.txt"), "x");
+    }
+
+    let dry = stdout(&sb.run(&["cleanup"]));
+    for name in ["stale", "old lead", "old helper"] {
+        assert!(dry.lines().any(|l| l.contains(name) && l.contains("40 days ago")), "the dry run names {name}: {dry}");
+    }
+    assert!(!dry.contains("recent") && !dry.contains("pinned"), "{dry}");
+
+    let o = sb.run(&["cleanup", "--apply"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    let mut left: Vec<String> = rt.block_on(async {
+        let pool = appv3_db::create_pool(sb.path("data/openagentd.db")).await.unwrap();
+        sqlx::query_scalar("SELECT title FROM chat_sessions").fetch_all(&pool).await.unwrap()
+    });
+    left.sort();
+    assert_eq!(left, ["child", "helper", "lead", "parent", "pinned", "recent", "running"]);
+    let files = |name: &str| sb.path(&format!("data/sessions/{}/a.txt", appv3_db::codec::api_uuid(&ids[name])));
+    assert!(files("recent").exists() && !files("stale").exists());
+}
+
 #[test]
 fn transfer_round_trip_redacts_secrets() {
     let sb = Sandbox::new();
@@ -377,6 +435,94 @@ fn transfer_round_trip_redacts_secrets() {
     let o = sb.run(&["transfer", "import", bad.to_str().unwrap(), "--config-dir", other.to_str().unwrap()]);
     assert_eq!(code(&o), 1);
     assert!(stderr(&o).contains("not a valid tar.gz archive"), "{}", stderr(&o));
+}
+
+/// A config kept in a dotfiles folder is links: the archive holds what they
+/// point to, and a link to nothing is named instead of listed as packed.
+#[cfg(unix)]
+#[test]
+fn transfer_packs_what_a_link_points_to_and_names_a_broken_one() {
+    use std::os::unix::fs::symlink;
+    let sb = Sandbox::new();
+    sb.write("dotfiles/mcp.json", "{\"mcpServers\":{}}");
+    sb.write("dotfiles/skills/notes/SKILL.md", "notes\n");
+    sb.write("config/agents/code.md", "code\n");
+    std::fs::create_dir_all(sb.path("config/skills")).unwrap();
+    std::fs::create_dir_all(sb.path("out")).unwrap();
+    symlink(sb.path("dotfiles/mcp.json"), sb.path("config/mcp.json")).unwrap();
+    symlink(sb.path("dotfiles/skills/notes"), sb.path("config/skills/notes")).unwrap();
+    // A folder that links back to one above it is not walked for ever.
+    symlink(sb.path("dotfiles/skills"), sb.path("dotfiles/skills/notes/loop")).unwrap();
+    symlink(sb.path("gone.md"), sb.path("config/agents/gone.md")).unwrap();
+
+    let archive = sb.path("out/x.tar.gz");
+    let o = sb.run(&["transfer", "export", "-o", archive.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let out = stdout(&o);
+    let (packed, broken) = out.split_once("broken link").expect("the broken link is reported");
+    assert!(broken.contains("agents/gone.md") && !packed.contains("gone.md"), "{out}");
+
+    let other = sb.path("other");
+    let o = sb.run(&["transfer", "import", archive.to_str().unwrap(), "--config-dir", other.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    for (file, text) in [("mcp.json", "{\"mcpServers\":{}}"), ("skills/notes/SKILL.md", "notes\n")] {
+        assert_eq!(std::fs::read_to_string(other.join(file)).unwrap(), text, "{file}");
+        assert!(!other.join(file).is_symlink(), "{file}");
+    }
+}
+
+/// A link in a packed folder that leads back to the config folder, or to one
+/// of its private files, does not carry the secrets out.
+#[cfg(unix)]
+#[test]
+fn transfer_does_not_pack_secrets_through_a_link() {
+    use std::os::unix::fs::symlink;
+    let sb = Sandbox::new();
+    sb.write("config/skills/notes/SKILL.md", "notes\n");
+    // The store itself is a link into the dotfiles folder, which is linked too.
+    sb.write("dotfiles/credentials.yaml", "version: 1\nproviders: {}\n");
+    sb.write("dotfiles/tips.md", "tips\n");
+    symlink(sb.path("dotfiles/credentials.yaml"), sb.path("config/credentials.yaml")).unwrap();
+    sb.write("config/.env", "LOG_LEVEL=INFO\n");
+    symlink(sb.path("dotfiles"), sb.path("config/skills/dotfiles")).unwrap();
+    symlink(sb.path("config"), sb.path("config/skills/config")).unwrap();
+    symlink(sb.path("."), sb.path("config/skills/around")).unwrap();
+    symlink(sb.path("config/.env"), sb.path("config/skills/env")).unwrap();
+    std::fs::create_dir_all(sb.path("out")).unwrap();
+    let archive = sb.path("out/x.tar.gz");
+    let o = sb.run(&["transfer", "export", "-o", archive.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+
+    let mut names = vec![];
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(std::fs::File::open(&archive).unwrap()));
+    for e in tar.entries().unwrap() {
+        names.push(e.unwrap().path().unwrap().to_string_lossy().trim_start_matches("openagentd-export/").to_string());
+    }
+    assert_eq!(names, ["skills/dotfiles/tips.md", "skills/notes/SKILL.md", ".env"]);
+}
+
+/// Older exports packed links as links; the import names each one it skips.
+#[test]
+fn transfer_import_names_the_links_it_skips() {
+    let sb = Sandbox::new();
+    std::fs::create_dir_all(sb.path("out")).unwrap();
+    let archive = sb.path("out/old.tar.gz");
+    let gz = flate2::write::GzEncoder::new(std::fs::File::create(&archive).unwrap(), flate2::Compression::fast());
+    let mut tar = tar::Builder::new(gz);
+    let mut h = tar::Header::new_gnu();
+    h.set_size(5);
+    h.set_mode(0o644);
+    tar.append_data(&mut h, "openagentd-export/agents/code.md", &b"code\n"[..]).unwrap();
+    let mut h = tar::Header::new_gnu();
+    h.set_entry_type(tar::EntryType::Symlink);
+    h.set_size(0);
+    tar.append_link(&mut h, "openagentd-export/mcp.json", "/elsewhere/mcp.json").unwrap();
+    tar.into_inner().unwrap().finish().unwrap();
+
+    let o = sb.run(&["transfer", "import", archive.to_str().unwrap(), "--config-dir", sb.path("other").to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Skipped 1 link(s)") && out.contains("mcp.json"), "{out}");
 }
 
 #[test]

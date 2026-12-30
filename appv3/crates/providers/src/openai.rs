@@ -1,4 +1,3 @@
-// size-ceiling: 1442
 //! OpenAI Chat Completions, plus the thin compatible variants
 //! (deepseek, zai, xai, local, router9,
 //! chat-completions-only gateways).

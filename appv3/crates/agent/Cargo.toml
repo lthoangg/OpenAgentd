@@ -39,6 +39,7 @@ shlex.workspace = true
 sha2.workspace = true
 rand = "0.10"
 httpdate = "1"
+rayon = "1"
 
 [dev-dependencies]
 tempfile = "3"

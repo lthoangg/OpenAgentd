@@ -99,7 +99,15 @@ export function openNextNeedsYou(router: AnyRouter): void {
   landOnQuestion()
 }
 
+/** File → Open Recent and the Dock menu: the rest of the command is the workspace's path. */
+const OPEN_RECENT = 'open_recent:'
+
 function runDesktopCommand(command: unknown, router: AnyRouter): void {
+  if (typeof command === 'string' && command.startsWith(OPEN_RECENT)) {
+    const path = command.slice(OPEN_RECENT.length)
+    void import('@/lib/recent-workspaces').then((m) => m.openRecentWorkspace(router, path))
+    return
+  }
   switch (command) {
     case 'new_session':
       dispatchAppShortcut(APP_SHORTCUTS.newSession, getPlatform().os)
@@ -282,6 +290,20 @@ export function useDesktopCommands(): void {
     return () => {
       unsubscribe()
       window.removeEventListener('focus', report)
+    }
+  }, [])
+
+  // The workspaces under File → Open Recent and in the Dock menu.
+  useEffect(() => {
+    if (!isDesktopShell()) return
+    let stop: (() => void) | undefined
+    let gone = false
+    void import('@/lib/recent-workspaces').then((m) => {
+      if (!gone) stop = m.reportRecentWorkspaces()
+    })
+    return () => {
+      gone = true
+      stop?.()
     }
   }, [])
 }

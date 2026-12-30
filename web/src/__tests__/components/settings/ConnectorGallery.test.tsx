@@ -178,7 +178,7 @@ describe('ConnectorGallery', () => {
     expect(within(row('notion')).getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
 
-  it('takes a key in a dialog and sends it only to enable', async () => {
+  it('takes a key in its own row and sends it only to enable', async () => {
     serveGallery()
     let sent: unknown = null
     server.use(http.post('http://localhost/api/mcp/gallery/keyed/enable', async ({ request }) => {
@@ -188,13 +188,64 @@ describe('ConnectorGallery', () => {
     renderGallery()
     await screen.findByText('Keyed')
     await userEvent.click(within(row('keyed')).getByRole('button', { name: 'Add with key' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('link', { name: 'Get a key' }).getAttribute('href')).toBe('https://keyed.example/tokens')
-    expect((within(dialog).getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
-    await userEvent.type(within(dialog).getByLabelText('Personal access token'), 'ghp_x')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const keyed = within(row('keyed'))
+    const field = keyed.getByLabelText('Personal access token')
+    expect(document.activeElement).toBe(field)
+    expect(field.getAttribute('type')).toBe('password')
+    expect(keyed.getByRole('link', { name: 'Get a key' }).getAttribute('href')).toBe('https://keyed.example/tokens')
+    expect((keyed.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
+    await userEvent.type(field, 'ghp_x')
+    await userEvent.click(keyed.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(sent).toEqual({ key: 'ghp_x' }))
+    await waitFor(() => expect(keyed.queryByLabelText('Personal access token')).toBeNull())
   })
+
+  it('says under the field why a key was not taken, keeps it, and sends it again', async () => {
+    serveGallery()
+    let refused = true
+    server.use(http.post('http://localhost/api/mcp/gallery/keyed/enable', () => (refused
+      ? HttpResponse.json({ detail: 'Keyed refused this key.' }, { status: 422 })
+      : HttpResponse.json(status({ name: 'keyed' }), { status: 201 }))))
+    renderGallery()
+    await screen.findByText('Keyed')
+    const keyed = within(row('keyed'))
+    await userEvent.click(keyed.getByRole('button', { name: 'Add with key' }))
+    await userEvent.type(keyed.getByLabelText('Personal access token'), 'ghp_x{Enter}')
+    const why = await keyed.findByRole('alert')
+    expect(why.textContent).toContain('Keyed refused this key.')
+    const field = keyed.getByLabelText('Personal access token') as HTMLInputElement
+    expect(field.value).toBe('ghp_x')
+    expect(field.getAttribute('aria-describedby')).toBe(why.id)
+    refused = false
+    await userEvent.click(keyed.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(keyed.queryByLabelText('Personal access token')).toBeNull())
+  })
+
+  for (const [how, leave] of [
+    ['Cancel', () => userEvent.click(within(row('keyed')).getByRole('button', { name: 'Cancel' }))],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+  ] as const) {
+    it(`${how} drops the typed key and gives the focus back to the row's button`, async () => {
+      serveGallery()
+      let outside = 0
+      const count = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) outside += 1 }
+      window.addEventListener('keydown', count)
+      renderGallery()
+      await screen.findByText('Keyed')
+      const keyed = within(row('keyed'))
+      await userEvent.click(keyed.getByRole('button', { name: 'Add with key' }))
+      await userEvent.type(keyed.getByLabelText('Personal access token'), 'ghp_x')
+      await leave()
+      window.removeEventListener('keydown', count)
+      expect(keyed.queryByLabelText('Personal access token')).toBeNull()
+      const open = keyed.getByRole('button', { name: 'Add with key' })
+      expect(document.activeElement).toBe(open)
+      expect(outside).toBe(0) // Settings stays open
+      await userEvent.click(open)
+      expect((keyed.getByLabelText('Personal access token') as HTMLInputElement).value).toBe('')
+    })
+  }
 
   it('takes no room when every one is added', async () => {
     serveGallery([entry({ id: 'sentry', name: 'Sentry', server: status({ name: 'sentry' }) })])

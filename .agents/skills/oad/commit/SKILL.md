@@ -78,5 +78,46 @@ git log --oneline -1
 
 Pre-commit hooks run file hygiene, `oxlint`, and `tsc` for `web/`. If a hook fails,
 fix the cause and commit again; never bypass it with `--no-verify`.
-Report the hash and a one-line summary. Pushing needs the maintainer's
-approval (root `AGENTS.md`, Never).
+Report the hash and a one-line summary.
+
+## 7. Push
+
+The maintainer and the agent working for them push to `main` directly, with no
+branch or PR: the maintainer is a repository admin, so branch protection lets
+the push through. Check with
+`gh api repos/lthoangg/openagentd --jq .permissions.admin`; when it is not
+`true`, open a PR instead (`CONTRIBUTING.md`).
+
+```bash
+git pull --rebase
+make verify-changed                  # before the push: it compares with upstream
+git push origin main
+gh run list --branch main --commit "$(git rev-parse HEAD)"
+```
+
+- Watch the CI runs the push started and fix a failure on `main` at once. A newer
+  push cancels a run in progress, so push finished work together.
+- `Fixes #<n>` in a commit body closes that issue on push. Use it only when every
+  acceptance criterion is met; otherwise write `Refs #<n>`.
+- A release, a tag or another `gh` write still needs asking (root `AGENTS.md`, Never).
+
+## Several lanes at once
+
+While the commit hooks run, pre-commit takes every change that is not in the
+commit out of the working tree and puts it back afterwards. A build or test
+running in the same checkout then reads files without those changes, and its
+result, pass or fail, is about a tree nobody has.
+
+- Give a lane its own worktree when it edits files and will commit, or runs
+  builds or tests, while another lane edits the same checkout. Lanes that only
+  read, or that edit separate files and leave verifying and committing to one
+  lead, can share a checkout.
+- In a shared checkout, do not commit while a build, test or verify command
+  runs there, background commands included, and do not start one during a
+  commit.
+- When the two overlapped anyway, or a file the command reads changed while it
+  ran, discard the result and run the command again on the settled tree.
+- After bringing a lane's commits onto the main checkout, verify there again:
+  its own run did not include the other lanes.
+
+The hooks stay enabled in every checkout.

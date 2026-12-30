@@ -270,7 +270,16 @@ async fn this_server_opens_another_computer_of_its_account() {
     // 6. Closing it ends the bridge.
     let (s, _) = local(&app, "POST", "/api/cloud/close", Some(json!({ "device_id": host_id }))).await;
     assert_eq!(s, StatusCode::OK);
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(tokio::net::TcpStream::connect(origin.trim_start_matches("http://")).await.is_err(), "the bridge stopped listening");
+    // Closing the bridge takes a moment: wait for the port to stop answering.
+    let addr = origin.trim_start_matches("http://");
+    let mut stopped = false;
+    for _ in 0..100 {
+        if tokio::net::TcpStream::connect(addr).await.is_err() {
+            stopped = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(stopped, "the bridge stopped listening");
     phone.cloud.leave().await.ok();
 }

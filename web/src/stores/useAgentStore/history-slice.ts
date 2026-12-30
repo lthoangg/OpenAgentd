@@ -15,7 +15,7 @@ import { settingsMovedSince } from './run-settings-state'
 import { revertBoundaryTime } from './revert-state'
 import { dropSnapshotAlignedPrefix } from './history-alignment'
 import { deltaRows, holdsUnseenRows, messagesBeforeTime, newestMessageAt, queuedMessagesFromHistory, toolResultsOf } from './history-rows'
-import { forgetInflightLoad, loadSessionOnce } from './load-session'
+import { forgetInflightLoad, isLoadInflight, loadSessionOnce } from './load-session'
 import { applyHistoryPaging, canRequestOlder, HISTORY_PAGING_START, isCurrentPage } from './history-paging-state'
 import { applyHistoryLoad, HISTORY_LOAD_NONE } from './history-load-state'
 import type { AgentStream, AgentStore } from './types'
@@ -188,11 +188,13 @@ export const createHistorySlice: StateCreator<
 
     // No confirmed baseline, a turn is still producing content, or the turn
     // compacted: an anchored summary cannot be tail-spliced safely, so take
-    // the full page.
+    // the full page. Also when one is on its way: it was asked for before the
+    // turn ended and would land over the tail; a later page supersedes it.
     if (
       state.sessionId !== sessionId ||
       since === null ||
       isRunLive(state.sessionRun) ||
+      isLoadInflight(state._sessionGeneration, sessionId, workspace) ||
       Object.values(state.agentStreams).some(hasUnsyncedCompaction)
     ) {
       await reload()
@@ -367,7 +369,7 @@ export const createHistorySlice: StateCreator<
     })
   },
 
-  loadOlderMessages: async () => {
+  loadOlderMessages: async (beforeLand) => {
     const { sessionId, historyPaging } = get()
     const boundaryTime = revertBoundaryTime(get().revertState)
     if (!sessionId || historyPaging.cursor === null || !canRequestOlder(historyPaging)) return
@@ -375,6 +377,7 @@ export const createHistorySlice: StateCreator<
     set((draft) => { applyHistoryPaging(draft, { type: 'request' }) })
     try {
       const history = await sessionHistory(sessionId, from)
+      if (isCurrentPage(get().historyPaging, epoch, from)) beforeLand?.()
       set((draft) => {
         // A switch or a reload since the request: the page belongs to history no longer shown.
         if (isCurrentPage(draft.historyPaging, epoch, from)) prependOlderPage(draft, history, boundaryTime)

@@ -1,7 +1,7 @@
 /**
  * Streamed-text accumulation vs. attach replay snapshots.
  *
- * `memory_stream_store.attach` replays the whole accumulated turn text as a
+ * `StreamStore::attach` replays the whole accumulated turn text as a
  * single `thinking` / `message` event (at most one of each per agent) before
  * forwarding live events. That snapshot must *replace* what the client already
  * rendered, or a reconnect doubles the visible text.

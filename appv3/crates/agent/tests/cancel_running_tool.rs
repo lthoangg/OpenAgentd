@@ -29,20 +29,6 @@ impl Tool for NeverEnds {
     }
 }
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 fn assert_cancelled_result(text: &str) {
     let (output, note) = text.rsplit_once("\n\n").unwrap_or_else(|| panic!("no captured output in {text:?}"));
     assert_eq!(output, "compiling crate a\ncompiling crate b");
@@ -54,7 +40,7 @@ fn assert_cancelled_result(text: &str) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stopping_a_running_tool_keeps_its_output_and_runtime() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();

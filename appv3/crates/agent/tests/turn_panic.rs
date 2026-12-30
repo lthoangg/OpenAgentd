@@ -64,24 +64,10 @@ impl LlmProvider for FailsOnceProvider {
     }
 }
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_panic_mid_turn_ends_the_turn_as_an_error() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();
@@ -125,7 +111,7 @@ async fn a_panic_mid_turn_ends_the_turn_as_an_error() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_error_a_turn_stopped_on_stays_on_the_session_until_a_turn_ends_well() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();

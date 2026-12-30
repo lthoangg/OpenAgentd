@@ -22,6 +22,14 @@ struct Fake {
     base: Arc<Mutex<String>>,
     clients: Arc<Mutex<HashMap<String, Vec<String>>>>,
     codes: Arc<Mutex<HashMap<String, (String, String)>>>,
+    open: Arc<tokio::sync::Notify>,
+}
+
+/// The connectors in `mcp.json`, and how many secrets the store holds.
+fn saved() -> (Vec<String>, usize) {
+    let cfg = appv3_mcp::config::load_config().unwrap();
+    let secrets = appv3_core::credentials::load().unwrap().secrets.len();
+    (cfg.servers.keys().cloned().collect(), secrets)
 }
 
 async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: HeaderMap, body: String) -> Response {
@@ -48,8 +56,12 @@ async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: Header
             }
             Json(json!({"access_token": "tok-1", "token_type": "Bearer", "expires_in": 3600})).into_response()
         }
-        ("POST", "/mcp") => {
-            if headers.get("authorization").and_then(|v| v.to_str().ok()) != Some("Bearer tok-1") {
+        ("POST", "/mcp" | "/open") => {
+            // `/open` needs no sign-in, and answers once the test lets it.
+            if uri.path() == "/open" {
+                f.open.notified().await;
+                f.open.notify_one();
+            } else if headers.get("authorization").and_then(|v| v.to_str().ok()) != Some("Bearer tok-1") {
                 let www = format!(r#"Bearer resource_metadata="{base}/.well-known/oauth-protected-resource/mcp""#);
                 return (StatusCode::UNAUTHORIZED, [("www-authenticate", www)]).into_response();
             }
@@ -126,6 +138,13 @@ async fn a_connector_signs_in_from_any_client() {
     let (_, st_v) = c.json("GET", "/api/mcp/servers/notes/oauth/status", None, true).await;
     assert_eq!(st_v["status"], "waiting");
 
+    // A connector added while the sign-in waits keeps its entry and its key.
+    let added = json!({"name": "other", "server": {"transport": "stdio", "command": "true", "args": [], "env": {"API_KEY": "k-1"}, "enabled": false}});
+    let (st, v) = c.json("POST", "/api/mcp/servers", Some(added), false).await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    let before = saved();
+    assert_eq!(before, (vec!["notes".to_string(), "other".to_string()], 1));
+
     let (st, v) = c.json("POST", "/api/mcp/oauth/finish", Some(json!({"code": code, "state": "forged"})), true).await;
     assert_eq!(st, StatusCode::CONFLICT, "a code for no waiting sign-in is refused: {v}");
     let (st, v) = c.json("POST", "/api/mcp/oauth/finish", Some(json!({"code": code, "state": state})), true).await;
@@ -135,6 +154,7 @@ async fn a_connector_signs_in_from_any_client() {
     assert_eq!(v["server"]["tool_names"], json!(["notes_search"]), "{v}");
     let (st, _) = c.json("POST", "/api/mcp/oauth/finish", Some(json!({"code": code, "state": state})), true).await;
     assert_eq!(st, StatusCode::CONFLICT, "single use");
+    assert_eq!(saved(), before, "finishing a sign-in leaves mcp.json alone");
 
     // ── sign out keeps the connector, drops the sign-in ──────────────────
     let (st, v) = c.json("POST", "/api/mcp/servers/notes/oauth/sign-out", None, false).await;
@@ -170,4 +190,24 @@ async fn a_connector_signs_in_from_any_client() {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
     assert_eq!(last["status"], "failed", "{last}");
+
+    // ── the route that waits for the whole sign-in leaves mcp.json alone too ──
+    fake.open.notify_one();
+    let entry = json!({"transport": "http", "url": format!("{base}/open"), "headers": {}, "enabled": true});
+    let (st, v) = c.json("POST", "/api/mcp/servers", Some(json!({"name": "open", "server": entry})), false).await;
+    assert_eq!((st, v["state"].as_str()), (StatusCode::CREATED, Some("ready")), "{v}");
+    fake.open.notified().await;
+    let connecting = {
+        let app = c.app.clone();
+        tokio::spawn(async move { Client { app }.json("POST", "/api/mcp/servers/open/oauth/connect", None, false).await })
+    };
+    while appv3_mcp::mcp_manager().get_status("open").is_none_or(|s| s.state != appv3_mcp::ServerState::Starting) {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let (st, v) = c.json("DELETE", "/api/mcp/servers/other", None, false).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    fake.open.notify_one();
+    let (st, v) = connecting.await.unwrap();
+    assert_eq!((st, v["state"].as_str()), (StatusCode::OK, Some("ready")), "{v}");
+    assert_eq!(saved(), (vec!["notes".to_string(), "open".to_string()], 0), "the connector removed meanwhile stays removed");
 }

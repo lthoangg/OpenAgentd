@@ -139,7 +139,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
     void setRun({
       model: id === settings.agentModel ? null : id,
       thinkingLevel: keptLevelFor(id),
-      // An account belongs to one provider; another provider starts on its own account in use.
+      // An account belongs to one provider; another provider starts on its own next account.
       ...(sameProvider ? {} : { credentialId: null }),
     }).then((ok) => {
       if (ok === false) setPicked((now) => (now === id ? null : now))

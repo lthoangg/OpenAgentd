@@ -9,31 +9,8 @@ use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager::{self, ManagerError};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::LlmProvider;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    // Title generation would take scripted turns off the mock provider.
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    crate::common::set_default_model("mock:mock");
-}
 
 async fn tool_result(pool: &appv3_db::DbPool, sid: &str, call: &str) -> String {
     let rows = appv3_db::llm_window_rows(pool, sid, true).await.unwrap();
@@ -52,7 +29,7 @@ fn assert_only_in(sid: &str, ws: &str) {
 async fn tools_stay_in_the_session_workspace() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    crate::common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let mock = Arc::new(MockProvider::new(vec![
         // 1. a Code-mode continue.

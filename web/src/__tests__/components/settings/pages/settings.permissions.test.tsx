@@ -69,6 +69,14 @@ describe('PermissionsSettingsPage', () => {
     expect(screen.getByRole('radio', { name: 'Developer' }).getAttribute('aria-checked')).toBe('true')
   })
 
+  it('says when settings.yaml could not be read and shows what still applies', async () => {
+    current = settings({ preset: 'restricted', unreadable: 'line 3: did not find expected key' })
+    renderWithQuery(<PermissionsSettingsPage />)
+    await screen.findByText('settings.yaml could not be read')
+    expect(screen.getByText(/still apply.*line 3: did not find expected key/)).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Restricted' }).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('switches to Restricted and shows its rules', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
     await screen.findByText('No rules')

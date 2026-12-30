@@ -49,7 +49,7 @@ describe('effectiveRun', () => {
 })
 
 function credential(id: string, extra: Partial<StoredCredential> = {}): StoredCredential {
-  return { id, label: id, disabled: false, kind: 'api_key', hint: null, settings: {}, status: 'ready', in_use: false, cooldown_until: null, cooldown_reason: null, ...extra }
+  return { id, label: id, disabled: false, kind: 'api_key', hint: null, settings: {}, status: 'ready', backup: false, next: false, cooldown_until: null, cooldown_reason: null, ...extra }
 }
 
 describe('accountChoices', () => {
@@ -83,11 +83,21 @@ describe('accountInUse', () => {
   })
 
   const work = credential('work', { label: 'Work' })
-  const home = credential('home', { label: 'Home', in_use: true })
+  const home = credential('home', { label: 'Home', next: true })
   const spare = credential('spare', { label: 'Spare' })
 
-  it("follows the provider's account in use when nothing is locked", () => {
+  it('starts a new session on the account next in turn, and keeps it on the one that answered', () => {
     expect(accountInUse([work, home, spare], null, null)?.id).toBe('home')
+    expect(accountInUse([work, home, spare], null, 'Work')?.id).toBe('work')
+    expect(accountInUse([{ ...work, status: 'cooling_down' }, home, spare], null, 'Work')?.id).toBe('home')
+  })
+
+  it('leaves a backup as soon as an account in the rotation has room', () => {
+    const backup = { ...spare, backup: true }
+    const limited = { ...work, status: 'cooling_down' as const }
+    expect(accountInUse([limited, backup], null, 'Spare')?.id).toBe('spare')
+    expect(accountInUse([home, limited, backup], null, 'Spare')?.id).toBe('home')
+    expect(accountInUse([home, backup], 'spare', 'Spare')?.id).toBe('spare')
   })
 
   it('is the locked account while it has room, whatever answered last', () => {

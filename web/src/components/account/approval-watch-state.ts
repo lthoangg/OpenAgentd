@@ -9,9 +9,9 @@ import { defineMachine } from '@/utils/machine'
  *   connected), so nothing is asked.
  * - ``watching``: asking every few seconds. ``seen`` is every request already
  *   handled (notified, and prompted or queued), so a request is prompted once.
- * - ``prompting`` / ``reviewing``: the prompt, or the approval sheet, is for
+ * - ``prompting`` / ``reviewing``: the notice line, or the approval sheet, is for
  *   ``row``. ``later`` holds requests that arrived meanwhile and have not
- *   been prompted: "Not now" or closing the sheet moves on to the newest of
+ *   been prompted: "Later" or closing the sheet moves on to the newest of
  *   them, so a new approval is never lost behind the one on screen.
  * - ``forbidden``: the server answered 403 (a window on another computer's
  *   server, whose account routes answer only that computer): stop asking.
@@ -32,7 +32,7 @@ export type ApprovalWatchEvent =
   /** A read of the waiting requests. */
   | { type: 'rows'; rows: readonly CloudPending[] }
   | { type: 'forbidden' }
-  | { type: 'notNow' }
+  | { type: 'later' }
   | { type: 'review' }
   /** The approval sheet closed. */
   | { type: 'closeSheet' }
@@ -53,7 +53,7 @@ export const reviewRow = (s: ApprovalWatch): CloudPending | null => (s.kind === 
 /** The pending query runs: connected and not refused. */
 export const isAsking = (s: ApprovalWatch): boolean => s.kind !== 'off' && s.kind !== 'forbidden'
 
-/** The prompt for the newest of ``later``, or back to watching. */
+/** The line for the newest of ``later``, or back to watching. */
 function next(s: Listening, later: readonly CloudPending[]): ApprovalWatch {
   const row = later.at(-1)
   if (!row) return { kind: 'watching', seen: s.seen }
@@ -88,10 +88,10 @@ export const approvalWatchMachine = defineMachine<ApprovalWatch, ApprovalWatchEv
     rows: (s, e) => {
       const { seen, later } = read(s, e.rows)
       const shown = e.rows.some((row) => row.enrollment_id === s.row.enrollment_id)
-      // The request on screen ended: its prompt closes, and the next one takes its place.
+      // The request on screen ended: its line leaves, and the next one takes its place.
       return shown ? { ...s, seen, later } : next({ ...s, seen }, later)
     },
-    notNow: (s) => next(s, s.later),
+    later: (s) => next(s, s.later),
     review: (s) => ({ kind: 'reviewing', seen: s.seen, row: s.row, later: s.later }),
   },
   reviewing: {

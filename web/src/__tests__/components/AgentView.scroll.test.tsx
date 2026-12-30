@@ -812,12 +812,10 @@ describe("AgentView — escaping auto-follow without a wheel event", () => {
 // During a live stream with no user input, ResizeObserver used to assign
 // `scrollTop` on every markdown reflow. Chromium/WebKit then drop the
 // scroller's compositor tiles — the transcript paints blank until the user
-// scrolls. Native overflow-anchor on a stable bottom sentinel pins the view
-// without those writes; JS scrollTop is reserved for viewport changes,
-// content shrink, and explicit jumps.
+// scrolls. Writes are kept to one a frame.
 
 describe("AgentView — streaming auto-follow without compositor churn", () => {
-  it("opts the transcript scroller out of overflow-anchor and pins a bottom sentinel", () => {
+  it("ends the transcript with a sentinel the follow watches", () => {
     const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     const anchor = el.querySelector("[data-chat-scroll-anchor]") as HTMLElement
@@ -825,7 +823,6 @@ describe("AgentView — streaming auto-follow without compositor churn", () => {
     expect(el.className).toContain("oa-chat-scroll")
     expect(anchor).toBeTruthy()
     expect(anchor.getAttribute("aria-hidden")).toBe("true")
-    expect(anchor.style.overflowAnchor).toBe("auto")
   })
 
   // ``overflow-y: auto`` alone makes ``overflow-x`` compute to ``auto``, so one
@@ -838,25 +835,10 @@ describe("AgentView — streaming auto-follow without compositor churn", () => {
     expect(el.className).toContain("overflow-x-hidden")
   })
 
-  it("disables the sentinel's overflow-anchor when the user detaches, and restores it on re-attach", async () => {
-    const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
-    const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
-    const anchor = el.querySelector("[data-chat-scroll-anchor]") as HTMLElement
-
-    await fireScroll(el, 200)
-    expect(container.querySelector('button[aria-label^="Jump to latest"]')).toBeTruthy()
-    expect(anchor.style.overflowAnchor).toBe("none")
-
-    const btn = container.querySelector('button[aria-label^="Jump to latest"]') as HTMLButtonElement
-    await act(async () => { btn.click() })
-    expect(anchor.style.overflowAnchor).toBe("auto")
-  })
-
   // Reading history, content that grows above the view (an image, KaTeX, a
-  // late-highlighted block) must not push the text being read. The scroller
-  // opts into native anchoring only then (index.css keys on data-follow);
-  // while following, JS owns the position.
-  it("marks the scroller as reading while detached so the browser anchors the view", async () => {
+  // late-highlighted block) must not push the text being read
+  // (AgentView.reading-hold.test.tsx); following, the end stays in view.
+  it("marks the scroller as reading while detached", async () => {
     const { container } = renderStream({ blocks: [textBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     expect(el.dataset.follow).toBe("live")

@@ -512,6 +512,22 @@ pub async fn session_descendants(pool: &DbPool, id: &str) -> Result<Vec<(String,
     .await?)
 }
 
+/// The session, then each session above it: deleting any of them deletes it.
+/// In the on-disk id form; empty when the session does not exist.
+pub async fn session_ancestors(pool: &DbPool, id: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        r#"WITH RECURSIVE ancestors(id, parent) AS (
+               SELECT id, parent_session_id FROM chat_sessions WHERE id = ?
+               UNION
+               SELECT p.id, p.parent_session_id FROM chat_sessions p JOIN ancestors a ON p.id = a.parent
+           )
+           SELECT id FROM ancestors"#,
+    )
+    .bind(db_id(id))
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Delete a session tree's rows. Returns the deleted `(id, workspace)` pairs
 /// (empty when the session did not exist) so callers can clean up disk state.
 pub async fn delete_session_rows(pool: &DbPool, id: &str) -> Result<Vec<(String, String)>> {

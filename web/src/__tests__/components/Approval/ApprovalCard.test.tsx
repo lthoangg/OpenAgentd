@@ -125,6 +125,11 @@ describe('ApprovalCard', () => {
     expect(posts).toHaveLength(0)
   })
 
+  it('says when the command cannot be checked from its text', () => {
+    render(<ApprovalCard card={card({ alwaysRule: null, reasons: [{ kind: 'unclear' }] })} onReply={() => {}} />)
+    expect(screen.getByText(/Why: it runs something your rules can't check from its text/)).toBeTruthy()
+  })
+
   it('a card a plugin asked for has no Always allow', () => {
     render(<ApprovalCard card={card({ alwaysRule: null, reasons: [{ kind: 'plugin', plugin: 'mailguard', reason: 'Sends email' }] })} onReply={() => {}} />)
     expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull()

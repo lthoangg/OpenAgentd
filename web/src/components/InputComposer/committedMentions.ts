@@ -1,3 +1,7 @@
+// Compiles cleanly (checked with the oxc React transform), but the memoized
+// code takes the eager bundle over its gzip budget; keep it uncompiled until
+// the budget has room.
+'use no memo'
 /**
  * The draft's committed ``@mention`` tokens: the paths picked from the
  * mention menu (or appended from outside) that render as chips and are sent
@@ -5,9 +9,6 @@
  * Backspace or Delete next to it removes it whole. A mention whose token is
  * typed over or deleted is dropped.
  */
-// Not compiled, as when this code was part of InputComposer, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { getExplicitMentionRanges } from './mentions'
 
@@ -37,13 +38,12 @@ export function useCommittedMentions({
   // Synchronise mentions with the actual textarea value: a mention survives
   // only while its ``@path`` / ``@path/`` token still resolves to a range in
   // the text (i.e. the user hasn't typed over or deleted it).
+  // Only ever drops what this render looked at: mentions set since, with text
+  // these ranges do not know yet (a draft being restored), are left alone.
   useEffect(() => {
-    setMentions((prev) => {
-      const present = new Set(mentionRanges.map((r) => r.path))
-      const next = prev.filter((path) => present.has(path))
-      return next.length !== prev.length ? next : prev
-    })
-  }, [mentionRanges])
+    const present = new Set(mentionRanges.map((r) => r.path))
+    if (mentions.some((path) => !present.has(path))) setMentions(mentions.filter((path) => present.has(path)))
+  }, [mentionRanges, mentions])
 
   /**
    * Select the whole mention under a collapsed caret, so that any edit or

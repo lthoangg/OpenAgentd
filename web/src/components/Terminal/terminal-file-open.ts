@@ -4,7 +4,7 @@
  * when the output gave one). Paths outside the workspace are refused with a
  * toast, because the dock only shows workspace files.
  */
-import { requestOpenWorkspaceFile } from '@/lib/open-file-request'
+import { requestOpenWorkspaceFile } from '@/lib/files/open-file-request'
 import { useToastStore } from '@/stores/useToastStore'
 import type { FileRef } from '@/utils/file-refs'
 import { resolveTerminalPath } from './terminal-links'

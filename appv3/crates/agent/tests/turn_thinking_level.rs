@@ -12,20 +12,6 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 /// Run one turn; returns the `metadata` of every live `message` delta.
 async fn turn(session: &AgentSession, m: UserMessage) -> Vec<Value> {
     let sid = m.session_id.clone();
@@ -49,7 +35,7 @@ async fn turn(session: &AgentSession, m: UserMessage) -> Vec<Value> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn turns_record_the_thinking_level_they_ran_with() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();

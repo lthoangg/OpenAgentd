@@ -80,6 +80,18 @@ function sortMessages(msgs: MessageResponse[]): MessageResponse[] {
   return indexed.map((x) => x.m)
 }
 
+/**
+ * What answered (model, thinking level, account), as a block's ``extra``:
+ * from a live event's metadata or a saved reply's ``extra``, which name them
+ * alike. The composer's chip and the turn's details read it.
+ */
+export function answererOf(source: unknown): Record<string, string> | null {
+  const { model, thinking_level: level, credential_label: account } = (source ?? {}) as Record<string, unknown>
+  const text = (v: unknown): v is string => typeof v === 'string' && v !== ''
+  if (!text(model)) return null
+  return { model, ...(text(level) ? { thinking_level: level } : {}), ...(text(account) ? { credential_label: account } : {}) }
+}
+
 // Me extract ContentBlock[] from one assistant MessageResponse
 function assistantBlocks(
   msg: MessageResponse,
@@ -95,8 +107,6 @@ function assistantBlocks(
   const extra = msg.extra as {
     duration_ms?: number
     thinking_duration_ms?: number
-    model?: unknown
-    thinking_level?: unknown
     usage?: { input?: number; output?: number; cache?: number; cost?: { estimated_usd?: number }; estimated_cost_usd?: number }
     cost?: { estimated_usd?: number }
     estimated_cost_usd?: number
@@ -104,9 +114,7 @@ function assistantBlocks(
     interrupted?: unknown
   } | null
   const responseDurationMs = typeof extra?.duration_ms === 'number' ? extra.duration_ms : undefined
-  const model = typeof extra?.model === 'string' ? extra.model : undefined
-  const thinkingLevel = typeof extra?.thinking_level === 'string' ? extra.thinking_level : undefined
-  const modelExtra = model ? { model, ...(thinkingLevel ? { thinking_level: thinkingLevel } : {}) } : undefined
+  const answerer = answererOf(msg.extra) ?? undefined
   if (typeof extra?.thinking_duration_ms === 'number' && blocks[0]?.type === 'thinking') {
     blocks[0].thinkingDurationMs = extra.thinking_duration_ms
   }
@@ -119,7 +127,7 @@ function assistantBlocks(
       content: msg.content,
       timestamp,
       responseDurationMs,
-      extra: modelExtra,
+      extra: answerer,
     })
   }
 
@@ -155,8 +163,8 @@ function assistantBlocks(
   // The model names the turn under the prompt even when the reply has no
   // text (it ends on ``ask_human`` or a tool call), so it rides on the first
   // block then.
-  if (modelExtra && blocks.length > 0 && !blocks.some((b) => b.type === 'text')) {
-    blocks[0].extra = { ...(blocks[0].extra ?? {}), ...modelExtra }
+  if (answerer && blocks.length > 0 && !blocks.some((b) => b.type === 'text')) {
+    blocks[0].extra = { ...(blocks[0].extra ?? {}), ...answerer }
   }
 
   if (extra?.usage && blocks.length > 0) {

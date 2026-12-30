@@ -125,6 +125,8 @@ mock.module('@/hooks/use-platform', () => ({
 // ---------------------------------------------------------------------------
 import { UpdateCard as UpdateCardOnly } from '@/components/UpdateCard'
 import { ProblemStrip } from '@/components/ProblemStrip'
+import { TaskCards } from '@/components/task-cards/TaskCards'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { stripOf, useProblemStripStore } from '@/stores/useProblemStripStore'
 
 /** The card with the chat's strip, where a desktop update ready to restart into shows. */
@@ -132,6 +134,7 @@ function UpdateCard() {
   const strip = stripOf(Object.values(useProblemStripStore((s) => s.problems)))
   return (
     <>
+      <TaskCards />
       <UpdateCardOnly />
       {strip && <ProblemStrip strip={strip} />}
     </>
@@ -175,6 +178,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  useTaskCardStore.setState({ notes: null })
   queryClient.clear()
 })
 
@@ -439,10 +443,10 @@ describe('UpdateCard — one line, one decision', () => {
     await mountWith({ ...DOWNLOADED, notes: 'Notes from the feed' })
     await userEvent.click(screen.getByRole('button', { name: "What's new" }))
 
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: "What's new in 1.71.0" })).toBeInTheDocument()
     expect(await screen.findByText('# Release 1.71.0')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
   })
 
   it('has no pill, no drag handle and no second step', async () => {

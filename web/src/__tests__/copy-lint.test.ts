@@ -87,7 +87,7 @@ const POINTER_VERBS: Record<string, { count: number; why: string }> = {
   'components/Sidebar/WorkspaceTree.tsx': { count: 1, why: "the phone Sessions page's first-run hint, which names the floating New session button" },
   'components/PendingMessageQueue.tsx': { count: 1, why: 'the phone-only queued bubble' },
   'components/Preview/PreviewTabView.tsx': { count: 2, why: 'the commenting line: "Tap" in the phone branch, "Click" in the desktop one' },
-  'components/account/InviteSheet.tsx': { count: 2, why: 'says what to do on the phone that scans the code' },
+  'components/account/InviteCard.tsx': { count: 2, why: 'says what to do on the phone that scans the code' },
   'components/account/AccountSetup.tsx': { count: 1, why: 'a device a phone scanned says what to do on that phone' },
   'components/phone/AccountSection.tsx': { count: 1, why: 'the phone-only Computers screen, about the other phone' },
   'components/phone/AddScannedSheet.tsx': { count: 2, why: 'the phone-only sheet, about the new iPhone or iPad (a computer gets Pick)' },

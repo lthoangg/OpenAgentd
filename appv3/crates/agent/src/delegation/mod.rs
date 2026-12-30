@@ -163,7 +163,8 @@ pub async fn asked(pool: &DbPool, target: &str, sender: &str) -> Option<String> 
 /// delegate's report, or a background command it waits for. Each starts
 /// another turn, so it is not finished yet.
 pub async fn has_pending_work(pool: &DbPool, session: &str) -> bool {
-    crate::background_commands::has_waited(session) || has_waiting(pool, session).await
+    // The links first: a report is on its way before its link is closed.
+    crate::background_commands::has_waited(session) || has_waiting(pool, session).await || report::is_on_the_way(session)
 }
 
 /// Whether `session` holds, still queued, a report of work it started: a
@@ -188,7 +189,9 @@ pub async fn has_queued_own_report(pool: &DbPool, session: &str) -> bool {
 
 /// Every session that [`has_pending_work`], as API ids.
 pub async fn sessions_with_pending_work(pool: &DbPool) -> std::collections::HashSet<String> {
+    // The links first, as in [`has_pending_work`].
     let mut ids: std::collections::HashSet<String> = waiting_senders(pool).await.into_iter().collect();
+    ids.extend(report::receivers());
     ids.extend(crate::background_commands::sessions_waiting());
     ids
 }

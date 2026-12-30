@@ -786,6 +786,8 @@ pub(crate) fn response_failed(event: &Value, url: &str) -> ProviderError {
     // `error` event may carry it top-level, or bare on the event itself.
     let error = event.pointer("/response/error").or_else(|| event.get("error")).filter(|v| v.is_object()).cloned().unwrap_or_else(|| event.clone());
     let code = error.get("code").and_then(|v| v.as_str()).unwrap_or("");
+    // Some gateways put the HTTP status there, as a number or as text.
+    let code_status = error.get("code").and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok())).filter(|n| (400..600).contains(n));
     let etype = error.get("type").and_then(|v| v.as_str()).unwrap_or("");
     // The default names the event that arrived: `response.cancelled` may
     // carry no error of its own.
@@ -805,8 +807,15 @@ pub(crate) fn response_failed(event: &Value, url: &str) -> ProviderError {
         )
     {
         429
+    } else if let Some(status) = code_status {
+        status as u16
     } else {
-        400
+        match etype {
+            "server_error" | "api_error" => 500,
+            "overloaded_error" => 503,
+            "rate_limit_error" => 429,
+            _ => 400,
+        }
     };
     let _ = url;
     ProviderError::Http { status, body: json!({"error": error}).to_string(), headers: vec![], message }

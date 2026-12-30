@@ -224,6 +224,11 @@ impl Hook for StreamPublisherHook {
         if let Some(t) = state.meta_str("thinking_level") {
             metadata["thinking_level"] = json!(t);
         }
+        // The account that is answering, as the saved row names it: the
+        // composer shows it from the first word on.
+        if let Some(label) = state.meta_str("credential_label") {
+            metadata["credential_label"] = json!(label);
+        }
         let d = &choice.delta;
         {
             let mut span = self.reasoning_span.lock().unwrap();

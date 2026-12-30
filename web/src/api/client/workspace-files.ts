@@ -39,3 +39,11 @@ export function codingWorkspaceFileUrl(workspace: string, path: string, options?
   if (options?.download) params.set('download', '1')
   return withTokenParam(apiUrl(`/agent/workspace/files/read?${params}`))
 }
+
+/** Read a coding workspace file's text through the served URL (the file
+ *  tab's Copy). Throws {@link ApiValidationError} when the server refuses. */
+export async function readCodingWorkspaceFileText(workspace: string, path: string): Promise<string> {
+  const res = await fetch(codingWorkspaceFileUrl(workspace, path))
+  if (!res.ok) await parseDetailOrThrow(res, 'readCodingWorkspaceFileText')
+  return res.text()
+}

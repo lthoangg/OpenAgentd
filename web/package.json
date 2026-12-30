@@ -1,13 +1,13 @@
 {
   "name": "openagentd-web",
   "private": true,
-  "version": "4.6.0",
+  "version": "4.8.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && bun run check:chunks && bun run check:budget",
+    "build": "tsc -b && vite build && bun run check:chunks && bun run check:startup",
     "check:chunks": "bun scripts/check-chunk-cycles.mjs",
-    "check:budget": "bun scripts/check-bundle-budget.mjs",
+    "check:startup": "bun scripts/check-startup.mjs",
     "build:analyze": "tsc -b && ANALYZE=1 vite build",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint --type-aware --report-unused-disable-directives-severity=error -c .oxlintrc.json",
@@ -22,11 +22,11 @@
     "@modelcontextprotocol/core": "^2.6.0",
     "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@tanstack/highlight": "^1.2.12",
-    "@tanstack/markdown": "^1.2.3",
+    "@tanstack/markdown": "^1.2.4",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-pacer": "^0.24.1",
     "@tanstack/react-query": "^5.108.8",
-    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-virtual": "^3.15.3",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-barcode-scanner": "^2",
@@ -44,10 +44,10 @@
     "@xterm/xterm": "^6.0.0",
     "date-fns": "^4.4.0",
     "framer-motion": "^15.0.3",
-    "fuzzysort": "^4.0.2",
-    "immer": "^11.2.15",
+    "fuzzysort": "^4.1.0",
+    "immer": "^11.2.26",
     "katex": "^0.19.1",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "material-icon-theme": "^5.41.0",
     "pdfjs-dist": "6.5.438",
     "pele": "^1.13.0",
@@ -57,11 +57,11 @@
     "tw-animate-css": "^1.5.0",
     "uqr": "^0.1.3",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "@mswjs/interceptors": "^0.45.15",
+    "@mswjs/interceptors": "^0.45.16",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
@@ -70,18 +70,18 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "msw": "^3.0.11",
-    "oxc-transform-react": "^0.163.0",
-    "oxlint": "^1.98.0",
+    "oxc-transform-react": "^0.164.0",
+    "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
     "rollup-plugin-visualizer": "^7.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vite-plugin-svgr": "^5.2.0"
   },
   "patchedDependencies": {
-    "@tanstack/markdown@1.2.3": "patches/markdown-task-labels.patch"
+    "@tanstack/markdown@1.2.4": "patches/markdown-task-labels.patch"
   }
 }

@@ -60,24 +60,43 @@ fn redact_server_settings(content: &str) -> Result<String> {
     Ok(safe_dump_py(&Py::Dict(items)))
 }
 
-/// Every path under `dir`, not following symlinked directories.
-fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+/// Every path under `dir`, through symlinked folders too: a dotfiles setup
+/// links them. `above` holds the real folders being walked, the config
+/// folder first. A link to one of them, or to a folder around one, ends
+/// there: it would loop, or pack the config folder's secrets again.
+fn walk(dir: &Path, above: &mut Vec<PathBuf>, out: &mut Vec<PathBuf>) {
+    let Ok(real) = std::fs::canonicalize(dir) else { return };
+    if above.iter().any(|a| a.starts_with(&real)) {
+        return;
+    }
     let Ok(rd) = std::fs::read_dir(dir) else { return };
+    above.push(real);
     for e in rd.flatten() {
         let p = e.path();
-        let is_real_dir = std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir());
         out.push(p.clone());
-        if is_real_dir {
-            walk(&p, out);
+        if p.is_dir() {
+            walk(&p, above, out);
         }
     }
+    above.pop();
+}
+
+/// A link whose target is missing.
+fn is_broken_link(p: &Path) -> bool {
+    p.is_symlink() && !p.exists()
+}
+
+struct Exported {
+    packed: Vec<String>,
+    /// Links whose target is missing: there is nothing to pack.
+    broken: Vec<String>,
 }
 
 fn posix_rel(p: &Path, base: &Path) -> String {
     p.strip_prefix(base).unwrap_or(p).components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")
 }
 
-fn export_config(cfg: &Path, output: &Path, include_secrets: bool) -> Result<Vec<String>> {
+fn export_config(cfg: &Path, output: &Path, include_secrets: bool) -> Result<Exported> {
     let file = std::fs::File::create(output).with_context(|| format!("create {}", output.display()))?;
     // An archive holding credentials.yaml is as private as the file itself.
     #[cfg(unix)]
@@ -87,18 +106,30 @@ fn export_config(cfg: &Path, output: &Path, include_secrets: bool) -> Result<Vec
     }
     let gz = flate2::write::GzEncoder::new(file, flate2::Compression::new(9));
     let mut tar = tar::Builder::new(gz);
-    tar.follow_symlinks(false);
-    let mut packed = vec![];
+    // A linked file is packed as its content: the link means nothing on
+    // another computer.
+    tar.follow_symlinks(true);
+    let (mut packed, mut broken) = (vec![], vec![]);
+    let above = std::fs::canonicalize(cfg)?;
+    // Redacted or left out below, so a link elsewhere must not pack them.
+    let private: Vec<PathBuf> = SECRET_FILES.iter().chain(&["server.yaml"]).filter_map(|f| std::fs::canonicalize(cfg.join(f)).ok()).collect();
     for d in TREE_DIRS {
         let src_dir = cfg.join(d);
-        if !src_dir.is_dir() {
-            continue;
+        if is_broken_link(&src_dir) {
+            broken.push(d.to_string());
         }
         let mut all = vec![];
-        walk(&src_dir, &mut all);
+        walk(&src_dir, &mut vec![above.clone()], &mut all);
         all.sort();
         for src in all {
+            if is_broken_link(&src) {
+                broken.push(posix_rel(&src, cfg));
+                continue;
+            }
             if !src.is_file() || src.components().any(|c| c.as_os_str() == "__pycache__") || src.to_string_lossy().ends_with(".pyc") {
+                continue;
+            }
+            if !include_secrets && std::fs::canonicalize(&src).is_ok_and(|real| private.contains(&real)) {
                 continue;
             }
             let rel = posix_rel(&src, cfg);
@@ -108,6 +139,9 @@ fn export_config(cfg: &Path, output: &Path, include_secrets: bool) -> Result<Vec
     }
     for f in ROOT_FILES {
         let src = cfg.join(f);
+        if is_broken_link(&src) {
+            broken.push(f.to_string());
+        }
         if !src.is_file() {
             continue;
         }
@@ -135,7 +169,7 @@ fn export_config(cfg: &Path, output: &Path, include_secrets: bool) -> Result<Vec
     }
     tar.into_inner()?.finish()?;
     packed.sort();
-    Ok(packed)
+    Ok(Exported { packed, broken })
 }
 
 pub fn export(a: &ExportArgs) -> Result<()> {
@@ -155,7 +189,7 @@ pub fn export(a: &ExportArgs) -> Result<()> {
         );
         println!();
     }
-    let packed = export_config(&cfg, &output, a.include_secrets)?;
+    let Exported { packed, broken } = export_config(&cfg, &output, a.include_secrets)?;
     ui::mark_line(&ui::ok_mark(), &format!("Packed {} file(s) into {}", packed.len(), bold(&tilde(&output))));
     let mut table = Table::new();
     for f in &packed {
@@ -164,6 +198,10 @@ pub fn export(a: &ExportArgs) -> Result<()> {
         table.row([format!("   {}", dim("·")), f.clone(), note]);
     }
     table.print();
+    if !broken.is_empty() {
+        ui::mark_line(&ui::warn_mark(), &format!("Left out {} broken link(s), whose target is missing", broken.len()));
+        list(&broken);
+    }
     if !a.include_secrets && cfg.join(appv3_core::credentials::FILE_NAME).is_file() {
         ui::hint("     credentials.yaml left out (pass --include-secrets to pack it)");
     }
@@ -175,36 +213,56 @@ pub fn export(a: &ExportArgs) -> Result<()> {
 
 // ── import ──────────────────────────────────────────────────────────────────
 
+/// The names under a summary line.
+fn list(names: &[String]) {
+    for n in names {
+        println!("     {} {}", dim("·"), dim(n));
+    }
+}
+
 struct Member {
     name: String,
     data: Vec<u8>,
 }
 
-/// Regular-file members of a `.tar.gz`, with their contents.
-fn read_archive(path: &Path) -> Result<Vec<Member>> {
+/// Regular-file members of a `.tar.gz`, with their contents, and the names of
+/// the entries that hold none (links, which older exports packed as such).
+fn read_archive(path: &Path) -> Result<(Vec<Member>, Vec<String>)> {
     use std::io::Read;
     let file = std::fs::File::open(path)?;
     let mut ar = tar::Archive::new(flate2::read::MultiGzDecoder::new(file));
-    let mut out = vec![];
+    let (mut out, mut others) = (vec![], vec![]);
     for e in ar.entries()? {
         let mut e = e?;
         let et = e.header().entry_type();
+        let name = String::from_utf8_lossy(&e.path_bytes()).trim_end_matches('/').to_string();
         if !(et.is_file() || et == tar::EntryType::Continuous) {
+            // A folder is made with the files in it; nothing is lost.
+            if !(et.is_dir() || et.is_pax_global_extensions()) {
+                others.push(name);
+            }
             continue;
         }
-        let name = String::from_utf8_lossy(&e.path_bytes()).trim_end_matches('/').to_string();
         let mut data = vec![];
         e.read_to_end(&mut data)?;
         out.push(Member { name, data });
     }
-    Ok(out)
+    Ok((out, others))
 }
 
-fn import_config(archive: &Path, cfg: &Path, force: bool) -> Result<(Vec<String>, Vec<String>)> {
+struct Imported {
+    written: Vec<String>,
+    /// Files left as they are here.
+    existing: Vec<String>,
+    /// Archive entries without content of their own.
+    links: Vec<String>,
+}
+
+fn import_config(archive: &Path, cfg: &Path, force: bool) -> Result<Imported> {
     if !archive.is_file() {
         bail!("archive not found: {}", archive.display());
     }
-    let members = read_archive(archive).map_err(|e| anyhow!("not a valid tar.gz archive: {e:#}"))?;
+    let (members, links) = read_archive(archive).map_err(|e| anyhow!("not a valid tar.gz archive: {e:#}"))?;
     let cfg = resolve(cfg);
     if members.is_empty() {
         bail!("not a valid openagentd export — the archive contains no files");
@@ -223,12 +281,12 @@ fn import_config(archive: &Path, cfg: &Path, force: bool) -> Result<(Vec<String>
             bail!("path traversal detected in archive entry {:?}", m.name);
         }
     }
-    let (mut written, mut skipped) = (vec![], vec![]);
+    let (mut written, mut existing) = (vec![], vec![]);
     for m in members {
         let rel = m.name[prefix.len()..].to_string();
         let target = resolve(&cfg.join(&rel));
         if target.exists() && !force {
-            skipped.push(rel);
+            existing.push(rel);
             continue;
         }
         if let Some(p) = target.parent() {
@@ -245,14 +303,15 @@ fn import_config(archive: &Path, cfg: &Path, force: bool) -> Result<(Vec<String>
         }
         written.push(rel);
     }
-    Ok((written, skipped))
+    let links = links.iter().map(|n| n.strip_prefix(&prefix).unwrap_or(n).to_string()).collect();
+    Ok(Imported { written, existing, links })
 }
 
 pub fn import(a: &ImportArgs) -> Result<()> {
     let cfg = config_dir(a.config_dir.as_deref());
     let archive = resolve(&expanduser(&a.archive));
     ui::header("Import config", &format!("{} → {}", tilde(&archive), tilde(&cfg)));
-    let (mut written, mut skipped) = import_config(&archive, &cfg, a.force)?;
+    let Imported { mut written, mut existing, links } = import_config(&archive, &cfg, a.force)?;
     // A legacy archive carries provider keys in its dotenv file: move them
     // into the credential store, as the first server start would.
     if written.iter().any(|f| f == ".env") {
@@ -271,12 +330,14 @@ pub fn import(a: &ImportArgs) -> Result<()> {
             println!("     {} {f}", green("+"));
         }
     }
-    if !skipped.is_empty() {
-        ui::mark_line(&ui::idle_mark(), &format!("Skipped {} existing file(s)", skipped.len()));
-        skipped.sort();
-        for f in &skipped {
-            println!("     {} {}", dim("·"), dim(f));
-        }
+    if !links.is_empty() {
+        ui::mark_line(&ui::warn_mark(), &format!("Skipped {} link(s): the archive holds no content for them", links.len()));
+        list(&links);
+    }
+    if !existing.is_empty() {
+        ui::mark_line(&ui::idle_mark(), &format!("Skipped {} existing file(s)", existing.len()));
+        existing.sort();
+        list(&existing);
         ui::hint("     Pass --force to overwrite them.");
     }
     println!();

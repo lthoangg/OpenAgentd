@@ -666,3 +666,33 @@ fn a_reasoning_field_is_read_as_reasoning() {
     let a = h.parse_response(&json!({"choices": [{"message": {"content": "hi", "reasoning": "think"}}]}), None);
     assert_eq!((a.content.as_deref(), a.reasoning_content.as_deref()), (Some("hi"), Some("think")));
 }
+
+/// Gateways report a failure inside a stream with the HTTP status as `code`,
+/// as a number or as text; the turn retries by that status.
+#[test]
+fn an_error_event_keeps_the_status_its_code_or_type_names() {
+    let status = |error: Value| match responses::response_failed(&json!({"error": error}), "") {
+        ProviderError::Http { status, .. } => status,
+        e => panic!("{e:?}"),
+    };
+    for (error, want) in [
+        (json!({"code": 502, "message": "bad gateway"}), 502),
+        (json!({"code": 429}), 429),
+        (json!({"code": "503"}), 503),
+        (json!({"code": 404}), 404),
+        (json!({"code": 200}), 400),
+        (json!({"code": 1301}), 400),
+        (json!({"type": "server_error"}), 500),
+        (json!({"type": "api_error", "code": null}), 500),
+        (json!({"type": "overloaded_error"}), 503),
+        (json!({"type": "rate_limit_error"}), 429),
+        (json!({"type": "server_error", "code": 400}), 400),
+        // Text codes, as before.
+        (json!({"code": "server_is_overloaded"}), 503),
+        (json!({"code": "rate_limit_exceeded"}), 429),
+        (json!({"code": "invalid_prompt"}), 400),
+        (json!({"type": "invalid_request_error"}), 400),
+    ] {
+        assert_eq!(status(error.clone()), want, "{error}");
+    }
+}

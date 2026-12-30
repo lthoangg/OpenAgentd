@@ -70,7 +70,6 @@ export {
   useAddProviderCredentialMutation,
   useUpdateProviderCredentialMutation,
   useDeleteProviderCredentialMutation,
-  useOrderProviderCredentialsMutation,
 } from './useProvidersQuery'
 export {
   useSummarizationSettingsQuery,

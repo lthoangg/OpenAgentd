@@ -35,6 +35,8 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
+import { takeHeldForComposer } from '@/components/AgentChatView/heldMessages'
+
 describe('PendingMessageQueue', () => {
   it('does not re-render on stream deltas while nothing is queued', () => {
     // `agentStreams` is replaced on every 16 ms SSE flush. With an empty queue
@@ -224,6 +226,23 @@ describe('PendingMessageQueue', () => {
 
     expect(restoreListener).toHaveBeenCalledTimes(1)
     expect(useAgentStore.getState()._pendingMessages).toEqual([])
+    window.removeEventListener('queue:restore-draft', restoreListener)
+  })
+
+  it("Undo after a removal gives the text back to its own session", async () => {
+    const user = userEvent.setup()
+    const restoreListener = mock(() => {})
+    window.addEventListener('queue:restore-draft', restoreListener)
+    useToastStore.setState({ toasts: [] })
+    answerCancel(204)
+    useAgentStore.setState({ sessionId: 'session-1', _pendingMessages: [{ id: 'pending-1', sessionId: 'session-1', content: 'keep me' }] })
+    render(<PendingMessageQueue />)
+    await user.click(screen.getByLabelText('Remove queued message'))
+    useAgentStore.setState({ sessionId: 'session-2' })
+    useToastStore.getState().toasts[0].action!.onAction()
+
+    expect(restoreListener).not.toHaveBeenCalled()
+    expect(takeHeldForComposer('session-1').map((m) => m.content)).toEqual(['keep me'])
     window.removeEventListener('queue:restore-draft', restoreListener)
   })
 

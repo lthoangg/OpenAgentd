@@ -31,17 +31,10 @@ fn span_identity(ctx: &RunContext) -> Vec<(&'static str, Value)> {
 
 pub const DEFAULT_PROMPT_TOKEN_THRESHOLD: i64 = 250_000;
 pub const CONTEXT_RATIO: f64 = 0.8;
-pub const DEFAULT_KEEP_LAST_ASSISTANTS: usize = 3;
-pub const CODING_KEEP_LAST_ASSISTANTS: usize = 0;
 pub const DEFAULT_MAX_TOKEN_LENGTH: i64 = 16_000;
 /// Smallest summary budget worth asking for when the context is nearly full.
 pub const MIN_SUMMARY_TOKENS: i64 = 1_024;
 pub const DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY: usize = 4;
-/// Follows the summary in what the model reads. Most compactions happen
-/// mid-turn, where the agent resumes from the summary alone; without this a
-/// bare `## Goal…` user message reads like a new request.
-const SUMMARY_HANDOFF_NOTE: &str =
-    "This summary replaces the earlier conversation; it is not a new message from the user. If the latest request is unfinished, continue from its next steps.";
 /// Ends the summary request when the user wrote nothing after the earlier note.
 const NO_NEW_PROMPT_RULE: &str = "The user has sent no new message since the earlier handoff note: keep its latest user request unchanged and update only its status.";
 /// Follows the `runtime_notes` prompt, which names the user-role messages
@@ -102,18 +95,6 @@ fn latest_prompt_hint(latest: &LatestPrompt) -> String {
     }
 }
 
-/// `m` as the model reads it: a summary is framed as a handoff note. Applied
-/// on every request (never stored), so the prompt-cache prefix stays stable
-/// and the UI keeps showing the plain summary.
-pub fn for_model(m: &ChatMessage) -> ChatMessage {
-    let mut out = m.clone();
-    if m.meta().is_summary() {
-        if let ChatMessage::User { content: Some(text), .. } = &m {
-            out.set_content(Some(format!("<conversation_summary>\n{text}\n</conversation_summary>\n{SUMMARY_HANDOFF_NOTE}")));
-        }
-    }
-    out
-}
 /// Chars per token assumed for text no reported usage covers. Low on
 /// purpose: over-counting the prompt only makes the summary budget smaller.
 const FALLBACK_CHARS_PER_TOKEN: usize = 3;
@@ -145,6 +126,19 @@ fn message_chars(m: &ChatMessage) -> usize {
     }
 }
 
+fn estimated_tokens(chars: usize) -> i64 {
+    chars.div_ceil(FALLBACK_CHARS_PER_TOKEN) as i64
+}
+
+/// Whether the call after one of `last_prompt` tokens would be longer than
+/// `longest`: it sends that prompt again, the reply it got and everything
+/// since, such as the files that reply read. The trigger alone misses this,
+/// because it only sees sizes a call has reported.
+fn next_call_overflows(last_prompt: i64, messages: &[ChatMessage], longest: Option<i64>) -> bool {
+    let (Some(longest), Some(reply)) = (longest, messages.iter().rposition(|m| m.role() == "assistant")) else { return false };
+    last_prompt > 0 && last_prompt + estimated_tokens(messages[reply..].iter().map(message_chars).sum()) > longest
+}
+
 /// Prompt tokens the provider reported for the call that produced `m`.
 fn reported_prompt_tokens(m: &ChatMessage) -> Option<i64> {
     let ChatMessage::Assistant(a) = m else { return None };
@@ -155,17 +149,16 @@ fn reported_prompt_tokens(m: &ChatMessage) -> Option<i64> {
 ///
 /// The newest reply with reported usage gives the token count of everything
 /// visible before it; messages after it are estimated from their length.
-/// The request is a subset of that context (minus the keep window, plus the
-/// summary instructions), so it scales by its share of the context's text.
+/// The request is that context plus the summary instructions, so it scales by
+/// its share of the context's text.
 fn estimate_request_tokens(visible: &[ChatMessage], system_prompt: &str, tools_chars: usize, request: &[ChatMessage]) -> i64 {
     let request_chars = request.iter().map(message_chars).sum::<usize>() + tools_chars;
-    let fallback = |chars: usize| chars.div_ceil(FALLBACK_CHARS_PER_TOKEN) as i64;
     let Some((anchor, reported)) = visible.iter().enumerate().rev().find_map(|(i, m)| reported_prompt_tokens(m).map(|t| (i, t))) else {
-        return fallback(request_chars);
+        return estimated_tokens(request_chars);
     };
     let seen_chars = system_prompt.len() + tools_chars + visible[..anchor].iter().map(message_chars).sum::<usize>();
     let tail_chars: usize = visible[anchor..].iter().map(message_chars).sum();
-    let context_tokens = reported + fallback(tail_chars);
+    let context_tokens = reported + estimated_tokens(tail_chars);
     let context_chars = (seen_chars + tail_chars).max(1);
     (context_tokens as f64 * request_chars as f64 / context_chars as f64).ceil() as i64
 }
@@ -240,12 +233,13 @@ pub struct SummarizationHook {
     model_id: Option<String>,
     /// Read on every model call so a settings change applies mid-turn.
     custom_threshold: CustomThreshold,
-    keep_last: usize,
     summary_prompt: String,
     /// Upper bound on the summary's `max_tokens`; 0 sends none.
     max_token_length: i64,
     /// Model context window (prompt + output), when the registry knows it.
     context_window: Option<i64>,
+    /// See [`longest_prompt`].
+    longest_prompt: Option<i64>,
     min_since_last: usize,
     support_interrupt: bool,
     at_last_summary: Mutex<usize>,
@@ -283,10 +277,10 @@ pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, mode
         provider,
         model_id: model_id.map(String::from),
         custom_threshold: Arc::new(custom_threshold_from_settings),
-        keep_last: if coding { CODING_KEEP_LAST_ASSISTANTS } else { DEFAULT_KEEP_LAST_ASSISTANTS },
         summary_prompt: prompts::s(if coding { "summary_coding" } else { "summary_chat" }).to_string(),
         max_token_length: max_len,
         context_window: limits.context_length,
+        longest_prompt: longest_prompt(&limits),
         min_since_last: DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY,
         support_interrupt,
         at_last_summary: Mutex::new(0),
@@ -301,23 +295,6 @@ pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, mode
 
 fn extra_truthy(m: &ChatMessage, key: &str) -> bool {
     m.meta().extra.as_ref().and_then(|e| e.get(key)).map(crate::util::truthy).unwrap_or(false)
-}
-
-/// Assistant-turn cutoff over `msgs` (indices into eligible).
-fn find_assistant_cutoff(msgs: &[&ChatMessage], keep_last: usize) -> usize {
-    if keep_last == 0 {
-        return msgs.len();
-    }
-    let mut remaining = keep_last;
-    for i in (0..msgs.len()).rev() {
-        if msgs[i].role() == "assistant" {
-            remaining -= 1;
-            if remaining == 0 {
-                return i;
-            }
-        }
-    }
-    0
 }
 
 /// Expand tool call/result pair ids over state indices.
@@ -485,18 +462,12 @@ fn carry_agents(state: &mut AgentState, summary_at: usize, agents: crate::agents
 /// Restate the session plan in a pinned note just before the summary at
 /// `summary_at`, so the summary (latest progress and request) is still read
 /// last and the plan survives the reload window like the mode note does.
-///
-/// Skipped while an earlier plan note is still in the kept window. Earlier
-/// notes that were summarised are already excluded and unpinned like any
-/// other message.
+/// An earlier plan note is already excluded and unpinned like any other
+/// message.
 fn carry_plan(state: &mut AgentState, summary_at: usize, note: Option<String>) -> bool {
     let Some(note) = note else {
         return false;
     };
-    let in_context = state.messages.iter().filter(|m| !m.meta().exclude_from_context).any(|m| extra_truthy(m, plan::SESSION_PLAN_KEY));
-    if in_context {
-        return false;
-    }
     let mut extra = Map::new();
     extra.insert("hidden_from_user".into(), json!(true));
     extra.insert(plan::SESSION_PLAN_KEY.into(), json!(true));
@@ -611,39 +582,29 @@ impl SummarizationHook {
         // `/compact` and idle compaction run alone, not inside an agent run.
         let forced = state.mode == RunMode::Compaction;
         // Every visible message, runtime notes included: the request must
-        // match the main turn's history to read its prompt cache.
-        let eligible: Vec<usize> =
+        // match the main turn's history to read its prompt cache, and a
+        // reply left out of the summary could alone be too long to send.
+        let to_summarise: Vec<usize> =
             (0..state.messages.len()).filter(|&i| !state.messages[i].meta().exclude_from_context && !matches!(state.messages[i], ChatMessage::System { .. })).collect();
-        if eligible.is_empty() {
+        if to_summarise.is_empty() {
             tracing::debug!("summarization_skipped_no_messages session_id={:?}", ctx.session_id);
             span.set_attr("summarization.skipped", "no_messages");
             span.set_ok();
             return (false, false);
         }
-        let refs: Vec<&ChatMessage> = eligible.iter().map(|&i| &state.messages[i]).collect();
-        let cutoff = find_assistant_cutoff(&refs, self.keep_last);
-        let seed: HashSet<usize> = if cutoff > 0 { eligible[..cutoff].iter().copied().collect() } else { eligible.iter().copied().collect() };
-        let to_ids = expand_tool_pairs(&state.messages, &eligible, seed);
-        let mut retained = skill_tool_pairs(&state.messages, &eligible);
+        let mut retained = skill_tool_pairs(&state.messages, &to_summarise);
         if self.keep_brief {
             // The sender's task: the first chat message the session got
             // itself. A fork's copied rows come before it and are not it.
-            let brief = eligible.iter().copied().find(|&i| {
+            let brief = to_summarise.iter().copied().find(|&i| {
                 let m = &state.messages[i];
                 matches!(m, ChatMessage::User { meta, .. } if meta.kind == appv3_db::kind::CHAT)
                     && !extra_truthy(m, "hidden_from_user")
                     && m.meta().extra.as_ref().is_none_or(|e| !e.contains_key(crate::delegation::engine::FORKED_FROM))
             });
-            retained.extend(brief.filter(|i| to_ids.contains(i)));
+            retained.extend(brief);
         }
-        retained.extend(workspace_notes(&state.messages, &eligible).filter(|i| to_ids.contains(i)));
-        let to_summarise: Vec<usize> = eligible.iter().copied().filter(|i| to_ids.contains(i)).collect();
-        if to_summarise.is_empty() {
-            tracing::debug!("summarization_skipped_all_messages_in_keep_window session_id={:?}", ctx.session_id);
-            span.set_attr("summarization.skipped", "all_in_keep_window");
-            span.set_ok();
-            return (false, false);
-        }
+        retained.extend(workspace_notes(&state.messages, &to_summarise));
         let skills_restated = match skills_list(&state.messages, &to_summarise) {
             Some(Ok(i)) => {
                 retained.insert(i);
@@ -671,7 +632,7 @@ impl SummarizationHook {
         // Exactly what the main turn sent (an earlier plan note included;
         // `for_model` keeps a prior summary as the turn framed it), so the
         // request shares that turn's prompt-cache prefix.
-        prefix.extend(to_summarise.iter().map(|&i| for_model(&state.messages[i])));
+        prefix.extend(for_model(to_summarise.iter().map(|&i| &state.messages[i])));
         let mut msgs = merge_consecutive_user_messages(prefix);
         // The hint goes in the final instruction, never into the
         // conversation above it, which shares the main turn's prompt cache.
@@ -682,8 +643,14 @@ impl SummarizationHook {
             request.push_str(plan::PLAN_SUMMARY_RULE);
         }
         msgs.push(ChatMessage::user(request));
+        // The final instruction is text-only. Every image here is historical,
+        // including attachments in the last user message before compaction.
+        if let Err(error) = appv3_providers::plugin_json::bound_plugin_images(&mut msgs) {
+            tracing::error!("summarization_image_budget_failed error={error}");
+            span.set_error();
+            return (false, false);
+        }
         span.set_attr("summarization.messages_to_summarise", to_summarise.len());
-        span.set_attr("summarization.keep_last_assistants", self.keep_last);
         span.set_attr("summarization.has_prior_summary", has_prior);
 
         if let Some(sid) = &ctx.session_id {
@@ -691,7 +658,12 @@ impl SummarizationHook {
         }
         let tools = if state.tool_defs.is_empty() { None } else { Some(state.tool_defs.as_slice()) };
         let tools_chars = tools.map_or(0, |t| serde_json::to_string(t).map_or(0, |s| s.len()));
-        let estimated_prompt = estimate_request_tokens(&state.messages_for_llm(), system_prompt, tools_chars, &msgs);
+        let mut estimated_prompt = estimate_request_tokens(&state.messages_for_llm(), system_prompt, tools_chars, &msgs);
+        if self.longest_prompt.is_some_and(|l| estimated_prompt > l) || self.context_window.is_some_and(|w| estimated_prompt + MIN_SUMMARY_TOKENS > w) {
+            let cut = llm::cut_newest_results(&mut msgs);
+            tracing::info!("summarization_results_cut session_id={:?} estimated_prompt={} chars={}", ctx.session_id, estimated_prompt, cut);
+            estimated_prompt -= estimated_tokens(cut);
+        }
         let max_tokens = summary_max_tokens(self.max_token_length, self.context_window, estimated_prompt);
         span.set_attr("summarization.estimated_prompt_tokens", estimated_prompt);
         let (text, usage) = match self.call_llm(ctx, msgs, tools, max_tokens).await {
@@ -714,30 +686,13 @@ impl SummarizationHook {
             self.emit_end(ctx, "", true, forced);
             return (false, false);
         }
-        let to_set: HashSet<usize> = to_summarise.iter().copied().collect();
-        for (i, m) in state.messages.iter_mut().enumerate() {
-            if to_set.contains(&i) && !retained.contains(&i) {
-                let meta = m.meta_mut();
-                meta.exclude_from_context = true;
-                meta.pinned = false;
-            }
+        for &i in &to_summarise {
+            let keep = retained.contains(&i);
+            let meta = state.messages[i].meta_mut();
+            meta.exclude_from_context = !keep;
+            meta.pinned = keep;
         }
-        for (i, m) in state.messages.iter_mut().enumerate() {
-            if m.meta().is_summary() && !to_set.contains(&i) {
-                m.meta_mut().exclude_from_context = true;
-            }
-        }
-        let mut first_kept = match retained.iter().max() {
-            Some(&mx) => mx + 1,
-            None => state.messages.iter().position(|m| !m.meta().exclude_from_context).unwrap_or(state.messages.len()),
-        };
-        let last_excluded = state.messages.iter().rposition(|m| m.meta().exclude_from_context).map(|i| i as i64).unwrap_or(-1);
-        first_kept = first_kept.max((last_excluded + 1) as usize);
-        for m in state.messages[..first_kept].iter_mut() {
-            if !m.meta().exclude_from_context && !matches!(m, ChatMessage::System { .. }) {
-                m.meta_mut().pinned = true;
-            }
-        }
+        let summary_at = state.messages.len();
         // Every turn still sent was answered before this summary existed, so
         // its signed thinking is bound to a conversation the model no longer
         // sees (Anthropic rejects it). History loading does the same for the
@@ -758,14 +713,14 @@ impl SummarizationHook {
         if !e.is_empty() {
             meta.extra = Some(e);
         }
-        state.messages.insert(first_kept, ChatMessage::User { content: Some(text.clone()), parts: None, meta });
-        ledger::carry(state, first_kept, log);
-        let plan_carried = carry_plan(state, first_kept, plan_note);
+        state.messages.push(ChatMessage::User { content: Some(text.clone()), parts: None, meta });
+        ledger::carry(state, summary_at, log);
+        let plan_carried = carry_plan(state, summary_at, plan_note);
         if let Some(skills) = skills_restated {
-            carry_skills(state, first_kept, skills);
+            carry_skills(state, summary_at, skills);
         }
         if let Some(agents) = agents_restated {
-            carry_agents(state, first_kept, agents);
+            carry_agents(state, summary_at, agents);
         }
         let delegated = match ctx.session_id.as_deref() {
             Some(sid) => crate::delegation::carry::note(sid).await,
@@ -775,7 +730,6 @@ impl SummarizationHook {
         carry_after_summary(state, ctx.session_id.as_deref().and_then(crate::background_commands::carry_note), BACKGROUND_COMMANDS_KEY);
         *self.at_last_summary.lock().unwrap() = state.messages.len();
         span.set_attr("summarization.summary_length", text.chars().count());
-        span.set_attr("summarization.kept", eligible.len() - to_summarise.len());
         span.set_attr("summarization.plan_carried", plan_carried);
         span.set_ok();
 
@@ -818,17 +772,17 @@ impl SummarizationHook {
 
 #[async_trait]
 impl Hook for SummarizationHook {
-    async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, _req: &ModelRequest) -> Option<ModelRequest> {
+    async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, req: &ModelRequest) -> Option<ModelRequest> {
         let force = state.mode == RunMode::Compaction;
         // A steer may have switched the turn's model; its window sets the trigger.
-        let threshold = match state.meta_str("effective_model") {
-            Some(m) if Some(&m) != self.model_id.as_ref() => resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()),
-            _ => self.threshold(),
+        let (threshold, longest) = match state.meta_str("effective_model") {
+            Some(m) if Some(&m) != self.model_id.as_ref() => (resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()), longest_prompt(&get_model_limits(Some(&m)))),
+            _ => (self.threshold(), self.longest_prompt),
         };
         if threshold <= 0 && !force {
             return None;
         }
-        if state.last_prompt_tokens < threshold && !force {
+        if state.last_prompt_tokens < threshold && !force && !next_call_overflows(state.last_prompt_tokens, &req.messages, longest) {
             return None;
         }
         if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
@@ -859,8 +813,10 @@ impl Hook for SummarizationHook {
 
 pub mod ledger;
 mod llm;
+pub mod model_view;
 pub mod threshold;
-use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
+use model_view::for_model;
+use threshold::{custom_threshold_from_settings, longest_prompt, resolve_prompt_token_threshold, CustomThreshold};
 
 #[cfg(test)]
 mod tests;

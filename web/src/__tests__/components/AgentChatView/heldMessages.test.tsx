@@ -349,7 +349,7 @@ describe('deliverFromComposer', () => {
     expect(sendMessage.mock.calls).toEqual([[
       'then run the tests',
       undefined,
-      { workspace: '/repo', model: 'gpt-5', thinkingLevel: null, mentions: ['a.ts'], holdUntilTurnEnd: true },
+      { workspace: '/repo', model: 'gpt-5', thinkingLevel: null, mentions: ['a.ts'], holdUntilTurnEnd: true, target: expect.objectContaining({ sessionId: 's1' }) },
     ]])
   })
 
@@ -423,7 +423,7 @@ describe('deliverFromComposer', () => {
     await deliverFromComposer('/repo', composer.ref.current, { content: 'also this' }, 'interrupt')
     await stopTurn(composer.ref.current)
 
-    expect(stopAgent.mock.calls.map((call) => call[0])).toEqual([{ keepGoal: true }, undefined])
+    expect(stopAgent.mock.calls.map((call) => (call[0] as { keepGoal?: boolean }).keepGoal)).toEqual([true, undefined])
     expect(goalCalls).toEqual([])
   })
 

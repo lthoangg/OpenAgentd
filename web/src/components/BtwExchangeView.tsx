@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { MoreHorizontal } from 'lucide-react'
+import { FileRefContext, type FileRefOpener } from '@/components/FileRefLink'
 import { buttonVariants } from '@/components/ui/button'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { MENU_ITEM_DANGER } from '@/components/ui/menu/menu-styles'
@@ -7,13 +9,17 @@ import type { BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { MarkdownBlock } from '@/utils/markdown'
 
 /** One side question and its answer (also the dock tab's rows). */
-export function ExchangeView({ exchange, sessionId }: { exchange: BtwExchange; sessionId: string }) {
+export function ExchangeView({ exchange, sessionId, workspace }: { exchange: BtwExchange; sessionId: string; workspace: string | null }) {
+  // The workspace places media named by full path; file names stay text here.
+  const files = useMemo<FileRefOpener | null>(() => (workspace ? { workspace, canOpen: () => false, open: () => {} } : null), [workspace])
   const streaming = exchange.status === 'streaming'
   return (
     <div className="flex flex-col gap-1.5">
       <p className="whitespace-pre-wrap break-words text-(--color-text-muted)">{exchange.question}</p>
       {exchange.answer ? (
-        <MarkdownBlock content={exchange.answer} sessionId={sessionId} isStreaming={streaming && exchange.live} />
+        <FileRefContext.Provider value={files}>
+          <MarkdownBlock content={exchange.answer} sessionId={sessionId} isStreaming={streaming && exchange.live} />
+        </FileRefContext.Provider>
       ) : streaming ? (
         <p role="status"><span className="oa-shimmer">Thinking…</span></p>
       ) : null}

@@ -265,12 +265,25 @@ fn restart_command(exe: &Path, method: InstallMethod) -> Vec<String> {
     vec![bin.to_string_lossy().into_owned(), "server".into(), "start".into()]
 }
 
-/// Run → `(exit code, stdout + stderr)`; 1 when killed by a signal.
+/// Run → `(exit code, stdout + stderr)`; 1 when killed by a signal. The
+/// output goes to a file, not a pipe: `server start` leaves a server running
+/// that can hold a pipe open (on Windows it inherits it), and reading one to
+/// its end would wait for that server.
 fn run_captured(cmd: &[String]) -> Result<(i32, String)> {
-    let out = Command::new(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).output().with_context(|| format!("run {}", cmd[0]))?;
-    let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
-    text.push_str(&String::from_utf8_lossy(&out.stderr));
-    Ok((out.status.code().unwrap_or(1), text))
+    use std::io::{Read, Seek};
+    let run = || format!("run {}", cmd[0]);
+    let mut out = tempfile::tempfile().with_context(run)?;
+    let status = Command::new(&cmd[0])
+        .args(&cmd[1..])
+        .stdin(Stdio::null())
+        .stdout(out.try_clone().with_context(run)?)
+        .stderr(out.try_clone().with_context(run)?)
+        .status()
+        .with_context(run)?;
+    out.rewind().with_context(run)?;
+    let mut said = vec![];
+    out.read_to_end(&mut said).with_context(run)?;
+    Ok((status.code().unwrap_or(1), String::from_utf8_lossy(&said).into_owned()))
 }
 
 /// Run → `(exit code, stdout)`.
@@ -338,4 +351,34 @@ fn spawn_detached_stage() -> Result<()> {
     }
     cmd.spawn().context("start the upgrade")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `server start` ends while the server it started runs on, holding the
+    /// output it was given. On Windows every child inherits it.
+    #[test]
+    fn a_command_is_done_when_it_exits_though_what_it_started_holds_its_output() {
+        let command: Vec<String> = if cfg!(windows) {
+            vec!["cmd".into(), "/C".into(), "echo up& start /B ping -n 20 127.0.0.1".into()]
+        } else {
+            vec!["sh".into(), "-c".into(), "echo up; sleep 20 &".into()]
+        };
+        let started = std::time::Instant::now();
+        let (code, output) = run_captured(&command).unwrap();
+        assert!(started.elapsed() < Duration::from_secs(10), "waited {:?} for what the command left running", started.elapsed());
+        assert_eq!(code, 0, "{output}");
+        assert!(output.contains("up"), "{output}");
+    }
+
+    #[test]
+    fn a_failed_command_says_what_it_printed_on_both_streams() {
+        let line = if cfg!(windows) { "echo one& echo two>&2& exit 3" } else { "echo one; echo two >&2; exit 3" };
+        let shell = if cfg!(windows) { ["cmd", "/C", line] } else { ["sh", "-c", line] };
+        let (code, output) = run_captured(&shell.map(String::from)).unwrap();
+        assert_eq!(code, 3);
+        assert!(output.contains("one") && output.contains("two"), "{output}");
+    }
 }

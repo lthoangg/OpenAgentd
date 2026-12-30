@@ -307,14 +307,14 @@ async fn restart_server(AxPath(name): AxPath<String>) -> ApiResult<Response> {
 }
 
 async fn connect_oauth(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    // A plugin's or project's server signs in like any other; it has no `mcp.json` entry to re-save.
+    // A plugin's or project's server signs in like any other, though `mcp.json` has no entry for it.
     let owned = mcp_manager().project_server_config(&name).or_else(|| mcp_manager().plugin_of(&name).and_then(|_| mcp_manager().plugin_server_config(&name)));
-    let (sc, user_cfg) = match owned {
-        Some(sc) => (sc, None),
+    let sc = match owned {
+        Some(sc) => sc,
         None => {
             let cfg = cfgmod::load_config().map_err(internal)?;
             let Some(sc) = cfg.servers.get(&name).cloned() else { return Err(ApiError::not_found(format!("MCP server '{name}' not found."))) };
-            (sc, Some(cfg))
+            sc
         }
     };
     if !sc.signs_in_with_oauth() {
@@ -339,9 +339,6 @@ async fn connect_oauth(AxPath(name): AxPath<String>) -> ApiResult<Response> {
     let st = task.await.map_err(|e| internal(e.to_string()))?.map_err(internal)?;
     if st.state != ServerState::Ready {
         return Err(ApiError::conflict(st.error.clone().unwrap_or_else(|| format!("MCP server '{name}' did not connect."))));
-    }
-    if let Some(cfg) = &user_cfg {
-        cfgmod::save_config(cfg).map_err(internal)?;
     }
     Ok(json(status_json(&st, Some(&sc))))
 }

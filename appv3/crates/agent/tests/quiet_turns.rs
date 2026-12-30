@@ -18,24 +18,6 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    // Title generation would take scripted turns off the mock provider.
-    let config = root.join("config");
-    std::fs::create_dir_all(&config).unwrap();
-    std::fs::write(config.join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 /// The `session_turn_completed` payload for `sid`, and whether a
 /// `desktop_notification` for it went out, from what the turn published.
 async fn turn_end(global: &mut broadcaster::GlobalSubscription, sid: &str) -> (Value, bool) {
@@ -58,7 +40,7 @@ async fn turn_end(global: &mut broadcaster::GlobalSubscription, sid: &str) -> (V
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("infra");
     std::fs::create_dir_all(&ws).unwrap();
@@ -137,7 +119,7 @@ async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_run_after_a_dismissed_question_counts_only_its_own_prompts() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("infra");
     std::fs::create_dir_all(&ws).unwrap();
@@ -189,7 +171,7 @@ async fn a_run_after_a_dismissed_question_counts_only_its_own_prompts() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_plan_submitted_in_an_agent_only_turn_goes_back_to_the_sender() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("infra");
     std::fs::create_dir_all(&ws).unwrap();

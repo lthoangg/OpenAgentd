@@ -3,6 +3,9 @@
  * Network access card) and turns them into a pending connect request for
  * the Backend connection dialog.
  *
+ * (no-restricted-imports exception in `.oxlintrc.json`: the connect flow
+ * owns the shell's deep-link listeners and their delivery dedup.)
+ *
  * Mounted in `App`, above the router: a phone with no saved server never
  * gets past the loading screen, so `useDeepLinkRouter` (in the root route)
  * would never see the link. Nothing connects until the user confirms.

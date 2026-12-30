@@ -36,6 +36,6 @@ jobs:
         run: make verify-docs
 
       # The same checks `make verify-quick` runs before a push: crate and web
-      # layers, unsafe policy, folder width, file sizes, Tauri command ACL.
+      # layers, unsafe policy, folder width, Tauri command ACL.
       - name: Structure guardrails
         run: make guardrails

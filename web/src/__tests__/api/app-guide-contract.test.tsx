@@ -58,7 +58,7 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "About the user"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "About the user"])
   })
 
   it("names the Plugins page, its buttons and the install link as the app has them", () => {
@@ -135,11 +135,12 @@ describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_g
     expect(previewed).toEqual([1, 2].map(() => ({ kind: "url", url: "http://localhost:5173/pricing" })))
   })
 
-  it("shows a workspace image and a workspace video inline", () => {
-    expect(rule("Images and video")).toContain("`![alt](path)`")
-    renderReply("![chart](out/chart.png)\n\n![clip](out/clip.mp4)")
+  it("shows a workspace image, video and audio file inline", () => {
+    expect(rule("Images, video and audio")).toContain("`![alt](path)`")
+    renderReply("![chart](out/chart.png)\n\n![clip](out/clip.mp4)\n\n![voice](out/voice.m4a)")
     expect(document.querySelector("img")?.getAttribute("src")).toContain("/agent/s1/media/out/chart.png")
     expect(document.querySelector("video")?.getAttribute("src")).toContain("/agent/s1/media/out/clip.mp4")
+    expect(document.querySelector("audio")?.getAttribute("src")).toContain("/agent/s1/media/out/voice.m4a")
   })
 
   it("draws a mermaid fence and renders both math forms", async () => {

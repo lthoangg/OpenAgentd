@@ -40,7 +40,7 @@
  * as a pure verdict for a history page) and ``question-state.ts`` for a
  * store, with their selectors (``isRunLive``, ``openQuestion``);
  * ``components/settings/pages/pairing-ui-state.ts`` for a component, its
- * sub-flags kept inside the screen they belong to; ``hooks/follow-state.ts``
+ * sub-flags kept inside the screen they belong to; ``hooks/transcript-scroll/follow-state.ts``
  * for a hook's ref.
  *
  * Test a machine with a table of its moves, one test per illegal move that

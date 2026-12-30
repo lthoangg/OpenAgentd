@@ -84,6 +84,8 @@ export function PhoneCloudSync() {
     document.addEventListener('visibilitychange', check)
     let stopEvent: (() => void) | undefined
     let stopPlugin: (() => void) | undefined
+    // no-restricted-imports exception (.oxlintrc.json): phone sync hears
+    // the shell's notification-tapped event directly.
     void import('@tauri-apps/api/event')
       .then(({ listen }) => listen('notification-tapped', () => { void check() }))
       .then((stop) => { if (cancelled) stop(); else stopEvent = stop })

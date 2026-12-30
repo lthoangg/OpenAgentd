@@ -1,6 +1,6 @@
 ---
 name: oad/release
-description: OpenAgentd release workflow — pick the version, bump every release file, ship the version PR, publish the CLI and desktop releases to one tag, and write user-facing release notes. Use when asked to cut, prepare, or publish a release.
+description: OpenAgentd release workflow — pick the version, bump every release file, push the version commit to main, publish the CLI and desktop releases to one tag, and write user-facing release notes. Use when asked to cut, prepare, or publish a release.
 ---
 
 One version, one tag (`v<X.Y.Z>`), two publishing workflows. The
@@ -29,12 +29,14 @@ gh issue list --repo lthoangg/openagentd --state open --search "<area from the d
 ```
 
 - Triage related issues as fixed, partial, or unrelated. Fixed → `Fixes #<n>` in the
-  PR body; related but open → `Refs #<n>`. Comment on an issue when the link is not obvious.
+  commit body; related but open → `Refs #<n>`. Comment on an issue when the link is not obvious.
 - The user-visible changes are the Impact sections of the commits since the last
   tag (`scripts/release_commits_since_last_tag.sh`); they become the release notes
-  (step 5) and the bullets of the PR body.
+  (step 5).
 
-## 3. Version PR
+## 3. Version commit
+
+The maintainer's checkout pushes to `main` without a PR (`oad/commit`, section 7).
 
 Check CI on `main` first; do not bump on a red `main`:
 
@@ -59,22 +61,12 @@ git add appv3/Cargo.toml appv3/Cargo.lock web/package.json \
   desktop/src-tauri/tauri.conf.json desktop/src-tauri/Cargo.toml desktop/src-tauri/Cargo.lock \
   mobile/src-tauri/tauri.conf.json mobile/src-tauri/Cargo.toml mobile/src-tauri/Cargo.lock
 git commit -m "chore: bump version to <version>"
-git push -u origin <branch>
-gh pr create --base main --title "<title>" --body "<bullets>"
 ```
 
-- Reuse the feature branch when there is one. Title: `chore: bump version to <version>`
-  for a metadata-only bump, otherwise the user-facing change with the range, e.g.
-  `Fix desktop update restart (v3.5.0 -> v3.5.1)`.
-- Body: one bullet per user-visible change, then the issue links, then
-  "Update backend, web, desktop, mobile, and lockfile versions to <version>."
-- Watch checks in this session (`gh pr checks <n> --watch`); version-check runs on
-  version files. Do not schedule background follow-ups.
-- **Build the mobile apps while CI runs.** CI runs `cargo check`, the crate's unit tests and
+- **Build the mobile apps before pushing.** CI runs `cargo check`, the crate's unit tests and
   clippy for mobile, but never links the iOS or Android binaries; a link error (it happened
-  in v3.31.0) shows up only in a real build. Treat these local builds as part of CI, and
-  start them right after
-  `gh pr create`, on the PR branch, in the background:
+  in v3.31.0) shows up only in a real build. Start these on the bump commit, in the
+  background:
 
   ```bash
   make -C mobile ios-testflight                        # iOS: build HEAD + TestFlight Internal (oad/ios-store)
@@ -82,42 +74,38 @@ gh pr create --base main --title "<title>" --body "<bullets>"
   DRY_RUN=1 make -C mobile android-release             # build + sign APK, no upload
   ```
 
-  The iOS build links the real binary from the checked-out PR branch and puts it
+  The iOS build links the real binary from the checked-out commit and puts it
   on your phone through TestFlight Internal. `DRY_RUN=1` builds and signs the APK but uploads nothing;
   before the tag exists it skips the tag and release checks with a warning.
-  If either fails, fix it on the PR branch before merging. Do not merge on a build
-  that only CI has checked.
-- Read review comments (`gh pr view <n> --comments`), fix valid ones on the branch,
-  answer false positives with a one-line reason, and re-check CI after each push.
-- Merge: `gh pr merge <n> --merge --delete-branch` (keep history; `--squash` only for a
-  single logical change). `--admin` bypasses branch protection: ask first.
-  `main` requires one approving review, so a self-authored PR is blocked without
-  `--admin`: ask about `--admin` as soon as CI is green, not after a failed merge.
-- Run the merge as its own command. Never chain it with `;`, a pipe, or the
-  publish commands: a pipe like `| tail` hides the failure and the release then
-  runs on the old `main`.
+  If either fails, fix it before pushing.
+- Push with `git push origin main`, as its own command. Never chain it with `;`, a
+  pipe, or the publish commands: a pipe like `| tail` hides the failure and the
+  release then runs on the old `main`.
+- Watch the CI runs the push started in this session
+  (`gh run list --branch main --commit "$(git rev-parse HEAD)"`, then
+  `gh run watch <id> --exit-status`) and fix a failure on `main` before
+  publishing. Do not schedule background follow-ups.
 
 ## 4. Publish
 
-Publish only after the merge is confirmed. The gate must pass first; `set -e` stops
+Publish only after the push landed and its CI passed. The gate must pass first; `set -e` stops
 here on any mismatch:
 
 ```bash
 set -e
-test "$(gh pr view <n> --json state -q .state)" = MERGED
 git checkout main && git pull --ff-only
 git status -sb | head -1                          # must be "## main...origin/main", not ahead/behind
 test "$(scripts/release_version.sh)" = <version>  # origin/main carries the bump
 ```
 
-If any check fails, stop and fix the merge. Do not dispatch `release.yml`.
+If any check fails, stop and fix `main`. Do not dispatch `release.yml`.
 
 ```bash
 gh workflow run release.yml -f confirm=release        # creates v<version>, CLI archives (~5 min)
 gh run watch "$(gh run list --workflow=release.yml --limit=1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Check that the run's `headSha` is the merge commit
+Check that the run's `headSha` is the version commit
 (`gh run list --workflow=release.yml --limit=1 --json headSha`). If you dispatched
 on the wrong commit, cancel the run at once (`gh run cancel <id>`).
 

@@ -4,10 +4,10 @@
 
 use super::{AgentSession, SessionStatus, TurnOptions, TurnOrigin};
 use crate::hooks::summarization::threshold::resolve_prompt_token_threshold;
-use crate::idle_compaction::{idle_prompt_tokens, resumed_delay, should_compact};
+use crate::idle_compaction::{cache_expired, idle_prompt_tokens, resumed_delay, should_compact};
 use crate::stream_store::store;
 use appv3_db as db;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 impl AgentSession {
     /// Override the idle-compaction delay (tests only).
@@ -26,7 +26,7 @@ impl AgentSession {
     /// setting is read when it fires, so enabling it mid-idle still applies.
     pub(super) fn arm_idle_compaction(&self) {
         let delay = *self.idle_compaction_delay.lock().unwrap();
-        self.arm_idle_compaction_in(delay);
+        self.arm_idle_compaction_in(delay, Duration::ZERO);
     }
 
     /// Resume the countdown of a turn that completed `idle_for` ago in an
@@ -36,17 +36,20 @@ impl AgentSession {
     pub fn resume_idle_compaction(&self, idle_for: Duration) -> bool {
         let delay = *self.idle_compaction_delay.lock().unwrap();
         let Some(left) = resumed_delay(delay, idle_for) else { return false };
-        self.arm_idle_compaction_in(left);
+        self.arm_idle_compaction_in(left, idle_for);
         true
     }
 
-    fn arm_idle_compaction_in(&self, delay: Duration) {
+    /// Try to compact in `left`, for a turn that completed `idle_for` ago.
+    fn arm_idle_compaction_in(&self, left: Duration, idle_for: Duration) {
         let generation = *self.turn_generation.borrow();
+        // The wall clock: the timer below stands still while the computer sleeps.
+        let turn_ended = SystemTime::now() - idle_for;
         let me = self.me.clone();
         let h = tokio::spawn(async move {
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep(left).await;
             if let Some(s) = me.upgrade() {
-                s.try_idle_compaction(generation).await;
+                s.try_idle_compaction(generation, turn_ended).await;
             }
         });
         if let Some(old) = self.idle_timer.lock().unwrap().replace(h) {
@@ -60,7 +63,7 @@ impl AgentSession {
     /// for the lead (or workspace replies it is owed) do not hold it back: a
     /// report delivered meanwhile is queued under `user_message_lock` and the
     /// compaction turn's end runs the lead on it.
-    async fn try_idle_compaction(&self, generation: u64) {
+    async fn try_idle_compaction(&self, generation: u64, turn_ended: SystemTime) {
         if *self.turn_generation.borrow() != generation {
             return;
         }
@@ -69,6 +72,9 @@ impl AgentSession {
         self.idle_timer.lock().unwrap().take();
         let sid = self.session_id();
         let skip = |reason: &str| tracing::debug!("idle_compaction_skipped session_id={} reason={}", sid, reason);
+        if cache_expired(turn_ended.elapsed().unwrap_or_default()) {
+            return skip("prompt_cache_expired");
+        }
         let Ok(_guard) = self.user_message_lock.try_lock() else {
             return skip("message_in_flight");
         };

@@ -5,7 +5,8 @@
  */
 import type { StateCreator } from 'zustand'
 import { postAgentCommand } from '@/api/client'
-import { restoredPromptText } from '@/lib/goal'
+import { promptDraft } from './prompt-draft'
+import { useToastStore } from '@/stores/useToastStore'
 import { applyFailure } from './failure-state'
 import { actionError, isDirectUserBlock } from './helpers'
 import { applyRevert, cutStreams, revertMachine } from './revert-state'
@@ -43,6 +44,16 @@ function enqueueWorkspaceInvalidation(
   set((draft) => {
     draft.cacheInvalidations.push({ kind: 'coding_workspace', workspace })
   })
+}
+
+/** Say which folders inside the workspace an undo or redo did not touch;
+ * once, when several steps in a row leave the same ones. */
+function noteKeptFolders(paths: string[] | undefined) {
+  if (!paths?.length) return
+  const title = 'Some folders were not changed'
+  const description = `They hold a Git repository or files undo can't bring back: ${paths.join(', ')}`
+  const { toasts, push } = useToastStore.getState()
+  if (!toasts.some((t) => t.title === title && t.description === description)) push({ tone: 'info', title, description })
 }
 
 export type RevertSlice = Pick<
@@ -90,6 +101,7 @@ export const createRevertSlice: StateCreator<
       })
       const response = await postAgentCommand('undo', sessionId, { keepFiles })
       enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
+      noteKeptFolders(response.kept_folders)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
@@ -101,11 +113,9 @@ export const createRevertSlice: StateCreator<
         })
         applyRevert(draft, { type: 'undone', boundary: boundaryTime, keepsFiles: response.keep_files === true, hidden })
         const restored = restoreDraft && response.message?.role === 'user' && response.message.kind !== 'summary'
-          ? restoredPromptText(response.message.content ?? '', response.message.extra)
+          ? promptDraft(response.message)
           : null
-        if (restored !== null) {
-          draft.pendingDraft = { content: restored, attachments: response.message?.attachments ?? [] }
-        }
+        if (restored !== null) draft.pendingDraft = restored
       })
       return response
     } catch (err) {
@@ -141,15 +151,8 @@ export const createRevertSlice: StateCreator<
       if (!leadBlocks().some((block) => block.id === blockId)) break
     }
     if (leadBlocks().some((block) => block.id === blockId)) return null
-    const restored = restoreDraft ? restoredPromptText(target.content, target.extra) : null
-    if (restored !== null) {
-      set((draft) => {
-        // ``@path`` mentions come back from the restored text; restoring their
-        // attachments too would send each file twice.
-        const attachments = (target.attachments ?? []).filter((att) => att.source !== 'mention')
-        draft.pendingDraft = { content: restored, attachments }
-      })
-    }
+    const restored = restoreDraft ? promptDraft(target) : null
+    if (restored !== null) set((draft) => { draft.pendingDraft = restored })
     return target
   },
 
@@ -185,6 +188,7 @@ export const createRevertSlice: StateCreator<
       })
       const response = await postAgentCommand('redo', sessionId)
       enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
+      noteKeptFolders(response.kept_folders)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
@@ -236,6 +240,7 @@ export const createRevertSlice: StateCreator<
       })
       const response = await postAgentCommand('redo-all', sessionId)
       enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
+      noteKeptFolders(response.kept_folders)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
         const hidden = cutStreams(draft, null)

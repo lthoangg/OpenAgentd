@@ -119,7 +119,6 @@ const PROVIDER_CARD_HOST: ReducerHost = {
     baseUrl: "the server's address: form input",
     cloudValues: 'the cloud credential fields typed: form input',
     saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
-    oauthTarget: 'the account the sign-in dialog is for, or none: a target',
     modelsExpanded: 'whether the models list is open: a toggle',
     modelSearch: 'the models filter: form input',
     confirmSignOut: 'whether the sign-out question is open: a toggle',
@@ -163,11 +162,11 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: ['stores/useAgentStore/stream-slice.ts'],
   },
   'transcript follow': {
-    file: 'hooks/follow-state.ts',
+    file: 'hooks/transcript-scroll/follow-state.ts',
     fields: ['followMode.current'],
     initial: [],
     heldIn: {
-      file: 'hooks/useAutoFollowScroll.ts',
+      file: 'hooks/transcript-scroll/useAutoFollowScroll.ts',
       siblings: { showScrollBtn: 'whether the jump-to-latest button shows, drawn from the scroll position' },
     },
   },
@@ -432,7 +431,6 @@ export const MACHINES: Record<string, MachineEntry> = {
         update: 'the mirror of desktopUpdate.current for drawing, set only by move',
         tauriReady: "whether the shell's updater is listening; the card and the timer need it",
         nextAutomaticCheckAt: 'when the next automatic check is due: a timer deadline',
-        notesOf: "the version whose What's new is open, or none: a toggle",
       },
     },
   },
@@ -659,11 +657,11 @@ export const MACHINES: Record<string, MachineEntry> = {
     heldIn: SETTINGS_MEMORY_HOST,
   },
   'release notes': {
-    file: 'components/release-notes-state.ts',
+    file: 'components/task-cards/release-notes-state.ts',
     // Held by ``useReducer(releaseNotesStep)``.
     fields: ['releaseNotes'],
     initial: [],
-    heldIn: { file: 'components/ReleaseNotesDialog.tsx', siblings: {} },
+    heldIn: { file: 'components/task-cards/ReleaseNotesCard.tsx', siblings: {} },
   },
   'connection switch': {
     file: 'components/connection-switch-state.ts',
@@ -752,7 +750,6 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: {
         selectedId: 'the provider whose key form is open: a choice',
         apiKey: 'the key typed: form input',
-        oauthProvider: 'the provider the sign-in dialog is for: a target',
         setup: 'the mirror of modelSetup.current for drawing, set only by move',
       },
     },
@@ -846,12 +843,12 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
-  'invite sheet': {
-    file: 'components/account/invite-sheet-state.ts',
-    // A ref, so an answer after the sheet went away, or a second tap in one frame, finds it; ``sheet`` mirrors it.
-    fields: ['inviteSheet.current'],
+  'invite card': {
+    file: 'components/account/invite-card-state.ts',
+    // A ref, so an answer after the card went away, or a second tap in one frame, finds it; ``invitation`` mirrors it.
+    fields: ['inviteCard.current'],
     initial: [],
-    heldIn: { file: 'components/account/InviteSheet.tsx', siblings: { sheet: 'the mirror of inviteSheet.current for drawing, set only by move' } },
+    heldIn: { file: 'components/account/InviteCard.tsx', siblings: { invitation: 'the mirror of inviteCard.current for drawing, set only by move' } },
   },
   'oauth login': {
     file: 'components/settings/pages/settings.models/oauth-login-state.ts',
@@ -859,7 +856,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['oauthLogin.current'],
     initial: [],
     heldIn: {
-      file: 'components/settings/pages/settings.models/OAuthLoginDialog.tsx',
+      file: 'components/settings/pages/settings.models/OAuthLoginCard.tsx',
       siblings: {
         code: 'the address or code pasted: form input',
         login: 'the mirror of oauthLogin.current for drawing, set only by move',

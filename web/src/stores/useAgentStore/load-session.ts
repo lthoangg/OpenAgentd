@@ -51,6 +51,22 @@ function olderThanPage(shown: readonly ContentBlock[], page: readonly ContentBlo
 }
 
 /**
+ * A page's rows say neither when a running call started nor what it printed
+ * so far: its card keeps both from the one shown.
+ */
+function keepRunningTools(stream: AgentStream, page: ContentBlock[]): ContentBlock[] {
+  const running = new Map(
+    [...readBlocks(stream.blocks), ...readBlocks(stream.currentBlocks)]
+      .filter((b) => b.type === 'tool' && b.toolCallId && !b.toolDone)
+      .map((b) => [b.toolCallId, b]),
+  )
+  return page.map((b) => {
+    const shown = b.type === 'tool' && !b.toolDone ? running.get(b.toolCallId) : undefined
+    return shown ? { ...b, startedAt: shown.startedAt, toolOutput: shown.toolOutput } : b
+  })
+}
+
+/**
  * Replace a stream's confirmed rows with a history page's, applying the
  * revert boundary. Provider errors only this client saw (they never persist)
  * are kept. ``keepLive``: the live blocks hold newer content and stay, so
@@ -68,7 +84,7 @@ function installPage(
   )
   if (!keepLive) revokeBlobUrlsFromBlocks(stream.currentBlocks)
   const orphans: Record<string, OrphanToolResult> = {}
-  const page = parseAgentBlocks(messages, orphans)
+  const page = keepRunningTools(stream, parseAgentBlocks(messages, orphans))
   const older = olderThanPage(readBlocks(stream.blocks), page)
   // A result the page cut from its call finishes the kept card, if it is one.
   stream.blocks = older.length > 0 ? [...applyOrphanToolResults(older, orphans), ...page] : page
@@ -126,6 +142,13 @@ function loadSessionKey(generation: number, sessionId: string, workspace?: strin
   return `${generation}\u0000${sessionId}\u0000${workspace ?? ''}`
 }
 
+/**
+ * Loads are numbered as they start: one that lands after a load started later
+ * describes an older moment, and is dropped.
+ */
+let lastLoadStarted = 0
+let newestLoadLanded = 0
+
 /** See `loadSession` in `types.ts`. */
 type LoadSessionOptions = Parameters<AgentStore['loadSession']>[2]
 
@@ -137,6 +160,8 @@ async function loadSessionImpl(
   options?: LoadSessionOptions,
 ): Promise<void> {
   const gen = get()._sessionGeneration
+  const load = ++lastLoadStarted
+  const superseded = () => get()._sessionGeneration !== gen || load < newestLoadLanded
   const settingsSeq = get().runSettingsState.seq
   // A fresh open (history not here yet) may take the page a sidebar hover
   // prefetched. Its earlier start time only treats more live content as
@@ -161,7 +186,8 @@ async function loadSessionImpl(
     const history = await (prefetched?.promise.catch(() => sessionHistory(sessionId)) ?? sessionHistory(sessionId))
     if (options?.holdUntil) await options.holdUntil.catch(() => {})
 
-    if (get()._sessionGeneration !== gen) return
+    if (superseded()) return
+    newestLoadLanded = load
 
     set((draft) => {
       draft.sessionId = sessionId
@@ -419,7 +445,7 @@ async function loadSessionImpl(
       void get().loadAgentStatus(workspace, gen, sessionId)
     }
   } catch (err) {
-    if (get()._sessionGeneration !== gen) return
+    if (superseded()) return
     set((draft) => {
       // A dropped connection is the banner's to report, so it raises no
       // toast; the transcript says it could not load and offers Retry
@@ -461,6 +487,11 @@ export function loadSessionOnce(
   })
   inflightLoadSession.set(inflightKey, promise)
   return promise
+}
+
+/** A page asked for earlier in this visit is still on its way. */
+export function isLoadInflight(generation: number, sessionId: string, workspace?: string | null): boolean {
+  return inflightLoadSession.has(loadSessionKey(generation, sessionId, workspace))
 }
 
 /** Let the next load of this visit fetch afresh instead of joining the one in flight. */

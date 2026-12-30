@@ -12,7 +12,7 @@ import { defineMachine } from '@/utils/machine'
  * The screen follows the account status (``status`` events); the rest are
  * the person's moves on that screen.
  */
-export type PairingSheet = { kind: 'none' } | { kind: 'add' } | { kind: 'review'; row: CloudPending }
+export type PairingSheet = { kind: 'none' } | { kind: 'review'; row: CloudPending }
 
 export type PairingUi =
   /** No status yet, or one with nothing to open (unavailable). */

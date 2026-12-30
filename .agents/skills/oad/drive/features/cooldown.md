@@ -33,8 +33,8 @@ cooldown ends. The limited row then turns ready again by itself.
 
 ## How to get to it (user POV)
 
-- Add a second key or account in Settings → Model providers; the list says "Tried in
-  this order".
+- Add a second key or account in Settings → Model providers; both join
+  the rotation.
 - The model chip in the composer, or `/think`, opens the picker; the
   provider's accounts are under Account (desktop: the band's row).
 
@@ -48,7 +48,7 @@ cooldown ends. The limited row then turns ready again by itself.
   other key. The cooldown is that wait plus the backend's 2 s clock-skew
   buffer.
 - The journey deletes every 9Router key first, so the other width's keys
-  (and its sticky "in use" key) do not change which key a turn starts on,
+  (and whose turn it is) do not change which key a turn starts on,
   and deletes them again when it ends, pass or fail: a 9Router "stub" left in
   the model picker would make later journeys (`protocols`, `run-picker`) find
   two `stub` options.
@@ -58,7 +58,7 @@ cooldown ends. The limited row then turns ready again by itself.
 
 ## Gotchas
 
-- After the first switch the second key stays in use, so a second limit
+- After the first switch the session stays on the second key, so a second limit
   needs the session locked to the first key (pick it in the picker).
 - The switch note is not on screen once the turn has finished; the chip's
   name ("…, account Spare …") says which key served it.

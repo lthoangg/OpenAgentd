@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { onComposerInsert, requestComposerInsert } from '@/lib/composer/composer-insert'
-import { onOpenWorkspaceFileRequest, requestOpenWorkspaceFile } from '@/lib/open-file-request'
+import { onOpenWorkspaceFileRequest, requestOpenWorkspaceFile } from '@/lib/files/open-file-request'
 
 describe('composer insert requests', () => {
   it('delivers the text to listeners until they unsubscribe', () => {

@@ -3,7 +3,7 @@
 use appv3_db::codec::{api_uuid, db_id};
 use appv3_db::migrations::{SchemaState, ALEMBIC_HEAD};
 use appv3_db::queries::*;
-use appv3_db::{api, create_pool};
+use appv3_db::{api, create_pool, SnapshotMark};
 
 async fn fresh() -> (tempfile::TempDir, appv3_db::DbPool) {
     let dir = tempfile::tempdir().unwrap();
@@ -423,7 +423,7 @@ async fn released_queued_messages_move_to_the_tail() {
     let reply = save_message(&pool, &s.id, NewMessage::user("meanwhile")).await.unwrap();
     let revision = |pool: appv3_db::DbPool, id: String| async move { get_session(&pool, &id).await.unwrap().unwrap().history_structure_revision };
     let before = revision(pool.clone(), s.id.clone()).await;
-    let released = release_queued_user_messages(&pool, &s.id, Some("abc")).await.unwrap();
+    let released = release_queued_user_messages(&pool, &s.id, Some(&SnapshotMark::Taken("abc".into()))).await.unwrap();
     assert_eq!(released.len(), 1);
     assert_eq!(released[0].id, queued.id);
     assert_eq!(released[0].kind, "chat");
@@ -549,6 +549,9 @@ async fn turn_prompt_authors_tell_the_user_from_agents() {
     let a1 = save_message(&pool, &s.id, NewMessage::assistant(Some("a1".into()))).await.unwrap();
     let boundary = last_assistant_seq(&pool, &s.id).await.unwrap();
     assert_eq!(boundary, a1.seq);
+    let a1_id = appv3_db::codec::api_uuid(&a1.id);
+    assert_eq!(turn_reply_span(&pool, &s.id, 0).await.unwrap(), Some((a1_id.clone(), a1_id)));
+    assert_eq!(turn_reply_span(&pool, &s.id, boundary).await.unwrap(), None, "no reply since");
     assert_eq!(turn_prompt_authors(&pool, &s.id, boundary).await.unwrap(), TurnPromptAuthors::default(), "nothing since");
 
     let with = |k: &str, v: serde_json::Value| {
@@ -681,11 +684,15 @@ async fn queued_messages_promote_to_tail() {
     assert!(q.extra_json().is_none_or(|e| e.get("queue_status").is_none()), "the status lives in `kind` alone");
     assert!(llm_window_rows(&pool, &s.id, true).await.unwrap().iter().all(|r| r.kind != "queued"));
     save_message(&pool, &s.id, NewMessage::assistant(Some("reply".into()))).await.unwrap();
-    let released = release_queued_user_messages(&pool, &s.id, Some("snap1")).await.unwrap();
+    let released = release_queued_user_messages(&pool, &s.id, Some(&SnapshotMark::Taken("snap1".into()))).await.unwrap();
     assert_eq!(released.len(), 1);
     let win = llm_window_rows(&pool, &s.id, true).await.unwrap();
     assert_eq!(win.last().unwrap().content.as_deref(), Some("later"));
     assert_eq!(win.last().unwrap().snapshot().as_deref(), Some("snap1"));
+    // Without a snapshot the row says why, and is not taken for one.
+    save_message(&pool, &s.id, NewMessage { kind: Some("queued".into()), ..NewMessage::user("last") }).await.unwrap();
+    let row = release_queued_user_messages(&pool, &s.id, Some(&SnapshotMark::Skipped(SnapshotMark::TOO_MANY_NEW_FILES))).await.unwrap().remove(0);
+    assert_eq!((row.snapshot(), row.snapshot_skipped().as_deref()), (None, Some("too_many_new_files")));
 }
 
 /// A message held until the turn ends is skipped by a running turn's read,
@@ -1035,4 +1042,24 @@ async fn last_activity_is_the_newest_per_workspace() {
     assert_eq!(at.len(), 2);
     assert!(at["/w/api"].starts_with("2026-01-02 00:00:00"), "{at:?}");
     assert!(at["/w/web"].starts_with("2025-06-01 00:00:00"), "{at:?}");
+}
+
+/// Some models number their calls per conversation, so an id repeats across
+/// sessions and, after a compaction, within one.
+#[tokio::test]
+async fn a_repeated_tool_call_id_opens_and_answers_its_own_question() {
+    let (_d, pool) = fresh().await;
+    let id = "functions.ask_human:0";
+    let qs = vec![serde_json::json!({"question": "Which?", "header": "Which", "options": []})];
+    for session in 0..2 {
+        let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        for answer in ["first", "second"] {
+            let q = create_pending_question(&pool, &s.id, id, &qs).await.unwrap_or_else(|e| panic!("session {session}, {answer}: {e}"));
+            resolve_pending_question(&pool, &q.id, "answered", Some(&serde_json::json!([[answer]]))).await.unwrap().unwrap();
+        }
+        let rows = llm_window_rows(&pool, &s.id, false).await.unwrap();
+        let answers: Vec<String> = rows.into_iter().filter(|r| r.role == "tool").map(|r| r.content.unwrap_or_default()).collect();
+        assert_eq!(answers.len(), 2);
+        assert!(answers[0].contains("first") && answers[1].contains("second"), "{answers:?}");
+    }
 }

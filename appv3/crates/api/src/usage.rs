@@ -245,7 +245,7 @@ async fn deepseek_usage(credential_id: Option<&str>) -> Result<Value, UsageError
     Ok(json!({"provider": "deepseek", "limits": [limit("deepseek", "DeepSeek Balance", credits, Value::Null, "Pay-as-you-go")]}))
 }
 
-/// The OAuth account `credential_id` names, else the one in use.
+/// The OAuth account `credential_id` names, else the one next in turn.
 fn slot(provider_id: &str, credential_id: Option<&str>) -> Result<TokenSlot, UsageError> {
     match credential_id {
         Some(cid) => {
@@ -261,7 +261,7 @@ fn slot(provider_id: &str, credential_id: Option<&str>) -> Result<TokenSlot, Usa
 }
 
 /// `get_provider_usage` — of one stored credential when `credential_id`
-/// is given, else of the credential in use.
+/// is given, else of the credential next in turn.
 async fn fetch_provider_usage(provider_id: &str, credential_id: Option<&str>) -> Result<Value, UsageError> {
     match provider_id {
         appv3_providers::hosted_model::PROVIDER_ID => appv3_providers::hosted_model::usage().await.map_err(hosted_error),
@@ -344,23 +344,51 @@ fn usage_key(provider: &str, credential_id: Option<&str>) -> Result<crate::usage
 pub async fn get_usage(provider: &str, credential_id: Option<&str>, force: bool) -> Result<Value, UsageError> {
     let key = usage_key(provider, credential_id)?;
     let resolved = key.credential.clone();
-    cache()
+    let usage = cache()
         .get(key, force, || async {
             let result = fetch_provider_usage(provider, resolved.as_deref()).await;
             // A token refresh can revoke the sign-in without going through an API route.
             usage_key(provider, resolved.as_deref())?;
             result
         })
-        .await
+        .await?;
+    if let Some(id) = resolved.as_deref() {
+        appv3_core::credentials::note_nearly_full(provider, id, nearly_full_until(&usage, chrono::Utc::now().timestamp() as f64));
+    }
+    Ok(usage)
+}
+
+/// Percent used from which the account rotation starts new sessions elsewhere.
+const NEARLY_FULL_PERCENT: f64 = 90.0;
+/// A usage reading says nothing about the rotation after this long.
+const READING_AGE_S: f64 = 30.0 * 60.0;
+
+/// Until when (unix seconds) a reading says its account is nearly full:
+/// when the last of its nearly used-up limits resets, or the reading is too
+/// old. `None` with room. Only the first limit's windows are the account's,
+/// the others belong to one model; a spend cap counts from any limit (as
+/// `usageLimitReached` in `web/src/lib/run-settings.ts` reads them).
+fn nearly_full_until(usage: &Value, now: f64) -> Option<f64> {
+    let limits = usage.get("limits")?.as_array()?;
+    let windows = limits.first().into_iter().flat_map(|l| [&l["primary"], &l["secondary"]]);
+    let resets = windows
+        .chain(limits.iter().map(|l| &l["spend"]))
+        .filter(|w| w["used_percent"].as_f64().is_some_and(|p| p >= NEARLY_FULL_PERCENT) || w["reached"] == json!(true))
+        .map(|w| w["resets_at"].as_f64().unwrap_or(f64::INFINITY))
+        .filter(|at| *at > now);
+    resets.reduce(f64::max).map(|at| at.min(now + READING_AGE_S))
 }
 
 pub fn invalidate_usage(provider: &str, credential_id: Option<&str>) {
+    if let Some(id) = credential_id {
+        appv3_core::credentials::note_nearly_full(provider, id, None);
+    }
     cache().invalidate(provider, credential_id.filter(|_| prov::supports_credential_usage(provider)));
 }
 
 /// The store a plugin's `getUsage` reads. A plugin that opted in to
 /// multiple credentials gets the named account's scoped store, else the
-/// account in use (so its OAuth reads bind to a real row). A legacy plugin
+/// account next in turn (so its OAuth reads bind to a real row). A legacy plugin
 /// has one credential: naming one is refused, not silently ignored.
 fn plugin_usage_store(id: &str, multiple: bool, credential_id: Option<&str>) -> Result<CredentialStore, UsageError> {
     match (credential_id, multiple) {
@@ -386,6 +414,9 @@ pub async fn consume_provider_reset(provider_id: &str, credential_id: Option<&st
         let key = usage_key(provider_id, credential_id)?;
         let res = appv3_providers::codex::consume_reset(None, &slot("codex", credential_id)?).await.map_err(oauth_err)?;
         cache().invalidate_measurements(&key).await;
+        if let Some(id) = key.credential.as_deref() {
+            appv3_core::credentials::note_nearly_full(provider_id, id, None);
+        }
         return Ok(res);
     }
     Err(UsageError::Unsupported(format!("Rate limit reset unsupported for '{provider_id}'.")))
@@ -495,10 +526,10 @@ async fn fetch_item(provider: String, label: String, visible: Vec<String>, force
     it
 }
 
-/// The account the provider's next request uses, named, when it pools more
+/// The account the provider's next new session uses, named, when it pools more
 /// than one: the tray says whose limits it shows. One account (or one an
 /// exported variable overrides) needs no name.
-fn in_use_account(provider: &str) -> Option<String> {
+fn next_account(provider: &str) -> Option<String> {
     use appv3_providers::pool;
     if !pool::is_poolable(provider) || pool::env_pinned(provider) {
         return None;
@@ -515,7 +546,7 @@ async fn fresh_snapshot(force: bool) -> Value {
     let cands = candidates(&rt);
     let items = futures::future::join_all(cands.into_iter().map(|(p, l)| {
         let vis = rt.providers.get(&p).map(|x| x.visible_models.clone()).unwrap_or_default();
-        let account = in_use_account(&p);
+        let account = next_account(&p);
         async move {
             let mut it = fetch_item(p, l, vis, force).await;
             it["account"] = json!(account);
@@ -529,4 +560,25 @@ async fn fresh_snapshot(force: bool) -> Value {
 /// `get_connected_provider_usage_summary`.
 pub async fn usage_summary(force_refresh: bool) -> Value {
     fresh_snapshot(force_refresh).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reading_marks_an_account_nearly_full_until_its_limits_reset() {
+        let until = |limits: Value| nearly_full_until(&json!({"limits": limits}), 1000.0);
+        let window = |used: f64, at: Value| json!({"used_percent": used, "resets_at": at});
+        assert_eq!(until(json!([{"primary": window(89.9, json!(1600)), "secondary": null, "spend": null}])), None);
+        assert_eq!(until(json!([{"primary": window(90.0, json!(1600)), "secondary": window(10.0, json!(9000))}])), Some(1600.0));
+        assert_eq!(until(json!([{"primary": window(95.0, json!(1300)), "secondary": window(92.0, json!(1700))}])), Some(1700.0), "the last of them");
+        assert_eq!(until(json!([{"primary": window(99.0, json!(90000))}])), Some(2800.0), "no longer than a reading counts");
+        assert_eq!(until(json!([{"primary": window(99.0, Value::Null)}])), Some(2800.0));
+        assert_eq!(until(json!([{"primary": window(100.0, json!(900))}])), None, "it has reset since");
+        assert_eq!(until(json!([{"primary": window(5.0, Value::Null)}, {"primary": window(100.0, Value::Null)}])), None, "another model's limit");
+        assert_eq!(until(json!([{}, {"spend": {"reached": true, "resets_at": null}}])), Some(2800.0));
+        assert_eq!(until(json!([])), None);
+        assert_eq!(nearly_full_until(&json!({}), 1000.0), None);
+    }
 }

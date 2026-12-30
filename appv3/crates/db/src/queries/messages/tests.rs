@@ -149,15 +149,15 @@ async fn snapshot_marks_match_the_full_rows_without_reading_them() {
     save_message(&pool, &sid, snap(serde_json::json!("t2"))).await.unwrap();
     save_message(&pool, &sid, snap(serde_json::json!("t1"))).await.unwrap();
     let db_sid = crate::codec::db_id(&sid);
-    let full: Vec<String> = sqlx::query_as::<_, SessionMessage>("SELECT * FROM session_messages WHERE session_id = ? ORDER BY seq ASC, id ASC")
+    let full: Vec<(String, String)> = sqlx::query_as::<_, SessionMessage>("SELECT * FROM session_messages WHERE session_id = ? ORDER BY seq ASC, id ASC")
         .bind(&db_sid)
         .fetch_all(&pool)
         .await
         .unwrap()
         .iter()
-        .filter_map(SessionMessage::snapshot)
+        .filter_map(|m| Some((m.snapshot()?, m.created_at.clone())))
         .collect();
-    assert_eq!(full, ["t1", "t2", "t1"]);
+    assert_eq!(full.iter().map(|(hash, _)| hash.as_str()).collect::<Vec<_>>(), ["t1", "t2", "t1"]);
     assert_eq!(snapshot_marks(&pool, &db_sid).await.unwrap(), full);
     let p = plan(&pool, SNAPSHOT_MARKS_SQL, 1).await;
     assert!(p.contains("ix_session_messages_session_seq_id") && !p.contains("TEMP B-TREE"), "{p}");

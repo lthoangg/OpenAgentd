@@ -6,7 +6,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useAgentStore } from '@/stores/useAgentStore'
+import { useAgentStore, type PendingMessage } from '@/stores/useAgentStore'
 import { isCancelling } from '@/stores/useAgentStore/queued-message-state'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { useToastStore } from '@/stores/useToastStore'
@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { messagePlainText } from './InputComposer/blocks'
 import { confirmedIdSet } from '@/utils/blocks'
 import { requestOpenSession } from '@/utils/workspace-messages'
-import { canCallOff, sendHeldNow } from './AgentChatView/heldMessages'
+import { canCallOff, holdForComposer, sendHeldNow } from './AgentChatView/heldMessages'
 
 const QUEUED_COLLAPSE_LINES = 10
 const QUEUED_COLLAPSE_CHARS = 700
@@ -223,8 +223,10 @@ function QueuedPhoneBubble({ id, content, label, onEdit, onSendNow }: {
   )
 }
 
-/** Move a queued message back into the composer (see ``useSessionBootstrap``). */
-function restoreDraft(content: string, files?: File[], mentions?: string[]) {
+/** Move a queued message back into its session's composer (see ``useSessionBootstrap``). */
+function restoreDraft({ sessionId, content, files, mentions }: PendingMessage) {
+  // Another session was opened since: it waits for its own.
+  if (sessionId && sessionId !== useAgentStore.getState().sessionId) return holdForComposer(sessionId, [{ content, files, mentions }])
   // Files ride along because cancelling a server-queued message deletes its
   // persisted uploads. The event keeps this component free of the chat
   // view's composer ref.
@@ -232,12 +234,12 @@ function restoreDraft(content: string, files?: File[], mentions?: string[]) {
 }
 
 /** Told after a removal, so a slip of the finger costs nothing: Undo puts the text back in the composer. */
-function offerUndo(content: string, files?: File[], mentions?: string[]) {
+function offerUndo(message: PendingMessage) {
   useToastStore.getState().push({
     tone: 'info',
     title: 'Queued message removed',
     description: 'It will not be sent.',
-    action: { label: 'Undo', onAction: () => restoreDraft(content, files, mentions) },
+    action: { label: 'Undo', onAction: () => restoreDraft(message) },
   })
 }
 
@@ -296,7 +298,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
           sender={msg.sentFromWorkspace && msg.sentFromSession ? { workspaceName: msg.sentFromWorkspace, ...msg.sentFromSession } : undefined}
           onEdit={async () => {
             const outcome = await removePendingMessage(msg.id)
-            if (outcome === 'cancelled') restoreDraft(msg.content, msg.files, msg.mentions)
+            if (outcome === 'cancelled') restoreDraft(msg)
             else if (outcome === 'sent') {
               useToastStore.getState().push({
                 tone: 'info',
@@ -307,7 +309,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
           }}
           onRemove={async () => {
             const outcome = await removePendingMessage(msg.id)
-            if (outcome === 'cancelled') offerUndo(msg.content, msg.files, msg.mentions)
+            if (outcome === 'cancelled') offerUndo(msg)
             else if (outcome === 'sent') {
               useToastStore.getState().push({
                 tone: 'info',
@@ -319,7 +321,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
           onSendNow={msg.heldUntilTurnEnd && !turnFailed && canCallOff(msg) ? async () => {
             const outcome = await sendHeldNow(msg)
             // The hold was dropped but the steer failed: the text comes back.
-            if (outcome === 'unsent') restoreDraft(msg.content, msg.files, msg.mentions)
+            if (outcome === 'unsent') restoreDraft(msg)
           } : undefined}
         />
       ))}

@@ -216,6 +216,12 @@ export function PermissionsSettingsPage() {
     <SettingsPage title="Permissions" loading={isLoading} error={error} description="Which tool calls run, ask you first, or are refused, for every agent.">
       {data && (
         <>
+          {data.unreadable && (
+            <Callout tone="error" title="settings.yaml could not be read">
+              The permissions below were the last to load and still apply. Changes can't be saved until the file is fixed. {data.unreadable}
+            </Callout>
+          )}
+
           <PanelSection title="Preset" flush>
             <PanelRow
               label="Rules in use"

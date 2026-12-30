@@ -184,12 +184,9 @@ impl GrokAuth {
             return Ok(c.clone());
         }
         let source = current.unwrap_or_else(|| self.clone());
-        let forget = || {
+        let Some(rt) = source.refresh_token.clone() else {
             slot.revoke();
             crate::oauth::forget_models_if_disconnected("grok");
-        };
-        let Some(rt) = source.refresh_token.clone() else {
-            forget();
             return Err(RefreshError::Value("Grok Build OAuth session cannot be refreshed. Reconnect it.".into()));
         };
         let url = format!("{ISSUER}/oauth2/token");
@@ -209,8 +206,8 @@ impl GrokAuth {
                     let st = r.status().as_u16();
                     let body = r.text().await.unwrap_or_default();
                     if let RefreshFailure::Terminal = refresh_failure(st, &body) {
-                        forget();
-                        return Err(RefreshError::Value("Grok Build OAuth session was revoked. Reconnect it.".into()));
+                        let newer = slot.revoke_spent(&rt).and_then(|d| Self::from_doc(&d)).filter(|c| !c.is_expired());
+                        return newer.ok_or_else(|| RefreshError::Value("Grok Build OAuth session was revoked. Reconnect it.".into()));
                     }
                     RefreshError::Http(http_status_message(st, &url))
                 }
@@ -551,7 +548,7 @@ fn limits(values: &Map<String, Value>) -> Vec<UsageLimit> {
     let reported = number(values.get("creditUsagePercent"));
     let monthly_limit = cents(values, "monthlyLimit").unwrap_or(0);
     let used = cents(values, "used").unwrap_or(0);
-    let legacy = (monthly_limit > 0).then(|| used as f64 / monthly_limit as f64 * 100.0);
+    let legacy = (monthly_limit > 0).then_some(used as f64 / monthly_limit as f64 * 100.0);
     let mut out = vec![];
     if start.is_some() || end.is_some() || reported.is_some() || legacy.is_some() {
         out.push(UsageLimit {

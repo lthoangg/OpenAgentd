@@ -2,7 +2,7 @@
 
 use crate::api::{render_row, RenderedRow};
 use crate::codec::{db_id, json_col, json_db, new_id, now_db, py_isoformat};
-use crate::models::{kind, ChatSession, SessionMessage, ToolPairRow, SEQ_STEP};
+use crate::models::{kind, ChatSession, SessionMessage, SnapshotMark, ToolPairRow, SEQ_STEP};
 use crate::pool::DbPool;
 use crate::queries::queued::{enqueue, may_cancel, promote, queued_kinds, QueuedEvent, QueuedState, QUEUED_KINDS_SQL};
 use crate::queries::sessions::{bump_history_revision, get_session};
@@ -561,13 +561,13 @@ pub fn is_attached_row(row: &SessionMessage) -> bool {
 /// mention note is. Left where they were saved, the context sat before its
 /// steer, and an injection mid-turn delivered the steer without it. Returns
 /// every moved row in transcript order; [`is_attached_row`] tells them apart.
-pub async fn release_queued_user_messages(pool: &DbPool, session_id: &str, snapshot: Option<&str>) -> Result<Vec<SessionMessage>> {
+pub async fn release_queued_user_messages(pool: &DbPool, session_id: &str, snapshot: Option<&SnapshotMark>) -> Result<Vec<SessionMessage>> {
     release_queued_user_messages_with(pool, session_id, snapshot, true).await
 }
 
 /// [`release_queued_user_messages`], optionally leaving the rows held until
 /// the turn ends (`include_held = false`) where they are.
-pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, snapshot: Option<&str>, include_held: bool) -> Result<Vec<SessionMessage>> {
+pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, snapshot: Option<&SnapshotMark>, include_held: bool) -> Result<Vec<SessionMessage>> {
     Ok(release_queued(pool, session_id, snapshot, include_held).await?.rows)
 }
 
@@ -585,11 +585,11 @@ pub struct Released {
 /// queued moves, and [`Released::starts_turn`] says whether a turn should
 /// run on it, read from the rows that actually moved (a row queued after
 /// the read stays queued for the next look).
-pub async fn release_queued_for_turn(pool: &DbPool, session_id: &str, snapshot: Option<&str>) -> Result<Released> {
+pub async fn release_queued_for_turn(pool: &DbPool, session_id: &str, snapshot: Option<&SnapshotMark>) -> Result<Released> {
     release_queued(pool, session_id, snapshot, true).await
 }
 
-async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>, include_held: bool) -> Result<Released> {
+async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&SnapshotMark>, include_held: bool) -> Result<Released> {
     let sid = db_id(session_id);
     let sql = if include_held { QUEUED_ALL_ROWS_SQL } else { QUEUED_STEER_ROWS_SQL };
     let queued = sqlx::query_as::<_, SessionMessage>(sql).bind(&sid).fetch_all(pool).await?;
@@ -613,7 +613,7 @@ async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>,
         };
         extra.remove("queued_at");
         if let Some(s) = snapshot {
-            extra.insert("snapshot".into(), Value::String(s.into()));
+            s.stamp(&mut extra);
         }
         let extra_v = if extra.is_empty() { None } else { Some(Value::Object(extra)) };
         // A row cancelled since the read above updates nothing and is skipped.
@@ -789,15 +789,16 @@ pub async fn turn_prompt_authors(pool: &DbPool, session_id: &str, after_seq: i64
 
 // ── Workspace messages (`extra.sent_from`) ───────────────────────────────────
 
-/// Only `extra` of rows that may carry a snapshot, in transcript order.
-pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra FROM session_messages WHERE session_id = ? AND extra LIKE '%\"snapshot\"%' ORDER BY seq ASC, id ASC";
+/// Only `extra` and the time of rows that may carry a snapshot, in transcript order.
+pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra, created_at FROM session_messages WHERE session_id = ? AND extra LIKE '%\"snapshot\"%' ORDER BY seq ASC, id ASC";
 
-/// Every row's `extra.snapshot` in transcript order (repeats kept), for a
-/// session id in db form: what [`SessionMessage::snapshot`] gives over the
-/// whole session, without reading content or tool output.
-pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<String>> {
-    let rows: Vec<(Option<String>,)> = sqlx::query_as(SNAPSHOT_MARKS_SQL).bind(db_session_id).fetch_all(pool).await?;
-    Ok(rows.into_iter().filter_map(|(extra,)| crate::codec::json_col(extra.as_deref())?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string)).collect())
+/// Every row's `extra.snapshot` and `created_at` in transcript order (repeats
+/// kept), for a session id in db form: what [`SessionMessage::snapshot`] gives
+/// over the whole session, without reading content or tool output.
+pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<(String, String)>> {
+    let rows: Vec<(Option<String>, String)> = sqlx::query_as(SNAPSHOT_MARKS_SQL).bind(db_session_id).fetch_all(pool).await?;
+    let hash = |extra: Option<String>| crate::codec::json_col(extra.as_deref())?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    Ok(rows.into_iter().filter_map(|(extra, at)| Some((hash(extra)?, at))).collect())
 }
 
 /// `extra.sent_from` of the newest user row that came from another

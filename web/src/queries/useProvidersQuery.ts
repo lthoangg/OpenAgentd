@@ -5,7 +5,6 @@ import {
   addProviderCredential,
   deleteProviderCredential,
   disconnectOauthProvider,
-  orderProviderCredentials,
   updateProviderCredential,
   disconnectProvider,
   getProviderUsage,
@@ -311,7 +310,7 @@ export function useAddProviderCredentialMutation() {
 export function useUpdateProviderCredentialMutation() {
   const invalidate = useInvalidateProviderCredentials()
   return useMutation({
-    mutationFn: ({ providerId, credentialId, body }: { providerId: string; credentialId: string; body: { label?: string; disabled?: boolean } }) =>
+    mutationFn: ({ providerId, credentialId, body }: { providerId: string; credentialId: string; body: { label?: string; disabled?: boolean; backup?: boolean } }) =>
       updateProviderCredential(providerId, credentialId, body),
     onSuccess: (_data, { providerId }) => invalidate(providerId, { usage: false }),
   })
@@ -326,33 +325,5 @@ export function useDeleteProviderCredentialMutation() {
       forgetProviderUsage(client, providerId, credentialId)
       invalidate(providerId, { usage: false })
     },
-  })
-}
-
-export function useOrderProviderCredentialsMutation() {
-  const client = useQueryClient()
-  const invalidate = useInvalidateProviderCredentials()
-  return useMutation({
-    mutationFn: ({ providerId, ids }: { providerId: string; ids: string[] }) => orderProviderCredentials(providerId, ids),
-    onMutate: async ({ providerId, ids }) => {
-      await client.cancelQueries({ queryKey: queryKeys.settings.providers() })
-      const previous = client.getQueryData<ProvidersListBody>(queryKeys.settings.providers())
-      client.setQueryData<ProvidersListBody>(queryKeys.settings.providers(), (current) => {
-        if (!current) return current
-        return {
-          ...current,
-          providers: current.providers.map((p) => {
-            if (p.id !== providerId || !p.stored_credentials) return p
-            const byId = new Map(p.stored_credentials.map((c) => [c.id, c]))
-            return { ...p, stored_credentials: ids.map((id) => byId.get(id)).filter((c) => c !== undefined) }
-          }),
-        }
-      })
-      return { previous }
-    },
-    onError: (_error, _variables, context) => {
-      if (context?.previous) client.setQueryData(queryKeys.settings.providers(), context.previous)
-    },
-    onSettled: (_data, _error, { providerId }) => invalidate(providerId, { usage: false }),
   })
 }

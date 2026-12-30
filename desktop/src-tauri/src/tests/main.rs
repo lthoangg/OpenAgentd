@@ -496,6 +496,21 @@ fn the_first_teardown_claim_owns_it_and_a_second_does_nothing() {
 }
 
 #[test]
+fn a_restart_refused_under_an_update_ends_its_force_reload() {
+    // An update holds the teardown when Force Reload is picked.
+    let quitting = AtomicBool::new(true);
+    let force_reloading = AtomicBool::new(true);
+    assert!(!claim_restart(&quitting, &force_reloading));
+    assert!(quitting.load(Ordering::SeqCst), "the update keeps the teardown");
+    assert!(!force_reloading.load(Ordering::SeqCst));
+    // The update failed and gave the app back: Force Reload works again.
+    quitting.store(false, Ordering::SeqCst);
+    force_reloading.store(true, Ordering::SeqCst);
+    assert!(claim_restart(&quitting, &force_reloading));
+    assert!(force_reloading.load(Ordering::SeqCst), "set until the app restarts");
+}
+
+#[test]
 fn an_explicit_teardown_makes_the_exit_event_skip_its_wait() {
     let flag = AtomicBool::new(false);
     // No explicit path yet: the exit event stops the server itself.

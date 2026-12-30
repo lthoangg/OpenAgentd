@@ -101,9 +101,11 @@ impl AgentSession {
         // bound to another session while the turn runs, so the end clears
         // this one, not whatever `session_id()` reads by then.
         let marked_sid = sid.clone();
-        if !sid.is_empty() {
+        // Held until this future ends or is dropped.
+        let _owner = (!sid.is_empty()).then(|| {
             store().init_turn(&sid, true);
-        }
+            store().own_turn(&sid)
+        });
         if !sid.is_empty() && self.parent_session_id.is_none() {
             // A new run always takes its own floor: a turn that paused on a
             // question closed by a Stop, a dismiss or a new message never
@@ -210,7 +212,7 @@ impl AgentSession {
                     forget_provider_credentials(Some(p));
                 }
                 if let AgentError::Request { status, message, .. } = &e {
-                    if *status == Some(404) || crate::retry::blames_the_model(Some(message.as_str())) {
+                    if *status == Some(404) || appv3_providers::rejection::blames_the_model(Some(message.as_str())) {
                         let m = runtime_model.clone().or_else(|| self.agent().model_id.clone());
                         forget_retired_model(m.as_deref());
                     }
@@ -446,8 +448,9 @@ impl AgentSession {
         }
         let history = crate::history::get_messages_for_llm(&self.pool, &sid).await.map_err(dberr)?;
 
+        let root = crate::delegation::root_session(&self.pool, &sid).await;
         let RuntimeProvider { effective_model, runtime: runtime_provider, thinking_level } =
-            self.resolve_runtime_provider(&agent, runtime_model.as_deref(), runtime_thinking.as_deref(), credential.as_deref()).map_err(provider_error_to_agent)?;
+            self.resolve_runtime_provider(&agent, &root, runtime_model.as_deref(), runtime_thinking.as_deref(), credential.as_deref()).map_err(provider_error_to_agent)?;
         let provider_for_hooks = runtime_provider.clone().unwrap_or_else(|| agent.provider.clone());
         let is_lead = self.parent_session_id.is_none();
         // A lead turn while a goal is active works on it.
@@ -470,10 +473,10 @@ impl AgentSession {
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.
         let me = self.me.clone();
-        let agent_for_switch = agent.clone();
+        let (agent_for_switch, root_for_switch) = (agent.clone(), root.clone());
         let resolve: crate::hooks::basic::ResolveModel = Arc::new(move |model, thinking, credential| {
             let me = me.upgrade().ok_or_else(|| "session gone".to_string())?;
-            let rp = me.resolve_runtime_provider(&agent_for_switch, model, thinking, credential).map_err(|e| e.to_string())?;
+            let rp = me.resolve_runtime_provider(&agent_for_switch, &root_for_switch, model, thinking, credential).map_err(|e| e.to_string())?;
             Ok(crate::hooks::ModelSwitch { provider: rp.provider(&agent_for_switch), model_id: rp.effective_model, thinking_level: rp.thinking_level })
         });
         hooks.push(Arc::new(QueuedInjectionHook {
@@ -541,7 +544,7 @@ impl AgentSession {
         // content-addressed, so siblings read it without overwriting each
         // other. The session keeps its own id for everything else.
         if !is_lead {
-            meta.insert("cache_root".into(), json!(crate::delegation::root_session(&self.pool, &sid).await));
+            meta.insert("cache_root".into(), json!(root));
         }
         // Every session is told when its background commands end. A
         // delegated session's reply waits for the commands it waits for
@@ -657,6 +660,15 @@ impl AgentSession {
             let ws = session_workspace_dir(session_id, Some(&self.workspace()));
             if let Some(files) = crate::turn_files::record(&self.pool, session_id, &ws).await {
                 done_meta["changed_files"] = files;
+            }
+        }
+        // Which replies are this turn's: a reader of the history (`agentd
+        // run`) can tell them from those of a turn it did not follow.
+        let floor = self.turn_floor.lock().unwrap().as_ref().filter(|(s, _)| s == session_id).map(|(_, seq)| *seq);
+        if let Some(seq) = floor {
+            match db::turn_reply_span(&self.pool, session_id, seq).await {
+                Ok(span) => done_meta["replies"] = json!(span.map(|(first, last)| json!({"first": first, "last": last}))),
+                Err(e) => tracing::warn!("turn_replies_failed session_id={} error={}", session_id, e),
             }
         }
         store().push_event(session_id, &events::done(Some(done_meta)), true);

@@ -134,7 +134,7 @@ describe('Sidebar workspace actions menu', () => {
 
       await renderSidebar()
       expect(screen.queryByLabelText('Actions for project')).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Allow and open' }))
+      await user.click(await screen.findByRole('button', { name: 'Allow and open' }))
 
       // Opening a folder the sidebar does not list un-hides it first.
       await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/', search: { workspace: '/repo/project' }, replace: false }))

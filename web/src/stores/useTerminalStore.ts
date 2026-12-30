@@ -1,4 +1,3 @@
-// size-ceiling: 891 — split connecting a shell (connect, reattach, restore) from the registry
 /**
  * useTerminalStore — app-wide terminal session registry.
  *

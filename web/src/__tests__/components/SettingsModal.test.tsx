@@ -351,8 +351,8 @@ describe('SettingsModal — nav search and groups', () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
 
-    act(() => { fireEvent.change(sidebar().getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'fallback order' } }) })
-    const result = sidebar().getByRole('button', { name: 'Accounts and fallback order, in Model providers' })
+    act(() => { fireEvent.change(sidebar().getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'account rotation' } }) })
+    const result = sidebar().getByRole('button', { name: 'Account rotation and backups, in Model providers' })
     act(() => { fireEvent.click(result) })
     expect(useSettingsStore.getState().section).toBe('models')
   })

@@ -3,11 +3,14 @@
 // Feature notes: ../../features/terminal.md
 import { existsSync } from "node:fs"
 
-export default async function terminal({ page, expect, step, seedSession, open, openInReviewPanel, run, demo, phone }) {
+export default async function terminal({ page, expect, step, seedSession, open, openInReviewPanel, run, demo, phone, width }) {
   const id = await seedSession(`Terminal session ${run}`)
   const marker = `terminal-${run}-${Date.now()}.txt`
 
-  if (!phone) {
+  // The chat-focus handoff: desktop only. A tablet counts as touch, and a
+  // touched terminal never takes focus by itself (the soft keyboard would
+  // rise); the canvas also covers the chat at 820px.
+  if (!phone && width !== "tablet") {
     await step("open a terminal from the palette while in chat: typing goes to the shell", async () => {
       await open(`/${id}`)
       const input = page.getByRole("textbox", { name: "Message input" })
@@ -54,12 +57,16 @@ export default async function terminal({ page, expect, step, seedSession, open, 
       await page.reload()
       // Let the app load and bring back the panel it had open, so opening
       // the terminal does not race it.
-      await page.getByRole("textbox", { name: "Message input" }).waitFor()
       await page.getByRole("complementary", { name: "Canvas" }).waitFor({ timeout: 3000 }).catch(() => {})
-      panel = await openInReviewPanel("Terminal", (p) => p.getByRole("textbox", { name: "Terminal input" }))
+      // The reattached terminal's "Terminal input" field does not exist
+      // until xterm reopens — a window that outlasts a short wait under
+      // load — so the surface is what this waits for and drives: the rows
+      // prove the replay arrived, a click gives it the keys, and the checks
+      // below prove they reach the program.
+      panel = await openInReviewPanel("Terminal", (p) => p.locator(".xterm-rows"))
       await expect(panel.locator(".xterm-rows")).toContainText("ALT-42")
       // Leaving the program shows the shell as it was before it, not its output.
-      await panel.getByRole("textbox", { name: "Terminal input" }).focus()
+      await panel.locator(".xterm-screen").click()
       await page.keyboard.press("Enter")
       await expect(panel.locator(".xterm-rows")).toContainText(`before-2-${run}`)
       await expect(panel.locator(".xterm-rows")).not.toContainText("yyyyyyyy")

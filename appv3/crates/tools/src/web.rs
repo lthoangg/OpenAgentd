@@ -1,4 +1,3 @@
-// size-ceiling: 1203 — split web_fetch from web_search
 //! The `web` tool's fetch half, and the free search its search half falls
 //! back to. [`tool::WebTool`] picks the half from the call's arguments.
 //!

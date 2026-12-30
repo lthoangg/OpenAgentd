@@ -178,6 +178,7 @@ export function planFileOpener(
     else onOpenFile?.(rel)
   }
   return {
+    workspace: workspace ?? undefined,
     canOpen: (ref) => (onOpenFile !== undefined || HTML_FILE.test(ref.path)) && planLinkCandidates(ref.path, workspace, planFile).length > 0,
     open: (ref) => {
       const candidates = planLinkCandidates(ref.path, workspace, planFile)

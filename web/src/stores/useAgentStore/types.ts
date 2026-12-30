@@ -5,6 +5,7 @@ import type {
   AgentCommandResponse,
   SessionSentFrom,
 } from '@/api/types'
+import type { PromptDraft } from './prompt-draft'
 import type { QuestionItem } from '@/api/question-types'
 import type { OrphanToolResult } from '@/utils/messages'
 import type { QuestionCard } from './question-state'
@@ -208,7 +209,7 @@ export interface AgentStoreState {
    */
   failureSlots: Failures
   setupRequired: SetupRequiredNotice | null
-  pendingDraft: { content: string; attachments?: MessageAttachment[] } | null
+  pendingDraft: PromptDraft | null
   _pendingMessages: PendingMessage[]
   /**
    * Queued messages with a cancel out, by id (``queued-message-state.ts``);
@@ -269,6 +270,19 @@ export interface RunSettingsPatch {
   credentialId?: string | null
 }
 
+/**
+ * The session a Send or Stop was pressed in (``send-target.ts``). Kept through
+ * every wait, so opening another session meanwhile does not redirect it.
+ */
+export interface SendTarget {
+  /** ``null``: a new chat whose first message has not been answered. */
+  sessionId: string | null
+  workspace: string | null
+  generation: number
+  model: string | null
+  thinkingLevel: string | null
+}
+
 export interface SendMessageOptions {
   workspace: string
   model?: string | null
@@ -279,6 +293,8 @@ export interface SendMessageOptions {
    * running turn ends and then starts a turn with it, so it outlives this client.
    */
   holdUntilTurnEnd?: boolean
+  /** Where it goes; the session on screen when left out. */
+  target?: SendTarget
 }
 
 interface AgentStoreActions {
@@ -306,10 +322,10 @@ interface AgentStoreActions {
   revertToMessage: (blockId: string, options?: { restoreDraft?: boolean; keepFiles?: boolean }) => Promise<ContentBlock | null>
   redoAgent: () => Promise<AgentCommandResponse | undefined>
   redoAllAgent: () => Promise<AgentCommandResponse | undefined>
-  consumePendingDraft: () => { content: string; attachments?: MessageAttachment[] } | null
-  setPendingDraft: (draft: { content: string; attachments?: MessageAttachment[] } | null) => void
+  consumePendingDraft: () => PromptDraft | null
+  setPendingDraft: (draft: PromptDraft | null) => void
   /** ``keepGoal``: Stop & send, which leaves an active goal active. */
-  stopAgent: (options?: { keepGoal?: boolean }) => Promise<void>
+  stopAgent: (options?: { keepGoal?: boolean; target?: SendTarget }) => Promise<void>
   /**
    * Attach to the session's live feed. ``holdUntil``: the history load the
    * attach runs beside. Frames that arrive before it settles wait (no store
@@ -399,7 +415,8 @@ interface AgentStoreActions {
    */
   catchUpLiveTurn: (sessionId: string, workspace: string | null) => Promise<'attach' | 'reload' | 'stale'>
   beginResolvedSession: (sessionId: string | null, options: { workspace: string; model?: string | null; thinkingLevel?: string | null; credentialId?: string | null; skipInitialRestore?: boolean }) => void
-  loadOlderMessages: () => Promise<void>
+  /** ``beforeLand`` runs right before the page's rows go in (not when the request fails or the session moved on). */
+  loadOlderMessages: (beforeLand?: () => void) => Promise<void>
   /**
    * Load older pages until one holds a prompt the user wrote (at most
    * ``maxPages``), prepending them in a single update. Resolves whether a

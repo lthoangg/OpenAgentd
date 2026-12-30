@@ -7,11 +7,13 @@
  */
 import { create } from 'zustand'
 import { PinnedQuestion } from '../AskUser'
-import { ApprovalCard } from '../Approval/ApprovalCard'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useOpenApproval } from '@/stores/useApprovalStore'
 import { ComposerError } from '../ErrorNotice'
 import { useComposerNeed, type ComposerNeed } from '../composer/useComposerNeed'
+import { lazySurface } from '@/lib/lazy-surface'
+
+const ApprovalCard = lazySurface(() => import('../Approval/ApprovalCard'), 'ApprovalCard')
 
 /** The need "Reply in chat" set aside: shared, so the transcript knows when the box is back. */
 const useRepliedTo = create<{ id: string | null; set: (id: string | null) => void }>((set) => ({ id: null, set: (id) => set({ id }) }))

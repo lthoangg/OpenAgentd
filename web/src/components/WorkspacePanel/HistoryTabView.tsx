@@ -5,9 +5,6 @@
  * (remembered per workspace in ``useGitPanelStore``) and its diff, the
  * list's scroll place, and the memoized slices the memoized list takes.
  */
-// Not compiled, as when this code was part of WorkspacePanel, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useCallback, useMemo, useRef } from 'react'
 import { useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
 import type { GitCommit, WorkspaceGitHistoryResponse, WorkspaceStatusResponse } from '@/api/types'

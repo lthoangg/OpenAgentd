@@ -9,8 +9,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { FileLightbox } from './LazyFileLightbox'
 import { Check, Copy, FileHeadphone, FileText, Loader2 } from 'lucide-react'
-import { codingWorkspaceFileUrl } from '@/api/client'
-import { downloadWorkspaceFile } from '@/lib/workspace-download'
+import { codingWorkspaceFileUrl, readCodingWorkspaceFileText } from '@/api/client'
+import { downloadWorkspaceFile } from '@/lib/files/workspace-download'
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -20,7 +20,7 @@ import { TEXT_FILE_EXTENSIONS as TEXT_EXTENSIONS } from '@/utils/file-extensions
 import { IconButton } from '@/components/ui/icon-button'
 import { IconSwap } from '@/components/ui/swap'
 import { useToastStore } from '@/stores/useToastStore'
-import { isVideoSrc } from '@/utils/workspace'
+import { isVideoSrc } from '@/utils/media-src'
 import { PdfThumbnail } from './PdfThumbnail'
 import { DeletedFilePreview } from './viewers/DeletedFilePreview'
 import { extOf, isMarkdownFile, isTableFile, MAX_GUESSED_TEXT_BYTES, MAX_TEXT_PREVIEW_BYTES } from './viewers/file-kind'
@@ -64,8 +64,8 @@ export function CopyFileButton({ workspace, file }: { workspace: string; file: W
   // Reading the file is the press's one request: busy while it runs.
   const read = useMutation({
     mutationFn: async () => {
-      const res = await fetch(codingWorkspaceFileUrl(workspace, file.path))
-      return res.ok && (await copy(await res.text()))
+      const text = await readCodingWorkspaceFileText(workspace, file.path)
+      return copy(text)
     },
     onSettled: (ok) => {
       if (!ok) useToastStore.getState().push({ tone: 'error', title: "Couldn't copy the file", description: 'Download it or open it instead.' })

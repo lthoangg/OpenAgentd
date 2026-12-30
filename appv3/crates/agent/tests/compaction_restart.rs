@@ -40,8 +40,6 @@ fn wire(messages: &[ChatMessage]) -> Vec<String> {
 async fn after_compaction_and_a_restart_the_next_request_extends_the_last_one() {
     let tmp = tempfile::tempdir().unwrap();
     common::setup_roots(tmp.path());
-    // A Chat session: compaction there keeps the last three answers, so the
-    // summary goes before the first one it kept, not at the end.
     let project = tmp.path().join("home");
     let workspace = appv3_agent::manager::validate_workspace(&project.display().to_string(), true).unwrap();
     assert_eq!(appv3_core::settings::settings().workspace_mode(Some(&project)), "chat");
@@ -52,7 +50,7 @@ async fn after_compaction_and_a_restart_the_next_request_extends_the_last_one() 
         MockProvider::text("A2."),
         MockProvider::text("A3."),
         MockProvider::text("A4."),
-        MockProvider::text("Summary of one and two."),
+        MockProvider::text("Summary of one to five."),
         MockProvider::text("A5."),
         MockProvider::text("A6."),
     ]));
@@ -87,11 +85,12 @@ async fn after_compaction_and_a_restart_the_next_request_extends_the_last_one() 
     let calls = mock.calls.lock().unwrap();
     assert_eq!(calls.len(), 7, "four turns, a summary, two turns");
     let (before, after) = (wire(&calls[5].0), wire(&calls[6].0));
-    assert!(before.iter().any(|m| m.contains("Summary of one and two.")) && before.iter().any(|m| m.contains("A2.")), "turn five ran on the summary and kept answers: {before:#?}");
+    assert!(before.iter().any(|m| m.contains("Summary of one to five.")), "turn five ran on the summary: {before:#?}");
+    assert!(!before.iter().any(|m| m.starts_with("assistant: ")), "the summary replaces every answer, in a Chat session too: {before:#?}");
     let restated = appv3_agent::skills_note::full_text(&appv3_agent::skills::model_skills(Some(&project)));
     // Consecutive user messages go out as one, so the notes and the summary share a message.
     let text = before.join("\n");
-    let (note, summary) = (text.find(&restated), text.find("Summary of one and two."));
+    let (note, summary) = (text.find(&restated), text.find("Summary of one to five."));
     assert!(note.is_some() && note < summary, "the full skill list goes before the summary: {text}");
     assert_eq!(&after[..before.len()], &before[..], "the request after the restart starts with the one before it, unchanged");
 }

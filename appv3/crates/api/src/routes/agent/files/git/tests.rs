@@ -1,6 +1,6 @@
-use super::super::git_stdout;
 use super::super::tests::{commit, git_ok, repo_on_main, ws_query};
 use super::*;
+use appv3_agent::workspace_listing::git_stdout;
 use axum::response::IntoResponse;
 
 #[test]

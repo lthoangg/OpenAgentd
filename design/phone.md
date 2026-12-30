@@ -51,6 +51,8 @@ the top stack takes the edge swipe and Back. A gesture that starts inside
 a sheet, an alert or an action sheet belongs to it and never reaches a
 stack underneath.
 
+#### The Computers screen
+
 - **Computers** (`/servers`, `components/phone/ServersScreen`, loaded lazily)
   is the bottom level: a large **Computers** title and one muted line over
   three groups: **Connected to** (an outlined card with the computer in
@@ -76,6 +78,9 @@ stack underneath.
   the computer in use is renamed. A key shows on a row only for a device
   the app has never been on, and after a name while two share it; it always
   shows in full where a device is approved or removed.
+
+#### The Sessions screen
+
 - **Sessions** (`/sessions`, the sidebar's `page` mode, `Sidebar/SessionsPage`)
   is the first screen the app opens on: ‹ Computers in the bar with
   **Search** and **Settings** at its right, a 28px title naming the computer
@@ -122,6 +127,9 @@ stack underneath.
   it leaves the screen, here and in Settings.
   The command palette has no button on a phone; ⌘K opens it from a
   hardware keyboard.
+
+#### Pushing, Back and swipes
+
 - **A chat or a draft is pushed** over it from the right; Sessions drifts a
   third of the way left under a scrim. The chat's bar is `PhoneNavBar`:
   ‹ Sessions in the accent, the title over its workspace (a tap opens
@@ -152,6 +160,9 @@ stack underneath.
   `BottomSheet` `detents`) when its content is taller than half the screen,
   otherwise one at its content's height, and always opens on its main page; the model
   picker ("Model and thinking") keeps one height.
+
+#### Full sheets and forms
+
 - **One sheet header, one way to close.** Settings, Automations and Usage
   are full sheets: the full width, 12px top corners, a grabber, then one
   44px bar: ‹ parent on the left, the title centred and **Done** (or
@@ -170,6 +181,9 @@ stack underneath.
   Add by address open as bottom sheets (`DialogContent sheet`) with
   Cancel · title · Create in the bar, so the main button is never under the
   keyboard.
+
+#### Hidden controls, menus and alerts
+
 - **Desktop-only controls are not shown**: Plugins' Reload and its
   `agentd plugin add` hint, and Keyboard shortcuts unless a hardware
   keyboard is attached.
@@ -193,6 +207,8 @@ stack underneath.
 The rules every phone screen follows. The approved before/after mockups live
 in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`.
 
+### Status, one thumb and motion
+
 - **Status in one second.** One vocabulary everywhere, the session row's
   marks: running is the small spinner (Signal Blue stays the logo and focus
   ring, lint `stray-blue`), needs-you is orange (a question, a plan to
@@ -213,6 +229,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   radio dot). A pushed screen is built before it slides: content never
   swaps mid-transition. Reduce Motion fades instead (lint
   `overshoot-on-screen`).
+
+### Type and reading
+
 - **Type.** Body 17, secondary 15, footnote 13, caption 12, the large
   title 28; all rem so they follow Dynamic Type. Mono is for code, paths and
   commands only, never for model names, durations, costs or labels.
@@ -225,6 +244,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   Tables scroll sideways as a whole (no pinned column) and shade the right edge only while it is
   clipped. A diff keeps lines whole and scrolls sideways; **Wrap lines** in
   its file bar wraps them.
+
+### The composer and run control
+
 - **The composer.** It opens three lines tall in a new chat and two in a
   chat, grows to six lines, then scrolls inside. The
   model chip's sheet picks the model and, under it, the thinking
@@ -254,6 +276,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   send). Stop gives a medium haptic, and the stopped turn ends on
   "Stopped · Resume" in the transcript (Resume only on the last turn,
   where it sends "Continue").
+
+### Settings, the chat bar and menus
+
 - **Settings.** A switch or a short number sits right of its label at every
   width, with the description running the full row under both (iOS footer);
   other controls stack under the label.
@@ -268,6 +293,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   Destructive items sit last, in red, behind a separator.
 - **Sheets over menus.** View options and other choice menus open as
   sheets: a segmented control for one-of-few, a switch for on/off.
+
+### Lists, cards, bars and thumb reach
+
 - **Folded cards.** A goal check is one 44pt row, "Goal · achieved ›";
   evidence opens as 44pt rows under an "Evidence · N" label, each row one
   wrapped sentence with its code inline.
@@ -290,6 +318,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   edits as a page pushed inside Settings with Save in the bar and a
   formatting bar above the keyboard. Side questions, turn details, Usage filters and the + menu's
   Tools open as sheets; the update notice starts as a one-line banner.
+
+### Notices, notifications, offline and feedback
+
 - **Notices.** A banner is one line under the bar with at most one action;
   details open in a sheet. It never covers the transcript. Toasts sit at
   the bottom, above the composer (Notices in `navigation.md`).

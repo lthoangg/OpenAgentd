@@ -527,6 +527,14 @@ fn js_error(ctx: &Ctx<'_>, e: rquickjs::Error) -> JsError {
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke(ctx: &AsyncContext, target: String, method: String, args: String, mode: Mode) -> Result<CallResult, JsError> {
     let out = until_interrupted(ctx.async_with(async |ctx| {
+        let args = ctx.json_parse(args).map_err(|e| {
+            let error = js_error(&ctx, e);
+            if error.message == "out of memory" {
+                JsError::new("plugin argument parsing: out of memory")
+            } else {
+                JsError::new("plugin argument parsing failed")
+            }
+        })?;
         let r: rquickjs::Result<String> = async {
             let f: Function = ctx.globals().get("__oad_invoke")?;
             let p: Promise = f.call((target, method, args, mode.as_str()))?;

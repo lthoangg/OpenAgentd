@@ -1,4 +1,3 @@
-// size-ceiling: 1263 — holds discovery and the loopback listener: give one its own module
 //! MCP OAuth, plus the subset of the
 //! `mcp` SDK (2.2) `OAuthClientProvider` auth flow it drives: PRM / AS
 //! metadata discovery, dynamic client registration, PKCE authorization-code
@@ -575,6 +574,9 @@ impl Ctx {
     fn token_valid(&self) -> bool {
         self.tokens.as_ref().map(|t| !t.access_token.is_empty()).unwrap_or(false) && self.expiry.map(|e| now_f() <= e).unwrap_or(true)
     }
+    fn access_token(&self) -> Option<String> {
+        self.tokens.as_ref().map(|t| t.access_token.clone()).filter(|t| !t.is_empty())
+    }
     fn can_refresh(&self) -> bool {
         self.tokens.as_ref().and_then(|t| t.refresh_token.as_deref()).map(|r| !r.is_empty()).unwrap_or(false) && self.client_info.is_some()
     }
@@ -726,11 +728,9 @@ pub fn build_oauth_provider(name: &str, url: &str, oauth: Option<&OAuthConfig>) 
     }))
 }
 
-fn add_auth(ctx: &Ctx, req: &mut reqwest::Request) {
-    if let Some(t) = ctx.tokens.as_ref().filter(|t| !t.access_token.is_empty()) {
-        if let Ok(v) = reqwest::header::HeaderValue::from_str(&format!("Bearer {}", t.access_token)) {
-            req.headers_mut().insert(reqwest::header::AUTHORIZATION, v);
-        }
+fn add_auth(token: Option<&str>, req: &mut reqwest::Request) {
+    if let Some(v) = token.and_then(|t| reqwest::header::HeaderValue::from_str(&format!("Bearer {t}")).ok()) {
+        req.headers_mut().insert(reqwest::header::AUTHORIZATION, v);
     }
 }
 
@@ -841,62 +841,69 @@ impl OAuthProvider {
         }
     }
 
-    /// `async_auth_flow` for one transport request; `started` fires once the flow lock is held,
-    /// so transport requests reach the server in order.
-    pub async fn send(&self, client: &reqwest::Client, req: reqwest::Request, started: Option<tokio::sync::oneshot::Sender<()>>) -> Result<reqwest::Response, McpError> {
-        let mut ctx = self.ctx.lock().await;
-        if let Some(tx) = started {
-            let _ = tx.send(());
-        }
-        if !ctx.initialized {
-            self.initialize(&mut ctx)?;
-        }
-        ctx.protocol_version = req.headers().get("mcp-protocol-version").and_then(|v| v.to_str().ok()).map(String::from);
-        if !ctx.token_valid() && ctx.can_refresh() {
-            match self.renew(&mut ctx).await {
-                Renewed::Done => {}
-                Renewed::Rejected => ctx.initialized = false,
-                Renewed::Unavailable(e) => return Err(e),
+    /// `async_auth_flow` for one transport request. The flow lock is held only
+    /// while the sign-in is read or changed, never while the server answers:
+    /// it may take minutes over one call, and the others must not wait for
+    /// it. `started` fires at the first answer, for a caller that wants its
+    /// next request to arrive after this one; the protocol does not need it.
+    pub async fn send(&self, client: &reqwest::Client, req: reqwest::Request, mut started: Option<tokio::sync::oneshot::Sender<()>>) -> Result<reqwest::Response, McpError> {
+        let mut token = {
+            let mut ctx = self.ctx.lock().await;
+            if !ctx.initialized {
+                self.initialize(&mut ctx)?;
             }
-        }
-        let retry = req.try_clone();
-        let mut req = req;
-        if ctx.token_valid() {
-            add_auth(&ctx, &mut req);
-        }
-        let resp = client.execute(req).await.map_err(transport_err)?;
-        let status = resp.status().as_u16();
-        let www = resp.headers().get("www-authenticate").and_then(|v| v.to_str().ok()).map(String::from);
-        let step_up = status == 403 && www_auth_field(www.as_deref(), "error").as_deref() == Some("insufficient_scope");
-        if status != 401 && !step_up {
-            return Ok(resp);
-        }
-        // A 401 the stored sign-in may still answer: renew once and repeat the request once.
-        // An outage at the token endpoint keeps the tokens and fails retryably.
-        if status == 401 && ctx.can_refresh() {
-            match self.renew(&mut ctx).await {
-                Renewed::Done => {
-                    let Some(mut req) = retry.as_ref().and_then(reqwest::Request::try_clone) else {
-                        return Err(McpError::Transport("RuntimeError", "request body is not replayable".into()));
-                    };
-                    add_auth(&ctx, &mut req);
-                    let again = client.execute(req).await.map_err(transport_err)?;
-                    if again.status().as_u16() != 401 {
-                        return Ok(again);
-                    }
+            ctx.protocol_version = req.headers().get("mcp-protocol-version").and_then(|v| v.to_str().ok()).map(String::from);
+            if !ctx.token_valid() && ctx.can_refresh() {
+                match self.renew(&mut ctx).await {
+                    Renewed::Done => {}
+                    Renewed::Rejected => ctx.initialized = false,
+                    Renewed::Unavailable(e) => return Err(e),
                 }
-                Renewed::Rejected => ctx.initialized = false,
-                Renewed::Unavailable(e) => return Err(e),
             }
+            ctx.token_valid().then(|| ctx.access_token()).flatten()
+        };
+        // Each way to a new token is tried once, in this order.
+        let (mut took_newer, mut renewed, mut signed_in) = (false, false, false);
+        loop {
+            let mut attempt = req.try_clone().ok_or_else(|| McpError::Transport("RuntimeError", "request body is not replayable".into()))?;
+            add_auth(token.as_deref(), &mut attempt);
+            let resp = client.execute(attempt).await.map_err(transport_err)?;
+            if let Some(tx) = started.take() {
+                let _ = tx.send(());
+            }
+            let status = resp.status().as_u16();
+            let www = resp.headers().get("www-authenticate").and_then(|v| v.to_str().ok()).map(String::from);
+            let step_up = status == 403 && www_auth_field(www.as_deref(), "error").as_deref() == Some("insufficient_scope");
+            if signed_in || (status != 401 && !step_up) {
+                return Ok(resp);
+            }
+            drop(resp);
+            let mut ctx = self.ctx.lock().await;
+            // Another request got a new token while this one was away.
+            let newer = ctx.token_valid() && ctx.access_token().is_some_and(|now| !token.as_deref().is_some_and(|sent| appv3_core::auth::constant_time_eq(sent, &now)));
+            let mut sign_in = true;
+            if newer && !took_newer {
+                took_newer = true;
+                sign_in = false;
+            } else if status == 401 && !renewed && ctx.can_refresh() {
+                // A 401 the stored sign-in may still answer. An outage at the
+                // token endpoint keeps the tokens and fails retryably.
+                renewed = true;
+                match self.renew(&mut ctx).await {
+                    Renewed::Done => sign_in = false,
+                    Renewed::Rejected => ctx.initialized = false,
+                    Renewed::Unavailable(e) => return Err(e),
+                }
+            }
+            if sign_in {
+                if let Err(e) = self.full_flow(&mut ctx, status, www.as_deref(), step_up).await {
+                    tracing::error!("OAuth flow error: {}", e.formatted());
+                    return Err(e);
+                }
+                signed_in = true;
+            }
+            token = ctx.access_token();
         }
-        drop(resp);
-        if let Err(e) = self.full_flow(&mut ctx, status, www.as_deref(), step_up).await {
-            tracing::error!("OAuth flow error: {}", e.formatted());
-            return Err(e);
-        }
-        let Some(mut req) = retry else { return Err(McpError::Transport("RuntimeError", "request body is not replayable".into())) };
-        add_auth(&ctx, &mut req);
-        client.execute(req).await.map_err(transport_err)
     }
 
     fn refresh_request(&self, ctx: &Ctx) -> Result<AuthReq, McpError> {

@@ -8,7 +8,7 @@ use crate::local_app;
 
 use appv3_api::{create_app, AppState, ConnInfo, Policy};
 use axum::body::Body;
-use axum::extract::ConnectInfo;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{header, HeaderValue, Request, StatusCode};
 use axum::routing::post;
 use axum::Router;
@@ -40,9 +40,25 @@ fn setup_env(root: &std::path::Path, mock: SocketAddr) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
 }
 
-/// Streaming chat-completions mock: plain text reply.
-async fn mock_openai() -> SocketAddr {
-    async fn chat(axum::Json(_req): axum::Json<Value>) -> axum::response::Response {
+/// The mock's hold on its first reply other than a [`HOLD`] one: the turn
+/// cannot finish before the test attaches to the session's stream, so the
+/// attach always sees a live turn (issue #629).
+type Gate = Arc<tokio::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>>;
+
+/// Streaming chat-completions mock: plain text reply, or none at all to a
+/// message that says [`HOLD`].
+async fn mock_openai(gate: Gate) -> SocketAddr {
+    async fn chat(State(gate): State<Gate>, axum::Json(req): axum::Json<Value>) -> axum::response::Response {
+        if req.to_string().contains(HOLD) {
+            std::future::pending::<()>().await;
+        }
+        let release = {
+            let mut held = gate.lock().await;
+            held.take()
+        };
+        if let Some(release) = release {
+            let _ = release.await;
+        }
         let chunk = |delta: Value, finish: Value| {
             format!(
                 "data: {}\n\n",
@@ -61,11 +77,14 @@ async fn mock_openai() -> SocketAddr {
         axum::response::Response::builder().header("content-type", "text/event-stream").body(Body::from(body)).unwrap()
     }
     let app = Router::new().route("/v1/chat/completions", post(chat));
+    let app = app.with_state(gate);
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
     addr
 }
+
+const HOLD: &str = "never answer this";
 
 struct Client {
     app: Router,
@@ -83,6 +102,13 @@ impl Client {
         let (parts, body) = resp.into_parts();
         let bytes = body.collect().await.unwrap().to_bytes().to_vec();
         (parts.status, parts.headers, bytes)
+    }
+    /// Runs `req` and returns once the router has answered, without reading
+    /// the body: a streaming response's body ends only when the stream
+    /// does, so the caller acts on the answered response first.
+    async fn respond(&self, mut req: Request<Body>) -> axum::response::Response<Body> {
+        req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(self.local), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
+        self.app.clone().oneshot(req).await.unwrap()
     }
     async fn json(&self, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
         let mut b = Request::builder().method(method).uri(uri);
@@ -132,7 +158,10 @@ fn sse_events(raw: &[u8]) -> Vec<(String, Value)> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn http_api_end_to_end() {
     let root = tempfile::tempdir().unwrap();
-    let mock = mock_openai().await;
+    // The mock holds its first answer until the test attaches to the
+    // session's stream below, so the turn cannot finish before the attach.
+    let (release, held) = tokio::sync::oneshot::channel();
+    let mock = mock_openai(Arc::new(tokio::sync::Mutex::new(Some(held)))).await;
     setup_env(root.path(), mock);
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
@@ -360,7 +389,13 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
 
     let req = Request::get(format!("/api/agent/{sid}/stream")).body(Body::empty()).unwrap();
-    let (st, h, raw) = tokio::time::timeout(std::time::Duration::from_secs(20), c.send(req)).await.expect("stream ends");
+    // The router answers once the session's stream is attached; only then
+    // may the mock answer, so the turn is still live at the attach.
+    let resp = tokio::time::timeout(std::time::Duration::from_secs(20), c.respond(req)).await.expect("the stream attaches");
+    release.send(()).ok();
+    let (parts, body) = resp.into_parts();
+    let (st, h) = (parts.status, parts.headers);
+    let raw = tokio::time::timeout(std::time::Duration::from_secs(20), body.collect()).await.expect("stream ends").unwrap().to_bytes().to_vec();
     assert_eq!(st, StatusCode::OK);
     assert!(h.get("content-type").unwrap().to_str().unwrap().starts_with("text/event-stream"));
     let events = sse_events(&raw);
@@ -435,6 +470,7 @@ async fn http_api_end_to_end() {
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "undo", "session_id": sid}))).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     assert_eq!(v["changed_paths"]["removed"], json!(["b.txt"]));
+    assert_eq!(v["kept_folders"], json!([]));
     assert!(!ws.join("b.txt").exists());
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "redo-all", "session_id": sid}))).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
@@ -668,6 +704,7 @@ async fn http_api_end_to_end() {
     worktree_tree_flow(&c, root.path()).await;
     side_question_flow(&c, &pool, &sid).await;
     workspace_picker_and_resolve_flow(&c, &pool, root.path()).await;
+    delete_running_session_flow(&c, &ws).await;
 
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
@@ -898,7 +935,7 @@ async fn provider_credentials_flow(c: &Client, pool: &appv3_db::DbPool, root: &s
     let labels: Vec<&str> = v["credentials"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
     assert_eq!(labels, ["Personal", "Work"]);
     assert_eq!(v["credentials"][0]["hint"], json!("…1111"));
-    assert_eq!(v["credentials"][0]["in_use"], json!(true));
+    assert_eq!((v["credentials"][0]["next"].clone(), v["credentials"][0]["backup"].clone()), (json!(true), json!(false)));
     assert_eq!(v["env_pinned"], json!(false));
     let (_, providers) = c.json("GET", "/api/settings/providers", None).await;
     for body in [v.to_string(), providers.to_string()] {
@@ -914,16 +951,20 @@ async fn provider_credentials_flow(c: &Client, pool: &appv3_db::DbPool, root: &s
         assert_eq!(std::fs::metadata(&store).unwrap().permissions().mode() & 0o777, 0o600);
     }
 
-    // Personal served a request, so requests stick to it ...
-    appv3_core::credentials::set_current("openrouter", &a);
+    // A session started on Personal, so the next one starts on Work ...
+    let file = appv3_core::credentials::snapshot();
+    appv3_core::credentials::claim("openrouter", "s1", &file.enabled("openrouter"));
+    let next = |v: &Value| (v["credentials"][0]["next"].clone(), v["credentials"][1]["next"].clone());
     let (_, v) = c.json("GET", base, None).await;
-    assert_eq!((v["credentials"][0]["in_use"].clone(), v["credentials"][1]["in_use"].clone()), (json!(true), json!(false)));
-    // ... until the user reorders: the new first credential is used at once.
-    let (st, v) = c.json("PUT", &format!("{base}/order"), Some(json!({"ids": [b, a]}))).await;
+    assert_eq!(next(&v), (json!(false), json!(true)));
+    // ... unless Work is kept as a backup.
+    let (st, v) = c.json("PATCH", &format!("{base}/{b}"), Some(json!({"backup": true}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(v["credentials"][0]["label"], json!("Work"));
-    assert_eq!(v["credentials"][0]["in_use"], json!(true), "reordering switches to the new first credential: {v}");
-    assert_eq!(v["credentials"][1]["in_use"], json!(false), "{v}");
+    assert_eq!((v["backup"].clone(), v["next"].clone()), (json!(true), json!(false)));
+    let (_, v) = c.json("GET", base, None).await;
+    assert_eq!(next(&v), (json!(true), json!(false)));
+    let (_, v) = c.json("PATCH", &format!("{base}/{b}"), Some(json!({"backup": false}))).await;
+    assert_eq!(v["backup"], json!(false));
 
     session_pin_flow(c, pool, root, base, &a, &b).await;
 
@@ -2015,6 +2056,22 @@ async fn wait_idle(sid: &str) {
     if let Some(a) = appv3_agent::manager::find_live_session_serving_session(sid) {
         tokio::time::timeout(std::time::Duration::from_secs(20), a.wait_turn_finished()).await.expect("resumed turn ends");
     }
+}
+
+/// Deleting a session in the middle of a turn ends the turn too: left
+/// running, it would write the deleted session's snapshots again.
+async fn delete_running_session_flow(c: &Client, ws: &std::path::Path) {
+    let (st, v) = c.form("/api/agent/chat", &[("message", HOLD), ("workspace", ws.to_str().unwrap())]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let sid = v["session_id"].as_str().unwrap().to_string();
+    let agent = appv3_agent::manager::find_live_session_serving_session(&sid).expect("the turn is running");
+    assert!(agent.is_busy());
+
+    let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(!agent.is_busy(), "the turn outlived its session");
+    assert!(appv3_agent::manager::find_live_session_serving_session(&sid).is_none(), "the deleted session is still loaded");
+    assert!(!appv3_agent::snapshot::snapshot_dir(&sid).exists());
 }
 
 /// The UI can ask for a session's agents while showing another workspace

@@ -1,7 +1,7 @@
 /**
  * FloatingNotices — the one top-right column for the app's non-blocking
- * notices: toasts, the TypeScript tools prompt and the update's progress
- * lines (one line each). What is wrong (connection, an offline computer, a
+ * notices: task cards, toasts, and one line each for a device that wants to
+ * join, the TypeScript tools prompt and the update's progress. What is wrong (connection, an offline computer, a
  * key, an update ready to restart into) goes to the chat's one strip
  * instead (``ConnectionBanner``). Sharing a column makes them stack instead of landing on the
  * same spot. It hangs under
@@ -16,7 +16,9 @@
  * nearest the bottom edge.
  */
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { TaskCards } from '@/components/task-cards/TaskCards'
 import { ToastStack } from '@/components/ToastStack'
+import { QuietErrorBoundary } from '@/components/ViewErrorBoundary'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { lazySurface } from '@/lib/lazy-surface'
@@ -26,6 +28,8 @@ import { useToastStore } from '@/stores/useToastStore'
 // out of the startup bundle and prefetched while the app is idle.
 const LspInstallPrompt = lazySurface(() => import('@/components/LspInstallPrompt'), 'LspInstallPrompt')
 const UpdateCard = lazySurface(() => import('@/components/UpdateCard'), 'UpdateCard')
+// A computer that approves devices hears about new requests (desktop app only).
+const DesktopApprovalWatcher = lazySurface(() => import('@/components/account/DesktopApprovalWatcher'), 'DesktopApprovalWatcher')
 const AddPhoneOffer = lazySurface(() => import('@/components/account/AddPhoneOffer'), 'AddPhoneOffer')
 
 /** What a phone's notices stay above, on whichever page is in front. */
@@ -85,6 +89,12 @@ export function FloatingNotices() {
         ? 'phone-floating-notices pointer-events-none fixed z-60 flex flex-col-reverse items-end gap-2'
         : 'mobile-safe-floating pointer-events-none fixed z-60 flex flex-col items-end gap-2'}
     >
+      <TaskCards />
+      {isDesktopShell() && (
+        <QuietErrorBoundary>
+          <DesktopApprovalWatcher />
+        </QuietErrorBoundary>
+      )}
       <ToastStack edge={phone ? 'bottom' : 'top'} />
       <LspInstallPrompt />
       <UpdateCard />

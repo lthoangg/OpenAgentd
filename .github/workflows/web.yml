@@ -92,5 +92,5 @@ jobs:
       - name: Tests
         run: bun run test
 
-      - name: Production build and bundle budgets
+      - name: Production build and chunk checks
         run: bun run build

@@ -12,8 +12,9 @@
  *
  * A forced compaction (``/compact`` or idle compaction, ``extra.forced``)
  * that ends a turn is an item of its own, so the reply before it keeps its
- * footer. One that lands inside a turn (a reloaded summary is anchored before
- * the replies it kept) stays a step of that turn, as an auto-compaction is.
+ * footer. One that lands inside a turn (v4.6 and older saved a Chat
+ * session's summary before the replies it kept) stays a step of that turn, as
+ * an auto-compaction is.
  */
 import type { ContentBlock } from '@/api/types'
 

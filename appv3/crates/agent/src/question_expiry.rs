@@ -10,7 +10,8 @@
 //! - `stop` (default): do the work that does not need the answer, then end
 //!   the turn with the question asked again. The session waits, idle, for
 //!   an answer in a message (idle compaction may summarise it meanwhile).
-//! - `recommend`: go on with the recommended options, stating assumptions.
+//! - `recommend`: go on with the recommended options, stating assumptions,
+//!   but not with anything destructive or public.
 //!
 //! Only plain questions expire. A plan review, a change to confirm, a site
 //! rule or a sign-in card (`payload.kind` set) waits for the person: going
@@ -81,7 +82,7 @@ pub fn expired_text(action: NoReplyAction, window: Duration) -> String {
             "{head} Do only the remaining work that does not depend on the answer, then end your turn: say what you finished and ask the question again in your reply. The user will answer in a message."
         ),
         NoReplyAction::Recommend => format!(
-            "{head} Go on with the options you recommended (or your best judgment where you recommended none), and state the assumptions you made so the user can correct them."
+            "{head} Go on with the options you recommended (or your best judgment where you recommended none), and state the assumptions you made so the user can correct them. Don't do anything destructive or public without an answer."
         ),
     }
 }
@@ -132,6 +133,7 @@ mod tests {
         assert!(stop.contains("does not depend on the answer") && stop.contains("ask the question again"), "{stop}");
         let recommend = expired_text(NoReplyAction::Recommend, REPLY_WINDOW);
         assert!(recommend.contains("options you recommended") && recommend.contains("assumptions"), "{recommend}");
+        assert!(recommend.contains("Don't do anything destructive or public without an answer"), "{recommend}");
         assert!(expired_text(NoReplyAction::Stop, Duration::from_secs(30)).starts_with("No reply in 1 minute;"));
     }
 }

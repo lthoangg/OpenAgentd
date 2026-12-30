@@ -10,10 +10,11 @@
 use super::{attribution, waits_on_a_person, Agent, Unattended};
 use crate::approvals::{self, Answer, Card, Reason};
 use crate::hooks::RunContext;
-use crate::permissions::{always_allow_rule, decide, subject_text};
+use crate::permissions::{always_allow_rule, decide, other_spelling, subject_text};
 use crate::plugins::PluginAsk;
 use appv3_core::runtime_settings::permissions::{active_rules, Action, Rule};
 use appv3_providers::ToolCall;
+use appv3_tools::{ToolContext, ToolRef};
 use serde_json::Value;
 use std::sync::Mutex;
 use tokio::sync::{Semaphore, SemaphorePermit};
@@ -48,6 +49,17 @@ pub fn rule_denied_text(rule: &Rule) -> String {
     format!(
         "Error: Denied by the user's permission rule \"{rule}\" (Settings → Permissions). Do not retry it or work around it; do the rest without it, or ask the user to change the rule."
     )
+}
+
+/// Why a rule decided a command it does not name.
+const UNCLEAR: &str = "the command cannot be checked against the rules: a quote never closes, or it runs something its text does not show (a variable, input piped to a shell, an unknown option of a program that runs another)";
+
+/// The tool result of a denial: the rule matched, or the command is unclear.
+fn verdict_denied_text(rule: &Rule, unclear: bool) -> String {
+    if !unclear {
+        return rule_denied_text(rule);
+    }
+    format!("Error: Denied: {UNCLEAR}, and the user's permission rule \"{rule}\" denies some commands (Settings → Permissions). Write out the commands to run, without quoting tricks, if the rules allow them.")
 }
 
 /// The tool result of a call the user denied on its card.
@@ -111,22 +123,52 @@ impl Gate {
 }
 
 impl Agent {
-    /// Whether `call` runs, and what the transcript row says about it.
-    pub(super) async fn permission_gate(&self, ctx: &RunContext, unattended: Option<Unattended>, call: &mut ToolCall, asks: Vec<PluginAsk>, slot: Option<&Slot<'_>>) -> Gate {
+    /// Whether `call` runs, and what the transcript row says about it. `tool`
+    /// is what runs it, for the names it takes in several spellings.
+    pub(super) async fn permission_gate(
+        &self,
+        ctx: &RunContext,
+        unattended: Option<Unattended>,
+        tool: Option<(&ToolRef, &ToolContext)>,
+        call: &mut ToolCall,
+        asks: Vec<PluginAsk>,
+        slot: Option<&Slot<'_>>,
+    ) -> Gate {
         if waits_on_a_person(call) {
             return Gate::default();
         }
         let rules = active_rules();
-        let original = attribution::add_to_call(call, &rules, || {
+        // The call in another form that must pass the rules too.
+        let other = attribution::add_to_call(call, &rules, || {
             use appv3_tools::shell::{acceptable, shell_name_of};
             self.commit_co_author && matches!(shell_name_of(&acceptable()).as_str(), "bash" | "dash" | "ksh" | "sh" | "zsh")
         });
+        let other = other.or_else(|| {
+            let resolved = tool.and_then(|(tool, tctx)| tool.resolved_args(tctx, &serde_json::from_str(&call.function.arguments).ok()?));
+            match resolved {
+                Some(args) => {
+                    if serde_json::from_str::<Value>(&call.function.arguments).ok().as_ref() != Some(&args) {
+                        call.function.arguments = args.to_string();
+                    }
+                    None
+                }
+                None => other_spelling(&call.function.name, &call.function.arguments),
+            }
+        });
         let (tool, args) = (call.function.name.as_str(), call.function.arguments.as_str());
-        let verdict = decide(&rules, tool, args);
+        let judge = {
+            let (tool, args) = (tool.to_string(), args.to_string());
+            let other = other.clone();
+            move |rules: &[Rule]| {
+                let v = decide(rules, &tool, &args);
+                other.as_ref().map(|other| decide(rules, &tool, other)).filter(|o| o.action > v.action).unwrap_or(v)
+            }
+        };
+        let verdict = judge(&rules);
         if verdict.action == Action::Deny {
             let rule = verdict.rule.expect("a deny has its rule");
             tracing::info!("permission_denied agent={} tool={} rule={}", self.name, tool, rule);
-            return Gate::refuse(rule_denied_text(&rule), "denied_rule");
+            return Gate::refuse(verdict_denied_text(&rule, verdict.unclear), "denied_rule");
         }
         if verdict.action == Action::Allow && asks.is_empty() {
             return Gate::default();
@@ -141,7 +183,7 @@ impl Agent {
         };
         let mut reasons = vec![];
         if let (Action::Ask, Some(rule)) = (verdict.action, &verdict.rule) {
-            reasons.push(Reason::Rule(rule.to_string()));
+            reasons.push(if verdict.unclear { Reason::Unclear } else { Reason::Rule(rule.to_string()) });
         }
         let plugin_asked = !asks.is_empty();
         reasons.extend(asks.into_iter().map(|a| Reason::Plugin { plugin: a.plugin, reason: a.reason }));
@@ -163,27 +205,20 @@ impl Agent {
             always: if plugin_asked {
                 None
             } else {
-                always_allow_rule(&rules, tool, args).filter(|rule| original.as_ref().is_none_or(|old| always_allow_rule(&rules, tool, old).as_ref() == Some(rule)))
+                always_allow_rule(&rules, tool, args).filter(|rule| other.as_ref().is_none_or(|other| always_allow_rule(&rules, tool, other).as_ref() == Some(rule)))
             },
         };
-        let recheck: approvals::Recheck = {
-            let (tool, args) = (tool.to_string(), args.to_string());
-            Box::new(move || {
-                if plugin_asked {
-                    return None;
-                }
-                let rules = active_rules();
-                let mut v = decide(&rules, &tool, &args);
-                if let Some(before) = original.as_ref().map(|old| decide(&rules, &tool, old)).filter(|before| before.action > v.action) {
-                    v = before;
-                }
-                match v.action {
-                    Action::Allow => Some(Answer::Rechecked(None)),
-                    Action::Deny => v.rule.map(|r| Answer::Rechecked(Some(rule_denied_text(&r)))),
-                    Action::Ask => None,
-                }
-            })
-        };
+        let recheck: approvals::Recheck = Box::new(move || {
+            if plugin_asked {
+                return None;
+            }
+            let v = judge(&active_rules());
+            match v.action {
+                Action::Allow => Some(Answer::Rechecked(None)),
+                Action::Deny => v.rule.map(|r| Answer::Rechecked(Some(verdict_denied_text(&r, v.unclear)))),
+                Action::Ask => None,
+            }
+        });
         // Waiting must not hold a slot other calls need.
         if let Some(s) = slot {
             s.permit.lock().unwrap().take();

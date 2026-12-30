@@ -8,24 +8,10 @@ use appv3_providers::LlmProvider;
 use std::sync::Arc;
 use std::time::Duration;
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn tool_turn_persists_and_streams_like_v2() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();
@@ -70,6 +56,10 @@ async fn tool_turn_persists_and_streams_like_v2() {
     assert_eq!(roles, vec!["user", "assistant", "tool", "assistant"]);
     assert_eq!(appv3_db::codec::api_uuid(&rows[0].id), mid);
     assert_eq!(rows[3].content.as_deref(), Some("The file says hello world."));
+    // `done` names the turn's own replies, for a reader of the history.
+    let done: serde_json::Value = serde_json::from_str(&events.last().unwrap().1).unwrap();
+    let id = |i: usize| appv3_db::codec::api_uuid(&rows[i].id);
+    assert_eq!(done["metadata"]["replies"], serde_json::json!({"first": id(1), "last": id(3)}));
     // No reasoning streamed, so there is no thinking time to record.
     assert!(rows[3].extra_json().unwrap().get("thinking_duration_ms").is_none());
     let tc = rows[1].tool_calls_json().unwrap();
@@ -103,7 +93,7 @@ async fn tool_turn_persists_and_streams_like_v2() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_done_notification_carries_the_first_sentence_of_the_answer() {
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();

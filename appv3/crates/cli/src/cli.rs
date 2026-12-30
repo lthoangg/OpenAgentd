@@ -467,7 +467,7 @@ pub enum CredentialsCmd {
 
 #[derive(Debug, Args)]
 pub struct CleanupArgs {
-    /// Only remove sessions and files older than this many days
+    /// Only remove sessions and files not used for this many days
     #[arg(long, value_name = "DAYS", default_value_t = 14)]
     pub older_than_days: u32,
     /// Delete the listed items (default: dry run)

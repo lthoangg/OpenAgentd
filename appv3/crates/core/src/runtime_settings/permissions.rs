@@ -187,8 +187,14 @@ fn lax_opt_rules<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<
     })
 }
 
+/// A value that is no preset reads as Restricted: a mistyped setting never
+/// lifts a rule.
 fn lax_preset<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Preset, D::Error> {
-    Ok(Value::deserialize(d)?.as_str().and_then(Preset::parse).unwrap_or_default())
+    let v = Value::deserialize(d)?;
+    Ok(v.as_str().and_then(Preset::parse).unwrap_or_else(|| {
+        tracing::warn!("permissions_preset_unknown value={} reading=restricted", v);
+        Preset::Restricted
+    }))
 }
 
 /// A value that is not a bool reads as `true`: a mistyped setting never
@@ -385,13 +391,20 @@ pub fn parse_rules(raw: &[RawRule]) -> (Vec<Rule>, Vec<Problem>) {
     (rules, problems)
 }
 
-/// What the cache last read: the file's identity, its active rules and
-/// `workspace_only`.
+/// The permissions in use, and why the file could not be read when they are
+/// not what it says now.
+#[derive(Clone)]
+pub struct InUse {
+    pub settings: Arc<PermissionSettings>,
+    pub rules: Arc<Vec<Rule>>,
+    pub unreadable: Option<String>,
+}
+
+/// What the cache last read, and the file's identity then.
 struct Cached {
     path: PathBuf,
     stamp: Option<(SystemTime, u64)>,
-    rules: Arc<Vec<Rule>>,
-    workspace_only: bool,
+    in_use: InUse,
 }
 
 fn cache() -> &'static Mutex<Option<Cached>> {
@@ -404,57 +417,55 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
     Some((m.modified().ok()?, m.len()))
 }
 
-/// The rules in use from `path` and its `workspace_only`, read again only
-/// when the file's modified time or length changed (one `stat` per call
-/// otherwise). An unreadable file has no rules, as before rules existed;
-/// its rules that do not parse are skipped and logged.
-fn cached_from(path: &Path) -> (Arc<Vec<Rule>>, bool) {
+/// The permissions `path` holds, read again only when the file's modified
+/// time or length changed (one `stat` per call otherwise). While the file
+/// cannot be read, the ones that last loaded stay in use, so breaking it never
+/// lifts a rule; when none have loaded, calls ask first. Rules that do not
+/// parse are skipped and logged.
+pub fn in_use_from(path: &Path) -> InUse {
     let now = stamp(path);
     let mut c = cache().lock().unwrap();
-    if let Some(hit) = c.as_ref().filter(|c| c.path == path && c.stamp == now) {
-        return (hit.rules.clone(), hit.workspace_only);
-    }
-    let (rules, workspace_only) = match load_runtime_settings_from(path) {
-        Ok(cfg) => {
-            let (rules, problems) = cfg.permissions.active();
-            for p in &problems {
-                tracing::warn!("permission_rule_skipped index={} reason={}", p.index, p.message);
+    let last = c.take().filter(|c| c.path == path);
+    let in_use = match last {
+        Some(hit) if hit.stamp == now => hit.in_use,
+        last => match load_runtime_settings_from(path) {
+            Ok(cfg) => InUse::of(cfg.permissions, None),
+            Err(e) => {
+                tracing::warn!("permission_rules_unreadable keeping_last={} error={}", last.is_some(), e);
+                match last {
+                    Some(last) => InUse { unreadable: Some(e.to_string()), ..last.in_use },
+                    None => InUse::of(PermissionSettings { preset: Preset::AskFirst, workspace_only: true, ..Default::default() }, Some(e.to_string())),
+                }
             }
-            (rules, cfg.permissions.workspace_only)
-        }
-        Err(e) => {
-            tracing::warn!("permission_rules_unreadable error={}", e);
-            (vec![], false)
-        }
+        },
     };
-    let rules = Arc::new(rules);
-    *c = Some(Cached { path: path.to_path_buf(), stamp: now, rules: rules.clone(), workspace_only });
-    (rules, workspace_only)
+    *c = Some(Cached { path: path.to_path_buf(), stamp: now, in_use: in_use.clone() });
+    in_use
 }
 
-/// The rules in use from `path` ([`cached_from`]).
-pub fn active_rules_from(path: &Path) -> Arc<Vec<Rule>> {
-    cached_from(path).0
+impl InUse {
+    fn of(settings: PermissionSettings, unreadable: Option<String>) -> Self {
+        let (rules, problems) = settings.active();
+        for p in &problems {
+            tracing::warn!("permission_rule_skipped index={} reason={}", p.index, p.message);
+        }
+        Self { settings: Arc::new(settings), rules: Arc::new(rules), unreadable }
+    }
 }
 
-/// [`active_rules_from`] the process's `settings.yaml`.
+/// [`in_use_from`] the process's `settings.yaml`.
+pub fn in_use() -> InUse {
+    in_use_from(&settings().runtime_settings_path())
+}
+
+/// The rules in use ([`in_use`]).
 pub fn active_rules() -> Arc<Vec<Rule>> {
-    active_rules_from(&settings().runtime_settings_path())
+    in_use().rules
 }
 
-/// Whether `path` keeps the file tools inside the workspace ([`cached_from`]).
-pub fn workspace_only_from(path: &Path) -> bool {
-    cached_from(path).1
-}
-
-/// [`workspace_only_from`] the process's `settings.yaml`.
+/// Whether the file tools are kept inside the workspace ([`in_use`]).
 pub fn workspace_only() -> bool {
-    workspace_only_from(&settings().runtime_settings_path())
-}
-
-/// Permission settings (defaults when the file is unreadable).
-pub fn permission_settings() -> PermissionSettings {
-    super::load_runtime_settings().map(|c| c.permissions).unwrap_or_default()
+    in_use().settings.workspace_only
 }
 
 /// Change the permissions in `path` under the settings writer lock
@@ -462,7 +473,10 @@ pub fn permission_settings() -> PermissionSettings {
 /// save, and drop the cached rules.
 pub fn update_permissions_at<T>(path: &Path, f: impl FnOnce(&mut PermissionSettings) -> Result<T>) -> Result<T> {
     let out = super::update_runtime_settings_at(path, |cfg| f(&mut cfg.permissions))?;
+    // The file may have kept its length and time. Read it now, so these are
+    // the permissions that stay if it breaks later.
     *cache().lock().unwrap() = None;
+    in_use_from(path);
     Ok(out)
 }
 
@@ -604,12 +618,66 @@ mod tests {
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, "permissions:\n  preset: paranoid\n  developer: [{tool: shell, action: ask}, 7, {tool: [1]}]\n  restricted: nope\n").unwrap();
         let cfg = load_runtime_settings_from(&p).unwrap();
-        assert_eq!(cfg.permissions.preset, Preset::Developer);
+        assert_eq!(cfg.permissions.preset, Preset::Restricted, "an unknown preset is the strictest one");
+        assert_eq!(cfg.permissions.active().0, restricted_defaults());
         assert_eq!(cfg.permissions.developer.len(), 3);
         assert_eq!(cfg.permissions.restricted, None);
-        let (rules, problems) = cfg.permissions.active();
+        let (rules, problems) = parse_rules(&cfg.permissions.developer);
         assert_eq!(rules, vec![Rule { subject: Subject::Tool("shell".into()), action: Action::Ask }]);
         assert_eq!(problems.len(), 2);
+    }
+
+    fn active_rules_from(path: &Path) -> Arc<Vec<Rule>> {
+        in_use_from(path).rules
+    }
+
+    fn workspace_only_from(path: &Path) -> bool {
+        in_use_from(path).settings.workspace_only
+    }
+
+    #[test]
+    fn a_file_that_breaks_keeps_the_last_rules_until_it_is_fixed() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        std::fs::write(&p, "permissions:\n  preset: restricted\n  workspace_only: true\n").unwrap();
+        assert_eq!(*active_rules_from(&p), restricted_defaults());
+        // A syntax error, then a wrong type in an unrelated section.
+        for broken in ["permissions: [unclosed\n", "goals: 5\npermissions:\n  preset: developer\n"] {
+            std::fs::write(&p, broken).unwrap();
+            for _ in 0..2 {
+                let now = in_use_from(&p);
+                assert_eq!(*now.rules, restricted_defaults(), "{broken}");
+                assert!(now.settings.workspace_only && now.unreadable.is_some(), "{broken}");
+            }
+        }
+        std::fs::write(&p, "permissions:\n  developer: [{tool: read, action: deny}]\n").unwrap();
+        let now = in_use_from(&p);
+        assert_eq!((now.rules.len(), now.settings.workspace_only, now.unreadable), (1, false, None), "the fixed file applies");
+        std::fs::remove_file(&p).unwrap();
+        assert!(active_rules_from(&p).is_empty(), "no file: the defaults");
+    }
+
+    #[test]
+    fn rules_saved_in_settings_stay_when_the_file_breaks_right_after() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        update_permissions_at(&p, |s| {
+            s.preset = Preset::Restricted;
+            Ok(())
+        })
+        .unwrap();
+        std::fs::write(&p, "[broken").unwrap();
+        assert_eq!(*active_rules_from(&p), restricted_defaults());
+    }
+
+    #[test]
+    fn a_file_that_never_loaded_asks_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        std::fs::write(&p, "[broken").unwrap();
+        let now = in_use_from(&p);
+        assert_eq!(*now.rules, ask_first_defaults());
+        assert!(now.settings.workspace_only);
     }
 
     #[test]

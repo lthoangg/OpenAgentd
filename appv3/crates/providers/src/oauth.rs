@@ -107,6 +107,28 @@ impl TokenSlot {
         });
     }
 
+    /// The provider rejected the refresh token `spent`: drop the tokens as
+    /// [`Self::revoke`] does, unless another process (the CLI beside the
+    /// server) used `spent` first and stored what it got. That session is
+    /// returned and stays. The check and the removal are one locked write.
+    pub fn revoke_spent(&self, spent: &str) -> Option<Value> {
+        let (pid, id) = (self.provider_id.clone(), self.credential_id.clone());
+        let newer = store::update(|f| {
+            let c = f.find_mut(&pid, &id)?;
+            let theirs = c.oauth.as_ref().and_then(|d| d.get("refresh_token")).and_then(Value::as_str);
+            if theirs.is_some_and(|t| !appv3_core::auth::constant_time_eq(t, spent)) {
+                return c.oauth.clone();
+            }
+            c.oauth = None;
+            None
+        });
+        let newer = newer.ok().flatten();
+        if newer.is_none() {
+            forget_models_if_disconnected(&self.provider_id);
+        }
+        newer
+    }
+
     /// Remove the account entirely.
     pub fn remove(&self) -> bool {
         let (pid, id) = (self.provider_id.clone(), self.credential_id.clone());

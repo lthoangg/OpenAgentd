@@ -81,11 +81,27 @@ impl WorkspacePaths {
     /// Under [`Self::workspace_only`] the check runs on the resolved path, so
     /// `..` and a symlink pointing out are refused like an absolute path.
     pub fn resolve_input(&self, path: &str) -> Result<PathBuf, ToolError> {
+        self.allowed(path, resolve(&self.absolute(path)?))
+    }
+
+    /// [`Self::resolve_input`] for a call that removes or renames what is at
+    /// `path`: a symlink there is named itself, not what it points to.
+    pub fn resolve_entry(&self, path: &str) -> Result<PathBuf, ToolError> {
+        let p = self.absolute(path)?;
+        match (p.parent(), p.file_name()) {
+            (Some(dir), Some(name)) => self.allowed(path, resolve(dir).join(name)),
+            _ => self.resolve_input(path),
+        }
+    }
+
+    fn absolute(&self, path: &str) -> Result<PathBuf, ToolError> {
         if path.starts_with('~') {
             return Err(ToolError::Execution(format!("Tilde paths are not allowed: {path}")));
         }
-        let p = Path::new(path);
-        let resolved = resolve(&if p.is_absolute() { p.to_path_buf() } else { self.workspace_root.join(p) });
+        Ok(self.workspace_root.join(path))
+    }
+
+    fn allowed(&self, path: &str, resolved: PathBuf) -> Result<PathBuf, ToolError> {
         if self.workspace_only && !self.inside(&resolved) {
             return Err(ToolError::Execution(format!("File access is limited to the workspace: {path}")));
         }

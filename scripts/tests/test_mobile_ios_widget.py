@@ -223,6 +223,21 @@ def test_app_says_why_it_uses_face_id():
     ) in plist
 
 
-def test_release_build_checks_the_face_id_reason_in_the_archive():
-    workflow = (REPO_ROOT / ".github" / "workflows" / "release-ios.yml").read_text()
-    assert 'plutil -extract NSFaceIDUsageDescription raw "$app/Info.plist"' in workflow
+def test_app_says_why_it_saves_to_photos():
+    # Save Image (share sheet, or a long press on an image) writes to Photos;
+    # without this key iOS kills the app.
+    plist = INFO_IOS_PLIST.read_text()
+    assert (
+        "<key>NSPhotoLibraryAddUsageDescription</key>\n"
+        "  <string>OpenAgentd saves the images you choose to your photo library.</string>"
+    ) in plist
+
+
+def test_both_ios_builds_check_the_usage_reasons_in_the_archive():
+    for script in (
+        REPO_ROOT / ".github" / "workflows" / "release-ios.yml",
+        MOBILE / "scripts" / "ios-testflight.sh",
+    ):
+        text = script.read_text()
+        assert "for key in NSFaceIDUsageDescription NSPhotoLibraryAddUsageDescription; do" in text, script.name
+        assert 'plutil -extract "$key" raw "$app/Info.plist"' in text, script.name

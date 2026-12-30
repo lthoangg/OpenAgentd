@@ -108,6 +108,8 @@ fn create_body(b: &Value) -> ApiResult<TaskCreate> {
 
 /// Every task, each with `runs`: whether one of its run sessions works or
 /// waits on the user now, so the list can say so without a request per task.
+/// `deleted_with` is the sessions whose deletion deletes the task: the one
+/// it runs in and those above it.
 async fn list(State(st): State<AppState>) -> ApiResult<Response> {
     let tasks = scheduler().list_tasks().await?;
     let snapshot = Snapshot::read(&st.pool).await?;
@@ -119,6 +121,11 @@ async fn list(State(st): State<AppState>) -> ApiResult<Response> {
             "running": runs.iter().any(|id| snapshot.turn(id) != TurnRunning::None),
             "needs_you": runs.iter().any(|id| snapshot.needs_input(id) || snapshot.plan_in_review(id)),
         });
+        let above = match &t.session_id {
+            Some(sid) => appv3_db::session_ancestors(&st.pool, sid).await?,
+            None => vec![],
+        };
+        row["deleted_with"] = json!(above.iter().map(|id| appv3_db::codec::api_uuid(id)).collect::<Vec<_>>());
         rows.push(row);
     }
     Ok(json(json!({"tasks": rows})))

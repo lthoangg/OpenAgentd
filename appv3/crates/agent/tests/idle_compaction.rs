@@ -5,6 +5,7 @@
 
 use crate::common;
 
+use appv3_agent::idle_compaction::PROMPT_CACHE_TTL;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::{broadcaster, delegation, manager, Agent};
@@ -27,25 +28,7 @@ fn setup_env() -> &'static Path {
     ROOT.get_or_init(|| {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        ] {
-            std::env::set_var(k, root.join(d));
-        }
-        std::env::set_var("HOME", root.join("home"));
-        std::env::set_var("USERPROFILE", root.join("home"));
-        std::env::remove_var("CHAT_WORKSPACE_DIR");
-        std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-        std::fs::create_dir_all(root.join("home")).unwrap();
-        std::fs::create_dir_all(root.join("config")).unwrap();
-        // Title generation would take scripted turns off the mock providers.
-        std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-        appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-        crate::common::set_default_model("mock:lead");
+        crate::common::setup_roots_on(root, "mock:lead");
         tmp
     })
     .path()
@@ -209,6 +192,35 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
     s.wait_turn_finished().await;
 }
 
+/// The countdown stands still while the computer sleeps, so after a wake it
+/// ends long after the turn. The prompt cache is gone then: the summary would
+/// pay full price for a session the user may never reopen.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_countdown_that_ends_after_the_prompt_cache_expired_does_not_compact() {
+    let _serial = SERIAL.lock().await;
+    let root = setup_env();
+    let pool = appv3_db::create_pool(root.join("oad_sleep.db")).await.unwrap();
+    let ws = root.join("project_sleep");
+    std::fs::create_dir_all(&ws).unwrap();
+    configure(true, 12, None);
+    let s = new_session(&pool, &ws, Duration::from_secs(3600));
+    let sid = uuid::Uuid::now_v7().to_string();
+    turn(&s, &sid, "hi").await;
+    let ms = Duration::from_millis;
+
+    // Ends 200 ms after the cache expired.
+    s.set_idle_compaction_delay(PROMPT_CACHE_TTL + ms(200));
+    assert!(s.resume_idle_compaction(PROMPT_CACHE_TTL - ms(100)));
+    tokio::time::sleep(ms(900)).await;
+    assert_eq!(summaries(&pool, &sid).await, 0, "summarised without the prompt cache");
+
+    // The same session, while the cache is warm.
+    s.set_idle_compaction_delay(ms(100));
+    assert!(s.resume_idle_compaction(ms(60)));
+    wait_for_summary(&pool, &sid).await;
+    s.wait_turn_finished().await;
+}
+
 /// Wraps a mock so one chosen `stream` call (the idle compaction's summariser
 /// request) blocks until the test releases it.
 struct Gated {
@@ -264,7 +276,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
         MockProvider::text("thanks"),
     ]));
     // Members compact too: the build call reports 15 prompt tokens, past the
-    // 12-token trigger, so the member summarises before it answers.
+    // 12-token trigger set below, so the member summarises before it answers.
     let worker_mock = Arc::new(MockProvider::new(vec![
         MockProvider::tool_call("call_w", "shell", &build_args),
         MockProvider::text("the worker's summary"),
@@ -274,7 +286,9 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     let factory: ProviderFactory = common::CopyRouter::factory(gate.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad_subagents.db")).await.unwrap();
     manager::init(pool.clone(), factory);
-    configure(true, 12, None);
+    // The lead's delegating call reports 15 tokens and its answer 10: under
+    // the trigger mid-turn, and at half of it when idle.
+    configure(true, 20, Some(50));
 
     let dir = root.join("project_subagents");
     std::fs::create_dir_all(&dir).unwrap();
@@ -301,6 +315,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     assert_eq!(summaries(&pool, &sid).await, 0);
 
     // The member reports while the compaction is held: the report queues.
+    configure(true, 12, None);
     std::fs::write(&release, "").unwrap();
     let reports = || async {
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM session_messages WHERE session_id = ? AND content LIKE '%build finished%'")
@@ -330,6 +345,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     {
         let calls = lead_mock.calls.lock().unwrap();
         assert_eq!(calls.len(), 4, "delegate, delegated, summary, report turn");
+        assert!(calls[3].0.iter().any(|m| m.content().is_some_and(|c| c.contains("<conversation_summary>\nthe summary\n"))), "the held call was not the idle summary");
         assert!(
             calls[3].0.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))),
             "the report turn did not read the member's report"

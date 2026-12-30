@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { usePlatform } from '@/hooks/use-platform'
 import { scheduleClipboardClear } from '@/lib/clipboard-clear'
 import { isMobileApp } from '@/lib/mobile-app'
-import { tauriDownload } from '@/lib/tauri-download'
+import { tauriDownload } from '@/lib/files/tauri-download'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { failureSentence } from '@/lib/failure-toast'
 

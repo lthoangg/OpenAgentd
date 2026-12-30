@@ -1,6 +1,6 @@
 //! A session locked to one stored credential: requests start on it while it
-//! is ready, never move the provider's shared choice, fall through to the
-//! other ready keys while it cools down, and go back to it once it recovers.
+//! is ready, take no turn in the rotation, fall through to the other ready
+//! keys while it cools down, and go back to it once it recovers.
 
 use appv3_core::credentials as store;
 use appv3_providers::pool::{CREDENTIAL_HEADER, PIN_KWARG};
@@ -30,21 +30,22 @@ async fn a_locked_session_starts_on_its_credential_and_moves_on_when_it_is_limit
     let personal = add("Personal", "personal-key", &base);
     let limited = add("Limited", "limited", &base);
 
-    // Locked to the second key: that key is called, and the shared "in use"
-    // choice stays where unlocked sessions left it.
+    // Locked to the second key: that key is called, and the next new session
+    // still starts where it would have.
+    let next = || store::select("router9", &store::snapshot().enabled("router9")).map(|c| c.id.clone());
     let p = build(pinned(&personal)).await;
+    p.bind_session("s1");
     assert_eq!(ask(&p).await.unwrap(), "personal-key");
     assert_eq!(ask(&p).await.unwrap(), "personal-key");
     assert_eq!(p.served_credential(), Some((personal.clone(), "Personal".to_string())));
     assert_eq!(p.pinned_credential().as_deref(), Some("Personal"));
-    assert_ne!(store::current("router9").as_deref(), Some(personal.as_str()), "a lock never moves the shared choice");
+    assert_eq!(next().as_deref(), Some(work.as_str()), "a lock takes no turn");
 
     // While the locked key cools down, requests go to the next ready key
-    // instead, still without moving the shared choice.
+    // instead.
     store::set_cooldown("router9", &personal, store::now_s() + 300.0, "quota");
     assert_eq!(ask(&p).await.unwrap(), "work-key");
     assert_eq!(p.served_credential().map(|(id, _)| id), Some(work.clone()));
-    assert_ne!(store::current("router9").as_deref(), Some(work.as_str()), "a fallback does not move the shared choice either");
     assert_eq!(p.credential_recovery_secs(), None, "another key is ready: nothing to wait for");
 
     // Once it recovers, the session is back on the locked key.
@@ -58,9 +59,9 @@ async fn a_locked_session_starts_on_its_credential_and_moves_on_when_it_is_limit
     let err = ask(&q).await.unwrap_err();
     assert_eq!(err.status(), Some(429));
     assert_eq!(err.header(CREDENTIAL_HEADER), Some(limited.as_str()));
-    assert_eq!(q.rotate_credential(&err, "quota", 120.0).as_deref(), Some("Work"));
+    assert_eq!(q.rotate_credential(&err, "quota", 120.0).as_deref(), Some("Personal"), "the first session took Work's turn");
     assert!(store::cooldown("router9", &limited).is_some(), "the cooldown is shared");
-    assert_eq!(ask(&q).await.unwrap(), "work-key");
+    assert_eq!(ask(&q).await.unwrap(), "personal-key");
 
     // Every key limited: no rotation, and the wait is the earliest recovery.
     store::set_cooldown("router9", &work, store::now_s() + 600.0, "quota");
@@ -75,8 +76,8 @@ async fn a_locked_session_starts_on_its_credential_and_moves_on_when_it_is_limit
     // A lock to a credential that is gone (or turned off) is dropped.
     let auto = build(pinned("no-such-credential")).await;
     assert_eq!(auto.pinned_credential(), None);
-    assert_eq!(ask(&auto).await.unwrap(), "work-key");
-    assert_eq!(auto.served_credential().map(|(id, _)| id), Some(work.clone()));
+    assert_eq!(ask(&auto).await.unwrap(), "personal-key");
+    assert_eq!(auto.served_credential().map(|(id, _)| id), Some(personal.clone()));
     assert!(!appv3_providers::pool::pin_usable("router9", "no-such-credential"));
     assert!(appv3_providers::pool::pin_usable("router9", &work));
 }

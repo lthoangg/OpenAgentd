@@ -30,6 +30,9 @@ struct Fake {
     /// Set while `/token` waits on this barrier before answering, so a test
     /// can change the stored file between the request and the answer.
     gate: Arc<Mutex<Option<Arc<tokio::sync::Barrier>>>>,
+    /// While set, `/mcp` answers a request only once as many as the barrier
+    /// counts are waiting: a client that sends them one by one gets none.
+    together: Arc<Mutex<Option<Arc<tokio::sync::Barrier>>>>,
 }
 
 /// What a renewal hands out: the new access token and, when it rotates, the
@@ -68,6 +71,10 @@ async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: Header
             }
         }
         ("POST", "/mcp") => {
+            let pending = f.together.lock().unwrap().clone();
+            if let Some(together) = pending {
+                together.wait().await;
+            }
             let token = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
             if !f.accepted.lock().unwrap().iter().any(|a| format!("Bearer {a}") == token) {
                 return StatusCode::UNAUTHORIZED.into_response();
@@ -363,4 +370,41 @@ async fn a_rejected_renewal_of_a_removed_sign_in_asks_to_sign_in() {
     let done = tokio::time::timeout(std::time::Duration::from_secs(10), in_flight).await.expect("the renewal did not finish within 10 s");
     let err = done.expect("the client task panicked").expect_err("no sign-in is left to connect with");
     assert_eq!(err.type_name(), "OAuthRequiredError", "{}", err.formatted());
+}
+
+/// A client signed in with `at-1`, whose server from now on answers `/mcp`
+/// only when two requests are waiting.
+async fn connected_and_answered_in_pairs(name: &str) -> (McpClient, Fake) {
+    let (url, fake) = serve().await;
+    *fake.accepted.lock().unwrap() = vec!["at-1".into()];
+    let endpoint = format!("{}/token", fake.base.lock().unwrap());
+    write_cache(name, stored_tokens("at-1"), Some(json!({"expires_at": unix_now() + 3600.0, "token_endpoint": endpoint, "resource": null})));
+    let c = provider(name, &url);
+    c.initialize().await.expect("connects");
+    *fake.together.lock().unwrap() = Some(Arc::new(tokio::sync::Barrier::new(2)));
+    (c, fake)
+}
+
+/// A slow call holds up no other call to the same server.
+#[tokio::test]
+async fn two_calls_are_with_the_server_at_the_same_time() {
+    let (c, _fake) = connected_and_answered_in_pairs("t-parallel").await;
+    let both = tokio::time::timeout(std::time::Duration::from_secs(10), async { tokio::join!(c.list_tools(), c.list_tools()) }).await;
+    let (a, b) = both.expect("the second call waited for the first one's answer");
+    a.expect("first call");
+    b.expect("second call");
+}
+
+/// Two calls turned away with the same token renew it once: the second
+/// goes again with what the first one got.
+#[tokio::test]
+async fn two_calls_refused_together_renew_the_sign_in_once() {
+    let (c, fake) = connected_and_answered_in_pairs("t-one-renewal").await;
+    *fake.accepted.lock().unwrap() = vec!["at-2".into()];
+    fake.grants.lock().unwrap().insert("rt-1".into(), ("at-2".into(), Some("rt-2".into())));
+    let both = tokio::time::timeout(std::time::Duration::from_secs(10), async { tokio::join!(c.list_tools(), c.list_tools()) }).await;
+    let (a, b) = both.expect("the second call waited for the first one's answer");
+    a.expect("first call");
+    b.expect("second call");
+    assert_eq!(*fake.renewals.lock().unwrap(), vec!["rt-1".to_string()]);
 }

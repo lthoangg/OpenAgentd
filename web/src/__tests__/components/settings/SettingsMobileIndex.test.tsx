@@ -104,16 +104,16 @@ describe('SettingsMobileIndex', () => {
       const hits: SettingsHit[] = []
       renderIndex([], () => {}, (hit) => { hits.push(hit) })
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'fallback')
-      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Model providers' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Account rotation and backups, in Model providers' }))
       expect(hits).toHaveLength(1)
-      expect(hits[0]).toMatchObject({ kind: 'setting', section: 'models', label: 'Accounts and fallback order' })
+      expect(hits[0]).toMatchObject({ kind: 'setting', section: 'models', label: 'Account rotation and backups' })
     })
 
     it('opens just the section when no handler for results is given', async () => {
       const selected: SettingsSection[] = []
       renderIndex([], (section) => { selected.push(section) })
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'fallback')
-      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Model providers' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Account rotation and backups, in Model providers' }))
       expect(selected).toEqual(['models'])
     })
 

@@ -216,12 +216,23 @@ async fn check_session_workspace(pool: &DbPool, session_id: &str, resolved: &str
     Ok(())
 }
 
+/// Unload these sessions, leaving any that is working or waiting.
 pub async fn evict_sessions(ids: &std::collections::HashSet<String>) {
+    unload_sessions(ids, evictable).await
+}
+
+/// These sessions are being deleted: unload them all, ending a running turn.
+/// Left running, it would go on with no session and write its snapshots again.
+pub async fn stop_for_deleted_sessions(ids: &std::collections::HashSet<String>) {
+    unload_sessions(ids, |_| true).await
+}
+
+async fn unload_sessions(ids: &std::collections::HashSet<String>, may_unload: fn(&AgentSession) -> bool) {
     let m = mgr();
     let to_stop: Vec<Arc<AgentSession>> = {
         let _g = m.lock.lock().await;
         let mut sessions = m.sessions.lock().unwrap();
-        let keys: Vec<Key> = sessions.iter().filter(|(k, s)| (ids.contains(&k.1) || ids.contains(&s.session_id())) && evictable(s)).map(|(k, _)| k.clone()).collect();
+        let keys: Vec<Key> = sessions.iter().filter(|(k, s)| (ids.contains(&k.1) || ids.contains(&s.session_id())) && may_unload(s)).map(|(k, _)| k.clone()).collect();
         let mut out = vec![];
         for k in keys {
             if let Some(s) = sessions.remove(&k) {

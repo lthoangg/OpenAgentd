@@ -39,7 +39,7 @@ const base: ProviderInfo = providerInfo({
   env_vars: ['PLUG_API_KEY'],
   is_reachable: true,
   env_pinned: false,
-  stored_credentials: [credential({ id: 'cred_a', label: 'Personal', in_use: true })],
+  stored_credentials: [credential({ id: 'cred_a', label: 'Personal', next: true })],
 })
 
 const pluginKey: ProviderInfo = base
@@ -51,7 +51,7 @@ const pluginOauth: ProviderInfo = {
   env_var: '',
   env_vars: [],
   stored_credentials: [
-    credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, in_use: true }),
+    credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, next: true }),
     credential({ id: 'cred_team', label: 'team@example.com', kind: 'oauth', hint: null, status: 'needs_reconnect' }),
   ],
 }
@@ -114,23 +114,24 @@ describe('ProviderCard — multi-credential capability', () => {
 
     renderCard({ ...pluginOauth, supports_multiple_credentials: false })
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
-    expect(screen.getByText('Sign in to PlugOauth')).toBeTruthy()
-    expect(mockLoginStream).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('region', { name: 'Sign in to PlugOauth' })).toBeTruthy()
+    await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][4]).toBeUndefined()
   })
 
-  it('offers accounts for an oauth plugin that opted in', () => {
+  it('offers accounts for an oauth plugin that opted in', async () => {
     renderCard({ ...pluginOauth, supports_multiple_credentials: true })
     expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
     const rows = within(screen.getByRole('list', { name: 'PlugOauth accounts' })).getAllByRole('listitem')
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Reconnect' }))
-    expect(mockLoginStream.mock.calls[0][4]).toBe('cred_team')
+    await waitFor(() => expect(mockLoginStream.mock.calls[0]?.[4]).toBe('cred_team'))
   })
 
-  it('adds an account without targeting one when opted in', () => {
+  it('adds an account without targeting one when opted in', async () => {
     renderCard({ ...pluginOauth, supports_multiple_credentials: true })
     fireEvent.click(screen.getByRole('button', { name: 'Add account' }))
-    expect(screen.getByText('Add a PlugOauth account')).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Add a PlugOauth account' })).toBeTruthy()
+    await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][4]).toBeUndefined()
   })
 
@@ -143,7 +144,7 @@ describe('ProviderCard — multi-credential capability', () => {
   })
 
   it('keeps the Show usage toggle on API keys when the backend has per-key usage', () => {
-    const two = [credential({ id: 'cred_a', label: 'Personal', in_use: true }), credential({ id: 'cred_b', label: 'Work' })]
+    const two = [credential({ id: 'cred_a', label: 'Personal', next: true }), credential({ id: 'cred_b', label: 'Work' })]
     const { unmount } = renderCard({ ...pluginKey, stored_credentials: two, supports_credential_usage: true })
     expect(openMore('Personal')).toContain('Show usage')
     unmount()
@@ -152,7 +153,7 @@ describe('ProviderCard — multi-credential capability', () => {
   })
 
   it('does not offer usage for a disabled API key', () => {
-    const two = [credential({ id: 'cred_a', label: 'Personal', in_use: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })]
+    const two = [credential({ id: 'cred_a', label: 'Personal', next: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })]
     renderCard({ ...pluginKey, stored_credentials: two, supports_credential_usage: true })
     expect(openMore('Work')).not.toContain('Show usage')
   })

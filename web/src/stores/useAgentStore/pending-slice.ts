@@ -11,17 +11,9 @@ import { NO_QUEUED_CHANGES, applyQueuedMessage, forgetQueuedMessage, queuedMessa
 import { beginSend, dropsBubble, outgoingMachine, type OutgoingMessage } from './outgoing-state'
 import { createDefaultAgentStream } from './defaults'
 import { clearReconnectTimer } from './stream-slice'
-import type { PendingMessage, AgentStore, SendMessageOptions } from './types'
+import { isTargetOpen, sendTarget } from './send-target'
+import type { PendingMessage, AgentStore, SendMessageOptions, SendTarget } from './types'
 import type { MessageAttachment } from '@/api/types'
-
-let unconfirmedTimer: ReturnType<typeof setTimeout> | null = null
-
-function stopUnconfirmedTimer(): void {
-  if (unconfirmedTimer !== null) {
-    clearTimeout(unconfirmedTimer)
-    unconfirmedTimer = null
-  }
-}
 
 /** Drops the "Not sent yet" mark from a lead's live blocks (the server answered, or the send failed). */
 function clearUnconfirmed(draft: AgentStore, leadName: string): void {
@@ -29,6 +21,13 @@ function clearUnconfirmed(draft: AgentStore, leadName: string): void {
     if (block.extra?.unconfirmed) delete block.extra.unconfirmed
   }
 }
+
+/**
+ * The first message of a new chat, by the chat's generation, until the server
+ * answers: the session it started, or null when it failed. Messages sent
+ * meanwhile wait for it, or each would start a session of its own.
+ */
+const firstSends = new Map<number, Promise<string | null>>()
 
 /** The account a new-session draft was pinned to; an existing session has it saved. */
 function draftCredentialId(state: AgentStore): string | null {
@@ -196,6 +195,224 @@ function settleBubble(
   }
 }
 
+type SliceSet = Parameters<typeof createPendingSlice>[0]
+
+/** Post a message to ``sessionId`` (null starts one). Resolves to the session that took it, or null. */
+async function send(set: SliceSet, get: () => AgentStore, target: SendTarget, sessionId: string | null, content: string, files: File[] | undefined, options: SendOptions): Promise<string | null> {
+  const post = () => postAgentChat(
+    content,
+    sessionId,
+    false,
+    options.workspace,
+    files,
+    options.model ?? target.model,
+    options.thinkingLevel ?? target.thinkingLevel,
+    options.mentions,
+    false,
+    draftCredentialId(get()),
+    options.holdUntilTurnEnd ?? false,
+  )
+  if (!isTargetOpen(get(), target)) {
+    return post().then((result) => result.session_id, () => null)
+  }
+  // Whether the view still shows what it did when the message left. After a
+  // switch the answer changes nothing here, except that a session opened
+  // again meanwhile may have been read before the message was saved.
+  const generation = get()._sessionGeneration
+  const stillOpen = () => get()._sessionGeneration === generation
+  const answeredAfterSwitch = (session: string) => {
+    if (get().sessionId === session) {
+      void get().loadSession(session, options.workspace).then(() => {
+        if (get().sessionId === session && isRunLive(get().sessionRun)) get().connectStream()
+      })
+    }
+    return session
+  }
+  const { leadName, agentStreams } = get()
+  const effectiveLead = leadName || DEFAULT_LEAD
+  // The run settings this send went with, read when the server answers.
+  const sentSettings = () => ({
+    model: options?.model ?? get().sessionModel,
+    thinkingLevel: options?.thinkingLevel ?? get().sessionThinkingLevel,
+  })
+  const leadWorking = isLeadWorking(get())
+
+  // Whether this message runs now or waits in the queue is the *backend's*
+  // call (``has_active_user_turn`` also covers members the lead delegated
+  // to, and another client may have started a turn since). ``leadWorking``
+  // only picks which optimistic rendering to show first; both branches
+  // below reconcile against ``result.status`` when the POST answers.
+  if (leadWorking) {
+    let accepted: string
+    try {
+      const result = await post()
+      if (!stillOpen()) return answeredAfterSwitch(result.session_id)
+      accepted = result.session_id
+      if (result.status !== 'queued') {
+        // The lead had already gone idle by the time the POST landed, so
+        // the backend started this message straight away. Keeping it in
+        // ``_pendingMessages`` would leave a "queued" chip for a running
+        // message that no ``queued_turn_start`` will ever clear — and the
+        // turn's own rows would then render it a second time.
+        const submittedAt = Date.now()
+        const settings = sentSettings()
+        set((draft) => {
+          applyAccept(draft, result.session_id, settings, options)
+          appendOptimisticUserBlock(draft, effectiveLead, {
+            id: result.message_id ?? `user-${submittedAt}`,
+            content,
+            submittedAt,
+            attachments: optimisticAttachmentMetas(files),
+            options,
+          })
+          markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'accepted')
+        })
+        get().connectStream()
+        return accepted
+      }
+      if (result.status === 'queued' && !result.message_id) {
+        throw new Error('Backend did not return a queued message id')
+      }
+      const settings = sentSettings()
+      set((draft) => {
+        applyAccept(draft, result.session_id, settings, options)
+        const msgId = result.message_id ?? ''
+        const alreadySpliced = isSpliced(draft, msgId)
+        if (!alreadySpliced) {
+          draft._pendingMessages.push(
+            makePendingMessage(
+              msgId,
+              result.session_id,
+              content,
+              Date.now(),
+              files,
+              options,
+            ),
+          )
+        }
+      })
+      // A steer must not leave a live turn unwatched: a link that dropped
+      // while the turn kept running is reopened by the message that joins it.
+      if (!isLinkOpen(get().streamLink)) get().connectStream()
+    } catch (err) {
+      if (!stillOpen()) return null
+      set((draft) => {
+        applyFailure(draft, 'send', { type: 'fail', error: actionError("Couldn't send the message", err) })
+      })
+      return null
+    }
+    return accepted
+  }
+
+  get()._abortController?.abort()
+  set((draft) => {
+    clearReconnectTimer(draft)
+  })
+
+  const optimisticAttachments = optimisticAttachmentMetas(files)
+
+  const submittedAt = Date.now()
+  const optimisticId = `user-${submittedAt}`
+  let outbound = beginSend(optimisticId)
+  const turnStartedBefore = runSince(get().sessionRun)
+  // What this client showed when the message left, for the warning below.
+  const shownBefore = {
+    working: isRunLive(get().sessionRun),
+    lead: agentStreams[effectiveLead]?.status ?? 'none',
+    connected: isLinkOpen(get().streamLink),
+  }
+  set((draft) => {
+    applyRun(draft, { type: 'start' })
+    applyFailure(draft, 'send', { type: 'clear' })
+    draft.setupRequired = null
+    applyRevert(draft, { type: 'clear' })
+    appendOptimisticUserBlock(draft, effectiveLead, {
+      id: optimisticId,
+      content,
+      submittedAt,
+      attachments: optimisticAttachments,
+      options,
+    })
+  })
+  // A send whose POST has had no answer after 5 s says so on its bubble
+  // (D3). The app never resends: the mark waits for the server's answer or
+  // the failure. Attachments travel in the same request, so a slow upload
+  // shows the mark too — the server has confirmed nothing until it answers.
+  const unconfirmedTimer = setTimeout(() => {
+    set((draft) => {
+      const block = draft.agentStreams[effectiveLead]?.currentBlocks.find((b) => b.id === optimisticId)
+      if (block) block.extra = { ...(block.extra ?? {}), unconfirmed: true }
+    })
+  }, 5_000)
+
+  try {
+    const result = await post()
+    clearTimeout(unconfirmedTimer)
+    if (!stillOpen()) return answeredAfterSwitch(result.session_id)
+    if (result.status === 'queued' && !options?.holdUntilTurnEnd) {
+      // The server was mid-turn and this client did not show it: the trace
+      // of a session that looked finished while it ran.
+      console.warn(
+        `[agent-send] session ${result.session_id}: the server queued a message this client sent as a new turn ` +
+        `(working=${shownBefore.working}, lead=${shownBefore.lead}, connected=${shownBefore.connected})`,
+      )
+    }
+    const settings = sentSettings()
+    outbound = outgoingMachine.transition(
+      outbound,
+      result.status === 'queued' && result.message_id ? { type: 'queue' } : { type: 'accept', messageId: result.message_id },
+    )
+    set((draft) => {
+      applyAccept(draft, result.session_id, settings, options)
+      clearUnconfirmed(draft, effectiveLead)
+      draft._pendingMessages.forEach((msg) => {
+        if (msg.sessionId === null || msg.sessionId === undefined) msg.sessionId = result.session_id
+      })
+      if (result.status === 'queued' && result.message_id) {
+        // The agent still owned an active turn server-side (typically a
+        // member the lead delegated to, which this client's lead status
+        // cannot see), so the message is queued rather than running. Move
+        // the optimistic bubble into the queue: left in ``currentBlocks``
+        // it renders *inside* the turn that is still streaming, and
+        // ``queued_turn_start`` would later splice the very same row in a
+        // second time.
+        settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
+        const msgId = result.message_id
+        const alreadySpliced = isSpliced(draft, msgId)
+        if (!alreadySpliced) {
+          draft._pendingMessages.push(
+            makePendingMessage(result.message_id, result.session_id, content, submittedAt, files, options),
+          )
+        }
+        // Read as working from here on, so the next send steers (the branch
+        // above) instead of dropping the stream to start a turn again.
+        markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'queued')
+        return
+      }
+      // Adopt the server's id for the optimistic bubble the moment it's
+      // known, instead of leaving reconciliation to infer "is this the same
+      // message?" from content + a clock-skew time window later (see
+      // removePersistedOptimisticUserBlocks) — an id match can't ever be
+      // ambiguous.
+      settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
+      markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'accepted')
+    })
+    get().connectStream()
+    return result.session_id
+  } catch (err) {
+    clearTimeout(unconfirmedTimer)
+    if (!stillOpen()) return null
+    // A failure after the server answered (an accepted send) is not the send's.
+    if (outgoingMachine.can(outbound, { type: 'reject' })) outbound = outgoingMachine.transition(outbound, { type: 'reject' })
+    set((draft) => {
+      applyFailure(draft, 'send', { type: 'fail', error: actionError("Couldn't send the message", err) })
+      applyRun(draft, { type: 'end' })
+      settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
+    })
+    return null
+  }
+}
+
 export type PendingSlice = Pick<
   AgentStore,
   '_pendingMessages' | 'queuedCancels' | 'sendMessage' | 'removePendingMessage'
@@ -220,207 +437,19 @@ export const createPendingSlice: StateCreator<
    * ``AgentChatView``.
    */
   sendMessage: async (content: string, files: File[] | undefined, options: SendOptions): Promise<boolean> => {
-    const { leadName, agentStreams } = get()
-    const effectiveLead = leadName || DEFAULT_LEAD
-    // The run settings this send went with, read when the server answers.
-    const sentSettings = () => ({
-      model: options?.model ?? get().sessionModel,
-      thinkingLevel: options?.thinkingLevel ?? get().sessionThinkingLevel,
-    })
-    const leadWorking = isLeadWorking(get())
-
-    // Whether this message runs now or waits in the queue is the *backend's*
-    // call (``has_active_user_turn`` also covers members the lead delegated
-    // to, and another client may have started a turn since). ``leadWorking``
-    // only picks which optimistic rendering to show first; both branches
-    // below reconcile against ``result.status`` when the POST answers.
-    if (leadWorking) {
-      try {
-        const result = await postAgentChat(
-          content,
-          get().sessionId,
-          false,
-          options.workspace,
-          files,
-          options?.model ?? get().sessionModel,
-          options?.thinkingLevel ?? get().sessionThinkingLevel,
-          options?.mentions,
-          false,
-          draftCredentialId(get()),
-          options?.holdUntilTurnEnd ?? false,
-        )
-        if (result.status !== 'queued') {
-          // The lead had already gone idle by the time the POST landed, so
-          // the backend started this message straight away. Keeping it in
-          // ``_pendingMessages`` would leave a "queued" chip for a running
-          // message that no ``queued_turn_start`` will ever clear — and the
-          // turn's own rows would then render it a second time.
-          const submittedAt = Date.now()
-          const settings = sentSettings()
-          set((draft) => {
-            applyAccept(draft, result.session_id, settings, options)
-            appendOptimisticUserBlock(draft, effectiveLead, {
-              id: result.message_id ?? `user-${submittedAt}`,
-              content,
-              submittedAt,
-              attachments: optimisticAttachmentMetas(files),
-              options,
-            })
-            markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'accepted')
-          })
-          get().connectStream()
-          return true
-        }
-        if (result.status === 'queued' && !result.message_id) {
-          throw new Error('Backend did not return a queued message id')
-        }
-        const settings = sentSettings()
-        set((draft) => {
-          applyAccept(draft, result.session_id, settings, options)
-          const msgId = result.message_id ?? ''
-          const alreadySpliced = isSpliced(draft, msgId)
-          if (!alreadySpliced) {
-            draft._pendingMessages.push(
-              makePendingMessage(
-                msgId,
-                result.session_id,
-                content,
-                Date.now(),
-                files,
-                options,
-              ),
-            )
-          }
-        })
-        // A steer must not leave a live turn unwatched: a link that dropped
-        // while the turn kept running is reopened by the message that joins it.
-        if (!isLinkOpen(get().streamLink)) get().connectStream()
-      } catch (err) {
-        set((draft) => {
-          applyFailure(draft, 'send', { type: 'fail', error: actionError("Couldn't send the message", err) })
-        })
-        return false
-      }
-      return true
+    const target = options.target ?? sendTarget(get())
+    if (target.sessionId !== null) return (await send(set, get, target, target.sessionId, content, files, options)) !== null
+    const first = firstSends.get(target.generation)
+    if (first) {
+      const sessionId = await first
+      return sessionId !== null && (await send(set, get, { ...target, sessionId }, sessionId, content, files, options)) !== null
     }
-
-    get()._abortController?.abort()
-    set((draft) => {
-      clearReconnectTimer(draft)
-    })
-
-    const optimisticAttachments = optimisticAttachmentMetas(files)
-
-    const submittedAt = Date.now()
-    const optimisticId = `user-${submittedAt}`
-    let outbound = beginSend(optimisticId)
-    const turnStartedBefore = runSince(get().sessionRun)
-    // What this client showed when the message left, for the warning below.
-    const shownBefore = {
-      working: isRunLive(get().sessionRun),
-      lead: agentStreams[effectiveLead]?.status ?? 'none',
-      connected: isLinkOpen(get().streamLink),
-    }
-    set((draft) => {
-      applyRun(draft, { type: 'start' })
-      applyFailure(draft, 'send', { type: 'clear' })
-      draft.setupRequired = null
-      applyRevert(draft, { type: 'clear' })
-      appendOptimisticUserBlock(draft, effectiveLead, {
-        id: optimisticId,
-        content,
-        submittedAt,
-        attachments: optimisticAttachments,
-        options,
-      })
-    })
-    stopUnconfirmedTimer()
-    // A send whose POST has had no answer after 5 s says so on its bubble
-    // (D3). The app never resends: the mark waits for the server's answer or
-    // the failure. Attachments travel in the same request, so a slow upload
-    // shows the mark too — the server has confirmed nothing until it answers.
-    unconfirmedTimer = setTimeout(() => {
-      unconfirmedTimer = null
-      set((draft) => {
-        const block = draft.agentStreams[effectiveLead]?.currentBlocks.find((b) => b.id === optimisticId)
-        if (block) block.extra = { ...(block.extra ?? {}), unconfirmed: true }
-      })
-    }, 5_000)
-
+    const sending = send(set, get, target, isTargetOpen(get(), target) ? get().sessionId : null, content, files, options)
+    firstSends.set(target.generation, sending)
     try {
-      const result = await postAgentChat(
-        content,
-        get().sessionId,
-        false,
-        options.workspace,
-        files,
-        options?.model ?? get().sessionModel,
-        options?.thinkingLevel ?? get().sessionThinkingLevel,
-        options?.mentions,
-        false,
-        draftCredentialId(get()),
-        options?.holdUntilTurnEnd ?? false,
-      )
-      if (result.status === 'queued' && !options?.holdUntilTurnEnd) {
-        // The server was mid-turn and this client did not show it: the trace
-        // of a session that looked finished while it ran.
-        console.warn(
-          `[agent-send] session ${result.session_id}: the server queued a message this client sent as a new turn ` +
-          `(working=${shownBefore.working}, lead=${shownBefore.lead}, connected=${shownBefore.connected})`,
-        )
-      }
-      const settings = sentSettings()
-      outbound = outgoingMachine.transition(
-        outbound,
-        result.status === 'queued' && result.message_id ? { type: 'queue' } : { type: 'accept', messageId: result.message_id },
-      )
-      stopUnconfirmedTimer()
-      set((draft) => {
-        applyAccept(draft, result.session_id, settings, options)
-        clearUnconfirmed(draft, effectiveLead)
-        draft._pendingMessages.forEach((msg) => {
-          if (msg.sessionId === null || msg.sessionId === undefined) msg.sessionId = result.session_id
-        })
-        if (result.status === 'queued' && result.message_id) {
-          // The agent still owned an active turn server-side (typically a
-          // member the lead delegated to, which this client's lead status
-          // cannot see), so the message is queued rather than running. Move
-          // the optimistic bubble into the queue: left in ``currentBlocks``
-          // it renders *inside* the turn that is still streaming, and
-          // ``queued_turn_start`` would later splice the very same row in a
-          // second time.
-          settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
-          const msgId = result.message_id
-          const alreadySpliced = isSpliced(draft, msgId)
-          if (!alreadySpliced) {
-            draft._pendingMessages.push(
-              makePendingMessage(result.message_id, result.session_id, content, submittedAt, files, options),
-            )
-          }
-          // Read as working from here on, so the next send steers (the branch
-          // above) instead of dropping the stream to start a turn again.
-          markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'queued')
-          return
-        }
-        // Adopt the server's id for the optimistic bubble the moment it's
-        // known, instead of leaving reconciliation to infer "is this the same
-        // message?" from content + a clock-skew time window later (see
-        // removePersistedOptimisticUserBlocks) — an id match can't ever be
-        // ambiguous.
-        settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
-        markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'accepted')
-      })
-      get().connectStream()
-      return true
-    } catch (err) {
-      // A failure after the server answered (an accepted send) is not the send's.
-      if (outgoingMachine.can(outbound, { type: 'reject' })) outbound = outgoingMachine.transition(outbound, { type: 'reject' })
-      set((draft) => {
-        applyFailure(draft, 'send', { type: 'fail', error: actionError("Couldn't send the message", err) })
-        applyRun(draft, { type: 'end' })
-        settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
-      })
-      return false
+      return (await sending) !== null
+    } finally {
+      firstSends.delete(target.generation)
     }
   },
 
@@ -445,7 +474,7 @@ export const createPendingSlice: StateCreator<
     try {
       const cancelled = await cancelQueuedMessage(pending.sessionId, id)
       // Another session was opened meanwhile: nothing here to settle.
-      if (!get().queuedCancels[id]) return 'failed'
+      if (!get().queuedCancels[id]) return cancelled ? 'cancelled' : 'sent'
       let outcome: 'cancelled' | 'sent' = 'sent'
       set((draft) => {
         applyQueuedMessage(draft, id, { type: cancelled ? 'cancelled' : 'read' })

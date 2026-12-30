@@ -5,9 +5,6 @@
  * ``useGitPanelStore``), the list's scroll place, and the memoized slices of
  * the query results the memoized list takes.
  */
-// Not compiled, as when this code was part of WorkspacePanel, which the React
-// Compiler skipped; compiling it is a change of its own to verify.
-'use no memo'
 import { useCallback, useMemo, useRef } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { CodingWorkspaceFilesResponse, WorkspaceChangesResponse } from '@/api/types'

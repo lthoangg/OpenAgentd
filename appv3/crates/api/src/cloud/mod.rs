@@ -1,4 +1,3 @@
-// size-ceiling: 1030 — split the connection loop from sign-in and sign-out
 //! OpenAgentd Cloud accounts on a host (the desktop sidecar or a CLI
 //! server): sign-in, the presence socket, relay sessions into this server,
 //! and links out to the account's other computers ([`controller`]).

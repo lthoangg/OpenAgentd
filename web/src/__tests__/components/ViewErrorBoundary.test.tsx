@@ -127,9 +127,12 @@ describe('ViewErrorBoundary', () => {
       expect(root).toMatch(new RegExp(`<OverlaySurface[^>]*title="${title}">[\\s\\S]*?<${name} />`))
     }
     // Background parts and notices: nothing on screen when they fail.
-    for (const name of ['KeymapSync', 'ComputerNameSync', 'DesktopApprovalWatcher', 'CustomThemeRefresh', 'FloatingNotices', 'AiDataConsent', 'PluginNotice']) {
+    for (const name of ['KeymapSync', 'ComputerNameSync', 'CustomThemeRefresh', 'FloatingNotices', 'AiDataConsent', 'PluginNotice']) {
       expect(root).toMatch(new RegExp(`<QuietErrorBoundary>(?:(?!</QuietErrorBoundary>)[\\s\\S])*<${name}[ />]`))
     }
+    // The watch for new devices draws in the notices column: its own boundary keeps the others.
+    const notices = readFileSync(fileURLToPath(new URL('../../components/FloatingNotices.tsx', import.meta.url)), 'utf8')
+    expect(notices).toMatch(/<QuietErrorBoundary>\s*<DesktopApprovalWatcher \/>/)
     // The palette's boundary sits at its caller.
     const panels = readFileSync(fileURLToPath(new URL('../../components/AgentChatView/AgentChatPanels.tsx', import.meta.url)), 'utf8')
     expect(panels).toMatch(/<ViewErrorBoundary[^>]*onClose=\{quickOpenOpen \? onCloseQuickOpen : onClosePalette\}/)

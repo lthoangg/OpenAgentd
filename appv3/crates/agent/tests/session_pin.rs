@@ -8,23 +8,13 @@ use appv3_agent::session::AgentSession;
 use appv3_agent::Agent;
 use appv3_core::credentials as store;
 use appv3_providers::mock::MockProvider;
-use appv3_providers::pool::PIN_KWARG;
+use appv3_providers::pool::{PIN_KWARG, SESSION_KWARG};
 use appv3_providers::{Kwargs, LlmProvider};
 use std::sync::{Arc, Mutex};
 
 fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
     std::env::remove_var("ROUTER9_API_KEY");
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+    crate::common::setup_roots(root);
 }
 
 fn add(provider: &str, label: &str) -> String {
@@ -68,18 +58,20 @@ async fn a_pin_reaches_the_provider_only_for_its_own_provider() {
     let session = AgentSession::new(agent.clone(), None, Some("/tmp".into()), pool.clone(), factory, None);
 
     // No override and no pin: the agent's own provider, nothing built.
-    let rp = session.resolve_runtime_provider(&agent, None, None, None).unwrap();
+    let rp = session.resolve_runtime_provider(&agent, "root", None, None, None).unwrap();
     assert!(rp.runtime.is_none());
 
     // A pin alone builds a provider for the agent's model, carrying it.
-    let rp = session.resolve_runtime_provider(&agent, None, None, Some(&work)).unwrap();
+    let rp = session.resolve_runtime_provider(&agent, "root", None, None, Some(&work)).unwrap();
     assert!(rp.runtime.is_some());
     let (model, kw) = builds.lock().unwrap().last().cloned().unwrap();
     assert_eq!(model.as_deref(), Some("router9:m"));
     assert_eq!(kw.get(PIN_KWARG).and_then(|v| v.as_str()), Some(work.as_str()));
 
+    assert_eq!(kw.get(SESSION_KWARG).and_then(|v| v.as_str()), Some("root"), "built for its conversation");
+
     // A model of another provider ignores the pin.
-    session.resolve_runtime_provider(&agent, Some("other:m"), None, Some(&work)).unwrap();
+    session.resolve_runtime_provider(&agent, "root", Some("other:m"), None, Some(&work)).unwrap();
     let (_, kw) = builds.lock().unwrap().last().cloned().unwrap();
     assert!(kw.get(PIN_KWARG).is_none(), "{kw:?}");
 }

@@ -12,7 +12,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen, quickOpenQueryOf } from '@/stores/overlay-state'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
-import { requestOpenWorkspaceFile } from '@/lib/open-file-request'
+import { requestOpenWorkspaceFile } from '@/lib/files/open-file-request'
 import type { WorkspaceFileInfo } from '@/api/types'
 
 const WORKSPACE = '/repo/project'

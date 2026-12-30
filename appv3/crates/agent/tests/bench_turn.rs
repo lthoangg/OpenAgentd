@@ -102,20 +102,6 @@ fn obj(v: Value) -> Map<String, Value> {
     }
 }
 
-fn setup_env(root: &std::path::Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-}
-
 async fn seed(pool: &appv3_db::DbPool, sid: &str, exchanges: usize) {
     let result = "x".repeat(8_000);
     let image = "A".repeat(200_000);
@@ -180,7 +166,7 @@ async fn bench_long_session_turn() {
     let runs = env_num("BENCH_RUNS", 5);
     let files = env_num("BENCH_WORKSPACE_FILES", 2000);
     let root = tempfile::tempdir().unwrap();
-    setup_env(root.path());
+    crate::common::setup_roots(root.path());
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     for i in 0..files {

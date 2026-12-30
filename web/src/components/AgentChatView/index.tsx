@@ -42,6 +42,7 @@ import { useChatPlanComments } from './useChatPlanComments'
 import { useDockCover } from './useDockCover'
 import { usePlanTabShown } from '../PlanReview/plan-surface'
 import { useSessionLinks } from './useSessionLinks'
+import { keyProblem } from '@/lib/model-readiness'
 import { useLeadModel } from './useLeadModel'
 import { useChatSessionState } from './useChatSessionState'
 import { useSessionWork } from './useSessionWork'
@@ -60,7 +61,6 @@ import { stagePanelClass } from '../stage/StageLayout'
 import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
-import { TranscriptFind } from '@/components/TranscriptFind'
 import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
 import { CanvasCoverLead } from './CanvasCoverLead'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
@@ -73,7 +73,7 @@ import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { useKeyProblem } from './useKeyProblem'
-import { MissingFolderBanner, useFolderMissing } from './MissingFolderBanner'
+import { useFolderMissing } from './useFolderMissing'
 import { takeQuietOpen } from '@/lib/quiet-open'
 import { retryLatestPrompt } from './retryPrompt'
 import { useDragDrop } from './useDragDrop'
@@ -91,6 +91,8 @@ const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'Workspace
 // Shown once, after first setup: kept out of the startup bundle.
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
+const TranscriptFind = lazySurface(() => import('@/components/TranscriptFind'), 'TranscriptFind')
+const MissingFolderBanner = lazySurface(() => import('./MissingFolderBanner'), 'MissingFolderBanner')
 const DashboardView = lazySurface(() => import('../Dashboard/DashboardView'), 'DashboardView')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
@@ -451,13 +453,17 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   useStrandedFocusGuard(!isMobile, returnFocusToComposer)
   useStartInComposer(!isMobile && !isSessionLoading, sessionIdState, returnFocusToComposer, takeQuietOpen)
 
-  const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
+  // A new session's setup card asks for a provider that is not connected, and
+  // a chat's stopped run says that its key was rejected: the strip says the rest.
+  const problem = keyProblem(providersData?.providers, modelReady)
+  const saidElsewhere = isDraft ? !problem?.rejected : problem?.rejected
+  const keyTrouble = saidElsewhere ? null : problem
   // Right after the setup card connects a model: the optional read-only step.
   const gettingStartedOffered = useGettingStartedStore((s) => s.offered)
   const usageProfileFirst = useGettingStartedStore((s) => s.profile)
   const openModels = useCallback(() => openSettings('models'), [openSettings])
   const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
-  useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
+  useKeyProblem(keyTrouble, { onFix: openModels, onChooseModel: chooseModel })
 
   const handleRetry = useCallback(() => {
     if (effectiveWorkspace) void retryLatestPrompt(effectiveWorkspace)
@@ -656,7 +662,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         {findOpen && !isMobile && <TranscriptFind onClose={closeFind} />}
         {/* The draft screen carries its own setup card instead; a chat whose
             provider went away says so in the strip (useKeyProblem). */}
-        {!isDraft && !missingProvider && (
+        {!isDraft && !keyTrouble && (
           <ProviderSetupNotice
             setupMessage={setupRequired?.message ?? null}
             hasConfiguredProvider={!needsModelSetup}

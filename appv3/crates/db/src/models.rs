@@ -163,6 +163,40 @@ impl ChatSession {
     }
 }
 
+/// What a prompt's row records about the workspace snapshot its turn starts
+/// from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SnapshotMark {
+    /// `extra.snapshot`: its tree hash.
+    Taken(String),
+    /// `extra.snapshot_skipped`: why there is none, so undo can say that the
+    /// turn's file changes cannot be taken back.
+    Skipped(&'static str),
+}
+
+impl SnapshotMark {
+    /// The workspace had more new files than one snapshot stages.
+    pub const TOO_MANY_NEW_FILES: &'static str = "too_many_new_files";
+    /// The snapshot could not be taken.
+    pub const FAILED: &'static str = "failed";
+
+    pub fn taken(self) -> Option<String> {
+        match self {
+            SnapshotMark::Taken(hash) => Some(hash),
+            SnapshotMark::Skipped(_) => None,
+        }
+    }
+
+    /// Write the mark into a row's `extra`.
+    pub fn stamp(&self, extra: &mut serde_json::Map<String, Value>) {
+        let (key, value) = match self {
+            SnapshotMark::Taken(hash) => ("snapshot", hash.as_str()),
+            SnapshotMark::Skipped(why) => ("snapshot_skipped", *why),
+        };
+        extra.insert(key.into(), Value::String(value.into()));
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct SessionMessage {
     pub id: String,
@@ -193,6 +227,11 @@ impl SessionMessage {
     /// `extra.snapshot` — the workspace snapshot taken before this user turn.
     pub fn snapshot(&self) -> Option<String> {
         self.extra_json()?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string)
+    }
+    /// `extra.snapshot_skipped` — why this user turn has no snapshot, when one
+    /// was due ([`SnapshotMark::Skipped`]).
+    pub fn snapshot_skipped(&self) -> Option<String> {
+        self.extra_json()?.get("snapshot_skipped")?.as_str().map(str::to_string)
     }
     /// `extra.from_agent` is absent or `"user"`, and no other workspace's
     /// agent sent it (`extra.sent_from`) — authored by the human.

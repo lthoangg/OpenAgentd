@@ -1,4 +1,3 @@
-// size-ceiling: 839 — move the list's actions (use, save, remove) into a hook of their own
 /**
  * AppBackendPanel — choose which computer's OpenAgentd this app talks to.
  *

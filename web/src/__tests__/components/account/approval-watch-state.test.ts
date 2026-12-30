@@ -25,7 +25,7 @@ const EVENTS: ApprovalWatchEvent[] = [
   { type: 'disconnect' },
   { type: 'rows', rows: [A] },
   { type: 'forbidden' },
-  { type: 'notNow' },
+  { type: 'later' },
   { type: 'review' },
   { type: 'closeSheet' },
 ]
@@ -46,25 +46,25 @@ describe('approval watch', () => {
     expect(rejected).toBe(21)
   })
 
-  it('prompts the newest request once, and not again after Not now', () => {
+  it('prompts the newest request once, and not again after Later', () => {
     const prompting = run(run(NOT_WATCHING, { type: 'connect' }), { type: 'rows', rows: [A, B] })
     expect(promptRow(prompting)).toBe(B)
-    const after = run(prompting, { type: 'notNow' })
+    const after = run(prompting, { type: 'later' })
     // The older request was queued behind the newest, and is asked about next.
     expect(promptRow(after)).toBe(A)
-    const done = run(after, { type: 'notNow' }, { type: 'rows', rows: [A, B] })
+    const done = run(after, { type: 'later' }, { type: 'rows', rows: [A, B] })
     expect(done.kind).toBe('watching')
   })
 
-  it('a new approval prompts again after Not now', () => {
-    const asked = run(WATCHING, { type: 'rows', rows: [A] }, { type: 'notNow' }, { type: 'rows', rows: [A, B] })
+  it('a new approval prompts again after Later', () => {
+    const asked = run(WATCHING, { type: 'rows', rows: [A] }, { type: 'later' }, { type: 'rows', rows: [A, B] })
     expect(promptRow(asked)).toBe(B)
   })
 
   it('a request that arrives behind an open prompt is asked about after it', () => {
     const queued = run(WATCHING, { type: 'rows', rows: [A] }, { type: 'rows', rows: [A, B] })
     expect(promptRow(queued)).toBe(A)
-    expect(promptRow(run(queued, { type: 'notNow' }))).toBe(B)
+    expect(promptRow(run(queued, { type: 'later' }))).toBe(B)
   })
 
   it('a prompt whose request ended closes, and the next takes its place', () => {
@@ -76,7 +76,7 @@ describe('approval watch', () => {
   it('a request that ended while queued is never prompted', () => {
     const queued = run(WATCHING, { type: 'rows', rows: [A, B, C] })
     expect(promptRow(queued)).toBe(C)
-    expect(promptRow(run(queued, { type: 'rows', rows: [A, C] }, { type: 'notNow' }))).toBe(A)
+    expect(promptRow(run(queued, { type: 'rows', rows: [A, C] }, { type: 'later' }))).toBe(A)
   })
 
   it('reviewing keeps its request through reads, then asks about what arrived', () => {

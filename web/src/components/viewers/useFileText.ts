@@ -31,6 +31,10 @@ export function useFileText({ url, version = '', initialText = null }: {
   useEffect(() => {
     if (url === null) return
     let cancelled = false
+    // Fetches directly (the `no-restricted-globals` exception in
+    // `.oxlintrc.json`): callers pass attachment URLs that may be
+    // `data:`/`blob:` URLs the browser made, not backend URLs; `src/api/`
+    // owns backend URLs only.
     fetch(url)
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)

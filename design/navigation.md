@@ -120,14 +120,21 @@ and the tools prompt are one line each (`NoticeLine`): what it is, then at
 most two buttons, quiet one first. A line does not move, minimize or expand,
 and a failure it runs into goes to a toast.
 
-**Task cards** (`components/task-cards/TaskCard`) are the column's one larger part, for what
-waits on another app or device, or is only read (release notes): 384px wide on a desktop,
-the column's width on a phone, a title, its actions and ×, and a body that scrolls. A
-card sits beside the work, never over it: no scrim and no focus trap, and one
-is open at a time. It takes the focus when a press opens it and gives it back;
-Escape inside it closes the card only. Settings' own trap lets Tab through to
-it. Do not open a dialog for something a person waits on or reads while
-working.
+**Task cards** (`components/task-cards/TaskCard`) are the column's one larger
+part, for what waits on another app or device (a provider sign-in), or is only
+read (release notes): 384px wide on a desktop, the column's width on a phone, a
+title, its actions and ×, a body that scrolls and the task's buttons fixed
+under it. A card sits beside the work, never over it: no scrim and no focus
+trap, and one is open at a time. It takes the focus when a press opens it and
+gives it back; Escape inside it closes the card only. Settings' own trap lets
+Tab through to it. Do not open a dialog for something a person waits on or
+reads while working.
+
+A card whose task goes on without it folds instead of closing: − or Escape
+leaves one line (a notice) in its place that says what is awaited, with Open,
+and opening another card folds it. Only a button named for it (Cancel sign-in)
+ends the task. A task that fails while folded says so on its line, with
+Dismiss and Retry; one that finishes leaves, with a toast.
 
 ## Command palette
 

@@ -4,6 +4,8 @@
  */
 import type { ProviderInfo, StoredCredential } from '@/api/client'
 import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
+import { TaskCards } from '@/components/task-cards/TaskCards'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { renderWithQuery } from './query'
 
 /**
@@ -33,8 +35,9 @@ export const storedCredential = (overrides: Partial<StoredCredential>): StoredCr
   ...overrides,
 })
 
-/** The card under a QueryClient with retries off; returns the client too. */
+/** The card, with the task cards its sign-in opens in, under a QueryClient with retries off; returns the client too. */
 export function renderCard(provider: ProviderInfo, props: { defaultExpanded?: boolean } = {}) {
-  const view = renderWithQuery(<ProviderCard provider={provider} {...props} />)
+  useTaskCardStore.setState({ notes: null, signIns: [], open: null })
+  const view = renderWithQuery(<><ProviderCard provider={provider} {...props} /><TaskCards /></>)
   return { ...view, queryClient: view.client }
 }

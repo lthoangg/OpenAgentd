@@ -470,20 +470,21 @@ describe('ProviderCard — several OAuth accounts', () => {
     expect(screen.getByText('Each new session starts on the next account and stays on it until it hits its limit.')).toBeTruthy()
   })
 
-  it('reconnects one account without touching the other', () => {
+  it('reconnects one account without touching the other', async () => {
     renderCard(codex)
     fireEvent.click(within(rows('Codex accounts')[1]).getByRole('button', { name: 'Reconnect' }))
-    expect(screen.getByText('Sign in to Codex again')).toBeTruthy()
-    expect(screen.getByText('Sign in with the same account (team@example.com). This window updates when you are done.')).toBeTruthy()
-    expect(mockLoginStream).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('region', { name: 'Sign in to Codex again' })).toBeTruthy()
+    expect(screen.getByText('Sign in with the same account (team@example.com). You can fold this and keep working.')).toBeTruthy()
+    await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][0]).toBe('codex')
     expect(mockLoginStream.mock.calls[0][4]).toBe('cred_team')
   })
 
-  it('adds a new account when no account is targeted', () => {
+  it('adds a new account when no account is targeted', async () => {
     renderCard(codex)
     fireEvent.click(screen.getByRole('button', { name: 'Add account' }))
-    expect(screen.getByText('Add a Codex account')).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Add a Codex account' })).toBeTruthy()
+    await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][4]).toBeUndefined()
   })
 

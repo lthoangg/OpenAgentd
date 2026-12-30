@@ -119,7 +119,6 @@ const PROVIDER_CARD_HOST: ReducerHost = {
     baseUrl: "the server's address: form input",
     cloudValues: 'the cloud credential fields typed: form input',
     saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
-    oauthTarget: 'the account the sign-in dialog is for, or none: a target',
     modelsExpanded: 'whether the models list is open: a toggle',
     modelSearch: 'the models filter: form input',
     confirmSignOut: 'whether the sign-out question is open: a toggle',
@@ -751,7 +750,6 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: {
         selectedId: 'the provider whose key form is open: a choice',
         apiKey: 'the key typed: form input',
-        oauthProvider: 'the provider the sign-in dialog is for: a target',
         setup: 'the mirror of modelSetup.current for drawing, set only by move',
       },
     },
@@ -858,7 +856,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['oauthLogin.current'],
     initial: [],
     heldIn: {
-      file: 'components/settings/pages/settings.models/OAuthLoginDialog.tsx',
+      file: 'components/settings/pages/settings.models/OAuthLoginCard.tsx',
       siblings: {
         code: 'the address or code pasted: form input',
         login: 'the mirror of oauthLogin.current for drawing, set only by move',

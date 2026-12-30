@@ -170,10 +170,10 @@ export function eventLabel(event: OAuthLoginEvent): string {
 
 export function deviceCodeHelp(providerId: string): string {
   if (providerId === 'codex') {
-    return 'For a personal ChatGPT account. Keep this window open until you have signed in.'
+    return 'For a personal ChatGPT account.'
   }
   if (providerId === 'copilot') {
-    return 'Enter it on GitHub to let Copilot in. Keep this window open until you have signed in.'
+    return 'Enter it on GitHub to let Copilot in.'
   }
-  return 'Enter it on the sign-in page. Keep this window open until you have signed in.'
+  return 'Enter it on the sign-in page.'
 }

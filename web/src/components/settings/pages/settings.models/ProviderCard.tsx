@@ -16,6 +16,7 @@ import { Collapsible } from '@/components/ui/collapsible'
 import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderModelSettingsMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { keysRejected } from '@/lib/model-readiness'
 import { DAEMON_BASE_URL, isConnectedProvider, kindSubline, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
@@ -23,7 +24,6 @@ import { ProviderUsageBlock } from './ProfileUsage'
 import { HostedAccountPanel } from './HostedAccountPanel'
 import { hostedScopeOf, modelsKeyOf, recheckHostedAccess, recordHostedCheck, type CheckResult } from './hostedCheck'
 import { ModelsPanel } from './ModelsPanel'
-import { OAuthLoginDialog } from './OAuthLoginDialog'
 import { CredentialList, ProviderSignInRow } from './CredentialList'
 import { plural } from '@/lib/plural'
 import { listedCheckFailure } from './check-failure'
@@ -81,8 +81,6 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
     sendCheck({ type: 'forget' })
     moveSave({ type: 'edit' })
   }
-  // `null`: closed. `{}`: connect or add an account. `{credentialId}`: reconnect it.
-  const [oauthTarget, setOauthTarget] = useState<{ credentialId?: string; label?: string } | null>(null)
   const [modelsExpanded, setModelsExpanded] = useState(false)
   const [modelSearch, setModelSearch] = useState('')
   const toggleExpanded = () => {
@@ -121,6 +119,13 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
   const hasCredentialList = multiCredential && (storedCredentials.length > 0 || Boolean(provider.env_pinned))
   const hasStoredKeys = multiCredential && provider.kind === 'api_key' && storedCredentials.length > 0
   const hasStoredAccounts = multiCredential && provider.kind === 'oauth' && storedCredentials.length > 0
+  /** Connect or add an account, or reconnect the one given, in a card at the app root. */
+  const signIn = (credentialId?: string) => useTaskCardStore.getState().startSignIn({
+    provider,
+    credentialId: multiCredential ? credentialId : undefined,
+    accountLabel: storedCredentials.find((c) => c.id === credentialId)?.label,
+    renewsProviderSignIn: !hasStoredAccounts,
+  })
   // OAuth usage lives in the profile rows. Per account when the backend reads
   // it that way; otherwise one explicit "Provider sign-in" row.
   const usageAvailable = supportsUsage(provider) && provider.is_configured
@@ -558,17 +563,15 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
         {hasCredentialList && (
           <CredentialList
             provider={provider}
-            onReconnect={(credentialId) =>
-              setOauthTarget({ credentialId, label: storedCredentials.find((c) => c.id === credentialId)?.label })
-            }
+            onReconnect={signIn}
           />
         )}
         {showSignInUsage && (
-          <ProviderSignInRow provider={provider} accountInUse={hasCredentialList} onReconnect={() => setOauthTarget({})} />
+          <ProviderSignInRow provider={provider} accountInUse={hasCredentialList} onReconnect={() => signIn()} />
         )}
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {hasStoredAccounts ? (
-            <Button type="button" size="sm" className="w-full sm:w-auto" onClick={() => setOauthTarget({})}>
+            <Button type="button" size="sm" className="w-full sm:w-auto" onClick={() => signIn()}>
               Add account
             </Button>
           ) : hasSavedCredentials ? (
@@ -577,7 +580,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
                 type="button"
                 size="sm"
                 className="w-full sm:w-auto"
-                onClick={() => setOauthTarget({})}
+                onClick={() => signIn()}
               >
                 Reconnect
               </Button>
@@ -605,7 +608,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
               type="button"
               size="sm"
               className="w-full sm:w-auto"
-              onClick={() => setOauthTarget({})}
+              onClick={() => signIn()}
             >
               Connect
             </Button>
@@ -772,18 +775,6 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
           onSaveVisibleModels={handleSaveVisibleModels}
           savingVisibleModels={saveVisibleModelsMutation.isPending}
           responsesApi={isLocal ? { models: provider.model_settings ?? {}, onChange: handleResponsesApi } : undefined}
-        />
-      )}
-      {provider.kind === 'oauth' && oauthTarget && (
-        <OAuthLoginDialog
-          provider={provider}
-          open
-          onOpenChange={(open) => {
-            if (!open) setOauthTarget(null)
-          }}
-          credentialId={multiCredential ? oauthTarget.credentialId : undefined}
-          accountLabel={oauthTarget.label}
-          renewsProviderSignIn={!hasStoredAccounts}
         />
       )}
       </div>

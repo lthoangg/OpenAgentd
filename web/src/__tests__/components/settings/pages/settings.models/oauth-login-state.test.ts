@@ -22,10 +22,10 @@ describe('oauth login machine', () => {
     expect(streamOf(NO_LOGIN)).toBeNull()
   })
 
-  it('starts the next opening clean, after a failure', () => {
+  it('starts the next attempt clean, after a failure', () => {
     const failed = run([{ type: 'event', n: 1, event: { event: 'failed' } }], OPEN)
     expect(loginError(failed)).toBe(FAILED_SIGN_IN)
-    const again = run([{ type: 'close' }, { type: 'open' }], failed)
+    const again = run([{ type: 'retry' }], failed)
     expect(again).toEqual({ kind: 'signing-in', n: 2, mode: 'device', events: [] })
   })
 

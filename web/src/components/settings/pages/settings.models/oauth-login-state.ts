@@ -2,11 +2,11 @@ import type { OAuthLoginEvent } from '@/api/client'
 import { defineMachine } from '@/utils/machine'
 
 /**
- * One sign-in dialog's login (``OAuthLoginDialog``). Each attempt (the
- * dialog opening, or "Use browser sign-in instead") starts with no events,
- * so nothing an earlier attempt said, or failed with, shows in the next.
+ * One sign-in card's login (``OAuthLoginCard``). Each attempt (the start,
+ * Try again, or "Use browser sign-in instead") begins with no events, so
+ * nothing an earlier attempt said, or failed with, shows in the next.
  *
- * - ``closed``: the dialog is shut; no stream runs.
+ * - ``closed``: not started; no stream runs.
  * - ``signing-in``: the login stream runs and its events come in.
  * - ``checking-code``: the address or code the browser ended on was sent.
  * - ``signed-in``: done; a stream that ends after it changes nothing.
@@ -36,7 +36,7 @@ export type OAuthLogin =
 export type OAuthLoginStep =
   | { type: 'open' }
   | { type: 'use_browser' }
-  | { type: 'close' }
+  | { type: 'retry' }
   | { type: 'event'; n: number; event: OAuthLoginEvent }
   | { type: 'stream_failed'; n: number; message: string }
   | { type: 'submit_code' }
@@ -45,13 +45,12 @@ export type OAuthLoginStep =
 
 export const NO_LOGIN: OAuthLogin = { kind: 'closed', n: 0 }
 
-export const FAILED_SIGN_IN = "Couldn't sign in. Close this window and try once more."
+export const FAILED_SIGN_IN = "Couldn't sign in. Try once more."
 
 type Live = Exclude<OAuthLogin, { kind: 'closed' }>
 
 const attempt = (s: OAuthLogin, mode: OAuthMode): OAuthLogin => ({ kind: 'signing-in', n: s.n + 1, mode, events: [] })
-const close = (s: OAuthLogin): OAuthLogin => ({ kind: 'closed', n: s.n })
-/** For an earlier attempt, or after the dialog closed: it changes nothing. */
+/** For an earlier attempt: it changes nothing. */
 const late = (s: OAuthLogin): OAuthLogin => s
 const stale = (s: OAuthLogin, e: { n: number }) => e.n !== s.n
 
@@ -72,15 +71,9 @@ const checking = (s: Live): OAuthLogin => ({ kind: 'checking-code', n: s.n, mode
 export const oauthLoginMachine = defineMachine<OAuthLogin, OAuthLoginStep>('oauth login', {
   closed: {
     open: (s) => attempt(s, 'device'),
-    close: late,
-    event: late,
-    stream_failed: late,
-    code_accepted: late,
-    code_failed: late,
   },
   'signing-in': {
     use_browser: (s) => attempt(s, 'browser'),
-    close,
     event: streamed,
     stream_failed: failed,
     submit_code: checking,
@@ -89,7 +82,6 @@ export const oauthLoginMachine = defineMachine<OAuthLogin, OAuthLoginStep>('oaut
     code_failed: late,
   },
   'checking-code': {
-    close,
     // The stream runs on while the code is checked.
     event: streamed,
     stream_failed: failed,
@@ -97,7 +89,6 @@ export const oauthLoginMachine = defineMachine<OAuthLogin, OAuthLoginStep>('oaut
     code_failed: failed,
   },
   'signed-in': {
-    close,
     event: streamed,
     // Signed in and stored: the stream closing badly after it changes nothing.
     stream_failed: late,
@@ -107,7 +98,7 @@ export const oauthLoginMachine = defineMachine<OAuthLogin, OAuthLoginStep>('oaut
   },
   failed: {
     use_browser: (s) => attempt(s, 'browser'),
-    close,
+    retry: (s) => attempt(s, s.mode),
     event: streamed,
     stream_failed: failed,
     submit_code: checking,
@@ -117,7 +108,7 @@ export const oauthLoginMachine = defineMachine<OAuthLogin, OAuthLoginStep>('oaut
   },
 })
 
-/** The stream to run: its attempt and mode, or null while the dialog is shut. */
+/** The stream to run: its attempt and mode, or null before it starts. */
 export const streamOf = (s: OAuthLogin): { n: number; mode: OAuthMode } | null =>
   s.kind === 'closed' ? null : { n: s.n, mode: s.mode }
 

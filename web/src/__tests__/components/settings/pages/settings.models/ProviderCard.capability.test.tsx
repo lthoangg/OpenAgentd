@@ -114,23 +114,24 @@ describe('ProviderCard — multi-credential capability', () => {
 
     renderCard({ ...pluginOauth, supports_multiple_credentials: false })
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
-    expect(screen.getByText('Sign in to PlugOauth')).toBeTruthy()
-    expect(mockLoginStream).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('region', { name: 'Sign in to PlugOauth' })).toBeTruthy()
+    await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][4]).toBeUndefined()
   })
 
-  it('offers accounts for an oauth plugin that opted in', () => {
+  it('offers accounts for an oauth plugin that opted in', async () => {
     renderCard({ ...pluginOauth, supports_multiple_credentials: true })
     expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
     const rows = within(screen.getByRole('list', { name: 'PlugOauth accounts' })).getAllByRole('listitem')
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Reconnect' }))
-    expect(mockLoginStream.mock.calls[0][4]).toBe('cred_team')
+    await waitFor(() => expect(mockLoginStream.mock.calls[0]?.[4]).toBe('cred_team'))
   })
 
-  it('adds an account without targeting one when opted in', () => {
+  it('adds an account without targeting one when opted in', async () => {
     renderCard({ ...pluginOauth, supports_multiple_credentials: true })
     fireEvent.click(screen.getByRole('button', { name: 'Add account' }))
-    expect(screen.getByText('Add a PlugOauth account')).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Add a PlugOauth account' })).toBeTruthy()
+    await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][4]).toBeUndefined()
   })
 

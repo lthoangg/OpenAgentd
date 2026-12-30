@@ -146,6 +146,12 @@ const PREVIEW_TAB_SIBLINGS: Record<string, string> = {
 }
 
 export const MACHINES: Record<string, MachineEntry> = {
+  // Kept by file name in `voiceModels`; its one writer is `move` in the store.
+  'voice model': {
+    file: 'stores/voice-model-state.ts',
+    fields: ['voiceModel'],
+    initial: [],
+  },
   'session run': {
     file: 'stores/useAgentStore/run-state.ts',
     fields: ['sessionRun'],

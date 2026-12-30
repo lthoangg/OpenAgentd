@@ -424,7 +424,9 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
     // with it the page's storage, API access and DOM. The app runs in its own
     // origin and talks to the host through postMessage only.
     iframe.setAttribute('sandbox', 'allow-scripts allow-forms')
-    const allow = buildAllowAttribute(permissions)
+    // Never the microphone: the app shells grant it to this page for voice
+    // input without asking again, so a connector's page could listen unseen.
+    const allow = buildAllowAttribute(permissions && { ...permissions, microphone: undefined })
     if (allow) iframe.setAttribute('allow', allow)
 
     const transport = new DeferredPostMessageTransport(() => iframe.contentWindow)

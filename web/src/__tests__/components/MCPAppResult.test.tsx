@@ -299,7 +299,7 @@ describe("MCPAppResult", () => {
   it("renders MCP app HTML from srcdoc so production shells avoid blob/data frame quirks", async () => {
     renderApp({
       ...INLINE_APP,
-      resourceMeta: { ui: { prefersBorder: true, permissions: { clipboardWrite: true } } },
+      resourceMeta: { ui: { prefersBorder: true, permissions: { clipboardWrite: true, microphone: {} } } },
       toolMeta: { resourceUri: "ui://excalidraw/mcp-app.html" },
       tool_input: { title: "diagram" },
       result: { content: [{ type: "text", text: "Draw a diagram" }] },
@@ -314,6 +314,8 @@ describe("MCPAppResult", () => {
     expect(iframe?.getAttribute("sandbox")).toBe("allow-scripts allow-forms")
     expect(iframe?.getAttribute("sandbox")).not.toContain("allow-same-origin")
     expect(iframe?.getAttribute("allow")).toContain("clipboard-write")
+    // The shells grant the microphone without asking per page: no frame gets it.
+    expect(iframe?.getAttribute("allow")).not.toContain("microphone")
     expect(iframe?.getAttribute("src")).toBeNull()
     expect(iframe?.getAttribute("title")).toBe("create_view")
     expect(screen.getByText(/Experimental sandbox:/)).toBeTruthy()

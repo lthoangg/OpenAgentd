@@ -4,6 +4,10 @@
 <dict>
     <key>NSLocalNetworkUsageDescription</key>
     <string>OpenAgentd connects to CLI servers on your local network, and lets your other devices connect when Network access is on.</string>
+    <!-- Voice input (web/src/lib/voice). WebKit hides `navigator.mediaDevices` from
+         the page without this key; entitlements.plist has the other half. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>OpenAgentd listens only while you talk to it, and turns your speech into text on this Mac.</string>
     <key>NSDocumentsFolderUsageDescription</key>
     <string>OpenAgentd needs access to your Documents folder to read and edit project workspace files.</string>
     <key>NSDownloadsFolderUsageDescription</key>

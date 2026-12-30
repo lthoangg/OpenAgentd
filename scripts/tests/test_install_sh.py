@@ -450,6 +450,13 @@ class TestReleaseEntitlements:
         for key in self.HARDENED_RUNTIME_EXCEPTIONS:
             assert key not in self._keys(release)
 
+    def test_the_microphone_has_both_halves(self):
+        # macOS refuses it under the hardened runtime without the entitlement,
+        # and WebKit hides it from the page without the usage text.
+        shell = REPO_ROOT / "desktop" / "src-tauri"
+        assert "com.apple.security.device.audio-input" in self._keys((shell / "entitlements.plist").read_text())
+        assert "NSMicrophoneUsageDescription" in self._keys((shell / "Info.plist").read_text())
+
 
 class TestDocsConsistency:
     """The header help text must agree with what the parser supports."""

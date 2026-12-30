@@ -16,6 +16,12 @@
     <key>com.apple.security.network.server</key>
     <true/>
 
+    <!-- Voice input records in the WebView; under the hardened runtime macOS
+         refuses the microphone without this. Framed pages (previews, plugin
+         and MCP app pages) get none: no frame has `allow="microphone"`. -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+
     <!-- Required for user-chosen workspace directories. -->
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>

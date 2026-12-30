@@ -437,6 +437,94 @@ fn transfer_round_trip_redacts_secrets() {
     assert!(stderr(&o).contains("not a valid tar.gz archive"), "{}", stderr(&o));
 }
 
+/// A config kept in a dotfiles folder is links: the archive holds what they
+/// point to, and a link to nothing is named instead of listed as packed.
+#[cfg(unix)]
+#[test]
+fn transfer_packs_what_a_link_points_to_and_names_a_broken_one() {
+    use std::os::unix::fs::symlink;
+    let sb = Sandbox::new();
+    sb.write("dotfiles/mcp.json", "{\"mcpServers\":{}}");
+    sb.write("dotfiles/skills/notes/SKILL.md", "notes\n");
+    sb.write("config/agents/code.md", "code\n");
+    std::fs::create_dir_all(sb.path("config/skills")).unwrap();
+    std::fs::create_dir_all(sb.path("out")).unwrap();
+    symlink(sb.path("dotfiles/mcp.json"), sb.path("config/mcp.json")).unwrap();
+    symlink(sb.path("dotfiles/skills/notes"), sb.path("config/skills/notes")).unwrap();
+    // A folder that links back to one above it is not walked for ever.
+    symlink(sb.path("dotfiles/skills"), sb.path("dotfiles/skills/notes/loop")).unwrap();
+    symlink(sb.path("gone.md"), sb.path("config/agents/gone.md")).unwrap();
+
+    let archive = sb.path("out/x.tar.gz");
+    let o = sb.run(&["transfer", "export", "-o", archive.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let out = stdout(&o);
+    let (packed, broken) = out.split_once("broken link").expect("the broken link is reported");
+    assert!(broken.contains("agents/gone.md") && !packed.contains("gone.md"), "{out}");
+
+    let other = sb.path("other");
+    let o = sb.run(&["transfer", "import", archive.to_str().unwrap(), "--config-dir", other.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    for (file, text) in [("mcp.json", "{\"mcpServers\":{}}"), ("skills/notes/SKILL.md", "notes\n")] {
+        assert_eq!(std::fs::read_to_string(other.join(file)).unwrap(), text, "{file}");
+        assert!(!other.join(file).is_symlink(), "{file}");
+    }
+}
+
+/// A link in a packed folder that leads back to the config folder, or to one
+/// of its private files, does not carry the secrets out.
+#[cfg(unix)]
+#[test]
+fn transfer_does_not_pack_secrets_through_a_link() {
+    use std::os::unix::fs::symlink;
+    let sb = Sandbox::new();
+    sb.write("config/skills/notes/SKILL.md", "notes\n");
+    // The store itself is a link into the dotfiles folder, which is linked too.
+    sb.write("dotfiles/credentials.yaml", "version: 1\nproviders: {}\n");
+    sb.write("dotfiles/tips.md", "tips\n");
+    symlink(sb.path("dotfiles/credentials.yaml"), sb.path("config/credentials.yaml")).unwrap();
+    sb.write("config/.env", "LOG_LEVEL=INFO\n");
+    symlink(sb.path("dotfiles"), sb.path("config/skills/dotfiles")).unwrap();
+    symlink(sb.path("config"), sb.path("config/skills/config")).unwrap();
+    symlink(sb.path("."), sb.path("config/skills/around")).unwrap();
+    symlink(sb.path("config/.env"), sb.path("config/skills/env")).unwrap();
+    std::fs::create_dir_all(sb.path("out")).unwrap();
+    let archive = sb.path("out/x.tar.gz");
+    let o = sb.run(&["transfer", "export", "-o", archive.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+
+    let mut names = vec![];
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(std::fs::File::open(&archive).unwrap()));
+    for e in tar.entries().unwrap() {
+        names.push(e.unwrap().path().unwrap().to_string_lossy().trim_start_matches("openagentd-export/").to_string());
+    }
+    assert_eq!(names, ["skills/dotfiles/tips.md", "skills/notes/SKILL.md", ".env"]);
+}
+
+/// Older exports packed links as links; the import names each one it skips.
+#[test]
+fn transfer_import_names_the_links_it_skips() {
+    let sb = Sandbox::new();
+    std::fs::create_dir_all(sb.path("out")).unwrap();
+    let archive = sb.path("out/old.tar.gz");
+    let gz = flate2::write::GzEncoder::new(std::fs::File::create(&archive).unwrap(), flate2::Compression::fast());
+    let mut tar = tar::Builder::new(gz);
+    let mut h = tar::Header::new_gnu();
+    h.set_size(5);
+    h.set_mode(0o644);
+    tar.append_data(&mut h, "openagentd-export/agents/code.md", &b"code\n"[..]).unwrap();
+    let mut h = tar::Header::new_gnu();
+    h.set_entry_type(tar::EntryType::Symlink);
+    h.set_size(0);
+    tar.append_link(&mut h, "openagentd-export/mcp.json", "/elsewhere/mcp.json").unwrap();
+    tar.into_inner().unwrap().finish().unwrap();
+
+    let o = sb.run(&["transfer", "import", archive.to_str().unwrap(), "--config-dir", sb.path("other").to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Skipped 1 link(s)") && out.contains("mcp.json"), "{out}");
+}
+
 #[test]
 fn transfer_leaves_the_credential_store_out_unless_secrets_are_included() {
     let sb = Sandbox::new();

@@ -13,6 +13,8 @@ pub struct BoundaryShift {
     pub added: Vec<String>,
     pub modified: Vec<String>,
     pub removed: Vec<String>,
+    /// Folders the files' restore left alone because they hold a git repository.
+    pub kept_repositories: Vec<String>,
     pub error: Option<String>,
     /// The staged chain after the move undoes messages only (`revert.keep_files`).
     pub keep_files: bool,
@@ -23,7 +25,7 @@ impl BoundaryShift {
         Self { applied: false, error: Some(e.into()), ..Default::default() }
     }
     fn ok(target: Option<SessionMessage>, r: RestoreResult, keep_files: bool) -> Self {
-        Self { applied: true, target, added: r.added, modified: r.modified, removed: r.removed, error: None, keep_files }
+        Self { applied: true, target, added: r.added, modified: r.modified, removed: r.removed, kept_repositories: r.kept_repositories, error: None, keep_files }
     }
 }
 

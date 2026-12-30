@@ -24,6 +24,7 @@ const mockSessionHistory = mock(emptyHistory) as any
 }))
 
 import { useAgentStore } from "@/stores/useAgentStore"
+import { useToastStore } from "@/stores/useToastStore"
 import { splitAtBoundary } from "@/stores/useAgentStore/helpers"
 import type { AgentStream } from "@/stores/useAgentStore"
 import type { ContentBlock } from "@/api/types"
@@ -613,6 +614,27 @@ describe("undoAgent — local boundary application", () => {
     expect(mockPostAgentCommand).toHaveBeenCalledWith("undo", "sess-1", { keepFiles: true })
     expect(useAgentStore.getState().agentStreams.lead.blocks).toEqual([])
     expect(revertKeepsFiles(useAgentStore.getState().revertState)).toBe(true)
+  })
+
+  it("says once which nested repositories the undo left alone", async () => {
+    useToastStore.setState({ toasts: [] })
+    seedLead({}, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+      ],
+    })
+    mockPostAgentCommand.mockImplementation(answers("undo", {
+      message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
+      kept_repositories: ["lib", "vendor/tool"],
+    }))
+
+    await useAgentStore.getState().undoAgent()
+    await useAgentStore.getState().undoAgent()
+
+    const toasts = useToastStore.getState().toasts
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0].description).toContain("lib, vendor/tool")
   })
 
   it("queues a workspace invalidation event for the post-undo refresh", async () => {

@@ -470,6 +470,7 @@ async fn http_api_end_to_end() {
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "undo", "session_id": sid}))).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     assert_eq!(v["changed_paths"]["removed"], json!(["b.txt"]));
+    assert_eq!(v["kept_repositories"], json!([]));
     assert!(!ws.join("b.txt").exists());
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "redo-all", "session_id": sid}))).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");

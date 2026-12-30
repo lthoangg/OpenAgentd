@@ -250,3 +250,125 @@ async fn snapshots_track_and_restore_every_kind_of_change() {
     let d = git(&wt_args(&gd, &wt, &["diff-tree", "-r", "--name-only", &first, &again]), Some(&ws_g), &[], None).await.text();
     assert!(d.trim().is_empty() || d.trim() == "nested", "restore not faithful: {d}");
 }
+
+/// A workspace and its snapshot repo, driven the way [`track`] and [`restore`] do.
+struct Undo {
+    _tmp: tempfile::TempDir,
+    ws: PathBuf,
+    gitdir: PathBuf,
+}
+
+impl Undo {
+    fn new() -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("ws");
+        std::fs::create_dir_all(&ws).unwrap();
+        let (ws, gitdir) = (resolve(&ws), tmp.path().join("snap"));
+        crate::snapshot_gix::init(&gitdir, &ws).unwrap();
+        Self { _tmp: tmp, ws, gitdir }
+    }
+
+    fn track(&self) -> String {
+        crate::snapshot_gix::track(&self.gitdir, &self.ws, None, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap()
+    }
+
+    fn restore(&self, snapshot: &str) -> crate::snapshot_gix::Restored {
+        let r = crate::snapshot_gix::restore(&self.gitdir, &self.ws, snapshot, false, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
+        delete_extras(&self.ws, &r.removed);
+        r
+    }
+
+    fn read(&self, rel: &str) -> Option<String> {
+        std::fs::read_to_string(self.ws.join(rel)).ok()
+    }
+
+    fn commit_all(&self, rel: &str) {
+        let dir = self.ws.join(rel);
+        sh(&dir, &["init", "-q"]);
+        sh(&dir, &["add", "."]);
+        sh(&dir, &["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "c"]);
+    }
+}
+
+/// The snapshot stores only a commit id for a repository inside the
+/// workspace, so clearing its folder lost its history and uncommitted files.
+#[test]
+fn undo_and_redo_leave_a_nested_repository_alone() {
+    let u = Undo::new();
+    write(&u.ws, "a.txt", b"before");
+    write(&u.ws, "lib/code", b"one");
+    u.commit_all("lib");
+    let start = u.track();
+
+    write(&u.ws, "a.txt", b"after");
+    write(&u.ws, "lib/code", b"two");
+    u.commit_all("lib");
+    write(&u.ws, "lib/draft", b"not committed");
+    let end = u.track();
+
+    for (snapshot, a) in [(&start, "before"), (&end, "after")] {
+        let r = u.restore(snapshot);
+        assert_eq!(u.read("a.txt").as_deref(), Some(a), "files outside the repository are restored");
+        assert!(u.ws.join("lib/.git/HEAD").is_file(), "the repository keeps its history");
+        assert_eq!(u.read("lib/code").as_deref(), Some("two"));
+        assert_eq!(u.read("lib/draft").as_deref(), Some("not committed"));
+        assert!(!r.modified.contains(&"lib".to_string()));
+    }
+    let r = u.restore(&start);
+    assert_eq!(r.kept_repositories, ["lib"], "undo says which repository it left");
+}
+
+/// A repository now stands where the snapshot has a file.
+#[test]
+fn a_file_does_not_replace_a_folder_that_holds_a_repository() {
+    let u = Undo::new();
+    write(&u.ws, "lib", b"a file");
+    let start = u.track();
+    std::fs::remove_file(u.ws.join("lib")).unwrap();
+    write(&u.ws, "lib/deep/code", b"one");
+    u.commit_all("lib/deep");
+
+    let r = u.restore(&start);
+    assert!(u.ws.join("lib/deep/.git/HEAD").is_file());
+    assert_eq!(u.read("lib/deep/code").as_deref(), Some("one"));
+    assert!(r.kept_repositories.contains(&"lib".to_string()), "{:?}", r.kept_repositories);
+}
+
+/// A snapshot leaves ignored and oversized files out, so a file missing from
+/// it is not proof that the turn created the file.
+#[test]
+fn undo_keeps_files_the_snapshot_skipped() {
+    let u = Undo::new();
+    let big = vec![b'x'; (MAX_FILE_SIZE + 1) as usize];
+    write(&u.ws, ".gitignore", b"data/\n*.log\n");
+    write(&u.ws, "data/deep/set.csv", b"mine");
+    write(&u.ws, "run.log", b"mine");
+    // An ignore file that ignores itself is in no snapshot.
+    write(&u.ws, "venv/.gitignore", b"*\n");
+    write(&u.ws, "venv/lib.py", b"mine");
+    let first = u.track();
+    // A skipped file alone changes no tree: the hash stays the same.
+    write(&u.ws, "big.bin", &big);
+    let start = crate::snapshot_gix::track(&u.gitdir, &u.ws, Some(&first), MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
+    assert_eq!(first, start);
+
+    write(&u.ws, ".gitignore", b"\n");
+    std::fs::remove_file(u.ws.join("venv/.gitignore")).unwrap();
+    write(&u.ws, "big.bin", b"small now");
+    write(&u.ws, "created.txt", b"by the turn");
+    write(&u.ws, "made/created.txt", b"by the turn");
+    let end = u.track();
+
+    let r = u.restore(&start);
+    assert_eq!(u.read("data/deep/set.csv").as_deref(), Some("mine"));
+    assert_eq!(u.read("run.log").as_deref(), Some("mine"));
+    assert_eq!(u.read("venv/lib.py").as_deref(), Some("mine"));
+    assert_eq!(u.read("big.bin").as_deref(), Some("small now"));
+    assert_eq!(u.read(".gitignore").as_deref(), Some("data/\n*.log\n"));
+    assert!(!u.ws.join("created.txt").exists() && !u.ws.join("made").exists(), "what the turn created is removed");
+    assert_eq!(r.removed, ["created.txt", "made/created.txt"]);
+
+    u.restore(&end);
+    assert_eq!(u.read("created.txt").as_deref(), Some("by the turn"));
+    assert_eq!(u.read("data/deep/set.csv").as_deref(), Some("mine"));
+}

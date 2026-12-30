@@ -12,7 +12,7 @@
 //!
 //! No `git` executable is needed. Repack/prune maintenance stays on the CLI.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use gix::bstr::{BStr, BString, ByteSlice};
@@ -141,6 +141,9 @@ struct Staged {
     content: bool,
     /// The index must be written (content changes or refreshed stat data).
     dirty: bool,
+    /// Paths on disk left out of the index: ignored, or over the size cap. A
+    /// folder ignored as a whole is one path.
+    skipped: BTreeSet<BString>,
 }
 
 /// `list_candidate_paths` + `stage`, applied to `index` in memory.
@@ -152,12 +155,14 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
     let mut restage: Vec<BString> = vec![];
     let mut stat_fix: Vec<(BString, Stat)> = vec![];
     let mut new_files = 0usize;
+    let mut skipped = BTreeSet::new();
     let iter = repo
         .status(gix::progress::Discard)?
         .index(gix::worktree::IndexPersistedOrInMemory::InMemory(index.clone()))
         .untracked_files(gix::status::UntrackedFiles::Files)
         .index_worktree_submodules(gix::status::Submodule::Given { ignore: gix::submodule::config::Ignore::Dirty, check_dirty: false })
         .index_worktree_rewrites(None)
+        .dirwalk_options(|o| o.emit_ignored(Some(gix::dir::walk::EmissionMode::CollapseDirectory)))
         .into_index_worktree_iter(Vec::<BString>::new())?;
     for item in iter {
         match item? {
@@ -167,13 +172,20 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
                 _ => restage.push(rela_path),
             },
             Item::DirectoryContents { entry, .. } => {
-                if entry.status != gix::dir::entry::Status::Untracked {
-                    continue;
+                match entry.status {
+                    gix::dir::entry::Status::Untracked => {}
+                    gix::dir::entry::Status::Ignored(_) => {
+                        skipped.insert(entry.rela_path);
+                        continue;
+                    }
+                    _ => continue,
                 }
                 // Skip untracked files over the cap (and
                 // anything `stat` can't follow, e.g. dangling symlinks).
                 match std::fs::metadata(workspace.join(gix::path::from_bstr(entry.rela_path.as_bstr())?)) {
-                    Ok(m) if m.len() > max_untracked => continue,
+                    Ok(m) if m.len() > max_untracked => {
+                        skipped.insert(entry.rela_path);
+                    }
                     Ok(_) => {
                         // Dropping the iterator on return stops the walk too.
                         new_files += 1;
@@ -182,7 +194,9 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
                         }
                         restage.push(entry.rela_path)
                     }
-                    Err(_) => continue,
+                    Err(_) => {
+                        skipped.insert(entry.rela_path);
+                    }
                 }
             }
             Item::Rewrite { .. } => {}
@@ -195,7 +209,7 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
         }
     }
     if removed.is_empty() && restage.is_empty() {
-        return Ok(Staged { content: false, dirty: !stat_fix.is_empty() });
+        return Ok(Staged { content: false, dirty: !stat_fix.is_empty(), skipped });
     }
 
     let filemode = repo.config_snapshot().boolean("core.filemode").unwrap_or(cfg!(unix));
@@ -257,7 +271,7 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
         index.dangerously_push_entry(*stat, *id, gix::index::entry::Flags::empty(), *mode, path.as_bstr());
     }
     index.sort_entries();
-    Ok(Staged { content: true, dirty: true })
+    Ok(Staged { content: true, dirty: true, skipped })
 }
 
 fn write_index(index: &mut gix::index::File) -> Result<()> {
@@ -330,6 +344,49 @@ fn ensure_ref(repo: &gix::Repository, tree: ObjectId) -> Result<()> {
     Ok(())
 }
 
+/// Where a snapshot repo lists, per tree, the paths its snapshots skipped.
+const SKIPPED_DIR: &str = "skipped";
+
+fn read_skipped(gitdir: &Path, tree: &str) -> Result<BTreeSet<BString>> {
+    match std::fs::read(gitdir.join(SKIPPED_DIR).join(tree)) {
+        Ok(raw) => Ok(raw.split(|b| *b == 0).filter(|p| !p.is_empty()).map(BString::from).collect()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeSet::new()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Add `skipped` to what the snapshots of `tree` left out. Two moments with
+/// the same tree can differ in their skipped files, so the list only grows.
+fn record_skipped(gitdir: &Path, tree: &str, skipped: BTreeSet<BString>) -> Result<()> {
+    let mut all = read_skipped(gitdir, tree)?;
+    let known = all.len();
+    all.extend(skipped);
+    if all.len() == known {
+        return Ok(());
+    }
+    let dir = gitdir.join(SKIPPED_DIR);
+    std::fs::create_dir_all(&dir)?;
+    let partial = dir.join(format!("{tree}.tmp"));
+    std::fs::write(&partial, all.into_iter().collect::<Vec<_>>().join(&0u8))?;
+    std::fs::rename(&partial, dir.join(tree))?;
+    Ok(())
+}
+
+/// Forget the skipped lists of every tree not in `keep`.
+pub(crate) fn prune_skipped(gitdir: &Path, keep: impl Fn(&str) -> bool) {
+    let Ok(entries) = std::fs::read_dir(gitdir.join(SKIPPED_DIR)) else {
+        return;
+    };
+    for e in entries.flatten().filter(|e| !keep(&e.file_name().to_string_lossy())) {
+        let _ = std::fs::remove_file(e.path());
+    }
+}
+
+/// Whether `path` or a folder it is in is one of `skipped`.
+fn is_skipped(skipped: &BTreeSet<BString>, path: &BStr) -> bool {
+    skipped.contains(path) || path.iter().enumerate().any(|(i, b)| *b == b'/' && skipped.contains(path[..i].as_bstr()))
+}
+
 /// Snapshot `workspace` into the repo at `gitdir` → tree hash. When nothing
 /// changed and `last` is known, returns `last` without writing anything.
 pub(crate) fn track(gitdir: &Path, workspace: &Path, last: Option<&str>, max_untracked: u64, max_new_files: usize) -> Result<String> {
@@ -340,9 +397,11 @@ pub(crate) fn track(gitdir: &Path, workspace: &Path, last: Option<&str>, max_unt
         write_index(&mut index)?;
     }
     if let (false, Some(last)) = (staged.content, last) {
+        record_skipped(gitdir, last, staged.skipped)?;
         return Ok(last.to_string());
     }
     let tree = write_tree(&repo, &index)?;
+    record_skipped(gitdir, &tree.to_string(), staged.skipped)?;
     ensure_ref(&repo, tree)?;
     Ok(tree.to_string())
 }
@@ -352,6 +411,8 @@ pub(crate) struct Restored {
     pub added: Vec<String>,
     pub modified: Vec<String>,
     pub removed: Vec<String>,
+    /// Folders left as they are because they hold a git repository.
+    pub kept_repositories: Vec<String>,
 }
 
 fn flatten_tree(repo: &gix::Repository, id: ObjectId, prefix: &[u8], out: &mut BTreeMap<BString, (Mode, ObjectId)>) -> Result<()> {
@@ -372,7 +433,10 @@ fn flatten_tree(repo: &gix::Repository, id: ObjectId, prefix: &[u8], out: &mut B
 }
 
 /// `diff-index -R --cached <snapshot>` + `checkout-index -f` for the added and
-/// modified paths. Deleting the extras is left to the caller.
+/// modified paths. Deleting the extras is left to the caller; a path the
+/// snapshot skipped is not one, since it may be older than the snapshot. A
+/// folder that holds a git repository stays as it is: the snapshot has no
+/// more of it than a commit id.
 pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stage: bool, max_untracked: u64, max_new_files: usize) -> Result<Restored> {
     let repo = open(gitdir, workspace)?;
     let tree_id = ObjectId::from_hex(snapshot.as_bytes())?;
@@ -395,32 +459,56 @@ pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stag
             Some(_) => {}
         }
     }
-    for path in cur.keys() {
-        if !snap.contains_key(path) {
+    let skipped = read_skipped(gitdir, snapshot)?;
+    let mut untrack: HashSet<BString> = HashSet::new();
+    let mut kept: Vec<BString> = vec![];
+    for (path, (mode, _)) in &cur {
+        if snap.contains_key(path) {
+            continue;
+        }
+        if is_skipped(&skipped, path.as_bstr()) {
+            untrack.insert(path.clone());
+        } else if *mode == Mode::COMMIT {
+            kept.push(path.clone());
+        } else {
             removed.push(path.clone());
         }
+    }
+    if !untrack.is_empty() {
+        // Left out again, as when the snapshot was taken.
+        index.remove_entries(|_, path, _| untrack.contains(path));
+        write_index(&mut index)?;
     }
     let (mut pipeline, _) = repo.filter_pipeline(None)?;
     for path in added.iter().chain(modified.iter()) {
         let (mode, id) = snap[path];
-        checkout_entry(&repo, &mut pipeline, workspace, path.as_bstr(), mode, id)?;
+        if !checkout_entry(&repo, &mut pipeline, workspace, path.as_bstr(), mode, id)? {
+            kept.push(path.clone());
+        }
     }
+    added.retain(|p| !kept.contains(p));
+    modified.retain(|p| !kept.contains(p));
     let s = |v: Vec<BString>| v.into_iter().map(|p| p.to_str_lossy().into_owned()).collect();
-    Ok(Restored { added: s(added), modified: s(modified), removed: s(removed) })
+    Ok(Restored { added: s(added), modified: s(modified), removed: s(removed), kept_repositories: s(kept) })
 }
 
 /// `checkout-index -f` for one entry: replaces whatever is at the path
-/// (including a directory) and any file blocking a parent directory.
-fn checkout_entry(repo: &gix::Repository, pipeline: &mut gix::filter::Pipeline<'_>, workspace: &Path, rela: &BStr, mode: Mode, id: ObjectId) -> Result<()> {
+/// (including a directory) and any file blocking a parent directory. `false`
+/// when it left a folder in place because that holds a git repository.
+fn checkout_entry(repo: &gix::Repository, pipeline: &mut gix::filter::Pipeline<'_>, workspace: &Path, rela: &BStr, mode: Mode, id: ObjectId) -> Result<bool> {
     let target = workspace.join(gix::path::from_bstr(rela)?);
+    if std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_dir()) && (mode == Mode::COMMIT || holds_repository(&target)?) {
+        return Ok(false);
+    }
     clear_path(workspace, &target)?;
     if mode == Mode::COMMIT {
         std::fs::create_dir_all(&target)?;
-        return Ok(());
+        return Ok(true);
     }
     let data = repo.find_blob(id)?.detach().data;
     if mode == Mode::SYMLINK {
-        return write_symlink(&target, &data);
+        write_symlink(&target, &data)?;
+        return Ok(true);
     }
     use gix::filter::plumbing::driver::apply::{Delay, MaybeDelayed};
     use gix::filter::plumbing::pipeline::convert::{to_worktree, ToWorktreeOutcome};
@@ -435,7 +523,19 @@ fn checkout_entry(repo: &gix::Repository, pipeline: &mut gix::filter::Pipeline<'
         }
         ToWorktreeOutcome::Process(MaybeDelayed::Delayed(_)) => return Err("filter driver delayed output".into()),
     };
-    write_file(&target, &bytes, mode == Mode::FILE_EXECUTABLE)
+    write_file(&target, &bytes, mode == Mode::FILE_EXECUTABLE)?;
+    Ok(true)
+}
+
+/// Whether `dir` or a folder below it is a git repository.
+fn holds_repository(dir: &Path) -> Result<bool> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_name() == ".git" || (entry.file_type()?.is_dir() && holds_repository(&entry.path())?) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn clear_path(workspace: &Path, target: &Path) -> Result<()> {

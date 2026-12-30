@@ -394,7 +394,18 @@ async fn agent_command(State(st): State<AppState>, raw: Bytes) -> ApiResult<Resp
     let shift_resp = |cmd: &str, shift: &appv3_agent::revert::BoundaryShift| {
         let message = shift.target.as_ref().map(message_response).unwrap_or(Value::Null);
         let changed_paths = json!({"added": shift.added, "modified": shift.modified, "removed": shift.removed});
-        json_code(202, json!({"status": "accepted", "session_id": session_id, "command": cmd, "message": message, "changed_paths": changed_paths, "keep_files": shift.keep_files}))
+        json_code(
+            202,
+            json!({
+                "status": "accepted",
+                "session_id": session_id,
+                "command": cmd,
+                "message": message,
+                "changed_paths": changed_paths,
+                "kept_repositories": shift.kept_repositories,
+                "keep_files": shift.keep_files,
+            }),
+        )
     };
     match command.as_str() {
         "compact" => {

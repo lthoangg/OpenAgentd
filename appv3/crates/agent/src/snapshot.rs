@@ -25,6 +25,8 @@ pub struct RestoreResult {
     pub added: Vec<String>,
     pub modified: Vec<String>,
     pub removed: Vec<String>,
+    /// Folders left as they are because they hold a git repository.
+    pub kept_repositories: Vec<String>,
 }
 
 impl RestoreResult {
@@ -477,6 +479,8 @@ pub async fn prune(session_id: &str, keep: &[String], max_bytes: Option<u64>, pr
     if let Some(cap) = max_bytes {
         enforce_size_cap(&gitdir, &ordered, cap, &protected).await;
     }
+    let refs = list_snapshot_refs(&gitdir).await;
+    crate::snapshot_gix::prune_skipped(&gitdir, |tree| refs.contains_key(tree));
     clean_temp_packs(&gitdir);
 }
 
@@ -683,7 +687,7 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
         Ok(Ok(r)) => {
             delete_extras(workspace, &r.removed);
             tracing::debug!("snapshot_restored session_id={} hash={} checkout={} extras={}", session_id, snapshot, r.added.len() + r.modified.len(), r.removed.len());
-            RestoreResult { ok: true, gone: false, added: r.added, modified: r.modified, removed: r.removed }
+            RestoreResult { ok: true, gone: false, added: r.added, modified: r.modified, removed: r.removed, kept_repositories: r.kept_repositories }
         }
         Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
             tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);

@@ -127,8 +127,11 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
     if (kind === 'starting') {
       // Nothing was said yet.
       mine.session.cancel()
-      release()
-      move({ type: 'cancel' })
+      // In one go: ``send`` asks whether a dictation still runs.
+      flushSync(() => {
+        release()
+        move({ type: 'cancel' })
+      })
       if (delivery) latest.current.send(delivery)
       return
     }

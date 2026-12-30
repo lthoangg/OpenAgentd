@@ -110,4 +110,38 @@ describe('voice models', () => {
     expect(kind()).toBe('absent')
     expect(readyLanguages(state())).toEqual([])
   })
+
+  it('offers a whole download when only the speech detector is gone', async () => {
+    files.set(english.model.name, new Blob())
+    useVoiceStore.setState({ languages: ['en'], language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' } } })
+    await state().recheck()
+    expect(kind()).toBe('absent')
+    void state().add(english)
+    await settle()
+    expect(open.map(({ name }) => name)).toEqual([VAD.name])
+    state().cancelDownload(english)
+  })
+
+  it('keeps the speech detector for a language still downloading when the last other one goes', async () => {
+    files.set(VAD.name, new Blob()).set(english.model.name, new Blob())
+    useVoiceStore.setState({ languages: ['en'], language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' } } })
+    const done = state().add(vietnamese)
+    await settle()
+    await state().remove(english)
+    open[0]!.finish()
+    await done
+    expect(readyLanguages(state()).map(({ code }) => code)).toEqual(['vi'])
+    expect(state().language).toBe('vi')
+  })
+
+  it('adds every language asked for while their shared file downloads', async () => {
+    const done = state().add(english)
+    await settle()
+    await state().add(voiceLanguage('ru')!)
+    open[0]!.finish()
+    await settle()
+    open[1]!.finish()
+    await done
+    expect(readyLanguages(state()).map(({ code }) => code)).toEqual(['en', 'ru'])
+  })
 })

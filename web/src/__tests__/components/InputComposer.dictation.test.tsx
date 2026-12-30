@@ -92,6 +92,18 @@ describe('dictating into the composer', () => {
     expect(box().value).toBe('')
   })
 
+  it('sends what was typed when Send comes before the microphone is on', async () => {
+    const onSubmit = mock((..._args: unknown[]) => {})
+    render(<InputComposer onSubmit={onSubmit} />)
+    type('Run the tests')
+    fireEvent.click(screen.getByRole('button', { name: 'Talk' }))
+    await waitFor(() => expect(session).not.toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(session!.log).toEqual(['cancel'])
+    expect(onSubmit.mock.calls.map(([message]) => message)).toEqual(['Run the tests'])
+    expect(box().value).toBe('')
+  })
+
   it('never sends by itself', async () => {
     const onSubmit = mock(() => {})
     render(<InputComposer onSubmit={onSubmit} />)

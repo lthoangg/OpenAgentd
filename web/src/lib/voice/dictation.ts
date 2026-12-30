@@ -170,6 +170,7 @@ export function startDictation({ language, microphone, events }: {
 }): Dictation {
   const engine = engineHost()
   let segment = ++segments
+  const first = segment
   /** The engine takes audio for ``segment``; until then it waits in ``waiting``. */
   let ready = false
   let waiting: Float32Array<ArrayBuffer>[] = []
@@ -225,6 +226,8 @@ export function startDictation({ language, microphone, events }: {
       fail('engine', data.message)
       return
     }
+    // The last words of a dictation cancelled just before this one.
+    if (data.segment < first) return
     const text = [...data.heard.settled, ...data.heard.open].map((word) => word.text).join(' ')
     if (text !== lastText) stillSpeaking()
     lastText = text

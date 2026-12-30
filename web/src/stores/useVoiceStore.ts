@@ -37,8 +37,15 @@ interface VoiceState {
   remove: (language: VoiceLanguage) => Promise<void>
 }
 
-const downloads = new Map<string, AbortController>()
+/** By file name, with every language asked for while it comes. */
+const downloads = new Map<string, { controller: AbortController; wanted: VoiceLanguage[] }>()
 let loading: Promise<void> | null = null
+
+/** The files that can be used: without the speech detector, none can. */
+async function usableModels(): Promise<string[]> {
+  const names = await storedModels()
+  return names.includes(VAD.name) ? names : []
+}
 
 export function modelState(models: VoiceState['voiceModels'], model: ModelFile): VoiceModel {
   return models[model.name] ?? NO_VOICE_MODEL
@@ -81,7 +88,7 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
     setMicrophone: (microphone) => set({ microphone }),
 
     load: () => {
-      loading ??= storedModels().then((names) => {
+      loading ??= usableModels().then((names) => {
         for (const model of new Set([VAD, ...LANGUAGES.map((language) => language.model)])) {
           if (names.includes(model.name) && modelState(get().voiceModels, model).kind === 'absent') move(model, { type: 'stored' })
         }
@@ -95,7 +102,7 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
     },
 
     recheck: async () => {
-      const names = await storedModels().catch((): string[] => [])
+      const names = await usableModels().catch((): string[] => [])
       for (const model of new Set([VAD, ...LANGUAGES.map((language) => language.model)])) {
         if (!names.includes(model.name) && modelState(get().voiceModels, model).kind === 'ready') move(model, { type: 'remove' })
       }
@@ -109,9 +116,13 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
         offer(language)
         return
       }
-      if (!voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'download' })) return
+      if (!voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'download' })) {
+        downloads.get(model.name)?.wanted.push(language)
+        return
+      }
       const controller = new AbortController()
-      downloads.set(model.name, controller)
+      const wanted = [language]
+      downloads.set(model.name, { controller, wanted })
       move(model, { type: 'download' })
       try {
         let done = 0
@@ -129,27 +140,28 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
           return
         }
         move(model, { type: 'stored' })
-        offer(language)
+        wanted.forEach(offer)
         // Ask the browser not to clear the models when space runs low; a refusal changes nothing.
         void navigator.storage?.persist?.().catch(() => undefined)
       } catch (error) {
         if (!controller.signal.aborted) move(model, { type: 'fail', message: failure(error) })
       } finally {
-        if (downloads.get(model.name) === controller) downloads.delete(model.name)
+        if (downloads.get(model.name)?.controller === controller) downloads.delete(model.name)
       }
     },
 
     cancelDownload: ({ model }) => {
       if (!voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'cancel' })) return
-      downloads.get(model.name)?.abort()
+      downloads.get(model.name)?.controller.abort()
       move(model, { type: 'cancel' })
     },
 
     remove: async ({ code }) => {
       set(({ languages }) => ({ languages: languages.filter((other) => other !== code) }))
       speakOne()
-      // Files go with the last language that needs them, the speech detector with the last of all.
-      const needed = new Set(get().languages.flatMap((other) => [voiceLanguage(other)?.model, VAD]))
+      // Files go with the last language that needs them, the speech detector with the last of all,
+      // one still downloading included.
+      const needed = new Set([...get().languages.flatMap((other) => [voiceLanguage(other)?.model, VAD]), ...(downloads.size > 0 ? [VAD] : [])])
       for (const model of new Set([VAD, ...LANGUAGES.map((language) => language.model)])) {
         if (needed.has(model) || !voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'remove' })) continue
         await removeModel(model.name)

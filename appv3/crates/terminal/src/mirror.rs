@@ -129,7 +129,7 @@ fn run(rx: Receiver<Msg>, size: &AtomicU32) {
     }
 }
 
-pub(crate) fn new_terminal(rows: u16, cols: u16) -> Option<Terminal<'static, 'static>> {
+pub(crate) fn new_terminal(rows: u16, cols: u16) -> Option<Terminal<'static>> {
     let mut t = Terminal::new(cols, rows).ok()?;
     // The default byte cap is ~10 KB of history; match the client's lines.
     t.set_scrollback_max_bytes(Some(usize::MAX)).ok()?;

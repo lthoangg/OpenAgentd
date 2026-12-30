@@ -219,6 +219,7 @@ fn the_desktop_token_still_guards_the_api_after_leaving_the_environment() {
 }
 
 /// One `Connection: close` request with an optional bearer token and JSON body.
+#[track_caller]
 fn http(port: u16, method: &str, path: &str, token: Option<&str>, body: Option<&str>) -> (u16, String) {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     let auth = token.map(|t| format!("Authorization: Bearer {t}\r\n")).unwrap_or_default();
@@ -228,8 +229,9 @@ fn http(port: u16, method: &str, path: &str, token: Option<&str>, body: Option<&
             .as_bytes(),
     )
     .unwrap();
+    let at = std::panic::Location::caller().line();
     let mut raw = String::new();
-    s.read_to_string(&mut raw).unwrap();
+    s.read_to_string(&mut raw).unwrap_or_else(|e| panic!("{method} {path} on port {port} from line {at}: {e} after {raw:?}"));
     let status = raw.split(' ').nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
     let body = raw.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default();
     (status, body)

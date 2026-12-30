@@ -146,12 +146,14 @@ describe('floating panels — entrance', () => {
  * (usePresenceMotion), so the calls are what we can observe.
  */
 describe('floating panels — motion tokens', () => {
-  type Call = { el: Element; frames: Keyframe[]; options: KeyframeAnimationOptions }
+  /** The 150ms exit, less room for timer rounding. Measured from its start, so a slow machine cannot fail it. */
+  const EXIT_MS = 140
+  type Call = { el: Element; frames: Keyframe[]; options: KeyframeAnimationOptions; at: number }
   function recordAnimations() {
     const calls: Call[] = []
     const original = HTMLElement.prototype.animate
     HTMLElement.prototype.animate = function (this: HTMLElement, frames, options) {
-      calls.push({ el: this, frames: frames as Keyframe[], options: options as KeyframeAnimationOptions })
+      calls.push({ el: this, frames: frames as Keyframe[], options: options as KeyframeAnimationOptions, at: performance.now() })
       return original.call(this, frames, options)
     }
     return { calls, restore: () => { HTMLElement.prototype.animate = original } }
@@ -177,9 +179,8 @@ describe('floating panels — motion tokens', () => {
       expect(exit.options.duration).toBe(150)
       expect(exit.options.fill).toBe('forwards')
 
-      await new Promise((resolve) => setTimeout(resolve, 120))
-      expect(screen.queryByRole('menu')).not.toBeNull()
       await waitForElementToBeRemoved(() => screen.queryByRole('menu'))
+      expect(performance.now() - exit.at).toBeGreaterThan(EXIT_MS)
     } finally {
       rec.restore()
     }
@@ -202,10 +203,10 @@ describe('floating panels — motion tokens', () => {
       expect(content()!.className).toMatch(/(^|\s)origin-top(\s|$)/)
 
       await userEvent.keyboard('{Escape}')
-      expect(rec.calls.filter((c) => c.el === content()).at(-1)!.options.duration).toBe(150)
-      await new Promise((resolve) => setTimeout(resolve, 120))
-      expect(content()).not.toBeNull()
+      const exit = rec.calls.filter((c) => c.el === content()).at(-1)!
+      expect(exit.options.duration).toBe(150)
       await waitForElementToBeRemoved(content)
+      expect(performance.now() - exit.at).toBeGreaterThan(EXIT_MS)
     } finally {
       rec.restore()
     }

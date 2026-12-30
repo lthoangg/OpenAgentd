@@ -53,6 +53,7 @@ describe('dictating into the composer', () => {
   it('writes speech at the caret as it is heard, and stops on the square', async () => {
     render(<InputComposer onSubmit={() => {}} />)
     type('Look at now')
+    box().focus()
     box().setSelectionRange(7, 7)
     await talk()
     await hear('', 'the log')
@@ -64,6 +65,16 @@ describe('dictating into the composer', () => {
     await done()
     expect(box().value).toBe('Look at the login page now')
     expect(screen.getByRole('button', { name: 'Talk' })).toBeTruthy()
+  })
+
+  it('goes on at the end when no caret shows, as on a phone with its keyboard down', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    type('Fix the login page.')
+    box().setSelectionRange(0, 0)
+    box().blur()
+    await talk()
+    await hear('Then add tests.', '', { final: true })
+    expect(box().value).toBe('Fix the login page. Then add tests.')
   })
 
   it('draws the open words apart from the settled ones, and keeps the element of a word that stays', async () => {
@@ -164,6 +175,47 @@ describe('dictating into the composer', () => {
     expect(session!.log).toEqual(['cancel'])
     expect(box().value).toBe('Another chat')
     expect(screen.getByRole('button', { name: 'Talk' })).toBeTruthy()
+  })
+})
+
+describe('on a phone', () => {
+  const realMatchMedia = window.matchMedia
+  const background = (hidden: boolean) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    Reflect.deleteProperty(document, 'hidden')
+  })
+
+  it('keeps starting while Android hides the page behind its microphone question', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Talk' }))
+    await waitFor(() => expect(session).not.toBeNull())
+    background(true)
+    background(false)
+    await act(async () => session!.events.onLive())
+    expect(session!.log).toEqual([])
+    expect(await screen.findByRole('button', { name: 'Stop and keep the text' })).toBeTruthy()
+  })
+
+  it('turns the microphone off when the app leaves the screen, also when it left before the microphone was on', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    await talk()
+    background(true)
+    expect(session!.log).toEqual(['finish'])
+    await done()
+    background(false)
+    session = null
+    fireEvent.click(screen.getByRole('button', { name: 'Talk' }))
+    await waitFor(() => expect(session).not.toBeNull())
+    background(true)
+    await act(async () => session!.events.onLive())
+    await waitFor(() => expect(session!.log).toEqual(['finish']), { timeout: 2000 })
   })
 })
 

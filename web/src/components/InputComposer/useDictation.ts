@@ -156,8 +156,10 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
     setChoosing(false)
     const el = textareaRef.current
     const { value: draft } = latest.current
-    const from = el?.selectionStart ?? draft.length
-    const to = el?.selectionEnd ?? from
+    // Without the focus no caret shows, and the browser may still answer 0: go on at the end.
+    const caret = el && el === document.activeElement ? el : null
+    const from = caret?.selectionStart ?? draft.length
+    const to = caret?.selectionEnd ?? from
     const session = startDictation({
       language,
       microphone,
@@ -261,12 +263,19 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
   const active = isDictating(dictationRun)
 
   // A phone app in the background may not record, and should not: the words so far stay.
+  // Not while it starts: Android hides the page behind its own microphone question, and
+  // may show it again only just after the answer.
+  const listening = dictationRun.kind === 'listening'
   useEffect(() => {
-    if (!active || !isPhone) return undefined
+    if (!listening || !isPhone) return undefined
     const onHidden = () => { if (document.hidden) stop() }
+    const left = setTimeout(onHidden, 1000)
     document.addEventListener('visibilitychange', onHidden)
-    return () => document.removeEventListener('visibilitychange', onHidden)
-  }, [active, isPhone, stop])
+    return () => {
+      clearTimeout(left)
+      document.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [listening, isPhone, stop])
 
   useEffect(() => () => {
     press.current++

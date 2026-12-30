@@ -17,17 +17,17 @@
     "test:file": "bun test --parallel"
   },
   "dependencies": {
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/core": "^2.6.0",
     "@modelcontextprotocol/ext-apps": "^2.2.0",
-    "@tanstack/highlight": "^1.2.12",
-    "@tanstack/markdown": "^1.2.4",
+    "@tanstack/highlight": "^1.2.17",
+    "@tanstack/markdown": "^1.2.5",
     "@tanstack/react-form": "^1.33.6",
-    "@tanstack/react-pacer": "^0.24.1",
-    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-pacer": "^0.25.0",
+    "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.172.1",
-    "@tanstack/react-virtual": "^3.15.3",
+    "@tanstack/react-virtual": "^3.15.6",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-barcode-scanner": "^2",
     "@tauri-apps/plugin-deep-link": "^2.6.3",
@@ -43,11 +43,11 @@
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "date-fns": "^4.4.0",
-    "framer-motion": "^15.0.3",
+    "framer-motion": "^15.0.4",
     "fuzzysort": "^4.1.0",
     "immer": "^11.2.26",
-    "katex": "^0.19.1",
-    "lucide-react": "^1.96.0",
+    "katex": "^0.19.5",
+    "lucide-react": "^1.97.0",
     "material-icon-theme": "^5.41.0",
     "pdfjs-dist": "6.5.438",
     "pele": "^1.13.0",
@@ -73,7 +73,7 @@
     "@vitejs/plugin-react": "6.4.0",
     "msw": "^3.0.11",
     "oxc-transform-react": "^0.164.0",
-    "oxlint": "^1.99.0",
+    "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
     "rollup-plugin-visualizer": "^7.3.0",
     "tailwindcss": "^4.3.5",
@@ -82,6 +82,6 @@
     "vite-plugin-svgr": "^5.2.0"
   },
   "patchedDependencies": {
-    "@tanstack/markdown@1.2.4": "patches/markdown-task-labels.patch"
+    "@tanstack/markdown@1.2.5": "patches/markdown-task-labels.patch"
   }
 }

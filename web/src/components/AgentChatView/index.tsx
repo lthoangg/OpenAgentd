@@ -73,7 +73,7 @@ import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { useKeyProblem } from './useKeyProblem'
-import { MissingFolderBanner, useFolderMissing } from './MissingFolderBanner'
+import { useFolderMissing } from './useFolderMissing'
 import { takeQuietOpen } from '@/lib/quiet-open'
 import { retryLatestPrompt } from './retryPrompt'
 import { useDragDrop } from './useDragDrop'
@@ -92,6 +92,7 @@ const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'Workspace
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
 const TranscriptFind = lazySurface(() => import('@/components/TranscriptFind'), 'TranscriptFind')
+const MissingFolderBanner = lazySurface(() => import('./MissingFolderBanner'), 'MissingFolderBanner')
 const DashboardView = lazySurface(() => import('../Dashboard/DashboardView'), 'DashboardView')
 
 const EMPTY_BLOCKS: ContentBlock[] = []

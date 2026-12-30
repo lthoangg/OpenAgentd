@@ -6,11 +6,11 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { TriangleAlert } from 'lucide-react'
 
-import { getCodingWorkspaceTree, setCodingWorkspaceVisibility } from '@/api/client'
+import { setCodingWorkspaceVisibility } from '@/api/client'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -18,21 +18,6 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { queryKeys } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
 import { removeWorkspace } from '@/utils/workspace'
-
-/** True when the workspace tree marks this folder (or worktree) as gone. */
-export function useFolderMissing(workspace: string | null): boolean {
-  const { data } = useQuery({
-    queryKey: queryKeys.coding.tree(),
-    queryFn: getCodingWorkspaceTree,
-    enabled: Boolean(workspace),
-    staleTime: 30_000,
-  })
-  if (!workspace || !data) return false
-  return data.repositories.some((repo) => (
-    (repo.path === workspace && repo.missing === true)
-    || repo.worktrees.some((tree) => tree.path === workspace && tree.missing === true)
-  ))
-}
 
 interface MissingFolderBannerProps {
   workspace: string

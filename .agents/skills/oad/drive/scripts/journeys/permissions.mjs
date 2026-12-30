@@ -3,9 +3,10 @@
 // `send_email`, called through `mcp`) asked about on a card and answered
 // Allow once, then Deny with a reason; a plugin's `tool.before` returning
 // ask; a scheduled run, where nobody can answer, refused; and Ask first,
-// where a shell command waits on a card instead of being refused.
+// where a shell command waits on a card instead of being refused; a command
+// the rules cannot read; and a settings.yaml that cannot be read.
 // Feature notes: ../../features/permissions.md
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
 export default async function permissions({ phone, page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open }) {
   const transcript = page.getByLabel("Transcript")
@@ -255,6 +256,38 @@ export default {
       await expect(finished).toHaveCount(3)
       expect(await toolResult(sessionId())).toContain(`held-${run}`)
       await expect(page.getByRole("alert")).toHaveCount(0)
+    })
+
+    await step("a command the rules cannot read asks, says why, and has no Always allow", async () => {
+      await send(`drive:shell X=echo; $X unclear-${run}`)
+      await expect(card.getByText("Allow shell command?")).toBeVisible()
+      await expect(card.getByRole("button", { name: "Always allow" })).toHaveCount(0)
+      await card.getByText("Details", { exact: true }).click()
+      await expect(card.getByText(/it runs something your rules can't check from its text/)).toBeVisible()
+      await card.getByRole("button", { name: "Allow once" }).click()
+      await expect(finished).toHaveCount(4)
+      expect(await toolResult(sessionId())).toContain(`unclear-${run}`)
+    })
+
+    await step("a settings.yaml that cannot be read: the page says so, and the rules still apply", async () => {
+      const file = `${sandbox}/config/settings.yaml`
+      const good = readFileSync(file, "utf8")
+      try {
+        writeFileSync(file, `${good}\nbroken: [`)
+        await send(`drive:shell echo broken-${run}`)
+        await expect(card.getByText("Allow shell command?")).toBeVisible()
+        await card.getByRole("button", { name: "Allow once" }).click()
+        await expect(finished).toHaveCount(5)
+        if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+        await page.getByRole("button", { name: "Settings", exact: true }).click()
+        const dialog = page.getByRole("dialog", { name: "Settings" })
+        await dialog.getByRole("searchbox", { name: "Search settings" }).fill("ask first")
+        await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Preset/ }).first().click()
+        await expect(dialog.getByText("settings.yaml could not be read")).toBeVisible()
+        await expect(dialog.getByText("Ask first rules")).toBeVisible()
+      } finally {
+        writeFileSync(file, good)
+      }
     })
   } finally {
     if (slug) await api("DELETE", `/scheduler/tasks/${slug}`).catch(() => {})

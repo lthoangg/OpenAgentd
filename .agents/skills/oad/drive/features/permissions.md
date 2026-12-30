@@ -30,6 +30,10 @@ Command rules match text: the page says they are not a sandbox.
   list, a reload) shows the card: the stream replays it as it does a question.
   The list keeps the session in Needs you while it waits: opening the chat
   must not patch the row to merely running.
+- A command whose text does not show what runs (`$X …`) asks when any shell
+  rule is set, says so under Details, and has no Always allow.
+- When `settings.yaml` cannot be read, the last rules that loaded still apply
+  and the page says why it cannot save.
 - Scheduled tasks, goals that may not ask, one-shot runs and sub-agents have
   nobody to answer: an asked call is refused with why.
 

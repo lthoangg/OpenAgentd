@@ -206,7 +206,7 @@ mod tests {
     fn repo() -> (tempfile::TempDir, [String; 3]) {
         let d = tempfile::tempdir().unwrap();
         assert!(run(d.path(), &["init", "-q"]).0);
-        for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")] {
+        for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")] {
             run(d.path(), &["config", k, v]);
         }
         let shas = ["one\n", "two\n", "three\n"].map(|t| commit(d.path(), t));

@@ -315,7 +315,7 @@ fn undo_and_redo_leave_a_nested_repository_alone() {
         assert!(!r.modified.contains(&"lib".to_string()));
     }
     let r = u.restore(&start);
-    assert_eq!(r.kept_repositories, ["lib"], "undo says which repository it left");
+    assert_eq!(r.kept_folders, ["lib"], "undo says which repository it left");
 }
 
 /// A repository now stands where the snapshot has a file.
@@ -331,13 +331,33 @@ fn a_file_does_not_replace_a_folder_that_holds_a_repository() {
     let r = u.restore(&start);
     assert!(u.ws.join("lib/deep/.git/HEAD").is_file());
     assert_eq!(u.read("lib/deep/code").as_deref(), Some("one"));
-    assert!(r.kept_repositories.contains(&"lib".to_string()), "{:?}", r.kept_repositories);
+    assert!(r.kept_folders.contains(&"lib".to_string()), "{:?}", r.kept_folders);
+}
+
+/// A file became a folder, and an ignored file was put in it.
+#[test]
+fn undo_never_replaces_a_folder_that_holds_a_skipped_file() {
+    let u = Undo::new();
+    write(&u.ws, ".gitignore", b"*.log\n");
+    write(&u.ws, "out", b"a file");
+    write(&u.ws, "gen", b"a file");
+    let start = u.track();
+    for dir in ["out", "gen"] {
+        std::fs::remove_file(u.ws.join(dir)).unwrap();
+        write(&u.ws, &format!("{dir}/deep/made.txt"), b"by the turn");
+    }
+    write(&u.ws, "out/deep/run.log", b"mine");
+
+    let r = u.restore(&start);
+    assert_eq!(u.read("out/deep/run.log").as_deref(), Some("mine"), "no snapshot could bring it back");
+    assert_eq!(r.kept_folders, ["out"], "undo says which folder it left");
+    assert_eq!(u.read("gen").as_deref(), Some("a file"), "a folder the snapshots hold is replaced");
 }
 
 /// A snapshot leaves ignored and oversized files out, so a file missing from
 /// it is not proof that the turn created the file.
 #[test]
-fn undo_keeps_files_the_snapshot_skipped() {
+fn undo_keeps_files_that_stop_being_skipped() {
     let u = Undo::new();
     let big = vec![b'x'; (MAX_FILE_SIZE + 1) as usize];
     write(&u.ws, ".gitignore", b"data/\n*.log\n");

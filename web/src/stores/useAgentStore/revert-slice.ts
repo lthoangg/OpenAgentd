@@ -46,12 +46,12 @@ function enqueueWorkspaceInvalidation(
   })
 }
 
-/** Say which repositories inside the workspace an undo or redo did not touch;
+/** Say which folders inside the workspace an undo or redo did not touch;
  * once, when several steps in a row leave the same ones. */
-function noteKeptRepositories(paths: string[] | undefined) {
+function noteKeptFolders(paths: string[] | undefined) {
   if (!paths?.length) return
-  const title = 'Nested Git repositories were not changed'
-  const description = `Undo and redo leave these folders as they are: ${paths.join(', ')}`
+  const title = 'Some folders were not changed'
+  const description = `They hold a Git repository or files undo can't bring back: ${paths.join(', ')}`
   const { toasts, push } = useToastStore.getState()
   if (!toasts.some((t) => t.title === title && t.description === description)) push({ tone: 'info', title, description })
 }
@@ -101,7 +101,7 @@ export const createRevertSlice: StateCreator<
       })
       const response = await postAgentCommand('undo', sessionId, { keepFiles })
       enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
-      noteKeptRepositories(response.kept_repositories)
+      noteKeptFolders(response.kept_folders)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
@@ -197,7 +197,7 @@ export const createRevertSlice: StateCreator<
       })
       const response = await postAgentCommand('redo', sessionId)
       enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
-      noteKeptRepositories(response.kept_repositories)
+      noteKeptFolders(response.kept_folders)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
@@ -249,7 +249,7 @@ export const createRevertSlice: StateCreator<
       })
       const response = await postAgentCommand('redo-all', sessionId)
       enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
-      noteKeptRepositories(response.kept_repositories)
+      noteKeptFolders(response.kept_folders)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
         const hidden = cutStreams(draft, null)

@@ -402,7 +402,7 @@ async fn agent_command(State(st): State<AppState>, raw: Bytes) -> ApiResult<Resp
                 "command": cmd,
                 "message": message,
                 "changed_paths": changed_paths,
-                "kept_repositories": shift.kept_repositories,
+                "kept_folders": shift.kept_folders,
                 "keep_files": shift.keep_files,
             }),
         )

@@ -616,7 +616,7 @@ describe("undoAgent — local boundary application", () => {
     expect(revertKeepsFiles(useAgentStore.getState().revertState)).toBe(true)
   })
 
-  it("says once which nested repositories the undo left alone", async () => {
+  it("says once which folders the undo left alone", async () => {
     useToastStore.setState({ toasts: [] })
     seedLead({}, {
       blocks: [
@@ -626,7 +626,7 @@ describe("undoAgent — local boundary application", () => {
     })
     mockPostAgentCommand.mockImplementation(answers("undo", {
       message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
-      kept_repositories: ["lib", "vendor/tool"],
+      kept_folders: ["lib", "vendor/tool"],
     }))
 
     await useAgentStore.getState().undoAgent()

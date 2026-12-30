@@ -131,8 +131,8 @@ export interface AgentCommandResponse {
    * of just these paths instead of every one on screen.
    */
   changed_paths?: ChangedPaths
-  /** ``undo`` / ``redo``: folders the file restore left alone because they hold a git repository. */
-  kept_repositories?: string[]
+  /** ``undo`` / ``redo``: folders the file restore left alone because they hold a git repository or files no snapshot has. */
+  kept_folders?: string[]
   /** ``undo`` / ``redo``: the undone messages left the workspace files as they were. */
   keep_files?: boolean
 }

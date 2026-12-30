@@ -411,8 +411,8 @@ pub(crate) struct Restored {
     pub added: Vec<String>,
     pub modified: Vec<String>,
     pub removed: Vec<String>,
-    /// Folders left as they are because they hold a git repository.
-    pub kept_repositories: Vec<String>,
+    /// Folders left as they are because they hold a git repository or files no snapshot has.
+    pub kept_folders: Vec<String>,
 }
 
 fn flatten_tree(repo: &gix::Repository, id: ObjectId, prefix: &[u8], out: &mut BTreeMap<BString, (Mode, ObjectId)>) -> Result<()> {
@@ -435,8 +435,8 @@ fn flatten_tree(repo: &gix::Repository, id: ObjectId, prefix: &[u8], out: &mut B
 /// `diff-index -R --cached <snapshot>` + `checkout-index -f` for the added and
 /// modified paths. Deleting the extras is left to the caller; a path the
 /// snapshot skipped is not one, since it may be older than the snapshot. A
-/// folder that holds a git repository stays as it is: the snapshot has no
-/// more of it than a commit id.
+/// folder stays as it is when it holds a git repository, of which the snapshot
+/// has only a commit id, or a file that no snapshot could bring back.
 pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stage: bool, max_untracked: u64, max_new_files: usize) -> Result<Restored> {
     let repo = open(gitdir, workspace)?;
     let tree_id = ObjectId::from_hex(snapshot.as_bytes())?;
@@ -482,33 +482,33 @@ pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stag
     let (mut pipeline, _) = repo.filter_pipeline(None)?;
     for path in added.iter().chain(modified.iter()) {
         let (mode, id) = snap[path];
-        if !checkout_entry(&repo, &mut pipeline, workspace, path.as_bstr(), mode, id)? {
+        let target = workspace.join(gix::path::from_bstr(path.as_bstr())?);
+        let known = |file: &BString| cur.contains_key(file) && !untrack.contains(file);
+        if std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_dir()) && (mode == Mode::COMMIT || !all_files(&target, path, &known)?) {
             kept.push(path.clone());
+            continue;
         }
+        checkout_entry(&repo, &mut pipeline, workspace, path.as_bstr(), mode, id)?;
     }
     added.retain(|p| !kept.contains(p));
     modified.retain(|p| !kept.contains(p));
     let s = |v: Vec<BString>| v.into_iter().map(|p| p.to_str_lossy().into_owned()).collect();
-    Ok(Restored { added: s(added), modified: s(modified), removed: s(removed), kept_repositories: s(kept) })
+    Ok(Restored { added: s(added), modified: s(modified), removed: s(removed), kept_folders: s(kept) })
 }
 
 /// `checkout-index -f` for one entry: replaces whatever is at the path
-/// (including a directory) and any file blocking a parent directory. `false`
-/// when it left a folder in place because that holds a git repository.
-fn checkout_entry(repo: &gix::Repository, pipeline: &mut gix::filter::Pipeline<'_>, workspace: &Path, rela: &BStr, mode: Mode, id: ObjectId) -> Result<bool> {
+/// (including a directory) and any file blocking a parent directory.
+fn checkout_entry(repo: &gix::Repository, pipeline: &mut gix::filter::Pipeline<'_>, workspace: &Path, rela: &BStr, mode: Mode, id: ObjectId) -> Result<()> {
     let target = workspace.join(gix::path::from_bstr(rela)?);
-    if std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_dir()) && (mode == Mode::COMMIT || holds_repository(&target)?) {
-        return Ok(false);
-    }
     clear_path(workspace, &target)?;
     if mode == Mode::COMMIT {
         std::fs::create_dir_all(&target)?;
-        return Ok(true);
+        return Ok(());
     }
     let data = repo.find_blob(id)?.detach().data;
     if mode == Mode::SYMLINK {
         write_symlink(&target, &data)?;
-        return Ok(true);
+        return Ok(());
     }
     use gix::filter::plumbing::driver::apply::{Delay, MaybeDelayed};
     use gix::filter::plumbing::pipeline::convert::{to_worktree, ToWorktreeOutcome};
@@ -524,18 +524,23 @@ fn checkout_entry(repo: &gix::Repository, pipeline: &mut gix::filter::Pipeline<'
         ToWorktreeOutcome::Process(MaybeDelayed::Delayed(_)) => return Err("filter driver delayed output".into()),
     };
     write_file(&target, &bytes, mode == Mode::FILE_EXECUTABLE)?;
-    Ok(true)
+    Ok(())
 }
 
-/// Whether `dir` or a folder below it is a git repository.
-fn holds_repository(dir: &Path) -> Result<bool> {
+/// Whether every file in `dir` (`rela` in the workspace) is `known`. A git
+/// repository's never are: a snapshot holds none of what is in its `.git`.
+fn all_files(dir: &Path, rela: &BString, known: &impl Fn(&BString) -> bool) -> Result<bool> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
-        if entry.file_name() == ".git" || (entry.file_type()?.is_dir() && holds_repository(&entry.path())?) {
-            return Ok(true);
+        let mut path = rela.clone();
+        path.push(b'/');
+        path.extend_from_slice(&gix::path::os_string_into_bstring(entry.file_name())?);
+        let ok = if entry.file_type()?.is_dir() { all_files(&entry.path(), &path, known)? } else { known(&path) };
+        if !ok {
+            return Ok(false);
         }
     }
-    Ok(false)
+    Ok(true)
 }
 
 fn clear_path(workspace: &Path, target: &Path) -> Result<()> {

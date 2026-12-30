@@ -25,8 +25,8 @@ pub struct RestoreResult {
     pub added: Vec<String>,
     pub modified: Vec<String>,
     pub removed: Vec<String>,
-    /// Folders left as they are because they hold a git repository.
-    pub kept_repositories: Vec<String>,
+    /// Folders left as they are because they hold a git repository or files no snapshot has.
+    pub kept_folders: Vec<String>,
 }
 
 impl RestoreResult {
@@ -687,7 +687,7 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
         Ok(Ok(r)) => {
             delete_extras(workspace, &r.removed);
             tracing::debug!("snapshot_restored session_id={} hash={} checkout={} extras={}", session_id, snapshot, r.added.len() + r.modified.len(), r.removed.len());
-            RestoreResult { ok: true, gone: false, added: r.added, modified: r.modified, removed: r.removed, kept_repositories: r.kept_repositories }
+            RestoreResult { ok: true, gone: false, added: r.added, modified: r.modified, removed: r.removed, kept_folders: r.kept_folders }
         }
         Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
             tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);

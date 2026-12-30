@@ -1,4 +1,3 @@
-// size-ceiling: 964 — one body: the render window, earlier turns landing under a view hold (touch runway), and prompt jumps share refs with the auto-follow scroller
 /**
  * AgentView — single-agent full-width view (viewMode === 'agent').
  *

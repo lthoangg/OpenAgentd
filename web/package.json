@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && bun run check:chunks && bun run check:budget",
+    "build": "tsc -b && vite build && bun run check:chunks && bun run check:startup",
     "check:chunks": "bun scripts/check-chunk-cycles.mjs",
-    "check:budget": "bun scripts/check-bundle-budget.mjs",
+    "check:startup": "bun scripts/check-startup.mjs",
     "build:analyze": "tsc -b && ANALYZE=1 vite build",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint --type-aware --report-unused-disable-directives-severity=error -c .oxlintrc.json",

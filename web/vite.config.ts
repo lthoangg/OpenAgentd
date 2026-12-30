@@ -168,8 +168,8 @@ export default defineConfig({
     // and framer-motion's animation features (src/lib/motion-features.ts)
     // load on first use. Tauri and icons are separate eager chunks.
     // Measured: ~977 kB minified. The limit sits above it so any
-    // regression is visible in Vite output; check:budget enforces the eager
-    // graph, its compressed size and the lazy surfaces as a failing check.
+    // regression is visible in Vite output; check:startup fails when a lazy
+    // surface is back in the startup path.
     chunkSizeWarningLimit: 1200,
   },
 })

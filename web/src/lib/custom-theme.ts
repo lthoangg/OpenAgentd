@@ -111,6 +111,7 @@ export function alignDrift(animations: readonly Animation[]): void {
 if (typeof document !== 'undefined' && typeof document.getAnimations === 'function') {
   alignDrift(document.getAnimations())
   document.addEventListener('animationstart', (event) => {
-    if (event.animationName === DRIFT_ANIMATION && event.target instanceof Element) alignDrift(event.target.getAnimations())
+    // The subtree holds the element's ::before, which carries the wash on iOS.
+    if (event.animationName === DRIFT_ANIMATION && event.target instanceof Element) alignDrift(event.target.getAnimations({ subtree: true }))
   })
 }

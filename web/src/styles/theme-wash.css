@@ -14,7 +14,6 @@
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage],
 html[data-theme-wash] [data-stage-panel],
-html[data-theme-wash] [data-sidebar-panel],
 html[data-theme-wash] [data-sidebar-page],
 html[data-theme-wash] [data-review-dock],
 html[data-theme-wash] [data-dock-strip],
@@ -51,47 +50,53 @@ html[data-theme-wash] [data-agents-editor="phone"] {
   }
 }
 
-/* Blend in-flow cards, pills, search bars, chips, bubbles, and segmented
- * controls gently into the active gradient wash so they do not read as stark
- * opaque cutouts over the wash. Floating overlays (dialogs, popovers, menus,
- * tooltips) stay opaque so underlying text never bleeds through. Respects OS
- * Reduce Transparency. */
-@media (prefers-reduced-transparency: no-preference) {
-  html[data-theme-wash] [data-sessions-dashboard],
-  html[data-theme-wash] [data-workspace-card],
-  html[data-theme-wash] [data-sessions-page-end] .rounded-surface,
-  html[data-theme-wash] [data-list-section] .rounded-surface,
-  html[data-theme-wash] [data-sidebar-page] .rounded-surface,
-  html[data-theme-wash] [data-phone-dashboard] .rounded-surface,
-  html[data-theme-wash] [data-servers-screen] .rounded-surface,
-  html[data-theme-wash] [data-settings-page] .rounded-surface,
-  html[data-theme-wash] .oa-composer-pill {
-    background-color: color-mix(in srgb, var(--bg-card) 66%, transparent);
+/* iOS WebKit ignores background-attachment: fixed and squeezes the whole
+ * gradient into each box: a 40px bar showed every stop. A fixed layer inside
+ * the box, clipped to it, shows the part of the wash that lies there. */
+@supports (-webkit-touch-callout: none) {
+  html[data-theme-wash] header.mobile-safe-header,
+  html[data-theme-wash] [data-list-header],
+  html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"],
+  html[data-theme-wash] [data-settings-modal] [data-editor-kind],
+  html[data-theme-wash] [data-settings-modal] main,
+  html[data-theme-wash] [data-settings-page] {
+    background-image: none;
+    animation: none;
+    clip-path: inset(0);
   }
 
-  html[data-theme-wash] [data-sessions-search-field],
-  html[data-theme-wash] [data-count-chip],
-  html[data-theme-wash] [data-slot="segmented-control"],
-  html[data-theme-wash] [data-slot="tabs-list"][data-variant="default"],
-  html[data-theme-wash] [data-user-bubble] .rounded-control,
-  html[data-theme-wash] [data-chat-shell] [role="status"].rounded-control.border,
-  html[data-theme-wash] kbd.rounded-xs {
-    background-color: color-mix(in srgb, var(--bg-key) 58%, transparent);
+  html[data-theme-wash] header.mobile-safe-header::before,
+  html[data-theme-wash] [data-list-header]::before,
+  html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"]::before,
+  html[data-theme-wash] [data-settings-modal] [data-editor-kind]::before,
+  html[data-theme-wash] [data-settings-modal] main::before,
+  html[data-theme-wash] [data-settings-page]::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: var(--app-vh, 100%);
+    pointer-events: none;
+    background-image: var(--theme-wash);
+    background-size: var(--wash-drift-size, auto);
+    animation: var(--wash-drift, none);
   }
 
-  /* iOS WebKit ignores background-attachment: fixed, so painting var(--theme-wash)
-   * onto narrow sticky headers or footers compresses all 4 stops into a 40-56px
-   * band and produces sharp horizontal seams. Letting those bars stay subtly
-   * translucent over the washed page container removes the seams cleanly. */
-  @supports (-webkit-touch-callout: none) {
-    html[data-theme-wash] header.mobile-safe-header,
-    html[data-theme-wash] [data-list-header],
-    html[data-theme-wash] [data-composer-dock],
-    html[data-theme-wash] [data-computers-actions],
-    html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"],
-    html[data-theme-wash] [data-settings-modal] [data-editor-kind] {
-      background-image: none;
-      background-color: color-mix(in srgb, var(--bg-page) 78%, transparent);
+  /* The bars at the bottom edge open lists above themselves, which a clip
+   * would cut: they paint the bottom of a wash as tall as the app instead. */
+  html[data-theme-wash] [data-composer-dock],
+  html[data-theme-wash] [data-computers-actions] {
+    background-size: 100% var(--app-vh, 100svh);
+    background-position: 0 100%;
+  }
+
+  /* Drifting, the wash is twice the app each way and starts at its top left
+   * corner, which from the bottom bar is one app height further up. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-theme-wash][data-theme-drift] [data-composer-dock],
+    html[data-theme-wash][data-theme-drift] [data-computers-actions] {
+      background-size: 200% calc(2 * var(--app-vh, 100svh));
+      background-position: 0 calc(100% + var(--app-vh, 100svh));
     }
   }
 }

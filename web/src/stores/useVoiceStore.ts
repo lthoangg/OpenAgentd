@@ -116,14 +116,15 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
         offer(language)
         return
       }
-      if (!voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'download' })) {
+      const download: VoiceModelEvent = { type: 'download', total: downloadBytes(get().voiceModels, language) }
+      if (!voiceModelMachine.can(modelState(get().voiceModels, model), download)) {
         downloads.get(model.name)?.wanted.push(language)
         return
       }
       const controller = new AbortController()
       const wanted = [language]
       downloads.set(model.name, { controller, wanted })
-      move(model, { type: 'download' })
+      move(model, download)
       try {
         let done = 0
         for (const part of modelState(get().voiceModels, VAD).kind === 'ready' ? [model] : [VAD, model]) {

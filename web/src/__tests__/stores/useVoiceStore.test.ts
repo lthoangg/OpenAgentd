@@ -45,7 +45,7 @@ describe('voice models', () => {
     open[0]!.finish()
     await settle()
     open[1]!.progress(1000)
-    expect(modelState(state().voiceModels, english.model)).toEqual({ kind: 'downloading', received: VAD.bytes + 1000 })
+    expect(modelState(state().voiceModels, english.model)).toEqual({ kind: 'downloading', received: VAD.bytes + 1000, total: VAD.bytes + english.model.bytes })
     open[1]!.finish()
     await done
     expect(kind()).toBe('ready')

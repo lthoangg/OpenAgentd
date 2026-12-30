@@ -13,7 +13,6 @@ export function VoiceLanguageRow({ language, removable = false, className }: { l
   const voice = useVoiceStore()
   const model = modelState(voice.voiceModels, language.model)
   const added = readyLanguages(voice).includes(language)
-  const total = downloadBytes(voice.voiceModels, language)
   const { name } = language
 
   return (
@@ -22,22 +21,22 @@ export function VoiceLanguageRow({ language, removable = false, className }: { l
         <p className={TEXT.label}>{name}</p>
         {model.kind === 'downloading' ? (
           <>
-            <p className={cn(TEXT.hint, 'tabular-nums')}>{formatBytes(model.received)} of {formatBytes(total)}</p>
+            <p className={cn(TEXT.hint, 'tabular-nums')}>{formatBytes(model.received)} of {formatBytes(model.total)}</p>
             <div
               role="progressbar"
               aria-label={`Downloading ${name}`}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={Math.floor((model.received / total) * 100)}
+              aria-valuenow={Math.floor((model.received / model.total) * 100)}
               className="mt-1.5 h-1 overflow-hidden rounded-full bg-(--bg-key)"
             >
-              <div className="h-full origin-left bg-(--color-accent)" style={{ transform: `scaleX(${Math.min(1, model.received / total)})` }} />
+              <div className="h-full origin-left bg-(--color-accent)" style={{ transform: `scaleX(${model.received / model.total})` }} />
             </div>
           </>
         ) : model.kind === 'failed' ? (
           <p role="alert" className="text-meta leading-relaxed text-(--color-error)">{model.message}</p>
         ) : (
-          <p className={TEXT.hint}>{model.kind === 'ready' ? (added ? formatBytes(language.model.bytes) : 'Comes with a language already here') : formatBytes(total)}</p>
+          <p className={TEXT.hint}>{model.kind === 'ready' ? (added ? formatBytes(language.model.bytes) : 'Comes with a language already here') : formatBytes(downloadBytes(voice.voiceModels, language))}</p>
         )}
       </div>
       {model.kind === 'downloading' ? (

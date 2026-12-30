@@ -3,12 +3,13 @@ import { defineMachine } from '@/utils/machine'
 
 export type VoiceModel =
   | { kind: 'absent' }
-  | { kind: 'downloading'; received: number }
+  /** ``total`` is set at the start: the speech detector it brings is here before the model is. */
+  | { kind: 'downloading'; received: number; total: number }
   | { kind: 'ready' }
   | { kind: 'failed'; message: string }
 
 export type VoiceModelEvent =
-  | { type: 'download' }
+  | { type: 'download'; total: number }
   | { type: 'progress'; received: number }
   | { type: 'stored' }
   | { type: 'cancel' }
@@ -19,12 +20,12 @@ export const NO_VOICE_MODEL: VoiceModel = { kind: 'absent' }
 
 export const voiceModelMachine = defineMachine<VoiceModel, VoiceModelEvent>('voiceModel', {
   absent: {
-    download: () => ({ kind: 'downloading', received: 0 }),
+    download: (_state, { total }) => ({ kind: 'downloading', received: 0, total }),
     // Found in storage as the app starts.
     stored: () => ({ kind: 'ready' }),
   },
   downloading: {
-    progress: (_state, { received }) => ({ kind: 'downloading', received }),
+    progress: ({ total }, { received }) => ({ kind: 'downloading', received, total }),
     stored: () => ({ kind: 'ready' }),
     cancel: () => NO_VOICE_MODEL,
     fail: (_state, { message }) => ({ kind: 'failed', message }),
@@ -33,6 +34,6 @@ export const voiceModelMachine = defineMachine<VoiceModel, VoiceModelEvent>('voi
     remove: () => NO_VOICE_MODEL,
   },
   failed: {
-    download: () => ({ kind: 'downloading', received: 0 }),
+    download: (_state, { total }) => ({ kind: 'downloading', received: 0, total }),
   },
 })

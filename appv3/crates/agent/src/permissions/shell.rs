@@ -276,7 +276,18 @@ impl Scan<'_> {
         if cmd.words.is_empty() && !cmd.header {
             match word.raw.as_str() {
                 "if" | "while" | "until" | "{" => return groups.push(self.out.parts.len()),
-                "then" | "do" | "else" | "elif" | "!" | "coproc" => return,
+                "then" | "do" | "else" | "elif" | "!" => return,
+                // zsh: `repeat COUNT command`.
+                "repeat" => return self.skip_word(),
+                "coproc" => {
+                    // `coproc NAME { …; }`: a name comes only before a group.
+                    let mut next = self.rest().split_whitespace().skip(1);
+                    let group = |w: &str| w.starts_with('(') || matches!(w, "{" | "if" | "while" | "until" | "for" | "select" | "case" | "repeat" | "[[");
+                    if next.next().is_some_and(group) {
+                        self.skip_word();
+                    }
+                    return;
+                }
                 "time" => {
                     if self.rest().starts_with(" -p ") {
                         self.i += 3;
@@ -299,10 +310,7 @@ impl Scan<'_> {
                     return;
                 }
                 "function" => {
-                    self.i += self.rest().len() - self.rest().trim_start().len();
-                    if self.peek().is_some() {
-                        self.word();
-                    }
+                    self.skip_word();
                     let after = self.rest().trim_start();
                     if after.starts_with('(') && after[1..].trim_start().starts_with(')') {
                         self.i += self.rest().find(')').map_or(0, |at| at + 1);
@@ -326,6 +334,14 @@ impl Scan<'_> {
         cmd.end = self.i;
         cmd.shown.push(word.raw.clone());
         cmd.words.push(word);
+    }
+
+    /// Step over the next word, reading what runs inside it.
+    fn skip_word(&mut self) {
+        self.i += self.rest().len() - self.rest().trim_start_matches([' ', '\t']).len();
+        if self.peek().is_some() {
+            self.word();
+        }
     }
 
     /// The command in `cmd` is complete.

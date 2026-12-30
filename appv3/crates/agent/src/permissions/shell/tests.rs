@@ -75,7 +75,10 @@ fn nested_commands_are_found() {
     finds("[[ a < b && ( $x == \"y\" || -f z ) ]] && c", &["[[ a < b && ( $x == \"y\" || -f z ) ]]", "c"]);
     finds("echo $((1 << 2)) $(( $(a) + (3) ))", &["a", "echo $((1 << 2)) $(( $(a) + (3) ))"]); // posix-only: only parsed
     finds("time -p a; time b", &["a", "b"]);
-    // Text, not commands.
+    // zsh's loop, and bash's named coprocess (a name only before a group).
+    finds("repeat 3 rm x; repeat 2 { ls; }; repeat 2; do a; done", &["rm x", "ls", "a"]); // posix-only: only parsed
+    finds("coproc rm x; coproc W { ls; }; coproc W (a); coproc W while b; do c; done", &["rm x", "ls", "a", "b", "c"]); // posix-only: only parsed
+                                                                                                                        // Text, not commands.
     finds("echo '$(rm x)' \"\\$(rm x)\" $'it\\'s; rm x' '`rm x`'", &["echo '$(rm x)' \"\\$(rm x)\" $'it\\'s; rm x' '`rm x`'"]);
     finds("ls !(a|b) *.@(c|d)", &["ls !(a|b) *.@(c|d)"]);
     finds("find . -name '*.rs' -exec ls {} \\;", &["find . -name '*.rs' -exec ls {} \\;"]);
@@ -96,6 +99,7 @@ fn wrapped_commands_are_found() {
     // Programs that only start another are judged as it.
     finds("timeout -k 5 60 nice -n 5 env -i B=1 git push", &["git push"]);
     finds("nohup a & command b; exec c", &["a", "b", "c"]);
+    finds("exec -a name rm x", &["rm x"]);
     finds("command -v git; env; exec 2>&1", &["command -v git", "env", "exec"]);
     assert_eq!(parse("timeout 5 git push").parts[0].started.as_deref(), Some("timeout 5 git push"));
 }

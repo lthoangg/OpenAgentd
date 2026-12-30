@@ -112,8 +112,8 @@ pub async fn discard_file(workspace: &str, rel: &str, status: &str) -> Result<()
 }
 
 /// Undo the newest commit in the workspace `workspace`: a soft reset to
-/// HEAD~1 (its files stay), or the branch ref removed when there is no
-/// parent to reset to.
+/// HEAD~1 (its files stay), or the branch ref removed when it is the first
+/// commit. Refused when the parent exists but cannot be read.
 pub async fn undo_commit(workspace: &str) -> Result<(), GitActionError> {
     let root = Path::new(workspace);
     if !root.join(".git").exists() {
@@ -122,7 +122,15 @@ pub async fn undo_commit(workspace: &str) -> Result<(), GitActionError> {
     if git(workspace, &["rev-parse", "--verify", "HEAD"]).await.is_none() {
         return Err(GitActionError::Refused("No commits to undo.".into()));
     }
-    let args: &[&str] = if git(workspace, &["rev-parse", "--verify", "HEAD~1"]).await.is_some() { &["reset", "--soft", "HEAD~1"] } else { &["update-ref", "-d", "HEAD"] };
+    // The commit names its parents even where the clone leaves them out.
+    let Some(commit) = git(workspace, &["cat-file", "commit", "HEAD"]).await else {
+        return Err(GitActionError::Failed("Could not read the newest commit.".into()));
+    };
+    let is_first = !commit.lines().take_while(|l| !l.is_empty()).any(|l| l.starts_with("parent "));
+    if !is_first && git(workspace, &["rev-parse", "--verify", "HEAD~1"]).await.is_none() {
+        return Err(GitActionError::Refused("The commit before this one is not in this clone (a shallow clone). Fetch it with `git fetch --deepen=1`, then try again.".into()));
+    }
+    let args: &[&str] = if is_first { &["update-ref", "-d", "HEAD"] } else { &["reset", "--soft", "HEAD~1"] };
     let o = crate::worktrees::run_git_timeout(root, args, Duration::from_secs(10)).await.map_err(|e| GitActionError::Failed(e.detail))?;
     if o.code != 0 {
         let d = if o.stderr.trim().is_empty() { o.stdout.trim() } else { o.stderr.trim() };
@@ -131,16 +139,37 @@ pub async fn undo_commit(workspace: &str) -> Result<(), GitActionError> {
     Ok(())
 }
 
+/// What a git operation leaves in the repository while it is unfinished.
+const IN_PROGRESS: [(&str, &str); 6] = [
+    ("REVERT_HEAD", "revert"),
+    ("CHERRY_PICK_HEAD", "cherry-pick"),
+    ("MERGE_HEAD", "merge"),
+    ("rebase-merge", "rebase"),
+    ("rebase-apply", "rebase"),
+    ("sequencer", "revert or cherry-pick"),
+];
+
 /// Revert the commit `sha` in the workspace `workspace`, aborting the
-/// revert when it conflicts.
+/// revert when it conflicts. Refused while another operation is unfinished:
+/// git would refuse too, and the abort would then end that operation.
 pub async fn revert_commit(workspace: &str, sha: &str) -> Result<(), GitActionError> {
     let root = Path::new(workspace);
     if !root.join(".git").exists() {
         return Err(GitActionError::Refused("Not a git repository.".into()));
     }
+    let Some(git_dir) = git(workspace, &["rev-parse", "--absolute-git-dir"]).await.map(|d| PathBuf::from(d.trim_end())) else {
+        return Err(GitActionError::Failed("Could not read the repository.".into()));
+    };
+    if let Some((_, op)) = IN_PROGRESS.iter().find(|(name, _)| git_dir.join(name).exists()) {
+        return Err(GitActionError::Refused(format!("A {op} is in progress in this repository. Finish or abort it first.")));
+    }
     let o = crate::worktrees::run_git_timeout(root, &["revert", "--no-edit", sha], Duration::from_secs(15)).await.map_err(|e| GitActionError::Failed(e.detail))?;
     if o.code != 0 {
-        let _ = crate::worktrees::run_git_timeout(root, &["revert", "--abort"], Duration::from_secs(15)).await;
+        // Only a revert of this commit is this call's to end.
+        let ours = git(workspace, &["rev-parse", "--verify", &format!("{sha}^{{commit}}")]).await;
+        if ours.is_some() && git(workspace, &["rev-parse", "--verify", "REVERT_HEAD"]).await == ours {
+            let _ = crate::worktrees::run_git_timeout(root, &["revert", "--abort"], Duration::from_secs(15)).await;
+        }
         let d = if o.stderr.trim().is_empty() { o.stdout.trim() } else { o.stderr.trim() };
         return Err(GitActionError::Refused(format!("Revert failed (likely due to conflicts):\n{d}")));
     }
@@ -156,4 +185,87 @@ pub enum GitActionError {
     /// 500 detail.
     #[error("{0}")]
     Failed(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(dir: &Path, args: &[&str]) -> (bool, String) {
+        let o = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).current_dir(dir).output().unwrap();
+        (o.status.success(), String::from_utf8_lossy(&o.stdout).trim().to_string())
+    }
+
+    fn commit(dir: &Path, text: &str) -> String {
+        std::fs::write(dir.join("a.txt"), text).unwrap();
+        assert!(run(dir, &["add", "."]).0 && run(dir, &["commit", "-q", "-m", text]).0);
+        run(dir, &["rev-parse", "HEAD"]).1
+    }
+
+    /// A repository with three commits that each rewrite `a.txt`.
+    fn repo() -> (tempfile::TempDir, [String; 3]) {
+        let d = tempfile::tempdir().unwrap();
+        assert!(run(d.path(), &["init", "-q"]).0);
+        for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")] {
+            run(d.path(), &["config", k, v]);
+        }
+        let shas = ["one\n", "two\n", "three\n"].map(|t| commit(d.path(), t));
+        (d, shas)
+    }
+
+    #[tokio::test]
+    async fn revert_leaves_an_operation_in_progress_alone() {
+        for op in ["revert", "cherry-pick"] {
+            let (d, shas) = repo();
+            assert!(!run(d.path(), &[op, "--no-edit", &shas[1]]).0 || op == "cherry-pick");
+            if op == "cherry-pick" {
+                run(d.path(), &["reset", "-q", "--hard", &shas[0]]);
+                assert!(!run(d.path(), &[op, &shas[2]]).0, "the pick conflicts");
+            }
+            std::fs::write(d.path().join("a.txt"), "resolved by hand\n").unwrap();
+            run(d.path(), &["add", "a.txt"]);
+            let e = revert_commit(&d.path().display().to_string(), &shas[0]).await.unwrap_err();
+            assert!(matches!(&e, GitActionError::Refused(m) if m.contains("in progress")), "{op}: {e}");
+            assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "resolved by hand\n", "{op}");
+            let head = if op == "revert" { "REVERT_HEAD" } else { "CHERRY_PICK_HEAD" };
+            assert!(d.path().join(".git").join(head).exists(), "{op} is still in progress");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_conflicting_revert_is_cleaned_up_and_one_that_never_starts_changes_nothing() {
+        let (d, shas) = repo();
+        let ws = d.path().display().to_string();
+        assert!(revert_commit(&ws, &shas[1]).await.is_err());
+        assert!(!d.path().join(".git/REVERT_HEAD").exists());
+        assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "three\n");
+        // Uncommitted edits stop git before it starts.
+        std::fs::write(d.path().join("a.txt"), "edited\n").unwrap();
+        assert!(revert_commit(&ws, &shas[2]).await.is_err());
+        assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "edited\n");
+    }
+
+    #[tokio::test]
+    async fn undo_refuses_when_the_parent_is_not_in_the_clone() {
+        let (d, _) = repo();
+        let to = tempfile::tempdir().unwrap();
+        let clone = to.path().join("c");
+        assert!(run(to.path(), &["clone", "-q", "--depth", "1", &format!("file://{}", d.path().display()), "c"]).0);
+        let head = run(&clone, &["rev-parse", "HEAD"]);
+        let e = undo_commit(&clone.display().to_string()).await.unwrap_err();
+        assert!(matches!(&e, GitActionError::Refused(m) if m.contains("shallow")), "{e}");
+        assert_eq!(run(&clone, &["rev-parse", "HEAD"]), head);
+    }
+
+    #[tokio::test]
+    async fn undo_takes_back_one_commit_down_to_the_first() {
+        let (d, shas) = repo();
+        let ws = d.path().display().to_string();
+        undo_commit(&ws).await.unwrap();
+        assert_eq!(run(d.path(), &["rev-parse", "HEAD"]).1, shas[1]);
+        undo_commit(&ws).await.unwrap();
+        undo_commit(&ws).await.unwrap();
+        assert!(!run(d.path(), &["rev-parse", "--verify", "HEAD"]).0, "the first commit is undone");
+        assert_eq!(std::fs::read_to_string(d.path().join("a.txt")).unwrap(), "three\n", "the files stay");
+    }
 }

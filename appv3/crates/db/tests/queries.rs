@@ -1043,3 +1043,23 @@ async fn last_activity_is_the_newest_per_workspace() {
     assert!(at["/w/api"].starts_with("2026-01-02 00:00:00"), "{at:?}");
     assert!(at["/w/web"].starts_with("2025-06-01 00:00:00"), "{at:?}");
 }
+
+/// Some models number their calls per conversation, so an id repeats across
+/// sessions and, after a compaction, within one.
+#[tokio::test]
+async fn a_repeated_tool_call_id_opens_and_answers_its_own_question() {
+    let (_d, pool) = fresh().await;
+    let id = "functions.ask_human:0";
+    let qs = vec![serde_json::json!({"question": "Which?", "header": "Which", "options": []})];
+    for session in 0..2 {
+        let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        for answer in ["first", "second"] {
+            let q = create_pending_question(&pool, &s.id, id, &qs).await.unwrap_or_else(|e| panic!("session {session}, {answer}: {e}"));
+            resolve_pending_question(&pool, &q.id, "answered", Some(&serde_json::json!([[answer]]))).await.unwrap().unwrap();
+        }
+        let rows = llm_window_rows(&pool, &s.id, false).await.unwrap();
+        let answers: Vec<String> = rows.into_iter().filter(|r| r.role == "tool").map(|r| r.content.unwrap_or_default()).collect();
+        assert_eq!(answers.len(), 2);
+        assert!(answers[0].contains("first") && answers[1].contains("second"), "{answers:?}");
+    }
+}

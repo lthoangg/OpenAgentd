@@ -475,7 +475,14 @@ impl AnthropicProvider {
         if let Some(s) = system {
             p.insert("system".into(), json!(s));
         }
-        if let Some(t) = anthropic_tools(tools) {
+        if let Some(mut t) = anthropic_tools(tools) {
+            // Tools come before the system text in the cached prefix. The system
+            // text can differ per chat (a sign-in plugin starts it with a line
+            // made from the first message), so the tools get a mark of their
+            // own and new chats still read them from the cache.
+            if let Some(last) = t.last_mut() {
+                last["cache_control"] = json!({"type": "ephemeral"});
+            }
             p.insert("tools".into(), json!(t));
             match kw.get("tool_choice") {
                 Some(Value::String(s)) if s == "none" => {

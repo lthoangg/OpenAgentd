@@ -26,6 +26,33 @@ fn split_merges_tool_results_and_marks_cache() {
     assert_eq!(results[1]["cache_control"]["type"], "ephemeral");
 }
 
+fn count_cache_marks(v: &Value) -> usize {
+    match v {
+        Value::Object(o) => o.contains_key("cache_control") as usize + o.values().map(count_cache_marks).sum::<usize>(),
+        Value::Array(a) => a.iter().map(count_cache_marks).sum(),
+        _ => 0,
+    }
+}
+
+/// The tools come first in the cached prefix, so a mark on the last one lets
+/// a new session read them from the cache even when its system text differs.
+#[test]
+fn the_last_tool_ends_a_cached_prefix_of_its_own() {
+    let tool = |name: &str| json!({"type": "function", "function": {"name": name, "description": "d", "parameters": {"type": "object", "properties": {"q": {"type": "string"}}}}});
+    let tools = [tool("read"), tool("shell")];
+    let p = AnthropicProvider::new("k", "claude-x", "https://api.anthropic.com", Kwargs::new()).unwrap();
+    let body = |system: &str, user: &str| p.payload(&[ChatMessage::system(system), ChatMessage::user(user)], Some(&tools), &Kwargs::new());
+
+    let first = body("header for chat one", "hi");
+    assert!(first["tools"][0].get("cache_control").is_none(), "only the last tool is marked: {}", first["tools"]);
+    assert_eq!(first["tools"][1]["cache_control"], json!({"type": "ephemeral"}));
+    assert!(count_cache_marks(&first) <= 4, "the API refuses more than four marks");
+    assert_eq!(first["tools"], body("header for chat two", "bye")["tools"], "the tools prefix does not depend on the conversation");
+
+    let without = p.payload(&[ChatMessage::user("hi")], None, &Kwargs::new());
+    assert!(without.get("tools").is_none());
+}
+
 /// Current Claude models reject sampling settings alongside thinking, and
 /// later API versions drop them: a kwarg that asks for one is not sent.
 #[test]

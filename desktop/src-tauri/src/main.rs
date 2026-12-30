@@ -289,6 +289,18 @@ fn claim_teardown(quitting: &AtomicBool) -> bool {
     !quitting.swap(true, Ordering::SeqCst)
 }
 
+/// [`claim_teardown`] for a restart. A refused one ends the force reload that
+/// asked for it: the update that holds the teardown may fail and give the
+/// app back, and while `force_reloading` stayed set the next Force Reload
+/// would do nothing and the watchdog would restart no crashed server.
+fn claim_restart(quitting: &AtomicBool, force_reloading: &AtomicBool) -> bool {
+    let claimed = claim_teardown(quitting);
+    if !claimed {
+        force_reloading.store(false, Ordering::SeqCst);
+    }
+    claimed
+}
+
 /// Whether an explicit teardown (Quit, restart, update) owns the server
 /// stop: it stops the server itself — the quit task waits for it before
 /// exiting, restart and update stop it inline — so the run-loop exit event
@@ -400,7 +412,7 @@ pub fn restart_app_process(app: &AppHandle) {
     // The first teardown claim owns it: a force reload under a quit (or an
     // update, or a second reload) must not start another shutdown or
     // relaunch over it — the quit exits, the update restarts once.
-    if !claim_teardown(&state.quitting) {
+    if !claim_restart(&state.quitting, &state.force_reloading) {
         return;
     }
     update_tray_status(app, "Status: Restarting…");

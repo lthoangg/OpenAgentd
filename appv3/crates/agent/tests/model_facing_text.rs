@@ -285,7 +285,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// Lowered by 76 to the measured size: the core rules say to finish before
 /// stopping, `ask_human` takes requests for a yes, and sentences in `patch`,
 /// `script` and `team` that repeated another one were cut.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_804;
+/// Raised by 137 for `app_guide`'s Voice line, so a model reads a misheard word
+/// in a dictated message as the technical term it sounds like.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_941;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

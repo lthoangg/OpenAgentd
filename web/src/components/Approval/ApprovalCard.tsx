@@ -42,6 +42,7 @@ const MAX_REASON_CHARS = 2000
 
 function reasonText(r: ApprovalReason): string {
   if (r.kind === 'rule') return `your rule ${r.rule}`
+  if (r.kind === 'unclear') return 'it runs something your rules can\'t check from its text'
   return r.reason ? `plugin ${r.plugin}: ${r.reason}` : `plugin ${r.plugin}`
 }
 

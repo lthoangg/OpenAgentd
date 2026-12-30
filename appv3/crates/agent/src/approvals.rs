@@ -38,6 +38,9 @@ use tokio::sync::oneshot;
 pub enum Reason {
     /// A permission rule (its text, e.g. `shell: git push *: ask`).
     Rule(String),
+    /// A shell command that runs something its text does not show, with
+    /// rules about commands to check it against.
+    Unclear,
     /// A plugin's `tool.before` returned `{ action: "ask", reason }`.
     Plugin { plugin: String, reason: Option<String> },
 }
@@ -71,6 +74,7 @@ impl Card {
             .reasons
             .iter()
             .map(|r| match r {
+                Reason::Unclear => json!({"kind": "unclear"}),
                 Reason::Rule(rule) => json!({"kind": "rule", "rule": rule}),
                 Reason::Plugin { plugin, reason } => json!({"kind": "plugin", "plugin": plugin, "reason": reason}),
             })

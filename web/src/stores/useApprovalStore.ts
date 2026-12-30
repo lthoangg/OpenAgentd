@@ -12,6 +12,8 @@ import { create } from 'zustand'
 
 export type ApprovalReason =
   | { kind: 'rule'; rule: string }
+  /** The command runs something its text does not show, so no rule can cover it. */
+  | { kind: 'unclear' }
   | { kind: 'plugin'; plugin: string; reason: string | null }
 
 export type ApprovalCard = {
@@ -50,6 +52,7 @@ function reasonsOf(v: unknown): ApprovalReason[] {
     if (!r || typeof r !== 'object') return []
     const o = r as Record<string, unknown>
     if (o.kind === 'rule' && typeof o.rule === 'string') return [{ kind: 'rule', rule: o.rule }]
+    if (o.kind === 'unclear') return [{ kind: 'unclear' }]
     if (o.kind === 'plugin' && typeof o.plugin === 'string') return [{ kind: 'plugin', plugin: o.plugin, reason: strOrNull(o.reason) }]
     return []
   })

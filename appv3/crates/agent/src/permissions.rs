@@ -7,14 +7,21 @@
 //! wins, then the rule higher in the list (so a card's **Always allow**,
 //! added first, beats the rule that asked). No matching rule: allow.
 //!
-//! A shell command is split on `&&`, `||`, `;`, `|`, `&` and newlines,
-//! outside quotes, and each part is judged on its own; the strictest part
-//! decides. Command rules match text: they help the user notice and
-//! approve commands and are not a sandbox, since a command can be
-//! written in ways a rule does not match.
+//! Every command a shell call visibly runs is judged on its own ([`shell`]
+//! finds them, nested and wrapped ones too); the strictest decides. Writing
+//! a command's output to a file is an effect of its own: an allow rule
+//! covers it only when its pattern has such a redirect. A call that also runs
+//! something its text does not show is never covered by a command rule: a
+//! deny rule for the shell or for a command refuses it, any other such rule
+//! asks. Command rules match text: they help the user notice and approve
+//! commands and are not a sandbox, since a command can be written in ways a
+//! rule does not match, and an allowed script can do anything.
 
 use appv3_core::runtime_settings::permissions::{Action, Rule, Subject, MCP_TOOL, PATCH_TOOL, SHELL_TOOL, WEB_TOOL};
 use serde_json::Value;
+use shell::{Part, Script};
+
+pub mod shell;
 
 /// What the rules say about one call.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,17 +31,20 @@ pub struct Verdict {
     pub rule: Option<Rule>,
     /// For a shell call, the command part the deciding rule matched.
     pub segment: Option<String>,
+    /// The rule decided because the command cannot be checked, not because
+    /// it matched.
+    pub unclear: bool,
 }
 
 impl Verdict {
     fn allow() -> Self {
-        Verdict { action: Action::Allow, rule: None, segment: None }
+        Verdict { action: Action::Allow, rule: None, segment: None, unclear: false }
     }
 }
 
 /// The call as rules see it.
 enum Call<'a> {
-    Shell(Vec<String>),
+    Shell(Script),
     Mcp {
         server: &'a str,
         tool: &'a str,
@@ -58,7 +68,7 @@ fn view<'a>(tool: &str, args: Option<&'a Value>) -> Call<'a> {
     let Some(args) = args else { return Call::Other };
     match tool {
         SHELL_TOOL => match str_arg(args, &["command", "cmd"]) {
-            Some(c) => Call::Shell(segments(c)),
+            Some(c) => Call::Shell(shell::parse(c)),
             None => Call::Other,
         },
         MCP_TOOL => {
@@ -96,16 +106,25 @@ fn patch_deletes(text: &str) -> bool {
 }
 
 /// How specific a match is: rank, then literal length. `None`: no match.
-fn specificity(subject: &Subject, tool: &str, call: &Call<'_>, segment: Option<&str>) -> Option<(u8, usize)> {
-    match (subject, call) {
+fn specificity(rule: &Rule, tool: &str, call: &Call<'_>, part: Option<&Part>) -> Option<(u8, usize)> {
+    match (&rule.subject, call) {
         (Subject::Tool(t), _) if t == tool => Some((1, 0)),
         (Subject::Tool(t), Call::Web { former }) if t == former => Some((1, 0)),
         (Subject::Mcp { server, name: None }, Call::Mcp { server: s, .. }) if glob(server, s) => Some((2, literal(server))),
         (Subject::Mcp { server, name: Some(n) }, Call::Mcp { server: s, tool: t }) if glob(server, s) && glob(n, t) => Some((3, literal(server) + literal(n))),
-        (Subject::Command(c), Call::Shell(_)) if segment.is_some_and(|seg| glob(c, seg)) => Some((2, literal(c))),
+        (Subject::Command(c), Call::Shell(_)) if part.is_some_and(|p| covers(c, rule.action, p)) => Some((2, literal(c))),
         (Subject::FileDelete, Call::Patch { deletes: true }) => Some((2, 0)),
         _ => None,
     }
+}
+
+/// Whether a command rule's pattern matches `part`.
+fn covers(pattern: &str, action: Action, part: &Part) -> bool {
+    let matches = glob(pattern, &part.text) || glob(pattern, &part.raw);
+    if action != Action::Allow {
+        return matches || part.started.as_ref().is_some_and(|s| glob(pattern, s));
+    }
+    matches && (!part.writes || (glob(pattern, &part.raw) && shell::parse(pattern).parts.iter().any(|p| p.writes)))
 }
 
 fn literal(pattern: &str) -> usize {
@@ -113,10 +132,10 @@ fn literal(pattern: &str) -> usize {
 }
 
 /// The best rule for one part of a call: most specific, then first in the list.
-fn best<'r>(rules: &'r [Rule], tool: &str, call: &Call<'_>, segment: Option<&str>) -> Option<&'r Rule> {
+fn best<'r>(rules: &'r [Rule], tool: &str, call: &Call<'_>, part: Option<&Part>) -> Option<&'r Rule> {
     let mut out: Option<(&Rule, (u8, usize))> = None;
     for r in rules {
-        if let Some(s) = specificity(&r.subject, tool, call, segment) {
+        if let Some(s) = specificity(r, tool, call, part) {
             if out.as_ref().is_none_or(|(_, best)| s > *best) {
                 out = Some((r, s));
             }
@@ -134,19 +153,28 @@ pub fn decide(rules: &[Rule], tool: &str, args: &str) -> Verdict {
     let parsed = serde_json::from_str::<Value>(args).ok();
     let call = view(tool, parsed.as_ref());
     match &call {
-        Call::Shell(segs) if !segs.is_empty() => {
+        Call::Shell(script) if script.unclear || !script.parts.is_empty() => {
             let mut out = Verdict::allow();
-            for seg in segs {
-                if let Some(r) = best(rules, tool, &call, Some(seg)) {
+            for part in &script.parts {
+                if let Some(r) = best(rules, tool, &call, Some(part)) {
                     if out.rule.is_none() || r.action > out.action {
-                        out = Verdict { action: r.action, rule: Some(r.clone()), segment: Some(seg.clone()) };
+                        let segment = if part.writes { &part.raw } else { &part.text };
+                        out = Verdict { action: r.action, rule: Some(r.clone()), segment: Some(segment.clone()), unclear: false };
                     }
+                }
+            }
+            if script.unclear && out.action != Action::Deny {
+                let about_shell = |r: &&Rule| matches!(&r.subject, Subject::Command(_)) || r.subject == Subject::Tool(tool.to_string());
+                let strictest = rules.iter().filter(about_shell).rev().max_by_key(|r| r.action);
+                if let Some(r) = strictest {
+                    let action = r.action.max(Action::Ask);
+                    out = Verdict { action, rule: Some(r.clone()), segment: None, unclear: true };
                 }
             }
             out
         }
         _ => match best(rules, tool, &call, None) {
-            Some(r) => Verdict { action: r.action, rule: Some(r.clone()), segment: None },
+            Some(r) => Verdict { action: r.action, rule: Some(r.clone()), segment: None, unclear: false },
             None => Verdict::allow(),
         },
     }
@@ -160,15 +188,19 @@ pub fn always_allow_rule(rules: &[Rule], tool: &str, args: &str) -> Option<Rule>
     let call = view(tool, parsed.as_ref());
     let allow = |subject| Rule { subject, action: Action::Allow };
     let candidates = match &call {
-        Call::Shell(_) => {
+        Call::Shell(script) => {
             let seg = decide(rules, tool, args).segment?;
+            let runs_others = script.parts.iter().find(|p| p.text == seg || p.raw == seg).is_none_or(Part::runs_others);
             let words: Vec<&str> = seg.split_whitespace().collect();
             let narrow = match words.as_slice() {
-                [prog, next, ..] if !next.starts_with('-') => format!("{prog} {next} *"),
-                [prog, ..] => format!("{prog} *"),
-                [] => return None,
+                [prog, next, ..] if !next.starts_with('-') && !(runs_others && next.contains(['*', '\'', '"'])) => Some(format!("{prog} {next} *")),
+                // A shell or `sudo` alone would allow every command.
+                [prog, ..] if !runs_others => Some(format!("{prog} *")),
+                _ => None,
             };
-            vec![allow(Subject::Command(narrow)), allow(Subject::Command(seg))]
+            // A pattern with the command's own `*` in it would match more.
+            let exact = Some(seg).filter(|s| !(runs_others && s.contains('*')));
+            narrow.into_iter().chain(exact).map(|c| allow(Subject::Command(c))).collect()
         }
         Call::Mcp { server, tool: t } => vec![allow(Subject::Mcp { server: server.to_string(), name: Some(t.to_string()) })],
         Call::Patch { deletes: true } => vec![allow(Subject::FileDelete)],
@@ -212,63 +244,6 @@ pub fn glob(pattern: &str, text: &str) -> bool {
         }
     }
     p[pi..].iter().all(|c| *c == b'*')
-}
-
-/// The parts of a shell command, split outside quotes on `&&`, `||`, `;`,
-/// `|`, `&` and newlines, each without leading `NAME=value` assignments or
-/// a leading `env` and its assignments.
-pub fn segments(command: &str) -> Vec<String> {
-    let mut out = vec![];
-    let mut cur = String::new();
-    let mut quote: Option<char> = None;
-    let mut chars = command.chars().peekable();
-    while let Some(c) = chars.next() {
-        match (quote, c) {
-            (Some(q), _) if c == q => {
-                quote = None;
-                cur.push(c);
-            }
-            (Some('"'), '\\') | (None, '\\') => {
-                cur.push(c);
-                if let Some(n) = chars.next() {
-                    cur.push(n);
-                }
-            }
-            (Some(_), _) => cur.push(c),
-            (None, '\'' | '"') => {
-                quote = Some(c);
-                cur.push(c);
-            }
-            (None, ';' | '\n' | '|' | '&') => {
-                if (c == '|' || c == '&') && chars.peek() == Some(&c) {
-                    chars.next();
-                }
-                out.push(std::mem::take(&mut cur));
-            }
-            (None, _) => cur.push(c),
-        }
-    }
-    out.push(cur);
-    out.iter().map(|s| normalize(s)).filter(|s| !s.is_empty()).collect()
-}
-
-fn is_assignment(word: &str) -> bool {
-    match word.split_once('=') {
-        Some((name, _)) => !name.is_empty() && name.chars().all(|c| c == '_' || c.is_ascii_alphanumeric()) && !name.starts_with(|c: char| c.is_ascii_digit()),
-        None => false,
-    }
-}
-
-fn normalize(segment: &str) -> String {
-    let mut rest = segment.trim();
-    loop {
-        let word = rest.split_whitespace().next().unwrap_or("");
-        if word.is_empty() || !(is_assignment(word) || word == "env") || word.contains(['\'', '"']) {
-            break;
-        }
-        rest = rest[word.len()..].trim_start();
-    }
-    rest.to_string()
 }
 
 /// What a card shows as the call's subject: the command, `server / tool`,
@@ -361,7 +336,7 @@ mod tests {
             ("shell", sh("echo \"a && rm x\""), Ask),
             ("shell", sh("FOO=1 BAR=2 git status"), Allow),
             ("shell", sh("env FOO=1 git status"), Allow),
-            ("shell", sh("sudo git push origin main"), Ask),
+            ("shell", sh("sudo git push origin main"), Deny),
             ("shell", sh("GIT STATUS"), Ask),
             ("mcp", call("github", "create_issue"), Allow),
             ("mcp", call("notion", "create_page"), Ask),
@@ -438,7 +413,6 @@ mod tests {
         assert_eq!(always_allow_rule(&asks, "shell", &sh("git push origin main")), Some(cmd("git push *", Allow)));
         assert_eq!(always_allow_rule(&asks, "shell", &sh("echo preview-check")), Some(cmd("echo preview-check *", Allow)));
         assert_eq!(always_allow_rule(&asks, "shell", &sh("ls -la")), Some(cmd("ls *", Allow)));
-        assert_eq!(always_allow_rule(&asks, "shell", &sh("sudo git push")), Some(cmd("sudo git *", Allow)));
         // A more literal ask rule beats `git push *`; the exact command does not lose to it.
         let literal = vec![cmd("git push origin main --force*", Ask)];
         assert_eq!(always_allow_rule(&literal, "shell", &sh("git push origin main --force")), Some(cmd("git push origin main --force", Allow)));
@@ -448,6 +422,86 @@ mod tests {
         let del = json!({"patch_text": "*** Delete File: a"}).to_string();
         assert_eq!(always_allow_rule(&restricted_defaults(), "patch", &del), Some(Rule { subject: Subject::FileDelete, action: Allow }));
         assert_eq!(always_allow_rule(&restricted_defaults(), "web", "{}"), Some(tool("web", Allow)));
+    }
+
+    #[test]
+    fn hidden_nested_and_wrapped_commands_meet_their_rules() {
+        let forms = [
+            "# don't skip the tests\ngit push origin main",
+            "cat <<EOF\nit's fine\nEOF\ngit push origin main",
+            "GIT_SSH_COMMAND=\"ssh -v\" git push origin main",
+            "echo $(git push origin main)",
+            "echo \"`git push origin main`\"",
+            "if true; then (git push origin main); fi",
+            "bash -c 'git push origin main'",
+            "sudo -u me git push origin main",
+            "env -i git push origin main",
+            "timeout 60 git push origin main 2>&1",
+            "eval git push origin main",
+            "echo origin | xargs git push",
+        ];
+        for c in forms {
+            for action in [Ask, Deny] {
+                assert_eq!(decide(&[cmd("git push *", action)], "shell", &sh(c)).action, action, "{c}");
+            }
+            // An allow for the inner command says nothing about the others.
+            let rules = [cmd("git push *", Allow), tool("shell", Ask)];
+            let alone = shell::parse(c).parts.len() == 1;
+            assert_eq!(decide(&rules, "shell", &sh(c)).action, if alone { Allow } else { Ask }, "{c}");
+        }
+        for text in ["echo '$(git push origin main)'", "# git push origin main", "cat <<'EOF'\ngit push origin main\n$(git push x)\nEOF"] {
+            assert_eq!(decide(&[cmd("git push *", Deny)], "shell", &sh(text)).action, Allow, "{text}");
+        }
+        assert_eq!(decide(&[cmd("timeout *", Allow), tool("shell", Ask)], "shell", &sh("timeout 5 rm x")).action, Ask, "a rule for the starter does not cover what it starts");
+    }
+
+    #[test]
+    fn an_allow_rule_covers_a_file_write_only_when_it_says_so() {
+        let judged = |allow: &str, c: &str| decide(&[cmd(allow, Allow), tool("shell", Ask)], "shell", &sh(c)).action;
+        for c in ["cargo test", "cargo test 2>&1", "cargo test &> /dev/null", "cargo test --lib > /dev/null 2>&1"] {
+            assert_eq!(judged("cargo test *", c), Allow, "{c}");
+        }
+        for c in ["cargo test > out.log", "cargo test &> out.log", "cargo test 2>> \"$LOG\"", "{ cargo test; } > f"] {
+            assert_eq!(judged("cargo test *", c), Ask, "{c}");
+        }
+        assert_eq!(judged("cargo test * > *", "cargo test --lib > out.log"), Allow);
+        assert_eq!(judged("cargo test '>' *", "cargo test '>' x > out.log"), Ask, "a quoted > is text");
+        for c in ["cargo test > out.log", "cargo test 2>&1"] {
+            assert_eq!(decide(&[cmd("cargo test", Deny)], "shell", &sh(c)).action, Deny, "{c}");
+        }
+    }
+
+    #[test]
+    fn an_unclear_command_is_refused_asked_or_run_by_the_shell_rules_there_are() {
+        let c = sh("git push \"unclosed");
+        let got = |rules: &[Rule]| {
+            let v = decide(rules, "shell", &c);
+            (v.action, v.unclear)
+        };
+        assert_eq!(got(&[cmd("rm *", Deny), cmd("git *", Allow)]), (Deny, true));
+        assert_eq!(got(&[cmd("git *", Allow), cmd("rm *", Ask)]), (Ask, true));
+        assert_eq!(got(&[cmd("git *", Allow)]), (Ask, true));
+        assert_eq!(got(&[tool("shell", Ask)]), (Ask, true));
+        assert_eq!(got(&[tool("read", Deny)]), (Allow, false), "no rule about the shell");
+        assert_eq!(always_allow_rule(&[tool("shell", Ask)], "shell", &c), None);
+    }
+
+    #[test]
+    fn always_allow_never_covers_every_use_of_a_shell_or_wrapper() {
+        let asks = vec![tool("shell", Ask)];
+        assert_eq!(always_allow_rule(&asks, "shell", &sh("cargo test 2>&1")), Some(cmd("cargo test *", Allow)));
+        assert_eq!(always_allow_rule(&asks, "shell", &sh("timeout 60 cargo test")), Some(cmd("cargo test *", Allow)));
+        assert_eq!(always_allow_rule(&asks, "shell", &sh("bash build.sh -v")), Some(cmd("bash build.sh *", Allow)));
+        assert_eq!(always_allow_rule(&asks, "shell", &sh("echo hi > out.txt")), Some(cmd("echo hi > out.txt", Allow)));
+        let ls_ok = vec![cmd("ls *", Allow), tool("shell", Ask)];
+        assert_eq!(always_allow_rule(&ls_ok, "shell", &sh("sudo -n ls")), Some(cmd("sudo -n ls", Allow)));
+        for c in ["bash", "/bin/bash -l", "sudo -s", "sudo -u root ls", "bash -c 'ls'", "bash -c 'ls *'", "\"bash\" -c 'ls'", "xargs ls", "sudo ls *", "eval 'ls *'", "env -i"] {
+            if let Some(Rule { subject: Subject::Command(p), .. }) = always_allow_rule(&ls_ok, "shell", &sh(c)) {
+                for other in ["bash -c 'rm x'", "sudo rm x", "sudo -u root rm x", "xargs rm", "eval 'rm x'", "eval 'ls ; rm x'"] {
+                    assert!(!glob(&p, other), "{c} suggests {p}, which covers {other}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -463,15 +517,6 @@ mod tests {
         assert!(glob("echo *é*", "echo café crème"));
         assert!(glob("echo ?", "echo ?") && !glob("echo ?", "echo é"), "no single-character wildcard");
         assert!(!glob("echo *é", "echo cafè"));
-    }
-
-    #[test]
-    fn segments_split_outside_quotes() {
-        assert_eq!(segments("a && b || c; d | e & f\ng"), vec!["a", "b", "c", "d", "e", "f", "g"]);
-        assert_eq!(segments("echo 'x; y' && echo \"a | b\""), vec!["echo 'x; y'", "echo \"a | b\""]);
-        assert_eq!(segments("echo a\\;b"), vec!["echo a\\;b"]);
-        assert_eq!(segments("A=1 env B=2 git push"), vec!["git push"]);
-        assert_eq!(segments("  "), Vec::<String>::new());
     }
 
     #[test]

@@ -460,3 +460,35 @@ async fn an_mcp_rule_holds_for_every_spelling_of_the_tool() {
     run.finish().await;
     assert_eq!(run.result("m1"), "ran send_email", "the call that was judged is the one that runs");
 }
+
+/// A command the rules cannot check from its text: refused when a rule denies
+/// some command, else asked about, without an Always allow; refused with
+/// nobody there; and it runs when there are no rules.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unclear_command_is_refused_or_asked_about() {
+    root();
+    let command = json!({"command": "bash -c \"$SCRIPT\""}).to_string(); // posix-only: RecordShell never runs it
+    rules("[{tool: shell, command: 'git push *', action: deny}]");
+    let run = start("unclear-deny", &[("s1", "shell", &command)], None).await;
+    run.finish().await;
+    let text = run.result("s1");
+    assert!(text.starts_with("Error: Denied: the command cannot be checked") && text.contains("shell: git push *: deny"), "{text}");
+
+    rules("[{tool: shell, command: 'bash *', action: allow}, {tool: shell, action: ask}]");
+    let run = start("unclear-ask", &[("s1", "shell", &command)], None).await;
+    let (card, _) = run.card().await;
+    assert_eq!(card.reasons, [approvals::Reason::Unclear]);
+    assert_eq!(card.always, None);
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+    assert_eq!(run.result("s1"), "bash -c \"$SCRIPT\"");
+
+    let run = start("unclear-unattended", &[("s1", "shell", &command)], Some(uuid::Uuid::now_v7().to_string())).await;
+    run.finish().await;
+    assert_eq!(run.mark("s1").await.as_deref(), Some("refused_unattended"));
+
+    rules("[]");
+    let run = start("unclear-free", &[("s1", "shell", &command)], None).await;
+    run.finish().await;
+    assert_eq!(run.mark("s1").await, None);
+}

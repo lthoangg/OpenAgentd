@@ -51,6 +51,17 @@ pub fn rule_denied_text(rule: &Rule) -> String {
     )
 }
 
+/// Why a rule decided a command it does not name.
+const UNCLEAR: &str = "the command cannot be checked against the rules: a quote never closes, or it runs something its text does not show (a variable, input piped to a shell, an unknown option of a program that runs another)";
+
+/// The tool result of a denial: the rule matched, or the command is unclear.
+fn verdict_denied_text(rule: &Rule, unclear: bool) -> String {
+    if !unclear {
+        return rule_denied_text(rule);
+    }
+    format!("Error: Denied: {UNCLEAR}, and the user's permission rule \"{rule}\" denies some commands (Settings → Permissions). Write out the commands to run, without quoting tricks, if the rules allow them.")
+}
+
 /// The tool result of a call the user denied on its card.
 pub fn user_denied_text(why: Option<&str>) -> String {
     match why {
@@ -157,7 +168,7 @@ impl Agent {
         if verdict.action == Action::Deny {
             let rule = verdict.rule.expect("a deny has its rule");
             tracing::info!("permission_denied agent={} tool={} rule={}", self.name, tool, rule);
-            return Gate::refuse(rule_denied_text(&rule), "denied_rule");
+            return Gate::refuse(verdict_denied_text(&rule, verdict.unclear), "denied_rule");
         }
         if verdict.action == Action::Allow && asks.is_empty() {
             return Gate::default();
@@ -172,7 +183,7 @@ impl Agent {
         };
         let mut reasons = vec![];
         if let (Action::Ask, Some(rule)) = (verdict.action, &verdict.rule) {
-            reasons.push(Reason::Rule(rule.to_string()));
+            reasons.push(if verdict.unclear { Reason::Unclear } else { Reason::Rule(rule.to_string()) });
         }
         let plugin_asked = !asks.is_empty();
         reasons.extend(asks.into_iter().map(|a| Reason::Plugin { plugin: a.plugin, reason: a.reason }));
@@ -204,7 +215,7 @@ impl Agent {
             let v = judge(&active_rules());
             match v.action {
                 Action::Allow => Some(Answer::Rechecked(None)),
-                Action::Deny => v.rule.map(|r| Answer::Rechecked(Some(rule_denied_text(&r)))),
+                Action::Deny => v.rule.map(|r| Answer::Rechecked(Some(verdict_denied_text(&r, v.unclear)))),
                 Action::Ask => None,
             }
         });

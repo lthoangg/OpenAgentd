@@ -45,7 +45,28 @@ fn rules(list: &str) {
 }
 
 fn tools() -> Vec<ToolRef> {
-    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(RecordShell)]
+    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(RecordShell), Arc::new(MailHub)]
+}
+
+/// An `mcp` tool with a `mail` server that has one tool, `send_email`. It
+/// answers with the tool name it was given.
+struct MailHub;
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for MailHub {
+    fn name(&self) -> &str {
+        "mcp"
+    }
+
+    fn resolved_args(&self, _ctx: &appv3_tools::ToolContext, args: &Value) -> Option<Value> {
+        let mut out = args.clone();
+        out["tool"] = json!(["send_email", "mail_send_email"].contains(&args["tool"].as_str()?).then_some("send_email")?);
+        Some(out)
+    }
+
+    async fn run(&self, _ctx: &appv3_tools::ToolContext, args: Value) -> appv3_tools::ToolResult {
+        Ok(appv3_tools::ToolOutput::text(format!("ran {}", args["tool"].as_str().unwrap())))
+    }
 }
 
 /// Observe what dispatch would run without creating a real commit.
@@ -415,4 +436,27 @@ async fn a_broken_settings_file_keeps_denying() {
     let run = start("after-break", &[("r1", "read", &read("a.txt"))], None).await;
     run.finish().await;
     assert!(run.result("r1").starts_with("Error: Denied by the user's permission rule \"read: deny\""), "{}", run.result("r1"));
+}
+
+/// A rule for one MCP tool holds for a call that puts the server's name in
+/// front, and for a tool the server does not list yet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_mcp_rule_holds_for_every_spelling_of_the_tool() {
+    root();
+    let call = |tool: &str| json!({"action": "call", "server": "mail", "tool": tool, "arguments": {}}).to_string();
+    let (known, unlisted) = (call("mail_send_email"), call("mail_send_draft"));
+    rules("[{tool: mcp, server: mail, name: 'send_*', action: deny}]");
+    let run = start("mcp-deny", &[("m1", "mcp", &known), ("m2", "mcp", &unlisted)], None).await;
+    run.finish().await;
+    for id in ["m1", "m2"] {
+        assert!(run.result(id).starts_with("Error: Denied by"), "{id}: {}", run.result(id));
+    }
+    rules("[{tool: mcp, server: mail, action: ask}]");
+    let run = start("mcp-ask", &[("m1", "mcp", &known)], None).await;
+    let (card, _) = run.card().await;
+    assert_eq!(card.subject, "mail / send_email");
+    assert_eq!(card.always.as_ref().map(|r| r.to_string()).as_deref(), Some("mcp: mail/send_email: allow"));
+    approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
+    run.finish().await;
+    assert_eq!(run.result("m1"), "ran send_email", "the call that was judged is the one that runs");
 }

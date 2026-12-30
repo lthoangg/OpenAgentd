@@ -74,6 +74,22 @@ fn view<'a>(tool: &str, args: Option<&'a Value>) -> Call<'a> {
     }
 }
 
+/// `tool` without the server's name in front: the `mcp` tool also takes the
+/// `<server>_<tool>` name older transcripts used, `<server>.<tool>`, and
+/// `<plugin>/<tool>`, how Settings names a plugin's tool.
+pub fn without_server<'a>(server: &str, tool: &'a str) -> Option<&'a str> {
+    tool.strip_prefix(server)?.strip_prefix(['_', '.', '/'])
+}
+
+/// An `mcp` call's arguments with the server's name taken off the tool's.
+pub(crate) fn other_spelling(tool: &str, args: &str) -> Option<String> {
+    let mut args = serde_json::from_str::<Value>(args).ok()?;
+    let Call::Mcp { server, tool } = view(tool, Some(&args)) else { return None };
+    let bare = without_server(server, tool)?.to_string();
+    args["tool"] = Value::String(bare);
+    Some(args.to_string())
+}
+
 /// Whether a patch deletes or moves a file (a move removes its source).
 fn patch_deletes(text: &str) -> bool {
     text.lines().map(str::trim_start).any(|l| l.starts_with("*** Delete File:") || l.starts_with("*** Move to:"))

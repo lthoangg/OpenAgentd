@@ -434,7 +434,7 @@ impl Agent {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
                 }
-                let gate = self.permission_gate(ctx, unattended, &mut call, asks, Some(slot)).await;
+                let gate = self.permission_gate(ctx, unattended, tools.get(&call.function.name).map(|t| (t, &tctx)), &mut call, asks, Some(slot)).await;
                 *permission.lock().unwrap() = gate.mark;
                 if let Some(refusal) = gate.refusal {
                     return Ok((refusal, (None, None)));

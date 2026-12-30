@@ -107,6 +107,13 @@ fn run_telemetry_concurrent_local_and_server_turns_have_distinct_roots() {
         assert_eq!(ran.code, 0, "{}", ran.stderr);
         assert_eq!(child.join().unwrap().code, 0);
     });
+    // The server writes spans once a second, and on Windows stopping it is a
+    // forced kill that loses what is not written yet.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while run_roots(remote.path()).is_empty() {
+        assert!(Instant::now() < deadline, "the server never wrote its run");
+        std::thread::sleep(Duration::from_millis(50));
+    }
     drop(server);
     assert_eq!(server_requests.lock().unwrap().len(), 1);
     let requests = local_requests.lock().unwrap();

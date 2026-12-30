@@ -100,13 +100,15 @@ pub fn injected_keys() -> Vec<String> {
     keys
 }
 
-/// Load key-value pairs from an env file without overwriting existing environment variables.
+/// Load key-value pairs from an env file without overwriting existing
+/// environment variables. A line that cannot be set is skipped and reported
+/// by its number only: its value may be a secret.
 pub fn load_env_file(path: &Path) {
     if !path.exists() {
         return;
     }
     if let Ok(content) = std::fs::read_to_string(path) {
-        for line in content.lines() {
+        for (number, line) in (1..).zip(content.lines()) {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
@@ -114,6 +116,12 @@ pub fn load_env_file(path: &Path) {
             if let Some((key, val)) = line.split_once('=') {
                 let key = key.trim();
                 let mut val = val.trim();
+                // `set_var` panics on an empty name and on a NUL. A value that
+                // is one quote character opens a text the line does not close.
+                if key.is_empty() || key.contains('\0') || val.contains('\0') || val == "\"" || val == "'" {
+                    notice(format!("line {number} of {} is skipped: it is not a valid NAME=value", path.display()));
+                    continue;
+                }
                 if (val.starts_with('"') && val.ends_with('"')) || (val.starts_with('\'') && val.ends_with('\'')) {
                     val = &val[1..val.len() - 1];
                 }
@@ -195,5 +203,29 @@ mod tests {
         load_env_file(&env_path);
         assert_eq!(std::env::var("TEST_OPENAGENTD_USER_EXPORTED").unwrap(), "from_user");
         assert!(!child_env_blocklist().iter().any(|k| k == "TEST_OPENAGENTD_USER_EXPORTED"));
+    }
+
+    /// A line that cannot be set is skipped and named by its number, never
+    /// with its value: the file may hold secrets.
+    #[test]
+    fn a_malformed_line_is_skipped_and_the_rest_still_loads() {
+        let dir = tempdir().unwrap();
+        let env_path = dir.path().join(".env");
+        std::fs::write(
+            &env_path,
+            "TEST_OPENAGENTD_OPEN=\"\n=hidden1\nTEST_OPENAGENTD_NUL=hidden2\0x\nTEST_OPENAGENTD\0KEY=hidden3\nTEST_OPENAGENTD_EMPTY=''\nTEST_OPENAGENTD_AFTER='fine'\n",
+        )
+        .unwrap();
+        load_env_file(&env_path);
+        assert_eq!(std::env::var("TEST_OPENAGENTD_AFTER").unwrap(), "fine");
+        assert_eq!(std::env::var("TEST_OPENAGENTD_EMPTY").unwrap(), "");
+        assert!(std::env::var("TEST_OPENAGENTD_OPEN").is_err());
+        let file = env_path.display().to_string();
+        let said: Vec<String> = env_notices().into_iter().filter(|n| n.contains(&file)).collect();
+        assert_eq!(said.len(), 4, "{said:?}");
+        for (line, text) in (1..).zip(&said) {
+            assert!(text.contains(&format!("line {line} ")), "{text}");
+            assert!(!text.contains("hidden"), "{text}");
+        }
     }
 }

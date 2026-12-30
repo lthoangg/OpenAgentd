@@ -126,12 +126,7 @@ fn creds_from_json(v: &Value) -> Option<Creds> {
 /// records it. The CLI names a login-cache file the sha256 of this string,
 /// so it is the only way to tell whose cached token a file holds.
 fn login_session_arn(ini: &Ini, profile: &str) -> Option<String> {
-    for name in [format!("profile {profile}"), profile.to_string()] {
-        if let Some(arn) = ini.get(&name)?.get("login_session") {
-            return Some(arn.clone());
-        }
-    }
-    None
+    [format!("profile {profile}"), profile.to_string()].iter().find_map(|name| ini.get(name)?.get("login_session").cloned())
 }
 
 /// Whether a cached `expiresAt` is still in the future. A missing or
@@ -657,6 +652,20 @@ mod tests {
         );
         let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang"), &|_| None).unwrap_err();
         assert!(err.contains("aws login"), "the fix is to re-login this profile, got: {err}");
+    }
+
+    /// `[default]` has no `profile ` prefix, and a config may name any other
+    /// profile the same way.
+    #[test]
+    fn a_login_session_is_found_under_a_section_without_the_profile_prefix() {
+        for profile in ["default", "work"] {
+            let root = aws_home(
+                &format!("[{profile}]\nlogin_session = arn:aws:iam::222222222222:user/mine\n"),
+                &[("arn:aws:iam::111111111111:user/other", "2099-01-01T00:00:00Z", "ASIAOTHER"), ("arn:aws:iam::222222222222:user/mine", "2099-01-01T00:00:00Z", "ASIAMINE")],
+            );
+            let creds = resolve_aws_credentials_in(root.path(), Some(profile), &|_| None).unwrap();
+            assert_eq!(creds.0, "ASIAMINE", "[{profile}] signs with its own session");
+        }
     }
 
     #[test]

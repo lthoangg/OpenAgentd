@@ -131,32 +131,49 @@ pub fn read_text(resolved: &Path, rel: &str, offset: i64, limit: Option<i64>) ->
     let mut f = std::fs::File::open(resolved)?;
     let mut raw = Vec::new();
     (&mut f).take((MAX_READ_BYTES + 1) as u64).read_to_end(&mut raw)?;
-    if raw.len() > MAX_READ_BYTES {
+    let cut = raw.len() > MAX_READ_BYTES;
+    if cut {
         tracing::warn!("file_read_truncated path={} size={}", resolved.display(), raw.len());
         raw.truncate(MAX_READ_BYTES);
+        // The cut may fall inside a character; what is left of it would make
+        // the whole text decode as Latin-1.
+        if let Err(e) = std::str::from_utf8(&raw) {
+            if e.error_len().is_none() {
+                raw.truncate(e.valid_up_to());
+            }
+        }
     }
     if raw[..raw.len().min(BINARY_SNIFF_BYTES)].contains(&0) {
         let size = f.metadata().map(|m| m.len() as usize).unwrap_or(raw.len());
         return Ok(format!("[{rel} is a binary file ({} bytes); not shown. Use the shell (for example `file` or `xxd | head`) to inspect it.]", thousands(size)));
     }
     let text = decode_text(&raw);
+    // Of a cut file, every count is of the part that was read.
+    let part = format!("the first 5 MB of {rel}");
+    let (rel, note, more) = if cut {
+        let size = f.metadata().map(|m| m.len() as usize).unwrap_or(raw.len());
+        let note = format!("[Only {} ({} bytes) can be read. Use the shell for the rest, for example `sed -n '200000,200100p'` or `rg -n`.]\n", part, thousands(size));
+        (part.as_str(), note, "+")
+    } else {
+        (rel, String::new(), "")
+    };
     if offset == 1 && limit.is_none() {
-        return Ok(cap_for_context(&cap_long_lines(&text), rel));
+        return Ok(note + &cap_for_context(&cap_long_lines(&text), rel));
     }
     let lines = splitlines_keepends(&text);
     let total = lines.len();
     let start = (offset - 1).max(0) as usize;
     if start >= total {
-        return Ok(format!("[no content: offset {offset} is past the end of {rel}, which has {total} lines]"));
+        return Ok(format!("{note}[no content: offset {offset} is past the end of {rel}, which has {total} lines]"));
     }
     let end = match limit {
         None => total,
         Some(l) => total.min(start + l as usize),
     };
-    let header = format!("[{}-{}/{}]\n", start + 1, end, total);
+    let header = format!("[{}-{}/{total}{more}]\n", start + 1, end);
     let selected = lines[start..end].concat();
     let body = cap_long_lines(&selected);
-    Ok(cap_for_context(&(header + &body), rel))
+    Ok(note + &cap_for_context(&(header + &body), rel))
 }
 
 pub fn format_directory(resolved: &Path) -> std::io::Result<String> {
@@ -429,6 +446,33 @@ mod tests {
         assert_eq!(read_text(&p, "a.txt", 1, None).unwrap(), "l1\nl2\nl3\n");
         assert_eq!(read_text(&p, "a.txt", 2, Some(1)).unwrap(), "[2-2/3]\nl2\n");
         assert_eq!(read_text(&p, "a.txt", 9, None).unwrap(), "[no content: offset 9 is past the end of a.txt, which has 3 lines]");
+    }
+
+    /// A file longer than the read limit: the text before the limit decodes
+    /// wherever the cut falls, and nothing presents the lines read as all of
+    /// the file.
+    #[test]
+    fn a_file_past_the_read_limit_says_so() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("big.txt");
+        // "é" is two bytes: the four files put the cut on each byte of a line.
+        for pad in ["", "x", "xx", "xxx"] {
+            let line = "é\n";
+            std::fs::write(&p, format!("{pad}{}", line.repeat(2_000_000))).unwrap();
+            let some = read_text(&p, "big.txt", 1, Some(2)).unwrap();
+            let read = splitlines_keepends(&some).len();
+            assert!(some.ends_with(&format!("{pad}é\né\n")), "{some}");
+            assert!(some.starts_with("[Only the first 5 MB of big.txt"), "{some}");
+            assert_eq!(read, 4, "{some}");
+            assert!(some.contains("\n[1-2/17476"), "{some}");
+            assert!(some.contains("+]\n"), "the total is a lower bound: {some}");
+            let past = read_text(&p, "big.txt", 1_900_000, Some(5)).unwrap();
+            assert!(past.contains("is past the end of the first 5 MB of big.txt, which has 17476"), "{past}");
+            assert!(past.contains("shell"), "{past}");
+            let whole = read_text(&p, "big.txt", 1, None).unwrap();
+            assert!(whole.starts_with("[Only the first 5 MB of big.txt"), "{}", &whole[..80]);
+            assert!(whole.contains("context: the first 5 MB of big.txt is"), "{}", &whole[whole.len() - 300..]);
+        }
     }
 
     use crate::web::tests::{minimal_docx, minimal_pdf};

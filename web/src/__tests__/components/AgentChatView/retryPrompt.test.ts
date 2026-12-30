@@ -8,6 +8,7 @@ const postAgentChat = mock(async (..._args: unknown[]) => ({ status: 'accepted',
 
 mock.module('@/api/client', () => ({
   cancelQueuedMessage: mock(async () => {}),
+  pauseSessionGoal: mock(async () => {}),
   postAgentChat,
   postAgentCommand,
   resolveApiUrl: (url: string) => url,

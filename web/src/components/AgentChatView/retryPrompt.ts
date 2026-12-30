@@ -9,7 +9,9 @@ import type { MessageAttachment } from '@/api/types'
 import { restoredPromptText } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
+import { isTargetOpen, sendTarget } from '@/stores/useAgentStore/send-target'
 import { attachmentToFile } from './helpers'
+import { holdForComposer, sendFromComposer } from './heldMessages'
 
 /** ``@path`` mentions are re-attached server-side from ``mentions``; resending them as uploads would double them. */
 function uploadedAttachments(attachments: MessageAttachment[] | undefined): MessageAttachment[] {
@@ -18,6 +20,7 @@ function uploadedAttachments(attachments: MessageAttachment[] | undefined): Mess
 
 export async function retryLatestPrompt(workspace: string): Promise<boolean> {
   const store = useAgentStore.getState()
+  const target = sendTarget(store)
   const lead = store.leadName ? store.agentStreams[store.leadName] : undefined
   // A goal's own turns are hidden reminders, not something the user wrote:
   // retry the prompt before them (rewinding them too).
@@ -30,14 +33,11 @@ export async function retryLatestPrompt(workspace: string): Promise<boolean> {
   const attachments = uploadedAttachments(prompt.attachments)
   const files = (await Promise.all(attachments.map(attachmentToFile))).filter((file): file is File => file !== null)
   const mentions = Array.isArray(prompt.extra?.mentions) ? prompt.extra.mentions as string[] : undefined
-  const current = useAgentStore.getState()
-  const delivered = await current.sendMessage(prompt.content, files, {
-    workspace,
-    model: current.sessionModel || null,
-    thinkingLevel: current.sessionThinkingLevel || null,
-    mentions,
-  })
+  if (await sendFromComposer(workspace, prompt.content, files, mentions, false, target)) return true
   // The prompt is already rewound; a failed resend must not lose it.
-  if (!delivered) current.setPendingDraft({ content: restoredPromptText(prompt.content, prompt.extra) ?? '', attachments })
-  return delivered
+  const current = useAgentStore.getState()
+  if (target.sessionId && !isTargetOpen(current, target)) {
+    holdForComposer(target.sessionId, [{ content: restoredPromptText(prompt.content, prompt.extra) ?? '', files, mentions }])
+  } else current.setPendingDraft({ content: restoredPromptText(prompt.content, prompt.extra) ?? '', attachments })
+  return false
 }

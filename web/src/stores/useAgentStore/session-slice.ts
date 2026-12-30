@@ -151,17 +151,14 @@ export const createSessionSlice: StateCreator<
   },
 
   beginResolvedSession: (sessionId, options) => {
-    // Preserving the live turn is only correct while we stay on the *same*
-    // logical session: a background resolve that hands us the id of the
-    // session the optimistic message was just sent to (sessionId still null,
-    // or already this id) must not wipe that in-flight turn. Adopting a
-    // *different* persisted session is a switch — the previous session's
-    // streaming blocks and working flag belong to a chat we are leaving, so
-    // they must be dropped or they keep rendering (and `loadSession` then
-    // treats them as newer local content) under the new session id.
-    const staysOnSameSession =
-      get().sessionId === null || get().sessionId === sessionId
-    const preserveLocalSettings = staysOnSameSession && !isSettingsConfirmed(get().runSettingsState)
+    // The live turn stays only with its own session (again under this id).
+    // Opening another one is a switch, from a new chat whose first message is
+    // still out too: its streaming blocks and working flag must go, or they
+    // render under the new session's id and `loadSession` takes them for
+    // newer local content.
+    const staysOnSameSession = get().sessionId === sessionId
+    // A model picked before the first session resolved (`/` reopening the last one) is kept.
+    const preserveLocalSettings = (staysOnSameSession || get().sessionId === null) && !isSettingsConfirmed(get().runSettingsState)
     const isWorkingOrHasBlocks =
       isRunLive(get().sessionRun) ||
       Boolean(
@@ -170,7 +167,6 @@ export const createSessionSlice: StateCreator<
       )
     if (staysOnSameSession && isWorkingOrHasBlocks) {
       set((state) => {
-        if (sessionId) state.sessionId = sessionId
         if (!preserveLocalSettings) {
           state.sessionModel = options?.model ?? state.sessionModel
           state.sessionThinkingLevel = options?.thinkingLevel ?? state.sessionThinkingLevel

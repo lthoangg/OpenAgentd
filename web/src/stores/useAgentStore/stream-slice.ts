@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand'
 import { postAgentChat, postAgentCommand, agentStream } from '@/api/client'
 import { pageUnloading } from '@/stores/page-life'
+import { useToastStore } from '@/stores/useToastStore'
 import { NO_FAILURES, applyFailure } from './failure-state'
 import { NO_QUESTION, applyQuestionResolution, openQuestion } from './question-state'
 import { applyRevert } from './revert-state'
@@ -155,6 +156,17 @@ export const createStreamSlice: StateCreator<
 
   stopAgent: async (options) => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
+    const target = options?.target
+    if (target && target.generation !== generation) {
+      // Another session was opened since: stop the one it was pressed in, and leave the view alone.
+      if (!target.sessionId || !target.workspace) return
+      try {
+        await postAgentChat(null, target.sessionId, true, target.workspace, undefined, undefined, undefined, undefined, options?.keepGoal === true)
+      } catch (err) {
+        useToastStore.getState().push({ tone: 'error', title: "Couldn't stop the agent", description: err instanceof Error ? err.message : undefined })
+      }
+      return
+    }
     // Nothing runs, or an interrupt is already in flight: a second click sends nothing.
     if (!sessionId || !canRequestStop(get().sessionRun)) return
     const current = () => get().sessionId === sessionId && get()._sessionGeneration === generation

@@ -152,6 +152,7 @@ describe("removePendingMessage", () => {
     useAgentStore.getState().beginResolvedSession("s2", { workspace: "/w" })
     expect(useAgentStore.getState().queuedCancels).toEqual({})
     answer(true)
-    expect(await removing).toBe("failed")
+    // Its text is the caller's to keep: the server no longer has it.
+    expect(await removing).toBe("cancelled")
   })
 })

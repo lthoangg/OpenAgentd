@@ -113,6 +113,15 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     expect(await layers()).toEqual(docked)
   })
 
+  if (phone) await step("the wash lies once on Sessions too: no see-through box paints it again", async () => {
+    await page.getByRole("button", { name: "Back to Sessions" }).click()
+    const twice = () => page.evaluate(() => [...document.querySelectorAll("[data-sidebar-page], [data-sidebar-page] *")]
+      .filter((el) => { const s = getComputedStyle(el); return s.backgroundImage.includes("gradient") && s.backgroundColor === "rgba(0, 0, 0, 0)" })
+      .map((el) => el.outerHTML.slice(0, 120)))
+    await expect(page.locator("[data-sidebar-page]")).toBeVisible()
+    expect(await twice()).toEqual([])
+  })
+
   // Picked in this page's life, so no reload has started following it yet.
   await step("turning the plugin off puts Paper back for its mode; the other mode keeps its theme", async () => {
     await openAppearance()

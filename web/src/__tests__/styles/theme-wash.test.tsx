@@ -57,7 +57,6 @@ describe('theme gradient wash', () => {
       'html[data-theme-wash] [data-chat-shell]',
       'html[data-theme-wash] [data-stage]',
       'html[data-theme-wash] [data-stage-panel]',
-      'html[data-theme-wash] [data-sidebar-panel]',
       'html[data-theme-wash] [data-sidebar-page]',
       'html[data-theme-wash] [data-review-dock]',
       'html[data-theme-wash] [data-dock-strip]',
@@ -81,6 +80,8 @@ describe('theme gradient wash', () => {
     for (const sel of required) {
       expect(selectors).toContain(sel)
     }
+    // The phone's sidebar panel is see-through inside the washed Sessions page.
+    expect(selectors).not.toContain('html[data-theme-wash] [data-sidebar-panel]')
     // The inline composer is see-through inside the washed chat shell.
     expect(selectors).not.toContain('html[data-theme-wash] [data-focus-region="composer"]')
   })
@@ -116,5 +117,19 @@ describe('theme gradient wash', () => {
     expect(readSrc('components/settings/EditorSubHeader.tsx')).toContain('data-editor-kind=')
     expect(readSrc('components/SettingsModal.tsx')).toContain('data-settings-nav=')
     expect(readSrc('components/settings/SettingsMobileIndex.tsx')).toContain('data-settings-page=')
+  })
+
+  it('gives iOS, which ignores a fixed attachment, the wash on a fixed layer clipped to each bar', () => {
+    const ios = css.slice(css.indexOf('@supports (-webkit-touch-callout: none)'))
+    const rules = [...ios.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(',').map((s) => s.trim()), body: m[2] }))
+    const clipped = rules.find((r) => r.body.includes('clip-path: inset(0)'))
+    const layer = rules.find((r) => r.body.includes('position: fixed'))
+    expect(clipped?.selectors).toContain('html[data-theme-wash] header.mobile-safe-header')
+    expect(clipped?.selectors).toContain('html[data-theme-wash] [data-list-header]')
+    // Each box that gives up its own wash gets the layer, and the layer never escapes a box.
+    expect(layer?.selectors).toEqual(clipped?.selectors.map((s) => `${s}::before`))
+    expect(layer?.body).toContain('var(--theme-wash)')
+    // The composer's lists open above its box, so it is never clipped.
+    expect(clipped?.selectors.some((s) => s.includes('data-composer-dock'))).toBe(false)
   })
 })

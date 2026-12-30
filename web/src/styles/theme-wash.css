@@ -14,7 +14,6 @@
 html[data-theme-wash] [data-chat-shell],
 html[data-theme-wash] [data-stage],
 html[data-theme-wash] [data-stage-panel],
-html[data-theme-wash] [data-sidebar-panel],
 html[data-theme-wash] [data-sidebar-page],
 html[data-theme-wash] [data-review-dock],
 html[data-theme-wash] [data-dock-strip],
@@ -48,5 +47,56 @@ html[data-theme-wash] [data-agents-editor="phone"] {
   html[data-theme-wash][data-theme-drift] {
     --wash-drift-size: 200% 200%;
     --wash-drift: oa-wash-drift var(--motion-drift) var(--ease-in-out) infinite;
+  }
+}
+
+/* iOS WebKit ignores background-attachment: fixed and squeezes the whole
+ * gradient into each box: a 40px bar showed every stop. A fixed layer inside
+ * the box, clipped to it, shows the part of the wash that lies there. */
+@supports (-webkit-touch-callout: none) {
+  html[data-theme-wash] header.mobile-safe-header,
+  html[data-theme-wash] [data-list-header],
+  html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"],
+  html[data-theme-wash] [data-settings-modal] [data-editor-kind],
+  html[data-theme-wash] [data-settings-modal] main,
+  html[data-theme-wash] [data-settings-page] {
+    background-image: none;
+    animation: none;
+    clip-path: inset(0);
+  }
+
+  html[data-theme-wash] header.mobile-safe-header::before,
+  html[data-theme-wash] [data-list-header]::before,
+  html[data-theme-wash] [data-settings-modal] [data-slot="overlay-header"]::before,
+  html[data-theme-wash] [data-settings-modal] [data-editor-kind]::before,
+  html[data-theme-wash] [data-settings-modal] main::before,
+  html[data-theme-wash] [data-settings-page]::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: var(--app-vh, 100%);
+    pointer-events: none;
+    background-image: var(--theme-wash);
+    background-size: var(--wash-drift-size, auto);
+    animation: var(--wash-drift, none);
+  }
+
+  /* The bars at the bottom edge open lists above themselves, which a clip
+   * would cut: they paint the bottom of a wash as tall as the app instead. */
+  html[data-theme-wash] [data-composer-dock],
+  html[data-theme-wash] [data-computers-actions] {
+    background-size: 100% var(--app-vh, 100svh);
+    background-position: 0 100%;
+  }
+
+  /* Drifting, the wash is twice the app each way and starts at its top left
+   * corner, which from the bottom bar is one app height further up. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-theme-wash][data-theme-drift] [data-composer-dock],
+    html[data-theme-wash][data-theme-drift] [data-computers-actions] {
+      background-size: 200% calc(2 * var(--app-vh, 100svh));
+      background-position: 0 calc(100% + var(--app-vh, 100svh));
+    }
   }
 }

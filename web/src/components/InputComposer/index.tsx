@@ -33,6 +33,9 @@ import { usePastedTexts } from './pastedText'
 import { useNewLines } from './newLines'
 import { useComposerHandle, type ComposerSubmission } from './handle'
 import { useStopKey } from './useStopKey'
+import { useDictation } from './useDictation'
+import { VoiceButton } from '../voice/VoiceButton'
+import { isDictating } from '@/lib/voice/dictation-state'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 
 // Loaded when first needed: most sessions show none of them.
@@ -354,11 +357,18 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     resetHeightNow()
   }, [rememberPrompt, resetDraftState, resetHeightNow, setMenuIndex, setValue, setFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments])
 
+  // Speech into the draft (useDictation.ts). ``submit`` comes later: it reads the dictation.
+  const submitRef = useRef<(delivery?: SendDelivery) => void>(() => {})
+  const dictation = useDictation({
+    value, setValue, textareaRef, placeCaret, scheduleResize, disabled: disabled ?? false,
+    send: (delivery) => submitRef.current(delivery),
+  })
+
   // What the parent may do to the draft (handle.ts).
   useComposerHandle(ref, {
     textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
     setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
-    resetDraftState, placeCaret, resizeAfterLayout,
+    resetDraftState, placeCaret, resizeAfterLayout, abandonDictation: dictation.abandon,
   })
 
   const setTextareaRef = useCallback((node: HTMLTextAreaElement | null) => {
@@ -367,6 +377,11 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
 
   const submit = useCallback((delivery: SendDelivery = 'steer') => {
     if (disabled) return
+    // Send ends the speech; the message goes out once its last words are in.
+    if (isDictating(dictation.state)) {
+      dictation.stop(delivery)
+      return
+    }
     const trimmed = value.trim()
     const hasFeedback = pastedTexts.length > 0 || designFeedback.length > 0 || planComments !== null
     if (trimmed.length === 0 && files.length === 0 && !hasFeedback) return
@@ -413,11 +428,13 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       delivery,
     )
     clearAfterSubmit(message)
-  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, designFeedback, planComments, onValueChange, clearAfterSubmit])
+  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, designFeedback, planComments, onValueChange, clearAfterSubmit, dictation])
+  submitRef.current = submit
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (undoPasteAsChip(e)) return
+    if (dictation.undo(e)) return
 
     // Word-by-word caret movement (Alt/Ctrl+Arrow) is native textarea
     // behaviour; `onSelect` keeps the mention picker in sync afterwards.
@@ -439,8 +456,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     }
   }
 
-  // esc esc stops the run; typing disarms the first esc (useStopKey.ts).
-  const escStop = useStopKey({ canStop: isStreaming && !disabled && stopPhase !== 'interrupting', onStop, rootRef: textareaRef })
+  // esc esc stops the run (one esc cancels a dictation instead); typing disarms the first esc (useStopKey.ts).
+  const escStop = useStopKey({ canStop: isStreaming && !disabled && stopPhase !== 'interrupting' && !isDictating(dictation.state), onStop, rootRef: textareaRef })
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const nextValue = e.target.value
@@ -609,6 +626,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         textareaRef={textareaRef}
         fileRefs={fileRefs}
         mentions={mentions.length > 0 ? mentions : undefined}
+        liveWords={dictation.words}
       />
       <textarea
         ref={setTextareaRef}
@@ -731,7 +749,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         >
           {plusEl}
         </div>
-        {/* Every control sits by the plus; only Send (and its hints) on the right. */}
+        {/* Every control sits by the plus; only the microphone and Send (and its hints) on the right. */}
         {deck}
         {deckEnd}
         <div className="min-w-0 flex-1" />
@@ -743,6 +761,13 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
           </span>
         )}
         {escStop.hint && <span role="status" className="oa-stage-fade shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
+        <VoiceButton
+          dictation={dictation}
+          disabled={disabled}
+          className={actionBtnClass}
+          keepKeyboard={keepKeyboard}
+          refocusAfterTap={refocusAfterTap}
+        />
         <SendButton
           hasMessage={hasMessage}
           isStreaming={isStreaming}

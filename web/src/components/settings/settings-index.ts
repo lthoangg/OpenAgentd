@@ -36,6 +36,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'chat', label: 'Chat width', keywords: ['full width', 'wide', 'column', 'table', 'layout'] },
   { section: 'chat', label: 'Detail', keywords: ['simple', 'full', 'reader', 'detailed', 'transcript', 'style', 'thinking', 'tool calls', 'chat layout', 'chat'] },
   { section: 'chat', label: 'Open the Preview tab', keywords: ['previews', 'preview', 'canvas', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
+  { section: 'voice', label: 'Microphone', keywords: ['mic', 'input device', 'headset', 'voice', 'speech'] },
+  { section: 'voice', label: 'Languages', keywords: ['speech model', 'download', 'vietnamese', 'english', 'voice', 'dictation', 'language', 'storage'] },
   // General: Desktop app (the desktop app's own page)
   { section: 'desktop', label: 'Open at login', keywords: ['startup', 'autostart', 'launch', 'boot', 'background', 'sign in', 'login items'], desktopOnly: true },
   { section: 'desktop', label: 'Agent status in the notch', keywords: ['notch', 'island', 'menu bar', 'macos', 'status'], desktopOnly: true },

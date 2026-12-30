@@ -21,6 +21,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   appearance: [`${P}/settings.general.tsx`],
   keyboard: [`${P}/settings.keyboard.tsx`],
   chat: [`${P}/settings.general.tsx`],
+  voice: [`${P}/settings.voice.tsx`],
   desktop: [`${P}/settings.desktop.tsx`, 'components/settings/StartupSection.tsx'],
   models: [`${P}/settings.models.tsx`],
   agents: [`${P}/settings.agents.tsx`],

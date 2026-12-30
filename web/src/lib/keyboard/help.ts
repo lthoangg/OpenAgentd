@@ -77,6 +77,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         app('sessionSettings', 'Model and thinking'),
         app('runThinking', 'Thinking level'),
         app('focusChat', 'Focus the message input'),
+        app('dictate', 'Start or stop talking'),
         keys('Earlier and later sent messages', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
         keys('Previous prompt', promptKeys.previous),
         keys('Next prompt', promptKeys.next),

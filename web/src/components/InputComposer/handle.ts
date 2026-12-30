@@ -39,12 +39,13 @@ interface ComposerHandleDeps {
   resetDraftState: () => void
   placeCaret: (at: number) => void
   resizeAfterLayout: (after?: () => void) => void
+  abandonDictation: () => void
 }
 
 export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
   textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
   setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
-  resetDraftState, placeCaret, resizeAfterLayout,
+  resetDraftState, placeCaret, resizeAfterLayout, abandonDictation,
 }: ComposerHandleDeps) {
   const isEmpty = () =>
     value.trim().length === 0 && files.length === 0 && pastedTexts.length === 0 && designFeedback.length === 0 && !planComments
@@ -62,6 +63,8 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
       else el.focus({ preventScroll: true })
     },
     setValue: (text, options) => {
+      // Another draft: speech meant for this one must not run on into it.
+      abandonDictation()
       // A restored message's blocks come back as chips.
       const split = splitMessageBlocks(text)
       setValue(split.text)

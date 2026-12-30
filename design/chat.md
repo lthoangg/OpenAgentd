@@ -128,12 +128,13 @@ phone keeps the system's indicator. Under the text sits the run deck, which
 says how the next message runs:
 
 ```
-[+•] [model · Level · Account ▾] (ring)                  [Send]
+[+•] [model · Level · Account ▾] (ring)          (mic)  [Send]
 ```
 
 Every control in the deck is one height, the same steps as Send: 28px on
 desktop, 32px in a narrow mouse window, 36px on touch. The run chip and the
-ring sit by the "+" at every width, away from Send. A phone keeps the
+ring sit by the "+" at every width, away from Send; only the microphone
+is beside it. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's
 Button floor), Send is a 32px circle, and `touch-hit` grows their touch
 area to 44px; the message
@@ -226,6 +227,16 @@ stacked chip (below) is 36px: its two lines need it.
   splitting into Steer and the delivery chevron mid-turn changes no height.
   While a run goes it is the ■ Stop; a first Escape shows "esc again to
   stop" beside it, and a second one stops.
+- **The microphone** (`components/voice/`) turns speech into text on the
+  device. A click or ⌘; starts and stops, a hold talks until the release.
+  While it listens it is one slim control on the keycap wash, 24px (28px on
+  touch): a filled square to stop, five bars that follow the microphone's
+  level, the time, then after a hairline the language as its code, which
+  switches with a click once a second one is added. Words land at the caret:
+  the ones that may still change in the muted tone, settled ones in ink.
+  Escape puts the draft back, ⌘Z right after takes the dictation back, and
+  Send waits for the last words. The first use and every failure open a card
+  at the button (a bottom sheet on a phone), never a toast.
 - **The tray** above the text holds what waits on the composer: the side
   question, the Undo notice and the "↓ N new" chip. Queued messages wait at
   the bottom of the transcript, under the running turn, faded, with Edit

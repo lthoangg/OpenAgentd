@@ -19,10 +19,11 @@ import { useUIStore, _registerCloseSettings } from './useUIStore'
  * `-new` / `-edit` are the drill-down editors of a list.
  */
 const SETTINGS_SECTION_IDS = [
-  // General: Appearance, Chat, and the desktop app's own page.
+  // General: Appearance, Chat, Voice, and the desktop app's own page.
   'appearance',
   'keyboard',
   'chat',
+  'voice',
   'desktop',
   // Remote control: Local servers, Account devices.
   'local_servers',

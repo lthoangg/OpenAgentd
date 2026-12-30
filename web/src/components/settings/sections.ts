@@ -21,6 +21,7 @@ import {
   KeyRound,
   MessageSquare,
   MessagesSquare,
+  Mic,
   MonitorSmartphone,
   Palette,
   Plug,
@@ -88,6 +89,7 @@ const SECTION_DEFS = {
   appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], icon: Palette, group: 'general' },
   keyboard: { label: 'Keyboard shortcuts', description: 'Change any shortcut, for the app and for plugins', keywords: ['general', 'keys', 'keymap', 'keybindings', 'hotkeys', 'rebind'], icon: Keyboard, group: 'general', capability: 'api.keybindings', keyboardOnly: true },
   chat: { label: 'Session view', description: 'How much detail sessions show, how wide they are, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
+  voice: { label: 'Voice', description: 'Talk instead of typing: languages and microphone', keywords: ['general', 'speech', 'dictation', 'dictate', 'microphone', 'mic', 'speech to text', 'transcription'], icon: Mic, group: 'general' },
   desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.
   models: { label: 'Model providers', description: 'Providers, keys and accounts', keywords: ['agent', 'models', 'providers', 'provider', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },

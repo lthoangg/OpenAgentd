@@ -82,6 +82,7 @@ App commands and their defaults (all with `Mod`):
 | `app.save` | S | `app.shortcutsHelp` | / |
 | `app.historyBack` | [ | `app.historyForward` | ] |
 | `app.openGit` | Shift+G | `app.dockTab1` … `app.dockTab9` | 1 … 9 |
+| `app.dictate` | ; | | |
 
 ## Snippets
 

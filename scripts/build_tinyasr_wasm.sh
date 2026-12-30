@@ -49,7 +49,9 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 mkdir -p "$OUT"
-gzip -9nc "$wasm" > "$OUT/tinyasr.wasm.gz"
+# Not named .gz: static servers then send it as a compressed transfer, and the
+# page unpacks it twice.
+gzip -9nc "$wasm" > "$OUT/tinyasr.bin"
 echo "$sum  tinyasr.wasm" > "$OUT/tinyasr.wasm.sha256"
 cp "$work/src/LICENSE" "$OUT/LICENSE-tinyasr.txt"
 echo "Wrote $OUT ($sum)."

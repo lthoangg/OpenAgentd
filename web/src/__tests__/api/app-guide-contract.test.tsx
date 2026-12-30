@@ -58,7 +58,14 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "About the user"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "Voice", "About the user"])
+  })
+
+  it("names the microphone's place and the Voice page as the app has them", () => {
+    const source = (path: string) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8")
+    expect(rule("Voice")).toContain("the microphone beside Send")
+    expect(rule("Voice")).toContain(`Settings → ${sectionDef("voice")?.label} picks languages`)
+    expect(source("components/InputComposer/index.tsx")).toMatch(/<VoiceButton[^>]*\/>\s*<SendButton/)
   })
 
   it("names the Plugins page, its buttons and the install link as the app has them", () => {

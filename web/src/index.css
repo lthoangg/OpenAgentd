@@ -1198,6 +1198,33 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   animation: tool-row-enter var(--motion-base) var(--ease-out);
 }
 
+/* A dictated word (InputComposer/overlay.tsx): a new one rises into place, a
+ * corrected one fades over the old. Inline-block only so it can move; a word
+ * that could wrap inside itself only fades, to wrap as the textarea does. */
+@keyframes oa-word-rise {
+  from { opacity: 0; transform: translateY(5px); }
+}
+.oa-word-rise {
+  display: inline-block;
+  animation: oa-word-rise var(--motion-base) var(--ease-out);
+}
+.oa-word-fade { animation: oa-fade-in var(--motion-fast) var(--ease-out); }
+
+/* The microphone's level (voice/ListeningControl.tsx): `--voice-level`, 0 to
+ * 1, is written on the group about 12 times a second. */
+.oa-voice-level > i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleY(calc(0.18 + 0.82 * var(--voice-level, 0) * var(--reach)));
+  transition: transform var(--motion-instant) var(--ease-linear);
+}
+@media (prefers-reduced-motion: reduce) {
+  .oa-word-rise, .oa-word-fade { animation: none; }
+  .oa-voice-level > i { transition: none; transform: scaleY(var(--reach)); }
+}
+
 /* Mark pulse — the logo's running line breathes while the app loads (loaders only;
    the boot loader in index.html has its own copy). Opacity only. */
 @keyframes oa-mark-pulse {

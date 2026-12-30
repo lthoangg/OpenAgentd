@@ -20,6 +20,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 
 import { buildMentionLookup, findCommittedMentions, type FileRef } from './mentions'
 import { composerMaxHeight } from './autosize'
+import type { LiveWord } from '@/lib/voice/splice'
 
 /**
  * The message text's size and line height, worn by the textarea and the
@@ -50,7 +51,42 @@ interface MentionOverlayProps {
   fileRefs: readonly FileRef[]
   /** Explicitly selected mentions. */
   mentions?: string[]
+  /** Words being dictated (``useDictation``), in order: drawn one by one so only a new or corrected one moves. */
+  liveWords?: readonly LiveWord[]
 }
+
+/** Text that may break inside a word: raised as a block, it would wrap apart from the textarea's. */
+const BREAKS_INSIDE = /[^\p{L}\p{N}\p{M}.,!?;:'"]/u
+
+/**
+ * ``value`` between ``from`` and ``to`` with the live words in it as spans.
+ * A key is the word's id, so a word that stays keeps its element and does
+ * not play its entrance again.
+ */
+function withLiveWords(value: string, from: number, to: number, words: readonly LiveWord[]): React.ReactNode[] {
+  const parts: React.ReactNode[] = []
+  let cursor = from
+  for (const word of words) {
+    if (word.start < cursor || word.end > to) continue
+    if (word.start > cursor) parts.push(value.slice(cursor, word.start))
+    const text = value.slice(word.start, word.end)
+    const rises = word.change === 'new' && !BREAKS_INSIDE.test(text)
+    parts.push(
+      <span
+        key={`word-${word.id}`}
+        data-live-word={word.settled ? 'settled' : 'open'}
+        className={`${rises ? 'oa-word-rise' : 'oa-word-fade'} transition-colors duration-(--motion-base) ${word.settled ? '' : 'text-(--color-text-muted)'}`}
+      >
+        {text}
+      </span>,
+    )
+    cursor = word.end
+  }
+  if (cursor < to) parts.push(value.slice(cursor, to))
+  return parts
+}
+
+const NO_LIVE_WORDS: readonly LiveWord[] = []
 
 function MentionOverlayComponent({
   value,
@@ -58,6 +94,7 @@ function MentionOverlayComponent({
   textareaRef,
   fileRefs,
   mentions,
+  liveWords = NO_LIVE_WORDS,
 }: MentionOverlayProps) {
   const mirrorRef = useRef<HTMLDivElement>(null)
   // Build the token-resolution sets and token-kind maps once per ``fileRefs`` change.
@@ -114,7 +151,7 @@ function MentionOverlayComponent({
   const segments: React.ReactNode[] = []
   let cursor = 0
   for (const r of ranges) {
-    if (r.start > cursor) segments.push(value.slice(cursor, r.start))
+    if (r.start > cursor) segments.push(...withLiveWords(value, cursor, r.start, liveWords))
     const token = value.slice(r.start, r.end)
     const kind = kindByToken.get(token) ?? 'file'
     const colorClass =
@@ -133,7 +170,7 @@ function MentionOverlayComponent({
     )
     cursor = r.end
   }
-  if (cursor < value.length) segments.push(value.slice(cursor))
+  if (cursor < value.length) segments.push(...withLiveWords(value, cursor, value.length, liveWords))
   // Trailing newline guard: a value ending in ``\n`` would otherwise
   // cause the mirror to render one line shorter than the textarea
   // (browsers collapse a trailing newline in ``white-space: pre-wrap``).
@@ -178,6 +215,7 @@ export const MentionOverlay = memo(MentionOverlayComponent, (prev, next) => {
   return prev.value === next.value &&
     prev.fileRefs === next.fileRefs &&
     prev.textareaRef === next.textareaRef &&
+    prev.liveWords === next.liveWords &&
     sameRange &&
     sameArray(prev.mentions, next.mentions)
 })

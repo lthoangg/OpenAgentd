@@ -96,6 +96,6 @@ describe('InputComposer — the phone run deck', () => {
     const ring = screen.getByTestId('ring')
     const spacer = children.find((child) => child.className.includes('flex-1'))!
     expect(ring.compareDocumentPosition(spacer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(spacer.nextElementSibling).toBe(send)
+    expect(deck.lastElementChild).toBe(send)
   })
 })

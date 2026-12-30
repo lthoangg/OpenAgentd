@@ -151,7 +151,7 @@ Settings adds its own shell on top:
   column.
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
-  Appearance, Session view, and Desktop app in the desktop app. **Agent**: Model
+  Appearance, Session view, Voice, and Desktop app in the desktop app. **Agent**: Model
   providers, Agents, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
   Local servers (this computer, the ones added by address, the local
   network) and Account devices (the account's computers and phones; shown

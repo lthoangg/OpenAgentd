@@ -18,7 +18,7 @@ function open(): Promise<IDBDatabase> {
     const request = indexedDB.open(DATABASE, 1)
     request.onupgradeneeded = () => request.result.createObjectStore(FILES)
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('Could not open the speech model storage'))
+    request.onerror = () => reject(request.error ?? new Error("Couldn't open the speech model storage"))
   })
 }
 
@@ -30,7 +30,7 @@ async function transact<T>(mode: IDBTransactionMode, work: (files: IDBObjectStor
       const request = work(transaction.objectStore(FILES))
       // Settled on the transaction, not the request: a write is only kept once it completes.
       transaction.oncomplete = () => resolve(request.result)
-      transaction.onabort = () => reject(transaction.error ?? new Error('Could not use the speech model storage'))
+      transaction.onabort = () => reject(transaction.error ?? new Error("Couldn't use the speech model storage"))
     })
   } finally {
     database.close()

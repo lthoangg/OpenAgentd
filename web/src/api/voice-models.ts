@@ -8,7 +8,7 @@ import { modelUrl, type ModelFile } from '@/utils/voice/models'
 
 /** The engine's WebAssembly, unpacked. */
 export async function fetchSpeechEngine(): Promise<ArrayBuffer> {
-  const response = await fetch(new URL('../lib/voice/engine/tinyasr.wasm.gz', import.meta.url))
+  const response = await fetch(new URL('../lib/voice/engine/tinyasr.bin', import.meta.url))
   if (!response.ok) throw new Error(`The speech engine did not load (${response.status})`)
   return gunzip(await response.blob())
 }
@@ -40,6 +40,6 @@ export async function downloadModel(model: ModelFile, onProgress: (received: num
   }
   const data = new Blob(parts)
   const sum = received === model.bytes ? hex(await crypto.subtle.digest('SHA-256', await data.arrayBuffer())) : ''
-  if (sum !== model.sha256) throw new Error('The download is damaged. Try again')
+  if (sum !== model.sha256) throw new Error('The download is damaged. Retry it')
   return data
 }

@@ -1,20 +1,24 @@
 /**
- * Voice input on this device: the language and microphone picked (kept in
- * localStorage) and which speech models are here (read from
- * ``utils/voice/model-store``). Nothing downloads before ``download``.
+ * Voice input on this device: the languages added, the one spoken and the
+ * microphone (kept in localStorage), and which speech models are here (read
+ * from ``utils/voice/model-store``). Nothing downloads before ``add``. A
+ * model file can hold languages nobody asked for: only added ones are offered
+ * while talking, and one whose file is here already is added without a download.
  */
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { downloadModel } from '@/api/voice-models'
 import { removeModel, storedModels, storeModel } from '@/utils/voice/model-store'
-import { LANGUAGES, VAD, type ModelFile, type VoiceLanguage } from '@/utils/voice/models'
+import { LANGUAGES, VAD, voiceLanguage, type ModelFile, type VoiceLanguage } from '@/utils/voice/models'
 import { NO_VOICE_MODEL, voiceModelMachine, type VoiceModel, type VoiceModelEvent } from './voice-model-state'
 
 export const VOICE_STORAGE_KEY = 'oa.voice.v1'
 
 interface VoiceState {
-  /** The code spoken now; null until a language was downloaded. */
+  /** The codes the user added, in that order. */
+  languages: readonly string[]
+  /** The one spoken now; null until one was added. */
   language: string | null
   /** A microphone's device id; null for the system's own choice. */
   microphone: string | null
@@ -25,7 +29,10 @@ interface VoiceState {
   setLanguage: (code: string) => void
   setMicrophone: (deviceId: string | null) => void
   load: () => Promise<void>
-  download: (language: VoiceLanguage) => Promise<void>
+  /** Read storage again: the system cleared a model while the app ran. */
+  recheck: () => Promise<void>
+  /** Offer ``language`` while talking, downloading its model when it is not here. */
+  add: (language: VoiceLanguage) => Promise<void>
   cancelDownload: (language: VoiceLanguage) => void
   remove: (language: VoiceLanguage) => Promise<void>
 }
@@ -42,10 +49,10 @@ export function downloadBytes(models: VoiceState['voiceModels'], language: Voice
   return language.model.bytes + (modelState(models, VAD).kind === 'ready' ? 0 : VAD.bytes)
 }
 
-/** The languages that can be spoken now. */
-export function readyLanguages(models: VoiceState['voiceModels']): VoiceLanguage[] {
-  if (modelState(models, VAD).kind !== 'ready') return []
-  return LANGUAGES.filter(({ model }) => modelState(models, model).kind === 'ready')
+/** The languages that can be spoken now: added, with their model here. */
+export function readyLanguages({ languages, voiceModels }: Pick<VoiceState, 'languages' | 'voiceModels'>): VoiceLanguage[] {
+  if (modelState(voiceModels, VAD).kind !== 'ready') return []
+  return languages.flatMap((code) => voiceLanguage(code) ?? []).filter(({ model }) => modelState(voiceModels, model).kind === 'ready')
 }
 
 export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
@@ -54,7 +61,18 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
       voiceModels: { ...voiceModels, [model.name]: voiceModelMachine.transition(modelState(voiceModels, model), event) },
     }))
   }
+  /** Offer it, and speak it when nothing else can be spoken. */
+  const offer = ({ code }: VoiceLanguage) => {
+    set(({ languages }) => (languages.includes(code) ? {} : { languages: [...languages, code] }))
+    speakOne()
+  }
+  /** Keep the language in use while it can be spoken, else take the first that can. */
+  const speakOne = () => {
+    const ready = readyLanguages(get())
+    if (!ready.some(({ code }) => code === get().language)) set({ language: ready[0]?.code ?? null })
+  }
   return {
+    languages: [],
     language: null,
     microphone: null,
     voiceModels: {},
@@ -76,9 +94,21 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
       return loading
     },
 
-    download: async (language) => {
+    recheck: async () => {
+      const names = await storedModels().catch((): string[] => [])
+      for (const model of new Set([VAD, ...LANGUAGES.map((language) => language.model)])) {
+        if (!names.includes(model.name) && modelState(get().voiceModels, model).kind === 'ready') move(model, { type: 'remove' })
+      }
+      speakOne()
+    },
+
+    add: async (language) => {
       const { model } = language
       await get().load()
+      if (modelState(get().voiceModels, model).kind === 'ready' && modelState(get().voiceModels, VAD).kind === 'ready') {
+        offer(language)
+        return
+      }
       if (!voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'download' })) return
       const controller = new AbortController()
       downloads.set(model.name, controller)
@@ -99,8 +129,7 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
           return
         }
         move(model, { type: 'stored' })
-        const spoken = LANGUAGES.find(({ code }) => code === get().language)
-        if (!spoken || modelState(get().voiceModels, spoken.model).kind !== 'ready') set({ language: language.code })
+        offer(language)
         // Ask the browser not to clear the models when space runs low; a refusal changes nothing.
         void navigator.storage?.persist?.().catch(() => undefined)
       } catch (error) {
@@ -116,24 +145,27 @@ export const useVoiceStore = create<VoiceState>()(persist((set, get) => {
       move(model, { type: 'cancel' })
     },
 
-    remove: async ({ model }) => {
-      if (!voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'remove' })) return
-      await removeModel(model.name)
-      move(model, { type: 'remove' })
-      const { language, voiceModels } = get()
-      const spoken = LANGUAGES.find(({ code }) => code === language)
-      if (spoken?.model === model) set({ language: readyLanguages(voiceModels)[0]?.code ?? null })
+    remove: async ({ code }) => {
+      set(({ languages }) => ({ languages: languages.filter((other) => other !== code) }))
+      speakOne()
+      // Files go with the last language that needs them, the speech detector with the last of all.
+      const needed = new Set(get().languages.flatMap((other) => [voiceLanguage(other)?.model, VAD]))
+      for (const model of new Set([VAD, ...LANGUAGES.map((language) => language.model)])) {
+        if (needed.has(model) || !voiceModelMachine.can(modelState(get().voiceModels, model), { type: 'remove' })) continue
+        await removeModel(model.name)
+        move(model, { type: 'remove' })
+      }
     },
   }
 }, {
   name: VOICE_STORAGE_KEY,
   storage: createJSONStorage(() => localStorage),
-  partialize: ({ language, microphone }) => ({ language, microphone }),
+  partialize: ({ languages, language, microphone }) => ({ languages, language, microphone }),
 }))
 
 function failure(error: unknown): string {
   if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'Not enough space on this device'
   // What fetch throws when it reaches nothing, in each browser's own words.
-  if (error instanceof TypeError) return 'Could not reach the download. Check the connection'
+  if (error instanceof TypeError) return "Couldn't reach the download. Check the connection"
   return error instanceof Error ? error.message : 'The download failed'
 }

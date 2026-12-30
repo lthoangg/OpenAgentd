@@ -141,6 +141,11 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   ("Thinking…", a running tool's name and target) carries a light sweep (`oa-shimmer`) over a
   muted base that keeps AA contrast; a dot, mark or skeleton breathes
   (`oa-breathe`); text never fades in and out.
+- **Dictated words enter once.** A word heard for the first time rises 5px
+  into place at `base` (`oa-word-rise`), a corrected one fades over the old at
+  `fast`, and every other word keeps still: each word has an identity
+  (`lib/voice/splice`), so a new guess never replays the line. Nothing waits
+  for the motion; the text is in the box already.
 - **Whole-window changes crossfade.** Light ↔ dark and a text-size change run
   through the View Transitions API at `base` (`lib/view-transition`); an
   engine without it changes at once.

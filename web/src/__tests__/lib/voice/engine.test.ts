@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 import { foldEvents, loadEngine } from '@/lib/voice/engine'
 
 const FOLDER = new URL('../../../lib/voice/engine/', import.meta.url)
-const wasm = gunzipSync(readFileSync(new URL('tinyasr.wasm.gz', FOLDER)))
+const wasm = gunzipSync(readFileSync(new URL('tinyasr.bin', FOLDER)))
 const words = (...texts: string[]) => texts.map((text) => ({ text, join: false }))
 
 describe('the speech engine', () => {

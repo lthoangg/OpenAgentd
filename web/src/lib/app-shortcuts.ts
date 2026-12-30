@@ -64,6 +64,8 @@ export const DEFAULT_APP_SHORTCUTS = {
   // Between the Dashboard and the last session opened (desktop and tablet).
   dashboardToggle: { key: 'E' },
   focusChat: { key: 'I' },
+  // Voice input: start talking, and stop.
+  dictate: { key: ';', code: 'Semicolon' },
   closeTab: { key: 'W' },
   settings: { key: ',', switcher: true },
   // Save the form on the open Settings page or editor. Bound only inside the

@@ -34,12 +34,12 @@ beforeEach(() => {
   files.clear()
   open = []
   storageFails = null
-  useVoiceStore.setState({ language: null, microphone: null, voiceModels: {}, loaded: false })
+  useVoiceStore.setState({ languages: [], language: null, microphone: null, voiceModels: {}, loaded: false })
 })
 
 describe('voice models', () => {
   it('brings the speech detector with the first language and picks that language', async () => {
-    const done = state().download(english)
+    const done = state().add(english)
     await settle()
     expect(open.map(({ name }) => name)).toEqual([VAD.name])
     open[0]!.finish()
@@ -55,45 +55,59 @@ describe('voice models', () => {
   })
 
   it('keeps the language in use when another is downloaded', async () => {
-    useVoiceStore.setState({ language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' } } })
-    const done = state().download(vietnamese)
+    useVoiceStore.setState({ languages: ['en'], language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' } } })
+    const done = state().add(vietnamese)
     await settle()
     open[0]!.finish()
     await done
     expect(state().language).toBe('en')
-    expect(readyLanguages(state().voiceModels).map(({ code }) => code)).toEqual(expect.arrayContaining(['en', 'vi']))
+    // English's file holds Russian too, but nobody asked for it.
+    expect(readyLanguages(state()).map(({ code }) => code)).toEqual(['en', 'vi'])
   })
 
   it('goes back to absent when cancelled, and can start again', async () => {
-    const done = state().download(english)
+    const done = state().add(english)
     await settle()
     state().cancelDownload(english)
     await done
     expect(kind()).toBe('absent')
     expect(files.size).toBe(0)
-    void state().download(english)
+    void state().add(english)
     await settle()
     expect(kind()).toBe('downloading')
     state().cancelDownload(english)
   })
 
   it('says a lost connection in words and offers another try', async () => {
-    const done = state().download(english)
+    const done = state().add(english)
     await settle()
     open[0]!.fail(new TypeError('Load failed'))
     await done
-    expect(modelState(state().voiceModels, english.model)).toEqual({ kind: 'failed', message: 'Could not reach the download. Check the connection' })
-    void state().download(english)
+    expect(modelState(state().voiceModels, english.model)).toEqual({ kind: 'failed', message: "Couldn't reach the download. Check the connection" })
+    void state().add(english)
     await settle()
     expect(kind()).toBe('downloading')
     state().cancelDownload(english)
   })
 
-  it('moves to another ready language when the one in use is removed', async () => {
-    useVoiceStore.setState({ language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' }, [vietnamese.model.name]: { kind: 'ready' } } })
+  it('adds a language whose file is here without a download, and keeps the file while one needs it', async () => {
+    const russian = voiceLanguage('ru')!
+    files.set(VAD.name, new Blob()).set(english.model.name, new Blob())
+    useVoiceStore.setState({ languages: ['en'], language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' } } })
+    await state().add(russian)
+    expect(open).toEqual([])
     await state().remove(english)
-    expect(state().language).toBe('vi')
-    await state().remove(vietnamese)
+    expect(state().language).toBe('ru')
+    expect(kind()).toBe('ready')
+    await state().remove(russian)
     expect(state().language).toBeNull()
+    expect(files.size).toBe(0)
+  })
+
+  it('offers the download again when the system cleared the storage', async () => {
+    useVoiceStore.setState({ languages: ['en'], language: 'en', voiceModels: { [VAD.name]: { kind: 'ready' }, [english.model.name]: { kind: 'ready' } } })
+    await state().recheck()
+    expect(kind()).toBe('absent')
+    expect(readyLanguages(state())).toEqual([])
   })
 })

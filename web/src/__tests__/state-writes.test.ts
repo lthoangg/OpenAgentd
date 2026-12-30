@@ -146,6 +146,18 @@ const PREVIEW_TAB_SIBLINGS: Record<string, string> = {
 }
 
 export const MACHINES: Record<string, MachineEntry> = {
+  'dictation run': {
+    file: 'lib/voice/dictation-state.ts',
+    fields: ['dictationRun'],
+    initial: [],
+    heldIn: {
+      file: 'components/InputComposer/useDictation.ts',
+      siblings: {
+        words: 'the open segment\'s words, for the mirror to draw: data',
+        choosing: 'whether the first-use card is open: a toggle',
+      },
+    },
+  },
   // Kept by file name in `voiceModels`; its one writer is `move` in the store.
   'voice model': {
     file: 'stores/voice-model-state.ts',

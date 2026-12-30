@@ -17,8 +17,9 @@ the computers saved by address, and the local network.
   the matching code large, the recovery code the one fallback, then Done.
 - Signing out the only device that can add devices.
 - Add a device on a computer (`devices-add-phone`): a QR code for the app's
-  page, "I have the app", then the code to scan, which stays while the
-  window is hidden; the phone's Device ID, then Add.
+  page, "I have the app", then the code to scan, in a card beside Settings.
+  It stays while the window is hidden and goes on as one line when folded;
+  Review device asks about the phone's Device ID, then Add.
 - The offer to add a phone (`devices-phone-offer`): one notice line after the
   first reply in the desktop app, while the account has no phone; answered
   once, it does not come back.

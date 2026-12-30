@@ -36,10 +36,12 @@ let handlers: Record<string, TauriHandler> = {}
 let calls: TauriCall[] = []
 mock.module('@tauri-apps/api/core', recordingInvoke(() => handlers, () => calls))
 
-const { AddDeviceSheet } = await import('@/components/phone/AddDeviceSheet')
+const { AddDeviceCard } = await import('@/components/phone/AddDeviceCard')
 const { PhoneAccountContent } = await import('@/components/settings/pages/settings.remote.phone')
+const { TaskCards } = await import('@/components/task-cards/TaskCards')
+const { useTaskCardStore } = await import('@/stores/useTaskCardStore')
 const { queryClient } = await import('@/lib/query-client')
-const { INVITE_POLL_MS } = await import('@/components/account/InviteSheet')
+const { INVITE_POLL_MS } = await import('@/components/account/InviteCard')
 
 import type { InvitePoll } from '@/api/phone-cloud'
 
@@ -48,6 +50,8 @@ const LINK = 'agentd://invite?a=test-account-0000000000&s=test-slot-000000000&k=
 const CANDIDATE = { enrollment_id: 'enr-1', fingerprint: '9C02 E1B7', kind: 'linux' }
 
 let poll: InvitePoll
+const OPEN = { open: true, onOpen: () => {}, onFold: () => {} }
+const review = async () => fireEvent.click(await screen.findByRole('button', { name: 'Review device' }))
 const ran = (command: string) => calls.filter((c) => c.command === command)
 
 beforeEach(() => {
@@ -68,14 +72,15 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup()
+  useTaskCardStore.setState({ invite: null, open: null })
   // Leaving a sheet cancels its invitation a tick later; let that land here.
   await new Promise((resolve) => setTimeout(resolve, 5))
   queryClient.clear()
 })
 
-describe('AddDeviceSheet', () => {
+describe('AddDeviceCard', () => {
   it('shows a QR for a new phone, and tells how to scan a computer instead of copying a link', async () => {
-    render(<AddDeviceSheet onClose={() => {}} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
     expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
     expect(screen.queryByText(LINK)).toBeNull()
 
@@ -92,10 +97,11 @@ describe('AddDeviceSheet', () => {
     // The sheet looks again every 2 s; the test skips those waits.
     const timers = useSkippableTimers({ atLeast: INVITE_POLL_MS })
     try {
-      render(<AddDeviceSheet onClose={() => { closed = true }} />)
+      render(<AddDeviceCard card={OPEN} onClose={() => { closed = true }} />)
       await screen.findByRole('img', { name: 'Invitation QR code' })
       poll = { state: 'candidate', candidate: CANDIDATE }
       await act(async () => { timers.skip(INVITE_POLL_MS) })
+      await review()
       expect((await screen.findByTestId('invite-candidate')).textContent).toBe('Linux · 9C02 E1B7')
       expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
       // Seeing a valid candidate adds nothing by itself.
@@ -116,7 +122,8 @@ describe('AddDeviceSheet', () => {
 
   it('"Not this one" drops the candidate without adding it', async () => {
     poll = { state: 'candidate', candidate: CANDIDATE }
-    render(<AddDeviceSheet onClose={() => {}} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
+    await review()
     await screen.findByTestId('invite-candidate')
     poll = { state: 'waiting' }
     fireEvent.click(screen.getByRole('button', { name: 'Not this one' }))
@@ -129,7 +136,8 @@ describe('AddDeviceSheet', () => {
   it('shows why "Not this one" failed', async () => {
     poll = { state: 'candidate', candidate: CANDIDATE }
     handlers.cloud_approve_reject = () => { throw new Error('No connection to OpenAgentd. Check your network.') }
-    render(<AddDeviceSheet onClose={() => {}} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
+    await review()
     await screen.findByTestId('invite-candidate')
     poll = { state: 'waiting' }
     fireEvent.click(screen.getByRole('button', { name: 'Not this one' }))
@@ -139,7 +147,7 @@ describe('AddDeviceSheet', () => {
 
   it('says someone else has the invitation and offers a new one', async () => {
     poll = { state: 'compromised' }
-    render(<AddDeviceSheet onClose={() => {}} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
     expect(await screen.findByText(/Someone else has this invitation, so nobody was added/)).toBeTruthy()
     expect(screen.queryByRole('img', { name: 'Invitation QR code' })).toBeNull()
     expect(ran('cloud_invite_add')).toHaveLength(0)
@@ -152,22 +160,22 @@ describe('AddDeviceSheet', () => {
 
   it('cancels the invitation when the sheet closes', async () => {
     let closed = false
-    render(<AddDeviceSheet onClose={() => { closed = true }} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => { closed = true }} />)
     await screen.findByRole('img', { name: 'Invitation QR code' })
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel invitation' }))
     expect(closed).toBe(true)
     await waitFor(() => expect(ran('cloud_invite_cancel')).toHaveLength(1))
   })
 
   it('cancels the invitation when the sheet goes away without closing', async () => {
-    const view = render(<AddDeviceSheet onClose={() => {}} />)
+    const view = render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
     await screen.findByRole('img', { name: 'Invitation QR code' })
     view.unmount()
     await waitFor(() => expect(ran('cloud_invite_cancel')).toHaveLength(1))
   })
 
   it("keeps the invitation through strict mode's remount", async () => {
-    render(<StrictMode><AddDeviceSheet onClose={() => {}} /></StrictMode>)
+    render(<StrictMode><AddDeviceCard card={OPEN} onClose={() => {}} /></StrictMode>)
     await screen.findByRole('img', { name: 'Invitation QR code' })
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(ran('cloud_invite_start')).toHaveLength(1)
@@ -177,7 +185,7 @@ describe('AddDeviceSheet', () => {
   it('cancels an invitation that arrives after the sheet went away', async () => {
     let release: (v: unknown) => void = () => {}
     handlers.cloud_invite_start = () => new Promise((resolve) => { release = resolve })
-    const view = render(<AddDeviceSheet onClose={() => {}} />)
+    const view = render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
     await waitFor(() => expect(ran('cloud_invite_start')).toHaveLength(1))
     view.unmount()
     await new Promise((resolve) => setTimeout(resolve, 5))
@@ -188,7 +196,7 @@ describe('AddDeviceSheet', () => {
 
   it('cancels the invitation when the app goes to the background', async () => {
     let closed = false
-    render(<AddDeviceSheet onClose={() => { closed = true }} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => { closed = true }} />)
     await screen.findByRole('img', { name: 'Invitation QR code' })
     const visibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
@@ -202,8 +210,42 @@ describe('AddDeviceSheet', () => {
     await waitFor(() => expect(ran('cloud_invite_cancel')).toHaveLength(1))
   })
 
+  it('goes on while folded, and says when a device waits', async () => {
+    const card = { onOpen: () => {}, onFold: () => {} }
+    const view = render(<AddDeviceCard card={{ ...card, open: true }} onClose={() => {}} />)
+    await screen.findByRole('img', { name: 'Invitation QR code' })
+    poll = { state: 'waiting' }
+    view.rerender(<AddDeviceCard card={{ ...card, open: false }} onClose={() => {}} />)
+    expect(screen.queryByRole('img', { name: 'Invitation QR code' })).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain('Waiting for your new device')
+    expect(ran('cloud_invite_cancel')).toHaveLength(0)
+    view.rerender(<AddDeviceCard card={{ ...card, open: true }} onClose={() => {}} />)
+    expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+    expect(ran('cloud_invite_start')).toHaveLength(1)
+  })
+
+  it('reviews from the line, and closing the question adds and cancels nothing', async () => {
+    poll = { state: 'candidate', candidate: CANDIDATE }
+    let opened = 0
+    render(<AddDeviceCard card={{ open: false, onOpen: () => { opened += 1 }, onFold: () => {} }} onClose={() => {}} />)
+    await review()
+    expect(opened).toBe(1)
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByText('A new device wants to join')).toBeTruthy()
+    expect(ran('cloud_invite_add')).toHaveLength(0)
+    expect(ran('cloud_invite_cancel')).toHaveLength(0)
+  })
+
+  it('ends when this phone may no longer add devices', async () => {
+    handlers.cloud_status = () => ({ state: 'guest' })
+    let closed = false
+    render(<AddDeviceCard card={OPEN} onClose={() => { closed = true }} />)
+    await waitFor(() => expect(closed).toBe(true))
+  })
+
   it('keeps the matching code as the fallback', async () => {
-    render(<AddDeviceSheet onClose={() => {}} />)
+    render(<AddDeviceCard card={OPEN} onClose={() => {}} />)
     await screen.findByRole('img', { name: 'Invitation QR code' })
     fireEvent.click(screen.getByRole('button', { name: 'Use a matching code instead' }))
     expect(screen.getByText('Sign in')).toBeTruthy()
@@ -213,7 +255,7 @@ describe('AddDeviceSheet', () => {
 
 describe('Account page', () => {
   it('lets an approver open Add a device', async () => {
-    render(<PhoneAccountContent />)
+    render(<><PhoneAccountContent /><TaskCards /></>)
     fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
     expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
   })

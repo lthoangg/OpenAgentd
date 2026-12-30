@@ -20,6 +20,8 @@ mock.module('@tauri-apps/api/core', recordingInvoke(() => ({
 
 const { AddPhoneOffer, ADD_PHONE_ANSWERED_KEY } = await import('@/components/account/AddPhoneOffer')
 const { queryClient } = await import('@/lib/query-client')
+const { TaskCards } = await import('@/components/task-cards/TaskCards')
+const { useTaskCardStore } = await import('@/stores/useTaskCardStore')
 const { useAgentStore } = await import('@/stores/useAgentStore')
 
 const CONNECTED = { state: 'connected', fingerprint: 'f', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 }
@@ -35,13 +37,16 @@ beforeEach(() => {
   window.localStorage.clear()
   queryClient.clear()
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useTaskCardStore.setState({ invite: null, open: null })
+})
 
 /** The session on screen: its lead's state, and whether it holds a reply. */
 const lead = (state: 'working' | 'idle', types: string[]) => {
   useAgentStore.setState({ sessionId: 's1', leadName: 'lead', agentStreams: { lead: { status: state, blocks: types.map((type, i) => ({ id: String(i), type, content: 'x' })) } } } as never)
 }
-const show = () => render(<QueryClientProvider client={queryClient}><AddPhoneOffer /></QueryClientProvider>)
+const show = () => render(<QueryClientProvider client={queryClient}><AddPhoneOffer /><TaskCards /></QueryClientProvider>)
 const finishReply = async () => {
   await act(async () => { lead('working', ['user']) })
   await act(async () => { lead('idle', ['user', 'text']) })
@@ -66,7 +71,7 @@ describe('AddPhoneOffer', () => {
     expect(await screen.findByText(LINE)).toBeTruthy()
   })
 
-  it('opens the add sheet, and never offers again', async () => {
+  it('opens the card that adds a device, and never offers again', async () => {
     show()
     await finishReply()
     fireEvent.click(await screen.findByRole('button', { name: 'Add your phone' }))

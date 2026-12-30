@@ -1,12 +1,12 @@
 /**
- * DesktopAddDeviceSheet: a computer that approves adds a device with an
- * invitation (`InviteSheet`, the phone's rules), through this server's
+ * DesktopAddDeviceCard: a computer that approves adds a device with an
+ * invitation (`InviteCard`, the phone's rules), through this server's
  * `/api/cloud/invite/*`. Only the desktop app can open one: starting and
  * looking at candidates need its proof (no Touch ID; it keeps the link from
  * an agent's shell), and Add needs the same proof as approving, after
  * Touch ID or the login password where the Mac has one.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import {
@@ -17,8 +17,9 @@ import {
   cloudInviteStart,
   INVITE_ELSEWHERE,
 } from '@/api/cloud'
-import { InviteSheet, type InviteSheetActions } from '@/components/account/InviteSheet'
+import { InviteCard, type CardPlace, type InviteCardActions } from '@/components/account/InviteCard'
 import { approvalProof } from '@/lib/approval-proof'
+import { useDesktopCloudStatus } from '@/queries/cloud-light'
 import { queryKeys } from '@/queries/keys'
 
 async function inviteProof(id: string): Promise<string> {
@@ -27,9 +28,13 @@ async function inviteProof(id: string): Promise<string> {
   return proof
 }
 
-export function DesktopAddDeviceSheet({ onClose, inline }: { onClose: () => void; inline?: { title: string } }) {
+export function DesktopAddDeviceCard({ onClose, inline, card }: { onClose: () => void; inline?: { title: string }; card?: CardPlace }) {
+  // The card outlives the page it was opened from, not the right to add.
+  const status = useDesktopCloudStatus(card !== undefined).data
+  const ended = card !== undefined && status !== undefined && !(status.state === 'connected' && status.signer)
+  useEffect(() => { if (ended) onClose() }, [ended, onClose])
   const queryClient = useQueryClient()
-  const actions = useMemo<InviteSheetActions>(() => ({
+  const actions = useMemo<InviteCardActions>(() => ({
     start: async () => cloudInviteStart(await inviteProof('start')),
     poll: async (invite) => {
       if (!invite.slot_id) return { state: 'ended' }
@@ -49,5 +54,5 @@ export function DesktopAddDeviceSheet({ onClose, inline }: { onClose: () => void
     },
     reject: (c) => cloudApproveReject(c.enrollment_id),
   }), [queryClient])
-  return <InviteSheet actions={actions} shownOn="computer" description="This computer checks every device before it joins." onClose={onClose} inline={inline} />
+  return <InviteCard actions={actions} shownOn="computer" description="This computer checks every device before it joins." onClose={onClose} inline={inline} card={card} />
 }

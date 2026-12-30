@@ -25,14 +25,14 @@ export default async function devicesPhoneOffer(ctx) {
     await page.waitForTimeout(400) // the line fades in; the screenshot shows it settled
   })
 
-  await step("Add your phone opens the sheet", async () => {
+  await step("Add your phone opens the card", async () => {
     await line.getByRole("button", { name: "Add your phone" }).click()
     await expect(line).toHaveCount(0)
-    await expect(page.getByRole("dialog", { name: "Add a device" }).getByRole("img", { name: "QR code to get the app" })).toBeVisible()
+    await expect(page.getByRole("region", { name: "Add a device" }).getByRole("img", { name: "QR code to get the app" })).toBeVisible()
   })
 
   await step("answered once, the next reply does not offer it again", async () => {
-    await page.getByRole("dialog", { name: "Add a device" }).getByRole("button", { name: "Cancel" }).click()
+    await page.getByRole("region", { name: "Add a device" }).getByRole("button", { name: "Cancel" }).click()
     await send(`again ${run}`)
     await expect(page.getByText(`Stub reply (chat): again ${run}`)).toBeVisible()
     await page.waitForTimeout(1000)

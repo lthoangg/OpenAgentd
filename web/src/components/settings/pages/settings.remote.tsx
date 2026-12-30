@@ -23,7 +23,7 @@ import { useReducer, useState, type ReactNode } from 'react'
 
 import { APPROVE_ELSEWHERE, REMOVE_ELSEWHERE, cloudRenameDevice, type CloudPending, type CloudStatus, type RelayState } from '@/api/cloud'
 import { pendingLabel } from '@/api/phone-cloud'
-import { DesktopAddDeviceSheet } from '@/components/account/DesktopAddDeviceSheet'
+import { DesktopAddDeviceCard } from '@/components/account/DesktopAddDeviceCard'
 import { DesktopApprovalSheet } from '@/components/account/DesktopApprovalSheet'
 import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { AccountSetup } from '@/components/account/AccountSetup'
@@ -75,6 +75,7 @@ import {
   useCloudRemoveDevice,
   useCloudStatusQuery,
 } from '@/queries/cloud'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 
 function relayText(relay: RelayState): string {
   switch (relay.state) {
@@ -262,6 +263,7 @@ export function RemoteControlSection({ around }: {
     if (status) sendPairing({ type: 'status', status })
   }
   const sheet = sheetOf(pairingUi)
+  const addDevice = () => useTaskCardStore.getState().startInvite('computer')
   const askSignOut = () => sendPairing({ type: 'signOut', open: true })
   const connected = status?.state === 'connected'
   // Shared with the devices list (one query): for the sign-out warning.
@@ -300,7 +302,7 @@ export function RemoteControlSection({ around }: {
         onClose: () => sendPairing({ type: 'doneSeen' }),
         // The next job after the first computer: its phone, scanned from here.
         next: status.state === 'connected' && status.signer && canApproveHere()
-          ? <DesktopAddDeviceSheet inline={{ title: 'Add your phone' }} onClose={() => sendPairing({ type: 'doneSeen' })} />
+          ? <DesktopAddDeviceCard inline={{ title: 'Add your phone' }} onClose={() => sendPairing({ type: 'doneSeen' })} />
           : undefined,
       }}
     />
@@ -326,7 +328,7 @@ export function RemoteControlSection({ around }: {
         <>
           {setup}
           {status.recovered && <RecoveredNote device="computer" busy={recoveredAck.isPending} onDone={() => recoveredAck.mutate()} />}
-          <DevicesSection status={status} onAdd={() => sendPairing({ type: 'sheet', sheet: { kind: 'add' } })} onSignOut={askSignOut} busy={busy} />
+          <DevicesSection status={status} onAdd={addDevice} onSignOut={askSignOut} busy={busy} />
           {status.signer && <PendingSection onReview={(row: CloudPending) => sendPairing({ type: 'sheet', sheet: { kind: 'review', row } })} />}
         </>
       )
@@ -375,7 +377,7 @@ export function RemoteControlSection({ around }: {
     rows: oneList ? <DevicesSection status={status} part="rows" only={notAComputer} onAdd={() => {}} onSignOut={askSignOut} busy={busy} /> : null,
     bottom: oneList ? <div>{signOutButton}</div> : null,
     // Not beside the Done step's own invitation: one at a time.
-    addDevice: oneList && status.signer && canApproveHere() && !setupDone(pairingUi) ? () => sendPairing({ type: 'sheet', sheet: { kind: 'add' } }) : null,
+    addDevice: oneList && status.signer && canApproveHere() && !setupDone(pairingUi) ? addDevice : null,
   }
 
   if (statusQ.isLoading) return around ? around({ top: null, rows: null, bottom: null, addDevice: null }) : null
@@ -402,7 +404,6 @@ export function RemoteControlSection({ around }: {
       )}
       {around ? around(parts) : content}
       {sheet.kind === 'review' && <DesktopApprovalSheet row={sheet.row} onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}
-      {sheet.kind === 'add' && <DesktopAddDeviceSheet onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}
       <SignOutDialog
         open={signOutAsked(pairingUi)}
         onOpenChange={(open) => sendPairing({ type: 'signOut', open })}

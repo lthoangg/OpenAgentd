@@ -32,7 +32,7 @@ mock.module('@tauri-apps/api/core', () => ({
 }))
 const { AddScannedSheet: AddComputerSheet } = await import('@/components/phone/AddScannedSheet')
 const { queryClient } = await import('@/lib/query-client')
-const { INVITE_POLL_MS } = await import('@/components/account/InviteSheet')
+const { INVITE_POLL_MS } = await import('@/components/account/InviteCard')
 const LINK = 'agentd://add?c=BCDFGHJK&d=test-device-000000000&k=test-only'
 const CANDIDATE = { enrollment_id: 'request-1', fingerprint: '3F9A 21C4', kind: 'macos', server: true, client: true }
 const ran = (command: string) => calls.filter((c) => c.command === command)

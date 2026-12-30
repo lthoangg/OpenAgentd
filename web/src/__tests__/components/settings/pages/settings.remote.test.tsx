@@ -14,6 +14,8 @@ mock.module('@/hooks/use-mobile', () => ({
 }))
 
 import { RemoteControlSection as RemoteSettingsPage } from '@/components/settings/pages/settings.remote'
+import { TaskCards } from '@/components/task-cards/TaskCards'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { NOTICES } from '@/components/settings/pages/remote-copy'
 import type { CloudStatus } from '@/api/cloud'
 import type { AppBackendStatus } from '@/lib/app-backend'
@@ -70,7 +72,7 @@ afterEach(() => {
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}><RemoteSettingsPage /></QueryClientProvider>)
+  return render(<QueryClientProvider client={queryClient}><RemoteSettingsPage /><TaskCards /></QueryClientProvider>)
 }
 
 function serveStatus(status: CloudStatus) {
@@ -1024,9 +1026,10 @@ describe('a computer that creates the account or approves devices', () => {
     const CONNECTED: CloudStatus = { state: 'connected', fingerprint: 'f', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 }
     let seen: Array<{ url: string; body: unknown; proof: string | null }> = []
 
-    // Leaving a sheet cancels its invitation a tick later: land it before the server closes.
+    // Leaving the card cancels its invitation a tick later: land it before the server closes.
     afterEach(async () => {
       cleanup()
+      useTaskCardStore.setState({ invite: null, open: null })
       await new Promise((resolve) => setTimeout(resolve, 5))
     })
 
@@ -1056,7 +1059,7 @@ describe('a computer that creates the account or approves devices', () => {
       )
     }
     const to = (path: string) => seen.filter((s) => s.url.endsWith(path))
-    /** Opens the sheet and passes its first part, where to get the app. */
+    /** Opens the card and passes its first part, where to get the app. */
     const openCode = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
       fireEvent.click(await screen.findByRole('button', { name: 'I have the app' }))
@@ -1072,12 +1075,12 @@ describe('a computer that creates the account or approves devices', () => {
       expect(await screen.findByRole('img', { name: 'QR code to get the app' })).toBeTruthy()
       expect(screen.getByText('openagentd.dev/mobile')).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Add a device' })).toBeNull())
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(seen).toEqual([])
     })
 
-    it('keeps the code when the window is hidden, and cancels it when the sheet closes', async () => {
+    it('keeps the code when the window is hidden, and cancels it on Cancel invitation', async () => {
       inDesktopApp()
       serveStatus(CONNECTED)
       serveInvite()
@@ -1096,7 +1099,7 @@ describe('a computer that creates the account or approves devices', () => {
       expect(screen.getByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
       expect(to('/invite/cancel')).toHaveLength(0)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel invitation' }))
       await waitFor(() => expect(to('/invite/cancel')).toHaveLength(1))
     })
 
@@ -1107,7 +1110,9 @@ describe('a computer that creates the account or approves devices', () => {
       renderPage()
 
       await openCode()
-      const sheet = await screen.findByRole('dialog')
+      expect(screen.getByRole('region', { name: 'Add a device' })).toBeTruthy()
+      fireEvent.click(await screen.findByRole('button', { name: 'Review device' }))
+      const question = await screen.findByRole('dialog')
       expect(screen.getByText('This computer checks every device before it joins.')).toBeTruthy()
       expect(await screen.findByText('iOS · 5D1E 0A77')).toBeTruthy()
       expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
@@ -1124,17 +1129,18 @@ describe('a computer that creates the account or approves devices', () => {
       expect(to('/invite/add')[0]).toEqual({ url: ADD_URL, body: { enrollment_id: 'enr-9', signer: true, server: false, client: true }, proof: 'app-proof' })
       expect(proofCalls.at(-1)).toEqual({ action: 'approve', id: 'enr-9', signer: true, server: false, client: true, reason: 'add a device to your account' })
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-      expect(sheet.isConnected).toBe(false)
+      expect(question.isConnected).toBe(false)
       expect(to('/invite/cancel')).toHaveLength(0)
     })
 
-    it('adds nothing when Touch ID is cancelled, and cancels the invitation when the sheet closes', async () => {
+    it('adds nothing when Touch ID is cancelled, and closing the question cancels nothing', async () => {
       inDesktopApp()
       serveStatus(CONNECTED)
       serveInvite()
       renderPage()
 
       await openCode()
+      fireEvent.click(await screen.findByRole('button', { name: 'Review device' }))
       expect(await screen.findByText('iOS · 5D1E 0A77')).toBeTruthy()
       proofAnswer = null
       fireEvent.click(screen.getByRole('button', { name: 'Add' }))
@@ -1143,7 +1149,9 @@ describe('a computer that creates the account or approves devices', () => {
       expect(screen.getByRole('dialog')).toBeTruthy()
 
       fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-      await waitFor(() => expect(to('/invite/cancel')).toHaveLength(1))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(to('/invite/cancel')).toHaveLength(0)
+      expect(screen.getByRole('button', { name: 'Review device' })).toBeTruthy()
     })
 
     it('keeps the link behind the password warning, and the matching code as the fallback', async () => {

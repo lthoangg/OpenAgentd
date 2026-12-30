@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { CloudStatus } from '@/api/cloud'
+import type { CloudPending, CloudStatus } from '@/api/cloud'
 import {
   PAIRING_NONE,
   pairingMachine,
@@ -8,6 +8,7 @@ import {
   sheetOf,
   signOutAsked,
   type PairingEvent,
+  type PairingSheet,
   type PairingUi,
 } from '@/components/settings/pages/pairing-ui-state'
 import { IllegalTransition } from '@/utils/machine'
@@ -28,9 +29,10 @@ const STATES: PairingUi[] = [
   run([status(CONNECTED)]),
   run([status(CLOSING)]),
 ]
+const REVIEW: PairingSheet = { kind: 'review', row: { enrollment_id: 'enr-1' } as CloudPending }
 const EVENTS: PairingEvent[] = [
   status(GUEST),
-  { type: 'sheet', sheet: { kind: 'add' } },
+  { type: 'sheet', sheet: REVIEW },
   { type: 'signOut', open: true },
   { type: 'doneSeen' },
 ]
@@ -61,7 +63,7 @@ describe('cloud pairing ui', () => {
   })
 
   it('closes a sheet when the signed-in page goes', () => {
-    const ui = run([status(CONNECTED), { type: 'sheet', sheet: { kind: 'add' } }, status(GUEST), status(CONNECTED)])
+    const ui = run([status(CONNECTED), { type: 'sheet', sheet: REVIEW }, status(GUEST), status(CONNECTED)])
     expect(sheetOf(ui)).toEqual({ kind: 'none' })
   })
 

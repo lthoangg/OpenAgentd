@@ -20,7 +20,6 @@ import { isServer, pendingLabel, phoneCloudOpenSignIn, phoneCloudRenameDevice, t
 import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { RecoveredNote } from '@/components/account/RecoverWithCode'
 import { SignOutDialog } from '@/components/account/SignOutDialog'
-import { AddDeviceSheet } from '@/components/phone/AddDeviceSheet'
 import { ApprovalSheet } from '@/components/phone/ApprovalSheet'
 import {
   Body,
@@ -54,6 +53,7 @@ import {
   usePhoneSignIn,
   usePhoneSignOut,
 } from '@/queries/phone-cloud'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 
 /** The account's devices, this phone first; an approver adds, removes, and lets another approve. */
 function DevicesSection({ signer, recovered = false, onAdd, onSignOut, busy }: { signer: boolean; recovered?: boolean; onAdd: () => void; onSignOut: () => void; busy: boolean }) {
@@ -140,7 +140,6 @@ export function PhoneAccountContent({ onScan, large = false }: {
   const app = useAppStatusWithNames()
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   const [reviewing, setReviewing] = useState<PendingRow | null>(null)
-  const [adding, setAdding] = useState(false)
 
   const busy = signIn.isPending || cancel.isPending || signOut.isPending || recover.isPending || pick.isPending
   const failure = signIn.error ?? cancel.error ?? signOut.error ?? recover.error ?? pick.error ?? statusQ.error
@@ -187,7 +186,7 @@ export function PhoneAccountContent({ onScan, large = false }: {
       content = (
         <>
           {status.recovered && <RecoveredNote device="phone" busy={recoveredAck.isPending} onDone={() => recoveredAck.mutate()} />}
-          <DevicesSection signer={status.signer} recovered={status.recovered === true} onAdd={() => setAdding(true)} onSignOut={() => setConfirmingSignOut(true)} busy={busy} />
+          <DevicesSection signer={status.signer} recovered={status.recovered === true} onAdd={() => useTaskCardStore.getState().startInvite('phone')} onSignOut={() => setConfirmingSignOut(true)} busy={busy} />
           {status.signer && <PendingSection onReview={setReviewing} />}
         </>
       )
@@ -221,7 +220,6 @@ export function PhoneAccountContent({ onScan, large = false }: {
       {failure && <Callout tone="error" role="alert" title="That didn't work">{failure.message}</Callout>}
       {content}
       {reviewing && <ApprovalSheet row={reviewing} onClose={() => setReviewing(null)} />}
-      {adding && <AddDeviceSheet onClose={() => setAdding(false)} />}
       <SignOutDialog
         open={confirmingSignOut}
         onOpenChange={setConfirmingSignOut}

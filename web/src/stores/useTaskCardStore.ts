@@ -30,12 +30,17 @@ export interface SignInRequest {
 /** A sign-in under way; ``attempt`` tells it from a later one of its provider. */
 export type SignInTask = SignInRequest & { attempt: number }
 
+/** Which device shows the invitation: this computer, or this phone. */
+export type InviteFrom = 'computer' | 'phone'
+
 interface TaskCardState {
   /** The version whose release notes are open. */
   notes: ReleaseNotesRequest | null
   /** Provider sign-ins under way, at most one per provider. */
   signIns: SignInTask[]
-  /** The task whose card is open (``signInTask``); the others are folded. */
+  /** The invitation for a new device, at most one. */
+  invite: { from: InviteFrom; attempt: number } | null
+  /** The task whose card is open (``signInTask``, ``INVITE_TASK``); the others are folded. */
   open: string | null
   showNotes: (notes: ReleaseNotesRequest) => void
   closeNotes: () => void
@@ -43,17 +48,23 @@ interface TaskCardState {
   startSignIn: (request: SignInRequest) => void
   /** End that attempt only: a late answer of one called off leaves the next alone. */
   endSignIn: (attempt: number) => void
+  /** Open the invitation already under way, else start one. */
+  startInvite: (from: InviteFrom) => void
+  endInvite: (attempt: number) => void
   openTask: (task: string) => void
   foldTask: (task: string) => void
 }
 
 export const signInTask = (providerId: string) => `sign-in:${providerId}`
 
+export const INVITE_TASK = 'invite'
+
 let attempts = 0
 
 export const useTaskCardStore = create<TaskCardState>((set) => ({
   notes: null,
   signIns: [],
+  invite: null,
   open: null,
   showNotes: (notes) => set({ notes, open: null }),
   closeNotes: () => set({ notes: null }),
@@ -75,9 +86,18 @@ export const useTaskCardStore = create<TaskCardState>((set) => ({
       open: s.open === signInTask(ended.provider.id) ? null : s.open,
     }
   }),
+  startInvite: (from) => set((s) => ({
+    invite: s.invite ?? { from, attempt: ++attempts },
+    open: INVITE_TASK,
+    notes: null,
+  })),
+  endInvite: (attempt) => set((s) => (s.invite?.attempt === attempt
+    ? { invite: null, open: s.open === INVITE_TASK ? null : s.open }
+    : s)),
   openTask: (task) => set({ open: task, notes: null }),
   foldTask: (task) => set((s) => (s.open === task ? { open: null } : s)),
 }))
 
-// A sign-in belongs to the server it was started on.
-onApiBaseUrlChange(() => useTaskCardStore.setState({ signIns: [], open: null }))
+// A sign-in belongs to the server it was started on; an invitation to this
+// device's own account.
+onApiBaseUrlChange(() => useTaskCardStore.setState((s) => ({ signIns: [], open: s.open === INVITE_TASK ? s.open : null })))

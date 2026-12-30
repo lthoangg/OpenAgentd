@@ -382,10 +382,11 @@ pub fn web_search_settings() -> WebSearchSettings {
 }
 
 pub fn load_runtime_settings_from(path: &Path) -> Result<RuntimeSettings> {
-    if !path.exists() {
-        return Ok(RuntimeSettings::default());
-    }
-    let text = std::fs::read_to_string(path)?;
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(RuntimeSettings::default()),
+        Err(e) => return Err(e.into()),
+    };
     let mut raw = load_yaml_or_empty(&text, "settings.yaml")?;
     if !raw.is_object() {
         bail!("settings.yaml must contain a YAML mapping.");

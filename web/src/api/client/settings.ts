@@ -202,6 +202,8 @@ export type PermissionSettings = {
   presets: Record<PermissionPreset, PresetRules>
   /** The built-in tools' names. */
   tools: string[]
+  /** Why ``settings.yaml`` could not be read; the permissions here are then the last that were, and still apply. */
+  unreadable?: string | null
 }
 
 export async function getPermissionSettings(): Promise<PermissionSettings> {

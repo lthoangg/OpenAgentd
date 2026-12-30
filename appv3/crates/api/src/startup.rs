@@ -41,6 +41,8 @@ pub async fn startup(pool: &DbPool) -> anyhow::Result<()> {
         k.add(m)?;
     }
     k.start_all().await?;
+    // Read now, so these rules stay if settings.yaml breaks while running.
+    appv3_core::runtime_settings::permissions::in_use();
     crate::plugins::reload().await;
     crate::gallery::install_agent_view();
     // MCP app pages no tool result names any more (results reverted, a

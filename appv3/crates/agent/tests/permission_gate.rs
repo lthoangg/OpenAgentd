@@ -403,3 +403,16 @@ async fn workspace_only_keeps_reads_in_the_workspace() {
         assert!(text.contains("File access is limited to the workspace") && !text.contains("sk-test"), "{id}: {text}");
     }
 }
+
+/// Breaking `settings.yaml` by hand must not lift the rules it held.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_broken_settings_file_keeps_denying() {
+    root();
+    rules("[{tool: read, action: deny}]");
+    let run = start("before-break", &[("r1", "read", &read("a.txt"))], None).await;
+    run.finish().await;
+    std::fs::write(root().join("config/settings.yaml"), "permissions: [unclosed\n").unwrap();
+    let run = start("after-break", &[("r1", "read", &read("a.txt"))], None).await;
+    run.finish().await;
+    assert!(run.result("r1").starts_with("Error: Denied by the user's permission rule \"read: deny\""), "{}", run.result("r1"));
+}

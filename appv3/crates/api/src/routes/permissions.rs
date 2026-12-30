@@ -25,7 +25,7 @@ fn preset_json(p: &PermissionSettings, preset: Preset) -> Value {
     })
 }
 
-fn permissions_json(p: &PermissionSettings) -> Value {
+fn permissions_json(p: &PermissionSettings, unreadable: Option<&str>) -> Value {
     let tools: Vec<&str> = appv3_agent::tool_registry::TOOLS.iter().map(|t| t.name).collect();
     json!({
         "preset": p.preset.as_str(),
@@ -35,11 +35,14 @@ fn permissions_json(p: &PermissionSettings) -> Value {
             "restricted": preset_json(p, Preset::Restricted),
         },
         "tools": tools,
+        // Why settings.yaml could not be read: the permissions above are the last that were.
+        "unreadable": unreadable,
     })
 }
 
 pub async fn get_permissions() -> ApiResult<Response> {
-    Ok(json(permissions_json(&perm::permission_settings())))
+    let now = perm::in_use();
+    Ok(json(permissions_json(&now.settings, now.unreadable.as_deref())))
 }
 
 /// `{"preset"?: "developer" | "ask_first" | "restricted", "rules"?: [...], "reset"?: true}`:
@@ -94,5 +97,5 @@ pub async fn put_permissions(raw: Bytes) -> ApiResult<Response> {
     .await
     .map_err(ApiError::internal)?;
     tracing::info!("permissions_saved preset={} rules={}", saved.preset.as_str(), saved.raw_rules(saved.preset).len());
-    Ok(json(permissions_json(&saved)))
+    Ok(json(permissions_json(&saved, None)))
 }

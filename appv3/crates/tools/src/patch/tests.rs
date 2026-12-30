@@ -250,19 +250,22 @@ fn update_keeps_file_mode() {
     assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o7777, 0o755);
 }
 
-/// Run `patch` with a `write` argument, as a repaired `write` call does.
-async fn run_write(ws: &Path, patch_text: &str, path: &str, content: &str) -> ToolResult {
-    let ctx = ToolContext {
+fn context(paths: WorkspacePaths) -> ToolContext {
+    ToolContext {
         session_id: None,
         agent_name: "t".into(),
         tool_call_id: "c".into(),
-        paths: std::sync::Arc::new(dp(ws)),
+        paths: std::sync::Arc::new(paths),
         workspace: None,
         output: None,
         metadata: Default::default(),
         messages: None,
-    };
-    PatchTool.run(&ctx, json!({"patch_text": patch_text, WRITE_ARGUMENT: {"path": path, "content": content}})).await
+    }
+}
+
+/// Run `patch` with a `write` argument, as a repaired `write` call does.
+async fn run_write(ws: &Path, patch_text: &str, path: &str, content: &str) -> ToolResult {
+    PatchTool.run(&context(dp(ws)), json!({"patch_text": patch_text, WRITE_ARGUMENT: {"path": path, "content": content}})).await
 }
 
 /// The text the user approved says whether the write replaces a file. A
@@ -549,4 +552,118 @@ fn a_miss_shows_the_current_lines_near_the_block() {
     let wide = format!("k\n{}\n", "x".repeat(5_000));
     let e = apply_hunks(&wide, "@@\n k\n-gone\n+y").unwrap_err().to_string();
     assert!(e.contains("… (line truncated to 2000 chars)") && e.len() < 3_000, "{}", e.len());
+}
+
+/// `ws/CLAUDE.md` -> `AGENTS.md`, the target's text being `rules\n`.
+#[cfg(unix)]
+fn linked() -> (tempfile::TempDir, WorkspacePaths, PathBuf) {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    let ws = d.workspace_root.clone();
+    std::fs::write(ws.join("AGENTS.md"), "rules\n").unwrap();
+    std::os::unix::fs::symlink("AGENTS.md", ws.join("CLAUDE.md")).unwrap();
+    (t, d, ws)
+}
+
+#[cfg(unix)]
+fn text(p: PathBuf) -> String {
+    std::fs::read_to_string(p).unwrap()
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn deleting_a_link_removes_the_link_and_not_its_target() {
+    let (_t, d, ws) = linked();
+    std::os::unix::fs::symlink("nowhere", ws.join("broken")).unwrap();
+    std::fs::create_dir(ws.join("dir")).unwrap();
+    std::os::unix::fs::symlink("dir", ws.join("dirlink")).unwrap();
+    let del = "*** Begin Patch\n*** Delete File: CLAUDE.md\n*** Delete File: broken\n*** Delete File: dirlink\n*** End Patch";
+    let ToolOutput::Text(out) = PatchTool.run(&context(d), json!({"patch_text": del})).await.unwrap() else { panic!("not text") };
+    assert!(out.ends_with("Updated paths:\nCLAUDE.md\nbroken\ndirlink"), "{out}");
+    assert_eq!(text(ws.join("AGENTS.md")), "rules\n");
+    assert!(ws.join("dir").is_dir());
+    for gone in ["CLAUDE.md", "broken", "dirlink"] {
+        assert!(!ws.join(gone).is_symlink(), "{gone}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn moving_a_link_moves_the_link_and_hunks_edit_its_target() {
+    let (_t, d, ws) = linked();
+    apply_patch(&d, "*** Begin Patch\n*** Update File: CLAUDE.md\n*** Move to: GEMINI.md\n*** End Patch").unwrap();
+    assert!(!ws.join("CLAUDE.md").is_symlink());
+    assert_eq!(std::fs::read_link(ws.join("GEMINI.md")).unwrap(), Path::new("AGENTS.md"));
+    apply_patch(&d, "*** Begin Patch\n*** Update File: GEMINI.md\n*** Move to: X.md\n@@\n-rules\n+new\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_link(ws.join("X.md")).unwrap(), Path::new("AGENTS.md"));
+    apply_patch(&d, "*** Begin Patch\n*** Update File: X.md\n@@\n-new\n+newer\n*** End Patch").unwrap();
+    assert!(ws.join("X.md").is_symlink(), "an update goes through the link");
+    assert_eq!(text(ws.join("AGENTS.md")), "newer\n");
+}
+
+/// Deleting and adding a path in one patch replaces what is at that path.
+#[cfg(unix)]
+#[test]
+fn a_link_deleted_and_added_again_becomes_a_file() {
+    let (_t, d, ws) = linked();
+    apply_patch(&d, "*** Begin Patch\n*** Delete File: CLAUDE.md\n*** Add File: CLAUDE.md\n+own\n*** End Patch").unwrap();
+    assert!(!ws.join("CLAUDE.md").is_symlink());
+    assert_eq!((text(ws.join("CLAUDE.md")), text(ws.join("AGENTS.md"))), ("own\n".into(), "rules\n".into()));
+}
+
+#[cfg(unix)]
+#[test]
+fn workspace_only_still_limits_links() {
+    let (_t, d, ws) = linked();
+    let d = d.workspace_only(true);
+    let other = tempfile::tempdir().unwrap();
+    std::fs::write(other.path().join("secret"), "s\n").unwrap();
+    std::os::unix::fs::symlink(other.path().join("secret"), other.path().join("inner")).unwrap();
+    std::os::unix::fs::symlink(other.path(), ws.join("out")).unwrap();
+    std::os::unix::fs::symlink(other.path().join("secret"), ws.join("secret-link")).unwrap();
+    for op in ["Delete File: out/inner", "Delete File: out/secret", "Update File: secret-link\n@@\n-s\n+x"] {
+        let e = apply_patch(&d, &format!("*** Begin Patch\n*** {op}\n*** End Patch")).unwrap_err().to_string();
+        assert!(e.contains("limited to the workspace"), "{op}: {e}");
+    }
+    // The link itself is in the workspace.
+    apply_patch(&d, "*** Begin Patch\n*** Delete File: secret-link\n*** End Patch").unwrap();
+    assert_eq!(text(other.path().join("secret")), "s\n");
+}
+
+#[test]
+fn lines_a_patch_does_not_touch_keep_their_endings() {
+    let edit = |file: &str, hunks: &str| apply_hunks(file, hunks).unwrap().0;
+    assert_eq!(edit("a\nb\r\nc\nd\n", "@@\n-c\n+C"), "a\nb\r\nC\nd\n");
+    assert_eq!(edit("a\r\nb\nc\r\n", "@@\n a\n-b\n+B\n+B2\n c"), "a\r\nB\nB2\nc\r\n");
+    assert_eq!(edit("a\rb\nc\n", "@@\n-c\n+C"), "a\rb\nC\n", "a lone carriage return stays");
+    assert_eq!(edit("a\r\nb\n", "@@\n a\n+new\n b"), "a\r\nnew\r\nb\n", "a new line ends like its neighbour");
+    // The same text removed and kept, with different endings.
+    assert_eq!(edit("x\na\nb\r\na\r\ny\n", "@@\n x\n-a\n-b\n a\n y"), "x\na\r\ny\n");
+    // Blank lines the hunk left out.
+    assert_eq!(edit("a\r\n\nb\nc\r\n", "@@\n a\n b\n-c\n+C"), "a\r\n\nb\nC\r\n");
+    // One kind of ending only, with and without a last one.
+    assert_eq!(edit("a\r\nb\r\n", "@@\n-b\n+B\n+C"), "a\r\nB\r\nC\r\n");
+    assert_eq!(edit("a\r\nb", "@@\n b\n+c"), "a\r\nb\r\nc");
+    assert_eq!(edit("a\nb", "@@\n-b\n+B"), "a\nB");
+}
+
+/// macOS and Windows find `foo.rs` under the name `Foo.rs`.
+#[test]
+fn a_rename_that_changes_only_case_renames_the_file() {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    let names = || {
+        let mut v: Vec<String> = std::fs::read_dir(t.path()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        v.sort();
+        v
+    };
+    std::fs::write(t.path().join("foo.rs"), "one\n").unwrap();
+    let (out, _) = apply_patch(&d, "*** Begin Patch\n*** Update File: foo.rs\n*** Move to: Foo.rs\n*** End Patch").unwrap();
+    assert_eq!(names(), ["Foo.rs"]);
+    assert!(out.contains("Foo.rs"), "{out}");
+    apply_patch(&d, "*** Begin Patch\n*** Update File: Foo.rs\n*** Move to: FOO.rs\n@@\n-one\n+two\n*** End Patch").unwrap();
+    assert_eq!(names(), ["FOO.rs"]);
+    assert_eq!(std::fs::read_to_string(t.path().join("FOO.rs")).unwrap(), "two\n");
+    let e = apply_patch(&d, "*** Begin Patch\n*** Update File: FOO.rs\n*** Move to: FOO.rs\n*** End Patch").unwrap_err().to_string();
+    assert!(e.contains("same path"), "{e}");
 }

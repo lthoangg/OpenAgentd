@@ -95,13 +95,18 @@ fn blank_search(lines: &[String], c: &Chunk, scope: usize) -> Option<BlankSearch
     Some(BlankSearch { want, text, hits })
 }
 
+/// A window `start..end`, the lines that replace it, and which of them are
+/// lines of the window: (place in the window, place in the lines).
+pub(super) type BlankMatch = (usize, usize, Vec<String>, Vec<(usize, usize)>);
+
 /// The block's non-blank old lines (context and `-`), compared without
 /// trailing whitespace, as consecutive non-blank file lines from `scope`
 /// with only blank lines between them. Returns the window `start..end` and
-/// the text to write in its place, or nothing unless exactly one window
+/// the text to write in its place with the window's lines it keeps (their
+/// places in the window and in the text), or nothing unless exactly one window
 /// matches. A block with no text, or a blank `-` line (no defined file
 /// line to remove), is not placed.
-pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> Option<(usize, usize, Vec<String>)> {
+pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> Option<BlankMatch> {
     let BlankSearch { want, text, hits } = blank_search(lines, c, scope)?;
     let [j] = hits[..] else { return None };
     let at: HashMap<usize, usize> = want.iter().enumerate().map(|(n, &oi)| (oi, text[j + n])).collect();
@@ -109,7 +114,7 @@ pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> 
     // Walk the block: context keeps the file's line, `-` drops it, `+` goes
     // right after the line above it, ahead of the file's blank lines. The
     // file's blank lines stay, except between two removed lines.
-    let mut out = vec![];
+    let (mut out, mut kept) = (vec![], vec![]);
     let (mut next_file, mut after_del) = (start, false);
     let (mut oi, mut ni) = (0, 0);
     for op in &c.ops {
@@ -126,15 +131,17 @@ pub(super) fn find_blank_tolerant(lines: &[String], c: &Chunk, scope: usize) -> 
         // A blank context line in the block: the file's layout wins.
         let Some(&f) = at.get(&this) else { continue };
         if !(after_del && *op == Op::Del) {
+            kept.extend((next_file..f).enumerate().map(|(n, blank)| (blank - start, out.len() + n)));
             out.extend_from_slice(&lines[next_file..f]);
         }
         if *op == Op::Keep {
+            kept.push((f - start, out.len()));
             out.push(lines[f].clone());
         }
         next_file = f + 1;
         after_del = *op == Op::Del;
     }
-    Some((start, end, out))
+    Some((start, end, out, kept))
 }
 
 /// A hunk whose text is above the cursor, from a patch that lists hunks out

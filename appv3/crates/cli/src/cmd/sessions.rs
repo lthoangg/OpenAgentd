@@ -196,10 +196,10 @@ async fn list(a: &SessionsListArgs) -> Result<ExitCode> {
 /// How much of a message a match shows, in characters.
 const EXCERPT_CHARS: usize = 160;
 
-/// The part of `message` around the first `text` (ignoring ASCII case, as
-/// the search does), on one line.
+/// The part of `message` around the first `text` (matched case- and
+/// accent-insensitively, as the search does), on one line.
 fn excerpt(message: &str, text: &str) -> String {
-    let at = message.to_ascii_lowercase().find(&text.to_ascii_lowercase()).unwrap_or(0);
+    let at = db::fold::fold_find(message, text).unwrap_or(0);
     let room = EXCERPT_CHARS.saturating_sub(text.chars().count());
     let before = message[..at].chars().count().saturating_sub(room / 2);
     let part: String = message.chars().skip(before).take(EXCERPT_CHARS.max(text.chars().count())).collect();
@@ -388,6 +388,8 @@ mod tests {
     #[test]
     fn an_excerpt_is_one_line_around_the_match() {
         assert_eq!(excerpt("Use the\n\n  Blue \u{1b}theme", "blue"), "Use the Blue theme");
+        // The search matches accents and case, so the excerpt finds them too.
+        assert_eq!(excerpt("Xin chào TIẾNG VIỆT nam", "tieng viet"), "Xin chào TIẾNG VIỆT nam");
         let long = format!("{} Đổi NEEDLE màu {}", "ộ".repeat(300), "x ".repeat(300));
         let cut = excerpt(&long, "needle");
         assert!(cut.starts_with("…ộ") && cut.contains("Đổi NEEDLE màu") && cut.ends_with('…'), "{cut}");

@@ -6,6 +6,7 @@
 
 pub mod api;
 pub mod codec;
+pub mod fold;
 pub mod migrations;
 pub mod models;
 pub mod pool;

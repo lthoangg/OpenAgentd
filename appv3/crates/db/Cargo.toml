@@ -19,8 +19,12 @@ tracing.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 sqlx.workspace = true
-# Same version sqlx-sqlite links; used only for a pre-init sqlite3_config call.
+# Same version sqlx-sqlite links; used for the pre-init sqlite3_config call
+# and the fold_contains function registration on every connection.
 libsqlite3-sys = "0.39"
+# NFD decomposition for the session-search fold; same version the workspace
+# already locks (appv3-core, appv3-tools).
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 tempfile = "3"

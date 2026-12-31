@@ -80,8 +80,8 @@ impl SessionSort {
 pub struct SessionListFilter<'a> {
     /// Keep sessions in any of these paths; empty lists every workspace.
     pub workspaces: &'a [String],
-    /// Keep titles containing this, ignoring ASCII case, with `%` and `_`
-    /// matched literally.
+    /// Keep titles containing this, matched case- and accent-insensitively
+    /// (the fold in [`crate::fold`]), with `%` and `_` matched literally.
     pub title_query: Option<&'a str>,
     pub sort: SessionSort,
     /// `Some(true)` keeps only pinned sessions, `Some(false)` only unpinned.
@@ -123,19 +123,14 @@ fn push_list_filters(sql: &mut String, binds: &mut Vec<String>, filter: &Session
     }
 }
 
-/// The LIKE pattern (`ESCAPE '\'`) of text that contains `q` literally.
-fn contains_pattern(q: &str) -> String {
-    format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))
-}
-
 fn push_session_filters(sql: &mut String, binds: &mut Vec<String>, workspaces: &[String], title_query: Option<&str>, pinned: Option<bool>) {
     if !workspaces.is_empty() {
         sql.push_str(&format!(" AND workspace IN ({})", vec!["?"; workspaces.len()].join(",")));
         binds.extend(workspaces.iter().cloned());
     }
     if let Some(q) = title_query.filter(|q| !q.is_empty()) {
-        sql.push_str(" AND title LIKE ? ESCAPE '\\'");
-        binds.push(contains_pattern(q));
+        sql.push_str(" AND fold_contains(?, title)");
+        binds.push(q.to_string());
     }
     match pinned {
         Some(true) => sql.push_str(" AND pinned_at IS NOT NULL"),
@@ -208,17 +203,18 @@ pub struct SessionMatch {
 }
 
 /// Sessions whose title or conversation (what the user and the agent wrote)
-/// contains `text`, ignoring ASCII case, most recently active first.
+/// contains `text`, matched case- and accent-insensitively (the fold in
+/// [`crate::fold`]), most recently active first.
 /// `workspace` keeps one folder's; `except` leaves one session out. Reads
 /// messages without an index, so it is for a command, not for each keystroke.
 pub async fn search_sessions(pool: &DbPool, text: &str, workspace: Option<&str>, except: Option<&str>, limit: i64) -> Result<Vec<SessionMatch>> {
     Ok(sqlx::query_as(
         "SELECT * FROM (SELECT s.*, (SELECT m.content FROM session_messages m WHERE m.session_id = s.id AND m.kind = 'chat' \
-         AND m.role IN ('user', 'assistant') AND m.content LIKE ?1 ESCAPE '\\' ORDER BY m.seq DESC, m.id DESC LIMIT 1) AS message \
+         AND m.role IN ('user', 'assistant') AND fold_contains(?1, m.content) ORDER BY m.seq DESC, m.id DESC LIMIT 1) AS message \
          FROM chat_sessions s WHERE (?2 IS NULL OR s.workspace = ?2) AND (?3 IS NULL OR s.id <> ?3)) \
-         WHERE message IS NOT NULL OR title LIKE ?1 ESCAPE '\\' ORDER BY last_message_at DESC, id DESC LIMIT ?4",
+         WHERE message IS NOT NULL OR fold_contains(?1, title) ORDER BY last_message_at DESC, id DESC LIMIT ?4",
     )
-    .bind(contains_pattern(text))
+    .bind(text)
     .bind(workspace)
     .bind(except.and_then(parse_uuid).map(|id| uuid_db(&id)))
     .bind(limit)
@@ -591,6 +587,7 @@ pub async fn prompted_at(pool: &DbPool, session_id: &str) -> Result<Option<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+    use unicode_normalization::UnicodeNormalization;
 
     /// A request sent to a busy agent is queued, and gets a new `created_at`
     /// when the agent takes it up: the person's later message to the sender
@@ -632,5 +629,82 @@ mod tests {
                 assert!(plan.contains("USING INDEX ix_chat_sessions_") && !plan.contains("TEMP B-TREE"), "{sort:?} in {workspaces:?}: {plan}");
             }
         }
+    }
+
+    /// Title search matches case and accents: "tieng viet", "TIẾNG" and the
+    /// NFD form of "tiếng Việt" all find the NFC-stored title and each other,
+    /// and a `%` or `_` in the query stays literal instead of a wildcard.
+    #[tokio::test]
+    async fn the_title_query_matches_accents_case_and_literal_wildcards() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+        let nfc = create_session(&pool, NewSession { title: Some("Tiếng Việt".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let nfc_id = nfc.id.clone();
+        let nfd_title = "phiên làm việc".nfd().collect::<String>();
+        let nfd = create_session(&pool, NewSession { title: Some(nfd_title), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let nfd_id = nfd.id.clone();
+        let percent = create_session(&pool, NewSession { title: Some("100% đúng".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let percent_id = percent.id.clone();
+        // A `%` or `_` in the query is literal: these two would match a LIKE
+        // wildcard, so each exact-match assertion below must leave them out.
+        let _wildcard = create_session(&pool, NewSession { title: Some("100abc đúng".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let under = create_session(&pool, NewSession { title: Some("a_b".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let under_id = under.id.clone();
+        let _under_x = create_session(&pool, NewSession { title: Some("axb".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let one = ["/w".to_string()];
+        let nfc_query_nfd = "Tiếng Việt".nfd().collect::<String>();
+        let nfd_query_nfc = "phiên làm việc".nfd().collect::<String>();
+        let cases = [
+            ("tieng viet", vec![nfc_id.clone()]),
+            ("TIẾNG VIỆT", vec![nfc_id.clone()]),
+            (nfc_query_nfd.as_str(), vec![nfc_id]),
+            ("phien lam viec", vec![nfd_id.clone()]),
+            (nfd_query_nfc.as_str(), vec![nfd_id]),
+            ("100% đúng", vec![percent_id.clone()]),
+            ("100% dung", vec![percent_id]),
+            ("a_b", vec![under_id]),
+        ];
+        for (q, want) in cases {
+            let filter = SessionListFilter { workspaces: &one, title_query: Some(q), ..Default::default() };
+            let (rows, _, _) = list_sessions_page(&pool, None, 10, &filter).await.unwrap();
+            let ids: Vec<_> = rows.iter().map(|r| r.id.clone()).collect();
+            assert_eq!(ids, want, "title query {q:?}");
+        }
+    }
+
+    /// Conversation search matches the fold in message content and titles
+    /// alike: an accented query finds "TIẾNG VIỆT" in a message, "đồng"
+    /// matches "ĐỒNG", and `%` and `_` stay literal.
+    #[tokio::test]
+    async fn the_conversation_search_matches_accents_case_and_literal_wildcards() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+        let accented = create_session(&pool, NewSession { title: Some("Chat one".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        crate::save_message(&pool, &accented.id, crate::NewMessage::user("Nội dung TIẾNG VIỆT ở đây")).await.unwrap();
+        let stroked = create_session(&pool, NewSession { title: Some("Chat two".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        crate::save_message(&pool, &stroked.id, crate::NewMessage::assistant(Some("ĐỒNG tiền".into()))).await.unwrap();
+        let percent = create_session(&pool, NewSession { title: Some("Chat three".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        crate::save_message(&pool, &percent.id, crate::NewMessage::user("100% đúng")).await.unwrap();
+        let wildcard = create_session(&pool, NewSession { title: Some("Chat four".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        crate::save_message(&pool, &wildcard.id, crate::NewMessage::user("100abc đúng")).await.unwrap();
+        let under = create_session(&pool, NewSession { title: Some("Chat five".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        crate::save_message(&pool, &under.id, crate::NewMessage::user("a_b")).await.unwrap();
+        let under_x = create_session(&pool, NewSession { title: Some("Chat six".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        crate::save_message(&pool, &under_x.id, crate::NewMessage::user("axb")).await.unwrap();
+        let found = search_sessions(&pool, "tieng viet", None, None, 10).await.unwrap();
+        assert!(found.iter().any(|f| f.session.id == accented.id), "an accented query missed the message");
+        assert_eq!(found.iter().find(|f| f.session.id == accented.id).unwrap().message.as_deref(), Some("Nội dung TIẾNG VIỆT ở đây"));
+        let found = search_sessions(&pool, "dong tien".nfd().collect::<String>().as_str(), None, None, 10).await.unwrap();
+        assert!(found.iter().any(|f| f.session.id == stroked.id), "the stroked d missed");
+        let found = search_sessions(&pool, "100% đúng", None, None, 10).await.unwrap();
+        assert!(found.iter().any(|f| f.session.id == percent.id), "the literal % missed");
+        assert!(!found.iter().any(|f| f.session.id == wildcard.id), "the % stood in for other text");
+        let found = search_sessions(&pool, "a_b", None, None, 10).await.unwrap();
+        assert!(found.iter().any(|f| f.session.id == under.id), "the literal _ missed");
+        assert!(!found.iter().any(|f| f.session.id == under_x.id), "the _ stood in for other text");
+        // A title alone matches too.
+        let only_title = create_session(&pool, NewSession { title: Some("Tiếng Việt".into()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let found = search_sessions(&pool, "TIENG VIET", None, None, 10).await.unwrap();
+        assert!(found.iter().any(|f| f.session.id == only_title.id), "the title missed");
     }
 }

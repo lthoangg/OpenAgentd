@@ -79,6 +79,9 @@ fn pool_options(in_memory: bool) -> SqlitePoolOptions {
         .test_before_acquire(false)
         .max_lifetime(None)
         .idle_timeout(idle_timeout);
+    // Session search matches case and accents through `fold_contains`; every
+    // connection, in-memory included, gets it as it opens.
+    let opts = opts.after_connect(|conn, _meta| Box::pin(async move { crate::fold::register(conn).await }));
     // Closing the single in-memory connection would drop the database itself.
     if in_memory {
         return opts;

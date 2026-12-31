@@ -352,6 +352,9 @@ async fn http_api_end_to_end() {
     let ws = root.path().join("proj");
     std::fs::create_dir_all(&ws).unwrap();
     std::fs::write(ws.join("a.txt"), "x").unwrap();
+    for args in [&["init", "-q"][..], &["add", "."], &["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", "init"]] {
+        assert!(std::process::Command::new("git").arg("-C").arg(&ws).args(args).status().unwrap().success(), "git {args:?}");
+    }
     let wss = ws.display().to_string();
     let (st, v) = c.form("/api/agent/chat", &[("message", "  ")]).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
@@ -467,11 +470,16 @@ async fn http_api_end_to_end() {
     assert!(ws.join("b.txt").exists());
 
     // undo restores the workspace snapshot and reports changed paths
+    std::fs::write(ws.join("a.txt"), "changed").unwrap();
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "undo", "session_id": sid}))).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     assert_eq!(v["changed_paths"]["removed"], json!(["b.txt"]));
     assert_eq!(v["kept_folders"], json!([]));
     assert!(!ws.join("b.txt").exists());
+    // The Changes tab is empty again, with no `git status` in between.
+    assert_eq!(std::fs::read_to_string(ws.join("a.txt")).unwrap(), "x");
+    let (st, v) = c.json("GET", &format!("/api/agent/workspace/git-diff/files?workspace={wss}"), None).await;
+    assert_eq!((st, v["files"].clone()), (StatusCode::OK, json!([])), "{v}");
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "redo-all", "session_id": sid}))).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     assert!(ws.join("b.txt").exists());

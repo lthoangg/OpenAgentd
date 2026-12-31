@@ -297,6 +297,32 @@ async fn changed_files_report_status_and_line_counts() {
     );
 }
 
+/// An undo writes the old content back, so git's index holds stale stat data
+/// for a file that equals HEAD.
+#[tokio::test]
+async fn changed_files_leave_out_a_file_put_back_as_it_was() {
+    let d = stat_dirty_repo();
+    let v = changed_files(d.path()).await;
+    assert_eq!((v["files"].clone(), v["total"].clone()), (json!([]), json!(0)));
+}
+
+/// Real changes that count no lines stay listed.
+#[cfg(unix)]
+#[tokio::test]
+async fn changed_files_list_mode_changes_and_empty_files() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = repo_on_main();
+    std::fs::write(d.path().join("empty.txt"), "").unwrap();
+    git_ok(d.path(), &["add", "empty.txt"]);
+    git_ok(d.path(), &["commit", "-qm", "empty"]);
+    std::fs::remove_file(d.path().join("empty.txt")).unwrap();
+    std::fs::set_permissions(d.path().join("a.txt"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(d.path().join("staged.txt"), "").unwrap();
+    git_ok(d.path(), &["add", "staged.txt"]);
+    let v = changed_files(d.path()).await;
+    assert_eq!(paths_of(&v), ["a.txt", "empty.txt", "staged.txt"]);
+}
+
 #[tokio::test]
 async fn changed_files_cap_the_list_and_report_the_total() {
     let d = repo_on_main();

@@ -289,6 +289,10 @@ fn changed_files(root: &Path, names: &str, counts: &str, untracked: &str) -> (Ve
             lines.insert(path, (a.parse().unwrap_or(0), d.parse().unwrap_or(0)));
         }
     }
+    // Git compares content only for the counts. A file written back as it was
+    // (an undo) has a status and no count record until something refreshes the
+    // index, which these read-only calls never do.
+    status.retain(|path, _| lines.contains_key(path));
     let untracked: HashSet<&str> = untracked.split('\0').filter(|p| !p.is_empty()).collect();
     for path in &untracked {
         status.insert(path, "A");

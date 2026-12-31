@@ -35,9 +35,7 @@ import { formatSpend } from '@/utils/telemetryFormat'
 /** The computer the list belongs to, as the Chats screen names it, and whether it answers. */
 function useComputerTitle(): { name: string; state: Reachability } {
   const health = useHealthQuery()
-  // In a browser there is no app shell to report a status, and the Computers
-  // screen calls the page's own server "This server"; ``where`` says the same.
-  const name = useComputerName().where
+  const { name } = useComputerName()
   const state: Reachability = health.isSuccess ? 'connected' : health.isError ? 'unreachable' : 'connecting'
   return { name, state }
 }

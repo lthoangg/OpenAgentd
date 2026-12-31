@@ -1,6 +1,7 @@
 use anyhow::Result;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Connection, SqlitePool};
+use std::future::Future;
 use std::path::Path;
 use std::str::FromStr;
 
@@ -128,6 +129,29 @@ pub async fn close_pool(pool: &DbPool) {
         crate::migrations::optimize(&mut conn).await;
     }
     pool.close().await;
+}
+
+/// How often [`retry_while_locked`] tries again. Each try has already waited
+/// for the busy timeout, so this is about a minute.
+const LOCKED_RETRIES: usize = 10;
+
+/// Run `write` again while another process holds the database, for a write
+/// nobody would repeat. `write` must leave nothing behind when it fails.
+pub async fn retry_while_locked<T, F: Future<Output = Result<T>>>(mut write: impl FnMut() -> F) -> Result<T> {
+    for attempt in 1..=LOCKED_RETRIES {
+        match write().await {
+            Err(e) if is_locked(&e) => tracing::warn!("db_write_locked_retrying attempt={} error={}", attempt, e),
+            done => return done,
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
+    write().await
+}
+
+/// `SQLITE_BUSY` or one of its extended codes, which carry it in the low byte.
+fn is_locked(e: &anyhow::Error) -> bool {
+    let code = e.downcast_ref::<sqlx::Error>().and_then(|e| e.as_database_error()).and_then(|e| e.code());
+    code.and_then(|c| c.parse::<i32>().ok()).is_some_and(|c| c & 0xff == libsqlite3_sys::SQLITE_BUSY)
 }
 
 #[cfg(test)]

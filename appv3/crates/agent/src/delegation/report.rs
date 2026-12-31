@@ -45,8 +45,9 @@ pub(super) fn is_on_the_way(session: &str) -> bool {
 
 /// Queue an agent-authored user row (`extra` names who wrote it) on
 /// `session` and start its turn when it is idle; a busy turn picks it up.
+/// Nobody sends it again, so the save outlasts a locked database.
 pub(crate) async fn deliver_agent_message(session: &str, content: &str, extra: Map<String, Value>, pool: &DbPool) -> anyhow::Result<()> {
-    let row = db::save_queued_user_message(pool, session, content, Some(extra)).await?;
+    let row = db::retry_while_locked(|| db::save_queued_user_message(pool, session, content, Some(extra.clone()))).await?;
     crate::broadcaster::publish_session_activity(session, &row.created_at);
     let mut live = crate::manager::find_live_session_serving_session(session);
     if live.is_none() {

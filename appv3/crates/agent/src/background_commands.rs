@@ -301,18 +301,22 @@ async fn tell(pool: &DbPool, session_id: &str, content: &str, extra: Map<String,
     if starts_turn {
         return deliver_agent_message(session_id, content, extra, pool).await;
     }
-    let live = crate::manager::find_live_session_serving_session(session_id);
-    // Under the lock a turn's last look at the queue takes, so a row queued
-    // for a running turn is read by it or starts the turn after it.
-    let _guard = match &live {
-        Some(s) => Some(s.user_message_lock.lock().await),
-        None => None,
-    };
-    let row = if live.as_ref().is_some_and(|s| s.is_busy()) {
-        db::save_passive_user_message(pool, session_id, content, Some(extra)).await?
-    } else {
-        db::save_message(pool, session_id, db::NewMessage { extra: Some(extra), ..db::NewMessage::user(content) }).await?
-    };
+    let row = db::retry_while_locked(|| async {
+        let extra = Some(extra.clone());
+        let live = crate::manager::find_live_session_serving_session(session_id);
+        // Under the lock a turn's last look at the queue takes, so a row queued
+        // for a running turn is read by it or starts the turn after it.
+        let _guard = match &live {
+            Some(s) => Some(s.user_message_lock.lock().await),
+            None => None,
+        };
+        if live.as_ref().is_some_and(|s| s.is_busy()) {
+            db::save_passive_user_message(pool, session_id, content, extra).await
+        } else {
+            db::save_message(pool, session_id, db::NewMessage { extra, ..db::NewMessage::user(content) }).await
+        }
+    })
+    .await?;
     crate::broadcaster::publish_session_activity(session_id, &row.created_at);
     Ok(())
 }

@@ -13,5 +13,5 @@ pub mod queries;
 pub mod tool_args;
 
 pub use models::*;
-pub use pool::{close_pool, create_pool, DbPool};
+pub use pool::{close_pool, create_pool, retry_while_locked, DbPool};
 pub use queries::*;

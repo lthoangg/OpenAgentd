@@ -200,3 +200,16 @@ async fn cancelling_a_queued_message_removes_it_and_what_is_attached() {
     assert!(!file.exists());
     assert!(!cancel_queued_user_message(&pool, &s.id, &queued.id).await.unwrap(), "nothing left to cancel");
 }
+
+/// A caller tries a failed save again: half of one must not stay behind.
+#[tokio::test]
+async fn a_save_that_fails_leaves_no_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+    let id = uuid::Uuid::now_v7();
+    crate::create_session(&pool, crate::NewSession { id: Some(id), ..Default::default() }).await.unwrap();
+    sqlx::query("CREATE TRIGGER refuse BEFORE UPDATE ON chat_sessions BEGIN SELECT RAISE(ABORT, 'no'); END").execute(&pool).await.unwrap();
+    assert!(save_message(&pool, &id.to_string(), NewMessage::user("hi")).await.is_err());
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM session_messages").fetch_one(&pool).await.unwrap();
+    assert_eq!(rows, 0);
+}

@@ -168,16 +168,18 @@ async fn touch_session_activity<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, sid: &st
 }
 
 /// Saves a message: derives `kind`/`pinned`, allocates `seq`, bumps the
-/// structural revision for summaries.
+/// structural revision for summaries. All of it or, on an error, nothing.
 pub async fn save_message(pool: &DbPool, session_id: &str, msg: NewMessage) -> Result<SessionMessage> {
     let r = insert_row(session_id, msg);
     let sql = format!("{INSERT_MESSAGE} RETURNING *");
-    let row = bind_insert(sqlx::query_as::<_, SessionMessage>(sqlx::AssertSqlSafe(&*sql)), &r).fetch_one(pool).await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let row = bind_insert(sqlx::query_as::<_, SessionMessage>(sqlx::AssertSqlSafe(&*sql)), &r).fetch_one(&mut *tx).await?;
     if r.kind == kind::SUMMARY {
-        bump_history_revision(pool, &r.sid, true).await?;
+        bump_history_revision(&mut *tx, &r.sid, true).await?;
     } else {
-        touch_session_activity(pool, &r.sid, &r.created).await?;
+        touch_session_activity(&mut *tx, &r.sid, &r.created).await?;
     }
+    tx.commit().await?;
     Ok(row)
 }
 

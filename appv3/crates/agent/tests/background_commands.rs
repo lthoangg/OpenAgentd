@@ -28,11 +28,16 @@ struct Lead {
 /// A lead with the real `shell` tool, on a scripted model.
 async fn lead(root: &Path, turns: Vec<MockTurn>) -> Lead {
     common::setup_roots(root);
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    lead_on(pool, root, turns).await
+}
+
+/// [`lead`] on a database the test opened, after `common::setup_roots`.
+async fn lead_on(pool: appv3_db::DbPool, root: &Path, turns: Vec<MockTurn>) -> Lead {
     crate::common::set_default_model("mock:mock");
     let mock = Arc::new(MockProvider::new(turns));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory);
     background_commands::install();
     let dir = root.join("project");
@@ -123,6 +128,49 @@ async fn a_waited_command_brings_the_lead_back_with_its_result() {
     let row = rows.iter().find(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "shell")).expect("the report's row");
     let exit = &row.extra_json().unwrap()[background_commands::EXIT_KEY];
     assert_eq!((exit["number"].as_u64(), exit["exit_code"].as_i64(), exit["succeeded"].as_bool(), exit["end"].as_str()), (Some(1), Some(0), Some(true), Some("exited")), "{exit}");
+}
+
+/// In production a report met a database another process held for longer
+/// than the busy timeout, and the session never heard that its command ended.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_report_that_meets_a_locked_database_arrives_once_it_is_free() {
+    let tmp = tempfile::tempdir().unwrap();
+    common::setup_roots(tmp.path());
+    let db = tmp.path().join("oad.db");
+    appv3_db::create_pool(&db).await.unwrap().close().await;
+    // Gives up on a lock at once, so the test need not hold it for 5 s.
+    let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&db).foreign_keys(true).busy_timeout(Duration::from_millis(20));
+    let pool = sqlx::SqlitePool::connect_with(opts.clone()).await.unwrap();
+    let other = sqlx::SqlitePool::connect_with(opts).await.unwrap();
+    let l = lead_on(pool, tmp.path(), vec![]).await;
+
+    for (number, wait) in [(1, true), (2, false)] {
+        let release = tmp.path().join(format!("release-{number}"));
+        l.script(l.background("c", &release, "built", wait));
+        l.script(MockProvider::text("It is running."));
+        l.script(MockProvider::text("It passed."));
+        l.send("run it").await;
+        l.turn_ends().await;
+
+        let lock = other.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        std::fs::write(&release, "").unwrap();
+        wait_until("the command to end", || background_commands::running(&l.sid).is_empty()).await;
+        // Long enough for the first save to have failed.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        lock.rollback().await.unwrap();
+
+        let head = format!("[Background command {number} succeeded after");
+        let reports = async || {
+            let rows = appv3_db::llm_window_rows(&l.pool, &l.sid, false).await.unwrap();
+            rows.iter().filter(|r| r.content.as_deref().is_some_and(|c| c.contains(&head))).count()
+        };
+        wait_until_async("the report's row", async || reports().await > 0).await;
+        if wait {
+            wait_until("the lead to read the report", || l.read(&head)).await;
+            l.turn_ends().await;
+        }
+        assert_eq!(reports().await, 1, "the report is saved once");
+    }
 }
 
 /// From the command's end to the start of the turn its report brings, no

@@ -8,6 +8,7 @@ import { TEXT } from '@/components/settings/tokens'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { shake } from '@/lib/shake'
 import { cn } from '@/lib/utils'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /**
  * The fields and the one button of a form, drawn where it was opened: under
@@ -86,7 +87,7 @@ export function ServerForm({
         if (!pending) onSave()
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && touchForm && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
+        if (event.key === 'Enter' && touchForm && !isImeComposing(event.nativeEvent) && event.target instanceof HTMLInputElement) {
           const fields = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>('input'))
           const next = fields[fields.indexOf(event.target) + 1]
           if (next) {

@@ -46,6 +46,7 @@ import {
   type QuestionDraft,
 } from './draft-cache'
 import { NeedFooter } from './NeedFooter'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 const CUSTOM_LABEL = 'Type your own answer'
 
@@ -236,7 +237,7 @@ export function QuestionCard({
   const captionId = `${useId()}-caption`
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (event.defaultPrevented || isImeComposing(event.nativeEvent)) return
     // A held key acts once: its repeats would step through the form and send
     // it (on a focused Next or Send too). In a text field they are typing.
     const typing = isTextEntry(event.target) && !event.metaKey && !event.ctrlKey

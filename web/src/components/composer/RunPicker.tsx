@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { runMenuStep } from './run-menus'
 import type { RunSettings } from './useRunSettings'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 const MAX_LISTED = 60
 
@@ -170,7 +171,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
   }
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.altKey || event.metaKey || event.ctrlKey) return
+    if (event.altKey || event.metaKey || event.ctrlKey || isImeComposing(event.nativeEvent)) return
     if (event.key === 'Tab') {
       event.preventDefault()
       step(event.shiftKey ? -1 : 1)

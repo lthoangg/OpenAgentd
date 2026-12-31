@@ -7,6 +7,7 @@ import { sameWorkspacePath } from '@/utils/workspace'
 import { hasFinePointer } from '@/lib/pointer'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import { cn } from '@/lib/utils'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /**
  * A keyed list, as in the command palette: only the active row is lit
@@ -104,6 +105,7 @@ export function WorkspacePicker({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(event.nativeEvent)) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       setActiveIndex((index) => (index + 1) % rowCount)

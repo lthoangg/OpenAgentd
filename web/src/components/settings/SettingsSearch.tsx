@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import type { SettingsSectionDef } from '@/components/settings/sections'
 import { searchSettings, type SettingsHit } from '@/components/settings/settings-index'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 export interface SettingsSearchState {
   query: string
@@ -42,6 +43,7 @@ export function SettingsSearchField({
 }) {
   const phone = useIsPhone()
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(event.nativeEvent)) return
     // Enter opens the first result, so typing a word then Enter jumps there.
     if (event.key === 'Enter' && search.hits[0]) {
       event.preventDefault()

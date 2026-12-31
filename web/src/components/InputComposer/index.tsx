@@ -37,6 +37,7 @@ import { useDictation } from './useDictation'
 import { VoiceButton } from '../voice/VoiceButton'
 import { isDictating } from '@/lib/voice/dictation-state'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 // Loaded when first needed: most sessions show none of them.
 const PastedTextStrip = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextStrip')
@@ -432,7 +433,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   submitRef.current = submit
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (isImeComposing(e.nativeEvent)) return
     if (undoPasteAsChip(e)) return
     if (dictation.undo(e)) return
 

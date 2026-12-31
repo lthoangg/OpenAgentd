@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { hasFinePointer } from '@/lib/pointer'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, button'
 
@@ -14,7 +15,7 @@ const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, button'
  * DOM) are left alone.
  */
 export function advanceFocusOnEnter(event: KeyboardEvent<HTMLFormElement>): void {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.defaultPrevented) return
+  if (event.key !== 'Enter' || isImeComposing(event.nativeEvent) || event.defaultPrevented) return
   if (hasFinePointer()) return
   const target = event.target
   if (!(target instanceof HTMLInputElement)) return

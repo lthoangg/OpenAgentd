@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /**
  * A title that turns into a text field in place. Enter or leaving the field
@@ -50,6 +51,7 @@ export function InlineTitleInput({
       value={value}
       onChange={(event) => setValue(event.target.value)}
       onKeyDown={(event) => {
+        if (isImeComposing(event.nativeEvent)) return
         if (event.key === 'Enter') {
           event.preventDefault()
           settle(true)

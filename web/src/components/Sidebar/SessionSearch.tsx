@@ -16,6 +16,7 @@ import { useUnreadStore } from '@/stores/useUnreadStore'
 import { sessionActivityTime } from './helpers'
 import { CompactSessionRow, WorkspaceName } from './CompactSessionRow'
 import { sessionStatus } from './SessionStatusMark'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /** Rows in the phone's "Recently opened" list before anything is typed. */
 const RECENT_LIMIT = 8
@@ -146,6 +147,7 @@ export function SessionSearch({
           onChange={(event) => setText(event.target.value)}
           placeholder="Search sessions"
           onKeyDown={(event) => {
+            if (isImeComposing(event.nativeEvent)) return
             if (event.key === 'Escape') {
               event.preventDefault()
               event.stopPropagation()

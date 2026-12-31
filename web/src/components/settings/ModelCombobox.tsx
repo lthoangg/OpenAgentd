@@ -14,6 +14,7 @@ import { getVisibleViewport, onVisibleViewportChange, type VisibleViewport } fro
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { queryKeys } from '@/queries/keys'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /** Tallest the list grows (Tailwind ``max-h-64``). */
 const LIST_MAX_HEIGHT = 256
@@ -212,6 +213,7 @@ export function ModelCombobox({
   }
 
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(e.nativeEvent)) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setOpen(true)

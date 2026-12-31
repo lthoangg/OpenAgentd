@@ -19,6 +19,7 @@ import {
   type PlanComment,
   type PlanSelection,
 } from './plan-comments'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /** Longest single comment; the whole review must also fit the answer limit. */
 export const PLAN_COMMENT_MAX_CHARS = 2000
@@ -92,6 +93,7 @@ export function CommentComposer({
   }, [scrollRef, docked])
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposing(event.nativeEvent)) return
     if (event.key === 'Escape') {
       event.preventDefault()
       onCancel()

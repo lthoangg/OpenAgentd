@@ -13,6 +13,7 @@ import type { KeyboardEvent, ReactNode, Ref } from 'react'
 
 import { FindBarButtons } from '@/components/ui/find-bar/buttons'
 import { cn } from '@/lib/utils'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 export function FindBar({
   label,
@@ -49,6 +50,7 @@ export function FindBar({
   className?: string
 }) {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(event.nativeEvent)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       if (event.shiftKey) onPrevious()

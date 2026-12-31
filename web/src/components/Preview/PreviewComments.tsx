@@ -14,6 +14,7 @@ import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { Kbd } from '@/components/ui/kbd'
 import { PREVIEW_COMMENT_MAX_CHARS, elementLabel, type PreviewComment } from './preview-comments'
 import type { ElementDescriptor } from './preview-protocol'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 export const COMPOSER_WIDTH = 288
 
@@ -55,6 +56,7 @@ export function PreviewCommentComposer({
   const top = Math.max(8, Math.min(anchor?.top ?? 8, box.height - height - 8))
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposing(event.nativeEvent)) return
     if (event.key === 'Escape') {
       event.preventDefault()
       onCancel()
@@ -179,6 +181,7 @@ export function PreviewCommentList({
                     maxLength={PREVIEW_COMMENT_MAX_CHARS}
                     onChange={(event) => setEditing({ id: comment.id, text: event.target.value })}
                     onKeyDown={(event) => {
+                      if (isImeComposing(event.nativeEvent)) return
                       if (event.key === 'Escape') {
                         event.preventDefault()
                         setEditing(null)

@@ -22,6 +22,7 @@ import { TEXT } from '@/components/ui/panel-tokens'
 import { deviceKindLabel } from '@/lib/app-backend'
 import { cn } from '@/lib/utils'
 import { errorMessage } from '@/utils/errors'
+import { isImeComposing } from '@/lib/keyboard/chord'
 
 /** The longest name a computer keeps (the server's limit). */
 export const COMPUTER_NAME_MAX = 40
@@ -138,6 +139,7 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
                   className="min-w-0 flex-1"
                   onChange={(event) => move({ type: 'type', draft: event.target.value })}
                   onKeyDown={(event) => {
+                    if (isImeComposing(event.nativeEvent)) return
                     if (event.key === 'Enter') { event.preventDefault(); void save() }
                     // Only the edit, not the dialog around it.
                     if (event.key === 'Escape') { event.stopPropagation(); move({ type: 'cancel' }) }

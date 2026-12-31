@@ -64,4 +64,22 @@ describe('InlineTitleInput', () => {
     expect(unchanged.onSubmit).not.toHaveBeenCalled()
     expect(unchanged.onCancel).toHaveBeenCalledTimes(1)
   })
+
+  it('leaves Enter and Escape to an input method that is composing a word', () => {
+    const onSubmit = mock(() => {})
+    const onCancel = mock(() => {})
+    render(<InlineTitleInput initial="Old" label="Rename" onSubmit={onSubmit} onCancel={onCancel} />)
+    const field = screen.getByRole('textbox', { name: 'Rename' })
+    fireEvent.change(field, { target: { value: 'sửa lỗi' } })
+
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    // Safari: the composition has ended, only the key code still says so.
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true })
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(onCancel).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onSubmit).toHaveBeenCalledWith('sửa lỗi')
+  })
 })

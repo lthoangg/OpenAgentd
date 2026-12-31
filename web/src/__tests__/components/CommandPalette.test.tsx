@@ -1187,7 +1187,7 @@ describe("CommandPalette — grouped results", () => {
     )
     // The title starting with the word beats the two with it later; those
     // tie, so the newer one is first. The non-match is not listed.
-    // Each title as read: a search draws it marked beside a plain copy (ui/match-marks).
+    // Each title as read: a search draws it marked beside a plain copy (ui/text/match-marks).
     expect(groupRows("Sessions").map((row) => row.querySelector(".sr-only")?.textContent)).toEqual([
       "Login page redesign",
       "Debug the login flow",

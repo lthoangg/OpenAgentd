@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { FindBar } from '@/components/ui/find-bar'
 import { findRanges } from '@/components/TranscriptFind'
-import { findFolded } from '@/lib/fold-text'
+import { findFolded } from '@/lib/text/fold-text'
 
 const MAX_MATCHES = 10_000
 const HIGHLIGHT_ALL = 'oa-viewer-find'

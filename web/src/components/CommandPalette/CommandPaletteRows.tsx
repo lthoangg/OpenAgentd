@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { SessionStatusMark } from '@/components/Sidebar/SessionStatusMark'
 import { Kbd } from '@/components/ui/kbd'
-import { MatchMarks } from '@/components/ui/match-marks'
+import { MatchMarks } from '@/components/ui/text/match-marks'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import type { Command } from '../CommandPalette'
 

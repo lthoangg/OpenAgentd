@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
 
-import { MatchMarks, matchRanges } from '@/components/ui/match-marks'
+import { MatchMarks, matchRanges } from '@/components/ui/text/match-marks'
 
 afterEach(cleanup)
 

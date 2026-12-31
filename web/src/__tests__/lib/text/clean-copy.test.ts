@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 
-import { cleanHtml, installCleanCopy } from '@/lib/clean-copy'
+import { cleanHtml, installCleanCopy } from '@/lib/text/clean-copy'
 
 beforeAll(installCleanCopy)
 afterEach(() => {

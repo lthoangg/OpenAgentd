@@ -15,7 +15,7 @@ import { TaskListItem } from './TaskListItem'
 import { useSchedulerChrome } from './chrome'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { cn } from '@/lib/utils'
-import { foldText } from '@/lib/fold-text'
+import { foldText } from '@/lib/text/fold-text'
 
 /** Automations are made in chat too: the list says so where it ends (gallery page 8). */
 export const ASK_IN_CHAT_HINT = 'Or say it in any session: \u201cevery weekday at 9, check the build and tell me if it broke.\u201d The agent sets it up and it shows here.'

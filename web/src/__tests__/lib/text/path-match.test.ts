@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { matchesPath } from '@/lib/path-match'
+import { matchesPath } from '@/lib/text/path-match'
 
 const PALETTE = 'web/src/components/CommandPalette.tsx'
 

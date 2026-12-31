@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
 
-import { MiddleCut } from '@/components/ui/middle-cut'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 
 afterEach(cleanup)
 

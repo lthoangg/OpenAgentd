@@ -10,7 +10,7 @@ import { enableSharedStreams } from './api/stream-hub'
 import { backgroundSuspendsSockets } from './hooks/use-platform'
 import { installAndroidBackButton } from './lib/back/back-button'
 import { initBackgroundThrottle } from './lib/background-throttle'
-import { installCleanCopy } from './lib/clean-copy'
+import { installCleanCopy } from './lib/text/clean-copy'
 import { installDesktopShell } from './lib/desktop-shell'
 import { initTheme } from './lib/theme'
 // Side effect: watches for a hardware keyboard from the first key (Settings asks later).

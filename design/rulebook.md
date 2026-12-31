@@ -66,7 +66,7 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
    the page or sidebar background.
 
 A file, folder or branch name that does not fit is cut in its middle
-(`ui/middle-cut`), because its end tells it apart. A title is cut at its end,
+(`ui/text/middle-cut`), because its end tells it apart. A title is cut at its end,
 and only after the names beside it.
 
 #### Rulebook 4: Icons

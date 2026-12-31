@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { prefersReducedMotion } from '@/lib/motion'
 import { FindBar } from '@/components/ui/find-bar'
-import { findFolded } from '@/lib/fold-text'
+import { findFolded } from '@/lib/text/fold-text'
 
 const MAX_MATCHES = 1000
 const HIGHLIGHT_ALL = 'oa-find'

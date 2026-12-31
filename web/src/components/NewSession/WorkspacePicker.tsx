@@ -8,7 +8,7 @@ import { hasFinePointer } from '@/lib/pointer'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import { cn } from '@/lib/utils'
 import { isImeComposing } from '@/lib/keyboard/chord'
-import { foldText } from '@/lib/fold-text'
+import { foldText } from '@/lib/text/fold-text'
 
 /**
  * A keyed list, as in the command palette: only the active row is lit

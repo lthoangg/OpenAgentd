@@ -5,7 +5,7 @@
  * react-refresh (which forbids non-component exports from .tsx files).
  */
 import fuzzysort from 'fuzzysort'
-import { matchesPath } from '@/lib/path-match'
+import { matchesPath } from '@/lib/text/path-match'
 
 /**
  * A workspace file or folder available to the user as an `@`-mention.
@@ -264,7 +264,7 @@ export function findCommittedMentions(
  *
  *  Non-empty query:
  *    The query's words must be in the path, or be pieces that each begin a
- *    word of it (``lib/path-match``), so ``dockcom`` matches
+ *    word of it (``lib/text/path-match``), so ``dockcom`` matches
  *    ``docker-compose.yml`` and a typo lists nothing. Ranked by
  *    ``fuzzysort``, which scores consecutive runs and word starts highest.
  *

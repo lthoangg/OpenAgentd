@@ -9,7 +9,7 @@
 import { ChevronRight } from 'lucide-react'
 
 import { FileTypeIcon } from '../FileTypeIcon'
-import { MiddleCut } from '@/components/ui/middle-cut'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { cn } from '@/lib/utils'
 import { ChangeCounts } from './ChangeCounts'
 import type { ChangedFileInfo } from './diff-helpers'

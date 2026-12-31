@@ -30,7 +30,7 @@ import { useImageBox } from '@/lib/image-size'
 import { DURATIONS_S, EASINGS, cssEasing } from '@/lib/motion'
 import { replyLabel, type ReplyFrom, type SentFrom } from '@/utils/workspace-messages'
 import { TurnActionButton } from './TurnActionButton'
-import { MiddleCut } from '@/components/ui/middle-cut'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 
 // Loaded with the first message that holds a long paste.
 const PastedTextCard = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextCard')

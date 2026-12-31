@@ -44,8 +44,8 @@ import { useHeightGlide } from '@/hooks/useHeightGlide'
 import { useSlidingHighlight } from '@/hooks/useSlidingHighlight'
 import type { SessionStatus } from '@/components/Sidebar/SessionStatusMark'
 import { loadPaletteRecents, rememberPaletteRun } from '@/lib/palette-recents'
-import { foldText } from '@/lib/fold-text'
-import { matchesPath } from '@/lib/path-match'
+import { foldText } from '@/lib/text/fold-text'
+import { matchesPath } from '@/lib/text/path-match'
 
 /** Nested list a command opens in place of running. */
 interface CommandPage {

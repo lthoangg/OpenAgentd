@@ -13,7 +13,7 @@ import { delimiterFor, parseDelimited } from '@/utils/delimited'
 import { LineWindow } from './LineWindow'
 import type { LineWindowHandle } from './LineWindow'
 import { findShortcut, ViewerFind } from './ViewerFind'
-import { findFolded } from '@/lib/fold-text'
+import { findFolded } from '@/lib/text/fold-text'
 
 /** Rows read to tell a column of numbers. */
 const SAMPLE_ROWS = 300

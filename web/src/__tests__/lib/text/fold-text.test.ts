@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { findFolded, foldText } from '@/lib/fold-text'
+import { findFolded, foldText } from '@/lib/text/fold-text'
 
 const cut = (text: string, query: string) => findFolded(text, query).map(([from, to]) => text.slice(from, to))
 

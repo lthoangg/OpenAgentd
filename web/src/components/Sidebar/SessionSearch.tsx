@@ -8,7 +8,7 @@ import type { SessionResponse } from '@/api/types'
 import { SearchBar } from '@/components/ui/search-bar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ROW_TEXT_ACTION } from '@/components/ui/list-row'
-import { MatchMarks } from '@/components/ui/match-marks'
+import { MatchMarks } from '@/components/ui/text/match-marks'
 import { useCompactRelative } from '@/hooks/useCompactRelative'
 import { useSessionSearchQuery, useSessionsQuery } from '@/queries/useSessionsQuery'
 import { sessionDetailQueryOptions } from '@/queries/session-detail'
@@ -17,7 +17,7 @@ import { sessionActivityTime } from './helpers'
 import { CompactSessionRow, WorkspaceName } from './CompactSessionRow'
 import { sessionStatus } from './SessionStatusMark'
 import { isImeComposing } from '@/lib/keyboard/chord'
-import { foldText } from '@/lib/fold-text'
+import { foldText } from '@/lib/text/fold-text'
 
 /** Rows in the phone's "Recently opened" list before anything is typed. */
 const RECENT_LIMIT = 8

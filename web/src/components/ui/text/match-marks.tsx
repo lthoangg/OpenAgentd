@@ -3,7 +3,7 @@
  * session search and the command palette's rows.
  */
 import type { ReactNode } from 'react'
-import { findFolded } from '@/lib/fold-text'
+import { findFolded } from '@/lib/text/fold-text'
 
 /** The mark itself: the find highlight's soft orange, in the text's own colour. */
 export const MATCH_MARK_CLASS = 'rounded-xs bg-(--accent-orange-soft) px-px font-semibold text-inherit'

@@ -288,8 +288,8 @@ async fn answer(s: &mut TcpStream, status: u16, body: &str) {
 }
 
 /// Answers as the last user message asks: `[steps=N]` runs a shell command N
-/// times first, `[read=FILE]` reads a file before that, `[hang]` says a word
-/// and then nothing more.
+/// times first, `[read=FILE]` reads a file before that, and a final `[hang]`
+/// says a word and then nothing more.
 async fn reply(s: &mut TcpStream, request: &Value) {
     let messages = request["messages"].as_array().unwrap();
     let asked = messages.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
@@ -318,7 +318,9 @@ async fn reply(s: &mut TcpStream, request: &Value) {
         |delta: &Value, finish: Value| format!("data: {}\n\n", json!({"id": "c", "created": 1, "model": "m", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}));
     let _ = s.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n").await;
     let _ = s.write_all(chunk(&delta, Value::Null).as_bytes()).await;
-    if prompt.contains("[hang]") {
+    // At the end only: a message stopped before its reply began goes out joined
+    // with the next one, which is to be answered.
+    if prompt.trim_end_matches('"').ends_with("[hang]") {
         let mut rest = [0u8; 1];
         let _ = s.read(&mut rest).await;
         return;

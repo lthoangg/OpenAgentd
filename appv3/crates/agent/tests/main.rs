@@ -30,6 +30,7 @@ mod global_note;
 mod goal_loop;
 mod goal_questions;
 mod heal_orphans;
+mod hosted_continue;
 mod idle_compaction;
 mod idle_compaction_restart;
 mod inflight_shared_session;

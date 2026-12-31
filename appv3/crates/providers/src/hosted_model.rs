@@ -33,18 +33,24 @@
 //!   for the account that read it only.
 //! - Every request says it is the app ([`call_headers`]): `User-Agent`,
 //!   the `prompt_cache_key` as `x-openagentd-session`, and one
-//!   `x-openagentd-request` id per call, which the 401 retry keeps.
+//!   `x-openagentd-request` id per call, which every resend keeps.
+//! - Where the endpoint offers it, a call sends only what its session added
+//!   since the last one ([`continued`]).
 
+mod continued;
 mod hosted;
 
 pub use hosted::{cached_models, implicit_probe_allowed, model_registry_overlay, refresh_models, usage, HostedError};
 
-use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
+use crate::openai::{CompletionsDialect, CompletionsHandler, DEFAULT_REQUEST_TIMEOUT};
+use crate::sse;
 use crate::types::*;
+use continued::{Body, Thread};
 use serde_json::json;
 use std::fmt;
 use std::future::Future;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Duration;
 
 pub const PROVIDER_ID: &str = "agentd";
 
@@ -152,6 +158,7 @@ static TOKENS: RwLock<Option<Arc<dyn ModelTokens>>> = RwLock::new(None);
 pub fn set_model_tokens(tokens: Option<Arc<dyn ModelTokens>>) {
     *TOKENS.write().expect("model tokens lock") = tokens;
     hosted::forget_all();
+    continued::forget_all();
 }
 
 /// The account whose tokens this server gives out, if any.
@@ -211,7 +218,15 @@ fn call_headers(merged: &Kwargs) -> Vec<(String, String)> {
 /// The provider for `model`, or why there is none.
 pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
     let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
-    Ok(Arc::new(HostedModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: shared_client() }))
+    Ok(Arc::new(HostedModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: client() }))
+}
+
+/// This endpoint's own client: it holds an unused connection open longer than
+/// the shared one's 90 s, so a call after a long tool run or a pause to read
+/// does not wait for a new one.
+fn client() -> reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| crate::http::client_builder().pool_idle_timeout(Duration::from_secs(290)).build().expect("reqwest client")).clone()
 }
 
 pub struct HostedModelProvider {
@@ -237,20 +252,54 @@ impl HostedModelProvider {
         m
     }
 
-    /// The request's handler: the token is its only credential.
-    fn handler(&self, token: &ModelToken, call: &[(String, String)]) -> CompletionsHandler {
-        let mut headers = vec![("Authorization".to_string(), format!("Bearer {}", token.expose())), ("Content-Type".to_string(), "application/json".to_string())];
-        headers.extend_from_slice(call);
-        CompletionsHandler::new(&self.model, &self.base_url, headers, CompletionsDialect::Legacy)
-    }
-
-    /// Runs `call` with a token ([`with_token`]), after refusing an image link.
-    async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, messages: &[ChatMessage], merged: &Kwargs, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
+    /// Sends the call and returns the answer's head, with what reads it: with
+    /// a token ([`with_token`]), after refusing an image link.
+    async fn call(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, stream: bool, merged: &Kwargs) -> ProviderResult<(CompletionsHandler, reqwest::Response)> {
         if has_image_link(messages) {
             return Err(ProviderError::Invalid(IMAGE_LINK.into()));
         }
+        let handler = CompletionsHandler::new(&self.model, &self.base_url, vec![], CompletionsDialect::Legacy);
+        let body = Body::new(handler.build_request(messages, tools, stream, merged));
         let headers = call_headers(merged);
-        with_token(|token| call(self.handler(token, &headers))).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
+        // The session's own id first: its subagents share its cache key.
+        let session = ["session_id", "prompt_cache_key"].iter().find_map(|k| kw_str(merged, k).filter(|s| !s.is_empty()));
+        let response = with_token(|token| self.attempt(token.clone(), &headers, &body, session, stream)).await;
+        Ok((handler, response.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })?))
+    }
+
+    /// Sends the body with `token`: only its new part when the endpoint keeps
+    /// the rest, and whole when it turns out not to.
+    async fn attempt(&self, token: ModelToken, headers: &[(String, String)], body: &Body, session: Option<&str>, stream: bool) -> ProviderResult<reqwest::Response> {
+        let thread = session.zip(account_scope()).filter(|_| hosted::continues(&self.model)).and_then(|(session, account)| Thread::new(account, session, body));
+        let Some(thread) = thread else { return self.post(&token, headers, &[], body.whole(), stream).await };
+        if let Some((base, rest)) = thread.continued(body) {
+            match self.post(&token, headers, &[("x-openagentd-base", base), thread.keep()], rest, stream).await {
+                Err(e) if matches!(e.status(), Some(400 | 409)) => {
+                    tracing::debug!("hosted_model_sent_whole status={}", e.status().unwrap_or(0));
+                    thread.forget();
+                    if e.status() == Some(400) {
+                        hosted::stop_continuing();
+                        return self.post(&token, headers, &[], body.whole(), stream).await;
+                    }
+                }
+                done => return done.inspect(|_| thread.remember()),
+            }
+        }
+        self.post(&token, headers, &[thread.keep()], body.whole(), stream).await.inspect(|_| thread.remember())
+    }
+
+    /// One request; the token is its only credential.
+    async fn post(&self, token: &ModelToken, headers: &[(String, String)], more: &[(&str, String)], bytes: &[u8], stream: bool) -> ProviderResult<reqwest::Response> {
+        let mut req = self.client.post(format!("{}/chat/completions", self.base_url)).bearer_auth(token.expose()).header("Content-Type", "application/json");
+        for (k, v) in headers.iter().map(|(k, v)| (k.as_str(), v)).chain(more.iter().map(|(k, v)| (*k, v))) {
+            req = req.header(k, v);
+        }
+        let req = req.body(bytes.to_vec());
+        if stream {
+            sse::send_stream(req, Some(DEFAULT_REQUEST_TIMEOUT), "openai_stream").await
+        } else {
+            sse::send_checked(req.timeout(DEFAULT_REQUEST_TIMEOUT), "openai_chat").await
+        }
     }
 }
 
@@ -288,12 +337,13 @@ impl LlmProvider for HostedModelProvider {
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.request_kwargs(kwargs);
-        let (client, merged, model) = (&self.client, &merged, self.model.as_str());
-        self.send(messages, merged, |h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
+        let (handler, response) = self.call(messages, tools, false, &merged).await?;
+        let data = response.json().await.map_err(ProviderError::from_reqwest)?;
+        Ok(handler.parse_response(&data, Some(&self.model)))
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.request_kwargs(kwargs);
-        let (client, merged) = (&self.client, &merged);
-        self.send(messages, merged, |h| async move { h.stream(client, messages, tools, merged).await }).await
+        let (handler, response) = self.call(messages, tools, true, &merged).await?;
+        Ok(handler.read_stream(response))
     }
 }

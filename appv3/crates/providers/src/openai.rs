@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub const API_BASE_URL: &str = "https://api.openai.com/v1";
-const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+pub(crate) const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Wire-level dialect of a Chat Completions endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -544,6 +544,11 @@ impl CompletionsHandler {
     pub async fn stream(&self, client: &reqwest::Client, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, merged: &Kwargs) -> ProviderResult<ChunkStream> {
         let body = self.build_request(messages, tools, true, merged);
         let resp = sse::send_stream(self.request(client, &body, merged), Some(DEFAULT_REQUEST_TIMEOUT), "openai_stream").await?;
+        Ok(self.read_stream(resp))
+    }
+
+    /// The chunks of a streamed answer.
+    pub(crate) fn read_stream(&self, resp: reqwest::Response) -> ChunkStream {
         let events = sse::data_json_idle(resp, Some("[DONE]"), false, Some(DEFAULT_REQUEST_TIMEOUT));
         let copilot = self.copilot();
         let s = async_stream::stream! {
@@ -561,7 +566,7 @@ impl CompletionsHandler {
                 yield Ok(parse_stream_chunk_ext(&data, copilot));
             }
         };
-        Ok(Box::pin(s.filter_map(|r: ProviderResult<Option<ChatCompletionChunk>>| async move { r.transpose() })))
+        Box::pin(s.filter_map(|r: ProviderResult<Option<ChatCompletionChunk>>| async move { r.transpose() }))
     }
 }
 

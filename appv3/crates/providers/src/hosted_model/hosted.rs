@@ -14,6 +14,9 @@
 //!   account (a registry read, a restart: [`implicit_probe_allowed`]), so a
 //!   service that is down does not slow every registry fetch. A person's own
 //!   read ([`refresh_models`]) is never held back, and a good answer ends it.
+//! - The catalog also says which models take a continued body
+//!   ([`continues`]); an endpoint that then refuses one is not asked again
+//!   before the next read.
 //! - A 401 gets one new token and one retry, as a chat request does
 //!   ([`super::with_token`]).
 
@@ -128,6 +131,26 @@ pub fn cached_models() -> Vec<String> {
     }
 }
 
+/// The listed models that take a continued body ([`super::continued`]), by
+/// lowercased id, as of the last read.
+static CONTINUES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Whether the endpoint said `model` takes a continued body.
+pub(super) fn continues(model: &str) -> bool {
+    CONTINUES.lock().expect("features lock").contains(&model.to_lowercase())
+}
+
+/// Send whole bodies until the models are read again.
+pub(super) fn stop_continuing() {
+    CONTINUES.lock().expect("features lock").clear();
+}
+
+fn continuing_models(list: &Value) -> Vec<String> {
+    let has = |m: &&Value| m.get("features").and_then(Value::as_array).is_some_and(|f| f.iter().any(|f| f == "continue_body"));
+    let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
+    items.filter(has).filter_map(|m| Some(m.get("id")?.as_str()?.trim().to_lowercase())).collect()
+}
+
 /// The account whose last read failed, and when.
 static FAILED: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 
@@ -138,6 +161,7 @@ const PROBE_COOLDOWN: Duration = Duration::from_secs(60);
 pub(super) fn forget_all() {
     *CATALOG.lock().expect("catalog lock") = None;
     *FAILED.lock().expect("probe lock") = None;
+    stop_continuing();
 }
 
 /// Whether a read nobody asked for (a registry read, a restart) may ask the
@@ -169,11 +193,15 @@ pub async fn refresh_models() -> Result<Vec<String>, HostedError> {
     match &found {
         Ok(models) => {
             *held = Some((account, models.clone()));
+            *CONTINUES.lock().expect("features lock") = continuing_models(&listed);
             drop(held);
             remember_served_entries(&listed);
         }
         Err(HostedError::Unreachable(_)) => {}
-        Err(_) => *held = None,
+        Err(_) => {
+            *held = None;
+            stop_continuing();
+        }
     }
     found
 }

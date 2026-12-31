@@ -68,7 +68,7 @@ async fn a_video_read_once_is_uploaded_once_and_stays_through_undo_and_redo() {
     chat.say("watch [read=a.mp4] [steps=2]").await;
     let (sent, text) = chat.last();
     assert_eq!(sent, 1);
-    assert!(text.contains("still frames") && text.contains("without sound"), "{text}");
+    assert!(text.contains("Attached as video, without sound."), "{text}");
     chat.say("what was in it?").await;
     let calls = chat.gate.calls();
     assert_eq!(calls.iter().filter(|c| c.base.is_some()).count(), calls.len() - 1, "every later call sent only what was new");

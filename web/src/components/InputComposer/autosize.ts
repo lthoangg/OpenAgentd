@@ -151,6 +151,27 @@ export function useTextareaAutosize(textareaRef: React.RefObject<HTMLTextAreaEle
     }
   }, [])
 
+  // The text takes other lines without a keystroke when the box gets another
+  // width (the canvas opens) or the text another size (Settings, or iOS's own).
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    const textSize = new MutationObserver(scheduleResize)
+    textSize.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text-size', 'style'] })
+    let width = el.clientWidth
+    const box = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      // Its own height changes too, from the resize this asks for.
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      scheduleResize()
+    })
+    box?.observe(el)
+    return () => {
+      textSize.disconnect()
+      box?.disconnect()
+    }
+  }, [scheduleResize, textareaRef])
+
   // Recalculate the textarea height after the browser's next layout pass.
   // Double-rAF: the outer frame fires after React's paint; the inner frame
   // fires after the browser's subsequent layout pass, by which point any

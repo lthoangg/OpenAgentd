@@ -5,7 +5,7 @@
  * layout is modelled here with instance getters (Happy DOM has no layout).
  */
 import { describe, it, expect, afterEach, spyOn } from 'bun:test'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import { composerMaxHeight, useTextareaAutosize } from '@/components/InputComposer/autosize'
 
@@ -157,6 +157,27 @@ describe('placeCaret scrolls a tall draft to the caret', () => {
     const text = `${'a\n'.repeat(7)}\n\n`
     expect(scrollAfter(text, text.length, 0)).toBe(4 * LINE)
     expect(scrollAfter('\n'.repeat(9), 9, 0)).toBe(4 * LINE)
+  })
+})
+
+describe('the box measures itself again', () => {
+  afterEach(() => {
+    cleanup()
+    delete document.documentElement.dataset.textSize
+  })
+
+  it('when the text size changes, without a keystroke', async () => {
+    const view = render(<Harness />)
+    const textarea = view.container.querySelector('textarea') as HTMLTextAreaElement
+    let content = 25
+    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, get: () => content })
+    textarea.style.maxHeight = '150px'
+    api.resize()
+    expect(textarea.style.height).toBe('25px')
+
+    content = 27
+    document.documentElement.dataset.textSize = 'large'
+    await waitFor(() => expect(textarea.style.height).toBe('27px'))
   })
 })
 

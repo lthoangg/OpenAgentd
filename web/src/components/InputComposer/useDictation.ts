@@ -54,8 +54,10 @@ export interface ComposerDictation {
   abandon: () => void
   /** ⌘Z right after a dictation takes all of it back. */
   undo: (event: KeyboardEvent) => boolean
-  /** The element whose ``--voice-level`` follows the microphone. */
-  levelRef: RefObject<HTMLElement | null>
+  /** Microphone off, and the draft back as it was (unless it was edited since). */
+  cancel: () => void
+  /** Takes the microphone's loudness while a meter draws it (voice/VoiceMeter). */
+  meterRef: RefObject<((level: number) => void) | null>
 }
 
 export function useDictation({ value, setValue, textareaRef, placeCaret, scheduleResize, disabled, send }: {
@@ -74,7 +76,7 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
   const undoable = useRef<{ before: string; after: string } | null>(null)
   /** Counts presses: a start still loading when the next press comes is dropped. */
   const press = useRef(0)
-  const levelRef = useRef<HTMLElement | null>(null)
+  const meterRef = useRef<((level: number) => void) | null>(null)
   const isPhone = useIsPhone()
   const latest = useRef({ dictationRun, value, disabled, send, isPhone })
   latest.current = { dictationRun, value, disabled, send, isPhone }
@@ -169,7 +171,7 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
           move({ type: 'live', at: Date.now() })
         },
         onHeard: (heard) => write(current, writeHeard(current.draft, current.dictated, heard)),
-        onLevel: (level) => levelRef.current?.style.setProperty('--voice-level', level.toFixed(2)),
+        onLevel: (level) => meterRef.current?.(level),
         onQuiet: () => stop(),
         onDone: () => {
           const state = latest.current.dictationRun
@@ -303,6 +305,6 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
     switchLanguage,
     abandon,
     undo,
-    levelRef,
+    cancel, meterRef,
   }
 }

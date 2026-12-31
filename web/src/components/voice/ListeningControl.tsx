@@ -1,9 +1,9 @@
 /**
- * The microphone while it is on: a square to stop, the level, the time and
- * the language, which switches with a click when another one is on this
- * device. Slimmer than the deck's other controls, with their touch area.
+ * The microphone while it is on: a square to stop, the last seconds of the
+ * voice, the time and the language, which switches with a click when another
+ * one is on this device. As high as Send and as round; on a phone it takes
+ * the room of the run controls, which step aside (InputComposer).
  */
-import type { CSSProperties } from 'react'
 import { Square } from 'lucide-react'
 
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
@@ -15,12 +15,10 @@ import { readyLanguages, useVoiceStore } from '@/stores/useVoiceStore'
 import { voiceLanguage } from '@/utils/voice/models'
 import type { ComposerDictation } from '@/components/InputComposer/useDictation'
 import type { KeepKeyboardHandlers } from '@/components/InputComposer/keepKeyboard'
+import { VoiceMeter } from './VoiceMeter'
 
-/** How far each bar follows the level: a voice's shape, tallest in the middle. */
-const BARS = [0.55, 0.85, 1, 0.75, 0.5]
-
-const PART = 'relative touch-hit flex h-full items-center rounded-md transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover)'
-const TAG = 'px-2 text-meta font-semibold text-(--color-text-muted)'
+const PART = 'relative touch-hit flex h-full items-center rounded-full transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover)'
+const TAG = 'pr-3 pl-1.5 text-meta text-(--color-text-muted)'
 
 function spokenTime(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -33,7 +31,7 @@ export function ListeningControl({ dictation, keepKeyboard, refocusAfterTap, sto
   refocusAfterTap: () => void
   stopHint: ShortcutHint
 }) {
-  const { state, levelRef, stop, switchLanguage } = dictation
+  const { state, meterRef, stop, switchLanguage } = dictation
   const since = state.kind === 'listening' || state.kind === 'finishing' ? state.since : null
   const now = useNowMs(state.kind === 'listening', 500)
   const voice = useVoiceStore()
@@ -44,7 +42,7 @@ export function ListeningControl({ dictation, keepKeyboard, refocusAfterTap, sto
   const [other] = others
 
   return (
-    <span role="group" aria-label="Voice input" data-voice-control="" className="flex h-6 shrink-0 items-center rounded-md bg-(--bg-key) pointer-coarse:h-7">
+    <span role="group" aria-label="Voice input" data-voice-control="" className="flex h-7 w-75 min-w-40 shrink-9999 items-center rounded-full bg-(--bg-key) pointer-coarse:h-8 phone:w-auto phone:flex-1 phone:shrink">
       <button
         type="button"
         {...keepKeyboard}
@@ -58,16 +56,14 @@ export function ListeningControl({ dictation, keepKeyboard, refocusAfterTap, sto
           stop()
           refocusAfterTap()
         }}
-        className={cn(PART, 'gap-1.5 px-2', finishing ? 'cursor-progress text-(--color-text-muted)' : 'text-(--color-text)')}
+        className={cn(PART, 'min-w-0 flex-1 gap-2.5 pr-1.5 pl-3', finishing ? 'cursor-progress text-(--color-text-muted)' : 'text-(--color-text)')}
       >
-        <Square size={12} fill="currentColor" aria-hidden="true" />
-        <span ref={(element) => { levelRef.current = element }} aria-hidden="true" className="oa-voice-level flex h-3 items-center gap-0.5">
-          {BARS.map((reach, index) => <i key={index} style={{ '--reach': finishing ? 0 : reach } as CSSProperties} />)}
-        </span>
+        <Square size={12} fill="currentColor" aria-hidden="true" className="shrink-0" />
+        <VoiceMeter meterRef={meterRef} still={finishing} />
         <span aria-hidden="true" className="text-meta tabular-nums">{spokenTime(since === null ? 0 : now - since)}</span>
       </button>
       {spoken && (
-        <span className="flex h-full items-center border-l border-(--color-border)">
+        <span className="flex h-full shrink-0 items-center">
           {others.length === 0 || finishing ? (
             <span aria-label={`Language: ${spoken.name}`} role="img" className={TAG}>{spoken.tag}</span>
           ) : others.length === 1 && other ? (

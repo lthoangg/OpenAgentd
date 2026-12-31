@@ -2,7 +2,7 @@
 // "reportedValueRef cannot be modified" — with or without the directive.
 'use no memo'
 import { useId, useRef, useState, useCallback, forwardRef, useEffect, type ReactNode } from 'react'
-import { Paperclip } from 'lucide-react'
+import { Paperclip, X } from 'lucide-react'
 import { FilePreviewStrip } from '../FilePreviewStrip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { lazySurface } from '@/lib/lazy-surface'
@@ -591,7 +591,21 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     onFileRefsNeeded,
   })
 
-  const plusEl = renderPlus ? renderPlus(composerActions) : (
+  // A phone keeps Send one pill (sendButton.tsx) and the context ring with the run controls.
+  const isPhone = useIsPhone()
+  // A phone gives the microphone the run controls' room, and has no Escape:
+  // the "+" is the way out, back to the draft as it was.
+  const talking = isPhone && isDictating(dictation.state)
+  const plusEl = talking ? (
+    <button
+      type="button"
+      onClick={(e) => { stopClick(e); dictation.cancel() }}
+      aria-label="Cancel and put the text back"
+      className={cn(actionBtnClass, 'rounded-full bg-(--bg-key)')}
+    >
+      <X size={14} aria-hidden="true" />
+    </button>
+  ) : renderPlus ? renderPlus(composerActions) : (
     <button
       type="button"
       onClick={(e) => { stopClick(e); fileInputRef.current?.click() }}
@@ -611,9 +625,6 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
 
   const activePopupId = menu?.id
   const activeOptionId = menu && activeIndex >= 0 ? `${menu.id}-option-${activeIndex}` : undefined
-
-  // A phone keeps Send one pill (sendButton.tsx) and the context ring with the run controls.
-  const isPhone = useIsPhone()
 
   const messageSlot = (
     <div className="flex w-full items-center">
@@ -751,9 +762,9 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
           {plusEl}
         </div>
         {/* Every control sits by the plus; only the microphone and Send (and its hints) on the right. */}
-        {deck}
-        {deckEnd}
-        <div className="min-w-0 flex-1" />
+        {!talking && deck}
+        {!talking && deckEnd}
+        {!talking && <div className="min-w-0 flex-1" />}
         {sendBlockedReason && (
           // Why Send is off, beside it (mockup 4). Not a live region: the
           // box's ``aria-describedby`` is what announces it.

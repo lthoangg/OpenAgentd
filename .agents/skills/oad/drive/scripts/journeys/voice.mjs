@@ -96,14 +96,15 @@ export default async function voice({ page, expect, step, phone, newSessionInDem
     expect(await page.evaluate(() => window.__microphone.readyState)).toBe("ended")
   })
 
-  await step("a second dictation, cancelled with Escape, leaves the draft as it was", async () => {
+  await step(phone ? "a second dictation, cancelled with ×, leaves the draft as it was" : "a second dictation, cancelled with Escape, leaves the draft as it was", async () => {
     const before = await box.inputValue()
     if (phone) await talk.click()
     else await page.keyboard.press("Meta+;")
     await expect(stop).toBeVisible()
     await say("Then forget about this part.")
     await expect(box).not.toHaveValue(before)
-    await page.keyboard.press("Escape")
+    if (phone) await page.getByRole("button", { name: "Cancel and put the text back" }).click()
+    else await page.keyboard.press("Escape")
     await expect(talk).toBeVisible()
     await expect(box).toHaveValue(before)
   })

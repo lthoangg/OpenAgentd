@@ -192,6 +192,23 @@ describe('on a phone', () => {
     Reflect.deleteProperty(document, 'hidden')
   })
 
+  it('gives the microphone the run controls\' room, and the "+" becomes the way back', async () => {
+    render(<InputComposer onSubmit={() => {}} deck={<button type="button">gpt-6.1</button>} deckEnd={<span>12%</span>} />)
+    type('Keep this')
+    expect(screen.getByRole('button', { name: 'gpt-6.1' })).toBeTruthy()
+    await talk()
+    expect(screen.queryByRole('button', { name: 'gpt-6.1' })).toBeNull()
+    expect(screen.queryByText('12%')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Attach file' })).toBeNull()
+    await hear('', 'not this')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel and put the text back' }))
+    expect(session!.log).toEqual(['cancel'])
+    expect(box().value).toBe('Keep this')
+    expect(screen.getByRole('button', { name: 'gpt-6.1' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Attach file' })).toBeTruthy()
+  })
+
   it('keeps starting while Android hides the page behind its microphone question', async () => {
     render(<InputComposer onSubmit={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Talk' }))

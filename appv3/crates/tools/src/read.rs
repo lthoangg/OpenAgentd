@@ -329,7 +329,7 @@ pub fn handle_media(resolved: &Path, rel: &str, model: Option<&str>, flags: (boo
     let noun = if media_type.starts_with("audio/") { "Audio" } else { "Video" };
     Ok(ToolOutput::Parts {
         parts: vec![
-            ContentBlock::text(format!("[{noun}: {rel}] ({media_type}, {} bytes)", thousands(size as usize))),
+            ContentBlock::text(format!("[{noun}: {rel}] ({media_type}, {} bytes){}", thousands(size as usize), appv3_providers::media::viewing_note(model, media_type))),
             ContentBlock::MediaFile { path: resolved.to_string_lossy().into_owned(), media_type: media_type.into() },
         ],
         mcp_app: None,

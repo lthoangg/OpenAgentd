@@ -4,13 +4,14 @@
 //! clip can be tens of megabytes and the history is sent again every turn.
 //! A provider loads the file when it builds a request ([`load_inline`]):
 //! Gemini inline or through its Files API, OpenAI as `input_audio` in a user
-//! message. Every other encoder sends [`unavailable_note`] instead.
+//! message, the hosted model by the id of an upload. Every other encoder sends [`unavailable_note`] instead.
 //!
 //! [`refusal`] is the gate `read` applies first, from the registry's input
 //! flags and what this crate can encode per provider. A provider may still
 //! refuse a file it was sent: the agent then asks once more without it and
 //! remembers it here ([`mark_refused`]).
 
+use crate::hosted_model::PROVIDER_ID;
 use crate::types::{ChatMessage, ContentBlock};
 use base64::Engine;
 use std::collections::HashSet;
@@ -27,6 +28,22 @@ pub const GEMINI_INLINE_MAX: u64 = 14 * 1024 * 1024;
 pub const OPENAI_AUDIO_MAX: u64 = 36 * 1024 * 1024;
 /// The audio formats the Responses API takes inline.
 const OPENAI_AUDIO_TYPES: [&str; 5] = ["audio/wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg"];
+
+/// The video formats the hosted model takes.
+const HOSTED_VIDEO_TYPES: [&str; 2] = ["video/mp4", "video/quicktime"];
+
+fn hosted_offer(model: &str) -> Option<crate::hosted_model::FilesOffer> {
+    crate::hosted_model::files_offer(model.strip_prefix(PROVIDER_ID)?.strip_prefix(':')?)
+}
+
+/// What `read` adds about how `model` sees a video, when that is worth knowing.
+pub fn viewing_note(model: Option<&str>, media_type: &str) -> &'static str {
+    if media_type.starts_with("video/") && model.is_some_and(|m| hosted_offer(m).is_some()) {
+        "\nA video is seen as still frames spread over its length, without sound. To look closely at a short moment, cut it out with ffmpeg and read that part.\n"
+    } else {
+        ""
+    }
+}
 
 /// Media type for an audio or video file extension (lowercase, no dot).
 pub fn media_type_for_ext(ext: &str) -> Option<&'static str> {
@@ -66,6 +83,7 @@ pub fn route_limit(model: &str, media_type: &str) -> Option<u64> {
         // Vertex has no Files API (it reads Cloud Storage): inline only.
         "vertexai" => Some(GEMINI_INLINE_MAX),
         "openai" if OPENAI_AUDIO_TYPES.contains(&media_type) => Some(OPENAI_AUDIO_MAX),
+        PROVIDER_ID if HOSTED_VIDEO_TYPES.contains(&media_type) => Some(hosted_offer(model)?.max_bytes),
         _ => None,
     }
 }
@@ -82,6 +100,11 @@ pub fn refusal(model: Option<&str>, flags: (bool, bool), rel: &str, media_type: 
     if !flag || limit.is_none() {
         if flag && model.starts_with("openai:") && kind == "audio" {
             return Some(format!("[{noun}: {rel}] ({media_type}) {model} takes WAV, MP3, M4A, WebM or Ogg audio. Convert it first, for example `ffmpeg -i {rel} /tmp/audio.mp3`, then read that file."));
+        }
+        if flag && kind == "video" && hosted_offer(model).is_some() {
+            return Some(format!(
+                "[{noun}: {rel}] ({media_type}) {model} takes MP4 or MOV video. Convert it first, for example `ffmpeg -i \"{rel}\" /tmp/video.mp4`, then read that file."
+            ));
         }
         return Some(format!("[{noun}: {rel}] {model} can't {verb} {kind} files. Transcribe or describe it with another tool, or ask the user what it contains."));
     }
@@ -110,11 +133,16 @@ pub fn unavailable_note(path: &str, media_type: &str) -> String {
     format!("[{noun}: {path}] This model can't {verb} {kind} files, so the file was left out.")
 }
 
+/// The note for a file that was there at `read` and is not any more.
+pub fn gone_note(path: &str, media_type: &str) -> String {
+    format!("[{}: {path}] The file is no longer there, so it was left out.", words(media_type).0)
+}
+
 /// The file's bytes as base64, or the note to send when it is gone or larger
 /// than `max`.
 pub fn load_inline(path: &str, media_type: &str, max: u64) -> Result<String, String> {
     let (noun, _, _) = words(media_type);
-    let meta = std::fs::metadata(Path::new(path)).map_err(|_| format!("[{noun}: {path}] The file is no longer there, so it was left out."))?;
+    let meta = std::fs::metadata(Path::new(path)).map_err(|_| gone_note(path, media_type))?;
     if meta.len() > max {
         return Err(format!("[{noun}: {path}] The file is larger than this model takes inline, so it was left out."));
     }
@@ -191,8 +219,7 @@ pub fn refused_note(path: &str, media_type: &str) -> String {
 /// model cannot take it (the model changed since `read`), it is too large, or
 /// its provider refused it before.
 pub fn admit_inline(model: Option<&str>, flags: (bool, bool), path: &str, media_type: &str) -> Result<String, String> {
-    let (noun, _, _) = words(media_type);
-    let size = std::fs::metadata(path).map_err(|_| format!("[{noun}: {path}] The file is no longer there, so it was left out."))?.len();
+    let size = std::fs::metadata(path).map_err(|_| gone_note(path, media_type))?.len();
     if let Some(line) = refused(model, path, media_type).or_else(|| refusal(model, flags, path, media_type, size)) {
         return Err(line);
     }

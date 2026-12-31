@@ -16,11 +16,13 @@
 //!   read ([`refresh_models`]) is never held back, and a good answer ends it.
 //! - The catalog also says which models take a continued body
 //!   ([`continues`]); an endpoint that then refuses one is not asked again
-//!   before the next read.
+//!   before the next read. Likewise which models take video, and how much
+//!   of it ([`files_offer`]).
 //! - A 401 gets one new token and one retry, as a chat request does
 //!   ([`super::with_token`]).
 
 use super::{base_url, with_token, ModelToken, PROVIDER_ID, SIGN_IN, UNAVAILABLE};
+use crate::media::MAX_MEDIA_BYTES;
 use crate::openai::shared_client;
 use crate::plugin::{usage_response, UsageLimit, UsageTokens, UsageWindow};
 use crate::types::ProviderError;
@@ -145,10 +147,44 @@ pub(super) fn stop_continuing() {
     CONTINUES.lock().expect("features lock").clear();
 }
 
+fn has_feature(model: &Value, feature: &str) -> bool {
+    model.get("features").and_then(Value::as_array).is_some_and(|f| f.iter().any(|f| f == feature))
+}
+
 fn continuing_models(list: &Value) -> Vec<String> {
-    let has = |m: &&Value| m.get("features").and_then(Value::as_array).is_some_and(|f| f.iter().any(|f| f == "continue_body"));
     let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
-    items.filter(has).filter_map(|m| Some(m.get("id")?.as_str()?.trim().to_lowercase())).collect()
+    items.filter(|m| has_feature(m, "continue_body")).filter_map(|m| Some(m.get("id")?.as_str()?.trim().to_lowercase())).collect()
+}
+
+/// What a model takes as uploaded video ([`super::files`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FilesOffer {
+    pub(crate) max_bytes: u64,
+    pub(crate) max_seconds: u64,
+    /// Different clips in one request, the whole history included.
+    pub(crate) max_per_request: usize,
+}
+
+/// The listed models that take video, by lowercased id, as of the last read.
+static FILES: Mutex<Vec<(String, FilesOffer)>> = Mutex::new(Vec::new());
+
+/// What the endpoint said `model` takes as video, if it takes any.
+pub(crate) fn files_offer(model: &str) -> Option<FilesOffer> {
+    let model = model.to_lowercase();
+    FILES.lock().expect("files lock").iter().find(|(id, _)| *id == model).map(|(_, offer)| *offer)
+}
+
+fn file_offers(list: &Value) -> Vec<(String, FilesOffer)> {
+    let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
+    let offer = |m: &Value| {
+        let limit = |k: &str, default: u64| m.pointer(&format!("/files/{k}")).and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(default);
+        FilesOffer {
+            max_bytes: limit("max_bytes", MAX_MEDIA_BYTES).min(MAX_MEDIA_BYTES),
+            max_seconds: limit("max_seconds", 600),
+            max_per_request: limit("max_per_request", 2) as usize,
+        }
+    };
+    items.filter(|m| has_feature(m, "files")).filter_map(|m| Some((m.get("id")?.as_str()?.trim().to_lowercase(), offer(m)))).collect()
 }
 
 /// The account whose last read failed, and when.
@@ -161,6 +197,7 @@ const PROBE_COOLDOWN: Duration = Duration::from_secs(60);
 pub(super) fn forget_all() {
     *CATALOG.lock().expect("catalog lock") = None;
     *FAILED.lock().expect("probe lock") = None;
+    FILES.lock().expect("files lock").clear();
     stop_continuing();
 }
 
@@ -194,12 +231,14 @@ pub async fn refresh_models() -> Result<Vec<String>, HostedError> {
         Ok(models) => {
             *held = Some((account, models.clone()));
             *CONTINUES.lock().expect("features lock") = continuing_models(&listed);
+            *FILES.lock().expect("files lock") = file_offers(&listed);
             drop(held);
             remember_served_entries(&listed);
         }
         Err(HostedError::Unreachable(_)) => {}
         Err(_) => {
             *held = None;
+            FILES.lock().expect("files lock").clear();
             stop_continuing();
         }
     }
@@ -211,7 +250,8 @@ static SERVED: Mutex<Option<serde_json::Map<String, Value>>> = Mutex::new(None);
 
 /// Registry fields from a `/models` answer: `max_model_len` (a positive
 /// whole number) becomes the context limit, and `thinking_levels` (plain
-/// strings) the levels the pickers offer. A model with neither is left out.
+/// strings) the levels the pickers offer. `files` among its `features` says
+/// it takes video. A model with none of them is left out.
 fn served_entries(list: &Value) -> serde_json::Map<String, Value> {
     let items = list.get("data").and_then(Value::as_array).into_iter().flatten();
     items
@@ -224,6 +264,9 @@ fn served_entries(list: &Value) -> serde_json::Map<String, Value> {
             let levels: Vec<&str> = m.get("thinking_levels").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
             if !levels.is_empty() {
                 entry.insert("thinking".into(), serde_json::json!({"levels": levels}));
+            }
+            if has_feature(m, "files") {
+                entry.insert("capabilities".into(), serde_json::json!({"input": {"video": true}}));
             }
             (!entry.is_empty()).then(|| (id, Value::Object(entry)))
         })
@@ -245,7 +288,7 @@ fn overlay_of(entries: &serde_json::Map<String, Value>) -> crate::registry::Regi
     entries.iter().map(|(id, entry)| (format!("{PROVIDER_ID}:{id}"), entry.clone())).collect()
 }
 
-/// The served models' own fields as registry entries (`agentd:<id>: {limits, thinking}`).
+/// The served models' own fields as registry entries (`agentd:<id>: {limits, thinking, capabilities}`).
 pub fn model_registry_overlay() -> crate::registry::Registry {
     SERVED.lock().expect("served lock").as_ref().map(overlay_of).unwrap_or_default()
 }
@@ -378,6 +421,24 @@ mod tests {
         let windows = serde_json::json!({"limit_id": "hosted", "primary": {"used_percent": 1.0, "window_minutes": 300}});
         let limit = parse_limit(&windows).unwrap();
         assert!(limit.tokens.is_none() && limit.days.is_none() && limit.period_end_at.is_none());
+    }
+
+    /// Only `files` among the features makes a model take video; its limits
+    /// are the endpoint's, never more than the app itself takes.
+    #[test]
+    fn a_model_takes_video_only_while_it_lists_files() {
+        let list = serde_json::json!({"data": [
+            {"id": "Sees-Video", "max_model_len": 1000, "features": ["files"], "input_modalities": ["text", "video"], "files": {"max_bytes": 1000, "max_seconds": 60, "max_per_request": 3}},
+            {"id": "bare", "features": ["files"], "files": {"max_bytes": u64::MAX}},
+            {"id": "not-now", "max_model_len": 1000, "input_modalities": ["text", "video"], "files": {"max_bytes": 1000}},
+        ]});
+        let offers = file_offers(&list);
+        assert_eq!(offers[0], ("sees-video".into(), FilesOffer { max_bytes: 1000, max_seconds: 60, max_per_request: 3 }));
+        assert_eq!(offers[1], ("bare".into(), FilesOffer { max_bytes: MAX_MEDIA_BYTES, max_seconds: 600, max_per_request: 2 }));
+        assert_eq!(offers.len(), 2);
+        let overlay = overlay_of(&served_entries(&list));
+        assert_eq!(overlay["agentd:sees-video"], serde_json::json!({"limits": {"context_length": 1000}, "capabilities": {"input": {"video": true}}}));
+        assert_eq!(overlay["agentd:not-now"], serde_json::json!({"limits": {"context_length": 1000}}));
     }
 
     #[test]

@@ -206,6 +206,8 @@ fn oai_parts(parts: &[ContentBlock]) -> Vec<Value> {
         .iter()
         .map(|p| match p {
             ContentBlock::Text { text } => json!({"type": "text", "text": text}),
+            // A clip the hosted model has by now (`hosted_model::files`).
+            ContentBlock::ImageUrl { url, media_type: Some(t), .. } if t.starts_with("video/") && url.starts_with("file-") => json!({"type": "file", "file": {"file_id": url}}),
             ContentBlock::ImageUrl { url, detail, .. } => {
                 let mut img = Map::new();
                 img.insert("url".into(), json!(url));

@@ -24,10 +24,12 @@
 //!   `prompt_cache_key` (`agent::streaming::routes_by_session`), which keeps
 //!   a session on one server; a call with only the session's id (a lead
 //!   session, a summary, a goal check) sends that id instead.
-//! - The endpoint takes text and inline (`data:`) images only. A request
+//! - The endpoint takes text, inline (`data:`) images and, where it offers
+//!   that, video uploaded beforehand ([`files`]). A request
 //!   with an image link is refused here, before a token is fetched, and the
 //!   endpoint's own `400 unsupported_content` gets the same message
-//!   ([`IMAGE_LINK`]); neither is retried.
+//!   ([`IMAGE_LINK`]); neither is retried. With a video in the request that
+//!   400 is about the video, and the agent sends the request without it.
 //! - The models and the allowance are read from the endpoint with the same
 //!   token ([`hosted`]); this crate names no model and keeps what it read
 //!   for the account that read it only.
@@ -38,9 +40,11 @@
 //!   since the last one ([`continued`]).
 
 mod continued;
+mod files;
 mod hosted;
 
 pub use hosted::{cached_models, implicit_probe_allowed, model_registry_overlay, refresh_models, usage, HostedError};
+pub(crate) use hosted::{files_offer, FilesOffer};
 
 use crate::openai::{CompletionsDialect, CompletionsHandler, DEFAULT_REQUEST_TIMEOUT};
 use crate::sse;
@@ -159,6 +163,7 @@ pub fn set_model_tokens(tokens: Option<Arc<dyn ModelTokens>>) {
     *TOKENS.write().expect("model tokens lock") = tokens;
     hosted::forget_all();
     continued::forget_all();
+    files::forget_all();
 }
 
 /// The account whose tokens this server gives out, if any.
@@ -197,6 +202,18 @@ fn has_image_link(messages: &[ChatMessage]) -> bool {
         }
         _ => false,
     })
+}
+
+/// The `error.code` of the endpoint's refusal.
+fn error_code(e: &ProviderError) -> Option<String> {
+    let ProviderError::Http { body, .. } = e else { return None };
+    Some(serde_json::from_str::<serde_json::Value>(body).ok()?.pointer("/error/code")?.as_str()?.to_string())
+}
+
+/// A 400 about a clip in the messages: it says nothing about how the body
+/// was sent.
+fn about_a_clip(e: &ProviderError) -> bool {
+    matches!(error_code(e).as_deref(), Some("file_refused" | "clip_unreadable" | "too_many_clips"))
 }
 
 fn unsupported_content(e: &ProviderError) -> bool {
@@ -253,18 +270,27 @@ impl HostedModelProvider {
     }
 
     /// Sends the call and returns the answer's head, with what reads it: with
-    /// a token ([`with_token`]), after refusing an image link.
+    /// a token ([`with_token`]), after refusing an image link and uploading
+    /// its clips.
     async fn call(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, stream: bool, merged: &Kwargs) -> ProviderResult<(CompletionsHandler, reqwest::Response)> {
         if has_image_link(messages) {
             return Err(ProviderError::Invalid(IMAGE_LINK.into()));
         }
         let handler = CompletionsHandler::new(&self.model, &self.base_url, vec![], CompletionsDialect::Legacy);
-        let body = Body::new(handler.build_request(messages, tools, stream, merged));
         let headers = call_headers(merged);
         // The session's own id first: its subagents share its cache key.
         let session = ["session_id", "prompt_cache_key"].iter().find_map(|k| kw_str(merged, k).filter(|s| !s.is_empty()));
-        let response = with_token(|token| self.attempt(token.clone(), &headers, &body, session, stream)).await;
-        Ok((handler, response.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })?))
+        let mut resends = 0;
+        loop {
+            let placed = self.place_clips(messages).await;
+            let body = Body::new(handler.build_request(placed.as_ref().map_or(messages, |p| &p.messages), tools, stream, merged));
+            match with_token(|token| self.attempt(token.clone(), &headers, &body, session, stream)).await {
+                Ok(response) => return Ok((handler, response)),
+                Err(e) if placed.as_ref().is_some_and(|p| files::learn(&e, p, resends)) => resends += 1,
+                Err(e) if unsupported_content(&e) && placed.is_none_or(|p| p.clips.is_empty()) => return Err(ProviderError::Invalid(IMAGE_LINK.into())),
+                Err(e) => return Err(e),
+            }
+        }
     }
 
     /// Sends the body with `token`: only its new part when the endpoint keeps
@@ -274,7 +300,7 @@ impl HostedModelProvider {
         let Some(thread) = thread else { return self.post(&token, headers, &[], body.whole(), stream).await };
         if let Some((base, rest)) = thread.continued(body) {
             match self.post(&token, headers, &[("x-openagentd-base", base), thread.keep()], rest, stream).await {
-                Err(e) if matches!(e.status(), Some(400 | 409)) => {
+                Err(e) if matches!(e.status(), Some(400 | 409)) && !about_a_clip(&e) => {
                     tracing::debug!("hosted_model_sent_whole status={}", e.status().unwrap_or(0));
                     thread.forget();
                     if e.status() == Some(400) {

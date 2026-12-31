@@ -31,6 +31,10 @@ mod goal_loop;
 mod goal_questions;
 mod heal_orphans;
 mod hosted_continue;
+#[allow(dead_code)] // the provider crate's tests read the rest of it.
+#[path = "../../providers/tests/common/gate.rs"]
+mod hosted_gate;
+mod hosted_video;
 mod idle_compaction;
 mod idle_compaction_restart;
 mod inflight_shared_session;

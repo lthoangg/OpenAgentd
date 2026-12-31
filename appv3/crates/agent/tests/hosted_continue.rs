@@ -11,10 +11,7 @@ use appv3_providers::factory::build_provider;
 use appv3_providers::hosted_model::{self, BASE_URL_ENV, FLAG_ENV};
 use std::sync::Arc;
 
-#[allow(dead_code)] // the provider crate's tests read the rest of it.
-#[path = "../../providers/tests/common/gate.rs"]
-mod gate;
-use gate::{Gate, Tokens};
+use crate::hosted_gate::{Gate, Tokens};
 
 struct Chat {
     lead: lead::Lead,

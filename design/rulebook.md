@@ -65,6 +65,10 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 3. **Meta.** `text-meta` in the muted colour. The subtle colour sits only on
    the page or sidebar background.
 
+A file, folder or branch name that does not fit is cut in its middle
+(`ui/middle-cut`), because its end tells it apart. A title is cut at its end,
+and only after the names beside it.
+
 #### Rulebook 4: Icons
 
 4. **Icons.** 12, 13, 14 or 16px (20 in the phone header), one size per role,

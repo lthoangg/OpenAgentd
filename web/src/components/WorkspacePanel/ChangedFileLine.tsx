@@ -1,14 +1,15 @@
 /**
  * ChangedFileLine — what a changed-file row shows, in Changes and in an open
- * commit alike: the fold chevron, the file's icon, its name with the folder
- * after it in muted text (a path cut at the end hid the one part that tells
- * files apart, as source control lists know), and the +/- counts. The row
+ * commit alike: the fold chevron, the file's icon, its name (cut in the
+ * middle when too long) with the folder after it in muted text, since those
+ * tell files apart, and the +/- counts. The row
  * around it owns the button, the height and the menu; the two lists used
  * to draw this each their own way, at two sizes.
  */
 import { ChevronRight } from 'lucide-react'
 
 import { FileTypeIcon } from '../FileTypeIcon'
+import { MiddleCut } from '@/components/ui/middle-cut'
 import { cn } from '@/lib/utils'
 import { ChangeCounts } from './ChangeCounts'
 import type { ChangedFileInfo } from './diff-helpers'
@@ -40,7 +41,7 @@ export function ChangedFileLine({ file, expanded }: { file: ChangedFileInfo; exp
       </span>
       <FileTypeIcon name={file.path} size={13} />
       <span className="flex min-w-0 flex-1 items-baseline gap-1.5 font-mono">
-        <span className="max-w-full shrink-0 truncate">{name}</span>
+        <MiddleCut text={name} className="shrink-0" />
         {folder && <span className="min-w-0 truncate text-meta text-(--color-text-muted)">{folder}</span>}
       </span>
       <ChangeCounts file={file} />

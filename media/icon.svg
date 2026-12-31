@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="tile"><rect x="24" y="24" width="464" height="464" rx="112"/></clipPath>
+
+    <!-- Background: single smooth sweep through neighbouring hues (no clashing complementary blobs) -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.000" stop-color="#AFDFFF"/>
+      <stop offset="0.077" stop-color="#B5DEFE"/>
+      <stop offset="0.154" stop-color="#C0DCFE"/>
+      <stop offset="0.231" stop-color="#CADAFF"/>
+      <stop offset="0.308" stop-color="#D4D9FE"/>
+      <stop offset="0.385" stop-color="#D9D9FE"/>
+      <stop offset="0.462" stop-color="#DDD9FF"/>
+      <stop offset="0.538" stop-color="#E7D5FF"/>
+      <stop offset="0.615" stop-color="#F9CDFF"/>
+      <stop offset="0.692" stop-color="#FFCFF4"/>
+      <stop offset="0.769" stop-color="#FED3ED"/>
+      <stop offset="0.846" stop-color="#FFD8DE"/>
+      <stop offset="0.923" stop-color="#FEDBD1"/>
+      <stop offset="1.000" stop-color="#FFDDCA"/>
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7CBDFF" stop-opacity="0.75"/><stop offset="1" stop-color="#7CBDFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPink" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FCA2DF" stop-opacity="0.65"/><stop offset="1" stop-color="#FCA2DF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPeach" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFCD94" stop-opacity="0.70"/><stop offset="1" stop-color="#FFCD94" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Logo gradient: Gemini colors, interpolated evenly (OKLCH) so transitions stay clean -->
+    <linearGradient id="gradLogo" gradientUnits="userSpaceOnUse" x1="1.0" y1="2.5" x2="15.0" y2="13.5">
+      <stop offset="0.0458" stop-color="#2481FF"/>
+      <stop offset="0.1539" stop-color="#2980FF"/>
+      <stop offset="0.2426" stop-color="#347DFF"/>
+      <stop offset="0.2826" stop-color="#4179FF"/>
+      <stop offset="0.3140" stop-color="#4E75FE"/>
+      <stop offset="0.3370" stop-color="#5A6FFF"/>
+      <stop offset="0.3562" stop-color="#6568FF"/>
+      <stop offset="0.3732" stop-color="#6E62FE"/>
+      <stop offset="0.3905" stop-color="#765BFE"/>
+      <stop offset="0.4090" stop-color="#7C54FE"/>
+      <stop offset="0.4291" stop-color="#804EFF"/>
+      <stop offset="0.4493" stop-color="#814CFF"/>
+      <stop offset="0.4695" stop-color="#8549FE"/>
+      <stop offset="0.4912" stop-color="#8E45F9"/>
+      <stop offset="0.5162" stop-color="#9B41F2"/>
+      <stop offset="0.5461" stop-color="#AA3FE8"/>
+      <stop offset="0.5792" stop-color="#BA3EDD"/>
+      <stop offset="0.6090" stop-color="#C93ECF"/>
+      <stop offset="0.6362" stop-color="#D640C2"/>
+      <stop offset="0.6620" stop-color="#E042B6"/>
+      <stop offset="0.6873" stop-color="#E844AC"/>
+      <stop offset="0.7126" stop-color="#EC46A6"/>
+      <stop offset="0.7377" stop-color="#ED46A4"/>
+      <stop offset="0.7627" stop-color="#F1489F"/>
+      <stop offset="0.7876" stop-color="#F74C95"/>
+      <stop offset="0.8126" stop-color="#FF5287"/>
+      <stop offset="0.8387" stop-color="#FE637B"/>
+      <stop offset="0.8665" stop-color="#FF716F"/>
+      <stop offset="0.8963" stop-color="#FE7E67"/>
+      <stop offset="0.9289" stop-color="#FF8760"/>
+      <stop offset="0.9676" stop-color="#FF8C5B"/>
+      <stop offset="1.0506" stop-color="#FF8F5A"/>
+    </linearGradient>
+
+    <linearGradient id="gloss" gradientUnits="userSpaceOnUse" x1="2" y1="1" x2="11" y2="10">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#3A3A9A" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <!-- Tile -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg)"/>
+  <g clip-path="url(#tile)">
+    <circle cx="450" cy="40"  r="240" fill="url(#glowBlue)"/>
+    <circle cx="40"  cy="470" r="230" fill="url(#glowPink)"/>
+    <circle cx="470" cy="480" r="210" fill="url(#glowPeach)"/>
+    <rect x="24" y="24" width="464" height="232" fill="url(#shine)"/>
+  </g>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="3"/>
+
+  <!-- VS Code logo -->
+  <g filter="url(#softShadow)">
+    <g transform="translate(120 120) scale(17.5)">
+      <path fill="url(#gradLogo)" d="M15.434 1.72887L12.14 0.144875C12.002 0.078875 11.855 0.046875 11.709 0.046875C11.353 0.046875 11.18 0.211875 11.155 0.228875C11.073 0.270875 11.005 0.337875 11.004 0.338875L4.698 6.08888L1.951 4.00488C1.832 3.91388 1.69 3.86987 1.548 3.86987C1.387 3.86987 1.226 3.92788 1.1 4.04288L0.219 4.84387C0.074 4.97587 0.001 5.15688 0.001 5.33687C0.001 5.51687 0.073 5.69688 0.218 5.82888L2.6 8.00088L0.217 10.1719C0.072 10.3039 0 10.4839 0 10.6639C0 10.8439 0.073 11.0249 0.218 11.1569L1.099 11.9579C1.226 12.0729 1.386 12.1309 1.547 12.1309C1.688 12.1309 1.83 12.0859 1.95 11.9959L4.697 9.91187L11.003 15.6619C11.003 15.6619 11.072 15.7299 11.155 15.7719C11.179 15.7889 11.353 15.9529 11.709 15.9529C11.855 15.9529 12.003 15.9209 12.141 15.8549L15.435 14.2709C15.781 14.1049 16.001 13.7539 16.001 13.3699V2.62888C16.001 2.24487 15.781 1.89488 15.435 1.72787L15.434 1.72887ZM7.217 7.99988L12.002 4.36987V11.6299L7.217 7.99988Z"/>
+      <path fill="url(#gloss)"    d="M15.434 1.72887L12.14 0.144875C12.002 0.078875 11.855 0.046875 11.709 0.046875C11.353 0.046875 11.18 0.211875 11.155 0.228875C11.073 0.270875 11.005 0.337875 11.004 0.338875L4.698 6.08888L1.951 4.00488C1.832 3.91388 1.69 3.86987 1.548 3.86987C1.387 3.86987 1.226 3.92788 1.1 4.04288L0.219 4.84387C0.074 4.97587 0.001 5.15688 0.001 5.33687C0.001 5.51687 0.073 5.69688 0.218 5.82888L2.6 8.00088L0.217 10.1719C0.072 10.3039 0 10.4839 0 10.6639C0 10.8439 0.073 11.0249 0.218 11.1569L1.099 11.9579C1.226 12.0729 1.386 12.1309 1.547 12.1309C1.688 12.1309 1.83 12.0859 1.95 11.9959L4.697 9.91187L11.003 15.6619C11.003 15.6619 11.072 15.7299 11.155 15.7719C11.179 15.7889 11.353 15.9529 11.709 15.9529C11.855 15.9529 12.003 15.9209 12.141 15.8549L15.435 14.2709C15.781 14.1049 16.001 13.7539 16.001 13.3699V2.62888C16.001 2.24487 15.781 1.89488 15.435 1.72787L15.434 1.72887ZM7.217 7.99988L12.002 4.36987V11.6299L7.217 7.99988Z"/>
+    </g>
+  </g>
+</svg>

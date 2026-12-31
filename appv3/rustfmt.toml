@@ -1,3 +1,0 @@
-# House style for appv3; `cargo fmt` and `make verify-backend` pick this up.
-max_width = 180
-use_small_heuristics = "Max"

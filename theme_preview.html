@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>VSCode Gradient Themes — Preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 100%; min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, rgba(234,67,53,0.14), transparent 48%),
+                radial-gradient(circle at 0% 50%, rgba(251,188,4,0.12), transparent 48%),
+                radial-gradient(circle at 50% 100%, rgba(52,168,83,0.14), transparent 48%),
+                radial-gradient(circle at 85% 50%, rgba(66,133,244,0.18), transparent 55%),
+                #0D131F;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    padding: 24px 30px;
+    color: #EDF2FA;
+    overflow-y: auto;
+  }
+  .studio-card {
+    margin-bottom: 20px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(18px);
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .studio-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-width: 320px;
+  }
+  .studio-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .studio-btn {
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.10);
+    color: #EDF2FA;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .studio-btn:hover { background: rgba(255,255,255,0.18); }
+  .studio-input {
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(0,0,0,0.35);
+    color: #fff;
+    font-size: 12px;
+  }
+  .studio-preview {
+    width: 420px;
+    height: 126px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.4);
+  }
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 18px;
+  }
+  .title-block h1 {
+    font-size: 21px; font-weight: 800;
+    background: linear-gradient(90deg, #FF6B63 0%, #FFD15C 33%, #4BE084 66%, #6BA5FF 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .title-block p { font-size: 12px; color: #9EB0CC; margin-top: 3px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 15px;
+  }
+  .win {
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    display: flex; flex-direction: column;
+    height: 308px;
+  }
+  .w-title {
+    height: 29px; padding: 0 11px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 700;
+  }
+  .dots { display: flex; gap: 5px; }
+  .d { width: 9px; height: 9px; border-radius: 50%; }
+  .d.r { background: #FF5F56; } .d.y { background: #FFBD2E; } .d.g { background: #27C93F; }
+  .w-badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; font-weight: 700; }
+  .w-body { flex: 1; display: flex; overflow: hidden; }
+  .w-side { width: 122px; padding: 8px 7px; font-size: 10.5px; display: flex; flex-direction: column; gap: 3px; }
+  .s-hdr { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; margin-bottom: 3px; }
+  .s-item { padding: 3px 5px; border-radius: 4px; font-family: "SF Mono", Menlo, monospace; font-size: 10px; }
+  .w-ed { flex: 1; display: flex; flex-direction: column; }
+  .w-tabs { height: 25px; display: flex; font-size: 10.5px; }
+  .w-tab { padding: 0 10px; display: flex; align-items: center; font-weight: 600; }
+  .w-code {
+    flex: 1; padding: 11px 12px;
+    font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 11.2px; line-height: 1.58;
+  }
+  .w-term {
+    height: 30px; padding: 0 12px;
+    display: flex; align-items: center; gap: 8px;
+    font-family: "SF Mono", Menlo, monospace; font-size: 10.5px;
+  }
+  .w-status {
+    height: 22px; padding: 0 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; font-family: "SF Mono", Menlo, monospace; font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-block">
+      <h1>VSCode Gradient Themes</h1>
+      <p>Every built-in theme, drawn with its real colors. Code and comments meet WCAG AA contrast.</p>
+    </div>
+  </div>
+  <div class="studio-card">
+    <div class="studio-controls">
+      <div style="font-size:14px;font-weight:700;color:#fff;">🎨 Interactive 4-Stop Gradient Studio &amp; Playground</div>
+      <div style="font-size:11.5px;color:#9EB0CC;">Design a custom 4-color mesh below, or click <b>Studio ▴</b> in the status bar (Alt/Option + Shift + P) to try colors on the whole window.</div>
+      <div class="studio-row">
+        <label style="font-size:11.5px;font-weight:600;">Stops:</label>
+        <input type="color" id="st-c1" value="#EA4335" style="width:32px;height:26px;border:none;background:none;cursor:pointer;">
+        <input type="color" id="st-c2" value="#FBBC04" style="width:32px;height:26px;border:none;background:none;cursor:pointer;">
+        <input type="color" id="st-c3" value="#34A853" style="width:32px;height:26px;border:none;background:none;cursor:pointer;">
+        <input type="color" id="st-c4" value="#4285F4" style="width:32px;height:26px;border:none;background:none;cursor:pointer;">
+        <label style="font-size:11.5px;font-weight:600;margin-left:8px;">Intensity:</label>
+        <input type="range" id="st-int" min="20" max="300" step="5" value="100" style="width:110px;cursor:pointer;">
+        <span id="st-int-val" style="font-family:monospace;font-size:11.5px;">100%</span>
+      </div>
+      <div class="studio-row">
+        <input type="text" id="st-name" class="studio-input" placeholder="Custom Palette Name (e.g. Cyber Mint)" value="Cyber Mint">
+        <button class="studio-btn" id="st-copy-cli">📋 Copy add_color.py CLI Command</button>
+        <button class="studio-btn" id="st-roll-theme">↻ Roll Random Theme</button>
+      </div>
+    </div>
+    <div class="studio-preview" id="st-preview-box">
+      <div id="st-prev-bar" style="height:24px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;font-size:10.5px;font-weight:700;">
+        <span>✨ Live 4-Stop Mesh Preview</span>
+        <span id="st-prev-hex" style="font-family:monospace;font-size:10px;">#EA4335 → #4285F4</span>
+      </div>
+      <div id="st-prev-body" style="flex:1;padding:12px 14px;font-family:monospace;font-size:11.5px;line-height:1.55;">
+        <div><span style="color:#93C5FD;font-weight:600;">const</span> mesh = <span style="color:#86EFAC;">createGradientOverlay</span>({ stops: 4 });</div>
+        <div id="st-prev-sel" style="display:inline-block;padding:1px 6px;border-radius:4px;margin-top:4px;">// Selected text &amp; workbench glow in 0ms</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function() {
+      const vscodeApi = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
+      const c1 = document.getElementById("st-c1");
+      const c2 = document.getElementById("st-c2");
+      const c3 = document.getElementById("st-c3");
+      const c4 = document.getElementById("st-c4");
+      const intSlider = document.getElementById("st-int");
+      const intVal = document.getElementById("st-int-val");
+      const nameInp = document.getElementById("st-name");
+      const prevBox = document.getElementById("st-preview-box");
+      const prevBar = document.getElementById("st-prev-bar");
+      const prevSel = document.getElementById("st-prev-sel");
+      const prevHex = document.getElementById("st-prev-hex");
+
+      function hexToRgba(hex, a) {
+        const h = hex.replace("#", "");
+        const r = parseInt(h.slice(0,2), 16), g = parseInt(h.slice(2,4), 16), b = parseInt(h.slice(4,6), 16);
+        return `rgba(${r},${g},${b},${Math.min(0.78, a).toFixed(2)})`;
+      }
+
+      function updatePreview() {
+        const k = parseInt(intSlider.value, 10) / 100;
+        intVal.textContent = intSlider.value + "%";
+        const v1 = c1.value.toUpperCase(), v2 = c2.value.toUpperCase(), v3 = c3.value.toUpperCase(), v4 = c4.value.toUpperCase();
+        prevHex.textContent = `${v1} · ${v2} · ${v3} · ${v4}`;
+        prevBar.style.background = `linear-gradient(90deg, ${hexToRgba(v1, 0.28*k)}, ${hexToRgba(v2, 0.22*k)}, ${hexToRgba(v3, 0.22*k)}, ${hexToRgba(v4, 0.30*k)})`;
+        prevBox.style.background = `
+          radial-gradient(ellipse 75% 60% at 15% 15%, ${hexToRgba(v1, 0.22*k)}, transparent 70%),
+          radial-gradient(ellipse 70% 70% at 85% 25%, ${hexToRgba(v2, 0.22*k)}, transparent 70%),
+          radial-gradient(ellipse 75% 60% at 25% 85%, ${hexToRgba(v3, 0.22*k)}, transparent 70%),
+          radial-gradient(ellipse 70% 70% at 85% 85%, ${hexToRgba(v4, 0.25*k)}, transparent 75%),
+          #111827
+        `;
+        prevSel.style.background = `linear-gradient(90deg, ${hexToRgba(v1, 0.34*k)}, ${hexToRgba(v2, 0.28*k)}, ${hexToRgba(v3, 0.28*k)}, ${hexToRgba(v4, 0.36*k)})`;
+      }
+
+      [c1, c2, c3, c4, intSlider].forEach(el => el.addEventListener("input", updatePreview));
+      updatePreview();
+
+      document.getElementById("st-copy-cli").addEventListener("click", () => {
+        const nm = (nameInp.value || "Custom Palette").trim();
+        const stops = [c1.value, c2.value, c3.value, c4.value].map(s => s.toUpperCase()).join(",");
+        const cmd = `python3 add_color.py randomizer --name "${nm}" --stops "${stops}"`;
+        if (vscodeApi) {
+          vscodeApi.postMessage({ type: "copyCliCommand", command: cmd });
+        } else if (navigator.clipboard) {
+          navigator.clipboard.writeText(cmd);
+        }
+      });
+
+      document.getElementById("st-roll-theme").addEventListener("click", () => {
+        if (vscodeApi) vscodeApi.postMessage({ type: "rollTheme" });
+      });
+    })();
+  </script>
+  <div class="grid">
+<!-- themes:start (written by build_themes.py) -->
+    <div class="win" style="background:#FFFFFF;color:#14202E;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#FFFFFF,#FFFFFF);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Light</div>
+        <div class="w-badge" style="background:#2563EB;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FFFFFF,#FFFFFF,#FFFFFF);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#3F556B">EXPLORER</div>
+          <div class="s-item" style="background:#CCDFEC;color:#14202E">palette.py</div>
+          <div class="s-item" style="color:#1B5299">colors.ts</div>
+          <div class="s-item" style="color:#1A6473">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FFFFFF 0%,#FFFFFF 65%)">
+          <div class="w-tabs" style="background:#FFFFFF;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FFFFFF;color:#14202E;border-top:2px solid #2563EB">palette.py</div>
+            <div class="w-tab" style="color:#3F556B">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#546A81;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#A8322B">class</span> <span style="color:#7D5914">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#A8322B">def</span> <span style="color:#1B5299">mix</span>(<span style="color:#8F4F1A">self</span>, <span style="color:#8F4F1A">ratio</span>=<span style="color:#5E358C">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#A8322B">return</span> self.<span style="color:#2B4F78">name</span> + <span style="color:#1D683B">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#1D683B">✓ 3 passed</span> <span style="color:#A8322B">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FFFFFF,#FFFFFF);border-top:1px solid rgba(15,23,42,0.10);color:#14202E">
+        <span>main*</span>
+        <span>#FFFFFF → #FFFFFF</span>
+      </div>
+    </div>
+    <div class="win" style="background:#151312;color:#E6EDF5;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#0E131D,#0D1619);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Dark</div>
+        <div class="w-badge" style="background:#3B82F6;color:#050F21">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#0E131D,#0D1619,#151312);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#9EB2C7">EXPLORER</div>
+          <div class="s-item" style="background:#14273C;color:#E6EDF5">palette.py</div>
+          <div class="s-item" style="color:#78ADE8">colors.ts</div>
+          <div class="s-item" style="color:#68BFC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0D1619 0%,#151312 65%)">
+          <div class="w-tabs" style="background:#0D1619;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#151312;color:#E6EDF5;border-top:2px solid #3B82F6">palette.py</div>
+            <div class="w-tab" style="color:#9EB2C7">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#778FA7;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#E57368">class</span> <span style="color:#DEC16E">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#E57368">def</span> <span style="color:#78ADE8">mix</span>(<span style="color:#E09F67">self</span>, <span style="color:#E09F67">ratio</span>=<span style="color:#B094E0">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#E57368">return</span> self.<span style="color:#94BBE3">name</span> + <span style="color:#6BC48D">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#6BC48D">✓ 3 passed</span> <span style="color:#E57368">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#0E131D,#0D1619);border-top:1px solid rgba(255,255,255,0.10);color:#E6EDF5">
+        <span>main*</span>
+        <span>#0E131D → #151312</span>
+      </div>
+    </div>
+    <div class="win" style="background:#F6FBFF;color:#122238;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#D8ECFD,#E1F1FE);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Glacier Light</div>
+        <div class="w-badge" style="background:#2563EB;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#D8ECFD,#E1F1FE,#F6FBFF);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#3B5575">EXPLORER</div>
+          <div class="s-item" style="background:#C3DAFB;color:#122238">palette.py</div>
+          <div class="s-item" style="color:#185A9E">colors.ts</div>
+          <div class="s-item" style="color:#2E6FB0">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#E1F1FE 0%,#F6FBFF 65%)">
+          <div class="w-tabs" style="background:#E1F1FE;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#F6FBFF;color:#122238;border-top:2px solid #2563EB">palette.py</div>
+            <div class="w-tab" style="color:#3B5575">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#4D6888;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#1D4E8F">class</span> <span style="color:#265278">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#1D4E8F">def</span> <span style="color:#185A9E">mix</span>(<span style="color:#3A5E85">self</span>, <span style="color:#3A5E85">ratio</span>=<span style="color:#2C5080">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#1D4E8F">return</span> self.<span style="color:#304F73">name</span> + <span style="color:#206678">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#2C713A">✓ 3 passed</span> <span style="color:#954440">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#D8ECFD,#E1F1FE);border-top:1px solid rgba(15,23,42,0.10);color:#122238">
+        <span>main*</span>
+        <span>#D8ECFD → #F6FBFF</span>
+      </div>
+    </div>
+    <div class="win" style="background:#142134;color:#E2ECF7;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#090E16,#0C131E);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Glacier Dark</div>
+        <div class="w-badge" style="background:#3B82F6;color:#050F21">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#090E16,#0C131E,#142134);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#94B0CE">EXPLORER</div>
+          <div class="s-item" style="background:#142541;color:#E2ECF7">palette.py</div>
+          <div class="s-item" style="color:#9CD2FC">colors.ts</div>
+          <div class="s-item" style="color:#88B8E6">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0C131E 0%,#142134 65%)">
+          <div class="w-tabs" style="background:#0C131E;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#142134;color:#E2ECF7;border-top:2px solid #3B82F6">palette.py</div>
+            <div class="w-tab" style="color:#94B0CE">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#7D9ABB;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#7CC0F8">class</span> <span style="color:#A8C7FA">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#7CC0F8">def</span> <span style="color:#9CD2FC">mix</span>(<span style="color:#94B8D8">self</span>, <span style="color:#94B8D8">ratio</span>=<span style="color:#8CA8E8">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7CC0F8">return</span> self.<span style="color:#B0CBE8">name</span> + <span style="color:#7AC7D4">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#79BE83">✓ 3 passed</span> <span style="color:#E88F87">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#090E16,#0C131E);border-top:1px solid rgba(255,255,255,0.10);color:#E2ECF7">
+        <span>main*</span>
+        <span>#090E16 → #142134</span>
+      </div>
+    </div>
+    <div class="win" style="background:#F6FDF9;color:#102419;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#D6F3E0,#E0F6E8);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Matcha Light</div>
+        <div class="w-badge" style="background:#13873D;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#D6F3E0,#E0F6E8,#F6FDF9);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#355944">EXPLORER</div>
+          <div class="s-item" style="background:#C0E9CF;color:#102419">palette.py</div>
+          <div class="s-item" style="color:#14634C">colors.ts</div>
+          <div class="s-item" style="color:#266B5A">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#E0F6E8 0%,#F6FDF9 65%)">
+          <div class="w-tabs" style="background:#E0F6E8;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#F6FDF9;color:#102419;border-top:2px solid #029D44">palette.py</div>
+            <div class="w-tab" style="color:#355944">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#486E58;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#185936">class</span> <span style="color:#23533D">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#185936">def</span> <span style="color:#14634C">mix</span>(<span style="color:#38664A">self</span>, <span style="color:#38664A">ratio</span>=<span style="color:#1F5C4B">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#185936">return</span> self.<span style="color:#2D523E">name</span> + <span style="color:#1F6642">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#2C713A">✓ 3 passed</span> <span style="color:#954440">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#D6F3E0,#E0F6E8);border-top:1px solid rgba(15,23,42,0.10);color:#102419">
+        <span>main*</span>
+        <span>#D6F3E0 → #F6FDF9</span>
+      </div>
+    </div>
+    <div class="win" style="background:#13261C;color:#E2F2E8;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#08100C,#0B1510);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Pine Dark</div>
+        <div class="w-badge" style="background:#22C55E;color:#021406">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#08100C,#0B1510,#13261C);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#96C4A8">EXPLORER</div>
+          <div class="s-item" style="background:#0F311C;color:#E2F2E8">palette.py</div>
+          <div class="s-item" style="color:#94E0B2">colors.ts</div>
+          <div class="s-item" style="color:#7EC9B8">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0B1510 0%,#13261C 65%)">
+          <div class="w-tabs" style="background:#0B1510;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#13261C;color:#E2F2E8;border-top:2px solid #22C55E">palette.py</div>
+            <div class="w-tab" style="color:#96C4A8">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#77A287;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#7AD99E">class</span> <span style="color:#A6E3BD">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#7AD99E">def</span> <span style="color:#94E0B2">mix</span>(<span style="color:#98C9AA">self</span>, <span style="color:#98C9AA">ratio</span>=<span style="color:#85CCB1">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7AD99E">return</span> self.<span style="color:#B0D9C0">name</span> + <span style="color:#74C796">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#79BE83">✓ 3 passed</span> <span style="color:#E88F87">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#08100C,#0B1510);border-top:1px solid rgba(255,255,255,0.10);color:#E2F2E8">
+        <span>main*</span>
+        <span>#08100C → #13261C</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FFF7FB;color:#26111B;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#FADCEB,#FBE4F0);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Rose Light</div>
+        <div class="w-badge" style="background:#DB2777;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FADCEB,#FBE4F0,#FFF7FB);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#5E384A">EXPLORER</div>
+          <div class="s-item" style="background:#F6C6DD;color:#26111B">palette.py</div>
+          <div class="s-item" style="color:#8C2D56">colors.ts</div>
+          <div class="s-item" style="color:#7D3C5A">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FBE4F0 0%,#FFF7FB 65%)">
+          <div class="w-tabs" style="background:#FBE4F0;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FFF7FB;color:#26111B;border-top:2px solid #DB2777">palette.py</div>
+            <div class="w-tab" style="color:#5E384A">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#81596C;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#7A244B">class</span> <span style="color:#752946">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#7A244B">def</span> <span style="color:#8C2D56">mix</span>(<span style="color:#6B3B52">self</span>, <span style="color:#6B3B52">ratio</span>=<span style="color:#823059">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7A244B">return</span> self.<span style="color:#5C3246">name</span> + <span style="color:#6E3550">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#2C713A">✓ 3 passed</span> <span style="color:#954440">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FADCEB,#FBE4F0);border-top:1px solid rgba(15,23,42,0.10);color:#26111B">
+        <span>main*</span>
+        <span>#FADCEB → #FFF7FB</span>
+      </div>
+    </div>
+    <div class="win" style="background:#271722;color:#F7E8F0;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#11090E,#170D13);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Berry Dark</div>
+        <div class="w-badge" style="background:#DB2777;color:#FFFFFF">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#11090E,#170D13,#271722);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#CFA0B7">EXPLORER</div>
+          <div class="s-item" style="background:#361123;color:#F7E8F0">palette.py</div>
+          <div class="s-item" style="color:#F0A8C8">colors.ts</div>
+          <div class="s-item" style="color:#CFA0C4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#170D13 0%,#271722 65%)">
+          <div class="w-tabs" style="background:#170D13;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#271722;color:#F7E8F0;border-top:2px solid #DB2777">palette.py</div>
+            <div class="w-tab" style="color:#CFA0B7">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#B3869D;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#E89BBF">class</span> <span style="color:#F2B6D2">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#E89BBF">def</span> <span style="color:#F0A8C8">mix</span>(<span style="color:#D49AB5">self</span>, <span style="color:#D49AB5">ratio</span>=<span style="color:#DE92B8">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#E89BBF">return</span> self.<span style="color:#E0B8CB">name</span> + <span style="color:#D996B8">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#79BE83">✓ 3 passed</span> <span style="color:#E88F87">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#11090E,#170D13);border-top:1px solid rgba(255,255,255,0.10);color:#F7E8F0">
+        <span>main*</span>
+        <span>#11090E → #271722</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FFFCF3;color:#241C0E;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#FBECC0,#FCF1CF);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Cream Light</div>
+        <div class="w-badge" style="background:#B36104;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FBECC0,#FCF1CF,#FFFCF3);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#59482B">EXPLORER</div>
+          <div class="s-item" style="background:#F6DDAF;color:#241C0E">palette.py</div>
+          <div class="s-item" style="color:#7A5211">colors.ts</div>
+          <div class="s-item" style="color:#6B532A">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FCF1CF 0%,#FFFCF3 65%)">
+          <div class="w-tabs" style="background:#FCF1CF;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FFFCF3;color:#241C0E;border-top:2px solid #CB7112">palette.py</div>
+            <div class="w-tab" style="color:#59482B">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#786444;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#6E470B">class</span> <span style="color:#754A0E">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#6E470B">def</span> <span style="color:#7A5211">mix</span>(<span style="color:#664C22">self</span>, <span style="color:#664C22">ratio</span>=<span style="color:#7D4E14">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#6E470B">return</span> self.<span style="color:#544326">name</span> + <span style="color:#5E4B24">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#2C713A">✓ 3 passed</span> <span style="color:#954440">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FBECC0,#FCF1CF);border-top:1px solid rgba(15,23,42,0.10);color:#241C0E">
+        <span>main*</span>
+        <span>#FBECC0 → #FFFCF3</span>
+      </div>
+    </div>
+    <div class="win" style="background:#262015;color:#F7F0E2;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#110E08,#16130B);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Espresso Dark</div>
+        <div class="w-badge" style="background:#D97706;color:#110E08">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#110E08,#16130B,#262015);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#C9B792">EXPLORER</div>
+          <div class="s-item" style="background:#35230A;color:#F7F0E2">palette.py</div>
+          <div class="s-item" style="color:#E8C87D">colors.ts</div>
+          <div class="s-item" style="color:#C7B083">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#16130B 0%,#262015 65%)">
+          <div class="w-tabs" style="background:#16130B;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#262015;color:#F7F0E2;border-top:2px solid #D97706">palette.py</div>
+            <div class="w-tab" style="color:#C9B792">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#A59575;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#E0BE6E">class</span> <span style="color:#EDD28E">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#E0BE6E">def</span> <span style="color:#E8C87D">mix</span>(<span style="color:#C9AE74">self</span>, <span style="color:#C9AE74">ratio</span>=<span style="color:#D9B262">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#E0BE6E">return</span> self.<span style="color:#DBC8A0">name</span> + <span style="color:#D4B475">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#79BE83">✓ 3 passed</span> <span style="color:#E88F87">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#110E08,#16130B);border-top:1px solid rgba(255,255,255,0.10);color:#F7F0E2">
+        <span>main*</span>
+        <span>#110E08 → #262015</span>
+      </div>
+    </div>
+    <div class="win" style="background:#F9F7FF;color:#1A122B;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#E4D9FC,#EAE2FD);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Iris Light</div>
+        <div class="w-badge" style="background:#7C3AED;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#E4D9FC,#EAE2FD,#F9F7FF);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#4A3B69">EXPLORER</div>
+          <div class="s-item" style="background:#D8C7FA;color:#1A122B">palette.py</div>
+          <div class="s-item" style="color:#52328C">colors.ts</div>
+          <div class="s-item" style="color:#4C3F7D">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#EAE2FD 0%,#F9F7FF 65%)">
+          <div class="w-tabs" style="background:#EAE2FD;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#F9F7FF;color:#1A122B;border-top:2px solid #7C3AED">palette.py</div>
+            <div class="w-tab" style="color:#4A3B69">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#6A5A8B;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#482882">class</span> <span style="color:#592E8A">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#482882">def</span> <span style="color:#52328C">mix</span>(<span style="color:#543D7A">self</span>, <span style="color:#543D7A">ratio</span>=<span style="color:#5E3594">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#482882">return</span> self.<span style="color:#433466">name</span> + <span style="color:#3E3875">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#296E37">✓ 3 passed</span> <span style="color:#954440">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#E4D9FC,#EAE2FD);border-top:1px solid rgba(15,23,42,0.10);color:#1A122B">
+        <span>main*</span>
+        <span>#E4D9FC → #F9F7FF</span>
+      </div>
+    </div>
+    <div class="win" style="background:#201933;color:#EFEBF9;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#0D0A14,#120E1C);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Plum Dark</div>
+        <div class="w-badge" style="background:#7C3AED;color:#FFFFFF">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#0D0A14,#120E1C,#201933);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#B6A6D9">EXPLORER</div>
+          <div class="s-item" style="background:#23153D;color:#EFEBF9">palette.py</div>
+          <div class="s-item" style="color:#C3ADEF">colors.ts</div>
+          <div class="s-item" style="color:#ACA3DE">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#120E1C 0%,#201933 65%)">
+          <div class="w-tabs" style="background:#120E1C;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#201933;color:#EFEBF9;border-top:2px solid #7F3EF1">palette.py</div>
+            <div class="w-tab" style="color:#B6A6D9">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#9C8CC2;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#B99EF0">class</span> <span style="color:#CBB6F8">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#B99EF0">def</span> <span style="color:#C3ADEF">mix</span>(<span style="color:#B5A0DC">self</span>, <span style="color:#B5A0DC">ratio</span>=<span style="color:#B898ED">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#B99EF0">return</span> self.<span style="color:#C6B8E8">name</span> + <span style="color:#A599E8">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#79BE83">✓ 3 passed</span> <span style="color:#E88F87">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#0D0A14,#120E1C);border-top:1px solid rgba(255,255,255,0.10);color:#EFEBF9">
+        <span>main*</span>
+        <span>#0D0A14 → #201933</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FBFBFD;color:#212125;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#ECECF0,#F1F1F4);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Graphite Light</div>
+        <div class="w-badge" style="background:#51555C;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#ECECF0,#F1F1F4,#FBFBFD);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#55555A">EXPLORER</div>
+          <div class="s-item" style="background:#D7D8DC;color:#212125">palette.py</div>
+          <div class="s-item" style="color:#2D5277">colors.ts</div>
+          <div class="s-item" style="color:#006E77">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#F1F1F4 0%,#FBFBFD 65%)">
+          <div class="w-tabs" style="background:#F1F1F4;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FBFBFD;color:#212125;border-top:2px solid #51555C">palette.py</div>
+            <div class="w-tab" style="color:#55555A">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#66666C;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#79434A">class</span> <span style="color:#654617">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#79434A">def</span> <span style="color:#2D5277">mix</span>(<span style="color:#555532">self</span>, <span style="color:#555532">ratio</span>=<span style="color:#5B3E61">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#79434A">return</span> self.<span style="color:#374A5D">name</span> + <span style="color:#2F6243">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#396E42">✓ 3 passed</span> <span style="color:#8C4B46">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#ECECF0,#F1F1F4);border-top:1px solid rgba(15,23,42,0.10);color:#212125">
+        <span>main*</span>
+        <span>#ECECF0 → #FBFBFD</span>
+      </div>
+    </div>
+    <div class="win" style="background:#1A1A1B;color:#EBEBED;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#0C0C0E,#0F0F11);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Graphite Dark</div>
+        <div class="w-badge" style="background:#A0A5AC;color:#0C1015">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#0C0C0E,#0F0F11,#1A1A1B);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#B3B4B9">EXPLORER</div>
+          <div class="s-item" style="background:#26272A;color:#EBEBED">palette.py</div>
+          <div class="s-item" style="color:#A7C8EA">colors.ts</div>
+          <div class="s-item" style="color:#5DBBC6">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0F0F11 0%,#1A1A1B 65%)">
+          <div class="w-tabs" style="background:#0F0F11;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#1A1A1B;color:#EBEBED;border-top:2px solid #A0A5AC">palette.py</div>
+            <div class="w-tab" style="color:#B3B4B9">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#919197;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#D4A2A7">class</span> <span style="color:#E9CCA6">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#D4A2A7">def</span> <span style="color:#A7C8EA">mix</span>(<span style="color:#D7B5A9">self</span>, <span style="color:#D7B5A9">ratio</span>=<span style="color:#C6B690">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#D4A2A7">return</span> self.<span style="color:#C4D6EA">name</span> + <span style="color:#9DC6AA">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#83BB8B">✓ 3 passed</span> <span style="color:#DE958E">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#0C0C0E,#0F0F11);border-top:1px solid rgba(255,255,255,0.10);color:#EBEBED">
+        <span>main*</span>
+        <span>#0C0C0E → #1A1A1B</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FCFCF5;color:#2C1E19;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#FEE7E0,#FFEDE7);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Terracotta Light</div>
+        <div class="w-badge" style="background:#A35135;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FEE7E0,#FFEDE7,#FCFCF5);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#655049">EXPLORER</div>
+          <div class="s-item" style="background:#F0D4CB;color:#2C1E19">palette.py</div>
+          <div class="s-item" style="color:#42573C">colors.ts</div>
+          <div class="s-item" style="color:#0E6D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FFEDE7 0%,#FCFCF5 65%)">
+          <div class="w-tabs" style="background:#FFEDE7;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FCFCF5;color:#2C1E19;border-top:2px solid #A35135">palette.py</div>
+            <div class="w-tab" style="color:#655049">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#78625B;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#80412C">class</span> <span style="color:#674602">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#80412C">def</span> <span style="color:#42573C">mix</span>(<span style="color:#603A2A">self</span>, <span style="color:#603A2A">ratio</span>=<span style="color:#513F72">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#80412C">return</span> self.<span style="color:#404B3D">name</span> + <span style="color:#6E475D">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#386F41">✓ 3 passed</span> <span style="color:#8E4A45">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FEE7E0,#FFEDE7);border-top:1px solid rgba(15,23,42,0.10);color:#2C1E19">
+        <span>main*</span>
+        <span>#FEE7E0 → #FCFCF5</span>
+      </div>
+    </div>
+    <div class="win" style="background:#1B1914;color:#F3E9E5;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#160804,#190C07);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Terracotta Dark</div>
+        <div class="w-badge" style="background:#D57E61;color:#1E0803">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#160804,#190C07,#1B1914);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#C3AFA9">EXPLORER</div>
+          <div class="s-item" style="background:#371E15;color:#F3E9E5">palette.py</div>
+          <div class="s-item" style="color:#B5CCAD">colors.ts</div>
+          <div class="s-item" style="color:#5ABCC7">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#190C07 0%,#1B1914 65%)">
+          <div class="w-tabs" style="background:#190C07;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#1B1914;color:#F3E9E5;border-top:2px solid #D57E61">palette.py</div>
+            <div class="w-tab" style="color:#C3AFA9">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#A28D86;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#E59D85">class</span> <span style="color:#FCC2AA">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#E59D85">def</span> <span style="color:#B5CCAD">mix</span>(<span style="color:#E2AFAA">self</span>, <span style="color:#E2AFAA">ratio</span>=<span style="color:#E0A2C2">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#E59D85">return</span> self.<span style="color:#CCD9C8">name</span> + <span style="color:#D0B68F">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#82BB8A">✓ 3 passed</span> <span style="color:#E0948D">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#160804,#190C07);border-top:1px solid rgba(255,255,255,0.10);color:#F3E9E5">
+        <span>main*</span>
+        <span>#160804 → #1B1914</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FAFCF3;color:#202316;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#E7F1DD,#EEF5DE);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Moss Light</div>
+        <div class="w-badge" style="background:#657423;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#E7F1DD,#EEF5DE,#FAFCF3);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#535845">EXPLORER</div>
+          <div class="s-item" style="background:#D8E0C0;color:#202316">palette.py</div>
+          <div class="s-item" style="color:#2F5950">colors.ts</div>
+          <div class="s-item" style="color:#086D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#EEF5DE 0%,#FAFCF3 65%)">
+          <div class="w-tabs" style="background:#EEF5DE;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FAFCF3;color:#202316;border-top:2px solid #657423">palette.py</div>
+            <div class="w-tab" style="color:#535845">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#636855;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#485E2F">class</span> <span style="color:#74383A">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#485E2F">def</span> <span style="color:#2F5950">mix</span>(<span style="color:#275A69">self</span>, <span style="color:#275A69">ratio</span>=<span style="color:#31441C">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#485E2F">return</span> self.<span style="color:#3B4C43">name</span> + <span style="color:#685131">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3A6E43">✓ 3 passed</span> <span style="color:#8C4B47">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#E7F1DD,#EEF5DE);border-top:1px solid rgba(15,23,42,0.10);color:#202316">
+        <span>main*</span>
+        <span>#E7F1DD → #FAFCF3</span>
+      </div>
+    </div>
+    <div class="win" style="background:#181B15;color:#EAECE4;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#090E05,#0E1106);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Moss Dark</div>
+        <div class="w-badge" style="background:#91A252;color:#0E1200">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#090E05,#0E1106,#181B15);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#B2B7A5">EXPLORER</div>
+          <div class="s-item" style="background:#232812;color:#EAECE4">palette.py</div>
+          <div class="s-item" style="color:#A9CFB9">colors.ts</div>
+          <div class="s-item" style="color:#60BBC5">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0E1106 0%,#181B15 65%)">
+          <div class="w-tabs" style="background:#0E1106;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#181B15;color:#EAECE4;border-top:2px solid #91A252">palette.py</div>
+            <div class="w-tab" style="color:#B2B7A5">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#8E9480;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#A2BB89">class</span> <span style="color:#CBD99A">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#A2BB89">def</span> <span style="color:#A9CFB9">mix</span>(<span style="color:#B9C499">self</span>, <span style="color:#B9C499">ratio</span>=<span style="color:#83C4CC">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#A2BB89">return</span> self.<span style="color:#C6DACE">name</span> + <span style="color:#D0B694">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#84BA8B">✓ 3 passed</span> <span style="color:#DD958F">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#090E05,#0E1106);border-top:1px solid rgba(255,255,255,0.10);color:#EAECE4">
+        <span>main*</span>
+        <span>#090E05 → #181B15</span>
+      </div>
+    </div>
+    <div class="win" style="background:#F9FBFC;color:#18232D;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#E5EEF7,#EAF3F9);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Fog Light</div>
+        <div class="w-badge" style="background:#437098;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#E5EEF7,#EAF3F9,#F9FBFC);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#485765">EXPLORER</div>
+          <div class="s-item" style="background:#CFDEE9;color:#18232D">palette.py</div>
+          <div class="s-item" style="color:#345949">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#EAF3F9 0%,#F9FBFC 65%)">
+          <div class="w-tabs" style="background:#EAF3F9;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#F9FBFC;color:#18232D;border-top:2px solid #437098">palette.py</div>
+            <div class="w-tab" style="color:#485765">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#576776;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#3E5870">class</span> <span style="color:#264358">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#3E5870">def</span> <span style="color:#345949">mix</span>(<span style="color:#2E4B49">self</span>, <span style="color:#2E4B49">ratio</span>=<span style="color:#48354B">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#3E5870">return</span> self.<span style="color:#484938">name</span> + <span style="color:#634C65">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#E5EEF7,#EAF3F9);border-top:1px solid rgba(15,23,42,0.10);color:#18232D">
+        <span>main*</span>
+        <span>#E5EEF7 → #F9FBFC</span>
+      </div>
+    </div>
+    <div class="win" style="background:#181A1A;color:#E5ECF3;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#080D11,#0C1014);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Fog Dark</div>
+        <div class="w-badge" style="background:#6F9DC7;color:#011020">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#080D11,#0C1014,#181A1A);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#A8B6C4">EXPLORER</div>
+          <div class="s-item" style="background:#1C2731;color:#E5ECF3">palette.py</div>
+          <div class="s-item" style="color:#A7CFBC">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0C1014 0%,#181A1A 65%)">
+          <div class="w-tabs" style="background:#0C1014;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#181A1A;color:#E5ECF3;border-top:2px solid #6F9DC7">palette.py</div>
+            <div class="w-tab" style="color:#A8B6C4">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#8393A2;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#98B5D0">class</span> <span style="color:#B5D6EF">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#98B5D0">def</span> <span style="color:#A7CFBC">mix</span>(<span style="color:#ABC1D3">self</span>, <span style="color:#ABC1D3">ratio</span>=<span style="color:#8CB1A4">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#98B5D0">return</span> self.<span style="color:#C5DACF">name</span> + <span style="color:#CBB0CD">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#080D11,#0C1014);border-top:1px solid rgba(255,255,255,0.10);color:#E5ECF3">
+        <span>main*</span>
+        <span>#080D11 → #181A1A</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FBFBFC;color:#2A1D25;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#F9E7F1,#FCECF4);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Ume Light</div>
+        <div class="w-badge" style="background:#8B5979;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#F9E7F1,#FCECF4,#FBFBFC);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#614F5A">EXPLORER</div>
+          <div class="s-item" style="background:#EAD4E0;color:#2A1D25">palette.py</div>
+          <div class="s-item" style="color:#664837">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FCECF4 0%,#FBFBFC 65%)">
+          <div class="w-tabs" style="background:#FCECF4;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FBFBFC;color:#2A1D25;border-top:2px solid #8B5979">palette.py</div>
+            <div class="w-tab" style="color:#614F5A">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#74616D;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#6D475F">class</span> <span style="color:#543543">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#6D475F">def</span> <span style="color:#664837">mix</span>(<span style="color:#563F36">self</span>, <span style="color:#563F36">ratio</span>=<span style="color:#2F3C5B">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#6D475F">return</span> self.<span style="color:#444B3A">name</span> + <span style="color:#4E5371">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#F9E7F1,#FCECF4);border-top:1px solid rgba(15,23,42,0.10);color:#2A1D25">
+        <span>main*</span>
+        <span>#F9E7F1 → #FBFBFC</span>
+      </div>
+    </div>
+    <div class="win" style="background:#1C1919;color:#F1E8ED;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#12090F,#150D11);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Ume Dark</div>
+        <div class="w-badge" style="background:#BB85A7;color:#1B0814">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#12090F,#150D11,#1C1919);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#C0AEB9">EXPLORER</div>
+          <div class="s-item" style="background:#302029;color:#F1E8ED">palette.py</div>
+          <div class="s-item" style="color:#E0BCA7">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#150D11 0%,#1C1919 65%)">
+          <div class="w-tabs" style="background:#150D11;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#1C1919;color:#F1E8ED;border-top:2px solid #BB85A7">palette.py</div>
+            <div class="w-tab" style="color:#C0AEB9">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#9F8C97;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#CEA2BD">class</span> <span style="color:#ECC4D5">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#CEA2BD">def</span> <span style="color:#E0BCA7">mix</span>(<span style="color:#D1B5C0">self</span>, <span style="color:#D1B5C0">ratio</span>=<span style="color:#C89B91">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#CEA2BD">return</span> self.<span style="color:#E4D0C4">name</span> + <span style="color:#B2B8DB">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#12090F,#150D11);border-top:1px solid rgba(255,255,255,0.10);color:#F1E8ED">
+        <span>main*</span>
+        <span>#12090F → #1C1919</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FBFDEF;color:#1D2418;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#E5F2DB,#EAF7DF);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Meadow Light</div>
+        <div class="w-badge" style="background:#4F7B12;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#E5F2DB,#EAF7DF,#FBFDEF);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#4F5948">EXPLORER</div>
+          <div class="s-item" style="background:#D1E3BE;color:#1D2418">palette.py</div>
+          <div class="s-item" style="color:#0D5E48">colors.ts</div>
+          <div class="s-item" style="color:#006E77">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#EAF7DF 0%,#FBFDEF 65%)">
+          <div class="w-tabs" style="background:#EAF7DF;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FBFDEF;color:#1D2418;border-top:2px solid #4F7B12">palette.py</div>
+            <div class="w-tab" style="color:#4F5948">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#5F6957;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#3D6113">class</span> <span style="color:#743C09">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#3D6113">def</span> <span style="color:#0D5E48">mix</span>(<span style="color:#075E66">self</span>, <span style="color:#075E66">ratio</span>=<span style="color:#04516E">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#3D6113">return</span> self.<span style="color:#295234">name</span> + <span style="color:#655401">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#06752D">✓ 3 passed</span> <span style="color:#A53332">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#E5F2DB,#EAF7DF);border-top:1px solid rgba(15,23,42,0.10);color:#1D2418">
+        <span>main*</span>
+        <span>#E5F2DB → #FBFDEF</span>
+      </div>
+    </div>
+    <div class="win" style="background:#161C0F;color:#E8EDE5;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#080F03,#0B1206);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Meadow Dark</div>
+        <div class="w-badge" style="background:#72AC26;color:#091302">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#080F03,#0B1206,#161C0F);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#AFB8A7">EXPLORER</div>
+          <div class="s-item" style="background:#1B2B0B;color:#E8EDE5">palette.py</div>
+          <div class="s-item" style="color:#84DB9A">colors.ts</div>
+          <div class="s-item" style="color:#23C0CF">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0B1206 0%,#161C0F 65%)">
+          <div class="w-tabs" style="background:#0B1206;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#161C0F;color:#E8EDE5;border-top:2px solid #72AC26">palette.py</div>
+            <div class="w-tab" style="color:#AFB8A7">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#8A9582;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#97C074">class</span> <span style="color:#D2DA75">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#97C074">def</span> <span style="color:#84DB9A">mix</span>(<span style="color:#AACA8E">self</span>, <span style="color:#AACA8E">ratio</span>=<span style="color:#62CDBE">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#97C074">return</span> self.<span style="color:#B4E2BE">name</span> + <span style="color:#CCBB75">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#60C473">✓ 3 passed</span> <span style="color:#FB817A">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#080F03,#0B1206);border-top:1px solid rgba(255,255,255,0.10);color:#E8EDE5">
+        <span>main*</span>
+        <span>#080F03 → #161C0F</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FEFAF9;color:#2C1D20;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#FEE6EB,#FFECEF);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Peony Light</div>
+        <div class="w-badge" style="background:#9D5065;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FEE6EB,#FFECEF,#FEFAF9);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#644F53">EXPLORER</div>
+          <div class="s-item" style="background:#EFD3D9;color:#2C1D20">palette.py</div>
+          <div class="s-item" style="color:#5C4761">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FFECEF 0%,#FEFAF9 65%)">
+          <div class="w-tabs" style="background:#FFECEF;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FEFAF9;color:#2C1D20;border-top:2px solid #9D5065">palette.py</div>
+            <div class="w-tab" style="color:#644F53">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#765F63;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#7B4050">class</span> <span style="color:#5A323A">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#7B4050">def</span> <span style="color:#5C4761">mix</span>(<span style="color:#49526A">self</span>, <span style="color:#49526A">ratio</span>=<span style="color:#514C13">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7B4050">return</span> self.<span style="color:#544249">name</span> + <span style="color:#6A4F38">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FEE6EB,#FFECEF);border-top:1px solid rgba(15,23,42,0.10);color:#2C1D20">
+        <span>main*</span>
+        <span>#FEE6EB → #FEFAF9</span>
+      </div>
+    </div>
+    <div class="win" style="background:#1D181A;color:#F3E8EA;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#15080B,#170C0E);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Peony Dark</div>
+        <div class="w-badge" style="background:#CE7C91;color:#1D070D">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#15080B,#170C0E,#1D181A);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#C3AEB2">EXPLORER</div>
+          <div class="s-item" style="background:#341E23;color:#F3E8EA">palette.py</div>
+          <div class="s-item" style="color:#D3BAD9">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#170C0E 0%,#1D181A 65%)">
+          <div class="w-tabs" style="background:#170C0E;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#1D181A;color:#F3E8EA;border-top:2px solid #CE7C91">palette.py</div>
+            <div class="w-tab" style="color:#C3AEB2">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#A28B90;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#DF9BAB">class</span> <span style="color:#F4C2CA">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#DF9BAB">def</span> <span style="color:#D3BAD9">mix</span>(<span style="color:#D6B3B9">self</span>, <span style="color:#D6B3B9">ratio</span>=<span style="color:#9FB8E9">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#DF9BAB">return</span> self.<span style="color:#DDCFE0">name</span> + <span style="color:#D3B49A">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#15080B,#170C0E);border-top:1px solid rgba(255,255,255,0.10);color:#F3E8EA">
+        <span>main*</span>
+        <span>#15080B → #1D181A</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FFFBF5;color:#2B1E16;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#FEE8DA,#FFEEE2);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Apricot Light</div>
+        <div class="w-badge" style="background:#9C5826;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FEE8DA,#FFEEE2,#FFFBF5);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#635146">EXPLORER</div>
+          <div class="s-item" style="background:#EFD6C4;color:#2B1E16">palette.py</div>
+          <div class="s-item" style="color:#6E4047">colors.ts</div>
+          <div class="s-item" style="color:#146D75">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FFEEE2 0%,#FFFBF5 65%)">
+          <div class="w-tabs" style="background:#FFEEE2;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FFFBF5;color:#2B1E16;border-top:2px solid #9C5826">palette.py</div>
+            <div class="w-tab" style="color:#635146">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#766358;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#7B4621">class</span> <span style="color:#255940">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#7B4621">def</span> <span style="color:#6E4047">mix</span>(<span style="color:#674C37">self</span>, <span style="color:#674C37">ratio</span>=<span style="color:#593D69">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7B4621">return</span> self.<span style="color:#594043">name</span> + <span style="color:#5B572D">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#356F40">✓ 3 passed</span> <span style="color:#904844">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FEE8DA,#FFEEE2);border-top:1px solid rgba(15,23,42,0.10);color:#2B1E16">
+        <span>main*</span>
+        <span>#FEE8DA → #FFFBF5</span>
+      </div>
+    </div>
+    <div class="win" style="background:#201814;color:#F2E9E4;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#150903,#170D06);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Apricot Dark</div>
+        <div class="w-badge" style="background:#CD8454;color:#1C0A01">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#150903,#170D06,#201814);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#C2B0A6">EXPLORER</div>
+          <div class="s-item" style="background:#342012;color:#F2E9E4">palette.py</div>
+          <div class="s-item" style="color:#EBB4BA">colors.ts</div>
+          <div class="s-item" style="color:#54BDC8">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#170D06 0%,#201814 65%)">
+          <div class="w-tabs" style="background:#170D06;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#201814;color:#F2E9E4;border-top:2px solid #CD8454">palette.py</div>
+            <div class="w-tab" style="color:#C2B0A6">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#A08E83;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#DEA27C">class</span> <span style="color:#F4C7A3">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#DEA27C">def</span> <span style="color:#EBB4BA">mix</span>(<span style="color:#D6B79F">self</span>, <span style="color:#D6B79F">ratio</span>=<span style="color:#DAA4C9">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#DEA27C">return</span> self.<span style="color:#EACBCE">name</span> + <span style="color:#C1BD90">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#80BC88">✓ 3 passed</span> <span style="color:#E2928C">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#150903,#170D06);border-top:1px solid rgba(255,255,255,0.10);color:#F2E9E4">
+        <span>main*</span>
+        <span>#150903 → #201814</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FFF9F9;color:#1C212E;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#E5EDFF,#ECF1FE);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Dawn Light</div>
+        <div class="w-badge" style="background:#566A9E;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#E5EDFF,#ECF1FE,#FFF9F9);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#4E5566">EXPLORER</div>
+          <div class="s-item" style="background:#D4DBEF;color:#1C212E">palette.py</div>
+          <div class="s-item" style="color:#634A32">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#ECF1FE 0%,#FFF9F9 65%)">
+          <div class="w-tabs" style="background:#ECF1FE;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FFF9F9;color:#1C212E;border-top:2px solid #566A9E">palette.py</div>
+            <div class="w-tab" style="color:#4E5566">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#5E6578;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#44547C">class</span> <span style="color:#285558">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#44547C">def</span> <span style="color:#634A32">mix</span>(<span style="color:#534F64">self</span>, <span style="color:#534F64">ratio</span>=<span style="color:#2F3C5E">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#44547C">return</span> self.<span style="color:#4B4837">name</span> + <span style="color:#6B4A58">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#E5EDFF,#ECF1FE);border-top:1px solid rgba(15,23,42,0.10);color:#1C212E">
+        <span>main*</span>
+        <span>#E5EDFF → #FFF9F9</span>
+      </div>
+    </div>
+    <div class="win" style="background:#1F1816;color:#E7EBF4;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#080C15,#0D0F17);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Dawn Dark</div>
+        <div class="w-badge" style="background:#8197CE;color:#080E21">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#080C15,#0D0F17,#1F1816);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#ADB4C5">EXPLORER</div>
+          <div class="s-item" style="background:#202534;color:#E7EBF4">palette.py</div>
+          <div class="s-item" style="color:#DBBEA3">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0D0F17 0%,#1F1816 65%)">
+          <div class="w-tabs" style="background:#0D0F17;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#1F1816;color:#E7EBF4;border-top:2px solid #8197CE">palette.py</div>
+            <div class="w-tab" style="color:#ADB4C5">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#8991A3;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#9EB0DE">class</span> <span style="color:#C7CFF3">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#9EB0DE">def</span> <span style="color:#DBBEA3">mix</span>(<span style="color:#B7BCD5">self</span>, <span style="color:#B7BCD5">ratio</span>=<span style="color:#8AC2D0">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#9EB0DE">return</span> self.<span style="color:#E1D1C2">name</span> + <span style="color:#D5AEBE">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#080C15,#0D0F17);border-top:1px solid rgba(255,255,255,0.10);color:#E7EBF4">
+        <span>main*</span>
+        <span>#080C15 → #1F1816</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FCFAFF;color:#22202D;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#EDEAFE,#F2EFFF);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Wisteria Light</div>
+        <div class="w-badge" style="background:#6D619E;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#EDEAFE,#F2EFFF,#FCFAFF);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#555365">EXPLORER</div>
+          <div class="s-item" style="background:#DDD8EF;color:#22202D">palette.py</div>
+          <div class="s-item" style="color:#355468">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#F2EFFF 0%,#FCFAFF 65%)">
+          <div class="w-tabs" style="background:#F2EFFF;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FCFAFF;color:#22202D;border-top:2px solid #6D619E">palette.py</div>
+            <div class="w-tab" style="color:#555365">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#656376;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#564D7C">class</span> <span style="color:#43395D">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#564D7C">def</span> <span style="color:#355468">mix</span>(<span style="color:#533D50">self</span>, <span style="color:#533D50">ratio</span>=<span style="color:#14415D">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#564D7C">return</span> self.<span style="color:#364C4E">name</span> + <span style="color:#6C4A56">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#EDEAFE,#F2EFFF);border-top:1px solid rgba(15,23,42,0.10);color:#22202D">
+        <span>main*</span>
+        <span>#EDEAFE → #FCFAFF</span>
+      </div>
+    </div>
+    <div class="win" style="background:#18191F;color:#EBEAF3;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#0C0A15,#100E18);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Wisteria Dark</div>
+        <div class="w-badge" style="background:#998ECF;color:#100C1F">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#0C0A15,#100E18,#18191F);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#B4B2C3">EXPLORER</div>
+          <div class="s-item" style="background:#262235;color:#EBEAF3">palette.py</div>
+          <div class="s-item" style="color:#AFC6E5">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#100E18 0%,#18191F 65%)">
+          <div class="w-tabs" style="background:#100E18;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#18191F;color:#EBEAF3;border-top:2px solid #998ECF">palette.py</div>
+            <div class="w-tab" style="color:#B4B2C3">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#928FA2;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#B1A9DE">class</span> <span style="color:#E0C5EE">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#B1A9DE">def</span> <span style="color:#AFC6E5">mix</span>(<span style="color:#D8B5AB">self</span>, <span style="color:#D8B5AB">ratio</span>=<span style="color:#82C6C2">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#B1A9DE">return</span> self.<span style="color:#C9D5E7">name</span> + <span style="color:#D2AEC4">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#0C0A15,#100E18);border-top:1px solid rgba(255,255,255,0.10);color:#EBEAF3">
+        <span>main*</span>
+        <span>#0C0A15 → #18191F</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FAFCF7;color:#132624;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#DEF2F0,#E4F6F2);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Seafoam Light</div>
+        <div class="w-badge" style="background:#257B75;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#DEF2F0,#E4F6F2,#FAFCF7);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#425B59">EXPLORER</div>
+          <div class="s-item" style="background:#C5E2DE;color:#132624">palette.py</div>
+          <div class="s-item" style="color:#3E516B">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#E4F6F2 0%,#FAFCF7 65%)">
+          <div class="w-tabs" style="background:#E4F6F2;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FAFCF7;color:#132624;border-top:2px solid #257B75">palette.py</div>
+            <div class="w-tab" style="color:#425B59">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#526B69;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#2A5F5C">class</span> <span style="color:#1E4840">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#2A5F5C">def</span> <span style="color:#3E516B">mix</span>(<span style="color:#314954">self</span>, <span style="color:#314954">ratio</span>=<span style="color:#2F3D58">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#2A5F5C">return</span> self.<span style="color:#4D4352">name</span> + <span style="color:#525939">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#DEF2F0,#E4F6F2);border-top:1px solid rgba(15,23,42,0.10);color:#132624">
+        <span>main*</span>
+        <span>#DEF2F0 → #FAFCF7</span>
+      </div>
+    </div>
+    <div class="win" style="background:#161B1A;color:#E3EEED;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#040F0E,#081211);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Seafoam Dark</div>
+        <div class="w-badge" style="background:#58A8A2;color:#001412">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#040F0E,#081211,#161B1A);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#A3BAB7">EXPLORER</div>
+          <div class="s-item" style="background:#152A28;color:#E3EEED">palette.py</div>
+          <div class="s-item" style="color:#A7C9E1">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#081211 0%,#161B1A 65%)">
+          <div class="w-tabs" style="background:#081211;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#161B1A;color:#E3EEED;border-top:2px solid #58A8A2">palette.py</div>
+            <div class="w-tab" style="color:#A3BAB7">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#7E9795;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#87BDB8">class</span> <span style="color:#AFDCD1">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#87BDB8">def</span> <span style="color:#A7C9E1">mix</span>(<span style="color:#A7C6BE">self</span>, <span style="color:#A7C6BE">ratio</span>=<span style="color:#98A8C9">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#87BDB8">return</span> self.<span style="color:#C4D7E5">name</span> + <span style="color:#B7C09C">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#040F0E,#081211);border-top:1px solid rgba(255,255,255,0.10);color:#E3EEED">
+        <span>main*</span>
+        <span>#040F0E → #161B1A</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FDFBF3;color:#292014;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#F3EBE2,#F8F0E7);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Linen Light</div>
+        <div class="w-badge" style="background:#886434;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#F3EBE2,#F8F0E7,#FDFBF3);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#605343">EXPLORER</div>
+          <div class="s-item" style="background:#E6DACA;color:#292014">palette.py</div>
+          <div class="s-item" style="color:#3B5842">colors.ts</div>
+          <div class="s-item" style="color:#126D76">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#F8F0E7 0%,#FDFBF3 65%)">
+          <div class="w-tabs" style="background:#F8F0E7;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FDFBF3;color:#292014;border-top:2px solid #886434">palette.py</div>
+            <div class="w-tab" style="color:#605343">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#716353;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#665136">class</span> <span style="color:#503C20">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#665136">def</span> <span style="color:#3B5842">mix</span>(<span style="color:#404934">self</span>, <span style="color:#404934">ratio</span>=<span style="color:#51333D">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#665136">return</span> self.<span style="color:#55433C">name</span> + <span style="color:#694A5E">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#3C6E44">✓ 3 passed</span> <span style="color:#8A4C48">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#F3EBE2,#F8F0E7);border-top:1px solid rgba(15,23,42,0.10);color:#292014">
+        <span>main*</span>
+        <span>#F3EBE2 → #FDFBF3</span>
+      </div>
+    </div>
+    <div class="win" style="background:#1B1A15;color:#F0EAE3;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#0F0B07,#130F0A);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Linen Dark</div>
+        <div class="w-badge" style="background:#B79160;color:#1A0C00">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#0F0B07,#130F0A,#1B1A15);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#BEB2A3">EXPLORER</div>
+          <div class="s-item" style="background:#2D2418;color:#F0EAE3">palette.py</div>
+          <div class="s-item" style="color:#C1C9A5">colors.ts</div>
+          <div class="s-item" style="color:#64BBC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#130F0A 0%,#1B1A15 65%)">
+          <div class="w-tabs" style="background:#130F0A;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#1B1A15;color:#F0EAE3;border-top:2px solid #B79160">palette.py</div>
+            <div class="w-tab" style="color:#BEB2A3">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#9C8F7E;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#C5AD8F">class</span> <span style="color:#ECC9B2">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#C5AD8F">def</span> <span style="color:#C1C9A5">mix</span>(<span style="color:#BFD5C2">self</span>, <span style="color:#BFD5C2">ratio</span>=<span style="color:#9BC1B5">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#C5AD8F">return</span> self.<span style="color:#C1D9E0">name</span> + <span style="color:#D8AEB5">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#86BA8D">✓ 3 passed</span> <span style="color:#DC9690">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#0F0B07,#130F0A);border-top:1px solid rgba(255,255,255,0.10);color:#F0EAE3">
+        <span>main*</span>
+        <span>#0F0B07 → #1B1A15</span>
+      </div>
+    </div>
+    <div class="win" style="background:#000000;color:#E6EDF5;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#000000,#000000);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Midnight</div>
+        <div class="w-badge" style="background:#3B82F6;color:#050F21">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#000000,#000000,#000000);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#9EB2C7">EXPLORER</div>
+          <div class="s-item" style="background:#091527;color:#E6EDF5">palette.py</div>
+          <div class="s-item" style="color:#78ADE8">colors.ts</div>
+          <div class="s-item" style="color:#68BFC4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#000000 0%,#000000 65%)">
+          <div class="w-tabs" style="background:#000000;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#000000;color:#E6EDF5;border-top:2px solid #3B82F6">palette.py</div>
+            <div class="w-tab" style="color:#9EB2C7">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#6F869D;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#E57368">class</span> <span style="color:#DEC16E">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#E57368">def</span> <span style="color:#78ADE8">mix</span>(<span style="color:#E09F67">self</span>, <span style="color:#E09F67">ratio</span>=<span style="color:#B094E0">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#E57368">return</span> self.<span style="color:#94BBE3">name</span> + <span style="color:#6BC48D">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#6BC48D">✓ 3 passed</span> <span style="color:#E57368">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#000000,#000000);border-top:1px solid rgba(255,255,255,0.10);color:#E6EDF5">
+        <span>main*</span>
+        <span>#000000 → #000000</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FBFDFE;color:#16202C;border:1px solid rgba(15,23,42,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#E7EFF7,#ECF2F9);border-bottom:1px solid rgba(15,23,42,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Colorblind Light</div>
+        <div class="w-badge" style="background:#0072B2;color:#FFFFFF">Light</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#E7EFF7,#ECF2F9,#FBFDFE);border-right:1px solid rgba(15,23,42,0.10)">
+          <div class="s-hdr" style="color:#435365">EXPLORER</div>
+          <div class="s-item" style="background:#C6DEEE;color:#16202C">palette.py</div>
+          <div class="s-item" style="color:#7A6400">colors.ts</div>
+          <div class="s-item" style="color:#0055B3">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#ECF2F9 0%,#FBFDFE 65%)">
+          <div class="w-tabs" style="background:#ECF2F9;border-bottom:1px solid rgba(15,23,42,0.10)">
+            <div class="w-tab" style="background:#FBFDFE;color:#16202C;border-top:2px solid #0072B2">palette.py</div>
+            <div class="w-tab" style="color:#435365">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#59697C;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#BC4809">class</span> <span style="color:#0F3BB7">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#BC4809">def</span> <span style="color:#376CD0">mix</span>(<span style="color:#4A5668">self</span>, <span style="color:#4A5668">ratio</span>=<span style="color:#771879">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#BC4809">return</span> self.<span style="color:#1F4E79">name</span> + <span style="color:#453A05">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(15,23,42,0.10)">
+            <span style="color:#00705A">✓ 3 passed</span> <span style="color:#A24112">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#E7EFF7,#ECF2F9);border-top:1px solid rgba(15,23,42,0.10);color:#16202C">
+        <span>main*</span>
+        <span>#E7EFF7 → #FBFDFE</span>
+      </div>
+    </div>
+    <div class="win" style="background:#141B27;color:#E8EEF5;border:1px solid rgba(255,255,255,0.10)">
+      <div class="w-title" style="background:linear-gradient(90deg,#0C1118,#0E141C);border-bottom:1px solid rgba(255,255,255,0.10)">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — Colorblind Dark</div>
+        <div class="w-badge" style="background:#56B4E9;color:#00121E">Dark</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#0C1118,#0E141C,#141B27);border-right:1px solid rgba(255,255,255,0.10)">
+          <div class="s-hdr" style="color:#A7B6C7">EXPLORER</div>
+          <div class="s-item" style="background:#1A2E3D;color:#E8EEF5">palette.py</div>
+          <div class="s-item" style="color:#F0E68C">colors.ts</div>
+          <div class="s-item" style="color:#79B8FF">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#0E141C 0%,#141B27 65%)">
+          <div class="w-tabs" style="background:#0E141C;border-bottom:1px solid rgba(255,255,255,0.10)">
+            <div class="w-tab" style="background:#141B27;color:#E8EEF5;border-top:2px solid #56B4E9">palette.py</div>
+            <div class="w-tab" style="color:#A7B6C7">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#8395A9;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#DE7910">class</span> <span style="color:#98C3B3">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#DE7910">def</span> <span style="color:#559DFE">mix</span>(<span style="color:#C2CCD8">self</span>, <span style="color:#C2CCD8">ratio</span>=<span style="color:#F9B5FF">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#DE7910">return</span> self.<span style="color:#B5D8F5">name</span> + <span style="color:#E8D23E">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid rgba(255,255,255,0.10)">
+            <span style="color:#3FBF9F">✓ 3 passed</span> <span style="color:#F0784A">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#0C1118,#0E141C);border-top:1px solid rgba(255,255,255,0.10);color:#E8EEF5">
+        <span>main*</span>
+        <span>#0C1118 → #141B27</span>
+      </div>
+    </div>
+    <div class="win" style="background:#FFFFFF;color:#000000;border:1px solid #4A5E78">
+      <div class="w-title" style="background:linear-gradient(90deg,#FFFFFF,#FFFFFF);border-bottom:1px solid #4A5E78">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — High Contrast Light</div>
+        <div class="w-badge" style="background:#0B4FB3;color:#FFFFFF">High contrast</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#FFFFFF,#FFFFFF,#FFFFFF);border-right:1px solid #4A5E78">
+          <div class="s-hdr" style="color:#2B3644">EXPLORER</div>
+          <div class="s-item" style="background:#D8E3F3;color:#000000">palette.py</div>
+          <div class="s-item" style="color:#0B3F86">colors.ts</div>
+          <div class="s-item" style="color:#0B4A57">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#FFFFFF 0%,#FFFFFF 65%)">
+          <div class="w-tabs" style="background:#FFFFFF;border-bottom:1px solid #4A5E78">
+            <div class="w-tab" style="background:#FFFFFF;color:#000000;border-top:2px solid #A33B00">palette.py</div>
+            <div class="w-tab" style="color:#2B3644">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#3D4A5A;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#8A1C15">class</span> <span style="color:#5C4300">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#8A1C15">def</span> <span style="color:#0B3F86">mix</span>(<span style="color:#6F3A08">self</span>, <span style="color:#6F3A08">ratio</span>=<span style="color:#4B2480">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#8A1C15">return</span> self.<span style="color:#1F3F66">name</span> + <span style="color:#0B5128">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid #4A5E78">
+            <span style="color:#0B5128">✓ 3 passed</span> <span style="color:#8A1C15">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#FFFFFF,#FFFFFF);border-top:1px solid #4A5E78;color:#000000">
+        <span>main*</span>
+        <span>#FFFFFF → #FFFFFF</span>
+      </div>
+    </div>
+    <div class="win" style="background:#000000;color:#FFFFFF;border:1px solid #7D9CC6">
+      <div class="w-title" style="background:linear-gradient(90deg,#000000,#000000);border-bottom:1px solid #7D9CC6">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">Gradient — High Contrast Dark</div>
+        <div class="w-badge" style="background:#8AB4F8;color:#000000">High contrast</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,#000000,#000000,#000000);border-right:1px solid #7D9CC6">
+          <div class="s-hdr" style="color:#D6DEE8">EXPLORER</div>
+          <div class="s-item" style="background:#161D28;color:#FFFFFF">palette.py</div>
+          <div class="s-item" style="color:#9CC9FF">colors.ts</div>
+          <div class="s-item" style="color:#7FDDE4">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,#000000 0%,#000000 65%)">
+          <div class="w-tabs" style="background:#000000;border-bottom:1px solid #7D9CC6">
+            <div class="w-tab" style="background:#000000;color:#FFFFFF;border-top:2px solid #FBBC04">palette.py</div>
+            <div class="w-tab" style="color:#D6DEE8">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:#B4C0CE;font-style:italic"># Blend two colors</div>
+            <div><span style="color:#FF9C91">class</span> <span style="color:#FFD866">Palette</span>:</div>
+            <div>&nbsp;&nbsp;<span style="color:#FF9C91">def</span> <span style="color:#9CC9FF">mix</span>(<span style="color:#FFB878">self</span>, <span style="color:#FFB878">ratio</span>=<span style="color:#D0B4FF">0.5</span>):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#FF9C91">return</span> self.<span style="color:#BFDCFF">name</span> + <span style="color:#7EE2A0">&quot;soft&quot;</span></div>
+          </div>
+          <div class="w-term" style="border-top:1px solid #7D9CC6">
+            <span style="color:#7EE2A0">✓ 3 passed</span> <span style="color:#FF9C91">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,#000000,#000000);border-top:1px solid #7D9CC6;color:#FFFFFF">
+        <span>main*</span>
+        <span>#000000 → #000000</span>
+      </div>
+    </div>
+<!-- themes:end -->
+  </div>
+</body>
+</html>

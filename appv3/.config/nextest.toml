@@ -1,6 +1,0 @@
-# A test that never ends would hold the machine-wide build lock
-# (scripts/machine_lock.py) and stall every other checkout, so it is named
-# after each minute and ended after five. The slowest test takes about 35 s
-# (Windows CI); the longest wait inside one is 150 s.
-[profile.default]
-slow-timeout = { period = "60s", terminate-after = 5 }

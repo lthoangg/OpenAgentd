@@ -1,0 +1,102 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gradient-themes",
+  "version": "1.2.0",
+  "description": "Soft gradients for OpenAgentd 4.1+ — 36 native light/dark themes with Gradient Wash (6 core pairs + 30 curated & single-color washes, including Pure Gray), Custom Theme Builder Studio, and theme JSON export.",
+  "author": {
+    "name": "iamqazolp",
+    "url": "https://github.com/iamqazolp"
+  },
+  "homepage": "https://github.com/iamqazolp/vscode-gradient-themes",
+  "repository": "https://github.com/iamqazolp/vscode-gradient-themes.git",
+  "license": "MIT",
+  "keywords": [
+    "gradient",
+    "themes",
+    "rainbow",
+    "aurora",
+    "monochrome",
+    "gray",
+    "studio",
+    "appearance"
+  ],
+  "extensions": {
+    "dev.openagentd": {
+      "api": 2,
+      "engines": {
+        "openagentd": ">=4.1.0"
+      },
+      "permissions": {},
+      "contributes": {
+        "themes": [
+          { "id": "gradient-classic", "path": "themes/gradient-classic.json" },
+          { "id": "glacier", "path": "themes/glacier.json" },
+          { "id": "matcha-pine", "path": "themes/matcha-pine.json" },
+          { "id": "rose-berry", "path": "themes/rose-berry.json" },
+          { "id": "cream-espresso", "path": "themes/cream-espresso.json" },
+          { "id": "iris-plum", "path": "themes/iris-plum.json" },
+          { "id": "borealis", "path": "themes/borealis.json" },
+          { "id": "sakura", "path": "themes/sakura.json" },
+          { "id": "matcha-yuzu", "path": "themes/matcha-yuzu.json" },
+          { "id": "iris-dusk", "path": "themes/iris-dusk.json" },
+          { "id": "sunset-lagoon", "path": "themes/sunset-lagoon.json" },
+          { "id": "fjord", "path": "themes/fjord.json" },
+          { "id": "peach-sorbet", "path": "themes/peach-sorbet.json" },
+          { "id": "kyoto-autumn", "path": "themes/kyoto-autumn.json" },
+          { "id": "coral-reef", "path": "themes/coral-reef.json" },
+          { "id": "rose-champagne", "path": "themes/rose-champagne.json" },
+          { "id": "glacier-aurora", "path": "themes/glacier-aurora.json" },
+          { "id": "cafe-matcha", "path": "themes/cafe-matcha.json" },
+          { "id": "neon-pastel", "path": "themes/neon-pastel.json" },
+          { "id": "desert-sun", "path": "themes/desert-sun.json" },
+          { "id": "orchid", "path": "themes/orchid.json" },
+          { "id": "tokyo-neon", "path": "themes/tokyo-neon.json" },
+          { "id": "amalfi-citrus", "path": "themes/amalfi-citrus.json" },
+          { "id": "taro-milk-tea", "path": "themes/taro-milk-tea.json" },
+          { "id": "emerald", "path": "themes/emerald.json" },
+          { "id": "sangria", "path": "themes/sangria.json" },
+          { "id": "sunbeam", "path": "themes/sunbeam.json" },
+          { "id": "pure-cyan", "path": "themes/pure-cyan.json" },
+          { "id": "pure-peach", "path": "themes/pure-peach.json" },
+          { "id": "pure-indigo", "path": "themes/pure-indigo.json" },
+          { "id": "pure-rose", "path": "themes/pure-rose.json" },
+          { "id": "pure-blue", "path": "themes/pure-blue.json" },
+          { "id": "pure-matcha", "path": "themes/pure-matcha.json" },
+          { "id": "pure-honey", "path": "themes/pure-honey.json" },
+          { "id": "pure-violet", "path": "themes/pure-violet.json" },
+          { "id": "pure-gray", "path": "themes/pure-gray.json" }
+        ],
+        "panels": [
+          {
+            "id": "studio",
+            "title": "Gradient Studio",
+            "icon": "sparkles",
+            "entry": "panels/studio.html",
+            "placement": "dock"
+          },
+          {
+            "id": "studio-page",
+            "title": "Gradient Studio (Full)",
+            "icon": "layers",
+            "entry": "panels/studio.html",
+            "placement": "page"
+          }
+        ],
+        "settings": {
+          "entry": "panels/studio.html"
+        },
+        "commands": [
+          {
+            "id": "open-studio",
+            "title": "Gradient Themes: Open Gradient Studio",
+            "keywords": ["gradient", "studio", "theme", "colors", "palette", "export"],
+            "run": "openStudio"
+          }
+        ],
+        "keybindings": [
+          { "command": "open-studio", "key": "Mod+Alt+Shift+P" }
+        ]
+      }
+    }
+  }
+}

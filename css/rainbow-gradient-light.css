@@ -1,0 +1,2049 @@
+@font-face {
+  font-family: "Comfortaa";
+  src: local("Comfortaa"), url("../media/Comfortaa.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+}
+
+/* ==========================================================================
+ * ✨ PRISM 4-COLOR RAINBOW BLEND ENGINE (7%–22% Translucent Overlay)
+ *
+ * Combines with ANY selected VSCode theme instead of overwriting it:
+ *   - Preserves the active theme's native `--vscode-*-background` colors as
+ *     the `background-color` base (works with Light, Dark, Pure Blue, Matcha,
+ *     Sea Breeze, Warm Sunset, Monokai, etc.).
+ *   - Layers 100% translucent (7%–22% alpha) Prism 4-Color gradients
+ *     (`#EA4335` Red, `#FBBC04` Yellow, `#34A853` Green, `#4285F4` Blue)
+ *     via `background-image` so the Prism rainbow blends into every theme!
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. TRANSLUCENT PRISM 4-COLOR VARIABLES (7%–22% Alpha — Zero Opaque Hex!)
+ * -------------------------------------------------------------------------- */
+.monaco-workbench {
+  --g-r1: rgba(234, 67, 53, 0.18);
+  --g-r2: rgba(251, 188, 4, 0.18);
+  --g-r3: rgba(52, 168, 83, 0.18);
+  --g-r4: rgba(66, 133, 244, 0.22);
+
+  /* 100% translucent diagonal 4-color wash (7%–16% alpha) so theme base shows through */
+  --g-base: linear-gradient(
+    135deg,
+    rgba(234, 67, 53, 0.14) 0%,
+    rgba(251, 188, 4, 0.11) 33%,
+    rgba(52, 168, 83, 0.11) 66%,
+    rgba(66, 133, 244, 0.16) 100%
+  );
+
+  /* Translucent 4-color ribbon for Title Bar, Status Bar, Active Tab & Selection (7%–22%) */
+  --g-bar: linear-gradient(
+    90deg,
+    rgba(234, 67, 53, 0.20) 0%,
+    rgba(251, 188, 4, 0.15) 33%,
+    rgba(52, 168, 83, 0.15) 66%,
+    rgba(66, 133, 244, 0.22) 100%
+  );
+
+  /* Translucent 4-color wash for Activity Bar & Sidebars (7%–18%) */
+  --g-side: linear-gradient(
+    165deg,
+    rgba(234, 67, 53, 0.16) 0%,
+    rgba(251, 188, 4, 0.13) 33%,
+    rgba(52, 168, 83, 0.13) 66%,
+    rgba(66, 133, 244, 0.16) 100%
+  );
+
+  /* Translucent 4-color wash for Bottom Terminal Panel (7%–18%) */
+  --g-panel: linear-gradient(
+    105deg,
+    rgba(251, 188, 4, 0.07) 0%,
+    rgba(52, 168, 83, 0.13) 50%,
+    rgba(66, 133, 244, 0.18) 100%
+  );
+
+  /* 4-Color Prism Star Accent Border & Cursor */
+  --g-border: linear-gradient(90deg, #EA4335 0%, #FBBC04 33%, #34A853 66%, #4285F4 100%);
+  --g-border-v: linear-gradient(180deg, #EA4335 0%, #FBBC04 33%, #34A853 66%, #4285F4 100%);
+
+  /* Universal 4-Color Gradient Text Selection (Editor, Diff, Peek, Terminal, Chat, Hover & DOM) */
+  --g-selection: linear-gradient(
+    90deg,
+    rgba(234, 67, 53, 0.30) 0%,
+    rgba(251, 188, 4, 0.25) 33%,
+    rgba(52, 168, 83, 0.25) 66%,
+    rgba(66, 133, 244, 0.32) 100%
+  );
+  --g-sel-tint: rgba(66, 133, 244, 0.28);
+
+  /* Radial mesh focal coordinates (drifted smoothly when 🌊 Breathing Aurora is active) */
+  --g-p1x: 15%;
+  --g-p1y: 15%;
+  --g-p2x: 85%;
+  --g-p2y: 25%;
+  --g-p3x: 25%;
+  --g-p3y: 85%;
+  --g-p4x: 85%;
+  --g-p4y: 85%;
+
+  /* Master base canvas color for unified window gradient & surface scope masks */
+  --g-canvas-bg: var(--vscode-editor-background);
+
+  /* Default full-window 4-color gradient mesh (exact v36.67.69 radial geometry) */
+  --g-default-mesh:
+    radial-gradient(ellipse 75% 55% at var(--g-p1x, 15%) var(--g-p1y, 15%), var(--g-r1) 0%, transparent 70%),
+    radial-gradient(ellipse 65% 75% at var(--g-p2x, 85%) var(--g-p2y, 25%), var(--g-r2) 0%, transparent 72%),
+    radial-gradient(ellipse 75% 60% at var(--g-p3x, 25%) var(--g-p3y, 85%), var(--g-r3) 0%, transparent 72%),
+    radial-gradient(ellipse 70% 70% at var(--g-p4x, 85%) var(--g-p4y, 85%), var(--g-r4) 0%, transparent 75%),
+    var(--g-base);
+
+  /* Default v36.67.69 3-radial + 105deg terminal aurora */
+  --g-default-terminal-panel:
+    radial-gradient(ellipse 65% 85% at 12% 20%, var(--g-r1) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 80% at 88% 80%, var(--g-r2) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 65% at 50% 50%, var(--g-r3) 0%, transparent 75%),
+    var(--g-panel);
+  --g-default-frame: var(--g-border);
+
+  /* Per-Component Gradient Variables (Default: Same unified gradient across everything) */
+  --g-workbench-mesh: var(--g-default-mesh);
+  --g-editor-mesh: var(--g-default-mesh);
+  --g-editor-bar: var(--g-bar);
+  --g-editor-frame: var(--g-default-frame);
+  --g-explorer-mesh: var(--g-default-mesh);
+  --g-explorer-bar: var(--g-bar);
+  --g-explorer-side: var(--g-side);
+  --g-explorer-frame: var(--g-default-frame);
+  --g-chat-mesh: var(--g-default-mesh);
+  --g-chat-bar: var(--g-bar);
+  --g-chat-side: var(--g-side);
+  --g-chat-frame: var(--g-default-frame);
+  --g-terminal-mesh: var(--g-default-mesh);
+  --g-terminal-bar: var(--g-bar);
+  --g-terminal-panel: var(--g-default-terminal-panel);
+  --g-terminal-frame: var(--g-default-frame);
+  --g-bars-mesh: var(--g-default-mesh);
+  --g-bars-bar: var(--g-bar);
+  --g-bars-frame: var(--g-default-frame);
+
+  /* Syntax Highlighting & Editor Highlight Box Gradient Variables */
+  --g-syntax-bar: var(--g-bar);
+  --g-syntax-strong: var(--g-selection);
+  --g-syntax-frame: var(--g-border);
+}
+.monaco-workbench:not(.vs-dark):not(.hc-black) {
+  --g-canvas-bg: var(--vscode-editor-background, #ffffff);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. UNIFIED VIEWPORT-LOCKED & PER-COMPONENT GRADIENT ENGINE
+ *    - In Seamless Mode (default), `#prism-aurora-backdrop` (a single childless
+ *      leaf `div` with `position: fixed; inset: 0; z-index: -1; contain: strict`)
+ *      paints the full-window 4-color aurora mesh in one GPU-composited layer
+ *      with ZERO `background-attachment: fixed` software repaints and ZERO
+ *      inherited style recalculations across the 10,000-node workbench DOM.
+ *    - Component containers stay transparent in unified Seamless mode and only
+ *      activate their own opaque `--g-canvas-bg` surface when customized/disabled
+ *      (`.prism-custom-<comp>`) or in Split Panels mode (`.prism-split-panels`).
+ * -------------------------------------------------------------------------- */
+
+.monaco-workbench {
+  position: relative;
+  isolation: isolate !important;
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--g-workbench-mesh, var(--g-default-mesh)) !important;
+}
+.monaco-workbench:has(> #prism-aurora-backdrop) {
+  background-image: none !important;
+}
+#prism-aurora-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+  contain: strict !important;
+  background-image: var(--g-workbench-mesh, var(--g-default-mesh));
+}
+
+/* Make inner wrappers transparent so each parent component's gradient shines through cleanly */
+.monaco-workbench > .monaco-grid-view,
+.monaco-workbench.floating-panels > .monaco-grid-view,
+.monaco-workbench .part.editor > .content,
+.monaco-workbench .editor-group-container,
+.monaco-workbench .editor-group-container > .editor-group-watermark,
+.monaco-workbench .editor-container,
+.monaco-workbench .editor-instance,
+.monaco-workbench .editor-group-container > .title,
+.monaco-workbench .editor-group-container > .title.tabs,
+.monaco-workbench.modern-ui-tabs .editor-group-container > .title,
+.monaco-workbench.modern-ui.modern-ui-tabs .part.editor .editor-group-container > .title,
+.monaco-workbench .editor-group-container > .title.tabs > .editor-group-header,
+.monaco-workbench .editor-group-container > .title .modern-ui-editor-tab-strip,
+.monaco-workbench .editor-group-container > .title .editor-toolbars,
+.monaco-workbench .editor-group-container > .title .tabs-container,
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab:not(.sticky),
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab:not(.active):not(.sticky) > .tab-fill,
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab > .tab-connected-edge,
+.monaco-workbench .breadcrumbs-below-tabs,
+.monaco-workbench .editor-group-container > .breadcrumbs-below-tabs,
+.monaco-workbench .breadcrumbs-control,
+.monaco-workbench .breadcrumbs-control.with-editor-type > .breadcrumbs-editor-type,
+.monaco-workbench .monaco-breadcrumbs,
+.monaco-workbench .monaco-editor,
+.monaco-workbench .monaco-editor .overflow-guard,
+.monaco-workbench .monaco-editor .margin,
+.monaco-workbench .monaco-editor .monaco-editor-background,
+.monaco-workbench .monaco-editor .inputarea.ime-input,
+.monaco-workbench .monaco-editor .sticky-widget .monaco-editor-background,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-widget-lines,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-widget-line-numbers,
+.monaco-workbench .monaco-editor.peek .sticky-widget .sticky-widget-line-numbers,
+.monaco-workbench .monaco-editor .sticky-widget.peek .sticky-widget-line-numbers,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-widget-lines-scrollable,
+.monaco-workbench .monaco-editor.peek .sticky-widget .sticky-widget-lines-scrollable,
+.monaco-workbench .monaco-editor .sticky-widget.peek .sticky-widget-lines-scrollable,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-line-number,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-line-number-inner,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-line-content,
+.monaco-workbench .monaco-editor .sticky-widget .sticky-line-content:hover,
+.monaco-workbench .notebookOverlay .notebook-sticky-scroll-container .notebook-sticky-scroll-element,
+.monaco-workbench .notebookOverlay .notebook-sticky-scroll-container .notebook-sticky-scroll-element:hover,
+.monaco-workbench .part.titlebar > .titlebar-container,
+.monaco-workbench .part.activitybar > .content,
+.monaco-workbench:not(.prism-split-panels) .part.panel > .title,
+.monaco-workbench:not(.prism-split-panels) .part.panel > .composite.title,
+.monaco-workbench:not(.prism-split-panels) .part.panel > .header-or-footer,
+.monaco-workbench .part.panel :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item,
+.monaco-workbench .part.panel :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item .action-label,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) > .content,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) .pane-body,
+.monaco-workbench.modern-ui.floating-panels .monaco-grid-view .part > .content .monaco-pane-view .pane > .pane-body:not(:has(.pane-header)),
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) .monaco-pane-view,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) .monaco-list,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) .monaco-list .monaco-list-rows,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) .monaco-pane-view .pane,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart, .part.panel) .monaco-pane-view .pane > .pane-header,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart) > .title,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart) > .composite.title,
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar, .part.sessionspart) > .header-or-footer,
+.monaco-workbench .interactive-session,
+.monaco-workbench .interactive-session .interactive-list,
+.monaco-workbench .interactive-list > .monaco-list > .monaco-scrollable-element > .monaco-tree-sticky-container,
+.monaco-workbench .interactive-list > .monaco-list > .monaco-scrollable-element > .monaco-tree-sticky-container .monaco-tree-sticky-row,
+.monaco-workbench .interactive-list > .monaco-list > .monaco-scrollable-element > .monaco-tree-sticky-container .monaco-tree-sticky-container-shadow:before,
+.monaco-workbench .monaco-tree-sticky-container:not(.empty) .monaco-tree-sticky-row.monaco-list-row,
+.monaco-workbench:not(.prism-split-panels) .chat-terminal-output-terminal,
+.monaco-workbench .pane-body.integrated-terminal,
+.monaco-workbench .pane-body.integrated-terminal .tabs-container,
+.monaco-workbench .pane-body.integrated-terminal .tabs-list-container,
+.monaco-workbench.modern-ui-tabs .pane-body.integrated-terminal .tabs-list-container:not(.drop-target),
+.monaco-workbench .pane-body.integrated-terminal .tabs-list,
+.monaco-workbench .pane-body.integrated-terminal .tabs-list .monaco-list-rows,
+.monaco-workbench .part.panel .terminal-outer-container,
+.monaco-workbench .terminal-groups-container,
+.monaco-workbench .terminal-group,
+.monaco-workbench .terminal-split-pane,
+.monaco-workbench .terminal-wrapper,
+.monaco-workbench .terminal-tabs-container,
+.monaco-workbench .xterm,
+.monaco-workbench .xterm .xterm-scrollable-element,
+.monaco-workbench .xterm .xterm-viewport,
+.monaco-workbench .xterm .xterm-screen,
+.monaco-workbench .xterm .xterm-rows,
+.monaco-workbench .xterm canvas.xterm-link-layer,
+.monaco-workbench .terminal-sticky-scroll .xterm,
+.monaco-workbench .terminal-sticky-scroll .xterm-scrollable-element,
+.monaco-workbench .terminal-sticky-scroll .xterm-viewport,
+.monaco-workbench .terminal-sticky-scroll .xterm-screen,
+.monaco-workbench .terminal-sticky-scroll .xterm-rows,
+.monaco-workbench .terminal-sticky-scroll .xterm-rows > div,
+.monaco-workbench .terminal-sticky-scroll .hover-overlay,
+.monaco-workbench .terminal-sticky-scroll .hover-overlay:hover,
+.monaco-workbench .monaco-editor .minimap,
+.monaco-workbench .monaco-editor .minimap-slider,
+.monaco-workbench .monaco-editor .decorationsOverviewRuler,
+.monaco-workbench .monaco-scrollable-element > .scrollbar,
+.monaco-workbench .notebookOverlay,
+.monaco-workbench .notebook-editor,
+.monaco-workbench .monaco-split-view2 > .monaco-scrollable-element > .split-view-container > .split-view-view {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Unified Seamless Mode: Keep top-level component surfaces transparent so #prism-aurora-backdrop shines through in 1 layer */
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-editor) .part.editor,
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-editor).modern-ui .monaco-grid-view .part.editor:not(.modal-editor-part),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-editor).floating-panels.modern-ui-compact .part.editor,
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-explorer) :is(.part.activitybar, .part.sidebar),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-explorer).floating-panels :is(.part.activitybar, .part.sidebar),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-explorer).modern-ui.floating-panels :is(.part.activitybar, .part.sidebar),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-chat) :is(.part.auxiliarybar, .part.sessionspart),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-chat).floating-panels .part.auxiliarybar,
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-chat).modern-ui.floating-panels .part.auxiliarybar,
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-terminal) :is(.part.panel, .part.editor .editor-instance .terminal-outer-container),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-terminal).floating-panels .part.panel,
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-terminal).modern-ui.floating-panels .part.panel,
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-bars) :is(.part.titlebar, .part.banner, .part.statusbar, .editor-group-container > .title > .tabs-and-actions-container),
+.monaco-workbench:not(.prism-split-panels):not(.prism-custom-bars).modern-ui-tabs .editor-group-container > .title > .tabs-and-actions-container:not(.tabs-border-bottom) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Per-Component Custom / Off Overrides in Seamless Mode (.prism-custom-*) */
+.monaco-workbench:not(.prism-split-panels).prism-custom-editor .part.editor,
+.monaco-workbench:not(.prism-split-panels).prism-custom-editor.modern-ui .monaco-grid-view .part.editor:not(.modal-editor-part),
+.monaco-workbench:not(.prism-split-panels).prism-custom-editor.floating-panels.modern-ui-compact .part.editor {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-editor-mesh, none)) !important;
+}
+.monaco-workbench:not(.prism-split-panels).prism-custom-explorer .part.activitybar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-explorer.floating-panels .part.activitybar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-explorer.modern-ui.floating-panels .part.activitybar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-explorer .part.sidebar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-explorer.floating-panels .part.sidebar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-explorer.modern-ui.floating-panels .part.sidebar {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-explorer-mesh, none)) !important;
+}
+.monaco-workbench:not(.prism-split-panels).prism-custom-chat .part.auxiliarybar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-chat.floating-panels .part.auxiliarybar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-chat.modern-ui.floating-panels .part.auxiliarybar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-chat .part.sessionspart {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-chat-mesh, none)) !important;
+}
+.monaco-workbench:not(.prism-split-panels).prism-custom-terminal .part.panel,
+.monaco-workbench:not(.prism-split-panels).prism-custom-terminal.floating-panels .part.panel,
+.monaco-workbench:not(.prism-split-panels).prism-custom-terminal.modern-ui.floating-panels .part.panel,
+.monaco-workbench:not(.prism-split-panels).prism-custom-terminal .part.editor .editor-instance .terminal-outer-container {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-terminal-mesh, none)) !important;
+}
+.monaco-workbench:not(.prism-split-panels).prism-custom-bars .part.titlebar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-bars .part.banner,
+.monaco-workbench:not(.prism-split-panels).prism-custom-bars .part.statusbar,
+.monaco-workbench:not(.prism-split-panels).prism-custom-bars .editor-group-container > .title > .tabs-and-actions-container,
+.monaco-workbench:not(.prism-split-panels).prism-custom-bars.modern-ui-tabs .editor-group-container > .title > .tabs-and-actions-container:not(.tabs-border-bottom) {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-bars-mesh, none)) !important;
+}
+
+/* 6. SEAMFUL MODE — EXACT v36.67.69 COMPONENT GRADIENTS (When Seamless Mode is OFF: .prism-split-panels)
+ *    - Editor: 4-corner radial + 135deg mesh (--g-editor-mesh)
+ *    - Explorer & Activity Bar: 165deg diagonal wash (--g-explorer-side)
+ *    - Chat / Right Sidebar: 165deg diagonal wash (--g-chat-side)
+ *    - Terminal Panel Body: 3-radial + 105deg aurora (--g-terminal-panel)
+ *    - Terminal Panel Header Ribbon (between Terminal & Editor): 90deg horizontal strip (--g-terminal-bar)
+ *    - Title Bar, Command Center, Editor Tab Strip & Status Bar: 90deg horizontal strip (--g-bars-bar) */
+.monaco-workbench.prism-split-panels .part.editor,
+.monaco-workbench.prism-split-panels.modern-ui .monaco-grid-view .part.editor:not(.modal-editor-part),
+.monaco-workbench.prism-split-panels.floating-panels.modern-ui-compact .part.editor {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-editor-mesh, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench.prism-split-panels .part.activitybar,
+.monaco-workbench.prism-split-panels.floating-panels .part.activitybar,
+.monaco-workbench.prism-split-panels.modern-ui.floating-panels .part.activitybar,
+.monaco-workbench.prism-split-panels .part.sidebar,
+.monaco-workbench.prism-split-panels.floating-panels .part.sidebar,
+.monaco-workbench.prism-split-panels.modern-ui.floating-panels .part.sidebar {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-explorer-side, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench.prism-split-panels .part.auxiliarybar,
+.monaco-workbench.prism-split-panels.floating-panels .part.auxiliarybar,
+.monaco-workbench.prism-split-panels.modern-ui.floating-panels .part.auxiliarybar,
+.monaco-workbench.prism-split-panels .part.sessionspart {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-chat-side, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench.prism-split-panels .part.panel,
+.monaco-workbench.prism-split-panels.floating-panels .part.panel,
+.monaco-workbench.prism-split-panels.modern-ui.floating-panels .part.panel,
+.monaco-workbench.prism-split-panels .part.editor .editor-instance .terminal-outer-container,
+.monaco-workbench.prism-split-panels .chat-terminal-output-terminal {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bg, var(--g-terminal-panel, none)) !important;
+  background-attachment: scroll !important;
+}
+/* Terminal Panel Header Ribbon (the 90deg gradient separator strip between Terminal & Editor) */
+.monaco-workbench.prism-split-panels .part.panel > .title,
+.monaco-workbench.prism-split-panels .part.panel > .composite.title,
+.monaco-workbench.prism-split-panels .part.panel > .header-or-footer {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+/* Title Bar, Command Center, Editor Tab Strip & Status Bar (90deg horizontal ribbon) */
+.monaco-workbench.prism-split-panels .part.titlebar,
+.monaco-workbench.prism-split-panels .part.banner,
+.monaco-workbench.prism-split-panels .part.statusbar,
+.monaco-workbench.prism-split-panels .editor-group-container > .title > .tabs-and-actions-container,
+.monaco-workbench.prism-split-panels.modern-ui-tabs .editor-group-container > .title > .tabs-and-actions-container:not(.tabs-border-bottom) {
+  background-color: var(--g-canvas-bg, #ffffff) !important;
+  background-image: var(--prism-local-bar, var(--g-bars-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+
+/* The Minimap & Overview Ruler <canvas> bitmaps include their own background, which would show up as a
+ * strip over the gradient. For the ruler, keeping only the darker (Light) or lighter (Dark) pixel hides it. */
+.monaco-workbench:not(.vs-dark):not(.hc-black) .monaco-editor .decorationsOverviewRuler {
+  mix-blend-mode: darken !important;
+  opacity: 0.88 !important;
+}
+.monaco-workbench:is(.vs-dark, .hc-black) .monaco-editor .decorationsOverviewRuler {
+  mix-blend-mode: lighten !important;
+  opacity: 0.85 !important;
+}
+
+/* The Minimap's marks are too faint for that, so cancel out its background color instead: to black in Dark
+ * (`screen` ignores black) and to white in Light (`multiply` ignores white). The marks keep their strength. */
+.monaco-workbench:is(.vs-dark, .hc-black) .monaco-editor .minimap {
+  background: var(--vscode-minimap-background, var(--vscode-editor-background)) !important;
+  mix-blend-mode: screen !important;
+  opacity: 0.85 !important;
+}
+.monaco-workbench:is(.vs-dark, .hc-black) .monaco-editor .minimap > canvas:not(.minimap-decorations-layer) {
+  mix-blend-mode: difference;
+}
+.monaco-workbench:not(.vs-dark):not(.hc-black) .monaco-editor .minimap {
+  mix-blend-mode: multiply !important;
+  opacity: 0.88 !important;
+}
+/* The canvas and its container can differ by a fraction of a pixel at the edges, which would leave a
+ * hairline. A mask hides it because, unlike clip-path, it applies after the two are combined. */
+.monaco-workbench .monaco-editor .minimap {
+  mask-image: linear-gradient(90deg, transparent 2px, #000 4px calc(100% - 7px), transparent calc(100% - 5px)),
+    linear-gradient(#000 calc(100% - 4px), transparent calc(100% - 2px));
+  mask-composite: intersect;
+}
+@supports (color: color(from white srgb r g b)) {
+  .monaco-workbench:not(.vs-dark):not(.hc-black) .monaco-editor .minimap {
+    background: color(from var(--vscode-minimap-background, var(--vscode-editor-background)) srgb calc(1 - r) calc(1 - g) calc(1 - b)) !important;
+  }
+  .monaco-workbench:not(.vs-dark):not(.hc-black) .monaco-editor .minimap > canvas:not(.minimap-decorations-layer) {
+    mix-blend-mode: plus-lighter;
+  }
+}
+
+/* Light Mode Terminal: Multiply xterm canvas & rows onto the Terminal gradient so light/white
+ * ANSI background cells (e.g. inline code pills) tint softly instead of painting opaque white boxes.
+ * Clear stacking-context z-index on terminal wrappers so multiply blends against the backdrop gradient. */
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal):not(.vs-dark):not(.hc-black) .pane-body.integrated-terminal,
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal):not(.vs-dark):not(.hc-black) .xterm :is(.xterm-viewport, .xterm-screen) {
+  z-index: auto !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal):not(.vs-dark):not(.hc-black) .xterm :is(.xterm-screen canvas, .xterm-rows) {
+  mix-blend-mode: multiply !important;
+}
+
+/* Dark Mode Terminal (DOM renderer): Soften white/light ANSI background cells into translucent dark glass */
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal):is(.vs-dark, .hc-black) .xterm-rows :is(.xterm-bg-7, .xterm-bg-15, .xterm-bg-231, .xterm-bg-250, .xterm-bg-251, .xterm-bg-252, .xterm-bg-253, .xterm-bg-254, .xterm-bg-255, .tstm-ansidec-bg37, .tstm-ansidec-bg107) {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal):is(.vs-dark, .hc-black) .xterm-rows :is(.xterm-bg-7, .xterm-bg-15, .xterm-bg-231, .xterm-bg-250, .xterm-bg-251, .xterm-bg-252, .xterm-bg-253, .xterm-bg-254, .xterm-bg-255):is(.xterm-fg-0, .xterm-fg-8, .xterm-fg-16, .xterm-fg-232, .xterm-fg-233, .xterm-fg-234, .xterm-fg-235, .xterm-fg-236, .xterm-fg-237) {
+  color: var(--vscode-terminal-foreground, #E6EDF5) !important;
+}
+
+/* Gradient Terminal Cursor (Supports Block, Bar, Underline, Unfocused Outline & Blinking) & Transparent IME Buffer */
+@keyframes prism-xterm-blink-block {
+  50% {
+    background-image: none;
+    color: inherit;
+  }
+}
+@keyframes prism-xterm-blink-bar {
+  50% {
+    background-image: none;
+  }
+}
+@keyframes prism-xterm-blink-underline {
+  50% {
+    background-image: none;
+  }
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows .xterm-cursor.xterm-cursor-block {
+  background-color: transparent !important;
+  background-image: var(--prism-term-cursor-v, var(--g-terminal-border-v, var(--g-border-v, var(--g-border))));
+  border-color: transparent !important;
+  border-radius: 2px !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows .xterm-cursor.xterm-cursor-bar {
+  background-color: transparent !important;
+  background-image: var(--prism-term-cursor-v, var(--g-terminal-border-v, var(--g-border-v, var(--g-border))));
+  background-size: 2px 100% !important;
+  background-repeat: no-repeat !important;
+  background-position: left center !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  border-radius: 1px !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows .xterm-cursor.xterm-cursor-underline {
+  background-color: transparent !important;
+  background-image: var(--prism-term-cursor-h, var(--g-terminal-border-h, var(--g-border)));
+  background-size: 100% 2px !important;
+  background-repeat: no-repeat !important;
+  background-position: left bottom !important;
+  border-bottom-color: transparent !important;
+  border-radius: 0 !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows .xterm-cursor.xterm-cursor-outline {
+  background-color: transparent !important;
+  background-image: none !important;
+  outline-color: var(--prism-term-cursor-solid, var(--g-terminal-cursor-solid, var(--vscode-terminalCursor-foreground, #3B82F6))) !important;
+  border-radius: 2px !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows.xterm-focus:not(.xterm-cursor-blink-idle) .xterm-cursor.xterm-cursor-blink.xterm-cursor-block {
+  animation: prism-xterm-blink-block 1s step-end infinite !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows.xterm-focus:not(.xterm-cursor-blink-idle) .xterm-cursor.xterm-cursor-blink.xterm-cursor-bar {
+  animation: prism-xterm-blink-bar 1s step-end infinite !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-rows.xterm-focus:not(.xterm-cursor-blink-idle) .xterm-cursor.xterm-cursor-blink.xterm-cursor-underline {
+  animation: prism-xterm-blink-underline 1s step-end infinite !important;
+}
+.monaco-workbench .xterm .composition-view,
+.monaco-workbench .xterm .composition-view.active {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Universal Gradient Text Selection: Code Editor, Diff, Peek, Notebook, Output, Debug, Terminal & DOM */
+.monaco-workbench:not(.prism-no-selection) .monaco-editor .selected-text,
+.monaco-workbench:not(.prism-no-selection) .monaco-editor .focused .selected-text,
+.monaco-workbench:not(.prism-no-selection) .xterm .xterm-selection div {
+  background-color: transparent !important;
+  background-image: var(--prism-live-sel, var(--g-selection, var(--g-bar))) !important;
+  border-radius: 3px !important;
+}
+.monaco-workbench:not(.prism-no-selection) .monaco-editor:not(.focused) .selected-text,
+.monaco-workbench:not(.prism-no-selection) .xterm:not(.focus) .xterm-selection div {
+  opacity: 0.72 !important;
+}
+.monaco-workbench:not(.prism-no-selection) .monaco-editor .selectionHighlight,
+.monaco-workbench:not(.prism-no-selection) .monaco-editor .focused .selectionHighlight {
+  background-color: transparent !important;
+  background-image: var(--prism-live-sel, var(--g-selection, var(--g-bar))) !important;
+  border-radius: 3px !important;
+}
+.monaco-workbench:not(.prism-no-selection) .xterm .xterm-rows span.xterm-decoration-top,
+.monaco-workbench:not(.prism-no-selection) .monaco-editor .view-line span.inline-selected-text {
+  background-color: transparent !important;
+}
+
+/* Native DOM Text Selection Overlay (AI Chat, Markdown, Hover Popups, Settings, Problems, Inputs) */
+.monaco-workbench:not(.prism-no-selection) :is(input, textarea)::selection {
+  background-color: var(--g-sel-tint, rgba(66, 133, 244, 0.28)) !important;
+}
+.monaco-workbench:not(.prism-no-selection).prism-dom-sel-active :not(input):not(textarea)::selection {
+  background-color: transparent !important;
+}
+.monaco-workbench.prism-no-selection #prism-dom-selection-layer {
+  display: none !important;
+}
+#prism-dom-selection-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 99999;
+  overflow: hidden;
+}
+.monaco-workbench:not(.vs-dark):not(.hc-black) #prism-dom-selection-layer {
+  mix-blend-mode: multiply;
+}
+.monaco-workbench:is(.vs-dark, .hc-black) #prism-dom-selection-layer {
+  mix-blend-mode: screen;
+}
+#prism-dom-selection-layer .prism-dom-sel-rect {
+  position: fixed;
+  pointer-events: none !important;
+  background-image: var(--prism-live-sel, var(--g-selection, var(--g-bar))) !important;
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+ * 2B. GRADIENT CODE HIGHLIGHTING (Syntax Tokens + Editor Highlight Boxes)
+ *     - Plain variables, identifiers, punctuation (`.mtk1`), and muted
+ *       comments stay 100% solid native CoreText-antialiased text for
+ *       effortless baseline legibility.
+ *     - Colored syntax tokens (`.mtk*` with high saturation) receive crisp,
+ *       high-contrast 2-stop gradients via `#prism-syntax-style`.
+ * -------------------------------------------------------------------------- */
+
+/* Markdown & AI Chat Fenced Code Block Syntax Tokens (highlight.js) */
+.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag),
+.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-string, .hljs-regexp, .hljs-addition),
+.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-title, .hljs-function, .hljs-section, .hljs-built_in),
+.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params),
+.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.monaco-workbench:not(.prism-no-syntax):not(.vs-dark):not(.hc-black) .rendered-markdown pre code :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag) {
+  background-image: linear-gradient(95deg, #BE123C 0%, #B45309 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):not(.vs-dark):not(.hc-black) .rendered-markdown pre code :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  background-image: linear-gradient(95deg, #047857 0%, #1D4ED8 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):not(.vs-dark):not(.hc-black) .rendered-markdown pre code :is(.hljs-title, .hljs-function, .hljs-section, .hljs-built_in) {
+  background-image: linear-gradient(95deg, #1D4ED8 0%, #BE123C 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):not(.vs-dark):not(.hc-black) .rendered-markdown pre code :is(.hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params) {
+  background-image: linear-gradient(95deg, #B45309 0%, #047857 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):not(.vs-dark):not(.hc-black) .rendered-markdown pre code :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
+  background-image: linear-gradient(95deg, #BE123C 0%, #1D4ED8 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):is(.vs-dark, .hc-black) .rendered-markdown pre code :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag) {
+  background-image: linear-gradient(95deg, #FF857A 0%, #FCD34D 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):is(.vs-dark, .hc-black) .rendered-markdown pre code :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  background-image: linear-gradient(95deg, #4ADE80 0%, #7DD3FC 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):is(.vs-dark, .hc-black) .rendered-markdown pre code :is(.hljs-title, .hljs-function, .hljs-section, .hljs-built_in) {
+  background-image: linear-gradient(95deg, #7DD3FC 0%, #FF857A 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):is(.vs-dark, .hc-black) .rendered-markdown pre code :is(.hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params) {
+  background-image: linear-gradient(95deg, #FCD34D 0%, #4ADE80 100%) !important;
+}
+.monaco-workbench:not(.prism-no-syntax):is(.vs-dark, .hc-black) .rendered-markdown pre code :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
+  background-image: linear-gradient(95deg, #FF857A 0%, #7DD3FC 100%) !important;
+}
+
+/* Gradient Editor Highlight Boxes: Symbol Occurrences, Find Matches, Bracket Matches & Inline Code Pills */
+.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays :is(.wordHighlight, .wordHighlightText, .rangeHighlight, .symbolHighlight) {
+  background-color: transparent !important;
+  background-image: var(--prism-live-syn-bar, var(--prism-local-bar, var(--g-syntax-bar, var(--g-bar)))) !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 -1px 0 rgba(59, 130, 246, 0.42) !important;
+}
+.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays .wordHighlightStrong {
+  background-color: transparent !important;
+  background-image: var(--prism-live-syn-strong, var(--prism-local-bar, var(--g-syntax-strong, var(--g-selection)))) !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 0 0 1px rgba(234, 67, 53, 0.45) !important;
+}
+.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays .findMatch {
+  background-color: transparent !important;
+  background-image: var(--prism-live-syn-bar, var(--prism-local-bar, var(--g-syntax-bar, var(--g-bar)))) !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 0 0 1px rgba(251, 188, 4, 0.45) !important;
+}
+.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays .currentFindMatch {
+  background-color: transparent !important;
+  background-image: var(--prism-live-syn-strong, var(--prism-local-bar, var(--g-syntax-strong, var(--g-selection)))) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 0 0 1.5px rgba(251, 188, 4, 0.85), 0 2px 8px rgba(0, 0, 0, 0.20) !important;
+}
+.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays .bracket-match {
+  border: 1px solid transparent !important;
+  background-color: transparent !important;
+  background-origin: padding-box, border-box !important;
+  background-clip: padding-box, border-box !important;
+  background-image: var(--prism-live-syn-bar, var(--prism-local-bar, var(--g-syntax-bar, var(--g-bar)))), var(--prism-live-syn-border, var(--prism-local-border, var(--g-syntax-frame, var(--g-border)))) !important;
+  border-radius: 3px !important;
+}
+.monaco-workbench:not(.prism-no-syntax) :is(.rendered-markdown, .monaco-hover .hover-contents) :not(pre) > code {
+  border: 1px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--g-syntax-bar, var(--g-bar)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--g-syntax-frame, var(--g-border)) !important;
+  border-radius: 5px !important;
+  padding: 1px 5px !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. STICKY BOXES & FLOATING WIDGETS: GRADIENT INSIDE A GRADIENT FRAME
+ *    Opaque canvas base underneath the component's gradient ensures 100%
+ *    text readability over scrolling lines, framed by a 4-color gradient border.
+ * -------------------------------------------------------------------------- */
+
+/* A. Editor Sticky Scroll, Notebook Sticky Scroll & Coverage Summary */
+.monaco-workbench .monaco-editor .sticky-widget,
+.monaco-workbench .notebookOverlay .notebook-sticky-scroll-container,
+.monaco-workbench .coverage-summary-widget {
+  background: var(--prism-local-bar, var(--g-editor-bar, none)) !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image: var(--prism-local-bar, var(--g-editor-bar, none)) !important;
+  background-attachment: scroll !important;
+  border: none !important;
+  border-radius: 0 0 8px 8px !important;
+  overflow: hidden !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16) !important;
+}
+.monaco-workbench .monaco-editor .sticky-widget::after,
+.monaco-workbench .notebookOverlay .notebook-sticky-scroll-container::after,
+.monaco-workbench .coverage-summary-widget::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 20;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--prism-local-frame, var(--g-editor-frame, var(--g-border))) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.monaco-workbench .monaco-editor .sticky-widget .sticky-line-content:hover,
+.monaco-workbench .notebookOverlay .notebook-sticky-scroll-container .notebook-sticky-scroll-element:hover {
+  filter: brightness(1.06);
+}
+
+/* B. Tree Sticky Scroll (Explorer, Settings, Quick Input, Bottom Panel & Non-Chat Trees) */
+.monaco-workbench .monaco-list:not(.interactive-list > .monaco-list) .monaco-tree-sticky-container:not(.empty) {
+  border: none !important;
+  border-radius: 0 0 8px 8px !important;
+  overflow: hidden !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16) !important;
+}
+.monaco-workbench .monaco-list:not(.interactive-list > .monaco-list) .monaco-tree-sticky-container:not(.empty)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 20;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--prism-local-frame, var(--g-explorer-frame, var(--g-border))) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.monaco-workbench .part.sidebar .monaco-tree-sticky-container:not(.empty) {
+  background-color: var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-explorer-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench .part.editor .monaco-tree-sticky-container:not(.empty) {
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image: var(--prism-local-bar, var(--g-editor-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench .part.editor .monaco-tree-sticky-container:not(.empty)::after {
+  background: var(--prism-local-frame, var(--g-editor-frame, var(--g-border))) !important;
+}
+.monaco-workbench .quick-input-widget .monaco-tree-sticky-container:not(.empty) {
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image: var(--prism-local-bar, var(--g-bars-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench .quick-input-widget .monaco-tree-sticky-container:not(.empty)::after {
+  background: var(--prism-local-frame, var(--g-bars-frame, var(--g-border))) !important;
+}
+.monaco-workbench .part.panel .monaco-tree-sticky-container:not(.empty) {
+  background-color: var(--g-canvas-bg, var(--vscode-panel-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench .part.panel .monaco-tree-sticky-container:not(.empty)::after {
+  background: var(--prism-local-frame, var(--g-terminal-frame, var(--g-border))) !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list:not(.interactive-list > .monaco-list) .monaco-tree-sticky-container:not(.empty) {
+  background-color: var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-chat-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list:not(.interactive-list > .monaco-list) .monaco-tree-sticky-container:not(.empty)::after {
+  background: var(--prism-local-frame, var(--g-chat-frame, var(--g-border))) !important;
+}
+
+/* C. Terminal Sticky Scroll & Output View Sticky Scroll */
+.monaco-workbench .terminal-sticky-scroll,
+.monaco-workbench .part.sidebar .output-view .sticky-widget,
+.monaco-workbench .part.panel > .content .pane-body.output-view .sticky-widget {
+  background: var(--prism-local-bar, var(--g-terminal-bar, none)) !important;
+  background-color: var(--g-canvas-bg, var(--vscode-panel-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, none)) !important;
+  background-attachment: scroll !important;
+  border: none !important;
+  border-radius: 0 0 8px 8px !important;
+  overflow: hidden !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16) !important;
+}
+.monaco-workbench .part.sidebar .terminal-sticky-scroll,
+.monaco-workbench .part.sidebar .output-view .sticky-widget {
+  background: var(--prism-local-bar, var(--g-explorer-bar, none)) !important;
+  background-color: var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-explorer-bar, none)) !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .terminal-sticky-scroll {
+  background: var(--prism-local-bar, var(--g-chat-bar, none)) !important;
+  background-color: var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-chat-bar, none)) !important;
+}
+.monaco-workbench .editor-instance .terminal-sticky-scroll {
+  background: var(--prism-local-bar, var(--g-editor-bar, none)) !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image: var(--prism-local-bar, var(--g-editor-bar, none)) !important;
+}
+.monaco-workbench .terminal-sticky-scroll::after,
+.monaco-workbench .part.sidebar .output-view .sticky-widget::after,
+.monaco-workbench .part.panel > .content .pane-body.output-view .sticky-widget::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 20;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--prism-local-frame, var(--g-terminal-frame, var(--g-border))) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.monaco-workbench .part.sidebar .terminal-sticky-scroll::after,
+.monaco-workbench .part.sidebar .output-view .sticky-widget::after {
+  background: var(--prism-local-frame, var(--g-explorer-frame, var(--g-border))) !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .terminal-sticky-scroll::after {
+  background: var(--prism-local-frame, var(--g-chat-frame, var(--g-border))) !important;
+}
+.monaco-workbench .editor-instance .terminal-sticky-scroll::after {
+  background: var(--prism-local-frame, var(--g-editor-frame, var(--g-border))) !important;
+}
+.monaco-workbench .terminal-sticky-scroll:hover {
+  filter: brightness(1.06);
+}
+.monaco-workbench .terminal-sticky-scroll .xterm-shadow {
+  display: none !important;
+}
+.monaco-workbench:not(.vs-dark):not(.hc-black) .terminal-sticky-scroll .xterm-screen canvas {
+  mix-blend-mode: multiply !important;
+}
+.monaco-workbench.vs-dark .terminal-sticky-scroll .xterm-screen canvas {
+  mix-blend-mode: screen !important;
+}
+
+/* D. Chat Sticky Prompt Bubbles, Prompt Timeline Sticky Band, Sticky Progress & Chat Input Boxes */
+.monaco-workbench .interactive-item-container.interactive-request .value .rendered-markdown,
+.monaco-workbench .monaco-tree-sticky-row .interactive-item-container.interactive-request .value .rendered-markdown,
+.monaco-workbench .prompt-timeline-sticky-band,
+.monaco-workbench .interactive-session .interactive-item-container.chat-sticky-progress:not(:empty),
+.monaco-workbench .interactive-session .chat-input-container,
+.monaco-workbench .interactive-session .chat-editing-session .chat-editing-session-container,
+.monaco-workbench .interactive-session .interactive-input-part .chat-todo-list-widget-container .chat-todo-list-widget {
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-chat-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-chat-frame, var(--g-border))) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14) !important;
+}
+
+/* E. Pinned / Sticky Editor Tabs & Active Tab Pills (Scoped to Component Bar & Frame) */
+.monaco-workbench .editor-group-container > .title .sticky-tabs-background {
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image: var(--prism-local-bar, var(--g-bars-bar, none)) !important;
+  background-attachment: scroll !important;
+}
+.monaco-workbench:not(.modern-ui-tabs) .editor-group-container > .title .tabs-container > .tab.sticky,
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab.sticky > .tab-fill,
+.monaco-workbench:not(.modern-ui-tabs) .editor-group-container > .title .tabs-container > .tab.active:not(.sticky),
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab.active:not(.sticky) > .tab-fill {
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-tab-activeBackground, var(--vscode-editor-background, #ffffff))) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-bars-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-bars-frame, var(--g-border))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+}
+.monaco-workbench.modern-ui-tabs .editor-group-container > .title .tabs-container > .tab:is(.active, .sticky) > .tab-fill {
+  inset-block: 2px !important;
+}
+.monaco-workbench.modern-ui-tabs .editor-group-container > .title .tabs-container > .tab:is(.active, .sticky) > .tab-fill::before,
+.monaco-workbench.modern-ui-tabs .editor-group-container > .title .tabs-container > .tab:is(.active, .sticky) > .tab-fill::after {
+  content: none !important;
+  display: none !important;
+}
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab.active > .tab-border-top-container,
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab.active > .tab-border-bottom-container,
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab.sticky > .tab-border-top-container,
+.monaco-workbench .editor-group-container > .title .tabs-container > .tab.sticky > .tab-border-bottom-container {
+  display: none !important;
+}
+/* Active Activity Bar Icon Pill (very left bar: Explorer, Search, Source Control, Extensions, etc.) */
+.monaco-workbench .part.activitybar .monaco-action-bar .action-item.checked .active-item-indicator,
+.monaco-workbench.modern-ui .activitybar > .content :not(.monaco-menu) > .monaco-action-bar .action-item.checked .active-item-indicator {
+  box-sizing: border-box !important;
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-explorer-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-explorer-frame, var(--g-border))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+.monaco-workbench .part.activitybar .monaco-action-bar .action-item.checked .active-item-indicator::before,
+.monaco-workbench .part.activitybar .monaco-action-bar .action-item:focus .active-item-indicator::before,
+.monaco-workbench .part.sidebar :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked .active-item-indicator::before {
+  content: none !important;
+  border: none !important;
+}
+.monaco-workbench .part.activitybar .monaco-action-bar .action-item .action-label:focus {
+  outline: none !important;
+}
+.monaco-workbench.modern-ui .activitybar > .content:not(.dragged-over):not(.dragged-over-head):not(.dragged-over-tail) :not(.monaco-menu) > .monaco-action-bar .action-item:not(.checked):hover .active-item-indicator {
+  background-color: transparent !important;
+  background-image: var(--prism-local-bar, var(--g-explorer-bar, none)) !important;
+  border-radius: 6px !important;
+}
+/* Active Panel Tab Pill (e.g. [Terminal] in Panel Header Ribbon) */
+.monaco-workbench .part.panel :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs .part.panel > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container > .composite-bar > .monaco-action-bar .action-item:not(.icon).checked > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs:not(.hc-black):not(.hc-light) .part.panel > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container:not(.dragged-over):not(.dragged-over-head):not(.dragged-over-tail) > .composite-bar > .monaco-action-bar .action-item.icon.checked:not(:active) > .active-item-indicator {
+  box-sizing: border-box !important;
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-tab-activeBackground, var(--vscode-editor-background, #ffffff))) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-terminal-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-terminal-frame, var(--g-border))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10) !important;
+}
+.monaco-workbench .part.panel :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked .active-item-indicator::before,
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked .active-item-indicator::before {
+  content: none !important;
+  border: none !important;
+}
+.monaco-workbench .part.sidebar :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs .part.sidebar > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container > .composite-bar > .monaco-action-bar .action-item:not(.icon).checked > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs:not(.hc-black):not(.hc-light) .part.sidebar > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container:not(.dragged-over):not(.dragged-over-head):not(.dragged-over-tail) > .composite-bar > .monaco-action-bar .action-item.icon.checked:not(:active) > .active-item-indicator {
+  box-sizing: border-box !important;
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-tab-activeBackground, var(--vscode-editor-background, #ffffff))) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-explorer-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-explorer-frame, var(--g-border))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10) !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs :is(.part.auxiliarybar, .part.sessionspart) > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container > .composite-bar > .monaco-action-bar .action-item:not(.icon).checked > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs:not(.hc-black):not(.hc-light) :is(.part.auxiliarybar, .part.sessionspart) > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container:not(.dragged-over):not(.dragged-over-head):not(.dragged-over-tail) > .composite-bar > .monaco-action-bar .action-item.icon.checked:not(:active) > .active-item-indicator {
+  box-sizing: border-box !important;
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-tab-activeBackground, var(--vscode-editor-background, #ffffff))) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-chat-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-chat-frame, var(--g-border))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10) !important;
+}
+
+/* Current Editor Line, Selected Explorer Files & Selected Terminal Tabs (Scoped per Component) */
+.monaco-workbench .monaco-editor .view-overlays .current-line,
+.monaco-workbench .monaco-editor .margin-view-overlays .current-line-margin {
+  background-image: var(--prism-local-bar, var(--g-editor-bar, none)) !important;
+  border-radius: 6px !important;
+}
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row.selected,
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row.focused,
+.monaco-workbench .part.sidebar .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.selected,
+.monaco-workbench .part.sidebar .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused {
+  outline: none !important;
+  background-color: var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-explorer-bar, none)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row.selected::after,
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row.focused::after,
+.monaco-workbench .part.sidebar .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.selected::after,
+.monaco-workbench .part.sidebar .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 20;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--prism-local-frame, var(--g-explorer-frame, var(--g-border))) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.monaco-workbench .part.sidebar .customview-tree .monaco-list.horizontal-scrolling .monaco-list-row:is(.selected, .focused) .custom-view-tree-node-item .actions {
+  background: transparent !important;
+  background-image: none !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list .monaco-list-row.selected,
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list .monaco-list-row.focused,
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.selected,
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused,
+.monaco-workbench.modern-ui .agent-sessions-viewer .monaco-list-row.agent-session-list-row:not(.drop-target):is(.selected, .focused) > .monaco-tl-row {
+  background-color: var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-chat-bar, none)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
+.monaco-workbench .part.panel .monaco-list .monaco-list-row.selected,
+.monaco-workbench .part.panel .monaco-list .monaco-list-row.focused,
+.monaco-workbench .part.panel .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.selected,
+.monaco-workbench .part.panel .monaco-list:focus > div.monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused,
+.monaco-workbench .pane-body.integrated-terminal .tabs-list .monaco-list-row.selected,
+.monaco-workbench .pane-body.integrated-terminal .tabs-list .monaco-list-row.focused {
+  background-color: var(--g-canvas-bg, var(--vscode-panel-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, none)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
+.monaco-workbench .pane-body.integrated-terminal .terminal-tabs-entry.is-active:before {
+  background: var(--prism-local-frame, var(--prism-local-border, var(--g-terminal-frame, var(--g-border)))) !important;
+  width: 2.5px !important;
+  border-radius: 2px !important;
+}
+
+/* F. Sticky Find Widget & Floating Popups (Scoped to Editor vs Workbench Bars) */
+.monaco-workbench .monaco-editor .find-widget,
+.monaco-workbench .monaco-editor .parameter-hints-widget,
+.monaco-workbench :is(.editor-widget.suggest-widget, .monaco-hover) {
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editorWidget-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-editor-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-frame, var(--prism-local-border, var(--g-editor-frame, var(--g-border)))) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
+}
+.monaco-workbench :is(.quick-input-widget, .context-view .monaco-menu, .notifications-toasts .notification-toast) {
+  border: 1.5px solid transparent !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editorWidget-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-bars-bar, none)),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-frame, var(--prism-local-border, var(--g-bars-frame, var(--g-border)))) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
+}
+
+/* G. Getting Started / Welcome Walkthrough Cards & Badges */
+.monaco-workbench .part.editor > .content .gettingStartedContainer {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+.monaco-workbench .part.editor > .content .gettingStartedContainer :is(button.getting-started-category, .getting-started-category) {
+  border: 1.5px solid transparent !important;
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 72%, transparent) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-editor-bar, var(--g-bar))),
+    linear-gradient(0deg, color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 72%, transparent), color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 72%, transparent)),
+    var(--prism-local-frame, var(--prism-local-border, var(--g-editor-frame, var(--g-border)))) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease !important;
+}
+.monaco-workbench .part.editor > .content .gettingStartedContainer :is(button.getting-started-category, .getting-started-category):hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12) !important;
+  filter: brightness(1.03) !important;
+}
+.monaco-workbench .part.editor > .content .gettingStartedContainer .getting-started-category .featured {
+  background-image: var(--prism-local-frame, var(--prism-local-border, var(--g-editor-frame, var(--g-border)))) !important;
+  background-color: transparent !important;
+  border-radius: 6px !important;
+  color: #ffffff !important;
+}
+.monaco-workbench .part.editor > .content .gettingStartedContainer .getting-started-category .new-badge {
+  background-image: var(--prism-local-frame, var(--prism-local-border, var(--g-editor-frame, var(--g-border)))) !important;
+  background-color: transparent !important;
+  border-radius: 999px !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  padding: 2px 7px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16) !important;
+}
+.monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideDetails .getting-started-step:not(.expanded):hover {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 60%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-editor-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+}
+
+/* H. Tree & List Filter Widgets (Explorer Type-to-Filter & Inline Inputs) */
+.monaco-workbench :is(.monaco-tree-type-filter, .monaco-list-type-filter) {
+  border: 1.5px solid transparent !important;
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 75%, transparent) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-explorer-bar, var(--g-bar))),
+    linear-gradient(0deg, color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 75%, transparent), color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 75%, transparent)),
+    var(--prism-local-frame, var(--prism-local-border, var(--g-explorer-frame, var(--g-border)))) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14) !important;
+}
+.monaco-workbench :is(.monaco-tree-type-filter, .monaco-list-type-filter) .monaco-inputbox {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 55%, transparent) !important;
+  background-image: none !important;
+  border: 1px solid rgba(128, 128, 128, 0.28) !important;
+  border-radius: 6px !important;
+  color: var(--vscode-input-foreground, inherit) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+.monaco-workbench :is(.monaco-tree-type-filter, .monaco-list-type-filter) .monaco-inputbox > .ibwrapper > .input {
+  background-color: transparent !important;
+  color: var(--vscode-input-foreground, inherit) !important;
+}
+.monaco-workbench :is(.monaco-tree-type-filter, .monaco-list-type-filter) .monaco-inputbox.synthetic-focus {
+  border-color: rgba(59, 130, 246, 0.8) !important;
+  box-shadow: 0 0 0 1.5px rgba(59, 130, 246, 0.30) !important;
+}
+.monaco-workbench :is(.monaco-tree-type-filter, .monaco-list-type-filter) .monaco-action-bar .action-label {
+  border-radius: 4px !important;
+}
+.monaco-workbench :is(.monaco-tree-type-filter, .monaco-list-type-filter) .monaco-action-bar .action-label:hover {
+  background-color: rgba(128, 128, 128, 0.18) !important;
+}
+.monaco-workbench .part.sidebar .monaco-list-row .monaco-inputbox {
+  border: 1.5px solid transparent !important;
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 75%, transparent) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-image:
+    var(--prism-local-bar, var(--g-explorer-bar, var(--g-bar))),
+    linear-gradient(0deg, color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 75%, transparent), color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 75%, transparent)),
+    var(--prism-local-frame, var(--prism-local-border, var(--g-explorer-frame, var(--g-border)))) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
+}
+
+/* I. Titlebar Components (Update Button & Command Center Search Box) & Activity Bar Notification Badges */
+.monaco-workbench .part.titlebar .update-indicator.prominent {
+  border: 1px solid transparent !important;
+  border-radius: var(--vscode-cornerRadius-small) !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image:
+    var(--prism-local-bar, var(--g-bars-bar, var(--g-bar))),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-bars-frame, var(--g-border))) !important;
+  color: var(--vscode-foreground) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+  transition: filter 0.15s ease, box-shadow 0.15s ease !important;
+}
+.monaco-workbench .part.titlebar .update-indicator.prominent:hover {
+  filter: brightness(1.06) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+}
+.monaco-workbench .part.titlebar .update-indicator.prominent .indicator-label {
+  color: var(--vscode-foreground) !important;
+  font-weight: 500 !important;
+}
+.monaco-workbench .part.titlebar :is(.command-center-center, .command-center .action-item.command-center-center) {
+  border: 1.5px solid transparent !important;
+  background-origin: padding-box, padding-box, border-box !important;
+  background-clip: padding-box, padding-box, border-box !important;
+  background-color: var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) !important;
+  background-image:
+    var(--prism-local-bar, var(--g-bars-bar, var(--g-bar))),
+    linear-gradient(0deg, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)), var(--g-canvas-bg, var(--vscode-editor-background, #ffffff))),
+    var(--prism-local-border, var(--g-bars-frame, var(--g-border))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
+  color: var(--vscode-commandCenter-foreground, var(--vscode-foreground)) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease !important;
+}
+.monaco-workbench .part.titlebar :is(.command-center-center, .command-center .action-item.command-center-center):hover {
+  filter: brightness(1.05) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14) !important;
+}
+.monaco-workbench .part.titlebar :is(.command-center-center, .command-center .action-item.command-center-center) :is(.search-icon, .search-label, .command-center-label, .action-label) {
+  color: var(--vscode-commandCenter-foreground, var(--vscode-foreground)) !important;
+  background: transparent !important;
+}
+.monaco-workbench :is(.activitybar, .part.activitybar) .badge .badge-content,
+.monaco-workbench .profile-badge .profile-text-overlay {
+  background-image: var(--prism-local-border, var(--g-border)) !important;
+  background-color: transparent !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  border: none !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* J. Editor Vertical Split Long Bar (Uniform Thickness) & Suppress Tab Separators */
+.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab > .tab-divider,
+.monaco-workbench .tab .tab-divider {
+  display: none !important;
+}
+.monaco-workbench .editor-group-container > .title::before,
+.monaco-workbench .editor-group-container > .title::after,
+.monaco-workbench .part.editor .monaco-split-view2.separator-border.horizontal > .monaco-scrollable-element > .split-view-container > .split-view-view:not(:first-child):before {
+  content: none !important;
+  display: none !important;
+}
+.monaco-workbench .part.editor :is(.monaco-grid-view, .monaco-split-view2) .monaco-sash.vertical:before {
+  content: "" !important;
+  pointer-events: none !important;
+  position: absolute !important;
+  top: var(--editor-group-tab-height, 35px) !important;
+  bottom: 0 !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 1.5px !important;
+  border-radius: 99px !important;
+  background-image: var(--prism-local-frame, var(--prism-local-border-v, var(--g-border-v, var(--g-border)))) !important;
+  opacity: 0.8 !important;
+  transition: opacity 0.15s ease, width 0.15s ease, box-shadow 0.15s ease !important;
+}
+.monaco-workbench .part.editor :is(.monaco-grid-view, .monaco-split-view2) .monaco-sash.vertical:hover:before,
+.monaco-workbench .part.editor :is(.monaco-grid-view, .monaco-split-view2) .monaco-sash.vertical.active:before {
+  opacity: 1 !important;
+  width: 2px !important;
+  box-shadow: 0 0 8px rgba(66, 133, 244, 0.45) !important;
+}
+
+/* K. Universal Gradient Hover Effects (Files, Terminal Tabs, Panel Tabs, Problems, Output, Status Bar) */
+
+/* 1. File Explorer, Sidebar & Chat/Sessions Tree Rows on Hover */
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row:not(.selected):not(.focused):hover,
+.monaco-workbench .part.sidebar .monaco-list:not(.drop-target) .monaco-list-row:hover:not(.selected):not(.focused) {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 50%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-explorer-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+  outline: none !important;
+}
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list .monaco-list-row:not(.selected):not(.focused):hover,
+.monaco-workbench :is(.part.auxiliarybar, .part.sessionspart) .monaco-list:not(.drop-target) .monaco-list-row:hover:not(.selected):not(.focused) {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 50%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-chat-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+  outline: none !important;
+}
+
+/* 2. Terminal Tabs on Hover */
+.monaco-workbench .pane-body.integrated-terminal .tabs-list .monaco-list-row:not(.selected):not(.focused):hover,
+.monaco-workbench .terminal-tabs-entry:not(.is-active):hover {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-panel-background, var(--vscode-editor-background, #ffffff))) 50%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+  outline: none !important;
+}
+
+/* 3. Panel Header Tabs on Hover (Problems, Output, Debug Console, Terminal) - Single Pill (Zero :has() Invalidation) */
+.monaco-workbench .part.panel :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item:not(.checked):hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+.monaco-workbench .part.panel :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item:not(.checked):hover > .active-item-indicator,
+.monaco-workbench.modern-ui-tabs .part.panel > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container > .composite-bar > .monaco-action-bar .action-item:not(.checked):hover > .active-item-indicator {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-panel-background, var(--vscode-editor-background, #ffffff))) 45%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* 4. Panel List Rows on Hover (Problems, Output Channels, Debug Console Rows) */
+.monaco-workbench .part.panel .monaco-list .monaco-list-row:not(.selected):not(.focused):hover,
+.monaco-workbench .part.panel .monaco-list:not(.drop-target) .monaco-list-row:hover:not(.selected):not(.focused) {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-panel-background, var(--vscode-editor-background, #ffffff))) 50%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-terminal-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+}
+
+/* 5. Editor Tabs on Hover (Single Pill - Zero :has() Invalidation) */
+.monaco-workbench.modern-ui-tabs .part.editor > .content .editor-group-container > .title .tabs-container > .tab:not(.active):not(.sticky):hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+.monaco-workbench:not(.modern-ui-tabs) .part.editor > .content .editor-group-container > .title .tabs-container > .tab:not(.active):not(.sticky):hover,
+.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab:not(.active):not(.sticky):hover > .tab-fill {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 45%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-bars-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+}
+
+/* 6. Status Bar Components on Hover (Single Pill - Zero :has() Invalidation) */
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:not(#prism-randomizer-item):hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:not(#prism-randomizer-item) > a.statusbar-item-label:hover:not(.disabled) {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-editor-background, #ffffff)) 50%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-bars-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Status Bar "Reload for Gradient" Button (Gradient Fill + 1.5px Frame like Selected File) */
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]),
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]):hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: var(--vscode-statusBar-foreground, var(--vscode-foreground)) !important;
+}
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]) > a.statusbar-item-label,
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]) > a.statusbar-item-label:hover:not(.disabled),
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]) > a.statusbar-item-label:active:not(.disabled) {
+  position: relative !important;
+  outline: none !important;
+  margin-left: 3px !important;
+  margin-right: 3px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  color: var(--vscode-statusBar-foreground, var(--vscode-foreground)) !important;
+  background-color: var(--g-canvas-bg, var(--vscode-statusBar-background, var(--vscode-editor-background, #ffffff))) !important;
+  background-image: var(--prism-local-bar, var(--g-bars-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]) > a.statusbar-item-label:hover:not(.disabled) {
+  filter: brightness(1.05) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+}
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]) > a.statusbar-item-label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 20;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--prism-local-frame, var(--g-bars-frame, var(--g-border))) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* 7. Activity Bar & Sidebar Title Header Actions on Hover (Single Pill - Zero :has() Invalidation) */
+.monaco-workbench :is(.part.activitybar, .part.sidebar :is(.title, .composite.title, .header-or-footer)) .monaco-action-bar .action-item:not(.checked):hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+.monaco-workbench :is(.part.activitybar, .part.sidebar :is(.title, .composite.title, .header-or-footer)) .monaco-action-bar .action-item:not(.checked):hover > .active-item-indicator {
+  background-color: color-mix(in srgb, var(--g-canvas-bg, var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff))) 45%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-explorer-bar, var(--g-bar))) !important;
+  border-radius: 6px !important;
+}
+
+/* Scrollbar Sliders (Vertical = 180deg Vertical Gradient, Horizontal = 90deg Horizontal Gradient) & Editor Cursor */
+.monaco-workbench .monaco-scrollable-element > .scrollbar.vertical > .slider,
+.monaco-workbench .monaco-scrollable-element > .scrollbar:not(.horizontal) > .slider {
+  background: var(--prism-local-border-v, var(--g-border-v, var(--g-border))) !important;
+  border-radius: 99px !important;
+  opacity: 0.38 !important;
+  transition: opacity 0.15s ease, filter 0.15s ease !important;
+}
+.monaco-workbench .monaco-scrollable-element > .scrollbar.horizontal > .slider {
+  background: var(--prism-local-border, var(--g-border)) !important;
+  border-radius: 99px !important;
+  opacity: 0.38 !important;
+  transition: opacity 0.15s ease, filter 0.15s ease !important;
+}
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider:hover,
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider.active {
+  opacity: 0.75 !important;
+}
+.monaco-workbench:not(.prism-native-off):not(.prism-no-editor) .monaco-editor .cursors-layer:not(.cursor-underline-style):not(.cursor-underline-thin-style):not(.cursor-block-outline-style) > .cursor {
+  background: var(--prism-ed-cursor-v, var(--g-editor-border-v, var(--g-border-v, var(--g-border)))) !important;
+  border-radius: 99px !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. STATUS BAR GRADIENT STUDIO POPOVER (Soft Frosted Aurora & 4-Color UI)
+ * -------------------------------------------------------------------------- */
+#prism-palette-popover,
+#prism-palette-popover *,
+#prism-randomizer-item,
+#prism-randomizer-item * {
+  font-family: "Comfortaa", -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", sans-serif !important;
+}
+
+#prism-randomizer-item,
+#prism-randomizer-item:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+#prism-randomizer-roll {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  transition: background-color 0.15s ease !important;
+}
+#prism-randomizer-roll:hover {
+  background-color: var(--vscode-statusBarItem-hoverBackground, rgba(128, 128, 128, 0.18)) !important;
+}
+#prism-randomizer-item .prism-cycle-svg {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prism-randomizer-roll:hover .prism-cycle-svg {
+  transform: rotate(180deg);
+}
+#prism-randomizer-swatch {
+  contain: strict !important;
+}
+#prism-randomizer-breathe {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  gap: 4px !important;
+  padding: 2px 9px !important;
+  margin-left: 2px !important;
+  height: 19px !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-bar)) !important;
+  border: 1.5px solid rgba(128, 128, 128, 0.28) !important;
+  opacity: 0.86 !important;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease !important;
+}
+#prism-randomizer-breathe:hover {
+  opacity: 1 !important;
+  transform: translateY(-1px) scale(1.04) !important;
+  border-color: rgba(128, 128, 128, 0.52) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+}
+#prism-randomizer-breathe.active {
+  opacity: 1 !important;
+  background-image: var(--prism-local-bar, var(--g-bar)) !important;
+  border-color: rgba(59, 130, 246, 0.82) !important;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.28), 0 1px 6px rgba(59, 130, 246, 0.16) !important;
+}
+#prism-randomizer-chevron {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  gap: 4px !important;
+  padding: 2px 9px !important;
+  margin-left: 3px !important;
+  height: 19px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent) !important;
+  background-image: var(--prism-local-bar, var(--g-bar)) !important;
+  border: 1.5px solid rgba(128, 128, 128, 0.30) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+#prism-randomizer-chevron:hover {
+  transform: translateY(-1px) scale(1.04) !important;
+  border-color: rgba(128, 128, 128, 0.52) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+#prism-palette-popover {
+  position: fixed;
+  right: 14px;
+  bottom: 34px;
+  width: 456px;
+  z-index: 100001;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background-color: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-editor-background)) 96%, transparent) !important;
+  background-image:
+    radial-gradient(ellipse 90% 75% at 12% 12%, var(--g-r1) 0%, transparent 76%),
+    radial-gradient(ellipse 85% 75% at 88% 18%, var(--g-r2) 0%, transparent 76%),
+    radial-gradient(ellipse 90% 75% at 18% 88%, var(--g-r3) 0%, transparent 76%),
+    radial-gradient(ellipse 85% 80% at 88% 88%, var(--g-r4) 0%, transparent 78%),
+    var(--g-base) !important;
+  border: 1.5px solid rgba(128, 128, 128, 0.28);
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  color: var(--vscode-foreground);
+  font-family: "Comfortaa", -apple-system, BlinkMacSystemFont, "SF Pro Rounded", sans-serif !important;
+  font-size: 12px;
+  user-select: none;
+  overflow: hidden;
+  contain: layout paint style;
+  transform: translateZ(0);
+  animation: prismPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes prismPopIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+#prism-palette-popover .pp-top-ribbon {
+  height: 3px;
+  width: 100%;
+  background: var(--g-border);
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1.5px solid rgba(128, 128, 128, 0.16);
+  background: transparent;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-title {
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(128, 128, 128, 0.28);
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 62%, transparent);
+  background-image: var(--g-bar);
+  color: var(--vscode-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prism-palette-popover .pp-btn-icon {
+  padding: 0 7.5px;
+}
+#prism-palette-popover .pp-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+  pointer-events: none;
+}
+#prism-palette-popover .pp-btn:hover {
+  border-color: rgba(128, 128, 128, 0.48);
+  background-image: var(--g-bar);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+}
+#prism-palette-popover .pp-btn.active {
+  background-image: var(--g-bar);
+  border-color: rgba(59, 130, 246, 0.78);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35), 0 3px 10px rgba(59, 130, 246, 0.14);
+}
+#prism-palette-popover .pp-btn-primary {
+  background-image: var(--g-bar) !important;
+  border: 1.5px solid rgba(128, 128, 128, 0.36) !important;
+  color: var(--vscode-foreground) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+#prism-palette-popover .pp-btn-primary:hover {
+  border-color: rgba(128, 128, 128, 0.55) !important;
+  transform: translateY(-1px);
+}
+#prism-palette-popover .pp-section {
+  padding: 11px 16px;
+  border-bottom: 1.5px solid rgba(128, 128, 128, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#prism-palette-popover .pp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--g-border);
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  opacity: 0.9;
+  outline: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+  transition: opacity 0.15s ease;
+}
+#prism-palette-popover .pp-slider:hover {
+  opacity: 1;
+}
+#prism-palette-popover .pp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid rgba(59, 130, 246, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prism-palette-popover .pp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+#prism-palette-popover .pp-breathe-drawer {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(128, 128, 128, 0.22);
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 38%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#prism-palette-popover .pp-comp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  width: 100%;
+}
+#prism-palette-popover .pp-comp-pill {
+  flex: 1 1 auto;
+  height: 24px;
+  padding: 0 4.5px;
+  border-radius: 999px;
+  font-size: 9.2px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
+  cursor: pointer;
+  border: 1.5px solid rgba(128, 128, 128, 0.25);
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 58%, transparent);
+  color: var(--vscode-foreground);
+  transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prism-palette-popover .pp-comp-pill:hover {
+  border-color: rgba(128, 128, 128, 0.48);
+  transform: translateY(-0.5px);
+}
+#prism-palette-popover .pp-comp-pill.active {
+  background-image: var(--g-bar);
+  border-color: rgba(59, 130, 246, 0.82);
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.28), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+#prism-palette-popover .pp-comp-pill.is-off {
+  opacity: 0.55;
+}
+#prism-palette-popover .pp-comp-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.38);
+  transition: transform 0.14s ease;
+}
+#prism-palette-popover .pp-comp-dot:hover {
+  transform: scale(1.3);
+}
+#prism-palette-popover .pp-comp-dot.off {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1.5px rgba(128, 128, 128, 0.55);
+}
+#prism-palette-popover .pp-breathe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#prism-palette-popover .pp-breathe-title {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+#prism-palette-popover .pp-chip-group {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+#prism-palette-popover .pp-chip {
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1.5px solid rgba(128, 128, 128, 0.25);
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 58%, transparent);
+  color: var(--vscode-foreground);
+  transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prism-palette-popover .pp-chip:hover {
+  border-color: rgba(128, 128, 128, 0.45);
+  transform: translateY(-0.5px);
+}
+#prism-palette-popover .pp-chip.active {
+  background-image: var(--g-bar);
+  border-color: rgba(59, 130, 246, 0.78);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+#prism-palette-popover .pp-tabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 16px;
+  border-bottom: 1.5px solid rgba(128, 128, 128, 0.15);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-tabs::-webkit-scrollbar {
+  height: 0;
+}
+#prism-palette-popover .pp-tab {
+  flex: 1;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1.5px solid rgba(128, 128, 128, 0.24);
+  background: color-mix(in srgb, var(--vscode-editor-background) 50%, transparent);
+  color: var(--vscode-foreground);
+  opacity: 0.85;
+  transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prism-palette-popover .pp-tab:hover {
+  background-image: var(--g-bar);
+  border-color: rgba(128, 128, 128, 0.42);
+  opacity: 1;
+}
+#prism-palette-popover .pp-tab.active {
+  background-image: var(--g-bar);
+  border-color: rgba(59, 130, 246, 0.72);
+  font-weight: 700;
+  opacity: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+/* Fixed height grid so switching tabs NEVER shrinks or jumps the window */
+#prism-palette-popover .pp-grid {
+  width: 100%;
+  box-sizing: border-box;
+  height: 244px;
+  min-height: 244px;
+  max-height: 244px;
+  flex: 0 0 244px;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  padding: 11px 10px 11px 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 8px;
+  contain: strict;
+  will-change: scroll-position;
+  transform: translateZ(0);
+}
+/* In-Style Gradient Pill Scrollbar */
+#prism-palette-popover .pp-grid::-webkit-scrollbar {
+  width: 6px;
+}
+#prism-palette-popover .pp-grid::-webkit-scrollbar-track {
+  background: rgba(128, 128, 128, 0.08);
+  border-radius: 999px;
+  margin: 8px 0;
+}
+#prism-palette-popover .pp-grid::-webkit-scrollbar-thumb {
+  background: var(--g-border);
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+  min-height: 36px;
+}
+#prism-palette-popover .pp-grid::-webkit-scrollbar-thumb:hover {
+  background: var(--g-border);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background-clip: padding-box;
+}
+#prism-palette-popover .pp-card {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(128, 128, 128, 0.25);
+  background-color: color-mix(in srgb, var(--vscode-editor-background) 65%, transparent);
+  cursor: pointer;
+  contain: layout paint style;
+  transition: border-color 0.12s ease;
+}
+#prism-palette-popover .pp-card:hover {
+  border-color: rgba(128, 128, 128, 0.55);
+}
+#prism-palette-popover .pp-card.selected {
+  border-color: rgba(59, 130, 246, 0.85);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+}
+#prism-palette-popover .pp-swatch {
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
+  opacity: 0.92;
+  border: 1px solid rgba(128, 128, 128, 0.20);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+#prism-palette-popover .pp-card-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#prism-palette-popover .pp-card-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#prism-palette-popover .pp-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#prism-palette-popover .pp-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  opacity: 0.9;
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.32);
+}
+#prism-palette-popover .pp-star {
+  font-size: 12px;
+  opacity: 0.48;
+  cursor: pointer;
+  padding: 0 1px;
+  transition: transform 0.14s ease, opacity 0.14s ease, color 0.14s ease, text-shadow 0.14s ease;
+}
+#prism-palette-popover .pp-star:hover,
+#prism-palette-popover .pp-star.fav {
+  opacity: 1;
+  color: #f59e0b !important;
+  text-shadow: 0 0 6px rgba(245, 158, 11, 0.35);
+  transform: scale(1.15);
+}
+#prism-palette-popover .pp-del {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+  opacity: 0.38;
+  cursor: pointer;
+  padding: 0 2px;
+  transition: transform 0.14s ease, opacity 0.14s ease, color 0.14s ease;
+}
+#prism-palette-popover .pp-del:hover {
+  opacity: 1;
+  color: #ef4444;
+  transform: scale(1.18);
+}
+#prism-palette-popover .pp-builder {
+  padding: 11px 16px 14px;
+  border-top: 1.5px solid rgba(128, 128, 128, 0.16);
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+#prism-palette-popover .pp-builder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#prism-palette-popover .pp-builder-title {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+#prism-palette-popover .pp-builder-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#prism-palette-popover .pp-mini-btn {
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  background: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent);
+  color: var(--vscode-foreground);
+  font-size: 9.8px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: all 0.15s ease;
+}
+#prism-palette-popover .pp-mini-btn:hover {
+  border-color: rgba(128, 128, 128, 0.48);
+  background-image: var(--g-bar);
+  transform: translateY(-0.5px);
+}
+#prism-palette-popover .pp-mode-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.monaco-workbench.monaco-reduce-motion #prism-palette-popover,
+.monaco-workbench.monaco-reduce-motion #prism-palette-popover * {
+  animation: none !important;
+  transition: none !important;
+}
+/* The extension's messages to the Studio travel through this status bar item */
+.monaco-workbench .part.statusbar .statusbar-item[aria-label^="gradient-bridge:"] {
+  display: none !important;
+}
+.monaco-workbench.prism-bridge-busy .quick-input-widget {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+#prism-palette-popover .pp-builder-preview {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--g-border);
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  opacity: 0.9;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+#prism-palette-popover .pp-orbs-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+#prism-palette-popover .pp-color-orb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid rgba(128, 128, 128, 0.34);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.10),
+    inset 0 1px 2px rgba(255, 255, 255, 0.38);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#prism-palette-popover .pp-color-orb:hover {
+  transform: translateY(-1.5px);
+  border-color: rgba(128, 128, 128, 0.58);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.16),
+    inset 0 1px 2px rgba(255, 255, 255, 0.48);
+}
+#prism-palette-popover .pp-color-orb::-webkit-color-swatch-wrapper {
+  padding: 0;
+  border-radius: 999px;
+}
+#prism-palette-popover .pp-color-orb::-webkit-color-swatch {
+  border: none;
+  border-radius: 999px;
+}
+#prism-palette-popover .pp-text-input {
+  flex: 1;
+  min-width: 86px;
+  height: 27px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1.5px solid rgba(128, 128, 128, 0.28);
+  background: color-mix(in srgb, var(--vscode-editor-background) 68%, transparent);
+  color: var(--vscode-foreground);
+  font-size: 11px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+#prism-palette-popover .pp-text-input:focus {
+  border-color: rgba(59, 130, 246, 0.78);
+}

@@ -1,0 +1,13 @@
+{
+  "id": "gradient-themes",
+  "name": "Gradient Themes",
+  "description": "Soft gradients for OpenAgentd 4.1+ — 36 native light/dark themes with Gradient Wash (6 core pairs + 30 curated & single-color washes, including Pure Gray), Custom Theme Builder Studio, and theme JSON export.",
+  "category": "appearance",
+  "author": "iamqazolp",
+  "homepage": "https://github.com/iamqazolp/vscode-gradient-themes/tree/main/openagentd/plugin",
+  "source": "https://github.com/iamqazolp/vscode-gradient-themes.git",
+  "path": "openagentd/plugin",
+  "rev": "31e43f399fc566029408f6643062218fd446eeab",
+  "sha256": "4697f13eb4afccb215b5799bec00b46d9617ccf8633e8225fea2bd15fe41aa29",
+  "min_app": "4.1.0"
+}

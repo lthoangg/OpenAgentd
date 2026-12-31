@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gradient Studio — Custom Theme Exporter</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fbf9f5;
+      --bg-sub: #f3efe7;
+      --card: #fffefb;
+      --border: #dcd4c6;
+      --border-soft: #e9e3d9;
+      --text: #1c1712;
+      --text-2: #52473c;
+      --muted: #6b5f51;
+      --accent: #2563eb;
+      --accent-fg: #ffffff;
+      --pill-bg: rgba(28, 23, 18, 0.055);
+      --pill-hover: rgba(28, 23, 18, 0.1);
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #15110d;
+      --bg-sub: #1b1611;
+      --card: #1f1a14;
+      --border: #3a2f23;
+      --border-soft: #2c231a;
+      --text: #f5ebd8;
+      --text-2: #d3c5ad;
+      --muted: #b0a088;
+      --accent: #60a5fa;
+      --accent-fg: #0b0f17;
+      --pill-bg: rgba(245, 235, 216, 0.07);
+      --pill-hover: rgba(245, 235, 216, 0.13);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28);
+    }
+    .brand h1 { margin: 0; font-size: 13.5px; font-weight: 650; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    button, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--pill-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled), select:hover {
+      background: var(--pill-hover);
+      border-color: var(--border);
+    }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: transparent;
+    }
+    button.primary:hover { opacity: 0.9; background: var(--accent); }
+    button.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+
+    .tip {
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg-sub);
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+    .tip code {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--pill-bg);
+    }
+
+    /* Preview */
+    .preview-card {
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+      isolation: isolate;
+    }
+    .preview-mesh { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+    .preview-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 92px 1fr 78px;
+      grid-template-rows: 26px 1fr;
+      gap: 6px;
+      padding: 6px;
+      min-height: 132px;
+      font-size: 10.5px;
+    }
+    @media (max-width: 440px) {
+      .preview-shell { grid-template-columns: 74px 1fr; }
+      .pv-dock { display: none !important; }
+    }
+    .pv-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      gap: 6px;
+    }
+    .pv-dots { display: flex; gap: 4px; }
+    .pv-dots span { width: 7px; height: 7px; border-radius: 50%; opacity: 0.8; }
+    .pv-panel {
+      border-radius: 8px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.22));
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .pv-item { padding: 2px 5px; border-radius: 4px; font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv-code {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+      overflow: hidden;
+    }
+    .pv-composer {
+      margin-top: auto;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 9.5px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.22));
+    }
+    .pv-mode-btn { padding: 2px 7px; font-size: 10px; border-radius: 999px; }
+
+    /* Builder Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 7px; flex-wrap: wrap; }
+    .stop-pickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    @media (max-width: 440px) { .stop-pickers { grid-template-columns: repeat(2, 1fr); } }
+    .stop-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 4px 6px;
+    }
+    .stop-box input[type="color"] { width: 20px; height: 20px; border: none; padding: 0; background: transparent; cursor: pointer; }
+    .stop-box span { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); }
+
+    input[type="text"], input[type="search"] {
+      font: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="search"]:focus { border-color: var(--accent); }
+    .slider-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
+    .slider-row label { font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .slider-val { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 36px; text-align: right; }
+
+    .install-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+    .install-path { font-family: var(--mono); font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    details summary { cursor: pointer; font-size: 11.5px; color: var(--muted); user-select: none; }
+    pre.json-box {
+      margin: 6px 0 0;
+      padding: 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    /* Compact Preset Swatches */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 6px;
+    }
+    .palette-item {
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 5px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .palette-item:hover { border-color: var(--border); }
+    .palette-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+    .swatch { height: 18px; border-radius: 4px; border: 1px solid rgba(128,128,128,0.16); }
+    .palette-name { font-size: 11px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .toast {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      background: var(--text);
+      color: var(--bg);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 550;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 99;
+    }
+    .toast.show { opacity: 0.94; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1>Gradient Theme Builder</h1>
+          <div class="brand-sub" id="subtitle">Craft &amp; export custom OpenAgentd 4.1+ theme JSON</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btnRoll" title="Roll a random 4-color gradient">↻ Roll</button>
+        <button id="btnRotate" title="Rotate corner stops">⟳ Swap</button>
+        <button id="btnCopyJson" class="primary">Copy Theme JSON</button>
+      </div>
+    </div>
+
+    <div class="tip">
+      All <strong id="shippedCount">36</strong> built-in themes (including <strong>Pure Gray</strong>) live in <strong>Settings → Appearance</strong>. Use this builder to make a custom 4-stop theme and save it into <code>~/.config/openagentd/themes/</code>.
+    </div>
+
+    <!-- Faithful Light/Dark Mini Preview -->
+    <div class="preview-card" id="previewCard">
+      <div class="preview-mesh" id="previewMesh"></div>
+      <div class="preview-shell">
+        <div class="pv-bar">
+          <div class="pv-dots">
+            <span style="background:#ef4444"></span>
+            <span style="background:#f59e0b"></span>
+            <span style="background:#22c55e"></span>
+          </div>
+          <span id="pvTitle">Gradient — Gradient Classic</span>
+          <button id="btnPreviewPolarity" class="pv-mode-btn" type="button">Light</button>
+        </div>
+        <div class="pv-panel" id="pvSidebar">
+          <div class="pv-item" id="pvNav1">● Sessions</div>
+          <div class="pv-item">  pure-gray</div>
+        </div>
+        <div class="pv-panel" id="pvMain">
+          <div class="pv-code" id="pvCode">
+            <span id="synKw">const</span> <span id="synFn">wash</span> = (<span id="synTy">stops</span>) =&gt; <span id="synStr">"AA"</span>
+          </div>
+          <div class="pv-composer" id="pvComposer">Ask anything…</div>
+        </div>
+        <div class="pv-panel pv-dock" id="pvDock">
+          <div style="margin:auto;font-size:9.5px;opacity:0.55;">Dock</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4-Color Builder + Export Controls -->
+    <div class="card">
+      <div class="stop-pickers">
+        <label class="stop-box"><input type="color" id="pick0" value="#EA4335" /><span id="hex0">#EA4335</span></label>
+        <label class="stop-box"><input type="color" id="pick1" value="#FBBC04" /><span id="hex1">#FBBC04</span></label>
+        <label class="stop-box"><input type="color" id="pick2" value="#34A853" /><span id="hex2">#34A853</span></label>
+        <label class="stop-box"><input type="color" id="pick3" value="#4285F4" /><span id="hex3">#4285F4</span></label>
+      </div>
+
+      <div class="row">
+        <input id="customNameInput" type="text" placeholder="Theme name (e.g. Steel Forge)" style="flex:1;min-width:130px;" />
+        <input id="hexPasteInput" type="text" placeholder="Paste 4 hexes: #52525B #71717A #A1A1AA #D4D4D8" style="flex:1.5;min-width:180px;" />
+        <button id="btnApplyHexes">Apply</button>
+      </div>
+
+      <div class="row">
+        <div class="slider-row">
+          <label for="intensitySlider">Wash strength</label>
+          <input id="intensitySlider" type="range" min="5" max="100" step="5" value="85" />
+          <span class="slider-val" id="intensityVal">85%</span>
+        </div>
+        <select id="basePairSelect" aria-label="Base theme pair" title="Base Light/Dark token pair"></select>
+        <button id="btnSyntax" title="Toggle code syntax between base semantic and 4-stop palette">Syntax: Semantic</button>
+        <button id="btnWashToggle" title="Include effects.wash in exported JSON">Wash: On</button>
+      </div>
+
+      <div class="install-bar">
+        <span class="install-path" id="installPathText">~/.config/openagentd/themes/gradient-classic.json</span>
+        <button id="btnCopySaveCmd" class="primary">Copy Save Command</button>
+      </div>
+
+      <details id="jsonDetails">
+        <summary>Inspect exported OpenAgentd theme JSON</summary>
+        <pre class="json-box" id="jsonBox">Loading…</pre>
+      </details>
+    </div>
+
+    <!-- Preset Swatches -->
+    <div class="card">
+      <div class="row">
+        <div class="actions" id="catFilters">
+          <button class="active" data-cat="all">All (31)</button>
+          <button data-cat="curated">Multi-Color</button>
+          <button data-cat="pure">Single-Color (Pure)</button>
+        </div>
+        <input id="paletteSearch" type="search" placeholder="Filter presets…" style="width:140px;" />
+      </div>
+      <div class="palette-grid" id="paletteGrid"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      let nextId = 1;
+      const pending = new Map();
+      let snapshot = null;
+      let activeCategory = "all";
+      let previewPolarity = "light";
+
+      function rpc(method, params) {
+        const id = nextId++;
+        parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+      }
+
+      async function callTool(name, args) {
+        const res = await rpc("tools/call", { name, arguments: args || {} });
+        if (res && res.isError) {
+          throw new Error((res.content || []).map((b) => b.text || "").join("\n") || "Tool failed");
+        }
+        return (res && res.content ? res.content : []).map((b) => b.text || "").join("\n");
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+      }
+
+      function applyHostPolarity(theme) {
+        const pol = theme === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = pol;
+        previewPolarity = pol;
+        if (snapshot) paintPreview();
+      }
+
+      window.addEventListener("message", (event) => {
+        const m = event.data;
+        if (!m || typeof m !== "object") return;
+        if (m.type === "openagentd:plugin-event" && m.event === "state" && m.payload) {
+          snapshot = m.payload;
+          render();
+          return;
+        }
+        if (m.jsonrpc === "2.0" && m.method === "ui/notifications/host-context-changed") {
+          if (m.params && (m.params.theme === "dark" || m.params.theme === "light")) {
+            applyHostPolarity(m.params.theme);
+          }
+          return;
+        }
+        if (m.jsonrpc === "2.0" && pending.has(m.id)) {
+          const { resolve, reject } = pending.get(m.id);
+          pending.delete(m.id);
+          m.error ? reject(new Error(m.error.message || "RPC error")) : resolve(m.result);
+        }
+      });
+
+      function rgbToHex(rgb) {
+        return "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase();
+      }
+      function hexToRgb(hex) {
+        const c = String(hex || "").replace(/^#/, "").trim();
+        if (c.length !== 6) return [66, 133, 244];
+        return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+      }
+      function swatchCss(stops) {
+        return `linear-gradient(90deg, ${stops.map(rgbToHex).join(", ")})`;
+      }
+      function slugify(str) {
+        return String(str || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "custom-gradient";
+      }
+
+      function getExportMeta() {
+        const typed = document.getElementById("customNameInput").value.trim();
+        if (typed) {
+          const slug = slugify(typed);
+          return { name: typed.slice(0, 60), slug, installPath: `~/.config/openagentd/themes/${slug}.json` };
+        }
+        return snapshot?.exportMeta || { name: "Custom Gradient", slug: "custom-gradient", installPath: "~/.config/openagentd/themes/custom-gradient.json" };
+      }
+
+      function paintPreview() {
+        if (!snapshot) return;
+        const st = snapshot.state;
+        const isDark = previewPolarity === "dark";
+        const tokens = (snapshot.previewTokens && snapshot.previewTokens[previewPolarity]) || {};
+        const bgStage = tokens["--bg-stage"] || (isDark ? "#0C0D12" : "#EEF2F7");
+        const bgPage = tokens["--bg-page"] || (isDark ? "#15110D" : "#FFFFFF");
+        const fg = tokens["--color-text"] || (isDark ? "#F5EBD8" : "#14202E");
+        const border = isDark ? "rgba(230,237,245,0.16)" : "rgba(20,32,46,0.14)";
+
+        const card = document.getElementById("previewCard");
+        card.style.backgroundColor = bgStage;
+        card.style.color = fg;
+        card.style.setProperty("--pv-border", border);
+
+        const strength = Math.max(0.05, Math.min(1.0, Number(st.intensity) || 0.85));
+        const alpha = Math.max(0.02, Math.min(0.3, 0.18 * strength));
+        const bAlpha = Math.max(0.28, Math.min(0.72, 0.52 * Math.max(0.6, strength)));
+        const washGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`).join(", ")})`;
+        const borderGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${bAlpha.toFixed(3)})`).join(", ")})`;
+
+        document.getElementById("previewMesh").style.backgroundImage = st.overlayEnabled ? washGrad : "none";
+
+        for (const id of ["pvSidebar", "pvMain", "pvDock", "pvComposer"]) {
+          const el = document.getElementById(id);
+          if (st.overlayEnabled) {
+            el.style.borderColor = "transparent";
+            el.style.backgroundImage = `${washGrad}, linear-gradient(${bgPage}, ${bgPage}), ${borderGrad}`;
+            el.style.backgroundOrigin = "padding-box, padding-box, border-box";
+            el.style.backgroundClip = "padding-box, padding-box, border-box";
+            el.style.backgroundColor = "transparent";
+          } else {
+            el.style.borderColor = border;
+            el.style.backgroundImage = "none";
+            el.style.backgroundColor = bgPage;
+          }
+        }
+
+        document.getElementById("pvNav1").style.backgroundColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(20,32,46,0.06)";
+        const palSyn = st.overlayEnabled && st.syntaxMode === "palette";
+        document.getElementById("synKw").style.color = palSyn ? rgbToHex(st.stops[0]) : (tokens["--color-syn-keyword"] || "#7A3B8F");
+        document.getElementById("synFn").style.color = palSyn ? rgbToHex(st.stops[3]) : (tokens["--color-syn-function"] || "#1B5299");
+        document.getElementById("synTy").style.color = palSyn ? rgbToHex(st.stops[1]) : (tokens["--color-syn-type"] || "#7D5914");
+        document.getElementById("synStr").style.color = palSyn ? rgbToHex(st.stops[2]) : (tokens["--color-syn-string"] || "#1D683B");
+
+        const meta = getExportMeta();
+        document.getElementById("pvTitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(strength * 100) + "%" : "Wash Off"}`;
+        document.getElementById("btnPreviewPolarity").textContent = isDark ? "Dark" : "Light";
+      }
+
+      async function refreshJsonBox() {
+        const details = document.getElementById("jsonDetails");
+        if (!details.open) return;
+        try {
+          const json = await callTool("export_theme_json", { name: getExportMeta().name });
+          document.getElementById("jsonBox").textContent = json;
+        } catch (err) {
+          document.getElementById("jsonBox").textContent = String(err.message || err);
+        }
+      }
+
+      function render() {
+        if (!snapshot) return;
+        const st = snapshot.state;
+        const meta = getExportMeta();
+
+        document.getElementById("brandDot").style.background = swatchCss(st.stops);
+        document.getElementById("subtitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(st.intensity * 100) + "% wash" : "Wash Off"}`;
+        document.getElementById("shippedCount").textContent = String(snapshot.shippedThemeCount || 36);
+        document.getElementById("installPathText").textContent = meta.installPath;
+
+        const pct = Math.max(5, Math.min(100, Math.round(st.intensity * 100)));
+        document.getElementById("intensitySlider").value = String(pct);
+        document.getElementById("intensityVal").textContent = `${pct}%`;
+
+        document.getElementById("btnWashToggle").textContent = st.overlayEnabled ? "Wash: On" : "Wash: Off";
+        document.getElementById("btnWashToggle").classList.toggle("active", st.overlayEnabled);
+        document.getElementById("btnSyntax").textContent = st.syntaxMode === "palette" ? "Syntax: Palette" : "Syntax: Semantic";
+        document.getElementById("btnSyntax").classList.toggle("active", st.syntaxMode === "palette");
+
+        const select = document.getElementById("basePairSelect");
+        if (select.options.length === 0 && Array.isArray(snapshot.basePairs)) {
+          for (const pair of snapshot.basePairs) {
+            const opt = document.createElement("option");
+            opt.value = pair.id;
+            opt.textContent = `Base: ${pair.label}`;
+            select.appendChild(opt);
+          }
+        }
+        select.value = st.themeId;
+
+        for (let i = 0; i < 4; i++) {
+          const hex = rgbToHex(st.stops[i]);
+          document.getElementById(`pick${i}`).value = hex;
+          document.getElementById(`hex${i}`).textContent = hex;
+        }
+
+        const grid = document.getElementById("paletteGrid");
+        const q = (document.getElementById("paletteSearch").value || "").trim().toLowerCase();
+        grid.innerHTML = "";
+        for (const p of snapshot.palettes) {
+          if (activeCategory !== "all" && p.category !== activeCategory) continue;
+          if (q && !p.name.toLowerCase().includes(q)) continue;
+          const card = document.createElement("div");
+          card.className = "palette-item" + (st.paletteName === p.name ? " selected" : "");
+          card.addEventListener("click", () => runAndRender("set_palette", { name: p.name, stops: p.stops }));
+          const sw = document.createElement("div");
+          sw.className = "swatch";
+          sw.style.background = swatchCss(p.stops);
+          const lbl = document.createElement("div");
+          lbl.className = "palette-name";
+          lbl.textContent = p.name;
+          lbl.title = `${p.name} (${p.hexes.join(" · ")})`;
+          card.appendChild(sw);
+          card.appendChild(lbl);
+          grid.appendChild(card);
+        }
+
+        paintPreview();
+        void refreshJsonBox();
+      }
+
+      async function runAndRender(tool, args, toastMsg) {
+        try {
+          snapshot = JSON.parse(await callTool(tool, args));
+          render();
+          if (toastMsg) showToast(toastMsg);
+        } catch (err) {
+          showToast(String(err.message || err));
+        }
+      }
+
+      document.getElementById("btnRoll").addEventListener("click", () => runAndRender("roll_palette", { mode: "auto" }));
+      document.getElementById("btnRotate").addEventListener("click", () => runAndRender("rotate_corners", {}));
+      document.getElementById("btnWashToggle").addEventListener("click", () => runAndRender("set_intensity", { enabled: !snapshot.state.overlayEnabled }));
+      document.getElementById("btnSyntax").addEventListener("click", () =>
+        runAndRender("set_theme", { syntaxMode: snapshot.state.syntaxMode === "semantic" ? "palette" : "semantic" })
+      );
+      document.getElementById("basePairSelect").addEventListener("change", (e) => runAndRender("set_theme", { theme: e.target.value }));
+      document.getElementById("btnPreviewPolarity").addEventListener("click", () => {
+        previewPolarity = previewPolarity === "dark" ? "light" : "dark";
+        paintPreview();
+      });
+
+      document.getElementById("intensitySlider").addEventListener("input", (e) => {
+        document.getElementById("intensityVal").textContent = `${e.target.value}%`;
+        if (snapshot) {
+          snapshot.state.intensity = Number(e.target.value) / 100;
+          paintPreview();
+        }
+      });
+      document.getElementById("intensitySlider").addEventListener("change", (e) =>
+        runAndRender("set_intensity", { intensity: Number(e.target.value) / 100 })
+      );
+
+      document.getElementById("customNameInput").addEventListener("input", () => {
+        if (!snapshot) return;
+        document.getElementById("installPathText").textContent = getExportMeta().installPath;
+        paintPreview();
+        void refreshJsonBox();
+      });
+
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`pick${i}`).addEventListener("change", () => {
+          const stops = [0, 1, 2, 3].map((k) => hexToRgb(document.getElementById(`pick${k}`).value));
+          const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
+          runAndRender("set_palette", { name, stops });
+        });
+      }
+
+      document.getElementById("btnApplyHexes").addEventListener("click", () => {
+        const raw = document.getElementById("hexPasteInput").value.trim();
+        const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
+        runAndRender("set_palette", { name, colors: raw }, `Loaded ${name}`);
+      });
+
+      document.getElementById("btnCopyJson").addEventListener("click", async () => {
+        try {
+          const meta = getExportMeta();
+          const json = await callTool("export_theme_json", { name: meta.name });
+          document.getElementById("jsonBox").textContent = json;
+          await navigator.clipboard.writeText(json);
+          showToast(`Copied Theme JSON — save to ${meta.installPath}`);
+        } catch {
+          document.getElementById("jsonDetails").open = true;
+          void refreshJsonBox();
+          showToast("Copy the JSON from the box below");
+        }
+      });
+
+      document.getElementById("btnCopySaveCmd").addEventListener("click", async () => {
+        try {
+          const meta = getExportMeta();
+          const json = await callTool("export_theme_json", { name: meta.name });
+          const cmd = `mkdir -p ~/.config/openagentd/themes && cat <<'EOF' > ~/.config/openagentd/themes/${meta.slug}.json\n${json}\nEOF`;
+          await navigator.clipboard.writeText(cmd);
+          showToast(`Copied save command for ${meta.slug}.json`);
+        } catch {
+          document.getElementById("jsonDetails").open = true;
+          void refreshJsonBox();
+        }
+      });
+
+      document.getElementById("jsonDetails").addEventListener("toggle", refreshJsonBox);
+
+      document.querySelectorAll("#catFilters button").forEach((b) => {
+        b.addEventListener("click", () => {
+          activeCategory = b.dataset.cat;
+          document.querySelectorAll("#catFilters button").forEach((x) => x.classList.toggle("active", x === b));
+          render();
+        });
+      });
+      document.getElementById("paletteSearch").addEventListener("input", render);
+
+      (async () => {
+        try {
+          const init = await rpc("ui/initialize", {
+            protocolVersion: "2026-01-26",
+            appInfo: { name: "gradient-themes", version: "1.2.0" },
+            appCapabilities: {},
+          });
+          if (init?.hostContext?.theme) applyHostPolarity(init.hostContext.theme);
+          parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+          await runAndRender("get_state", {});
+        } catch (err) {
+          document.getElementById("subtitle").textContent = `Init failed: ${err.message || err}`;
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

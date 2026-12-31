@@ -1,163 +1,96 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="documents/assets/brand/openagentd-banner-dark.webp">
-    <img src="documents/assets/brand/openagentd-banner-light.webp" alt="OpenAgentd: the coding agent that shows its work" width="100%">
-  </picture>
-</p>
+# <img src="https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/icon-animated.gif" width="38" height="38" align="top" alt="" /> VSCode Gradient Themes
 
-<p align="center">
-  <a href="https://github.com/lthoangg/openagentd/releases/latest"><img src="https://img.shields.io/github/v/release/lthoangg/openagentd?label=release&color=5AA8E2" alt="Latest release"></a>
-  <a href="https://github.com/lthoangg/openagentd/releases"><img src="https://img.shields.io/github/downloads/lthoangg/openagentd/total?color=3F3429" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-3F3429" alt="Apache 2.0"></a>
-  <a href="https://discord.gg/cz6GQHQUMg"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
-</p>
+**Soft color washes for your editor.** Pick one of 41 themes, or lay a gentle gradient over the theme you already love.
 
-<p align="center">
-  <a href="https://openagentd.dev">Website</a> ·
-  <a href="#install">Install</a> ·
-  <a href="#a-quick-tour">Tour</a> ·
-  <a href="https://openagentd.dev/features/">Features</a> ·
-  <a href="https://discord.gg/cz6GQHQUMg">Discord</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
-</p>
+[![Get it on the VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-38bdf8)](https://marketplace.visualstudio.com/items?itemName=iamqazolp.vscode-gradient-themes)
+[![Latest release](https://img.shields.io/github/v/release/iamqazolp/vscode-gradient-themes?label=Release&color=22c55e)](https://github.com/iamqazolp/vscode-gradient-themes/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-a855f7.svg)](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/LICENSE)
 
-**OpenAgentd is an open-source coding agent that runs on your own computer and shows its work.** Give it a folder and a task. It plans, reads, edits and runs your tests while you watch every tool call, every diff and what each turn cost. Use the models you already pay for, with your own keys, a ChatGPT sign-in, or a GitHub Copilot or Grok Build subscription. Follow along from your phone.
+![A plain editor filling with color, a wall of themes, then palettes changing in Gradient Studio](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/promo.webp)
 
-```bash
-curl -fsSL https://openagentd.dev/install.sh | sh
-```
+## Get Started
 
-macOS on Apple Silicon and Debian or Ubuntu Linux. Windows (PowerShell): `irm https://openagentd.dev/install.ps1 | iex`. Homebrew: `brew install --cask lthoangg/tap/openagentd`. [Read the script first](install.sh). [Other platforms and the CLI](#install).
+1. Install **VSCode Gradient Themes** from the Extensions view, then click **Reload Window** when it asks.
+2. Press `Ctrl/Cmd + K`, then `Ctrl/Cmd + T`, and pick a theme that starts with **Gradient**.
+3. Click **Studio** in the status bar to try other palettes.
 
-Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, a GitHub Copilot or Grok Build sign-in with a device code, or a local server such as Ollama or LM Studio), open a folder, and ask: `Summarize this project`.
+## Keep the Theme You Have
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/hero-dark.webp">
-  <img src="documents/assets/readme/hero-light.webp" alt="OpenAgentd workspace: the agent's tool calls and test runs on the left, its uncommitted Git diff on the right">
-</picture>
+One Dark, Catppuccin, GitHub, the VS Code default: the wash goes on top of any of them. `Alt/Option + Shift + 0` turns it off and on.
 
-<sub>A real session, unedited: the agent added rate limiting to a small Bun service, ran the suite, and left the changes uncommitted for review.</sub>
+![The default VS Code theme, before and after adding the color wash](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/before-after.jpg)
 
-## A quick tour
+## Or Pick a New One
 
-<table>
-  <tr>
-    <td colspan="2" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/dashboard-dark.webp">
-        <img src="documents/assets/readme/dashboard-light.webp" alt="The Dashboard: each running session and what it does, linked to its repository and branch">
-      </picture>
-      <h3>See everything that runs</h3>
-      The Dashboard, atop the sidebar on a desktop or tablet, shows each running session, what it does and its branch, across every workspace. A session that needs you has its button right there: <b>Approve</b>, <b>Answer</b> or <b>Review plan</b>.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
-        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat">
-      </picture>
-      <h3>Plan, then approve</h3>
-      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then approve it. A plan that says when it is done is approved with <b>Approve and keep going</b>, which starts a goal; with Settings, Sessions, Keep going after approval off, plain <b>Approve</b> returns beside it.
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/subagents-dark.webp">
-        <img src="documents/assets/readme/subagents-light.webp" alt="An agent summarising the report of the agent it started">
-      </picture>
-      <h3>Hand work to other agents</h3>
-      The agent hands focused jobs to copies of itself, in this folder, on a worktree of their own, or in another repository. Each one is a chat of its own, and its report comes back into the conversation.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/telemetry-dark.webp">
-        <img src="documents/assets/readme/telemetry-light.webp" alt="The Usage tab: estimated spend per day, turn time, tokens and cache hits, and a table of recent turns">
-      </picture>
-      <h3>See what it costs</h3>
-      The Usage tab breaks down estimated spend, turn time, tokens and cache hits by workspace, session, model and tool, from session records kept on your computer.
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/providers-dark.webp">
-        <img src="documents/assets/readme/providers-light.webp" alt="Settings, Model providers: the connected providers and their models">
-      </picture>
-      <h3>Bring your own models</h3>
-      Connect the providers you already use; each agent names the model it runs on. Keys stay on this computer.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/btw-dark.webp">
-        <img src="documents/assets/readme/btw-light.webp" alt="A side question answered in the Side questions tab beside the chat">
-      </picture>
-      <h3>Ask on the side</h3>
-      Type <code>/btw</code> to ask about the work without interrupting it. The answer never enters the agent's context.
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/phone-dark.webp">
-        <img src="documents/assets/readme/phone-light.webp" alt="The same chat on a phone">
-      </picture>
-      <h3>Take it with you</h3>
-      Connect the phone app by scanning a QR code. It shows the same chats, notifies you when the agent needs you, and lets you reply, approve or stop.
-    </td>
-  </tr>
-</table>
+Twelve soft palettes, each in light and dark, and each with its own matching gradient:
 
-## Install
+![Twelve theme pairs, light on the left and dark on the right](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/theme-pairs.jpg)
 
-**macOS and Linux**
+There are 17 more:
 
-```bash
-curl -fsSL https://openagentd.dev/install.sh | sh
-```
+| | Light | Dark |
+| :--- | :--- | :--- |
+| **Four colors** | Light | Dark |
+| **Blue** | Glacier Light | Glacier Dark |
+| **Green** | Matcha Light | Pine Dark |
+| **Pink** | Rose Light | Berry Dark |
+| **Warm** | Cream Light | Espresso Dark |
+| **Purple** | Iris Light | Plum Dark |
+| **True black** | | Midnight |
+| **Colorblind-friendly** | Colorblind Light | Colorblind Dark |
+| **High contrast** | High Contrast Light | High Contrast Dark |
 
-**Windows** (PowerShell)
+* **Colorblind** themes mark added and removed lines in blue and orange, and keep code colors distinct for red-green color blindness.
+* **Midnight** and **High Contrast** start without the color wash. Pick a palette in Studio if you want it there.
+* **Day and night:** run **Gradient Themes: Follow System Light / Dark Mode** from the Command Palette to switch along with your system.
 
-```powershell
-irm https://openagentd.dev/install.ps1 | iex
-```
+## Gradient Studio
 
-**Homebrew** (macOS, Apple Silicon)
+![Gradient Studio in light and dark](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/studio.jpg)
 
-```bash
-brew install --cask lthoangg/tap/openagentd
-```
+* **Roll the dice** for a new look, or browse 42 palettes and mix your own.
+* **Breathe** lets the colors drift slowly while you work.
+* **Save as Theme** turns any palette into a regular light and dark theme.
+* **Pin to Project** gives a project its own colors, so you can tell your windows apart.
+* **Copy Code** shares a palette as a short code. Your palettes also follow you through Settings Sync.
+* **Color each part separately:** editor, explorer, chat, terminal, bars, selection and code.
 
-The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). Windows builds are not code-signed yet, so Windows may ask you to confirm the first launch.
+## Shortcuts
 
-**iPhone, iPad and Android.** The apps connect to OpenAgentd on your computer, so the work still happens there. Get the iOS app on the [App Store](https://apps.apple.com/app/openagentd/id6831600179) and the Android APK from the [latest release](https://github.com/lthoangg/openagentd/releases/latest); see the [iOS](https://openagentd.dev/download/ios/) and [Android](https://openagentd.dev/download/android/) guides. <!-- copy-check: ignore -->
+| Action | `Alt/Option + Shift +` |
+| :--- | :---: |
+| Open Studio | `P` |
+| Random palette | `G` |
+| Previous palette | `Z` |
+| Color wash on / off | `0` |
+| Stronger / softer | `=` / `-` |
+| Breathe | `B` |
+| One wash / separate panels | `S` |
+| Code color mode | `C` |
+| Swap corner colors | `R` |
 
-<details>
-<summary><b>Command line only</b>: script the agent, run it in CI, or serve the apps from a machine without a desktop</summary>
+To change them, open **Keyboard Shortcuts** and search for `Gradient Themes`.
 
-Install just the backend:
+## Questions
 
-```bash
-curl -fsSL https://openagentd.dev/install.sh | sh -s -- --cli
-agentd run "Summarize this project"
-git diff | agentd run "Review this change" --output result
-agentd server start                       # serve the desktop and phone apps
-```
+**VS Code says my installation "appears to be corrupt".**
+That's expected. Themes can't draw gradients on their own, so the color wash adds its styles to one of VS Code's own files, and VS Code notices the change. Click the gear on the message and choose **Don't Show Again**.
 
-`agentd --help` lists every command. On Windows, use `& ([scriptblock]::Create((irm https://openagentd.dev/install.ps1))) -Cli`.
+**How do I remove it?**
+Run **Gradient Themes: Disable Gradient Overlay** to put that file and your editor settings back. The themes still work without the wash. Uninstalling the extension does the same cleanup.
 
-</details>
+**The gradient isn't showing.**
+Reload the window first. On a Mac, VS Code may also need permission under **System Settings > Privacy & Security > App Management**. If a VS Code update removes the wash, the extension adds it back and asks you to reload.
 
-The [release notes](https://github.com/lthoangg/openagentd/releases) say what changed in each version.
+**Will it slow VS Code down?**
+Typing and idle use stay close to plain VS Code. Scrolling takes some extra graphics work, because every code word is painted with a gradient. On battery, you can turn **Syntax** off in Studio to avoid that.
 
-## Build from source
+**Does it collect anything?**
+No. Usage events are only written to an Output panel on your own computer, and nothing is sent to me or anyone else. The one command that goes online, **Show Extension Telemetry & Marketplace Stats**, only looks up public download and star counts when you run it.
 
-You need Bun, stable Rust and Zig. [CONTRIBUTING.md](CONTRIBUTING.md#quick-start) has the exact versions and the commands; `make dev` starts the backend and the web UI.
+**Does it work in Cursor, Windsurf or Antigravity?**
+It's made to work in editors built on VS Code, but VS Code itself gets the most testing. If you can't find it in your editor's store, download the `.vsix` file from the [latest release](https://github.com/iamqazolp/vscode-gradient-themes/releases/latest) and run **Extensions: Install from VSIX...** from the Command Palette. If something looks off, please [open an issue](https://github.com/iamqazolp/vscode-gradient-themes/issues).
 
-## Community
+---
 
-- [Discord](https://discord.gg/cz6GQHQUMg) and the [Facebook group](https://www.facebook.com/groups/1256361676707935) for questions and chat.
-- [Issues](https://github.com/lthoangg/openagentd/issues) for bugs, requests and the roadmap.
-- [Security policy](SECURITY.md) to report a vulnerability privately.
-- [Sponsor the project](https://github.com/sponsors/lthoangg) on GitHub Sponsors.
-
-OpenAgentd is open source under the [Apache 2.0 license](LICENSE).
+MIT © [iamqazolp](https://github.com/iamqazolp) · [Changelog](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/CHANGELOG.md) · [Make your own theme](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/COLOR_GUIDE.md)

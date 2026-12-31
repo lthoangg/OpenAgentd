@@ -30,6 +30,8 @@
 //!   endpoint's own `400 unsupported_content` gets the same message
 //!   ([`IMAGE_LINK`]); neither is retried. With a video in the request that
 //!   400 is about the video, and the agent sends the request without it.
+//! - It refuses a request with more than [`MAX_PICTURES`] images, so the
+//!   oldest are left out of a longer one ([`newest_pictures`]).
 //! - The models and the allowance are read from the endpoint with the same
 //!   token ([`hosted`]); this crate names no model and keeps what it read
 //!   for the account that read it only.
@@ -70,6 +72,13 @@ const PINNED_BASE_URL: &str = "https://model.openagentd.dev/v1";
 pub const UNAVAILABLE: &str = "The free model is not available right now.";
 pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the free model.";
 pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
+
+/// The most images the endpoint takes in one request.
+const MAX_PICTURES: usize = 64;
+/// How many leave at a time past that. Leaving one out changes the request
+/// from there on, which the prompt cache then misses; in batches, most calls
+/// keep the start of the one before.
+const PICTURE_BATCH: usize = 16;
 
 /// Whether the hosted model is on (anything but `OPENAGENTD_HOSTED_MODEL=off`).
 pub fn enabled() -> bool {
@@ -204,6 +213,28 @@ fn has_image_link(messages: &[ChatMessage]) -> bool {
     })
 }
 
+/// `messages` with a note in place of the oldest images when they hold more
+/// than [`MAX_PICTURES`]; `None` when all may go.
+fn newest_pictures(messages: &[ChatMessage]) -> Option<Vec<ChatMessage>> {
+    fn is_picture(b: &ContentBlock) -> bool {
+        matches!(b, ContentBlock::ImageUrl { .. } | ContentBlock::ImageData { .. })
+    }
+    let count = |m: &ChatMessage| match m {
+        ChatMessage::User { parts: Some(p), .. } | ChatMessage::Tool { parts: Some(p), .. } => p.iter().filter(|b| is_picture(b)).count(),
+        _ => 0,
+    };
+    let over = messages.iter().map(count).sum::<usize>().checked_sub(MAX_PICTURES).filter(|n| *n > 0)?;
+    let mut out = messages.to_vec();
+    let pictures = out.iter_mut().filter_map(|m| match m {
+        ChatMessage::User { parts, .. } | ChatMessage::Tool { parts, .. } => parts.as_mut(),
+        _ => None,
+    });
+    for b in pictures.flatten().filter(|b| is_picture(b)).take(over.next_multiple_of(PICTURE_BATCH)) {
+        *b = ContentBlock::text("[Older image left out to fit the request. Open it again if you need it.]");
+    }
+    Some(out)
+}
+
 /// The `error.code` of the endpoint's refusal.
 fn error_code(e: &ProviderError) -> Option<String> {
     let ProviderError::Http { body, .. } = e else { return None };
@@ -276,6 +307,8 @@ impl HostedModelProvider {
         if has_image_link(messages) {
             return Err(ProviderError::Invalid(IMAGE_LINK.into()));
         }
+        let fewer = newest_pictures(messages);
+        let messages = fewer.as_deref().unwrap_or(messages);
         let handler = CompletionsHandler::new(&self.model, &self.base_url, vec![], CompletionsDialect::Legacy);
         let headers = call_headers(merged);
         // The session's own id first: its subagents share its cache key.

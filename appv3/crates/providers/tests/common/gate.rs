@@ -79,6 +79,12 @@ pub fn clips(request: &Value) -> Vec<String> {
     parts.filter(|p| p["type"] == "file").map(|p| p["file"]["file_id"].as_str().unwrap().to_string()).collect()
 }
 
+/// The pictures in a request's messages, in order.
+pub fn pictures(request: &Value) -> Vec<String> {
+    let parts = request["messages"].as_array().unwrap().iter().filter_map(|m| m["content"].as_array()).flatten();
+    parts.filter(|p| p["type"] == "image_url").map(|p| p["image_url"]["url"].as_str().unwrap().to_string()).collect()
+}
+
 #[derive(Clone)]
 pub struct Gate {
     pub url: String,
@@ -177,8 +183,11 @@ impl Gate {
         )
     }
 
-    /// Why the endpoint refuses a chat call over its clips.
+    /// Why the endpoint refuses a chat call over its pictures or clips.
     fn clip_refusal(st: &mut State, request: &Value) -> Option<(u16, String)> {
+        if pictures(request).len() > 64 {
+            return Some((400, json!({"error": {"code": "too_many_images"}}).to_string()));
+        }
         let named = clips(request);
         let newest = named.last()?;
         if let Some((status, error)) = st.clip_script.pop_front() {

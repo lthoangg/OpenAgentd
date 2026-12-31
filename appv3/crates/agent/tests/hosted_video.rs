@@ -10,7 +10,7 @@ use appv3_providers::factory::build_provider;
 use appv3_providers::hosted_model::{self, BASE_URL_ENV, FLAG_ENV};
 use std::sync::Arc;
 
-use crate::hosted_gate::{clips, Gate, Tokens};
+use crate::hosted_gate::{clips, pictures, Gate, Tokens};
 
 struct Chat {
     lead: lead::Lead,
@@ -115,6 +115,24 @@ async fn a_video_the_model_server_cannot_read_is_left_out_and_the_turn_goes_on()
     chat.say("go on").await;
     assert_eq!(chat.last().0, 0);
     assert_eq!(chat.gate.calls().iter().filter(|c| c.status == 400).count(), 1);
+}
+
+/// More pictures than the endpoint takes: the oldest are left out, and the
+/// model is not taken for one that sees none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_chat_with_seventy_pictures_still_sends_the_newest() {
+    use appv3_providers::images::fixtures;
+    let chat = Chat::start(&[]).await;
+    for n in 1..=70 {
+        std::fs::write(chat.lead.dir.join(format!("{n}.png")), fixtures::png(16 + n, 16)).unwrap();
+        chat.say(&format!("look [read={n}.png]")).await;
+    }
+    let calls = chat.gate.calls();
+    assert!(calls.iter().all(|c| c.status == 200), "{:?}", calls.iter().map(|c| c.status).collect::<Vec<_>>());
+    let sent = pictures(&chat.gate.last().json());
+    let width = |url: &String| appv3_providers::images::dimensions_b64(url.split_once(',').unwrap().1).unwrap().0;
+    assert_eq!(sent.iter().map(width).collect::<Vec<_>>(), (17..=70).map(|n| 16 + n).collect::<Vec<_>>());
+    assert!(appv3_providers::registry::may_take_images(Some("agentd:hosted-model")));
 }
 
 /// A format the endpoint does not take costs no upload.

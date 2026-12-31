@@ -245,7 +245,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
         <><span className="font-mono">{modelId ?? (settings.modelPending ? 'Model' : model)}</span> · Change ({sessionSettingsShortcut})</>,
       )}
       {(showThinking || showAccount) && (
-        <span className="flex min-w-0 shrink-0 items-center text-(--color-text-muted) @max-[520px]:text-meta">
+        <span className="flex min-w-0 shrink items-center text-(--color-text-muted) @max-[520px]:text-meta">
           <span className="@max-[520px]:hidden">{separator}</span>
           {showThinking && menu(
             'thinking',
@@ -257,7 +257,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
               aria-haspopup="dialog"
               className={partClass}
             >
-              <span className="whitespace-nowrap">{level ?? 'Auto'}</span>
+              <span className="shrink-0 whitespace-nowrap">{level ?? 'Auto'}</span>
               {last === 'thinking' && chevron}
             </button>,
           )}
@@ -272,7 +272,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
               aria-haspopup="dialog"
               className={partClass}
             >
-              <span className="max-w-[9rem] truncate whitespace-nowrap">{account}</span>
+              <span className="min-w-0 truncate whitespace-nowrap">{account}</span>
               {chevron}
             </button>,
           )}

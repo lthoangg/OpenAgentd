@@ -156,7 +156,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
   const parts: ReactNode[] = []
   // One line: the account truncates; duration and cost never wrap. Time and
   // model are on the prompt's row, and in the details below.
-  if (account) parts.push(<span key="account" data-turn-account className="min-w-0 max-w-[10rem] truncate">{account}</span>)
+  if (account) parts.push(<span key="account" data-turn-account className="min-w-0 truncate">{account}</span>)
   if (responseDurationMs !== undefined) parts.push(<span key="dur" className="shrink-0">{formatMetaDuration(responseDurationMs)}</span>)
   if (hasUsage) {
     parts.push(

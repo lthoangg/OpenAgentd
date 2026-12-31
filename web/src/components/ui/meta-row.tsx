@@ -1,7 +1,7 @@
 /**
  * MetaRow — the transcript row (DESIGN.md → Transcript rows): the content
- * on the left, a right-aligned 96px meta column for numbers (duration, exit
- * code, counts) so values line up down the transcript. 28px tall, 36px on
+ * on the left, right-aligned numbers after it (duration, exit code, counts),
+ * so values line up down the transcript and take no more room than they need. 28px tall, 36px on
  * touch. No icon gutter: the label (a tool name in mono, a plain word)
  * leads the row.
  *
@@ -18,7 +18,7 @@ const META_ROW_GRID =
 
 /** Right-aligned meta column: tabular mono numbers, muted. */
 const META_COL =
-  'flex min-w-24 items-center justify-end gap-1.5 font-mono phone:font-sans text-meta tabular-nums whitespace-nowrap text-(--color-text-muted)'
+  'flex items-center justify-end gap-1.5 font-mono phone:font-sans text-meta tabular-nums whitespace-nowrap text-(--color-text-muted)'
 
 type MetaRowProps = (
   | ({ as?: 'div' } & ComponentPropsWithRef<'div'>)

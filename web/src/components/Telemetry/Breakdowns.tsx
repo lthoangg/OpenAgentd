@@ -53,8 +53,9 @@ interface Column {
 /**
  * A breakdown as a small table: a header row, the name column first, then
  * right-aligned numeric columns with fixed widths, and a chevron when rows
- * filter the view. On phones the numbers drop under the name as labelled
- * pairs, so a long name keeps its room.
+ * filter the view. In a narrow card (a phone, or Usage beside the chat) the
+ * numbers drop under the name as labelled pairs, so a long name keeps its room.
+ * A table with more than four columns (Models) needs a wider card for them.
  */
 function BreakdownTable({
   nameHeader,
@@ -70,10 +71,10 @@ function BreakdownTable({
 }) {
   const template = `minmax(0,1fr) ${columns.map((c) => c.width).join(' ')}${filterable ? ' 0.75rem' : ''}`
   return (
-    <div style={{ '--breakdown-cols': template } as React.CSSProperties}>
+    <div className={columns.length > 4 ? '@container/many' : '@container/few'} style={{ '--breakdown-cols': template } as React.CSSProperties}>
       <div
         aria-hidden="true"
-        className="hidden gap-x-3 border-b border-(--color-border-subtle) px-3 py-1.5 text-meta text-(--color-text-muted) sm:grid sm:[grid-template-columns:var(--breakdown-cols)]"
+        className="hidden gap-x-3 border-b border-(--color-border-subtle) px-3 py-1.5 text-meta text-(--color-text-muted) @min-[420px]/few:grid @min-[560px]/many:grid @min-[420px]/few:[grid-template-columns:var(--breakdown-cols)] @min-[560px]/many:[grid-template-columns:var(--breakdown-cols)]"
       >
         <span>{nameHeader}</span>
         {columns.map((c) => <span key={c.label} className="text-right whitespace-nowrap">{c.header}</span>)}
@@ -150,7 +151,7 @@ function BreakdownRow({
           style={{ left: `${0.75 + (depth - 1) * 1.125 + 0.375}rem` }}
         />
       )}
-      <span className="grid items-baseline gap-x-3 gap-y-1 sm:[grid-template-columns:var(--breakdown-cols)]">
+      <span className="grid items-baseline gap-x-3 gap-y-1 @min-[420px]/few:[grid-template-columns:var(--breakdown-cols)] @min-[560px]/many:[grid-template-columns:var(--breakdown-cols)]">
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex min-w-0 items-center text-xs text-(--color-text)">
             {onSelect ? (
@@ -175,12 +176,12 @@ function BreakdownRow({
             {innerShare > 0 && <span className="block h-0.5 rounded-full bg-(--color-accent)/20" style={{ width: `${innerShare}%` }} />}
           </span>
         </span>
-        <span id={metricsId} className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-meta tabular-nums sm:contents">
+        <span id={metricsId} className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-meta tabular-nums @min-[420px]/few:contents @min-[560px]/many:contents">
           {metrics.map((m, i) => (
             <span
               key={columns[i]?.label ?? i}
               className={cn(
-                'whitespace-nowrap sm:text-right',
+                'whitespace-nowrap @min-[420px]/few:text-right @min-[560px]/many:text-right',
                 m.tone === 'error'
                   ? 'text-(--color-error)'
                   : m.tone === 'muted'
@@ -190,13 +191,13 @@ function BreakdownRow({
                       : 'text-(--color-text)',
               )}
             >
-              <span className="font-sans text-(--color-text-subtle) sm:sr-only">{columns[i]?.label} </span>
+              <span className="font-sans text-(--color-text-subtle) @min-[420px]/few:sr-only @min-[560px]/many:sr-only">{columns[i]?.label} </span>
               {m.value}
             </span>
           ))}
         </span>
         {filterable && (
-          <span aria-hidden="true" className="hidden text-(--color-text-subtle) sm:block">
+          <span aria-hidden="true" className="hidden text-(--color-text-subtle) @min-[420px]/few:block @min-[560px]/many:block">
             {onSelect ? <ChevronRight size={12} /> : null}
           </span>
         )}

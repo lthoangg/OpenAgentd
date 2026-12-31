@@ -5,9 +5,10 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 ## Transcript rows
 
 **Transcript rows** (`ui/meta-row.tsx`): tool calls, reader steps and file
-operations share one row: the content on the left and a right-aligned 96px
-meta column of tabular mono numbers (`33 ms`, `2.4 s`, `exit 1`), so values
-line up down the transcript. 28px, 36px on touch. No icon gutter: the real
+operations share one row: the content on the left, then right-aligned
+tabular mono numbers (`33 ms`, `2.4 s`, `exit 1`), so values line up down the
+transcript. The numbers take only the width they need, and the target is cut
+only when the row is full. 28px, 36px on touch. No icon gutter: the real
 tool name in mono leads (`shell`, `read`, `team`), then the target in
 mono, then a short result summary in muted sans. A file edit's lines
 added and removed (`+12 −3`) follow its target; its time stays in the

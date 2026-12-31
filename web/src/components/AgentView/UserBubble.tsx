@@ -30,6 +30,7 @@ import { useImageBox } from '@/lib/image-size'
 import { DURATIONS_S, EASINGS, cssEasing } from '@/lib/motion'
 import { replyLabel, type ReplyFrom, type SentFrom } from '@/utils/workspace-messages'
 import { TurnActionButton } from './TurnActionButton'
+import { MiddleCut } from '@/components/ui/middle-cut'
 
 // Loaded with the first message that holds a long paste.
 const PastedTextCard = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextCard')
@@ -300,7 +301,7 @@ function AttachmentStrip({ attachments }: { attachments: MessageAttachment[] }) 
 
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex max-w-full flex-wrap justify-end gap-2">
         {items.map((item, idx) => (
           <AttachmentThumb
             key={item.src || idx}
@@ -359,12 +360,12 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       type="button"
       onClick={onOpen}
       title={item.name}
-      className="flex items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover)"
+      className="flex max-w-full min-w-0 items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover)"
     >
       <span className="shrink-0 text-(--color-text-muted)">
         <FileTypeIcon name={item.name} size={14} />
       </span>
-      <span className="max-w-40 truncate">{item.name}</span>
+      <MiddleCut text={item.name} />
     </button>
   )
 }

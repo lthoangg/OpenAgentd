@@ -500,7 +500,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         {memoryOutcome && <MemoryChips outcome={memoryOutcome} />}
         {teamTarget?.createdWorktree && (
           <span
-            className="inline-flex max-w-[60%] items-center gap-1 align-middle text-meta text-(--color-text-muted)"
+            className="inline-flex max-w-full min-w-0 items-center gap-1 align-middle text-meta text-(--color-text-muted)"
             data-created-worktree=""
           >
             <GitBranch size={12} aria-hidden="true" className="shrink-0 text-(--accent-orange-text)" />

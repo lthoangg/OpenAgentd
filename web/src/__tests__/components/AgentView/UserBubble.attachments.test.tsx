@@ -67,4 +67,13 @@ describe("UserBubble attachments", () => {
     expect(openAttachment).not.toHaveBeenCalled()
     expect(screen.getByRole("dialog")).toBeTruthy()
   })
+
+  it("keeps the end of a long file name, where versions differ", () => {
+    const name = "quarterly-usage-report-2026-q4-final.pdf"
+    render(<AgentView blocks={[prompt({ ...report, filename: name, original_name: name })]} currentBlocks={[]} isWorking={false} fileRefOpener={opener()} />)
+
+    const label = screen.getByTitle(name).querySelector("[data-middle-cut]")
+    expect(label?.textContent).toBe(name)
+    expect(label?.lastElementChild?.textContent).toBe("q4-final.pdf")
+  })
 })

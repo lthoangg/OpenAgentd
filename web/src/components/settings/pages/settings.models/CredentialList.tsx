@@ -38,6 +38,9 @@ const COOLDOWN_LABEL: Record<string, string> = {
   quota: 'Usage limit reached',
   spend_limit: 'Spend limit reached',
   auth: 'Rejected',
+  // A usage reading said the account is at its limit; the server cooled it
+  // until the reset, so the row says so like the numbers do.
+  usage_limit: 'Usage limit reached',
 }
 
 /** Ticks only while mounted, i.e. only for a credential that is cooling down. */
@@ -78,7 +81,10 @@ function StatusChips({ c, ctx, limit }: { c: StoredCredential; ctx: RowContext; 
   if (ctx.envPinned) return <Chip>Standby</Chip>
   return (
     <>
-      {c.next && ctx.count > 1 && <StatusChip status={STATUS.next} />}
+      {/* Never next to "Skipped": a used-up reading is the fact the server
+          turns into the cooldown that takes the account out of the rotation,
+          so the row drops "Next" as soon as its own numbers say so. */}
+      {c.next && ctx.count > 1 && !limit && <StatusChip status={STATUS.next} />}
       {limit && <CooldownPill reason={limit.reason} until={limit.resetsAt} />}
       {c.status === 'ready' && !limit && <StatusChip status={STATUS.ready} />}
       {c.status === 'disabled' && <Chip>Hidden</Chip>}

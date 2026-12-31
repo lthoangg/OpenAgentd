@@ -353,7 +353,9 @@ pub async fn get_usage(provider: &str, credential_id: Option<&str>, force: bool)
         })
         .await?;
     if let Some(id) = resolved.as_deref() {
-        appv3_core::credentials::note_nearly_full(provider, id, nearly_full_until(&usage, chrono::Utc::now().timestamp() as f64));
+        let now = chrono::Utc::now().timestamp() as f64;
+        appv3_core::credentials::note_nearly_full(provider, id, nearly_full_until(&usage, now));
+        appv3_core::credentials::note_usage_limit(provider, id, limit_reached_until(&usage, now));
     }
     Ok(usage)
 }
@@ -379,9 +381,27 @@ fn nearly_full_until(usage: &Value, now: f64) -> Option<f64> {
     resets.reduce(f64::max).map(|at| at.min(now + READING_AGE_S))
 }
 
+/// Until when (unix seconds) a reading says its account is at an
+/// account-wide limit: the last of its reached limits that reset in the
+/// future. `None` with room, with no reset time, or when the limit has
+/// reset since. Only the first limit's windows are the account's, the
+/// others belong to one model; a spend cap counts from any limit (as
+/// `usageLimitReached` in `web/src/lib/run-settings.ts` reads them).
+fn limit_reached_until(usage: &Value, now: f64) -> Option<f64> {
+    let limits = usage.get("limits")?.as_array()?;
+    let windows = limits.first().into_iter().flat_map(|l| [&l["primary"], &l["secondary"]]);
+    let resets = windows
+        .filter(|w| w["used_percent"].as_f64().is_some_and(|p| p >= 100.0))
+        .chain(limits.iter().map(|l| &l["spend"]).filter(|s| s["reached"] == json!(true)))
+        .filter_map(|w| w["resets_at"].as_f64())
+        .filter(|at| *at > now);
+    resets.reduce(f64::max)
+}
+
 pub fn invalidate_usage(provider: &str, credential_id: Option<&str>) {
     if let Some(id) = credential_id {
         appv3_core::credentials::note_nearly_full(provider, id, None);
+        appv3_core::credentials::note_usage_limit(provider, id, None);
     }
     cache().invalidate(provider, credential_id.filter(|_| prov::supports_credential_usage(provider)));
 }
@@ -416,6 +436,9 @@ pub async fn consume_provider_reset(provider_id: &str, credential_id: Option<&st
         cache().invalidate_measurements(&key).await;
         if let Some(id) = key.credential.as_deref() {
             appv3_core::credentials::note_nearly_full(provider_id, id, None);
+            // The redeemed reset gives the account room: the reading's
+            // cooldown lifts, a refusal's stays.
+            appv3_core::credentials::note_usage_limit(provider_id, id, None);
         }
         return Ok(res);
     }
@@ -580,5 +603,24 @@ mod tests {
         assert_eq!(until(json!([{}, {"spend": {"reached": true, "resets_at": null}}])), Some(2800.0));
         assert_eq!(until(json!([])), None);
         assert_eq!(nearly_full_until(&json!({}), 1000.0), None);
+    }
+
+    /// What cools the whole account: an account-wide limit reached, with a
+    /// reset in the future. A model's own limit, a reached limit with no
+    /// reset time, and one that has reset since do not cool it.
+    #[test]
+    fn a_reading_cools_an_account_only_for_an_account_wide_limit_with_a_reset() {
+        let until = |limits: Value| limit_reached_until(&json!({"limits": limits}), 1000.0);
+        let window = |used: f64, at: Value| json!({"used_percent": used, "resets_at": at});
+        assert_eq!(until(json!([{"primary": window(100.0, json!(1600))}])), Some(1600.0));
+        assert_eq!(until(json!([{"primary": window(20.0, json!(1600)), "secondary": window(100.0, json!(2000))}])), Some(2000.0), "the last of the account's windows");
+        assert_eq!(until(json!([{"primary": window(99.9, json!(1600))}])), None, "not reached");
+        assert_eq!(until(json!([{}, {"primary": window(100.0, json!(9000))}])), None, "another model's limit");
+        assert_eq!(until(json!([{"primary": window(100.0, Value::Null)}])), None, "no reset time");
+        assert_eq!(until(json!([{"primary": window(100.0, json!(900))}])), None, "it has reset since");
+        assert_eq!(until(json!([{}, {"spend": {"reached": true, "resets_at": json!(1500)}}])), Some(1500.0), "a spend cap is the account's");
+        assert_eq!(until(json!([{"spend": {"reached": true, "resets_at": Value::Null}}])), None);
+        assert_eq!(until(json!([])), None);
+        assert_eq!(limit_reached_until(&json!({}), 1000.0), None);
     }
 }

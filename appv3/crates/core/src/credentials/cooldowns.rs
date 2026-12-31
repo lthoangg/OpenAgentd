@@ -29,7 +29,7 @@ fn load(path: &Path) -> io::Result<Deadlines> {
     };
     let mut values: Deadlines = serde_json::from_slice(&data)?;
     let now = now_s();
-    values.retain(|_, v| v.until > now && matches!(v.reason.as_str(), "rate_limit" | "quota" | "spend_limit"));
+    values.retain(|_, v| v.until > now && matches!(v.reason.as_str(), "rate_limit" | "quota" | "spend_limit" | "usage_limit"));
     Ok(values)
 }
 

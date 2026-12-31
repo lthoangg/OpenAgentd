@@ -573,6 +573,32 @@ describe('ProviderCard — an account whose usage is used up', () => {
     expect(mockUsage.mock.calls[0][1]).toBe('cred_me')
   })
 
+  it('never shows Next next to Skipped: the account the usage says is used up is not next', async () => {
+    mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 2 * 86_400)))
+    renderCard({
+      ...codex,
+      stored_credentials: [
+        credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, next: true }),
+        credential({ id: 'cred_team', label: 'team@example.com', kind: 'oauth', hint: null }),
+      ],
+    })
+    await fireEvent.click(await screen.findByRole('button', { name: 'Refresh usage for me@example.com' }))
+    const row = rows('Codex accounts')[0]
+    expect(await within(row).findByText(/Usage limit reached · resets in 48h/)).toBeTruthy()
+    expect(within(row).queryByText('Next')).toBeNull()
+    expect(within(row).getByText('Skipped until its limit resets.')).toBeTruthy()
+  })
+
+  it('names a cooldown a usage reading set the same way the numbers do', () => {
+    renderCard({
+      ...codex,
+      stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, status: 'cooling_down', cooldown_reason: 'usage_limit', cooldown_until: nowS() + 2 * 3600 })],
+    })
+    const row = rows('Codex accounts')[0]
+    expect(within(row).getByText(/Usage limit reached · resets in 2h/)).toBeTruthy()
+    expect(within(row).getByText('Skipped until its limit resets.')).toBeTruthy()
+  })
+
   it('stays Ready while every window has room, or once a used-up window has reset', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(64, nowS() + 86_400)))
     const view = renderCard(oneAccount())

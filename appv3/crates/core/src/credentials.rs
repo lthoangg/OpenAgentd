@@ -377,9 +377,15 @@ pub use cooldowns::enable_shared_cooldowns;
 pub struct Cooldown {
     /// Unix seconds when it becomes eligible again.
     pub until: f64,
-    /// `rate_limit`, `quota`, `spend_limit`, or `auth`.
+    /// `rate_limit`, `quota`, `spend_limit`, `usage_limit`, or `auth`.
     pub reason: String,
 }
+
+/// Why a credential is cooling because a usage reading said its account is
+/// at a limit, not because a request was refused. Its own reason, so a
+/// reading's cooldown lifts when a later reading says the account has room,
+/// while one a refused request set stays until it expires.
+const USAGE_LIMIT: &str = "usage_limit";
 
 /// How long a session keeps its credential after its last request. Any
 /// prompt cache is gone by then, so it may as well take a new turn.
@@ -467,7 +473,7 @@ pub fn now_s() -> f64 {
 /// Skip `id` until `until` (unix seconds). A later deadline wins.
 pub fn set_cooldown(provider_id: &str, id: &str, until: f64, reason: &str) {
     let value = Cooldown { until, reason: reason.to_string() };
-    if matches!(reason, "rate_limit" | "quota" | "spend_limit") && cooldowns::save(provider_id, id, Some(&value)) {
+    if matches!(reason, "rate_limit" | "quota" | "spend_limit" | "usage_limit") && cooldowns::save(provider_id, id, Some(&value)) {
         return;
     }
     let mut s = state().lock().unwrap();
@@ -524,6 +530,21 @@ pub fn note_nearly_full(provider_id: &str, id: &str, until: Option<f64>) {
         Some(at) => s.nearly_full.insert(key, at),
         None => s.nearly_full.remove(&key),
     };
+}
+
+/// What a usage reading says of a credential: an account-wide limit is
+/// reached until `until` (unix seconds), or the account has room again
+/// (`None`). The pool skips it like any cooldown — a new session starts
+/// elsewhere, and a session on it moves on. Only a reading's own cooldown
+/// lifts with a later reading; one a refused request set stays.
+pub fn note_usage_limit(provider_id: &str, id: &str, until: Option<f64>) {
+    match until {
+        Some(at) => set_cooldown(provider_id, id, at, USAGE_LIMIT),
+        // A refusal's cooldown, or one that replaced the reading's with a
+        // longer deadline, stays: only the reading's own lifts.
+        None if cooldown(provider_id, id).is_some_and(|c| c.reason == USAGE_LIMIT) => clear_cooldown(provider_id, id),
+        None => {}
+    }
 }
 
 /// The credential the next new session starts on (see [`claim`]). Read-only:
@@ -844,6 +865,67 @@ mod tests {
         assert_eq!(["s5", "s6"].map(on), ["a", "a"], "an old reading no longer counts");
         note_nearly_full(pid, "b", None);
         assert_eq!(on("s7"), "b");
+    }
+
+    /// A usage reading that says an account-wide limit is reached cools the
+    /// account until its reset, like a refusal would: a new session starts
+    /// elsewhere instead of there only to be refused and move on.
+    #[test]
+    fn a_usage_reading_cools_the_account_until_its_limit_resets() {
+        let pid = "test-usage-limit";
+        let (a, b) = (cred("a", "1"), cred("b", "2"));
+        let enabled = vec![&a, &b];
+        note_usage_limit(pid, "a", Some(now_s() + 600.0));
+        assert_eq!(cooldown(pid, "a").unwrap().reason, "usage_limit");
+        assert_eq!(select(pid, &enabled).unwrap().id, "b", "a new session starts elsewhere");
+        assert_eq!(claim(pid, "s1", &enabled).unwrap().id, "b");
+    }
+
+    /// A longer cooldown stays: a reading never shortens one a refusal set,
+    /// and a refusal never shortens one a reading set.
+    #[test]
+    fn a_longer_cooldown_stays_when_another_arrives() {
+        let pid = "test-usage-limit-longer";
+        set_cooldown(pid, "a", now_s() + 3600.0, "quota");
+        note_usage_limit(pid, "a", Some(now_s() + 600.0));
+        let cd = cooldown(pid, "a").unwrap();
+        assert_eq!(cd.reason, "quota", "a refusal's longer wait stays");
+        assert!(cd.until > now_s() + 3000.0);
+        note_usage_limit(pid, "b", Some(now_s() + 3600.0));
+        set_cooldown(pid, "b", now_s() + 60.0, "rate_limit");
+        assert_eq!(cooldown(pid, "b").unwrap().reason, "usage_limit", "the reading's longer wait stays");
+    }
+
+    /// A later reading that says the account has room lifts only the
+    /// cooldown a reading set; one a refused request set stays.
+    #[test]
+    fn a_room_reading_lifts_only_the_cooldown_a_reading_set() {
+        let pid = "test-usage-limit-room";
+        note_usage_limit(pid, "a", Some(now_s() + 600.0));
+        note_usage_limit(pid, "a", None);
+        assert!(cooldown(pid, "a").is_none(), "the reading's own cooldown lifts");
+        set_cooldown(pid, "b", now_s() + 600.0, "quota");
+        note_usage_limit(pid, "b", None);
+        assert_eq!(cooldown(pid, "b").unwrap().reason, "quota", "a refusal's stays");
+        note_usage_limit(pid, "c", Some(now_s() + 60.0));
+        set_cooldown(pid, "c", now_s() + 3600.0, "quota");
+        note_usage_limit(pid, "c", None);
+        assert_eq!(cooldown(pid, "c").unwrap().reason, "quota", "a refusal that replaced it stays");
+    }
+
+    /// With every account at its limit the fallback stays: the one that
+    /// recovers first serves, as when every cooldown came from a refusal.
+    #[test]
+    fn when_every_account_is_at_its_limit_the_first_to_recover_is_chosen() {
+        let pid = "test-usage-limit-all";
+        let (a, b) = (cred("a", "1"), cred("b", "2"));
+        let enabled = vec![&a, &b];
+        note_usage_limit(pid, "a", Some(now_s() + 600.0));
+        note_usage_limit(pid, "b", Some(now_s() + 60.0));
+        assert_eq!(select(pid, &enabled).unwrap().id, "b");
+        assert_eq!(claim(pid, "s1", &enabled).unwrap().id, "b");
+        let wait = earliest_recovery(pid, &enabled, None).unwrap();
+        assert!((50.0..=60.0).contains(&wait), "{wait}");
     }
 
     #[test]

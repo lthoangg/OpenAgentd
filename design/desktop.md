@@ -69,7 +69,8 @@ The Windows window has no system frame (`decorations: false`, shadow kept,
 draws Minimize, Maximize (Restore Down when maximized) and Close at its right
 end the way Windows 11 does: 46px wide, the header's height, Segoe Fluent
 Icons glyphs, a `bg-key` hover and an `error` fill on Close, dimmed while the
-window is in the background, not tab stops. Resting the mouse on Maximize for
+window is in the background, not tab stops. They are on every screen: the
+starting, failed and crash screens too (`App.tsx`, `AppErrorBoundary`). Resting the mouse on Maximize for
 500ms opens Snap Layouts (`show_snap_layouts`, `caption.rs`), since Windows
 only asks a frame it draws. The header leaves the buttons' 138px empty, and
 `html[data-window-caption]` starts full-window viewers (`.below-window-caption`)

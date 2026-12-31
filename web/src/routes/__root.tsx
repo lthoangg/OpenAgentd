@@ -14,7 +14,6 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
 import { MacTitleBar } from '@/components/MacTitleBar'
-import { WindowCaptionButtons } from '@/components/WindowCaptionButtons'
 import { useDesktopCommands } from '@/lib/desktop-commands'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { lastRouteStorageKey, readSavedRoute, rememberRoute, resolveStartupRoute } from '@/lib/route-restore'
@@ -240,7 +239,6 @@ export function Root() {
       )}
       <SkipLink />
       <MacTitleBar />
-      <WindowCaptionButtons />
       <Suspense fallback={<RouteLoadingFallback />}>
         <Outlet />
       </Suspense>

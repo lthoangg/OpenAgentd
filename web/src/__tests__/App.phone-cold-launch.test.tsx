@@ -51,6 +51,7 @@ let openFails = false
 /** The server the shell is on before the launch check opens the computer. */
 let atLaunch: typeof noServer = noServer
 let taps: unknown[] = []
+mock.module('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({}) }))
 mock.module('@tauri-apps/api/core', () => ({
   invoke: async (command: string) => {
     switch (command) {

@@ -103,8 +103,14 @@ mock.module('@/components/LazyAppBackendDialog', () => ({
   AppBackendDialog: ({ open }: { open: boolean }) => open ? <div role="dialog">Server chooser</div> : null,
 }))
 
-mock.module('@/hooks/use-platform', () => ({
-  getPlatform: () => ({ isTauri: true, os: 'macos', isMacOverlay: true }),
+let os: 'macos' | 'windows' = 'macos'
+const platform = () => ({ isTauri: true, os, isMacOverlay: os === 'macos', isFullscreen: false })
+const realPlatform = await import('@/hooks/use-platform')
+mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: platform, usePlatform: platform }))
+const closeWindow = mock(async () => {})
+const startDragging = mock(async () => {})
+mock.module('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ close: closeWindow, startDragging, isMaximized: async () => false, onResized: async () => () => {} }),
 }))
 let isPhone = false
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => isPhone }))
@@ -120,6 +126,7 @@ mock.module('@/lib/backend-switch', () => ({ ...realBackendSwitch, returnFromBac
 
 beforeEach(() => {
   isPhone = false
+  os = 'macos'
   returnOutcome = 'switching'
   returnFromBackendSwitchMock.mockClear()
   window.sessionStorage.clear()
@@ -473,6 +480,23 @@ describe('App backend bootstrap', () => {
     } finally {
       timers.restore()
     }
+  })
+
+  // The Windows window has no system frame: without these it could not be closed.
+  it('has the window buttons while the Windows app starts and when it could not', async () => {
+    os = 'windows'
+    statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false, backend_starting: true }
+    render(<App />)
+    const starting = await screen.findByText('Starting OpenAgentd…')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(closeWindow).toHaveBeenCalledTimes(1)
+    fireEvent.mouseDown(starting, { buttons: 1 })
+    expect(startDragging).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => expect(backendErrorListener).not.toBeNull())
+    act(() => backendErrorListener?.({ payload: { message: 'boom' } }))
+    await screen.findByText("OpenAgentd couldn't start on this computer.")
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
   })
 
   it('says it is starting, with the way to another computer as a link', async () => {

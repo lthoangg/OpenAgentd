@@ -7,11 +7,13 @@ import { PreviewKeepAlive } from '@/components/Preview/PreviewKeepAlive'
 import { ServersScreen } from '@/components/phone/LazyServersScreen'
 import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
 import { QuietErrorBoundary } from '@/components/ViewErrorBoundary'
+import { WindowCaptionButtons } from '@/components/WindowCaptionButtons'
 import { Button } from '@/components/ui/button'
 import { Splash } from '@/components/ui/splash'
 import { useConnectLink } from '@/hooks/useConnectLink'
 import { useDynamicType } from '@/hooks/use-dynamic-type'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useTauriDrag } from '@/hooks/use-tauri-drag'
 import { useMobileViewportGuards } from '@/hooks/use-mobile-viewport'
 import { isMobileApp } from '@/lib/mobile-app'
 import { holdAppStart } from '@/lib/app-start'
@@ -194,6 +196,8 @@ function App() {
   return (
     <>
       {screen}
+      {/* Windows: over every screen, the starting and failed ones too. */}
+      <WindowCaptionButtons />
       <BackendSwitchScreen />
       {isMobileApp() && (
         <Suspense fallback={null}>
@@ -226,6 +230,7 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
   onBackendDialogOpenChange: (open: boolean) => void
   backendPrefill?: AppBackendPrefill | null
 }) {
+  const dragHandlers = useTauriDrag()
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   // Shown only when the clipboard refuses, so the details can be selected.
   const [details, setDetails] = useState<string | null>(null)
@@ -252,8 +257,9 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
   )
 
   const back = switchingTo && onSwitchBack ? <BackendSwitchBack placement="inline" onBack={onSwitchBack} /> : null
+  // The window has no title bar of its own yet: a press on the bare screen moves it.
   return (
-    <>
+    <div className="contents" {...dragHandlers}>
       {!unavailable ? (
         <Splash
           label="Loading OpenAgentd"
@@ -278,7 +284,7 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
         </Splash>
       )}
       <AppBackendDialog open={backendDialogOpen} onOpenChange={onBackendDialogOpenChange} prefill={backendPrefill} />
-    </>
+    </div>
   )
 }
 

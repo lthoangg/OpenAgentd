@@ -14,6 +14,7 @@ import { Component, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Splash } from '@/components/ui/splash'
+import { WindowCaptionButtons } from '@/components/WindowCaptionButtons'
 
 // Its own copy of the labels: this file imports almost nothing (see above).
 const COPY_LABEL = { idle: 'Copy details', copied: 'Copied', failed: "Couldn't copy" } as const
@@ -62,20 +63,25 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
     if (error === null) return this.props.children
 
     return (
-      <Splash
-        tone="alert"
-        title="Something went wrong"
-        message="The app hit an unexpected error and could not continue."
-        actions={(
-          <>
-            <Button variant="primary" onClick={this.handleReload}>Reload</Button>
-            <Button variant="secondary" onClick={this.handleCopy}>{COPY_LABEL[copy]}</Button>
-          </>
+      <>
+        {/* The Windows app has no system frame, so a crash still needs Close. */}
+        <WindowCaptionButtons />
+        <Splash
+          tone="alert"
+          title="Something went wrong"
+          message="The app hit an unexpected error and could not continue."
+          actions={(
+            <>
+              <Button variant="primary" onClick={this.handleReload}>Reload</Button>
+              <Button variant="secondary" onClick={this.handleCopy}>{COPY_LABEL[copy]}</Button>
+
+      </>
         )}
       >
         {/* The raw message folds away, for a bug report (DESIGN.md → Rulebook 10). */}
         <ErrorDetails of="the app" error={error.message} className="flex flex-col items-center" />
       </Splash>
+      </>
     )
   }
 }

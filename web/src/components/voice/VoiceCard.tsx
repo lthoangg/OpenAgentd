@@ -22,6 +22,7 @@ const FAILURES: Record<VoiceFailure, { title: string; body: string; retry: boole
   denied: { title: 'The microphone is not allowed', body: "Allow it for OpenAgentd in the system's privacy settings, or in the browser's settings for this page.", retry: true },
   'no-microphone': { title: 'No microphone found', body: 'Connect one, then try again.', retry: true },
   busy: { title: 'The microphone is in use', body: 'Another app may be holding it. Close that app, then try again.', retry: true },
+  silent: { title: "OpenAgentd can't hear you", body: "No sound comes from the microphone. Check the sound input in the system's settings, then try again. What was heard so far is in the message.", retry: true },
   engine: { title: 'Speech recognition stopped', body: 'What was heard so far is in the message.', retry: true },
 }
 

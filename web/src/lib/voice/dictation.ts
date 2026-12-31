@@ -21,11 +21,13 @@ import type { SegmentHeard } from './splice'
 const IDLE_MS = 5 * 60_000
 /** Without a new word for this long the microphone goes off by itself. */
 const QUIET_MS = 60_000
+/** A microphone sends a piece every 80 ms, silence included: none for this long, and it does not work. */
+const NO_SOUND_MS = 3_000
 /** Pieces kept while a model loads: 30 s of speech. */
 const MAX_WAITING = 375
 
 export interface DictationEvents {
-  /** The microphone is on. */
+  /** Sound comes in: the microphone is on. */
   onLive: () => void
   onHeard: (heard: SegmentHeard) => void
   /** Loudness, 0 to 1, about 12 times a second. */
@@ -121,7 +123,7 @@ function microphoneFailure(error: unknown): VoiceFailure {
 }
 
 /** Open the microphone; returns what closes it. */
-async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) => void, onLost: () => void): Promise<() => void> {
+async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) => void, onLost: () => void, onBroken: () => void): Promise<() => void> {
   if (!window.isSecureContext) throw new VoiceError('insecure')
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') throw new VoiceError('unsupported')
   let stream: MediaStream
@@ -135,6 +137,8 @@ async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) =
     throw new VoiceError(microphoneFailure(error))
   }
   const context = new AudioContext()
+  // The device went wrong: no engine then closes the context or ends the track.
+  context.addEventListener('error', onBroken)
   const close = () => {
     for (const track of stream.getTracks()) {
       track.onended = null
@@ -178,11 +182,14 @@ export function startDictation({ language, microphone, events }: {
   let over = false
   let closeMicrophone: (() => void) | null = null
   let quiet: ReturnType<typeof setTimeout> | undefined
+  let deaf: ReturnType<typeof setTimeout> | undefined
+  let live = false
   let lastText = ''
 
   const end = () => {
     over = true
     clearTimeout(quiet)
+    clearTimeout(deaf)
     closeMicrophone?.()
     closeMicrophone = null
     engine.worker.onmessage = null
@@ -200,6 +207,11 @@ export function startDictation({ language, microphone, events }: {
   const stillSpeaking = () => {
     clearTimeout(quiet)
     quiet = setTimeout(() => { if (!over && !finishing) events.onQuiet() }, QUIET_MS)
+  }
+
+  const expectSound = () => {
+    clearTimeout(deaf)
+    deaf = setTimeout(() => fail('silent'), NO_SOUND_MS)
   }
 
   const open = (spoken: VoiceLanguage) => {
@@ -242,17 +254,22 @@ export function startDictation({ language, microphone, events }: {
   open(language)
   openMicrophone(microphone, ({ pcm, level }) => {
     if (over || finishing) return
+    expectSound()
+    if (!live) {
+      live = true
+      stillSpeaking()
+      events.onLive()
+    }
     events.onLevel(shownLevel(level))
     if (ready) post(engine, { type: 'audio', segment, pcm }, [pcm.buffer])
     else if (waiting.length < MAX_WAITING) waiting.push(pcm)
-  }, () => { if (!over && !finishing) events.onQuiet() }).then((close) => {
+  }, () => { if (!over && !finishing) events.onQuiet() }, () => { if (!finishing) fail('silent') }).then((close) => {
     if (over || finishing) {
       close()
       return
     }
     closeMicrophone = close
-    stillSpeaking()
-    events.onLive()
+    expectSound()
   }, (error: unknown) => fail(error instanceof VoiceError ? error.reason : 'engine', error))
 
   return {
@@ -267,6 +284,7 @@ export function startDictation({ language, microphone, events }: {
       if (over || finishing) return
       finishing = true
       clearTimeout(quiet)
+      clearTimeout(deaf)
       closeMicrophone?.()
       closeMicrophone = null
       if (ready) post(engine, { type: 'finish', segment })

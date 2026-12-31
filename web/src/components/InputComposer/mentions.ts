@@ -5,6 +5,7 @@
  * react-refresh (which forbids non-component exports from .tsx files).
  */
 import fuzzysort from 'fuzzysort'
+import { matchesPath } from '@/lib/path-match'
 
 /**
  * A workspace file or folder available to the user as an `@`-mention.
@@ -262,10 +263,10 @@ export function findCommittedMentions(
  *    yet know what to type.
  *
  *  Non-empty query:
- *    Fuzzy *subsequence* match against the path. Each query character must
- *    appear in the path, in order, but not necessarily contiguously — so
- *    ``dockcom`` matches ``docker-compose.yml``. Backed by ``fuzzysort``,
- *    which scores consecutive runs and word-boundary matches highest.
+ *    The query's words must be in the path, or be pieces that each begin a
+ *    word of it (``lib/path-match``), so ``dockcom`` matches
+ *    ``docker-compose.yml`` and a typo lists nothing. Ranked by
+ *    ``fuzzysort``, which scores consecutive runs and word starts highest.
  *
  *    On top of fuzzysort's score we apply a small directory bonus: a
  *    directory whose ``name`` (or path) matches gets surfaced above its
@@ -329,15 +330,15 @@ export function rankFileRefs(
   const lowerQuery = query.toLowerCase()
   const results = fuzzysort.go(query, refs, {
     key: 'path',
-    // Over-fetch a little so the dir bonus can reshuffle the head.
-    limit: limit * 2,
+    // Over-fetch: scattered matches go, and the dir bonus reshuffles the head.
+    limit: limit * 10,
     // fuzzysort only returns subsequence matches and its own floor already sits
     // around 0.24, so this mostly documents intent. Matches the 0.2 used by the
     // model pickers.
     threshold: 0.2,
   })
 
-  const adjusted = results.map((r) => {
+  const adjusted = results.filter((r) => matchesPath(r.obj.path, query)).map((r) => {
     const ref = r.obj
     let score = r.score
     if (ref.ignored) score -= IGNORED_FILE_PENALTY

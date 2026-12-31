@@ -45,6 +45,7 @@ import { useSlidingHighlight } from '@/hooks/useSlidingHighlight'
 import type { SessionStatus } from '@/components/Sidebar/SessionStatusMark'
 import { loadPaletteRecents, rememberPaletteRun } from '@/lib/palette-recents'
 import { foldText } from '@/lib/fold-text'
+import { matchesPath } from '@/lib/path-match'
 
 /** Nested list a command opens in place of running. */
 interface CommandPage {
@@ -185,19 +186,19 @@ const MAX_FILE_ROWS = 30
 /**
  * Files ranked with fuzzysort, the same engine the `@`-mention picker and the
  * model pickers use, so `dockcom` finds `docker-compose.yml` here too.
- * `limit` caps the work inside fuzzysort rather than filtering the whole
- * workspace into an intermediate array and slicing afterwards.
+ * `matchesPath` then drops paths whose letters are only scattered.
  */
 function rankFiles(files: WorkspaceFileInfo[], text: string, limit: number): WorkspaceFileInfo[] {
   if (!text) return files.slice(0, limit)
   return fuzzysort
     .go(text, files, {
       key: 'path',
-      // Over-fetch so gitignored files can sink below visible ones.
-      limit: limit * 2,
+      // Over-fetch: scattered matches go, and gitignored files sink below visible ones.
+      limit: limit * 10,
       // Matches the mention and model pickers.
       threshold: 0.2,
     })
+    .filter((r) => matchesPath(r.obj.path, text))
     .map((r) => ({ file: r.obj, score: r.obj.ignored ? r.score - IGNORED_FILE_PENALTY : r.score }))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)

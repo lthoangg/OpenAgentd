@@ -4,7 +4,7 @@
  * bar's server button) draw them, so every list holds the same computers.
  *
  * The dialog splits them (`useAccountRowParts`): the computer in use goes in
- * the list's "Connected to" card, the rest under "Account devices". Signed
+ * the list's "In use" card, the rest under "Account devices". Signed
  * out, that group holds one row that leads to Settings → Account devices.
  */
 import type { ReactNode } from 'react'

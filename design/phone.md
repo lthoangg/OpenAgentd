@@ -55,7 +55,7 @@ stack underneath.
 
 - **Computers** (`/servers`, `components/phone/ServersScreen`, loaded lazily)
   is the bottom level: a large **Computers** title and one muted line over
-  three groups: **Connected to** (an outlined card with the computer in
+  three groups: **In use** (an outlined card with the computer in
   use), **Local servers** (this computer and those added by address) and
   **Account devices**. Settings splits them: Local servers
   (`AppBackendPanel`) and Account devices. The row in use offers

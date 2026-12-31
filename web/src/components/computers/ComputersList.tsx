@@ -31,7 +31,7 @@ export function ComputersList({ untitled, touch, children }: { untitled: boolean
 }
 
 /**
- * One group of the list of computers: "Connected to" (the computer in use,
+ * One group of the list of computers: "In use" (the computer in use,
  * its card outlined), "Local servers" or "Account devices". A small muted
  * label above the card, an optional quieter note under it ("Signed in"), so
  * a narrow phone never crowds the two onto one line; a named group for

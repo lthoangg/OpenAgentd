@@ -383,7 +383,7 @@ describe('the account’s computers, in the one list', () => {
     expect(ran('cloud_open_computer')).toHaveLength(1)
   })
 
-  it('puts the computer the app is on through the account in Connected to, with no stray 127.0.0.1 row', async () => {
+  it('puts the computer the app is on through the account under In use, with no stray 127.0.0.1 row', async () => {
     const onOpenSessions = mock(() => {})
     shell(CONNECTED, { cloud_devices: () => [ME, MAC, LINUX], cloud_link_route: () => ({ route: 'relay' }) }, app({ base_url: BRIDGE, account_device: { device_id: 'dev-mac', fingerprint: '3F9A 21C4', kind: 'macos' } }))
     window.__OAD_API_BASE_URL__ = BRIDGE

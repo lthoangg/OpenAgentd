@@ -61,7 +61,7 @@ the computers saved by address, and the local network.
 - In a browser the window cannot prove a person asked (no desktop shell).
   `desktopShellStandIn` answers for it in `devices-add-phone`; Touch ID and
   the real shell are not driven, and neither is approving.
-- In a browser "Connected to" holds "This server" (the page's own server)
+- In a browser "In use" holds "This server" (the page's own server)
   and the dialog has no Account devices group: the account rows need the
   desktop shell.
 - The phone shell's own account (its Keychain, the scanner) is not in a

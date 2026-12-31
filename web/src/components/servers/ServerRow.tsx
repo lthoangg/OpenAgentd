@@ -8,7 +8,7 @@
  * row's one action (Use, Start and use, Chats ›, Details), then ⋯ with the
  * rest: an action sheet on touch (also on a long press), a menu at the
  * button elsewhere. The computer in use sits alone in the list's
- * "Connected to" card and draws its tile filled (`current`).
+ * "In use" card and draws its tile filled (`current`).
  */
 import { Cloud, Laptop, MoreHorizontal, Server, type LucideIcon } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
@@ -77,7 +77,7 @@ export function ServerRow({
   origin?: string
   /** The app talks to this computer now. */
   inUse: boolean
-  /** Drawn in the "Connected to" card: the tile is filled. */
+  /** Drawn in the "In use" card: the tile is filled. */
   current?: boolean
   /** ⋯: the row's other actions. A sheet on touch (and a long press), a menu elsewhere. */
   more?: ActionSheetItem[]

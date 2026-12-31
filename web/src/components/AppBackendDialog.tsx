@@ -9,7 +9,7 @@
  *
  * As tall as its list (`fit`). A plain header: "Computers", one line on
  * what the list is for, and × as a keycap button. The groups follow
- * (Connected to, Local servers, Account devices: signed out, one row leads
+ * (In use, Local servers, Account devices: signed out, one row leads
  * to Sign in), then a footer with Add by address and Local servers….
  */
 import { useRef } from 'react'

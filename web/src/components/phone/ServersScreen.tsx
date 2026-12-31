@@ -3,7 +3,7 @@
  *
  * The list of computers, as Settings → Local servers and Account devices list them
  * (``AppBackendPanel``, so connecting, keys and editing live in one place),
- * in groups: Connected to, Local servers, Account devices; under a large
+ * in groups: In use, Local servers, Account devices; under a large
  * "Computers" title and its one line, which hand over to the bar's small
  * title as they scroll away. The row in use offers **Chats ›**, which pushes its
  * session list back over this screen; a tap on another switches the app to

@@ -636,7 +636,7 @@ describe('the list of computers: use, in use, one close', () => {
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     const active = (await screen.findByText('Local CLI')).closest('[data-server-row]') as HTMLElement
-    const connected = screen.getByRole('group', { name: 'Connected to' })
+    const connected = screen.getByRole('group', { name: 'In use' })
     expect(Array.from(connected.querySelectorAll('[data-server-row]'))).toEqual([active])
     expect(active.hasAttribute('data-in-use')).toBe(true)
     expect(within(active).queryByRole('button', { name: /^Use / })).toBeNull()
@@ -725,7 +725,7 @@ describe('the list of computers: use, in use, one close', () => {
     expect(details.textContent).not.toContain('Address')
   })
 
-  it('lists a connected computer that is not saved, as its own row in Connected to', async () => {
+  it('lists a connected computer that is not saved, as its own row in In use', async () => {
     statusPayload = { ...statusPayload, base_url: 'http://10.0.0.9:4082' }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 

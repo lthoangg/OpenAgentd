@@ -176,8 +176,8 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     const back = page.getByRole("button", { name: "Back to Computers" })
     await back.tap()
     await expect(page.getByRole("heading", { name: "Computers" }).first()).toBeVisible()
-    // The computer in use, alone in "Connected to", goes back to its chats.
-    const connected = page.getByRole("group", { name: "Connected to" })
+    // The computer in use, alone in "In use", goes back to its chats.
+    const connected = page.getByRole("group", { name: "In use" })
     await expect(connected.locator("[data-server-row]")).toHaveCount(1)
     await expect(connected.getByRole("button", { name: /^Open sessions on / })).toBeVisible()
     await expect(page.locator("[data-computers-actions]").getByRole("button", { name: "Add by address" })).toBeVisible()

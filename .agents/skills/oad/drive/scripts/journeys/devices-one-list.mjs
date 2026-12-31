@@ -2,7 +2,7 @@
 // Sign in and no list; signed in, one sentence above the list, the
 // account's phone a row of it, and Sign out at the foot. Local servers holds
 // this computer and nothing of the account. The sidebar foot opens the list
-// of computers: "Connected to", then "Local servers" and, signed in, "Account
+// of computers: "In use", then "Local servers" and, signed in, "Account
 // devices" when they have rows, with Add by address and Local servers… at its foot; Local
 // servers… opens that page. Screens also go to STAGE_SHOTS/5.2 in both themes.
 // Feature notes: ../../features/devices.md
@@ -74,9 +74,9 @@ export default async function devicesOneList(ctx) {
       await page.getByRole("button", { name: /Change computer$/ }).click()
       const computers = page.getByRole("dialog", { name: "Computers" })
       await expect(computers.locator("[data-server-row]").first()).toBeVisible()
-      // The one in use sits alone in "Connected to": in a browser, the
+      // The one in use sits alone in "In use": in a browser, the
       // server that serves the page. A browser has no account rows.
-      const connected = computers.getByRole("group", { name: "Connected to" })
+      const connected = computers.getByRole("group", { name: "In use" })
       await expect(connected.locator("[data-server-row]")).toHaveCount(1)
       // A browser saves no servers, and an empty "Local servers" is not drawn.
       await expect(computers.getByRole("group", { name: "Local servers" })).toHaveCount(0)

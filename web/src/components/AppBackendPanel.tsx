@@ -7,7 +7,7 @@
  * link), and the phone's Computers screen shows it as its list. All
  * connection logic lives here; the hosts only provide chrome.
  *
- * Three groups: **Connected to**, an outlined card with the one computer the
+ * Three groups: **In use**, an outlined card with the one computer the
  * app talks to (a connected one that is not in the list too); **Local
  * servers**, this computer (the OpenAgentd inside the desktop app) and the
  * ones added by address; **Account devices** (`accountRows`, drawn by the
@@ -725,10 +725,10 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
           "Local servers" group stays mounted across, so Scan QR code is
           the same button before and after. */}
       {!loaded ? null : connectedRows.length > 0 ? (
-        <ComputerGroup id="connected" title="Connected to" current>{connectedRows}</ComputerGroup>
+        <ComputerGroup id="connected" title="In use" current>{connectedRows}</ComputerGroup>
       ) : accountParts ? accountParts('in_use') : null}
       {(!loaded || localRows.length > 0 || addRow) && (
-        <ComputerGroup id="local" title="Local servers" note="This computer and ones added by address">
+        <ComputerGroup id="local" title="Local servers" note={isDesktopShell() ? 'This computer and ones added by address' : 'Added by address'}>
           {loaded ? localRows : <ServerRowsSkeleton />}
           {loaded || canScanQr() ? addRow : null}
         </ComputerGroup>

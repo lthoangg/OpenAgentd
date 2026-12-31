@@ -38,7 +38,7 @@
  * bridge.
  *
  * `only` splits the rows for the list's groups: the computer in use goes in
- * its "Connected to" card (`in_use`), the rest under "Account devices"
+ * its "In use" card (`in_use`), the rest under "Account devices"
  * (`others`, with the notes above). Each row has one action, Use (or, in
  * use, Chats › on the phone and Details elsewhere), and ⋯ with Details.
  *
@@ -206,7 +206,7 @@ export function AccountComputerRows({
   if (only === 'in_use' && computers.length === 0) return null
   // In the list's groups: the one in use in its outlined card, the rest under "Account devices".
   const group = (node: ReactNode) => only === 'in_use'
-    ? <ComputerGroup id="connected" title="Connected to" current>{node}</ComputerGroup>
+    ? <ComputerGroup id="connected" title="In use" current>{node}</ComputerGroup>
     : only === 'others' ? <ComputerGroup id="account" title="Account devices" note="Signed in">{node}</ComputerGroup>
     : node
   if (builtinStopped && only !== 'in_use') {

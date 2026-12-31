@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { DIFF_LINE_INSET, DiffMark } from './DiffMark'
 import { diffRows } from './diff-rows'
 import type { DiffRow } from './diff-rows'
 import { LineWindow, scrollParent } from './LineWindow'
@@ -102,7 +103,7 @@ export function DiffPreview({ diff, autoScroll = true, wrap = true, layout = 'un
         className={sideways ? 'w-max min-w-full' : 'min-w-0'}
         // Only the drawn rows set the width, so an unwrapped diff reserves
         // its longest line's width up front: it does not change as it scrolls.
-        style={sideways ? { minWidth: `calc(${widest}ch + 1.25rem + ${gutter})` } : undefined}
+        style={sideways ? { minWidth: `calc(${widest}ch + ${DIFF_LINE_INSET} + ${gutter})` } : undefined}
         />
       </div>
     </>
@@ -162,7 +163,8 @@ function DiffRowView({ index, row, wrap, measure, gutter }: {
       <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta phone:text-meta text-(--color-text-subtle)">
         <span className="py-0.5 pr-1.5 whitespace-nowrap" style={{ width: gutter }}>{line.lineNo}</span>
       </div>
-      <pre className={cn('m-0 flex-1 px-2 py-0.5', wrap ? 'min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]' : 'whitespace-pre')}>{line.text}</pre>
+      <DiffMark kind={line.kind} />
+      <pre className={cn('m-0 flex-1 py-0.5 pr-2 pl-1', wrap ? 'min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]' : 'whitespace-pre')}>{line.text}</pre>
     </div>
   )
 }
@@ -187,7 +189,8 @@ function SplitHalf({ kind, lineNo, text, gutter, divider = false }: { kind: 'add
       <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-subtle)">
         <span className="py-0.5 pr-1.5 whitespace-nowrap" style={{ width: gutter }}>{lineNo}</span>
       </div>
-      <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words px-2 py-0.5 [overflow-wrap:anywhere]">{text}</pre>
+      <DiffMark kind={kind === 'empty' ? 'ctx' : kind} />
+      <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words py-0.5 pr-2 pl-1 [overflow-wrap:anywhere]">{text}</pre>
     </div>
   )
 }

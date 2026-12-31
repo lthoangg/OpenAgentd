@@ -381,3 +381,12 @@ describe("DiffView — LSP Diagnostics integration", () => {
     expect(screen.queryByRole("button", { name: /more line/ })).toBeNull()
   })
 })
+
+describe("changed lines", () => {
+  it("say added or removed with a sign, not only a colour", () => {
+    const patch = "*** Begin Patch\n*** Update File: a.ts\n@@\n same\n-old\n+new\n*** End Patch"
+    render(<DiffView toolName="patch" args={JSON.stringify({ patch_text: patch })} />)
+    const signs = screen.getAllByRole("img").map((mark) => [mark.getAttribute("aria-label"), mark.closest("div")?.querySelector("pre")?.textContent])
+    expect(signs).toEqual([["Removed", "old"], ["Added", "new"]])
+  })
+})

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Chip, type ChipTone } from '@/components/ui/chip'
+import { DiffMark } from '@/components/viewers/DiffMark'
 import { parseDiffMeta, parsePatchText, type DiffLine, type FileDiff } from './diffUtils'
 import { parsePartialJSON } from './displayText'
 import { isFailedResult } from './toolResultStatus'
@@ -99,7 +100,8 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
               <span className="w-9 py-0.5 pr-1.5">{line.num}</span>
             </div>
             {/* Code Line */}
-            <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words px-2 py-0.5 [overflow-wrap:anywhere]">{line.value}</pre>
+            <DiffMark kind={isAdded ? 'add' : isRemoved ? 'del' : 'ctx'} />
+            <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words py-0.5 pr-2 pl-1 [overflow-wrap:anywhere]">{line.value}</pre>
           </div>
         )
       })}

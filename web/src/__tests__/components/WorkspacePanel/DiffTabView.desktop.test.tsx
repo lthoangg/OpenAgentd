@@ -77,8 +77,8 @@ describe('DiffTabView on desktop', () => {
       Array.from(row.querySelectorAll('[data-split-side]')).map((side) => `${side.getAttribute('data-split-side')}:${side.textContent}`))
     expect(rows).toEqual([
       ['ctx:1keep', 'ctx:1keep'],
-      ['del:2gone one', 'add:2came'],
-      ['del:3gone two', 'empty:'],
+      ['del:2−gone one', 'add:2+came'],
+      ['del:3−gone two', 'empty:'],
       ['ctx:4tail', 'ctx:3tail'],
     ])
     // Side by side wraps in its columns: no Wrap toggle.

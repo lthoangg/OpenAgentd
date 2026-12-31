@@ -52,9 +52,19 @@ describe('DiffPreview content parsing', () => {
     const lines = Array.from({ length: 450 }, (_, i) => `+${i === 400 ? 'x'.repeat(300) : `line ${i}`}`)
     const { DiffPreview } = await import('@/components/viewers/DiffPreview')
     const { container } = render(<DiffPreview diff={['@@ -0,0 +1,450 @@', ...lines].join('\n')} wrap={false} />)
-    expect(container.querySelector<HTMLElement>('[data-line-window]')!.style.minWidth).toBe('calc(300ch + 1.25rem + max(2.25rem, calc(3ch + 0.5rem)))')
+    expect(container.querySelector<HTMLElement>('[data-line-window]')!.style.minWidth).toBe('calc(300ch + 2rem + max(2.25rem, calc(3ch + 0.5rem)))')
     // Its sideways scroller must not pass for the vertical one.
     expect(container.querySelector('[data-diff-wrap="off"]')!.className).toContain('overflow-y-hidden')
+  })
+
+  it.each(['unified', 'split'] as const)('marks changed lines with a sign a screen reader can read, outside the copied text (%s)', async (layout) => {
+    const { DiffPreview } = await import('@/components/viewers/DiffPreview')
+    const { container, getAllByRole } = render(<DiffPreview layout={layout} diff={['@@ -1,2 +1,2 @@', ' same', '-old', '+new'].join('\n')} />)
+    expect(getAllByRole('img').map((mark) => [mark.getAttribute('aria-label'), mark.textContent])).toEqual([['Removed', '−'], ['Added', '+']])
+    for (const mark of container.querySelectorAll('[data-diff-mark]')) {
+      expect(mark.closest('pre')).toBeNull()
+      expect(mark.closest('.select-none')).not.toBeNull()
+    }
   })
 
   it('renders removed/added lines whose content starts with -- or ++', async () => {

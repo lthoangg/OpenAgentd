@@ -574,7 +574,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   })
 
   it('never shows Next next to Skipped: the account the usage says is used up is not next', async () => {
-    mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 2 * 86_400)))
+    mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 2 * 86_400 + 30)))
     renderCard({
       ...codex,
       stored_credentials: [
@@ -592,7 +592,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   it('names a cooldown a usage reading set the same way the numbers do', () => {
     renderCard({
       ...codex,
-      stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, status: 'cooling_down', cooldown_reason: 'usage_limit', cooldown_until: nowS() + 2 * 3600 })],
+      stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, status: 'cooling_down', cooldown_reason: 'usage_limit', cooldown_until: nowS() + 2 * 3600 + 30 })],
     })
     const row = rows('Codex accounts')[0]
     expect(within(row).getByText(/Usage limit reached · resets in 2h/)).toBeTruthy()

@@ -328,10 +328,11 @@ const MarkdownTable = memo(function MarkdownTable(
   return (
     <div className="oa-table-container group/table relative">
       {/* Hidden at rest; hovering this table or focusing the button reveals
-          it. Touch has no hover, so it always shows there. The named group
+          it. Touch has no hover, so it always shows there, above the table:
+          floating, it covered the last heading. The named group
           keeps a hovered ancestor `group` (a message row) from revealing it. */}
-      <div className="absolute top-1 right-1 z-10 opacity-0 transition-opacity duration-(--motion-fast) group-hover/table:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-        {/* On the wash: it floats over the table's cells. */}
+      <div className="absolute top-1 right-1 z-10 opacity-0 transition-opacity duration-(--motion-fast) group-hover/table:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:flex pointer-coarse:justify-end pointer-coarse:pb-1 pointer-coarse:opacity-100">
+        {/* On the wash: a mouse sees it float over the table's cells. */}
         <CopyButton label="Copy table" text={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')} className="bg-(--bg-key)" />
       </div>
       <div ref={wrapRef} className="oa-table-wrap">

@@ -32,6 +32,8 @@ pub const MAX_IMAGE_EDGE: u32 = 2000;
 const HEAVY_IMAGE_BYTES: usize = 1024 * 1024;
 /// libwebp quality of those images.
 const LOSSY_QUALITY: f32 = 85.0;
+/// The most memory one decoded image may take, the `image` crate's default.
+const MAX_DECODED_BYTES: u64 = 512 * 1024 * 1024;
 /// Header reads look at this many leading bytes (or base64 chars, a multiple
 /// of 4) before falling back to the whole image.
 const HEADER_PREFIX: usize = 65_536;
@@ -145,11 +147,28 @@ fn smaller_of_png_and_webp(png: Vec<u8>, raw: &[u8], dims: (u32, u32), alpha: bo
     }
 }
 
-/// `webp`: a PNG result becomes lossless WebP when that is smaller.
+/// The image as it is meant to be seen: EXIF rotation applied, because the
+/// file encoded from it carries no EXIF.
+fn decode_upright(reader: ImageReader<Cursor<&[u8]>>) -> image::ImageResult<image::DynamicImage> {
+    let mut decoder = reader.into_decoder()?;
+    // `ImageReader::decode` refuses an image over this many bytes itself;
+    // `from_decoder` does not.
+    if decoder.total_bytes() > MAX_DECODED_BYTES {
+        return Err(image::ImageError::Limits(image::error::LimitErrorKind::InsufficientMemory.into()));
+    }
+    let orientation = decoder.orientation()?;
+    let mut img = image::DynamicImage::from_decoder(decoder)?;
+    img.apply_orientation(orientation);
+    Ok(img)
+}
+
+/// `webp` is for fresh tool results: the image is turned upright, and a PNG
+/// result becomes lossless WebP when that is smaller. History replays do
+/// neither, so chats that already sent an image keep its bytes.
 fn resize(bytes: &[u8], max_edge: u32, webp: bool) -> Result<Fitted, String> {
     let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
     let format = reader.format().ok_or("unknown image format")?;
-    let img = reader.decode().map_err(|e| e.to_string())?;
+    let img = if webp { decode_upright(reader) } else { reader.decode() }.map_err(|e| e.to_string())?;
     let from = (img.width(), img.height());
     let to = target_size(from, max_edge);
     let alpha = img.color().has_alpha();
@@ -200,11 +219,7 @@ fn compress(bytes: &[u8]) -> Option<Fitted> {
     if sniff_media_type(bytes)? == "image/webp" && !bytes[12..].starts_with(b"VP8L") {
         return None;
     }
-    let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
-    // The new file carries no EXIF, so a photo is turned upright here.
-    let orientation = decoder.orientation().ok()?;
-    let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
-    img.apply_orientation(orientation);
+    let img = decode_upright(ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?).ok()?;
     let dims = (img.width(), img.height());
     let alpha = img.color().has_alpha();
     let raw = if alpha { img.into_rgba8().into_raw() } else { img.into_rgb8().into_raw() };
@@ -761,19 +776,38 @@ mod tests {
         assert!(out.bytes.len() < fit(&png, MAX_IMAGE_EDGE, false).unwrap().bytes.len() / 2);
     }
 
-    /// EXIF says "turn a quarter right"; the compressed file has no EXIF.
-    #[test]
-    fn a_compressed_photo_is_turned_upright() {
+    /// A JPEG whose EXIF says "turn a quarter right", as phones write them.
+    fn turned_jpeg(w: u32, h: u32) -> Vec<u8> {
         let mut jpeg = Vec::new();
-        fixtures::photo(1800, 1200).write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, 100)).unwrap();
+        fixtures::photo(w, h).write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, 100)).unwrap();
         let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
-        let mut turned = jpeg[..2].to_vec();
-        turned.extend([0xff, 0xe1]);
-        turned.extend((exif.len() as u16 + 2).to_be_bytes());
-        turned.extend(exif);
-        turned.extend(&jpeg[2..]);
-        let out = fit(&turned, MAX_IMAGE_EDGE, true).unwrap();
-        assert_eq!(dimensions(&out.bytes), Some((1200, 1800)));
+        let mut out = jpeg[..2].to_vec();
+        out.extend([0xff, 0xe1]);
+        out.extend((exif.len() as u16 + 2).to_be_bytes());
+        out.extend(exif);
+        out.extend(&jpeg[2..]);
+        out
+    }
+
+    #[test]
+    fn a_tool_photo_is_turned_upright_when_compressed_or_resized() {
+        let heavy = fit(&turned_jpeg(1800, 1200), MAX_IMAGE_EDGE, true).unwrap();
+        assert_eq!(dimensions(&heavy.bytes), Some((1200, 1800)));
+        let large = turned_jpeg(2400, 1200);
+        let out = fit(&large, MAX_IMAGE_EDGE, true).unwrap();
+        assert_eq!((out.from, out.to, dimensions(&out.bytes)), ((1200, 2400), (1000, 2000), Some((1000, 2000))));
+        assert_eq!(fit_image_bytes(&large, MAX_IMAGE_EDGE).unwrap().to, (2000, 1000), "history keeps its bytes");
+    }
+
+    /// A small file can name huge dimensions: decoding it must fail, not
+    /// allocate gigabytes.
+    #[test]
+    fn an_image_too_large_to_decode_is_refused() {
+        let mut gif = fixtures::encode(&fixtures::screenshot(16, 16), ImageFormat::Gif);
+        gif[6..8].copy_from_slice(&20_000u16.to_le_bytes());
+        gif[8..10].copy_from_slice(&20_000u16.to_le_bytes());
+        assert_eq!(dimensions(&gif), Some((20_000, 20_000)));
+        assert!(fit(&gif, MAX_IMAGE_EDGE, true).is_none());
     }
 
     #[test]

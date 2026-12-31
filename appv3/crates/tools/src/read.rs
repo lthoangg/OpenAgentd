@@ -12,7 +12,12 @@ use std::path::Path;
 pub const MAX_READ_BYTES: usize = 5_242_880;
 pub const MAX_CONTEXT_CHARS: usize = 50_000;
 pub const MAX_LINE_CHARS: usize = 2_000;
-pub const MAX_IMAGE_BYTES: u64 = 10_485_760;
+/// The largest image, PDF or DOCX file opened, the same as an attachment.
+/// Images are shrunk and documents become text before they go to a model.
+pub const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
+/// The most bytes of one image or raw PDF that go to a model: every later
+/// call of the chat sends them again, and providers refuse larger requests.
+const MAX_SENT_BYTES: usize = 10 * 1024 * 1024;
 /// Directory listings show this many entries, then how many more there are.
 pub const MAX_DIR_ENTRIES: usize = 500;
 /// A NUL byte this early means binary content, which is not decoded.
@@ -213,7 +218,7 @@ pub fn format_directory(resolved: &Path) -> std::io::Result<String> {
 pub fn handle_image(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolError> {
     let size = std::fs::metadata(resolved)?.len();
     if size > MAX_IMAGE_BYTES {
-        return Err(ToolError::Execution(format!("Image '{rel}' is {} KB — exceeds the {} KB limit for vision input.", size / 1024, MAX_IMAGE_BYTES / 1024)));
+        return Err(ToolError::Execution(format!("Image '{rel}' is {} MB, over the {} MB limit for images.", size.div_ceil(1024 * 1024), MAX_IMAGE_BYTES / 1024 / 1024)));
     }
     let raw = std::fs::read(resolved)?;
     // Fit before encoding (shrink, PNG to lossless WebP): one decode, one base64 pass.
@@ -232,6 +237,12 @@ pub fn handle_image(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolError>
             (format!("[Image: {rel}]"), raw, mt.to_string())
         }
     };
+    if raw.len() > MAX_SENT_BYTES {
+        return Err(ToolError::Execution(format!(
+            "Image '{rel}' is {} MB and could not be made small enough to send. Make a smaller copy with the shell first, for example `sips -Z 2000 {rel} --out /tmp/image.png` (macOS) or `magick {rel} -resize 2000x2000 /tmp/image.png`, then read that file.",
+            size.div_ceil(1024 * 1024)
+        )));
+    }
     Ok(ToolOutput::Parts {
         parts: vec![ContentBlock::text(label), ContentBlock::ImageData { data: base64::engine::general_purpose::STANDARD.encode(raw).into(), media_type }],
         mcp_app: None,
@@ -249,9 +260,9 @@ pub fn handle_document(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolErr
     if size > MAX_IMAGE_BYTES {
         return Ok(ToolOutput::Parts {
             parts: vec![ContentBlock::text(format!(
-                "[Document: {rel}] ({mt}, {} bytes)\nFile exceeds the {} KB limit for processing.",
+                "[Document: {rel}] ({mt}, {} bytes)\nFile exceeds the {} MB limit for documents.",
                 thousands(size as usize),
-                MAX_IMAGE_BYTES / 1024
+                MAX_IMAGE_BYTES / 1024 / 1024
             ))],
             mcp_app: None,
         });
@@ -278,6 +289,15 @@ pub fn handle_document(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolErr
         return Ok(ToolOutput::Parts { parts: vec![ContentBlock::text(format!("[Document: {rel}]\n{md}"))], mcp_app: None });
     }
     if ext_of(resolved) == ".pdf" {
+        if raw.len() > MAX_SENT_BYTES {
+            return Ok(ToolOutput::Parts {
+                parts: vec![ContentBlock::text(format!(
+                    "[Document: {rel}] ({mt}, {} bytes)\nNo text could be extracted, and the file is too large to send as it is. Turn the pages you need into images with the shell, for example `pdftoppm -r 100 -f 1 -l 5 -png {rel} /tmp/page`, then read those.",
+                    thousands(raw.len())
+                ))],
+                mcp_app: None,
+            });
+        }
         tracing::info!("document_pdf_vision_fallback path={rel} size={}", raw.len());
         return Ok(ToolOutput::Parts {
             parts: vec![
@@ -505,6 +525,55 @@ mod tests {
         let (t, raw) = doc("broken.docx", b"this is not a docx at all");
         assert!(t.contains("Unable to extract text. File may be corrupted or in an unsupported format."), "{t}");
         assert!(!raw);
+    }
+
+    /// A file of `len` bytes: `head`, then zeros.
+    fn padded(head: &[u8], len: usize) -> Vec<u8> {
+        let mut v = head.to_vec();
+        v.resize(len, 0);
+        v
+    }
+
+    #[test]
+    fn a_large_scan_is_not_sent_raw() {
+        let (t, raw) = doc("scan.pdf", &padded(b"%PDF-1.4\nnot really a pdf", MAX_SENT_BYTES + 1));
+        assert!(t.contains("too large to send") && t.contains("pdftoppm"), "{t}");
+        assert!(!raw);
+    }
+
+    #[test]
+    fn a_large_image_file_is_opened_and_sent_small() {
+        use appv3_providers::images::fixtures;
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("photo.png");
+        let bytes = fixtures::photo_png(4000, 3000);
+        assert!(bytes.len() > 10 * 1024 * 1024, "fixture: {}", bytes.len());
+        std::fs::write(&p, &bytes).unwrap();
+        let ToolOutput::Parts { parts, .. } = handle_image(&p, "photo.png").unwrap() else { panic!("parts") };
+        assert_eq!(parts[0], ContentBlock::text("[Image: photo.png (resized 4000×3000 → 2000×1500)]"));
+        let ContentBlock::ImageData { data, .. } = &parts[1] else { panic!("image") };
+        assert!(data.len() < 2 * 1024 * 1024, "{}", data.len());
+    }
+
+    #[test]
+    fn a_file_over_the_limit_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        for name in ["huge.png", "huge.docx"] {
+            std::fs::File::create(d.path().join(name)).unwrap().set_len(MAX_IMAGE_BYTES + 1).unwrap();
+        }
+        let e = handle_image(&d.path().join("huge.png"), "huge.png").unwrap_err().to_string();
+        assert!(e.contains("is 51 MB, over the 50 MB limit"), "{e}");
+        let ToolOutput::Parts { parts, .. } = handle_document(&d.path().join("huge.docx"), "huge.docx").unwrap() else { panic!("parts") };
+        assert!(matches!(&parts[..], [ContentBlock::Text { text }] if text.contains("exceeds the 50 MB limit")));
+    }
+
+    #[test]
+    fn a_large_image_that_cannot_be_shrunk_is_not_sent() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("broken.png");
+        std::fs::write(&p, padded(b"\x89PNG\r\n\x1a\n", MAX_SENT_BYTES + 1)).unwrap();
+        let e = handle_image(&p, "broken.png").unwrap_err().to_string();
+        assert!(e.contains("could not be made small enough"), "{e}");
     }
 
     #[test]

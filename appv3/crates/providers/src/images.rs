@@ -19,7 +19,7 @@ use base64::Engine;
 use fast_image_resize as fr;
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
-use image::{ExtendedColorType, ImageEncoder, ImageFormat, ImageReader};
+use image::{ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat, ImageReader};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -27,6 +27,11 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 /// Longest side, in pixels, of any image sent to a model.
 pub const MAX_IMAGE_EDGE: u32 = 2000;
+/// A fresh tool image over this many bytes is stored as lossy WebP: it is
+/// sent again on every later call of the chat.
+const HEAVY_IMAGE_BYTES: usize = 1024 * 1024;
+/// libwebp quality of those images.
+const LOSSY_QUALITY: f32 = 85.0;
 /// Header reads look at this many leading bytes (or base64 chars, a multiple
 /// of 4) before falling back to the whole image.
 const HEADER_PREFIX: usize = 65_536;
@@ -111,14 +116,14 @@ fn target_size((w, h): (u32, u32), max_edge: u32) -> (u32, u32) {
     (fit(w), fit(h))
 }
 
-/// Lossless WebP of 8-bit RGB(A) pixels, or `None` if libwebp refuses them
-/// (a side over 16383 px). Single-threaded (`thread_level` 0), so the same
+/// WebP of 8-bit RGB(A) pixels, lossless or at [`LOSSY_QUALITY`], or `None`
+/// if libwebp refuses them (a side over 16383 px). Single-threaded (`thread_level` 0), so the same
 /// pixels always give the same bytes.
-fn webp_lossless(raw: &[u8], (w, h): (u32, u32), alpha: bool) -> Option<Vec<u8>> {
+fn encode_webp(raw: &[u8], (w, h): (u32, u32), alpha: bool, lossless: bool) -> Option<Vec<u8>> {
     let enc = if alpha { webp::Encoder::from_rgba(raw, w, h) } else { webp::Encoder::from_rgb(raw, w, h) };
     let mut cfg = webp::WebPConfig::new().ok()?;
-    cfg.lossless = 1;
-    cfg.quality = WEBP_EFFORT;
+    cfg.lossless = lossless.into();
+    cfg.quality = if lossless { WEBP_EFFORT } else { LOSSY_QUALITY };
     cfg.method = WEBP_METHOD;
     cfg.thread_level = 0;
     // Keep the colour under transparent pixels too: the pixels stay identical.
@@ -134,7 +139,7 @@ fn encode_png(raw: &[u8], (w, h): (u32, u32), color: ExtendedColorType) -> Resul
 
 /// The smaller of a PNG and the lossless WebP of the same pixels.
 fn smaller_of_png_and_webp(png: Vec<u8>, raw: &[u8], dims: (u32, u32), alpha: bool) -> (Vec<u8>, &'static str) {
-    match webp_lossless(raw, dims, alpha) {
+    match encode_webp(raw, dims, alpha, true) {
         Some(w) if w.len() < png.len() => (w, "image/webp"),
         _ => (png, "image/png"),
     }
@@ -184,20 +189,57 @@ fn recode_png(bytes: &[u8]) -> Option<Fitted> {
     let dims = (img.width(), img.height());
     let alpha = color.has_alpha();
     let raw = if alpha { img.into_rgba8().into_raw() } else { img.into_rgb8().into_raw() };
-    let w = webp_lossless(&raw, dims, alpha).filter(|w| w.len() < bytes.len())?;
+    let w = encode_webp(&raw, dims, alpha, true).filter(|w| w.len() < bytes.len())?;
     Some(Fitted { bytes: w, media_type: "image/webp", from: dims, to: dims })
 }
 
-/// `webp` is for fresh tool results: also store a PNG that fits as WebP.
+/// An image that fits but is over [`HEAVY_IMAGE_BYTES`], as lossy WebP.
+/// `None` keeps it: a format providers do not take, not decodable, already
+/// lossy WebP (so nothing is compressed twice), or less than a fifth smaller.
+fn compress(bytes: &[u8]) -> Option<Fitted> {
+    if sniff_media_type(bytes)? == "image/webp" && !bytes[12..].starts_with(b"VP8L") {
+        return None;
+    }
+    let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
+    // The new file carries no EXIF, so a photo is turned upright here.
+    let orientation = decoder.orientation().ok()?;
+    let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
+    img.apply_orientation(orientation);
+    let dims = (img.width(), img.height());
+    let alpha = img.color().has_alpha();
+    let raw = if alpha { img.into_rgba8().into_raw() } else { img.into_rgb8().into_raw() };
+    let out = encode_webp(&raw, dims, alpha, false).filter(|w| w.len() < bytes.len() / 5 * 4)?;
+    Some(Fitted { bytes: out, media_type: "image/webp", from: dims, to: dims })
+}
+
+/// `webp` is for fresh tool results: also store a PNG that fits as WebP, and
+/// compress a result that is still heavy. History replays keep their bytes.
 fn fit(bytes: &[u8], max_edge: u32, webp: bool) -> Option<Fitted> {
     let d = dimensions(bytes)?;
     if !fits(d, max_edge) {
-        return resize(bytes, max_edge, webp).map_err(|e| tracing::warn!("image_resize_failed size={}x{} error={e}", d.0, d.1)).ok();
+        let resized = resize(bytes, max_edge, webp).map_err(|e| tracing::warn!("image_resize_failed size={}x{} error={e}", d.0, d.1)).ok()?;
+        return if webp { lighten(bytes, Some(resized)) } else { Some(resized) };
     }
-    if webp && sniff_media_type(bytes) == Some("image/png") {
-        return recode_png(bytes);
+    if !webp {
+        return None;
     }
-    None
+    let png = if sniff_media_type(bytes) == Some("image/png") { recode_png(bytes) } else { None };
+    lighten(bytes, png)
+}
+
+/// `fitted`, or the original `bytes` without it, compressed when heavy.
+fn lighten(bytes: &[u8], fitted: Option<Fitted>) -> Option<Fitted> {
+    let current = fitted.as_ref().map_or(bytes, |f| &f.bytes);
+    if current.len() <= HEAVY_IMAGE_BYTES {
+        return fitted;
+    }
+    match compress(current) {
+        Some(c) => Some(match fitted {
+            Some(f) => Fitted { bytes: c.bytes, media_type: c.media_type, ..f },
+            None => c,
+        }),
+        None => fitted,
+    }
 }
 
 /// Shrink raw image bytes so neither side exceeds `max_edge`. `None` when the
@@ -207,7 +249,8 @@ pub fn fit_image_bytes(bytes: &[u8], max_edge: u32) -> Option<Fitted> {
 }
 
 /// [`fit_image_bytes`] for a fresh tool result: a PNG is also stored as
-/// lossless WebP when that is smaller (see [`fit_tool_parts`]).
+/// lossless WebP when that is smaller, and a heavy image is compressed (see
+/// [`fit_tool_parts`]).
 pub fn fit_tool_image_bytes(bytes: &[u8], max_edge: u32) -> Option<Fitted> {
     fit(bytes, max_edge, true)
 }
@@ -353,10 +396,14 @@ fn is_png(b: &ContentBlock) -> bool {
     matches!(b, ContentBlock::ImageData { data, .. } if sniff_media_type_b64(data) == Some("image/png"))
 }
 
-/// Shrink oversized images in a fresh tool result and store PNGs as lossless
-/// WebP when that is smaller. Returns how many changed.
+fn is_heavy(b: &ContentBlock) -> bool {
+    matches!(b, ContentBlock::ImageData { data, media_type } if media_type.starts_with("image/") && data.len() / 4 * 3 > HEAVY_IMAGE_BYTES)
+}
+
+/// Shrink oversized images in a fresh tool result, store PNGs as lossless
+/// WebP when that is smaller, and compress what is still heavy. Returns how many changed.
 pub async fn fit_tool_parts(parts: &mut [ContentBlock]) -> usize {
-    let blocks: Vec<&mut ContentBlock> = parts.iter_mut().filter(|b| is_png(b) || oversized(b, MAX_IMAGE_EDGE)).collect();
+    let blocks: Vec<&mut ContentBlock> = parts.iter_mut().filter(|b| is_png(b) || is_heavy(b) || oversized(b, MAX_IMAGE_EDGE)).collect();
     if blocks.is_empty() {
         return 0;
     }
@@ -469,6 +516,10 @@ pub mod fixtures {
 
     pub fn png(w: u32, h: u32) -> Vec<u8> {
         encode(&screenshot(w, h), ImageFormat::Png)
+    }
+
+    pub fn photo_png(w: u32, h: u32) -> Vec<u8> {
+        encode(&photo(w, h), ImageFormat::Png)
     }
 
     pub fn jpeg(w: u32, h: u32) -> Vec<u8> {
@@ -674,6 +725,57 @@ mod tests {
         assert_eq!(big.media_type, "image/jpeg");
     }
 
+    #[tokio::test]
+    async fn a_heavy_tool_image_is_compressed_once_and_history_keeps_its_bytes() {
+        let img = fixtures::photo(1800, 1200);
+        let mut jpeg = Vec::new();
+        img.write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, 100)).unwrap();
+        for (heavy, media_type) in [(fixtures::encode(&img, ImageFormat::Png), "image/png"), (jpeg, "image/jpeg")] {
+            assert!(heavy.len() > HEAVY_IMAGE_BYTES, "fixture: {}", heavy.len());
+            let mut parts = vec![image_part(&heavy, media_type)];
+            assert_eq!(fit_tool_parts(&mut parts).await, 1);
+            let ContentBlock::ImageData { data, media_type } = &parts[0] else { panic!() };
+            assert_eq!((decoded_dims(&parts[0]), media_type.as_str()), ((1800, 1200), "image/webp"));
+            assert!(data.len() < b64(&heavy).len() / 2, "{} of {}", data.len(), b64(&heavy).len());
+            let once = parts.clone();
+            assert_eq!(fit_tool_parts(&mut parts).await, 0);
+            assert_eq!(parts, once);
+            assert!(fit_image_bytes(&heavy, MAX_IMAGE_EDGE).is_none());
+        }
+    }
+
+    #[test]
+    fn an_image_still_heavy_after_compression_is_not_compressed_again() {
+        let noise = fixtures::encode(&fixtures::noise(2000, 2000), ImageFormat::Png);
+        let once = fit(&noise, MAX_IMAGE_EDGE, true).unwrap();
+        assert!(once.bytes.len() > HEAVY_IMAGE_BYTES, "fixture: {}", once.bytes.len());
+        assert!(fit(&once.bytes, MAX_IMAGE_EDGE, true).is_none());
+        assert_eq!(fit(&noise, MAX_IMAGE_EDGE, true).unwrap().bytes, once.bytes, "the same input gives the same bytes");
+    }
+
+    #[test]
+    fn an_oversized_heavy_image_is_resized_and_compressed() {
+        let png = fixtures::encode(&fixtures::noise(2400, 1200), ImageFormat::Png);
+        let out = fit(&png, MAX_IMAGE_EDGE, true).unwrap();
+        assert_eq!((out.media_type, out.from, out.to), ("image/webp", (2400, 1200), (2000, 1000)));
+        assert!(out.bytes.len() < fit(&png, MAX_IMAGE_EDGE, false).unwrap().bytes.len() / 2);
+    }
+
+    /// EXIF says "turn a quarter right"; the compressed file has no EXIF.
+    #[test]
+    fn a_compressed_photo_is_turned_upright() {
+        let mut jpeg = Vec::new();
+        fixtures::photo(1800, 1200).write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, 100)).unwrap();
+        let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let mut turned = jpeg[..2].to_vec();
+        turned.extend([0xff, 0xe1]);
+        turned.extend((exif.len() as u16 + 2).to_be_bytes());
+        turned.extend(exif);
+        turned.extend(&jpeg[2..]);
+        let out = fit(&turned, MAX_IMAGE_EDGE, true).unwrap();
+        assert_eq!(dimensions(&out.bytes), Some((1200, 1800)));
+    }
+
     #[test]
     fn webp_encoding_is_deterministic() {
         let png = fixtures::png(900, 500);
@@ -687,7 +789,7 @@ mod tests {
         // Tiny noise: the WebP container and entropy tables outweigh the PNG.
         let noise = fixtures::encode(&fixtures::noise(16, 16), ImageFormat::Png);
         let rgb = image::load_from_memory(&noise).unwrap().into_rgb8();
-        let webp = webp_lossless(rgb.as_raw(), (16, 16), false).unwrap();
+        let webp = encode_webp(rgb.as_raw(), (16, 16), false, true).unwrap();
         assert!(webp.len() >= noise.len(), "fixture: webp {} < png {}", webp.len(), noise.len());
         assert!(fit(&noise, MAX_IMAGE_EDGE, true).is_none());
     }

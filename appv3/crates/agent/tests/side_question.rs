@@ -161,6 +161,13 @@ async fn side_questions_answer_from_the_turn_frame_and_stay_out_of_the_transcrip
     assert!(side_question::stop(&sid, &hid));
     let stopped = wait_status(&pool, &sid, &hid, "stopped").await;
     assert_eq!(stopped.answer, "Partly");
+    // The row is stored just before the job leaves the running list.
+    let left = async {
+        while side_question::is_running(&hid) {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), left).await.expect("the job ends");
     assert!(!side_question::stop(&sid, &hid), "stopped twice");
 
     // ── clear deletes them all ──

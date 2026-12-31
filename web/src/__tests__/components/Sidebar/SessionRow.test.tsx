@@ -336,6 +336,8 @@ describe('SessionRow draft mark', () => {
 
     act(() => composerDrafts.set('lead', { value: 'also check the PATH\nsecond line' }))
     expect(container.querySelector('[data-draft-mark]')?.textContent).toBe('Draft')
+    // Amber means "needs you", and a draft does not.
+    expect(container.querySelector('[data-draft-mark]')?.className).not.toContain('orange')
     const button = container.querySelector('[data-sidebar-session]')
     expect(button?.getAttribute('title')).toContain('Draft: also check the PATH')
     expect(button?.textContent).toContain(', draft: also check the PATH')

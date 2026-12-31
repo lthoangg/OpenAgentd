@@ -354,7 +354,7 @@ function SessionRowView({
           />
         )}
         {!isEditing && status !== 'running' && draft && (
-          <span data-draft-mark className={`shrink-0 pl-1 pr-1 text-meta text-(--accent-orange-text) ${metaVisibility}`} aria-hidden="true">
+          <span data-draft-mark className={`shrink-0 pl-1 pr-1 text-meta text-(--color-text-muted) ${metaVisibility}`} aria-hidden="true">
             Draft
           </span>
         )}

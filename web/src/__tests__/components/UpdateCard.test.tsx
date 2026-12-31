@@ -203,11 +203,16 @@ const installs = () => invokeCalls.filter((c) => c.command === 'updater_install'
 const downloads = () => invokeCalls.filter((c) => c.command === 'updater_download')
 const toasts = () => useToastStore.getState().toasts
 
-/** Mount with the startup check finding nothing, then emit ``payload``. */
+/**
+ * Mount with the startup check finding nothing, then emit ``payload``. The
+ * check has to answer first: "up to date" after the payload clears the card.
+ */
 async function mountWith(payload: unknown) {
   checkResponse = { status: 'up_to_date', current_version: '1.70.0' }
   const view = render(<UpdateCard />)
-  await waitFor(() => expect(capturedStatusListener).not.toBeNull())
+  const startupCheck = platform.os === 'android' ? 'updater_check' : 'updater_state'
+  await waitFor(() => expect(invokeCalls.some((c) => c.command === startupCheck)).toBe(true))
+  await act(async () => {})
   await act(async () => { emitStatus(payload) })
   return view
 }

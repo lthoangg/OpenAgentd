@@ -7,7 +7,8 @@
  * title off the element the moment the pointer (or keyboard focus) reaches
  * it, so the browser has nothing to show, and draws the same hint as
  * <Tooltip>: 500 ms on hover, at once while warm or for keyboard focus,
- * closed by a press, a key or a scroll. The title goes back when the pointer
+ * closed by a press, a key or a scroll, and never for an element that came
+ * to a resting pointer until it moves. The title goes back when the pointer
  * or focus leaves, so React's view of the DOM stays true.
  *
  * While the title is off, the element keeps what it meant to assistive
@@ -32,6 +33,7 @@ import {
   OPEN_DELAY_MS,
   TOOLTIP_CONTENT_CLASS,
   isKeyboardFocus,
+  isPointerResting,
   isTooltipWarm,
   noteTooltipClosed,
   noteTooltipOpened,
@@ -115,6 +117,8 @@ export function TitleTooltipLayer() {
 
   useEffect(() => {
     if (isMobile) return
+    // The hint of an element that came to a resting pointer: shown once it moves.
+    let awaitsMove: string | null = null
     const clearTimer = () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current)
       timerRef.current = null
@@ -127,6 +131,7 @@ export function TitleTooltipLayer() {
     }
     const close = () => {
       clearTimer()
+      awaitsMove = null
       if (openRef.current) noteTooltipClosed()
       openRef.current = false
       setTip(null)
@@ -137,12 +142,17 @@ export function TitleTooltipLayer() {
       releaseTitle(el)
       currentRef.current = null
     }
-    const enter = (el: Element, immediate: boolean) => {
+    const enter = (el: Element, immediate: boolean, resting = false) => {
       if (el === currentRef.current) return
       if (currentRef.current) leave(currentRef.current)
       const text = hintFor(el, holdTitle(el))
       currentRef.current = el
+      awaitsMove = null
       if (!text?.trim()) return
+      if (resting) {
+        awaitsMove = text
+        return
+      }
       if (immediate || isTooltipWarm()) open(el, text)
       else timerRef.current = setTimeout(() => open(el, text), OPEN_DELAY_MS)
     }
@@ -150,7 +160,14 @@ export function TitleTooltipLayer() {
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
       const el = titledAncestor(event.target)
-      if (el) enter(el, false)
+      if (el) enter(el, false, isPointerResting(event))
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      const el = currentRef.current
+      if (!el || awaitsMove === null || isPointerResting(event)) return
+      const text = awaitsMove
+      awaitsMove = null
+      timerRef.current = setTimeout(() => open(el, text), OPEN_DELAY_MS)
     }
     const onPointerOut = (event: PointerEvent) => {
       const el = currentRef.current
@@ -174,6 +191,7 @@ export function TitleTooltipLayer() {
     const dismiss = () => close()
 
     document.addEventListener('pointerover', onPointerOver, true)
+    document.addEventListener('pointermove', onPointerMove, { capture: true, passive: true })
     document.addEventListener('pointerout', onPointerOut, true)
     document.addEventListener('focusin', onFocusIn, true)
     document.addEventListener('focusout', onFocusOut, true)
@@ -182,6 +200,7 @@ export function TitleTooltipLayer() {
     window.addEventListener('scroll', dismiss, { capture: true, passive: true })
     return () => {
       document.removeEventListener('pointerover', onPointerOver, true)
+      document.removeEventListener('pointermove', onPointerMove, { capture: true })
       document.removeEventListener('pointerout', onPointerOut, true)
       document.removeEventListener('focusin', onFocusIn, true)
       document.removeEventListener('focusout', onFocusOut, true)

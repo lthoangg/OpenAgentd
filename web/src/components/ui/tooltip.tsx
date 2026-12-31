@@ -25,7 +25,9 @@
  * Timing follows native tooltips: hover opens after ``OPEN_DELAY_MS``; for
  * ``WARM_MS`` after one closes the next opens at once, so sweeping along a
  * toolbar reads each label without waiting again. A press, a key or a
- * scroll closes it. Focus opens it only for keyboard focus
+ * scroll closes it. A button that appears under a resting pointer (a dialog
+ * closed with Escape, the sidebar brought back with its key) opens nothing
+ * until the pointer moves. Focus opens it only for keyboard focus
  * (``:focus-visible``), never after a click. Touch shows none.
  */
 import {
@@ -39,6 +41,7 @@ import {
   cloneElement,
   isValidElement,
   type FocusEvent,
+  type MouseEvent,
   type ReactNode,
   type ReactElement,
   type ComponentPropsWithRef,
@@ -58,9 +61,37 @@ export const WARM_MS = 300
 let lastClosedAt = Number.NEGATIVE_INFINITY
 let openCount = 0
 
+// Where the pointer is, and where it was at the last key or press if it has
+// not moved since.
+type Point = { screenX: number; screenY: number }
+let pointerAt: Point | null = null
+let restingAt: Point | null = null
+const isSamePoint = (a: Point, b: Point | null) => b !== null && a.screenX === b.screenX && a.screenY === b.screenY
+
+if (typeof window !== 'undefined') {
+  const rest = () => { restingAt = pointerAt }
+  window.addEventListener('pointermove', ({ screenX, screenY }) => {
+    pointerAt = { screenX, screenY }
+    if (!isSamePoint(pointerAt, restingAt)) restingAt = null
+  }, { capture: true, passive: true })
+  window.addEventListener('keydown', rest, true)
+  window.addEventListener('pointerdown', rest, true)
+}
+
+/**
+ * Whether the pointer has not moved since the last key or press, so an
+ * "enter" at ``point`` means the page changed under it, not that the user
+ * reached for the element.
+ */
+export function isPointerResting(point: Point): boolean {
+  return isSamePoint(point, restingAt)
+}
+
 export function _resetTooltipTimingForTests(): void {
   lastClosedAt = Number.NEGATIVE_INFINITY
   openCount = 0
+  pointerAt = null
+  restingAt = null
 }
 
 /** Whether a hint opens at once: one is open, or one closed within ``WARM_MS``. */
@@ -112,11 +143,14 @@ export function withShortcut(text: string, keys?: string | null, note?: string |
 interface TooltipCtx {
   id: string
   open: boolean
-  /** Hover: after the delay, or at once while warm. */
-  hover: () => void
+  /** Hover: after the delay, or at once while warm; nothing under a resting pointer. */
+  hover: (event: MouseEvent) => void
+  /** The pointer moved over the trigger: starts the hover if it has not yet. */
+  move: (event: MouseEvent) => void
   /** Keyboard focus: at once. */
   show: () => void
   hide: () => void
+  leave: () => void
   anchorRef: RefObject<HTMLSpanElement | null>
   isMobile: boolean
 }
@@ -139,6 +173,8 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
   /** Removes the press and key listeners a pending hover armed. */
   const disarmRef = useRef<(() => void) | null>(null)
   const openRef = useRef(false)
+  /** The pointer reached the trigger by moving; false while it rests there. */
+  const reachedRef = useRef(false)
 
   const clearTimer = () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current)
@@ -161,7 +197,9 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
     lastClosedAt = performance.now()
     setOpen(false)
   }
-  const hover = () => {
+  const hover = (event: MouseEvent) => {
+    if (isPointerResting(event)) return
+    reachedRef.current = true
     if (openRef.current || timerRef.current !== null) return
     if (isWarm()) {
       show()
@@ -176,6 +214,15 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
       window.removeEventListener('pointerdown', clearTimer, true)
       window.removeEventListener('keydown', clearTimer, true)
     }
+  }
+  // Also the first sign of a hover React missed: it sends no "enter" when what
+  // covered the trigger (search, a dialog) was removed.
+  const move = (event: MouseEvent) => {
+    if (!reachedRef.current) hover(event)
+  }
+  const leave = () => {
+    reachedRef.current = false
+    hide()
   }
   const hideRef = useRef(hide)
   hideRef.current = hide
@@ -204,7 +251,7 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
   }, [])
 
   return (
-    <TooltipContext.Provider value={{ id, open, hover, show, hide, anchorRef, isMobile }}>
+    <TooltipContext.Provider value={{ id, open, hover, move, leave, show, hide, anchorRef, isMobile }}>
       {/* `min-w-0` is a no-op unless this span is itself a flex/grid item —
        * when it is (e.g. a truncated session title inside a flex row), it lets
        * the wrapper shrink instead of forcing the row wider than its parent.
@@ -225,12 +272,13 @@ interface TooltipTriggerProps extends ComponentPropsWithRef<'span'> {
 }
 
 function TooltipTrigger({ render: renderProp, children, className, ...props }: TooltipTriggerProps) {
-  const { id, hover, show, hide, isMobile } = useTooltip()
+  const { id, hover, move, leave, show, hide, isMobile } = useTooltip()
   const handlers = isMobile
     ? { 'aria-describedby': id }
     : {
         onMouseEnter: hover,
-        onMouseLeave: hide,
+        onMouseMove: move,
+        onMouseLeave: leave,
         onFocus: (event: FocusEvent<HTMLElement>) => {
           if (isKeyboardFocus(event.target)) show()
         },

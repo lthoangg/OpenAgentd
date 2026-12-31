@@ -29,7 +29,9 @@ widgets (tablists, menus, listboxes, comboboxes) keep their own arrow keys.
 
 Tooltips follow native timing: 500 ms on hover, then instant for 300 ms after
 one closes; a press, key or scroll closes them, and focus opens them only when
-it came from the keyboard. A tooltip is a raised `bg-tooltip` chip with a
+it came from the keyboard. A button that appears under a resting pointer (search
+closed with Escape, the sidebar brought back with its key) shows its hint only
+once the pointer moves. A tooltip is a raised `bg-tooltip` chip with a
 `tooltip-border` hairline (its arrow carries the hairline on its outer sides).
 Every button that has a keyboard shortcut shows it in its hint, `Name (⌘X)`,
 spelled for the platform (Rulebook → Shortcuts in menus and tooltips).

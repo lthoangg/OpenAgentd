@@ -140,4 +140,21 @@ describe('tooltip timing', () => {
     await act(async () => {})
     expect(screen.queryByText('First hint')).toBeNull()
   })
+
+  it('waits for the pointer to move when the button came to the pointer', async () => {
+    const { one } = renderPair()
+    const at = { screenX: 300, screenY: 40 }
+    fireEvent.pointerMove(window, at)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    // The page changed under a resting pointer: the browser says "enter".
+    fireEvent.mouseEnter(one.parentElement!, at)
+    await wait(OPEN_DELAY_MS * 2)
+    expect(screen.queryByText('First hint')).toBeNull()
+
+    const moved = { screenX: 302, screenY: 40 }
+    fireEvent.pointerMove(one, moved)
+    fireEvent.mouseMove(one, moved)
+    await wait(OPEN_DELAY_MS + 50)
+    expect(screen.getByText('First hint')).toBeTruthy()
+  })
 })

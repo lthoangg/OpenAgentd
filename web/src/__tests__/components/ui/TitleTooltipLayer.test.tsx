@@ -153,4 +153,20 @@ describe('TitleTooltipLayer — keys', () => {
     await wait(OPEN_DELAY_MS + 50)
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
+
+  it('waits for the pointer to move when the element came to the pointer', () => {
+    renderWith(<button type="button" title="Pin session">Pin</button>)
+    const button = screen.getByRole('button', { name: 'Pin' })
+    timers = useFakeTimers()
+    const at = { pointerType: 'mouse', screenX: 300, screenY: 40 }
+    fireEvent.pointerMove(window, at)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.pointerOver(button, at)
+    act(() => timers!.tick(OPEN_DELAY_MS * 2))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+
+    fireEvent.pointerMove(button, { ...at, screenX: 302 })
+    act(() => timers!.tick(OPEN_DELAY_MS))
+    expect(screen.getByRole('tooltip').textContent).toBe('Pin session')
+  })
 })

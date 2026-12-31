@@ -570,7 +570,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               floating layer (see DESIGN.md — Elevation & Depth). It clips
               rather than hides overflow, so the collapse button can pin. */}
           {text && (
-          <div className="relative min-w-0 max-w-full overflow-clip rounded-control bg-(--bg-key) px-3 py-2.5 text-sm leading-relaxed text-(--color-text) selectable-text">
+          <div data-user-bubble-text="" className="relative min-w-0 max-w-full overflow-clip rounded-control bg-(--bg-key) px-3 py-2.5 text-sm leading-relaxed text-(--color-text) selectable-text">
            {/* Expand / collapse button — top-right inside the bubble, on a rail
                as tall as the bubble so an expanded message keeps it in view. */}
            {needsCollapse && (

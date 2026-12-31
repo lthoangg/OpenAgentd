@@ -1913,6 +1913,13 @@ html[data-app-hidden="true"] *::after {
   [data-slot="switch"][data-checked] > span {
     background-color: HighlightText;
   }
+  /* The open session and your own messages are told by a fill alone. */
+  [aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  [data-user-bubble-text] { border: 1px solid CanvasText; }
+  [data-status-dot] > [aria-hidden="true"] { forced-color-adjust: none; }
   [data-slot="segmented-control"] [aria-checked="true"] {
     forced-color-adjust: none;
     background-color: Highlight;

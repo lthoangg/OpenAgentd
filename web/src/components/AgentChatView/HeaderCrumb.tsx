@@ -1,8 +1,9 @@
 /**
  * HeaderCrumb — the chat header's one line (design/redesign.md → Stage
  * layout): ``project · chat title · repo``. The title is the one part in full
- * ink and the first to shorten; once it is gone the other parts shorten too,
- * so the line never runs under the header's actions. The repo is the branch, or the worktree's
+ * ink and the last to shorten: a long folder or branch gives up its middle
+ * first, so the line never runs under the header's actions and still names
+ * the session. The repo is the branch, or the worktree's
  * name inside a worktree, and is left out where the folder is not a git
  * repository (and in Chat). A chat another chat started reads
  * ``project · parent › chat · repo``, and the parent's name opens it: the way
@@ -12,13 +13,14 @@
  * press on the bare line drags the window in the desktop app.
  */
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 
 import { getCodingWorkspaceStatus } from '@/api/client'
 import type { SessionSentFrom } from '@/api/types'
 import { HeaderSessionTitle } from './HeaderSessionTitle'
+import { MiddleCut } from '@/components/ui/middle-cut'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { queryKeys } from '@/queries/keys'
+import { cn } from '@/lib/utils'
 import { sessionDetailQueryOptions } from '@/queries/session-detail'
 import { workspaceLabel } from '@/utils/workspace'
 
@@ -42,11 +44,25 @@ interface HeaderCrumbProps {
   onOpenSession?: (sessionId: string, workspace: string) => void
 }
 
-/** The parts other than the title: they shorten only after it (a hundredth of its shrink). */
-const PART_FIT = 'min-w-0 shrink-[0.01] truncate'
+/**
+ * A name this short stays whole; a longer one shortens before the title, down
+ * to about this much. The title shrinks by 1, so its share rounds to nothing
+ * until these stop; a factor below 1 there would leave an overflow.
+ */
+const SHORT = 12
+const partFit = (text: string) => (text.length <= SHORT ? 'shrink-0' : 'min-w-24 shrink-99999')
 
-function Part({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
-  return <span data-header-crumb-part="" className={mono ? `${PART_FIT} font-mono text-xs` : PART_FIT}>{children}</span>
+/** A part other than the title. A hint gives the whole of a name that may be cut. */
+function Part({ text, hint, mono = false }: { text: string; hint?: string; mono?: boolean }) {
+  const label = <span data-header-crumb-part="" className={cn('flex min-w-0', mono && 'font-mono text-xs')}><MiddleCut text={text} tail={8} /></span>
+  const tip = hint ?? (text.length > SHORT ? text : null)
+  if (!tip) return <span className={partFit(text)}>{label}</span>
+  return (
+    <Tooltip className={partFit(text)}>
+      <TooltipTrigger render={label} />
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 const SEP = <span aria-hidden="true" className="shrink-0 opacity-45">·</span>
@@ -71,11 +87,11 @@ function ParentLink({ title, onOpen }: { title: string; onOpen?: () => void }) {
       onClick={onOpen}
       aria-label={label}
       title={label}
-      className={`${PART_FIT} rounded-xs underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline`}
+      className={`${partFit(title)} truncate rounded-xs underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline`}
     >
       {title}
     </button>
-  ) : <Part>{title}</Part>
+  ) : <Part text={title} />
 }
 
 export function HeaderCrumb({
@@ -102,13 +118,8 @@ export function HeaderCrumb({
     ? onOpenSession && (() => onOpenSession(sentFrom.session_id, sentFrom.workspace))
     : onOpenParent
   return (
-    <div data-header-crumb="" className="flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-(--color-text-muted)">
-      {projectTooltip ? (
-        <Tooltip className={PART_FIT}>
-          <TooltipTrigger render={<span data-header-crumb-part="" data-header-workspace="" className="min-w-0 truncate">{projectName}</span>} />
-          <TooltipContent>{projectTooltip}</TooltipContent>
-        </Tooltip>
-      ) : <Part>{projectName}</Part>}
+    <div data-header-crumb="" className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-sm text-(--color-text-muted)">
+      <Part text={projectName} hint={projectTooltip} />
       {parentTitle && (
         <>
           {SEP}
@@ -119,7 +130,7 @@ export function HeaderCrumb({
       {sessionTitle && (
         <>
           {!parentTitle && SEP}
-          <span data-header-crumb-title="" className="flex min-w-0 text-(--color-text)">
+          <span data-header-crumb-title="" className="flex min-w-0 shrink text-(--color-text)">
             <HeaderSessionTitle key={sessionId ?? 'new'} sessionId={sessionId} title={sessionTitle} />
           </span>
         </>
@@ -127,7 +138,7 @@ export function HeaderCrumb({
       {repo && (
         <>
           {SEP}
-          <Part mono>{repo}</Part>
+          <Part text={repo} mono />
         </>
       )}
     </div>

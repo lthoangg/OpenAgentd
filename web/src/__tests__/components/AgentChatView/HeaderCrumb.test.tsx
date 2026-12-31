@@ -48,17 +48,23 @@ describe('HeaderCrumb', () => {
     expect(text()).toBe('storefront · Fix checkout total rounding')
   })
 
-  it('puts the title in full ink and lets it shorten first, the other parts after it', () => {
-    const { crumb } = renderCrumb()
+  it('puts the title in full ink and shortens a long folder or branch before it', () => {
+    const { crumb } = renderCrumb({ projectName: 'a-folder-with-a-very-long-name' }, { is_git_repo: true, branch: 'feature/PAY-1234-round-the-checkout-total' })
     const title = crumb.querySelector('[data-header-crumb-title]') as HTMLElement
     expect(title.className).toContain('text-(--color-text)')
-    expect(title.className).toContain('min-w-0')
-    for (const part of crumb.querySelectorAll('[data-header-crumb-part]')) {
-      // A hundredth of the title's shrink, so they truncate only once it is gone
-      // (the project's lives on its tooltip's wrapper).
-      expect(part.className).toContain('truncate')
-      expect(`${part.className} ${(part.parentElement as HTMLElement).className}`).toContain('shrink-[0.01]')
+    // Next to the others' shrink its own is nothing: it is the last to lose a letter.
+    expect(title.className).toMatch(/\bshrink\b/)
+    const parts = Array.from(crumb.querySelectorAll('[data-header-crumb-part]'))
+    expect(parts.map((part) => part.textContent)).toEqual(['a-folder-with-a-very-long-name', 'feature/PAY-1234-round-the-checkout-total'])
+    for (const part of parts) {
+      expect(part.closest('.shrink-99999')).not.toBeNull()
+      expect(part.querySelector('[data-middle-cut]')!.children).toHaveLength(2)
     }
+  })
+
+  it('never shortens a short folder or branch', () => {
+    const { crumb } = renderCrumb()
+    for (const part of crumb.querySelectorAll('[data-header-crumb-part]')) expect(part.closest('.shrink-0')).not.toBeNull()
   })
 
   it('reads project · parent › session for a session another session started, and the parent opens it', () => {

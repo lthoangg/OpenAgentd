@@ -134,13 +134,13 @@ describe('AgentChatHeader', () => {
     expect(document.querySelector('header')).toHaveTextContent('openagentd (fix-login)')
     phone.unmount()
     renderHeader({ isMobile: false, workspace: '/wt/openagentd-1a2b/fix-login', workspaceTitle: 'openagentd', checkoutName: 'fix-login' })
-    expect((document.querySelector('[data-header-workspace]') as HTMLElement).textContent).toBe('openagentd')
+    expect((document.querySelector('[data-header-crumb-part]') as HTMLElement).textContent).toBe('openagentd')
     expect(document.querySelector('[data-header-crumb]')).toHaveTextContent('fix-login')
   })
 
   it('keeps the main checkout to the repository name', () => {
     renderHeader({ isMobile: false, workspace: '/code/openagentd', workspaceTitle: 'openagentd', checkoutName: null })
-    expect((document.querySelector('[data-header-workspace]') as HTMLElement).textContent).toBe('openagentd')
+    expect((document.querySelector('[data-header-crumb-part]') as HTMLElement).textContent).toBe('openagentd')
   })
 
   it('keeps every header control in Tab order', () => {

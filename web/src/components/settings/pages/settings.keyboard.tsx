@@ -57,7 +57,7 @@ function label(key: string | null, os: ReturnType<typeof getPlatform>['os']): st
 
 export function KeyboardSettingsPage() {
   const os = getPlatform().os
-  const { data, supported, isLoading, error } = useKeybindingsQuery()
+  const { data, supported, asking, isLoading, error } = useKeybindingsQuery()
   const keymap = useMemo(() => data ?? { schema_version: 1, bindings: [] }, [data])
   const { data: contributions } = usePluginContributionsQuery()
   const save = useSaveKeybindings()
@@ -148,7 +148,7 @@ export function KeyboardSettingsPage() {
     store(row.command, key, `${row.label}: ${label(key, os)}`)
   }
 
-  if (!supported) {
+  if (!supported && !asking) {
     return (
       <SettingsPage title="Keyboard shortcuts" description="This server is older than custom shortcuts. Update OpenAgentd on it to change them.">
         {null}
@@ -160,7 +160,7 @@ export function KeyboardSettingsPage() {
     <SettingsPage
       title="Keyboard shortcuts"
       description={`Change any shortcut. Every app connected to this server uses the same keys. A shortcut needs ${isPrimaryModifierOS(os) ? 'the Command or Control key' : 'the Ctrl key'}, so none fires while you type.`}
-      loading={isLoading}
+      loading={asking || isLoading}
       error={data ? null : error}
     >
       <div className="flex flex-col gap-4">

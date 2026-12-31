@@ -49,6 +49,19 @@ export function useCheckoutLabel(workspace: string | null | undefined): Checkout
   return checkoutLabel(workspace, data?.repositories, data?.chat ?? getChatWorkspaceEntry())
 }
 
+/**
+ * Whether a view that knows no workspace should wait for one: the tree is
+ * still loading, or it names Chat, which is where a bare address ends up.
+ */
+export function useWorkspaceComing(): boolean {
+  const { data, isPending } = useQuery({
+    queryKey: queryKeys.coding.tree(),
+    queryFn: getCodingWorkspaceTree,
+    staleTime: CHAT_WORKSPACE_STALE_MS,
+  })
+  return isPending || Boolean(data?.chat)
+}
+
 /** Return true when ``workspace`` is the chat root. */
 export function isChatWorkspacePath(
   workspace: string | null | undefined,

@@ -30,6 +30,14 @@ describe('the sidebar Dashboard row', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
   })
 
+  it('says nothing about what runs until the sessions are read', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+    const rootRoute = createRootRoute({ component: () => <DashboardRow /> })
+    const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory({ initialEntries: ['/'] }) })
+    render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+    expect((await screen.findByRole('button', { name: 'Dashboard' })).textContent).toBe('Dashboard')
+  })
+
   it('is selected while the Dashboard is shown', async () => {
     const client = new QueryClient()
     const rootRoute = createRootRoute({ component: () => <DashboardRow current /> })

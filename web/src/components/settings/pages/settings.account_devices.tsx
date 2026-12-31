@@ -91,7 +91,8 @@ export function AccountDevicesSettingsPage() {
   const desktop = isDesktopShell()
   const phone = !desktop && isPhoneCloudShell()
   const accountRows = useAccountRows(desktop || phone, closeSettings, useComputerActions(desktop))
-  const capabilities = useHealthQuery().data?.capabilities
+  const health = useHealthQuery()
+  const capabilities = health.data?.capabilities
   // The account is this computer's own: shown where the server has it.
   const serverAccount = !phone && (capabilities?.includes('api.cloud') ?? false)
   const page = (parts: RemoteControlParts | null): ReactNode => {
@@ -124,6 +125,7 @@ export function AccountDevicesSettingsPage() {
     <SettingsPage
       title={ACCOUNT_DEVICES_PAGE}
       description="Your account's computers and phones, reached from anywhere."
+      loading={nothing && health.isPending}
     >
       {serverAccount ? <RemoteControlSection around={page} /> : nothing ? (
         <SectionCard>

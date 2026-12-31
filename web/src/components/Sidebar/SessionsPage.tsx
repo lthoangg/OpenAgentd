@@ -142,23 +142,23 @@ function SessionsDashboardRow() {
   return (
     <div data-sessions-dashboard="" className="mx-1.5 overflow-hidden rounded-surface bg-(--bg-card)">
       {/* What waits on you is the Needs you section right under it: the line counts only what works. */}
-      <EndRow label="Dashboard" line={dashboardSummary(runningSessions(active).length, 0)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
+      <EndRow label="Dashboard" line={active && dashboardSummary(runningSessions(active).length, 0)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
     </div>
   )
 }
 
-/** One row at the list's end: a name, one line worth reading, ›. */
-function EndRow({ label, line, onClick }: { label: string; line: string; onClick: () => void }) {
+/** One row at the list's end: a name, one line worth reading (its place held until it is known), ›. */
+function EndRow({ label, line, onClick }: { label: string; line?: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`${label}. ${line}`}
+      aria-label={line ? `${label}. ${line}` : label}
       className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key) focus-visible:ring-inset"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-(--color-text)">{label}</span>
-        <span className="block truncate text-meta text-(--color-text-muted)">{line}</span>
+        <span className="block truncate text-meta text-(--color-text-muted)">{line ?? '\u00a0'}</span>
       </span>
       <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
     </button>

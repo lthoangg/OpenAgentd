@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getKeybindings, putKeybindings, type UserKeybinding, type UserKeymap } from '@/api/client'
-import { CAPABILITY, useServerCapability } from './useHealthQuery'
+import { CAPABILITY, useHealthQuery, useServerCapability } from './useHealthQuery'
 import { queryKeys } from './keys'
 
 const NONE: UserKeymap = { schema_version: 1, bindings: [] }
@@ -12,13 +12,15 @@ const NONE: UserKeymap = { schema_version: 1, bindings: [] }
  */
 export function useKeybindingsQuery() {
   const supported = useServerCapability(CAPABILITY.keybindings)
+  // Until the server has answered, "not supported" is only a guess.
+  const asking = useHealthQuery().isPending
   const query = useQuery({
     queryKey: queryKeys.keybindings(),
     queryFn: ({ signal }) => getKeybindings(signal),
     enabled: supported,
     staleTime: 60_000,
   })
-  return { ...query, supported, keymap: query.data ?? NONE }
+  return { ...query, supported, asking, keymap: query.data ?? NONE }
 }
 
 /**

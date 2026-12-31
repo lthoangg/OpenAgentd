@@ -146,6 +146,15 @@ describe('AgentChatView — switching sessions', () => {
     expect(screen.getByRole('button', { name: /^Find a session/ })).toBeTruthy()
   })
 
+  it('does not say a workspace is missing while the one to open is looked up', () => {
+    const { rerender } = render(<AgentChatView workspace={null} workspaceComing />)
+    expect(screen.getByRole('status', { name: 'Opening workspace…' })).toBeTruthy()
+    expect(screen.queryByText('No workspace attached')).toBeNull()
+
+    rerender(<AgentChatView workspace={null} />)
+    expect(screen.getByText('No workspace attached')).toBeTruthy()
+  })
+
   // Opened with the server down, nothing could load, so the view knows no
   // workspace. Asking for one sends the user the wrong way.
   it('says the server is unreachable instead of asking for a workspace', () => {

@@ -27,6 +27,8 @@ interface ChatBodyProps {
   workspaceName: string
   agentRegistryLoading: boolean
   serverDown: boolean
+  /** The workspace to open is still being looked up. */
+  workspaceComing: boolean
   /** No composer element can mount yet, so the opening screen draws its place. */
   openingWithComposer: boolean
   isDraft: boolean
@@ -53,6 +55,7 @@ export function ChatBody({
   workspaceName,
   agentRegistryLoading,
   serverDown,
+  workspaceComing,
   openingWithComposer,
   isDraft,
   inlineComposer,
@@ -73,6 +76,7 @@ export function ChatBody({
     return <OpeningScreen title={isChatWorkspace ? 'Opening chat…' : 'Opening workspace…'} withComposer={openingWithComposer} />
   }
   if (!effectiveWorkspace && !isSessionLoading && serverDown) return <ServerUnreachable />
+  if (!effectiveWorkspace && workspaceComing) return <OpeningScreen title="Opening workspace…" />
   if (!effectiveWorkspace && !isSessionLoading) return <NoWorkspace onOpenFolder={onOpenFolder} />
   if (isDraft && workspace) {
     return (

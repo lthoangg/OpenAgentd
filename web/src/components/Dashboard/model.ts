@@ -45,6 +45,8 @@ export interface DashboardNode {
   repositoryName: string
   /** null: Chat, a plain folder, or a detached HEAD. */
   branch: string | null
+  /** The checkout's git status has been read, so a missing branch is a fact. */
+  statusKnown: boolean
   checkout: string
   worktree: boolean
   chat: boolean
@@ -81,7 +83,7 @@ export function filterLabel(repositories: DashboardRepository[], filter: Dashboa
   if (filter?.kind === 'repository') return repositories.find((r) => r.path === filter.path)?.name
   if (filter?.kind !== 'node') return undefined
   const node = repositories.flatMap((r) => r.nodes).find((n) => n.key === filter.key)
-  return node ? `${node.repositoryName} · ${nodeLabel(node)}` : undefined
+  return node ? [node.repositoryName, nodeLabel(node)].filter(Boolean).join(' · ') : undefined
 }
 
 interface Tree {
@@ -132,9 +134,10 @@ function nodeKey(repository: string, branch: string | null, checkout: string): s
   return branch ? `${repository}\u0000${branch}` : `${repository}\u0000@${checkout}`
 }
 
-/** What a branch pill says: the branch, Chat, or why there is none. */
+/** What a branch pill says: the branch, Chat, why there is none, or nothing while that is being read. */
 export function nodeLabel(node: DashboardNode): string {
   if (node.chat) return 'Chat'
+  if (!node.statusKnown) return ''
   return node.branch ?? (node.worktree ? 'detached' : 'no branch')
 }
 
@@ -184,7 +187,7 @@ const RANK: Record<DashboardState, number> = { needs_input: 0, working: 1, waiti
 export function buildDashboard(
   active: SessionResponse[],
   tree: Tree | undefined,
-  statusOf: (checkout: string) => WorkspaceStatusResponse | undefined,
+  statusOf: (checkout: string) => WorkspaceStatusResponse | null | undefined,
   done: SessionResponse[] = [],
 ): DashboardModel {
   const counts: Record<Exclude<DashboardState, 'done'>, number> = { working: 0, needs_input: 0, waiting: 0 }
@@ -211,6 +214,7 @@ export function buildDashboard(
         checkout: workspace,
         worktree: where.worktree,
         chat: where.chat,
+        statusKnown: status !== undefined,
         dirty: Boolean(dirty && dirty.staged + dirty.unstaged + dirty.untracked > 0),
         ahead: status?.commits_ahead ?? 0,
         behind: status?.commits_behind ?? 0,

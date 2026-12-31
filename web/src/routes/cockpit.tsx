@@ -16,7 +16,7 @@ import { loadLastWorkspace, removeWorkspace, saveLastWorkspace, shouldRestoreLas
 import { startNewSession } from '@/lib/new-session'
 import { syncDesktopWindowTitle } from '@/lib/window-title'
 import { useNeedsYouCount } from '@/hooks/use-needs-you-badge'
-import { useChatWorkspace, useCheckoutLabel } from '@/queries/useChatWorkspace'
+import { useChatWorkspace, useCheckoutLabel, useWorkspaceComing } from '@/queries/useChatWorkspace'
 import { clearFreshDesktopWindow, isFreshDesktopWindow } from '@/lib/fresh-window'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { moveAppToBackground, useBackHandler } from '@/lib/back/back-button'
@@ -91,6 +91,8 @@ function AgentLayoutBase() {
     ? workspaceFromSession(sessionId, cachedWorkspace ?? sessionQuery.data?.workspace ?? adoptedWorkspace)
     : draftWorkspace
   const chatWorkspace = useChatWorkspace()
+  // A bare address is on its way to a session or a draft (the effect below).
+  const workspaceComing = useWorkspaceComing() && !sessionId && !workspace && !holding
   // A worktree reads as its repository plus its name: "openagentd (fix-login)".
   const checkout = useCheckoutLabel(workspace)
   const workspaceName = checkout ? formatCheckoutLabel(checkout) : workspace ? workspaceLabel(workspace, chatWorkspace) : null
@@ -324,6 +326,7 @@ function AgentLayoutBase() {
         sessionId={sessionId}
         workspace={workspace}
         sessionLoading={Boolean(sessionId) && !workspace && sessionQuery.isLoading}
+        workspaceComing={workspaceComing}
         sessionNotFound={Boolean(sessionId) && !workspace && isMissingSessionError(sessionQuery.error)}
         phoneStack={phoneStack}
         dashboard={atDashboard}

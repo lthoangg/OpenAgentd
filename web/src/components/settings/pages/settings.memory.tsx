@@ -465,7 +465,8 @@ export function MemorySettingsPage() {
                 )}
               </div>
             </>
-          ) : (
+          ) : treeLoading || Boolean(treeData?.pages.length) ? null : (
+            // Said once the list is known; its first page opens on its own.
             <EmptyState
               icon={Brain}
               title="No page selected"

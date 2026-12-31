@@ -176,4 +176,14 @@ describe('RunChip menus (desktop)', () => {
     act(() => useUIStore.getState().openRunPicker('thinking'))
     expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy()
   })
+
+  it('names no missing model while the agent is still being read', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+    render(<QueryClientProvider client={client}><Harness /></QueryClientProvider>)
+    expect(part('model')!.getAttribute('aria-label')).toMatch(/^Model loading\. /)
+    expect(document.querySelector('[data-run-chip]')!.textContent).not.toContain('No model')
+
+    act(() => client.setQueryData(agentRegistryQueryOptions(WORKSPACE).queryKey, { agents: [{ name: 'code', model: null, thinking_level: null }] } as never))
+    expect(await screen.findByText('No model')).toBeTruthy()
+  })
 })

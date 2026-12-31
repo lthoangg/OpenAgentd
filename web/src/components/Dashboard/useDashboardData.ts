@@ -6,9 +6,9 @@
  * stays as Done until it is read, and reading it removes it at once.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCodingWorkspaceStatus, getCodingWorkspaceTree } from '@/api/client'
-import type { SessionResponse } from '@/api/types'
+import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 import { queryKeys } from '@/queries'
 import { useActiveSessionsQuery, useRecentChatsQuery } from '@/queries/useSessionsQuery'
 import { sessionActivity } from '@/lib/active-sessions'
@@ -71,15 +71,21 @@ export function useDashboardData(options: { pollTail: boolean; clock?: boolean }
   // join the startup bundle's shared vendor chunk.)
   const statuses = useQuery({
     queryKey: ['dashboard-statuses', checkouts],
+    // `null`: the read failed. A checkout not in the answer is still being read.
     queryFn: () => Promise.all(checkouts.map((workspace) => queryClient.fetchQuery({
       queryKey: queryKeys.coding.status(workspace),
       queryFn: ({ signal }) => getCodingWorkspaceStatus(workspace, signal),
       staleTime: STATUS_STALE_MS,
-    }).catch(() => undefined))),
+    }).then(
+      (status): [string, WorkspaceStatusResponse | null] => [workspace, status],
+      (): [string, null] => [workspace, null],
+    ))),
+    // One more checkout is a new key: the others keep their branch meanwhile.
+    placeholderData: keepPreviousData,
     enabled: checkouts.length > 0,
     staleTime: STATUS_STALE_MS,
   }).data
-  const statusByCheckout = useMemo(() => new Map(checkouts.map((c, i) => [c, statuses?.[i]])), [checkouts, statuses])
+  const statusByCheckout = useMemo(() => new Map(statuses), [statuses])
 
   // The clock for elapsed times, and for dropping Done rows.
   const [now, setNow] = useState(() => Date.now())

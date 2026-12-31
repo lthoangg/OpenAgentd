@@ -95,4 +95,18 @@ describe('KeyboardSettingsPage', () => {
     expect(await screen.findByText("Couldn't load these settings.")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Change the shortcut for / })).toBeNull()
   })
+
+  it('does not call the server old before it has answered', async () => {
+    let answer: (response: Response) => void = () => {}
+    const served = globalThis.fetch
+    globalThis.fetch = mock((...args: unknown[]) => String(args[0]).includes('/health')
+      ? new Promise<Response>((resolve) => { answer = resolve })
+      : (served as unknown as (...a: unknown[]) => Promise<Response>)(...args)) as unknown as typeof fetch
+    renderWithQuery(<KeyboardSettingsPage />, testQueryClient())
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeTruthy()
+    expect(screen.queryByText(/older than custom shortcuts/)).toBeNull()
+
+    answer(Response.json({ status: 'ok', version: '2.0.0', capabilities: [] }))
+    expect(await screen.findByText(/older than custom shortcuts/)).toBeTruthy()
+  })
 })

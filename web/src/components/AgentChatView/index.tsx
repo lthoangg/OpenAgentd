@@ -101,6 +101,8 @@ interface AgentChatViewProps {
   sessionId?: string
   workspace?: string | null
   sessionLoading?: boolean
+  /** No session named, and the workspace to open is still being looked up. */
+  workspaceComing?: boolean
   /** The URL names a session the server does not have. */
   sessionNotFound?: boolean
   /**
@@ -114,7 +116,7 @@ interface AgentChatViewProps {
   dashboard?: boolean
 }
 
-export function AgentChatView({ sessionId, workspace = null, sessionLoading = false, sessionNotFound = false, phoneStack, dashboard = false }: AgentChatViewProps) {
+export function AgentChatView({ sessionId, workspace = null, sessionLoading = false, workspaceComing = false, sessionNotFound = false, phoneStack, dashboard = false }: AgentChatViewProps) {
   const navigate = useNavigate()
   // Opened while the server is down, nothing loaded, so no workspace is known:
   // say so instead of asking for a workspace.
@@ -685,6 +687,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           workspaceName={workspaceName}
           agentRegistryLoading={agentRegistryLoading}
           serverDown={serverDown}
+          workspaceComing={workspaceComing}
           openingWithComposer={!composerElement && !composerInline}
           isDraft={isDraft}
           inlineComposer={composerInline ? composerElement : null}

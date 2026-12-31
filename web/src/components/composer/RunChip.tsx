@@ -21,6 +21,7 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 import { ModelPart, splitModelTail } from '@/components/ui/model-name'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -95,6 +96,9 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
 
   const modelId = settings.model?.trim() ? settings.model : null
   const { model } = modelId ? splitModelId(modelId) : { model: 'No model' }
+  const modelLabel = modelId ?? (settings.modelPending ? 'loading' : 'not set')
+  // Its place, while the agent that names it is being read.
+  const modelText = settings.modelPending ? <Skeleton className="h-3 w-14 self-center" /> : <ModelPart model={model} />
   const menus = runMenus(settings)
   const level = settings.thinkingLevel ? thinkingLevelLabel(settings.thinkingLevel) : null
   // With a stored account the chip always names the one in use.
@@ -106,7 +110,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
     // The chip is narrow on a phone: it shows the short level name; its label says it whole.
     const meta = [settings.thinkingLevel ? thinkingLevelShortLabel(settings.thinkingLevel) : null, account].filter(Boolean).join(' · ')
     const label = [
-      `Model ${modelId ?? 'not set'}`,
+      `Model ${modelLabel}`,
       level ? `thinking ${level}` : null,
       account ? `account ${account}` : null,
     ].filter(Boolean).join(', ')
@@ -137,11 +141,11 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
             {isPhone ? (
               // Sans on a phone: mono is for code, paths and commands (Phone system).
               <span data-run-chip-model="" className="min-w-0 max-w-full truncate">
-                {splitModelTail(model).tail || model}
+                {settings.modelPending ? modelText : splitModelTail(model).tail || model}
               </span>
             ) : (
               <span data-run-chip-model="" className="flex h-[1lh] min-w-0 max-w-full overflow-y-clip">
-                <ModelPart model={model} />
+                {modelText}
               </span>
             )}
             {meta && (
@@ -227,18 +231,18 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
           type="button"
           disabled={disabled}
           data-run-chip-part="model"
-          aria-label={`Model ${modelId ?? 'not set'}. Change (${sessionSettingsShortcut})`}
+          aria-label={`Model ${modelLabel}. Change (${sessionSettingsShortcut})`}
           aria-haspopup="dialog"
           className={cn(partClass, 'max-w-full')}
         >
           {/* One line, clipped below: ModelPart drops a squeezed start onto
               the hidden second line rather than clip a letter (ui/model-name). */}
           <span data-run-chip-model="" className="flex h-[1lh] min-w-0 max-w-full overflow-y-clip">
-            <ModelPart model={model} />
+            {modelText}
           </span>
           {last === 'model' && chevron}
         </button>,
-        <><span className="font-mono">{modelId ?? 'No model'}</span> · Change ({sessionSettingsShortcut})</>,
+        <><span className="font-mono">{modelId ?? (settings.modelPending ? 'Model' : model)}</span> · Change ({sessionSettingsShortcut})</>,
       )}
       {(showThinking || showAccount) && (
         <span className="flex min-w-0 shrink-0 items-center text-(--color-text-muted) @max-[520px]:text-meta">

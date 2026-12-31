@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { askOf, buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout } from '@/components/Dashboard/model'
+import { askOf, buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout, nodeLabel } from '@/components/Dashboard/model'
 import { clusterHeightOf, layoutDiagram, CARD_H, CLUSTER_MAX_W, CLUSTER_MIN_W, PILL_GAP, PILL_H } from '@/components/Dashboard/layout'
 import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
@@ -58,6 +58,12 @@ describe('Dashboard model', () => {
     expect(checkoutsToRead([row('t', '/r/tf', 'working'), row('q', '/home/chat', 'needs_input')], tree)).toEqual(['/r/tf'])
     // A Done session keeps its branch, so its checkout is still read.
     expect(checkoutsToRead([row('t', '/r/tf', 'working')], tree, [row('d', '/wt/lsp', 'idle')])).toEqual(['/r/tf', '/wt/lsp'])
+  })
+
+  it('says a checkout has no branch only once its status is read', () => {
+    const label = (status: null | undefined) => nodeLabel(buildDashboard([row('t', '/r/tf', 'working')], tree, () => status).repositories[0]!.nodes[0]!)
+    expect(label(undefined)).toBe('')
+    expect(label(null)).toBe('no branch')
   })
 
   it('hangs agents under the session that started them, with their handle and the task first', () => {

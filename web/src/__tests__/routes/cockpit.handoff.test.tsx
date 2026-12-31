@@ -16,9 +16,9 @@ mock.module('@tanstack/react-router', () => ({
     select({ pathname: '/', search }),
 }))
 
-const chatViewProps: Array<{ sessionId?: string; workspace: string | null; sessionLoading: boolean }> = []
+const chatViewProps: Array<{ sessionId?: string; workspace: string | null; sessionLoading: boolean; workspaceComing?: boolean }> = []
 mock.module('@/components/AgentChatView', () => ({
-  AgentChatView: (props: { sessionId?: string; workspace: string | null; sessionLoading: boolean }) => {
+  AgentChatView: (props: { sessionId?: string; workspace: string | null; sessionLoading: boolean; workspaceComing?: boolean }) => {
     chatViewProps.push(props)
     return null
   },
@@ -64,5 +64,15 @@ describe('AppLayout draft → session hand-off', () => {
     params = { sessionId: 'other-id' }
     renderLayout()
     expect(chatViewProps.at(-1)).toMatchObject({ sessionId: 'other-id', workspace: null, sessionLoading: true })
+  })
+
+  it('waits for the workspace of a bare address, and never for one it names', () => {
+    renderLayout()
+    expect(chatViewProps.at(-1)).toMatchObject({ workspace: null, workspaceComing: true })
+    cleanup()
+
+    search = { workspace: '/repo' }
+    renderLayout()
+    expect(chatViewProps.at(-1)).toMatchObject({ workspace: '/repo', workspaceComing: false })
   })
 })

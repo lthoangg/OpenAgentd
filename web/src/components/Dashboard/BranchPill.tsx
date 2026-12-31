@@ -85,7 +85,7 @@ export function BranchPill({
     >
       <button
         type="button"
-        aria-label={`${node.repositoryName}, ${label}: ${node.sessions.length} ${node.sessions.length === 1 ? 'session' : 'sessions'}`}
+        aria-label={`${[node.repositoryName, label].filter(Boolean).join(', ')}: ${node.sessions.length} ${node.sessions.length === 1 ? 'session' : 'sessions'}`}
         aria-pressed={selected}
         onClick={() => onSelect?.(selected ? null : node.key)}
         className={cn('flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-left', touch && 'pr-2.5', PRESS)}

@@ -17,14 +17,15 @@ export function dashboardSummary(working: number, needsYou: number): string {
 export function DashboardRow({ current = false, onNavigate }: { current?: boolean; onNavigate?: () => void }) {
   const navigate = useNavigate()
   const active = useActiveSessionsQuery().data
-  const summary = dashboardSummary(runningSessions(active).length, needsYouSessions(active).length)
+  // Nothing until the sessions are read: "Nothing running" would be a guess.
+  const summary = active && dashboardSummary(runningSessions(active).length, needsYouSessions(active).length)
   return (
     <div className="shrink-0 px-1.5 pb-1 pt-1">
       <button
         type="button"
         data-sidebar-dashboard=""
         aria-current={current ? 'page' : undefined}
-        aria-label={`Dashboard, ${summary}`}
+        aria-label={summary ? `Dashboard, ${summary}` : 'Dashboard'}
         onClick={() => { void navigate({ to: '/dashboard' }); onNavigate?.() }}
         className={listRowClass({ current })}
       >

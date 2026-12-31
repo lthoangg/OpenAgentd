@@ -24,6 +24,8 @@ export interface RunSettings {
   agentThinkingLevel: string | null
   /** What the next message runs with. */
   model: string | null
+  /** The agent is still being read, so "no model" is not known yet. */
+  modelPending?: boolean
   provider: string
   thinkingLevel: string | null
   /** Chat models the picker lists (no image or video generators). */
@@ -73,6 +75,7 @@ export function useRunSettings(workspace: string | null): RunSettings {
   // answer naming it here.
   const agents = useAgentsQuery(workspace, Boolean(workspace))
   const agent = agents.data?.agents?.[0]
+  const agentPending = agents.isPending
   const registry = useRegistryQuery()
   const providers = useProvidersQuery()
   const modelsLoading = registry.isLoading || registry.isPlaceholderData
@@ -98,6 +101,7 @@ export function useRunSettings(workspace: string | null): RunSettings {
       agentModel,
       agentThinkingLevel,
       model: run.model,
+      modelPending: !run.model && agentPending,
       provider,
       thinkingLevel: run.thinkingLevel,
       models,
@@ -108,5 +112,5 @@ export function useRunSettings(workspace: string | null): RunSettings {
       pinnedAccount,
       inUseAccount,
     }
-  }, [agent, session, servedLabel, registry.data, modelsLoading, providers.data])
+  }, [agent, agentPending, session, servedLabel, registry.data, modelsLoading, providers.data])
 }

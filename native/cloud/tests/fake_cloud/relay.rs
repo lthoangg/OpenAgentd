@@ -14,6 +14,13 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::{err, Fake};
 
+/// The real relay's flow control: a sender with more than this
+/// unacknowledged is told to pause, below the second to resume, and past
+/// the third the session closes with 4007.
+const PAUSE_AT: usize = 2 * 1024 * 1024;
+const RESUME_AT: usize = 1024 * 1024;
+const BACKLOG_MAX: usize = 4 * 1024 * 1024;
+
 /// How the fake relay treats a presence socket.
 #[derive(Default, Clone, Copy, PartialEq, Debug)]
 pub enum PresenceMode {
@@ -65,6 +72,11 @@ pub struct Relay {
     /// A relay from before the text keepalive: a text `ping` on a data
     /// socket is not a JSON ack, so it closes the session with 1003.
     pub data_old: bool,
+    /// Waits this long before each binary message to a controller: a phone
+    /// on a slow network.
+    pub controller_delay: Option<std::time::Duration>,
+    /// The most bytes a sender (host, controller) had unacknowledged.
+    pub peak_unacked: [usize; 2],
 }
 
 pub type Shared = Arc<Mutex<Relay>>;
@@ -190,12 +202,16 @@ pub async fn data(State(f): State<Fake>, Path((host, session)): Path<(String, St
 async fn pair(relay: Shared, controller: WebSocket, host: WebSocket) {
     let (c_tx, c_rx) = controller.split();
     let (h_tx, h_rx) = host.split();
+    let slow = relay.lock().unwrap().controller_delay;
     // One writer task per side, fed by a channel, so the test can inject.
-    let writer = |mut tx: futures_util::stream::SplitSink<WebSocket, Message>| {
+    let writer = |mut tx: futures_util::stream::SplitSink<WebSocket, Message>, delay: Option<std::time::Duration>| {
         let (out, mut rx) = mpsc::unbounded_channel::<Message>();
         tokio::spawn(async move {
             while let Some(m) = rx.recv().await {
                 let closing = matches!(m, Message::Close(_));
+                if let (Some(d), Message::Binary(_)) = (delay, &m) {
+                    tokio::time::sleep(d).await;
+                }
                 if tx.send(m).await.is_err() || closing {
                     break;
                 }
@@ -203,8 +219,11 @@ async fn pair(relay: Shared, controller: WebSocket, host: WebSocket) {
         });
         out
     };
-    let to_c = writer(c_tx);
-    let to_h = writer(h_tx);
+    let to_c = writer(c_tx, slow);
+    let to_h = writer(h_tx, None);
+    // Unacknowledged bytes each side sent (host, controller), and whether
+    // it was told to pause.
+    let flows = Arc::new(Mutex::new([(0usize, false); 2]));
     relay.lock().unwrap().to_host.push(to_h.clone());
     relay.lock().unwrap().to_controller.push(to_c.clone());
     let paired = || Message::Text(json!({"type":"paired"}).to_string().into());
@@ -213,6 +232,9 @@ async fn pair(relay: Shared, controller: WebSocket, host: WebSocket) {
     // `tx` is the other side, `back` the sender's own side.
     let forward = |mut rx: futures_util::stream::SplitStream<WebSocket>, tx: mpsc::UnboundedSender<Message>, back: mpsc::UnboundedSender<Message>, from_host: bool| {
         let relay = relay.clone();
+        let flows = flows.clone();
+        let control = |kind: &str| Message::Text(json!({ "type": kind }).to_string().into());
+        let (mine, theirs) = if from_host { (0, 1) } else { (1, 0) };
         async move {
             while let Some(Ok(m)) = rx.next().await {
                 match m {
@@ -248,8 +270,38 @@ async fn pair(relay: Shared, controller: WebSocket, host: WebSocket) {
                                 r.controller_frames.push(b.len());
                             }
                         }
+                        let (unacked, pause) = {
+                            let mut f = flows.lock().unwrap();
+                            f[mine].0 += b.len();
+                            let pause = f[mine].0 > PAUSE_AT && !f[mine].1;
+                            f[mine].1 |= pause;
+                            (f[mine].0, pause)
+                        };
+                        {
+                            let mut r = relay.lock().unwrap();
+                            r.peak_unacked[mine] = r.peak_unacked[mine].max(unacked);
+                        }
+                        if unacked > BACKLOG_MAX {
+                            let close = || Message::Close(Some(CloseFrame { code: 4007, reason: "backlog".into() }));
+                            let _ = back.send(close());
+                            let _ = tx.send(close());
+                            continue;
+                        }
                         if tx.send(m).is_err() {
                             break;
+                        }
+                        if pause {
+                            let _ = back.send(control("pause"));
+                        }
+                    }
+                    Message::Text(ref t) => {
+                        // An ack of what the other side sent.
+                        let v: serde_json::Value = serde_json::from_str(t.as_str()).unwrap_or_default();
+                        let mut f = flows.lock().unwrap();
+                        f[theirs].0 = f[theirs].0.saturating_sub(v["bytes"].as_u64().unwrap_or(0) as usize);
+                        if f[theirs].1 && f[theirs].0 < RESUME_AT {
+                            f[theirs].1 = false;
+                            let _ = tx.send(control("resume"));
                         }
                     }
                     Message::Close(frame) => {
@@ -261,7 +313,7 @@ async fn pair(relay: Shared, controller: WebSocket, host: WebSocket) {
                         let _ = back.send(Message::Close(Some(CloseFrame { code, reason: "".into() })));
                         break;
                     }
-                    _ => {} // acks and pings are the relay's business
+                    _ => {} // protocol pings
                 }
             }
         }

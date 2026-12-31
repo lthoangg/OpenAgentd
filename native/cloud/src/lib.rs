@@ -36,6 +36,7 @@ pub mod direct;
 pub mod encoding;
 pub mod endpoints;
 pub mod flows;
+pub mod in_flight;
 pub mod invite;
 pub mod keys;
 pub mod letter;

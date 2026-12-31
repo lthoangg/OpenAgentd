@@ -388,6 +388,118 @@ async fn pause_holds_the_hosts_writes_until_resume() {
     assert_eq!(code, 4001);
 }
 
+/// A host that answers every stream with a video of `size` bytes, while it
+/// reads whatever the controller uploads on it.
+struct Videos {
+    roster: Mutex<Roster>,
+    size: usize,
+}
+
+impl HostHandler for Videos {
+    fn controller_box(&self, id: &str) -> Option<[u8; 32]> {
+        self.roster.lock().unwrap().body.client(id).map(|d| d.box_key())
+    }
+    fn serve(&self, stream: Stream, _from: String) {
+        let video = vec![b'v'; self.size];
+        tokio::spawn(async move {
+            let (mut r, mut w) = tokio::io::split(stream);
+            let mut uploaded = tokio::io::sink();
+            let _ = tokio::join!(tokio::io::copy(&mut r, &mut uploaded), async {
+                w.write_all(&video).await?;
+                w.shutdown().await
+            });
+        });
+    }
+    fn on_roster(&self, _: u64, _: Vec<String>) {}
+}
+
+/// More than a sender may have on its way, with room for acks that a busy
+/// machine sends late, and well below the relay's 4 MiB.
+const PEAK_AT_MOST: usize = 3 * 1024 * 1024;
+
+/// Watches four videos at once, uploading `up` bytes on each stream.
+async fn watch_four(tunnel: &relay::Tunnel, up: usize) -> Vec<Result<usize, String>> {
+    let all = futures_util::future::join_all((0..4).map(|_| watch(tunnel, up)));
+    tokio::time::timeout(Duration::from_secs(60), all).await.expect("the transfers finish")
+}
+
+async fn start_videos(fake: &Fake, size: usize) -> (relay::Tunnel, oneshot::Sender<()>) {
+    let base = fake.serve().await;
+    let (phone, server) = account(fake, &base).await;
+    let handler = Arc::new(Videos { roster: Mutex::new(server.roster.clone().unwrap()), size });
+    let (stop, stop_rx) = oneshot::channel();
+    let c = Arc::new(Cloud::new(reqwest::Client::new(), server.cloud.endpoints.clone(), server.cloud.keys.clone(), server.cloud.account_id.clone()));
+    tokio::spawn(relay::host(c, relay::http1_client(), handler, Sessions::default(), Join::default(), stop_rx));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let host_box = phone.box_of(&server.cloud.device_id()).unwrap();
+    let tunnel = relay::connect(&phone.cloud, &relay::http1_client(), &server.cloud.device_id(), &host_box, Join::default()).await.unwrap();
+    (tunnel, stop)
+}
+
+/// Uploads `up` bytes on a stream of its own while it downloads the video.
+async fn watch(tunnel: &relay::Tunnel, up: usize) -> Result<usize, String> {
+    let (mut r, mut w) = tokio::io::split(tunnel.session.open().unwrap());
+    let body = vec![b'u'; up];
+    let upload = async {
+        w.write_all(&body).await?;
+        w.shutdown().await
+    };
+    let mut back = Vec::new();
+    let (sent, got) = tokio::join!(upload, r.read_to_end(&mut back));
+    sent.and(got).map_err(|e| format!("{e} {:?}", *tunnel.ended.borrow()))
+}
+
+/// A chat page with several videos on a slow phone: each stream may have
+/// 2 MiB on its way, and all of them together used to pass the relay's
+/// 4 MiB, which closed the session (4007).
+#[tokio::test]
+async fn several_large_answers_at_once_stay_within_the_relays_backlog() {
+    let fake = Fake::new();
+    fake.1.lock().unwrap().controller_delay = Some(Duration::from_millis(5));
+    let size = 3 * 1024 * 1024;
+    let (tunnel, _stop) = start_videos(&fake, size).await;
+    let all = watch_four(&tunnel, 1).await;
+    assert!(all.iter().all(|r| r == &Ok(size)), "{all:?}");
+    let peak = fake.1.lock().unwrap().peak_unacked[0];
+    assert!(peak <= PEAK_AT_MOST, "{peak}");
+}
+
+/// Both sides full at once: neither waits for the other for ever.
+#[tokio::test]
+async fn large_transfers_both_ways_at_once_finish() {
+    let fake = Fake::new();
+    fake.1.lock().unwrap().controller_delay = Some(Duration::from_millis(2));
+    let size = 3 * 1024 * 1024;
+    let (tunnel, _stop) = start_videos(&fake, size).await;
+    let all = watch_four(&tunnel, size).await;
+    assert!(all.iter().all(|r| r == &Ok(size)), "{all:?}");
+    let peak = fake.1.lock().unwrap().peak_unacked;
+    assert!(peak.iter().all(|&p| p <= PEAK_AT_MOST), "{peak:?}");
+}
+
+#[tokio::test]
+async fn pause_stops_a_host_with_much_more_to_send() {
+    let fake = Fake::new();
+    // Slow enough that the videos are still on their way below.
+    fake.1.lock().unwrap().controller_delay = Some(Duration::from_millis(20));
+    let (tunnel, _stop) = start_videos(&fake, 3 * 1024 * 1024).await;
+    let to_host = fake.1.lock().unwrap().to_host.last().unwrap().clone();
+    let ctl = |t: &str| axum::extract::ws::Message::Text(serde_json::json!({"type": t}).to_string().into());
+    let sent = || fake.1.lock().unwrap().host_frames.len();
+    let watching = watch_four(&tunnel, 1);
+    let pausing = async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        to_host.send(ctl("pause")).unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let before = sent();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(sent(), before, "nothing is written while paused");
+        to_host.send(ctl("resume")).unwrap();
+    };
+    let (all, ()) = tokio::join!(watching, pausing);
+    assert!(all.iter().all(|r| r == &Ok(3 * 1024 * 1024)), "{all:?}");
+}
+
 /// Keepalive timings a test can wait out: ping every 30 ms, dead after 150 ms.
 const QUICK: Keepalive = Keepalive { every: Duration::from_millis(30), dead_after: Duration::from_millis(150), wall_clock: SystemTime::now };
 

@@ -4,8 +4,8 @@
 //! - the controller opens odd stream ids from 1; the host opens none;
 //! - the initial window is 256 KiB, and each side grows its receive window
 //!   to 2 MiB with one window update when a stream opens;
-//! - no pings are sent (WebSocket pings keep the socket alive), but a ping
-//!   is answered; Go Away ends the session.
+//! - a ping is answered, and the sender hears of the answers to its own
+//!   ([`Outbound::answer`]); Go Away ends the session.
 //!
 //! Received data beyond the window we advertised is a protocol error that
 //! ends the session, so a peer cannot make us buffer more than
@@ -124,6 +124,8 @@ struct OutState {
     /// frames go first anyway.
     split: Option<u32>,
     bytes: usize,
+    /// The value of the last ping the peer answered, until it is read.
+    answer: Option<u32>,
     closed: bool,
 }
 
@@ -156,6 +158,11 @@ impl Outbox {
             }
         }
         drop(st);
+        self.ready.notify_one();
+    }
+
+    fn answered(&self, value: u32) {
+        self.state.lock().expect("outbox lock").answer = Some(value);
         self.ready.notify_one();
     }
 
@@ -192,6 +199,23 @@ impl Outbound {
         self.outbox.state.lock().expect("outbox lock").bytes
     }
 
+    /// Bytes [`Outbound::take_control`] would take.
+    pub fn queued_control(&self) -> usize {
+        let st = self.outbox.state.lock().expect("outbox lock");
+        let rest = st.split.and_then(|id| st.streams.get(&id)?.front()).map_or(0, Vec::len);
+        rest + st.control.iter().map(Vec::len).sum::<usize>()
+    }
+
+    /// Sends a ping carrying `value`, behind everything taken so far.
+    pub fn ping(&self, value: u32) {
+        self.outbox.push(header(TYPE_PING, SYN, 0, value).to_vec());
+    }
+
+    /// The value of the last ping the peer answered since the last call.
+    pub fn answer(&self) -> Option<u32> {
+        self.outbox.state.lock().expect("outbox lock").answer.take()
+    }
+
     /// Whether the session is gone and nothing is left to send.
     pub fn is_done(&self) -> bool {
         let st = self.outbox.state.lock().expect("outbox lock");
@@ -202,6 +226,17 @@ impl Outbound {
     /// frames without data, then one frame from each stream in turn. A
     /// frame may be split; its rest is the first thing the next take sends.
     pub fn take(&self, max: usize) -> Vec<u8> {
+        self.take_up_to(max, true)
+    }
+
+    /// [`Outbound::take`] without starting a new data frame: for a sender
+    /// that may not send data now, but must still answer pings and open
+    /// windows, or two such peers would wait for each other.
+    pub fn take_control(&self, max: usize) -> Vec<u8> {
+        self.take_up_to(max, false)
+    }
+
+    fn take_up_to(&self, max: usize, data: bool) -> Vec<u8> {
         let mut st = self.outbox.state.lock().expect("outbox lock");
         let mut out = Vec::with_capacity(st.bytes.min(max));
         if let Some(id) = st.split.take() {
@@ -217,7 +252,7 @@ impl Outbound {
         while out.len() < max && !st.control.is_empty() {
             take_front(&mut st.control, &mut out, max);
         }
-        while out.len() < max {
+        while data && out.len() < max {
             let Some(id) = st.turn.pop_front() else { break };
             let st = &mut *st;
             let queue = st.streams.get_mut(&id).expect("a queued stream");
@@ -435,6 +470,8 @@ impl Session {
             TYPE_PING => {
                 if flags & SYN != 0 {
                     self.shared.send(header(TYPE_PING, ACK, 0, length).to_vec());
+                } else if flags & ACK != 0 {
+                    self.shared.out.answered(length);
                 }
                 return Ok(());
             }
@@ -827,6 +864,29 @@ mod tests {
         let fin = &all[all.len() - 12..];
         assert_eq!(u16::from_be_bytes([fin[2], fin[3]]), FIN);
         assert_eq!(data_ids(&all), vec![1, 1, 1]);
+    }
+
+    #[tokio::test]
+    async fn control_frames_go_alone_after_the_rest_of_a_split_frame() {
+        let (ctl, out) = Session::new(true);
+        let (host, host_out) = Session::new(false);
+        let mut s = ctl.open().unwrap();
+        let big = vec![3u8; 100 * 1024];
+        s.write_all(&big).await.unwrap();
+        host.receive(&out.take(20 * 1024)).unwrap();
+        let rest = out.queued_control();
+        assert!(rest > 0 && rest < MAX_FRAME_DATA, "{rest}");
+        out.ping(7);
+        assert_eq!(out.queued_control(), rest + 12);
+        let bytes = out.take_control(usize::MAX);
+        assert_eq!(bytes.len(), rest + 12);
+        assert_eq!(out.queued_control(), 0, "only whole data frames wait");
+        host.receive(&bytes).expect("no protocol error");
+        ctl.receive(&host_out.take(usize::MAX)).unwrap();
+        assert_eq!((out.answer(), out.answer()), (Some(7), None));
+        host.receive(&out.take(usize::MAX)).unwrap();
+        let mut h = host.accept().await.unwrap();
+        assert_eq!(read_now(&mut h).await, big);
     }
 
     /// Reads what the peer has for `stream` now, without waiting for more.

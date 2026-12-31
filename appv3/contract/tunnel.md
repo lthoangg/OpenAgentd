@@ -600,10 +600,16 @@ The plaintext is a **yamux** stream (version 0, the hashicorp/yamux spec):
   none in version 1.
 - The initial window is 256 KiB. After a stream opens, each side grows its
   receive window to 2 MiB with one window update.
-- Relay sessions send no yamux pings: WebSocket pings and the text
-  keepalive keep them alive. Direct sessions send them (section 5.5).
-  Every session answers a ping. Send Go Away before closing the session on
-  purpose.
+- WebSocket pings and the text keepalive keep a relay session alive, not
+  yamux pings; direct sessions use those (section 5.5). Every session
+  answers a ping. Send Go Away before closing the session on purpose.
+- The windows bound each stream, not the session, and the relay closes a
+  session with more than 4 MiB unacknowledged one way (4007). So on a relay
+  session a sender keeps about 1.5 MiB on its way in all: it sends a
+  yamux ping after every 512 KiB, and the answer says that everything sent
+  before the ping arrived. With 1.5 MiB unanswered it sends only frames
+  without data (and the rest of a split one) until an answer comes. The
+  rule is local to the sender, so devices with and without it work together.
 - One yamux frame may span several Noise messages and one Noise message may
   carry several yamux frames; joining writes is what keeps the message
   count low.

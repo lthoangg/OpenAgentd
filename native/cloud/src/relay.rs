@@ -22,6 +22,7 @@ use tokio_tungstenite::WebSocketStream;
 use crate::account_state::{self, AccountProblem};
 use crate::api::{ApiError, Cloud};
 use crate::encoding::b64;
+use crate::in_flight::InFlight;
 use crate::keys::random_bytes;
 use crate::mux::{Session, Stream};
 use crate::noise::{self, Initiator, Responder, Transport, MAX_PLAINTEXT};
@@ -418,8 +419,10 @@ impl Tunnel {
         let (ctl_tx, mut ctl_rx) = mpsc::unbounded_channel::<Message>();
         let (pause_tx, mut pause_rx) = watch::channel(false);
 
-        // Writer: sends what the session queued by the send rule, encrypted;
-        // holds data while paused, but still pings, acks and closes.
+        // Writer: sends what the session queued by the send rule, encrypted.
+        // With too much on its way it sends frames without data only, and
+        // while paused nothing of the session; it still pings, acks and
+        // closes.
         let t_out = transport.clone();
         let local_out = local.clone();
         let text_out = text_off.clone();
@@ -431,11 +434,17 @@ impl Tunnel {
             // When the oldest waiting byte started waiting.
             let mut since: Option<tokio::time::Instant> = None;
             let mut paused = false;
+            let mut in_flight = InFlight::default();
             loop {
                 let mut wake = None;
+                let mut send = false;
+                if let Some(value) = outbound.answer() {
+                    in_flight.answered(value);
+                }
+                let held = in_flight.is_full();
                 if !paused {
                     let now = tokio::time::Instant::now();
-                    let queued = outbound.queued();
+                    let queued = if held { outbound.queued_control() } else { outbound.queued() };
                     if queued == 0 {
                         since = None;
                         if outbound.is_done() {
@@ -444,19 +453,9 @@ impl Tunnel {
                     }
                     let first = *since.get_or_insert(now);
                     match rule.decide(now, queued, first) {
-                        Flush::Full | Flush::Small => {
-                            let plain = outbound.take(MAX_PLAINTEXT);
-                            let msg = match t_out.lock().expect("noise lock").encrypt(&plain) {
-                                Ok(m) => m,
-                                Err(_) => return,
-                            };
-                            if sink.send(Message::Binary(msg.into())).await.is_err() {
-                                return;
-                            }
-                            // What is left waited already; it goes by the rate.
-                            since = (outbound.queued() > 0).then_some(first);
-                            continue;
-                        }
+                        // Below, so that a pause, an ack or a close that
+                        // waits is not kept behind a long transfer.
+                        Flush::Full | Flush::Small => send = true,
                         Flush::At(at) => wake = Some(at),
                         Flush::Idle => since = None,
                     }
@@ -487,6 +486,17 @@ impl Tunnel {
                     }
                     _ = ping.tick() => {
                         if send_pings(&mut sink, &text_out).await.is_err() { return; }
+                    }
+                    _ = std::future::ready(()), if send => {
+                        let plain = if held { outbound.take_control(MAX_PLAINTEXT) } else { outbound.take(MAX_PLAINTEXT) };
+                        let Ok(msg) = t_out.lock().expect("noise lock").encrypt(&plain) else { return };
+                        let mark = in_flight.sent(msg.len());
+                        if sink.send(Message::Binary(msg.into())).await.is_err() { return; }
+                        // What is left waited already; it goes by the rate.
+                        since = since.filter(|_| outbound.queued() > 0);
+                        if let Some(value) = mark {
+                            outbound.ping(value);
+                        }
                     }
                     _ = outbound.pushed(), if !paused => {}
                     _ = sleep => {}

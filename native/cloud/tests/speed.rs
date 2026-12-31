@@ -154,6 +154,13 @@ async fn speed() {
     }
     rtts.sort();
 
+    // Play a large video: one answer of 32 MiB.
+    let before = sent(&fake);
+    let t = Instant::now();
+    ask(&tunnel, "E 33554432", 0).await;
+    let video = 32.0 / t.elapsed().as_secs_f64();
+    let video_msgs = since(&fake, before);
+
     // Send a message: the POST, and five events on the open event stream.
     tokio::time::sleep(Duration::from_millis(300)).await;
     let before = sent(&fake);
@@ -186,6 +193,7 @@ async fn speed() {
     println!("open a second session: {}", ms(reopened));
     println!("small request x100: median {}, p95 {}", ms(percentile(&rtts, 0.5)), ms(percentile(&rtts, 0.95)));
     println!("open the app (8 requests at once): {} in {}", app_msgs, ms(app_time));
+    println!("one answer of 32 MiB: {video:.1} MiB/s, relay messages {video_msgs}");
     println!("relay messages, open a session: {open_msgs}");
     println!("relay messages, send a message: {send_msgs}");
     println!("relay messages, streamed reply of {} s, one stream (an event every 60 ms): {one_stream_msgs}", reply.as_secs());

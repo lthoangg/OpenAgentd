@@ -122,11 +122,11 @@ fn disable_sqlite_memstatus() {
     });
 }
 
-/// Checkpoint and truncate the WAL; called on graceful shutdown.
+/// Optimize and close the database; called on graceful shutdown.
 pub async fn close_pool(pool: &DbPool) {
-    let _ = sqlx::query("PRAGMA analysis_limit=1000").execute(pool).await;
-    let _ = sqlx::query("PRAGMA optimize=0x10002").execute(pool).await;
-    let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").execute(pool).await;
+    if let Ok(mut conn) = pool.acquire().await {
+        crate::migrations::optimize(&mut conn).await;
+    }
     pool.close().await;
 }
 
@@ -163,6 +163,46 @@ mod tests {
         assert!(open_existing(&path).await.unwrap_err().to_string().contains("another version"));
         let v: String = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_one(&server).await.unwrap();
         assert_eq!(v, "00000044");
+    }
+
+    /// Several `agentd run` started beside a server while something read the
+    /// database: each start held the write lock until its checkpoint gave up
+    /// on the reader, and the server's saves failed with "database is locked".
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_process_that_starts_or_stops_does_not_hold_up_another_ones_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let server = create_pool(&path).await.unwrap();
+        sqlx::query("CREATE TABLE t (v INTEGER)").execute(&server).await.unwrap();
+        let mut reader = server.begin().await.unwrap();
+        let _: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM t").fetch_one(&mut *reader).await.unwrap();
+        // Newer than what the reader sees, so the log cannot be emptied.
+        sqlx::query("INSERT INTO t VALUES (0)").execute(&server).await.unwrap();
+
+        let other = tokio::spawn(async move {
+            let run = create_pool(&path).await.unwrap();
+            close_pool(&run).await;
+        });
+        let mut slowest = std::time::Duration::ZERO;
+        while !other.is_finished() {
+            let start = std::time::Instant::now();
+            sqlx::query("INSERT INTO t VALUES (1)").execute(&server).await.unwrap();
+            slowest = slowest.max(start.elapsed());
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        other.await.unwrap();
+        assert!(slowest < std::time::Duration::from_secs(2), "a write waited {slowest:?}");
+    }
+
+    #[tokio::test]
+    async fn the_last_process_to_close_leaves_no_log_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let pool = create_pool(&path).await.unwrap();
+        sqlx::query("CREATE TABLE t (v INTEGER)").execute(&pool).await.unwrap();
+        assert!(dir.path().join("t.db-wal").exists());
+        close_pool(&pool).await;
+        assert!(!dir.path().join("t.db-wal").exists(), "the log was not folded into the database");
     }
 
     /// The disk filled mid-write, SQLite rolled the transaction back on its

@@ -394,11 +394,19 @@ pub(crate) async fn run_migrations(pool: &SqlitePool, prepared: Option<Prepared>
     Ok(state)
 }
 
-/// One connection: `analysis_limit` applies to the connection that sets it.
-async fn optimize(conn: &mut SqliteConnection) {
+/// Refresh stale statistics and fold the log into the database, at a
+/// process's start and end. One connection: `analysis_limit` applies to the
+/// connection that sets it.
+///
+/// The checkpoint is `PASSIVE`, which copies what it can and waits for
+/// nobody. `TRUNCATE` holds the write lock while it waits for readers, so
+/// each process that started beside a busy one stopped every other write for
+/// the whole busy timeout. The log still shrinks: `journal_size_limit` cuts
+/// it when it starts over, and the last connection to close removes it.
+pub(crate) async fn optimize(conn: &mut SqliteConnection) {
     let _ = sqlx::query("PRAGMA analysis_limit=1000").execute(&mut *conn).await;
     let _ = sqlx::query("PRAGMA optimize=0x10002").execute(&mut *conn).await;
-    let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").execute(&mut *conn).await;
+    let _ = sqlx::query("PRAGMA wal_checkpoint(PASSIVE)").execute(&mut *conn).await;
 }
 
 /// Join the processes using `db` without changing its schema: an error when

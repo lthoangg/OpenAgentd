@@ -38,7 +38,11 @@ export function useSlidingHighlight(
       return
     }
     const listBox = list.getBoundingClientRect()
-    const box = row.getBoundingClientRect()
+    const rowBox = row.getBoundingClientRect()
+    // The palette scales in as it opens: measured then, the row is a few
+    // pixels small, and nothing measures again. Take the scale back out.
+    const scale = (list.offsetWidth && listBox.width / list.offsetWidth) || 1
+    const box = { top: listBox.top + (rowBox.top - listBox.top) / scale, left: listBox.left + (rowBox.left - listBox.left) / scale, width: rowBox.width / scale, height: rowBox.height / scale }
     const top = box.top - listBox.top + list.scrollTop
     const next = { top, height: box.height }
     // Start from where the pill is drawn now, so a held arrow key chains

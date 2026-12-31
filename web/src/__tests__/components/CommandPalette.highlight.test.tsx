@@ -45,6 +45,19 @@ describe("CommandPalette highlight", () => {
     expect(pill(container).style.top).toBe("0px")
   })
 
+  it("is as large as the row although the palette is still scaling in when it is measured", () => {
+    // Drawn at half its size: a 400px wide list takes 200px on screen.
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 400 })
+    try {
+      const { container } = render(<CommandPalette commands={commands} onClose={() => {}} />)
+      expect(pill(container).style.width).toBe("400px")
+      expect(pill(container).style.height).toBe("64px")
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width)
+    }
+  })
+
   it("glides the highlight to the next row on an arrow key", () => {
     const { container } = render(<CommandPalette commands={commands} onClose={() => {}} />)
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" })

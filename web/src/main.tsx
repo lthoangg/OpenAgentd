@@ -10,6 +10,7 @@ import { enableSharedStreams } from './api/stream-hub'
 import { backgroundSuspendsSockets } from './hooks/use-platform'
 import { installAndroidBackButton } from './lib/back/back-button'
 import { initBackgroundThrottle } from './lib/background-throttle'
+import { installCleanCopy } from './lib/clean-copy'
 import { installDesktopShell } from './lib/desktop-shell'
 import { initTheme } from './lib/theme'
 // Side effect: watches for a hardware keyboard from the first key (Settings asks later).
@@ -25,6 +26,7 @@ initTheme()
 lockViewportZoomInApp()
 installDesktopShell()
 installSessionReadSync()
+installCleanCopy()
 installAndroidBackButton()
 if (!backgroundSuspendsSockets()) enableSharedStreams()
 

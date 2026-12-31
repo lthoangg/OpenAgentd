@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { prefersReducedMotion } from '@/lib/motion'
 import { FindBar } from '@/components/ui/find-bar'
+import { findFolded } from '@/lib/fold-text'
 
 const MAX_MATCHES = 1000
 const HIGHLIGHT_ALL = 'oa-find'
@@ -33,20 +34,18 @@ function makeHighlight(ranges: Range[]): unknown {
   return new Ctor(...ranges)
 }
 
-/** Every case-insensitive occurrence of ``query`` in ``root``'s text. */
+/** Every occurrence of ``query`` in ``root``'s text, without case or accents. */
 export function findRanges(root: Element, query: string): Range[] {
-  const needle = query.toLowerCase()
-  if (!needle) return []
+  if (!query) return []
   const ranges: Range[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => (node.parentElement?.closest('[data-find-skip], script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   })
   for (let node = walker.nextNode(); node && ranges.length < MAX_MATCHES; node = walker.nextNode()) {
-    const text = (node.nodeValue ?? '').toLowerCase()
-    for (let at = text.indexOf(needle); at >= 0 && ranges.length < MAX_MATCHES; at = text.indexOf(needle, at + needle.length)) {
+    for (const [start, end] of findFolded(node.nodeValue ?? '', query).slice(0, MAX_MATCHES - ranges.length)) {
       const range = document.createRange()
-      range.setStart(node, at)
-      range.setEnd(node, at + needle.length)
+      range.setStart(node, start)
+      range.setEnd(node, end)
       ranges.push(range)
     }
   }

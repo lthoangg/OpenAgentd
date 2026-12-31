@@ -44,6 +44,7 @@ import { useHeightGlide } from '@/hooks/useHeightGlide'
 import { useSlidingHighlight } from '@/hooks/useSlidingHighlight'
 import type { SessionStatus } from '@/components/Sidebar/SessionStatusMark'
 import { loadPaletteRecents, rememberPaletteRun } from '@/lib/palette-recents'
+import { foldText } from '@/lib/fold-text'
 
 /** Nested list a command opens in place of running. */
 interface CommandPage {
@@ -108,7 +109,7 @@ export type PaletteScope = 'all' | 'files'
 
 type SearchableCommand = Pick<Command, 'label' | 'description' | 'keywords' | 'group'>
 
-const tokens = (text: string | undefined) => (text ? text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean) : [])
+const tokens = (text: string | undefined) => (text ? foldText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean) : [])
 const startsAWord = (words: string[], word: string) => words.some((token) => token.startsWith(word))
 
 /**
@@ -120,7 +121,7 @@ const startsAWord = (words: string[], word: string) => words.some((token) => tok
  * because it came first in the list.
  */
 function commandScore(cmd: SearchableCommand, words: string[]): number | null {
-  const label = cmd.label.toLowerCase()
+  const label = foldText(cmd.label)
   const labelWords = tokens(cmd.label)
   const keywords = tokens(cmd.keywords)
   const group = tokens(cmd.group)
@@ -154,7 +155,7 @@ function rankCommands(commands: Command[], query: string): Command[] {
  * age are shown for orientation, not searched.
  */
 function rankSessions(sessions: PaletteSession[], query: string): PaletteSession[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = foldText(query).split(/\s+/).filter(Boolean)
   return sessions
     .map((session, index) => ({ session, index, score: commandScore({ label: session.title }, words) }))
     .filter((entry): entry is { session: PaletteSession; index: number; score: number } => entry.score !== null)
@@ -399,7 +400,7 @@ export function CommandPalette({
   // visually, and fuzzy matching a 20-item list mostly surfaces surprising rows.
   // Sessions are matched by their title the same way; files with fuzzysort.
   const { sections, totalCount, byIdx } = useMemo(() => {
-    const text = (mode === 'commands' ? query.slice(1) : query).trim().toLowerCase()
+    const text = foldText((mode === 'commands' ? query.slice(1) : query).trim())
     const fileText = query.trim() ? splitLine((debouncedQuery || query).trim()).text.toLowerCase() : ''
 
     let idx = 0

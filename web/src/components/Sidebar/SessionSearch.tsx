@@ -17,6 +17,7 @@ import { sessionActivityTime } from './helpers'
 import { CompactSessionRow, WorkspaceName } from './CompactSessionRow'
 import { sessionStatus } from './SessionStatusMark'
 import { isImeComposing } from '@/lib/keyboard/chord'
+import { foldText } from '@/lib/fold-text'
 
 /** Rows in the phone's "Recently opened" list before anything is typed. */
 const RECENT_LIMIT = 8
@@ -75,10 +76,10 @@ export function SessionSearch({
   }, [focusKey])
 
   // Filtered here too: an older server ignores ``q`` and sends a normal page.
-  const needle = query.toLowerCase()
+  const needle = foldText(query)
   const results = needle
     ? (data?.pages.flatMap((page) => page.data) ?? []).filter(
-        (session) => session.workspace && (session.title ?? '').toLowerCase().includes(needle),
+        (session) => session.workspace && foldText(session.title ?? '').includes(needle),
       )
     : []
   const hasMore = data?.pages.at(-1)?.has_more === true

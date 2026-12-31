@@ -8,6 +8,7 @@ import { hasFinePointer } from '@/lib/pointer'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import { cn } from '@/lib/utils'
 import { isImeComposing } from '@/lib/keyboard/chord'
+import { foldText } from '@/lib/fold-text'
 
 /**
  * A keyed list, as in the command palette: only the active row is lit
@@ -84,10 +85,10 @@ export function WorkspacePicker({
   const listId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const all = useMemo(() => pickerOptions(chat, repositories), [chat, repositories])
-  const needle = query.trim().toLowerCase()
+  const needle = foldText(query.trim())
   const kind = workspaceKindWord(workspace, chat, repositories)
   const options = needle
-    ? all.filter((option) => option.label.toLowerCase().includes(needle) || option.path.toLowerCase().includes(needle))
+    ? all.filter((option) => foldText(option.label).includes(needle) || foldText(option.path).includes(needle))
     : all
   // The rows the arrows walk: every option, then Open folder….
   const rowCount = options.length + 1

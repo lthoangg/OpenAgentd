@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { FindBar } from '@/components/ui/find-bar'
 import { findRanges } from '@/components/TranscriptFind'
+import { findFolded } from '@/lib/fold-text'
 
 const MAX_MATCHES = 10_000
 const HIGHLIGHT_ALL = 'oa-viewer-find'
@@ -24,17 +25,13 @@ export interface LineMatch {
   nth: number
 }
 
-/** Every case-insensitive occurrence of ``query`` in ``texts``, in order. */
+/** Every occurrence of ``query`` in ``texts``, in order, as ``findRanges`` counts them. */
 export function findInLines(texts: readonly string[], query: string, max = MAX_MATCHES): LineMatch[] {
-  const needle = query.toLowerCase()
-  if (!needle) return []
+  if (!query) return []
   const matches: LineMatch[] = []
   for (let row = 0; row < texts.length && matches.length < max; row++) {
-    const text = texts[row].toLowerCase()
-    let nth = 0
-    for (let at = text.indexOf(needle); at >= 0 && matches.length < max; at = text.indexOf(needle, at + needle.length)) {
-      matches.push({ row, nth: nth++ })
-    }
+    const count = Math.min(findFolded(texts[row], query).length, max - matches.length)
+    for (let nth = 0; nth < count; nth++) matches.push({ row, nth })
   }
   return matches
 }

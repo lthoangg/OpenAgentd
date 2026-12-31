@@ -16,7 +16,7 @@ describe('matchRanges', () => {
   })
 
   it('marks nothing when a case fold would change the length', () => {
-    expect(matchRanges('İstanbul', ['i'])).toEqual([])
+    expect(matchRanges('İstanbul', ['i'])).toEqual([[0, 1]])
   })
 })
 

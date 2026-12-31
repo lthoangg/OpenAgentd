@@ -13,6 +13,7 @@ import { delimiterFor, parseDelimited } from '@/utils/delimited'
 import { LineWindow } from './LineWindow'
 import type { LineWindowHandle } from './LineWindow'
 import { findShortcut, ViewerFind } from './ViewerFind'
+import { findFolded } from '@/lib/fold-text'
 
 /** Rows read to tell a column of numbers. */
 const SAMPLE_ROWS = 300
@@ -53,7 +54,7 @@ function readColumns(rows: readonly string[][], count: number): Column[] {
 function cellOfMatch(row: readonly string[], query: string, nth: number): number {
   let left = nth
   for (const [column, cell] of row.entries()) {
-    left -= cell.toLowerCase().split(query.toLowerCase()).length - 1
+    left -= findFolded(cell, query).length
     if (left < 0) return column
   }
   return 0

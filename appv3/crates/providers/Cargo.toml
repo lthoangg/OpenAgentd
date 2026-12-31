@@ -38,4 +38,5 @@ webp = { version = "0.3.1", default-features = false }
 appv3-jsplugin.workspace = true
 tempfile = "3"
 http = "1"
+tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber.workspace = true

@@ -39,7 +39,7 @@ fn hosted_offer(model: &str) -> Option<crate::hosted_model::FilesOffer> {
 /// What `read` adds about how `model` sees a video, when that is worth knowing.
 pub fn viewing_note(model: Option<&str>, media_type: &str) -> &'static str {
     if media_type.starts_with("video/") && model.is_some_and(|m| hosted_offer(m).is_some()) {
-        "\nA video is seen as still frames spread over its length, without sound. To look closely at a short moment, cut it out with ffmpeg and read that part.\n"
+        "\nSeen as still frames, without sound.\n"
     } else {
         ""
     }

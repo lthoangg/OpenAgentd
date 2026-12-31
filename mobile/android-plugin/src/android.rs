@@ -268,6 +268,22 @@ impl<R: Runtime> AndroidShell<R> {
             .map(|_| ())
             .map_err(|e| format!("{e}"))
     }
+
+    /// The status bar height in CSS px, which the page reserves above its
+    /// header (`safe_area_top` in the shell). Blocks on the JNI call; call it
+    /// off the async runtime.
+    pub fn safe_area_top(&self) -> Result<SafeAreaTop, String> {
+        self.0
+            .run_mobile_plugin::<SafeAreaTop>("safeAreaTop", ())
+            .map_err(|e| format!("{e}"))
+    }
+}
+
+/// What `safeAreaTop` answers.
+#[derive(Deserialize)]
+pub struct SafeAreaTop {
+    /// The status bar height in CSS px (dp).
+    pub top: f64,
 }
 
 #[derive(Serialize)]

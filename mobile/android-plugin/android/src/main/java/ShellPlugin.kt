@@ -101,6 +101,16 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         const val NOTIFICATION_ID_EXTRA = "NotificationId"
 
         /**
+         * The status bar height in CSS px (dp), measured by [fitInsideSystemBars].
+         * The page reserves it with `--oa-safe-top` (web/src/lib/page/safe-area.ts):
+         * the WebView draws under the bar, and its System WebView reports no
+         * safe-area insets, so `env(safe-area-inset-top)` is 0 there.
+         */
+        @Volatile
+        var safeAreaTopDp: Int = 0
+            private set
+
+        /**
          * The WebView `textZoom` (percent) for a system font scale. Like iOS
          * it never shrinks the UI below its design size, and it ignores a
          * scale that is not a usable number.
@@ -312,17 +322,22 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
 
     /**
      * Keep the WebView inside the system bars, the display cutout and the
-     * soft keyboard. The activity draws edge to edge (`enableEdgeToEdge`,
-     * target SDK 35+), so Android no longer resizes the window for the
-     * keyboard, and a WebView that does not report these insets to the page
-     * (System WebView 124 reports none: `env(safe-area-inset-*)` is 0) left
-     * the composer under the keyboard and the gesture bar, and the header
-     * under the status bar and, in landscape, the cutout.
+     * soft keyboard, except the status bar: the WebView draws under it, so a
+     * sheet's dim covers the strip behind it with the page (the page's scrim
+     * cannot reach a band the WebView is not laid out in). The activity draws
+     * edge to edge (`enableEdgeToEdge`, target SDK 35+), so Android no longer
+     * resizes the window for the keyboard, and a WebView that does not report
+     * these insets to the page (System WebView 124 reports none:
+     * `env(safe-area-inset-*)` is 0) left the composer under the keyboard and
+     * the gesture bar, and the header under the status bar and, in landscape,
+     * the cutout.
      *
-     * The WebView's parent takes them as padding (painted paper, [paint]), so
-     * the page is laid out inside them and its viewport shrinks for the
-     * keyboard as on iOS. The WebView then gets the insets without them, so a
-     * WebView that does report them never counts them twice.
+     * The WebView's parent takes the cutout, the gesture bar and the keyboard
+     * as padding (painted paper, [paint]), so the page is laid out inside
+     * them and its viewport shrinks for the keyboard as on iOS. The status
+     * bar height is remembered for [safeAreaTop]: the page reserves it
+     * above its header, because the WebView does not report it as a
+     * safe-area inset.
      */
     private fun fitInsideSystemBars(webView: WebView) {
         val parent = webView.parent as? android.view.View ?: return
@@ -330,7 +345,8 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         ViewCompat.setOnApplyWindowInsetsListener(parent) { view, insets ->
             val edges = insets.getInsets(bars)
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            view.setPadding(edges.left, edges.top, edges.right, maxOf(edges.bottom, keyboard))
+            view.setPadding(edges.left, 0, edges.right, maxOf(edges.bottom, keyboard))
+            safeAreaTopDp = (edges.top / view.resources.displayMetrics.density).roundToInt()
             WindowInsetsCompat.Builder(insets)
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
                 .setInsets(bars, Insets.NONE)
@@ -593,6 +609,18 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         val answer = JSObject()
         answer.put("available", browser != null && CustomTabsClient.isAuthTabSupported(host, browser))
         invoke.resolve(answer)
+    }
+
+    /**
+     * The status bar height in CSS px, which the page reserves above its
+     * header: the WebView draws under the bar (see [fitInsideSystemBars]) and
+     * its System WebView reports no safe-area insets of its own.
+     */
+    @Command
+    fun safeAreaTop(invoke: Invoke) {
+        val result = JSObject()
+        result.put("top", safeAreaTopDp)
+        invoke.resolve(result)
     }
 
     /** Shows the sign-in page; answers `{ link? }` when it closes, with the link the page went to. */

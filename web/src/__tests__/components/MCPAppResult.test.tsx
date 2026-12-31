@@ -522,7 +522,7 @@ describe("MCPAppResult", () => {
     expect(overlay?.className).toContain("min-h-0")
     expect(overlay?.className).toContain("overflow-hidden")
     // Rabbit-ear / notch awareness: safe-area insets applied only under mobile shells.
-    expect(overlay?.className).toContain("[[data-mobile-shell]_&]:pt-[env(safe-area-inset-top)]")
+    expect(overlay?.className).toContain("[[data-mobile-shell]_&]:pt-(--oa-safe-top)")
     expect(overlay?.className).toContain("[[data-mobile-shell]_&]:pb-[env(safe-area-inset-bottom)]")
     expect(overlay?.className).toContain("[[data-mobile-shell]_&]:pl-[env(safe-area-inset-left)]")
     expect(overlay?.className).toContain("[[data-mobile-shell]_&]:pr-[env(safe-area-inset-right)]")

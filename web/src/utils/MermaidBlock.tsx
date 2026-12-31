@@ -94,7 +94,7 @@ function MermaidFullscreen({ source, onClose }: { source: string; onClose: () =>
       data-swipe-ignore
     >
       <div
-        className="flex w-full shrink-0 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-2 [[data-mobile-shell='ios']_&]:pt-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
+        className="flex w-full shrink-0 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,var(--oa-safe-top))] pb-2 [[data-mobile-shell='ios']_&]:pt-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
         onClick={(e) => e.stopPropagation()}
       >
         <ScrimTile className="ml-auto">

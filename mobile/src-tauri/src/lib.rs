@@ -299,6 +299,28 @@ async fn app_set_back_state(app: AppHandle, in_app: bool, at_root: bool) -> Resu
     }
 }
 
+/// The status bar height in CSS px: what the page reserves above its header
+/// where the WebView does not report it as a safe-area inset (Android's
+/// System WebView reports none; `web/src/lib/page/safe-area.ts`). The iOS WebView
+/// reports the inset as `env()`, so there the page never asks and the answer
+/// is nothing to reserve.
+#[tauri::command]
+async fn safe_area_top(app: AppHandle) -> Result<f64, String> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_openagentd_android::AndroidShellExt;
+        tauri::async_runtime::spawn_blocking(move || app.android_shell().safe_area_top())
+            .await
+            .map_err(|e| format!("Safe area task failed: {e}"))?
+            .map(|top| top.top)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(0.0)
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct AppBackendStatus {
     base_url: String,
@@ -789,6 +811,7 @@ pub fn run() {
             preview_relay_close,
             app_move_to_background,
             app_set_back_state,
+            safe_area_top,
             theme::set_app_theme,
             cloud::cloud_status,
             cloud::cloud_sign_in,

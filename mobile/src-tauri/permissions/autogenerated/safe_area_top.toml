@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-safe-area-top"
+description = "Enables the safe_area_top command without any pre-configured scope."
+commands.allow = ["safe_area_top"]
+
+[[permission]]
+identifier = "deny-safe-area-top"
+description = "Denies the safe_area_top command without any pre-configured scope."
+commands.deny = ["safe_area_top"]

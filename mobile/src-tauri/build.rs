@@ -19,6 +19,7 @@ fn main() {
                 "preview_relay_close",
                 "app_move_to_background",
                 "app_set_back_state",
+                "safe_area_top",
                 "set_app_theme",
                 "cloud_status",
                 "cloud_sign_in",

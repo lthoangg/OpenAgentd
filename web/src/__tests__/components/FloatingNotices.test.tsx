@@ -71,7 +71,7 @@ it('hangs the column from the top right under the header, not from the bottom wh
   const rules = [...css.matchAll(/\.mobile-safe-floating\s*\{([^}]*)\}/g)].map((m) => m[1])
   // One rule, with safe areas on every side that has an inset, and no bottom anchor.
   expect(rules).toHaveLength(1)
-  expect(rules[0]).toContain('top: calc(env(safe-area-inset-top, 0px) + var(--spacing-app-header) + 0.5rem)')
+  expect(rules[0]).toContain('top: calc(var(--oa-safe-top) + var(--spacing-app-header) + 0.5rem)')
   expect(rules[0]).toContain('right: max(1rem, env(safe-area-inset-right, 0px))')
   expect(rules[0]).toContain('left: max(1rem, env(safe-area-inset-left, 0px))')
   expect(rules[0]).not.toMatch(/bottom\s*:/)

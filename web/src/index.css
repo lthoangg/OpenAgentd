@@ -204,6 +204,10 @@
   /* A touch control sized outside Button (a sheet row, a bar button): 44px,
    * and the phone's step on a phone (below). */
   --phone-control: 44px;
+  /* The status bar height the page keeps below: env() where the WebView
+   * reports it, and the Android shell's measured height inline (its System
+   * WebView reports none; web/src/lib/page/safe-area.ts). */
+  --oa-safe-top: env(safe-area-inset-top, 0px);
   --oa-phone-body: 0.9375rem;
   --oa-phone-subhead: 0.8125rem;
   --oa-phone-meta: 0.75rem;
@@ -335,7 +339,7 @@ html[data-keyboard-open] .pb-safe { padding-bottom: 8px; }
  * (``data-vp-short``, use-mobile-viewport). Back returns with the keyboard's going. */
 html[data-vp-short] [data-chat-header],
 html[data-vp-short] [data-phone-status-line] { display: none; }
-.pt-safe { padding-top:    env(safe-area-inset-top,    0px); }
+.pt-safe { padding-top:    var(--oa-safe-top); }
 .pl-safe { padding-left:   env(safe-area-inset-left,   0px); }
 .pr-safe { padding-right:  env(safe-area-inset-right,  0px); }
 
@@ -609,16 +613,16 @@ input:-webkit-autofill:focus {
 }
 
 html[data-mobile-shell] .mobile-safe-header {
-  min-height: calc(var(--spacing-app-header) + env(safe-area-inset-top, 0px));
-  padding-top: env(safe-area-inset-top, 0px);
+  min-height: calc(var(--spacing-app-header) + var(--oa-safe-top));
+  padding-top: var(--oa-safe-top);
 }
 
 .mobile-safe-top {
-  top: calc(var(--spacing-app-header) + env(safe-area-inset-top, 0px));
+  top: calc(var(--spacing-app-header) + var(--oa-safe-top));
 }
 
 .mobile-safe-overlay {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--oa-safe-top);
   padding-right: env(safe-area-inset-right, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);
@@ -646,7 +650,7 @@ html[data-window-caption] .below-window-caption {
    bottom. Phones get the full width between the safe-area insets; wider
    screens keep the cards at the right edge (the column is click-through). */
 .mobile-safe-floating {
-  top: calc(env(safe-area-inset-top, 0px) + var(--spacing-app-header) + 0.5rem);
+  top: calc(var(--oa-safe-top) + var(--spacing-app-header) + 0.5rem);
   right: max(1rem, env(safe-area-inset-right, 0px));
   left: max(1rem, env(safe-area-inset-left, 0px));
 }
@@ -738,7 +742,7 @@ html[data-window-caption] .below-window-caption {
  * ──────────────────────────────────────────────────────────────────────────── */
 .app-overlay-modal {
   position: fixed;
-  top: calc(var(--spacing-app-header) + env(safe-area-inset-top, 0px));
+  top: calc(var(--spacing-app-header) + var(--oa-safe-top));
   right: max(0.5rem, env(safe-area-inset-right, 0px));
   bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
   left: max(0.5rem, env(safe-area-inset-left, 0px));
@@ -781,7 +785,7 @@ html[data-mobile-shell] .app-overlay-modal {
  * ──────────────────────────────────────────────────────────────────────────── */
 .app-overlay-palette {
   position: fixed;
-  top: calc(var(--spacing-app-header) + env(safe-area-inset-top, 0px) + 0.5rem);
+  top: calc(var(--spacing-app-header) + var(--oa-safe-top) + 0.5rem);
   left: max(0.5rem, env(safe-area-inset-left, 0px));
   right: max(0.5rem, env(safe-area-inset-right, 0px));
   height: auto;
@@ -844,13 +848,13 @@ html[data-mobile-shell][data-keyboard-open] .app-overlay-modal {
  * is never taller than the visible region. */
 html[data-mobile-shell][data-keyboard-open] [data-bottom-sheet] {
   bottom: max(0px, calc(100% - var(--app-vh, 100%) - var(--app-vt, 0px)));
-  max-height: calc(var(--app-vh, 100dvh) - env(safe-area-inset-top, 0px) - 0.625rem);
+  max-height: calc(var(--app-vh, 100dvh) - var(--oa-safe-top) - 0.625rem);
 }
 
 html[data-mobile-shell] .app-overlay-palette {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--app-vh, 100svh) - var(--spacing-app-header) - env(safe-area-inset-top, 0px) - 1rem);
+  max-height: calc(var(--app-vh, 100svh) - var(--spacing-app-header) - var(--oa-safe-top) - 1rem);
 }
 
 html[data-mobile-shell][data-keyboard-open] [data-dialog-content] {
@@ -871,29 +875,29 @@ html[data-mobile-shell][data-keyboard-open] [data-dialog-content] {
  * ──────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 767px) {
   .app-overlay-modal[data-overlay-level="app"] {
-    top: max(0.5rem, env(safe-area-inset-top, 0px));
-    height: calc(100vh - max(0.5rem, env(safe-area-inset-top, 0px)) - max(0.5rem, env(safe-area-inset-bottom, 0px)));
+    top: max(0.5rem, var(--oa-safe-top));
+    height: calc(100vh - max(0.5rem, var(--oa-safe-top)) - max(0.5rem, env(safe-area-inset-bottom, 0px)));
   }
 }
 
 @supports (height: 100svh) {
   @media (max-width: 767px) {
     .app-overlay-modal[data-overlay-level="app"] {
-      height: calc(100svh - max(0.5rem, env(safe-area-inset-top, 0px)) - max(0.5rem, env(safe-area-inset-bottom, 0px)));
+      height: calc(100svh - max(0.5rem, var(--oa-safe-top)) - max(0.5rem, env(safe-area-inset-bottom, 0px)));
     }
   }
 }
 
 @media (max-width: 767px) {
   html[data-mobile-shell] .app-overlay-modal[data-overlay-level="app"] {
-    height: calc(var(--app-vh, 100svh) - max(0.5rem, env(safe-area-inset-top, 0px)) - max(0.5rem, env(safe-area-inset-bottom, 0px)));
+    height: calc(var(--app-vh, 100svh) - max(0.5rem, var(--oa-safe-top)) - max(0.5rem, env(safe-area-inset-bottom, 0px)));
   }
 
   /* The home indicator is behind the keyboard: drop its inset so the Save bar
    * sits on the keyboard instead of above a dead strip. */
   html[data-mobile-shell][data-keyboard-open] .app-overlay-modal[data-overlay-level="app"] {
     bottom: 0.5rem;
-    height: calc(var(--app-vh, 100svh) - max(0.5rem, env(safe-area-inset-top, 0px)) - 0.5rem);
+    height: calc(var(--app-vh, 100svh) - max(0.5rem, var(--oa-safe-top)) - 0.5rem);
   }
 }
 
@@ -2044,7 +2048,7 @@ html[data-app-hidden="true"] *::after {
   .app-overlay-modal[data-overlay-level="app"],
   html[data-mobile-shell] .app-overlay-modal,
   html[data-mobile-shell] .app-overlay-modal[data-overlay-level="app"] {
-    top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+    top: calc(var(--oa-safe-top) + 0.625rem);
     right: 0;
     bottom: 0;
     left: 0;
@@ -2064,7 +2068,7 @@ html[data-app-hidden="true"] *::after {
   }
   html[data-mobile-shell][data-keyboard-open] .app-overlay-modal[data-overlay-level="app"] {
     bottom: auto;
-    height: calc(var(--app-vh, 100svh) - env(safe-area-inset-top, 0px) - 0.625rem);
+    height: calc(var(--app-vh, 100svh) - var(--oa-safe-top) - 0.625rem);
     max-height: none;
     padding-bottom: 0;
   }

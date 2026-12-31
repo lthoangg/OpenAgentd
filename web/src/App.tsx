@@ -16,6 +16,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { useTauriDrag } from '@/hooks/use-tauri-drag'
 import { useMobileViewportGuards } from '@/hooks/use-mobile-viewport'
 import { isMobileApp } from '@/lib/mobile-app'
+import { getClientPlatform } from '@/utils/client-platform'
 import { holdAppStart } from '@/lib/app-start'
 import { getAppBackendStatus, getBundledBackendLogPath } from '@/lib/app-backend'
 import { WEB_BUILD_VERSION } from '@/lib/app-version'
@@ -99,6 +100,22 @@ function App() {
     let stop: (() => void) | undefined
     void import('@/lib/account-route')
       .then((module) => { if (!cancelled) stop = module.startDesktopLinkPokes() })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [])
+  // The Android shell draws the page under the status bar; the page reserves
+  // the bar's height with --oa-safe-top, because that WebView reports no
+  // safe-area insets (lib/page/safe-area).
+  useEffect(() => {
+    const { isTauri, os } = getClientPlatform()
+    if (!isTauri || os !== 'android') return
+    let cancelled = false
+    let stop: (() => void) | undefined
+    void import('@/lib/page/safe-area')
+      .then((module) => { if (!cancelled) stop = module.startSafeAreaTracking() })
       .catch(() => {})
     return () => {
       cancelled = true

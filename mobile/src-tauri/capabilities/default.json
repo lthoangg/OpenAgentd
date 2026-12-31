@@ -30,6 +30,7 @@
     "allow-preview-relay-close",
     "allow-app-move-to-background",
     "allow-app-set-back-state",
+    "allow-safe-area-top",
     "allow-set-app-theme",
     "allow-cloud-status",
     "allow-cloud-sign-in",

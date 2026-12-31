@@ -79,7 +79,7 @@ describe('coarse-pointer touch targets', () => {
   })
 
   it('hangs the notice column from the top right, under the app header', () => {
-    expect(css).toMatch(/\.mobile-safe-floating\s*\{\s*top:\s*calc\(env\(safe-area-inset-top, 0px\) \+ var\(--spacing-app-header\) \+ 0\.5rem\);/)
+    expect(css).toMatch(/\.mobile-safe-floating\s*\{\s*top:\s*calc\(var\(--oa-safe-top\) \+ var\(--spacing-app-header\) \+ 0\.5rem\);/)
     // The composer and its run deck own the bottom: no rule anchors a notice there any more.
     const rule = /\.mobile-safe-floating\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
     expect(rule).not.toMatch(/bottom\s*:/)

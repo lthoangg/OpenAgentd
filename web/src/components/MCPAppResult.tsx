@@ -490,7 +490,7 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
 
   return (
     <div
-      className={isFullscreen ? "below-window-caption fixed inset-0 z-50 flex min-h-0 flex-col overflow-hidden bg-(--bg-page) [[data-mobile-shell]_&]:pt-[env(safe-area-inset-top)] [[data-mobile-shell]_&]:pb-[env(safe-area-inset-bottom)] [[data-mobile-shell]_&]:pl-[env(safe-area-inset-left)] [[data-mobile-shell]_&]:pr-[env(safe-area-inset-right)]" : 'flex flex-col gap-2'}
+      className={isFullscreen ? "below-window-caption fixed inset-0 z-50 flex min-h-0 flex-col overflow-hidden bg-(--bg-page) [[data-mobile-shell]_&]:pt-(--oa-safe-top) [[data-mobile-shell]_&]:pb-[env(safe-area-inset-bottom)] [[data-mobile-shell]_&]:pl-[env(safe-area-inset-left)] [[data-mobile-shell]_&]:pr-[env(safe-area-inset-right)]" : 'flex flex-col gap-2'}
       {...(isFullscreen ? { 'data-swipe-ignore': true } : {})}
     >
       <div className={isFullscreen ? 'hidden' : 'flex items-center justify-between gap-2 font-mono text-xs md:text-meta text-(--color-text-muted)'}>
@@ -531,7 +531,7 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
           {iframe}
         </div>
         {isFullscreen ? (
-          <ScrimTile className="absolute right-4 top-4 [[data-mobile-shell]_&]:top-[max(4rem,calc(env(safe-area-inset-top)+1rem))]">
+          <ScrimTile className="absolute right-4 top-4 [[data-mobile-shell]_&]:top-[max(4rem,calc(var(--oa-safe-top)+1rem))]">
             <CloseButton label="Close fullscreen MCP app" onClick={() => setDisplayMode(INLINE_DISPLAY_MODE)} />
           </ScrimTile>
         ) : null}

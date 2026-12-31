@@ -122,6 +122,23 @@ function App() {
       stop?.()
     }
   }, [])
+  // The iOS shell turns a status bar tap into a `status-bar-tap` event; the
+  // page takes its topmost visible scroller to the start. The module is
+  // loaded only in the iOS app: the event exists nowhere else.
+  useEffect(() => {
+    const { isTauri, os } = getClientPlatform()
+    if (!isTauri || os !== 'ios') return
+    let cancelled = false
+    let stop: (() => void) | undefined
+    void import('@/lib/page/status-bar-scroll')
+      .then((module) => module.startStatusBarScrollToTop())
+      .then((fn) => { if (cancelled) fn(); else stop = fn })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [])
   useEffect(() => {
     if (!isPhone || ready) return
     let cancelled = false

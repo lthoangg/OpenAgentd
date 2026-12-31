@@ -226,6 +226,9 @@ export function AgentView({
   const readingHoldRef = useRef<ReturnType<typeof useReadingHold> | null>(null)
   const topInset = useCallback(() => readingHoldRef.current?.runwayPx() ?? 0, [])
   const onViewShift = useCallback(() => readingHoldRef.current?.note(), [])
+  // A status bar jump lands at the start: the hold must remember the top
+  // from there, or the old place below would pull the view back.
+  const onJumpLanded = useCallback(() => readingHoldRef.current?.note(), [])
 
   // The store puts the prompt back in the composer via ``pendingDraft``.
   const handleEdit = useCallback((blockId: string) => {
@@ -406,6 +409,7 @@ export function AgentView({
     showScrollBtn,
     jumpToLatest: jumpToEnd,
     isScrollAtRest,
+    isProgrammaticJump,
   } = useAutoFollowScroll({
     totalLen,
     lastContent,
@@ -417,6 +421,7 @@ export function AgentView({
     topInset,
     onScrollRest,
     onViewShift,
+    onJumpLanded,
   })
   const readingHold = useReadingHold({ scrollRef, contentRef, sessionId, active: !isEmpty, isFollowing })
   // Touch loads history into a runway (see ``loadOlderOnTouch``).
@@ -428,7 +433,13 @@ export function AgentView({
   // Of the rendered turns, only those near the screen are in the page (see the hook).
   const rowKeys = useMemo(() => visibleTurnItems.map(turnKey), [visibleTurnItems])
   const rowsRef = useRef<HTMLDivElement>(null)
-  const isHeld = useCallback(() => viewHoldRef.current !== null || promptJumpRef.current !== null, [])
+  // A status bar jump gliding to the start holds the view like the others:
+  // the window's re-range and place-keeping would write scrollTop and stop
+  // the glide (see ``useAutoFollowScroll``'s status bar handler).
+  const isHeld = useCallback(
+    () => viewHoldRef.current !== null || promptJumpRef.current !== null || isProgrammaticJump(),
+    [isProgrammaticJump],
+  )
   const layoutKey = readerTranscript ? 'reader' : 'detailed'
   const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld, holdPlace, keepEnd, startNear: () => savedTurnIndex(sessionId, visibleTurnItems) })
   // Long lists inside turns window themselves the same way (``WindowedList``).

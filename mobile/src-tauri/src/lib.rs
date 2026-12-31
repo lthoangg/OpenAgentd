@@ -31,6 +31,7 @@ mod push;
 mod push_android;
 mod sign_in_window;
 mod taps;
+mod status_bar_tap;
 mod theme;
 mod updater;
 
@@ -787,6 +788,7 @@ pub fn run() {
             }
             taps::install(_app.handle());
             links::install(_app.handle());
+            status_bar_tap::install(_app.handle());
             #[cfg(target_os = "ios")]
             theme::paint_launch_background(_app.handle());
             #[cfg(target_os = "ios")]

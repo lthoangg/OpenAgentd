@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DURATIONS_S, prefersReducedMotion } from '@/lib/motion'
+import { registerScrollTopHandler } from '@/lib/page/status-bar-scroll'
 import { FOLLOWING, followMachine, followsEnd, type FollowEvent, type FollowMode } from './follow-state'
 import { findBlock, firstBlockInView, savedPositions, type SavedPosition } from './saved-scroll-position'
 
@@ -84,10 +85,13 @@ export interface UseAutoFollowScrollOptions {
   onScrollRest?: () => void
   /** The hook moved the view by hand to keep the reader's place (a fold closing, a new column width). */
   onViewShift?: () => void
+  /** The status bar jump has landed: the reader's place-keeping re-notes what
+ * is at the top now, or the old place (below) would yank the view back. */
+  onJumpLanded?: () => void
 }
 
 export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
-  const { totalLen, lastContent, sessionId, promptId, isEmpty, columnWidth, onLoadOlderTop, topInset, onScrollRest, onViewShift } = options
+  const { totalLen, lastContent, sessionId, promptId, isEmpty, columnWidth, onLoadOlderTop, topInset, onScrollRest, onViewShift, onJumpLanded } = options
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -102,6 +106,11 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
   const lastViewHeightRef = useRef(0)
   const smoothScrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const smoothScrollFinishRef = useRef<(() => void) | null>(null)
+  // A status bar tap is gliding the view to the start; true until it lands.
+  const statusBarJumpRef = useRef(false)
+  // Ends the status bar jump: the scroll handler calls it when the view is
+  // at the start, whatever ``scrollend`` does.
+  const statusBarJumpFinishRef = useRef<(() => void) | null>(null)
   const userScrollIntentUntilRef = useRef(0)
   // A wheel or a finger moved a following view up: where it was, until the
   // gesture ends (``settleNudge``).
@@ -121,12 +130,14 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
   const topInsetRef = useRef(topInset)
   const onScrollRestRef = useRef(onScrollRest)
   const onViewShiftRef = useRef(onViewShift)
+  const onJumpLandedRef = useRef(onJumpLanded)
   useEffect(() => {
     onLoadOlderTopRef.current = onLoadOlderTop
     topInsetRef.current = topInset
     onScrollRestRef.current = onScrollRest
     onViewShiftRef.current = onViewShift
-  }, [onLoadOlderTop, onScrollRest, onViewShift, topInset])
+    onJumpLandedRef.current = onJumpLanded
+  }, [onLoadOlderTop, onScrollRest, onViewShift, topInset, onJumpLanded])
   // Touch scroll state, for ``isScrollAtRest``.
   const touchDownRef = useRef(false)
   const lastScrollAtRef = useRef(0)
@@ -310,6 +321,9 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       const prevScrollTop = lastScrollTopRef.current
       lastScrollTopRef.current = currentScrollTop
       lastScrollAtRef.current = performance.now()
+      // The status bar jump has landed: the hold ends with the arrival, so
+      // the window re-ranges where the view is, not where the glide started.
+      if (statusBarJumpRef.current && currentScrollTop <= 1) statusBarJumpFinishRef.current?.()
 
       const currentScrollHeight = el.scrollHeight
       const prevScrollHeight = lastScrollHeightRef.current
@@ -380,8 +394,11 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
       // two screens ahead and mid-fling too: AgentView lands them in the
       // runway above, so the turns in view never move and nothing writes
       // scrollTop, which would stop the fling (an iOS flicker, on-device).
-      const firstTurnTop = currentScrollTop - (topInsetRef.current?.() ?? 0)
-      if (firstTurnTop <= olderZonePx(el.clientHeight)) onLoadOlderTopRef.current?.(touchScroll)
+      // A status bar jump gliding through the zone asks on landing instead.
+      if (!statusBarJumpRef.current) {
+        const firstTurnTop = currentScrollTop - (topInsetRef.current?.() ?? 0)
+        if (firstTurnTop <= olderZonePx(el.clientHeight)) onLoadOlderTopRef.current?.(touchScroll)
+      }
       scheduleRest()
       scheduleSave()
       if (nudgeFromRef.current !== null) {
@@ -760,6 +777,68 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     move({ type: 'leave' })
   }, [move])
 
+  // A status bar tap (the iOS shell, ``lib/page/status-bar-scroll``) takes the
+  // transcript to the start of what is loaded: the follow mode lets go of
+  // the end first, so the observer and the rest timers do not pull the view
+  // back down.
+  //
+  // While the glide is under way the jump is a hold (``isProgrammaticJump``):
+  // the window's re-range and its place-keeping write ``scrollTop``, and a
+  // write stops a smooth scroll mid-glide — the same reason a prompt jump
+  // holds the view while its turns land. The older-zone ask waits for the
+  // landing too; the rest that follows brings earlier turns in as usual.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    let cancelJump: (() => void) | null = null
+    const stop = registerScrollTopHandler(el, () => {
+      cancelJump?.()
+      pendingRestoreRef.current = null
+      stopFollowing()
+      setChip(true)
+      if (prefersReducedMotion() || typeof el.scrollTo !== 'function' || el.scrollTop <= 1) {
+        el.scrollTop = 0
+        lastScrollTopRef.current = el.scrollTop
+        onJumpLandedRef.current?.()
+        return
+      }
+      statusBarJumpRef.current = true
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const finish = () => {
+        if (!statusBarJumpRef.current) return
+        statusBarJumpRef.current = false
+        statusBarJumpFinishRef.current = null
+        el.removeEventListener('scrollend', finish)
+        if (timer !== undefined) clearTimeout(timer)
+        cancelJump = null
+        // A glide can be cut short (a layout write, a WebView that ends it
+        // early): the jump still arrives, the last of it instantly.
+        if (el.scrollTop > 1) {
+          el.scrollTop = 0
+          lastScrollTopRef.current = el.scrollTop
+        }
+        // The view is at the start: re-note what is at the top, so the
+        // place-keeping below holds the start instead of the old place.
+        onJumpLandedRef.current?.()
+        // The window stood down for the glide: put it on the view's new place.
+        el.dispatchEvent(new Event('scroll'))
+      }
+      timer = setTimeout(finish, 1200)
+      el.addEventListener('scrollend', finish)
+      cancelJump = finish
+      statusBarJumpFinishRef.current = finish
+      el.scrollTo({ top: 0, behavior: 'smooth' })
+    })
+    return () => {
+      cancelJump?.()
+      statusBarJumpFinishRef.current = null
+      stop()
+    }
+  }, [stopFollowing, setChip])
+
+  /** The status bar jump glides the view: while it runs, place-keeping stands down. */
+  const isProgrammaticJump = useCallback(() => statusBarJumpRef.current, [])
+
   return {
     scrollRef,
     contentRef,
@@ -771,5 +850,6 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
     scrollToBottom,
     jumpToLatest,
     isScrollAtRest,
+    isProgrammaticJump,
   }
 }

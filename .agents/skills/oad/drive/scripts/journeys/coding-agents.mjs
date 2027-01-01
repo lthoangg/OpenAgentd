@@ -176,7 +176,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
     await page.getByRole("dialog", { name: "Waiting for" }).getByRole("button", { name: "Stop command 4" }).click()
     await expect(waitingLine).toHaveCount(0)
     await expect.poll(() => alive(cli) || alive(child), { timeout: 10_000 }).toBe(false)
-    await expect(report.getByText("stopped", { exact: true })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole("button", { name: new RegExp(`^agy: refactor ${run} was stopped after`) })).toBeVisible({ timeout: 10_000 })
     expect(readFileSync(`${bin}/agy.args`, "utf8").trim().split("\n")[0]).toBe(`--print=Refactor everything ${run}`)
   })
 }

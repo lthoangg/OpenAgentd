@@ -28,41 +28,45 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
     await expect(dialog.getByRole("radiogroup", { name: "Thinking level", exact: true })).toHaveCount(0)
   })
 
-  await step("an edit of the file is the new default", async () => {
-    setDefaultModel("anthropic:stub")
-    await expect.poll(async () => (await api("GET", "/agent/settings")).model).toBe("anthropic:stub")
-  })
+  try {
+    await step("an edit of the file is the new default", async () => {
+      setDefaultModel("anthropic:stub")
+      await expect.poll(async () => (await api("GET", "/agent/settings")).model).toBe("anthropic:stub")
+    })
 
-  await step("Tools lists the built-in tools, with nothing to change", async () => {
-    if (phone) await page.reload({ waitUntil: "load" })
-    // Tools is its own row, under the Agent heading.
-    await openSection("Tools")
-    // On a phone the section list stays mounted under the page and is hidden
-    // from assistive tech only once the push settles; read the page itself.
-    const tools = dialog.getByRole("main")
-    for (const group of ["Files", "Commands and web", "Planning and teamwork", "Extensions"]) {
-      await expect(tools.getByRole("heading", { name: group })).toBeVisible()
-    }
-    await expect(dialog.getByText("read", { exact: true })).toBeVisible()
-    // The one switch is the code check that runs after an edit, not a tool's.
-    await expect(tools.getByRole("switch")).toHaveCount(1)
-    await expect(tools.getByRole("switch", { name: "Check code after edits" })).toBeVisible()
-    await expect(dialog.getByRole("button", { name: "Save", exact: true })).toHaveCount(0)
-  })
+    await step("Tools lists the built-in tools, with nothing to change", async () => {
+      if (phone) await page.reload({ waitUntil: "load" })
+      // Tools is its own row, under the Agent heading.
+      await openSection("Tools")
+      // On a phone the section list stays mounted under the page and is hidden
+      // from assistive tech only once the push settles; read the page itself.
+      const tools = dialog.getByRole("region", { name: "Tools", exact: true })
+      for (const group of ["Files", "Commands and web", "Planning and teamwork", "Extensions"]) {
+        await expect(tools.getByRole("heading", { name: group })).toBeVisible()
+      }
+      await expect(dialog.getByText("read", { exact: true })).toBeVisible()
+      // The one switch is the code check that runs after an edit, not a tool's.
+      await expect(tools.getByRole("switch")).toHaveCount(1)
+      await expect(tools.getByRole("switch", { name: "Check code after edits" })).toBeVisible()
+      await expect(dialog.getByRole("button", { name: "Save", exact: true })).toHaveCount(0)
+    })
 
-  await step("opening a tool shows its full description, with no parameter list", async () => {
-    const tool = dialog.getByRole("button", { name: /^read\b/ })
-    await tool.click()
-    await expect(tool).toHaveAttribute("aria-expanded", "true")
-    await expect(dialog.getByLabel("read parameters")).toHaveCount(0)
-    // The same text the server gives the model, past its first sentence.
-    const read = (await api("GET", "/agents/registry")).tools.find((t) => t.name === "read")
-    expect(read.details.length).toBeGreaterThan(20)
-    await expect(dialog.getByText(read.details.slice(0, 30), { exact: false })).toBeVisible()
-  })
-
-  await step("put the stub back as the default", async () => {
+    await step("opening a tool shows its full description, with no parameter list", async () => {
+      const tool = dialog.getByRole("button", { name: /^read\b/ })
+      await tool.click()
+      await expect(tool).toHaveAttribute("aria-expanded", "true")
+      await expect(dialog.getByLabel("read parameters")).toHaveCount(0)
+      // The same text the server gives the model, past its first sentence.
+      const read = (await api("GET", "/agents/registry")).tools.find((t) => t.name === "read")
+      expect(read.details.length).toBeGreaterThan(20)
+      await expect(dialog.getByText(read.details.slice(0, 30), { exact: false })).toBeVisible()
+    })
+  } finally {
+    // Also when a step failed: every journey after this one reads the stub's replies.
     setDefaultModel("local:stub")
-    expect((await api("GET", "/agent/settings")).model).toBe("local:stub")
+  }
+
+  await step("the stub is the default again", async () => {
+    await expect.poll(async () => (await api("GET", "/agent/settings")).model).toBe("local:stub")
   })
 }

@@ -40,7 +40,9 @@ export default async function chatMedia({ page, expect, step, newSessionInDemo, 
         await send(`![${kind} voice](${path}/voice.m4a)`)
         const audio = transcript.getByLabel(`${kind} voice`, { exact: true })
         await expect(audio).toBeVisible()
-        await expect(transcript.getByText("voice.m4a", { exact: true }).last()).toBeVisible()
+        // Its title names it, once: no file name under the player.
+        await expect(transcript.getByText(`${kind} voice`, { exact: true }).last()).toBeVisible()
+        await expect(transcript.getByText("voice.m4a", { exact: true })).toHaveCount(0)
         await plays(audio)
         const fits = await audio.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth)
         expect(fits).toBe(true)

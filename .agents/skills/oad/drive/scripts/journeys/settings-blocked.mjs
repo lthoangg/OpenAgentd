@@ -41,7 +41,9 @@ export default async function settingsBlocked({ page, expect, step, open, run, s
     // A phone is on the Sessions screen with the error open; go back to the
     // chat — the error stays open over it.
     if (phone) {
-      await page.getByRole("button", { name: new RegExp(`Blocked ${run}`) }).first().click()
+      // The card covers the middle of the list, so tap the row's start, which
+      // stays clear of it however many sessions are listed above.
+      await page.getByRole("button", { name: new RegExp(`Blocked ${run}`) }).first().click({ position: { x: 12, y: 12 } })
       await expect(page.getByLabel("Transcript").getByText(`Blocked ${run}`).first()).toBeVisible()
     }
     await send(`Still working ${run}`)

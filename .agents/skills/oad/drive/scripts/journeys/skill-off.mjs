@@ -9,7 +9,7 @@ export default async function skillOff({ page, expect, step, open, api, sandbox,
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const row = (name) => dialog.getByRole("button", { name: new RegExp(`^${name}`) })
 
-  await step("a skill with both flags under metadata is Disabled in Settings → Skills", async () => {
+  await step("a skill with both flags under metadata says it is off in Settings → Skills", async () => {
     const write = (name, flags) => {
       mkdirSync(`${sandbox}/config/skills/${name}`, { recursive: true })
       writeFileSync(`${sandbox}/config/skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: Skill for ${run}\nmetadata:\n${flags}---\nBody.\n`)
@@ -21,8 +21,8 @@ export default async function skillOff({ page, expect, step, open, api, sandbox,
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await dialog.getByRole("button", { name: /^Skills(?![\w])/ }).first().click()
-    await expect(row(off)).toContainText("Disabled · ")
-    await expect(row(mine)).toContainText("Only you run this · ")
+    await expect(row(off)).toContainText("From config, off")
+    await expect(row(mine)).toContainText("From config, only you run it")
   })
 
   await step("its editor says how to turn a skill off without deleting it", async () => {

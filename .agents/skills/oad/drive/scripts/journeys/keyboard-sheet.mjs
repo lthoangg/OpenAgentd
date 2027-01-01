@@ -44,16 +44,16 @@ export default async function keyboardSheet({ page, expect, step, open, phone, n
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" })
     await expect(sheet).toBeVisible()
     const titles = await sheet.locator("section h2").allTextContents()
-    expect(titles.slice(0, 5)).toEqual(["App", "Chat", "Canvas", "Moving around", "Terminal"])
+    expect(titles.slice(0, 5)).toEqual(["App", "Session", "Canvas", "Moving around", "Terminal"])
     await shot("sheet")
   })
 
-  await step("⌘J sits under Moving around, the yes keys under Chat", async () => {
+  await step("⌘J sits under Moving around, the yes keys under Session", async () => {
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" })
     const section = (title) => sheet.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) })
     await expect(section("Moving around").getByText("Next session that needs you")).toBeVisible()
     await expect(section("App").getByText("Next session that needs you")).toHaveCount(0)
-    await expect(section("Chat").getByText("Approve or answer")).toBeVisible()
+    await expect(section("Session").getByText("Approve or answer")).toBeVisible()
     await expect(section("Canvas").getByText("Comment on an element (toggle)")).toBeVisible()
     if (!phone) {
       await sheet.getByRole("searchbox", { name: "Search shortcuts" }).or(sheet.getByLabel("Search shortcuts")).first().fill("needs you")

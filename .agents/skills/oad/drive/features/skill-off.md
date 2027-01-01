@@ -3,13 +3,13 @@
 A skill is turned off without deleting it by two flags in its SKILL.md,
 top level or under `metadata:` as strings (the form `skills-ref validate`
 accepts): `disable-model-invocation: "true"` hides it from agents, and
-`user-invocable: "false"` takes it out of the `/` menu. Both set is Disabled.
+`user-invocable: "false"` takes it out of the `/` menu. Both set is off.
 
 ## Sub-features
 
-- Settings → Skills keeps the row and says its state before the source:
-  "Disabled", "Only you run this" or "Only agents load it". A disabled
-  skill's name is muted.
+- Settings → Skills keeps the row and says its state after the source:
+  "off", "only you run it" or "only agents load it". The name of a skill
+  that is off is muted.
 - The skill editor's help says which lines to add.
 - The `/` menu leaves out a skill with `user-invocable: "false"`.
 

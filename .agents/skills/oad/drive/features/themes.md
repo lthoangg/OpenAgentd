@@ -9,7 +9,7 @@ folder's `themes/*.json`. The pick is kept on this device.
 
 - Light theme and Dark theme pickers: a list with a search field, Paper
   (built in) first, then each theme that has a set for that mode, named
-  "<name> · <plugin>" or "· You". Typing filters by name or source; arrows
+  "<name>, <plugin>" or "<name>, You". Typing filters by name or source; arrows
   and Enter or a click choose.
 - The colours change at once, and only for the mode in use.
 - Gradient wash: applies with a picked theme that has one, with no switch;

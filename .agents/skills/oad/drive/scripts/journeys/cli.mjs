@@ -7,7 +7,8 @@ import { spawn } from "node:child_process"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 
 const ROOT = new URL("../../../../../../", import.meta.url).pathname
-const AGENTD = [`${ROOT}appv3/target/debug/agentd`, `${ROOT}appv3/target/release/agentd`].find(existsSync)
+const TARGET = process.env.CARGO_TARGET_DIR || `${ROOT}appv3/target`
+const AGENTD = [`${TARGET}/debug/agentd`, `${TARGET}/release/agentd`].find(existsSync)
 
 export default async function cli({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open, phone, demo, openInReviewPanel }) {
   const port = new URL(process.env.API).port
@@ -109,7 +110,11 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
   /** The task's row line in the Automations tab, read fresh: the tab reads its list when it opens, so close it first. */
   const automationLine = async () => {
     const close = page.getByRole("button", { name: "Close Automations", exact: true })
-    if (await close.isVisible()) await close.click()
+    if (await close.isVisible()) {
+      await close.click()
+      // It was the last tab: beside the chat, the canvas closes with it.
+      if (!phone) await page.getByRole("complementary", { name: "Canvas" }).waitFor({ state: "hidden" })
+    }
     const panel = await openInReviewPanel("Automations", (p) => p.getByText(/They run while it is awake/))
     return panel.getByRole("button", { name: new RegExp(`^${task}`) }).locator("[data-schedule-label]")
   }

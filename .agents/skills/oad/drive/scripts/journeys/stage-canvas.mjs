@@ -69,7 +69,9 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
   })
 
   await step("Open in Preview shows the page rendered, its scripts on", async () => {
-    await canvas.getByRole("button", { name: "Open in Preview" }).click()
+    // A phone keeps the file's actions in one menu beside the tabs.
+    if (phone) await page.getByRole("button", { name: "File actions" }).click()
+    await (phone ? page : canvas).getByRole("button", { name: "Open in Preview" }).click()
     const rendered = page.frameLocator(`iframe[title="Preview page of ${b}"]`)
     await rendered.getByRole("button", { name: `Press ${run}` }).click()
     await expect(rendered.getByRole("heading", { name: `Clicked ${run}` })).toBeVisible()

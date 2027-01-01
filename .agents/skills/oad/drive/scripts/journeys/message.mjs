@@ -28,6 +28,27 @@ export default async function message({ page, expect, step, phone, newSessionInD
     expect(await lines()).toBe(1)
   })
 
+  if (phone) {
+    await step("on its side the empty box is one row, and typing gives the words their own", async () => {
+      const { width, height } = page.viewportSize()
+      await page.setViewportSize({ width: height, height: width })
+      const send = page.getByRole("button", { name: "Send message" })
+      // Whether the words and Send share a line.
+      const beside = async () => {
+        const [words, button] = await Promise.all([box.boundingBox(), send.boundingBox()])
+        return words.y < button.y + button.height && button.y < words.y + words.height
+      }
+      await expect.poll(beside).toBe(true)
+      const { x } = await box.boundingBox()
+      await box.fill("sideways")
+      await expect.poll(beside).toBe(false)
+      expect((await box.boundingBox()).x).toBe(x)
+      await box.fill("")
+      await page.setViewportSize({ width, height })
+      await expect.poll(beside).toBe(false)
+    })
+  }
+
   await step("the server stored the turn and the model was asked once", async () => {
     const lead = await history(sessionId())
     expect(lead.messages.map((m) => m.role)).toEqual(["user", "assistant"])

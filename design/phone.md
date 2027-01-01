@@ -11,7 +11,8 @@ regions. Reference viewport is 390×844.
 A phone turned sideways (Android; iPhone is portrait-only) is wider than `md`
 but still mobile: `useIsMobile` also matches a height under 580px. Gate
 mobile-only surfaces on `useIsMobile`, not on `md:` classes, which would apply
-desktop layout to them. Drawers fixed to a screen edge sit outside the shell's
+desktop layout to them. On its side the empty message box is one line, its
+controls beside the words; typing gives the words their own row. Drawers fixed to a screen edge sit outside the shell's
 side padding, so they add `pl-safe` / `pr-safe` to clear a camera cutout.
 
 Keyboard handling is the subtle part: `--app-vh` and `--app-vt` track the visual

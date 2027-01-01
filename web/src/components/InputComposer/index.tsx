@@ -727,6 +727,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       onDrop={handleDrop}
       className={pillClassName}
       data-composer-pill=""
+      // Nothing in it: a phone on its side keeps it to one line (index.css).
+      data-at-rest={hasMessage || hasChips ? undefined : ''}
     >
       {chips}
       {messageSlot}

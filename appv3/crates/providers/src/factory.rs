@@ -71,7 +71,7 @@ pub const COMPAT_SPECS: &[CompatSpec] = &[
         // Local servers may run without a key; the env var, when set, overrides it.
         default_api_key: "local",
     },
-    CompatSpec { provider_id: "xai", label: "xAI", env_var: "XAI_API_KEY", base_url: "https://api.x.ai/v1", base_url_env_var: None, default_api_key: "" },
+    CompatSpec { provider_id: "xai", label: "xAI", env_var: "XAI_API_KEY", base_url: "https://api.grok.com/v1", base_url_env_var: None, default_api_key: "" },
     CompatSpec { provider_id: "deepseek", label: "DeepSeek", env_var: "DEEPSEEK_API_KEY", base_url: "https://api.deepseek.com/v1", base_url_env_var: None, default_api_key: "" },
 ];
 

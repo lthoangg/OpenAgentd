@@ -77,6 +77,19 @@ pub(crate) fn official_off_effort(model: &str) -> &'static str {
 }
 const CODEX_NO_SERVICE_TIER: [&str; 6] = ["", "auto", "default", "none", "off", "standard"];
 
+/// What Off sends as the reasoning effort to `base_url`; `None` leaves it
+/// out. Of xAI's models only grok-4.3 takes `none`, and the others answer 400
+/// (docs.grok.com, reasoning).
+pub(crate) fn off_effort(base_url: &str, model: &str) -> Option<&'static str> {
+    if base_url.contains("api.openai.com") {
+        Some(official_off_effort(model))
+    } else if (base_url.contains("api.grok.com") || base_url.contains("cli-chat-proxy.grok.com")) && !model.starts_with("grok-4.3") {
+        None
+    } else {
+        Some("none")
+    }
+}
+
 /// Python `str(value or "")`.
 fn py_str_or_empty(v: Option<&Value>) -> String {
     match v {
@@ -464,9 +477,14 @@ impl CompletionsHandler {
             _ => match level {
                 Some(l) if !l.is_empty() => {
                     let off = matches!(l, "none" | "off");
-                    let official = self.dialect == CompletionsDialect::OpenAi && self.base_url.contains("api.openai.com");
-                    let off_effort = if official { official_off_effort(&self.model) } else { "none" };
-                    body.insert("reasoning_effort".into(), json!(if off { off_effort } else { l }));
+                    let effort = match off {
+                        false => Some(l),
+                        true if self.dialect == CompletionsDialect::OpenAi => off_effort(&self.base_url, &self.model),
+                        true => Some("none"),
+                    };
+                    if let Some(effort) = effort {
+                        body.insert("reasoning_effort".into(), json!(effort));
+                    }
                     // Self-hosted servers (vLLM, SGLang, llama.cpp) pass these to the chat
                     // template; templates and servers that don't use them ignore them.
                     if self.dialect == CompletionsDialect::Legacy {

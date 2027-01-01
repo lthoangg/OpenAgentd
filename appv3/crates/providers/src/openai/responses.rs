@@ -245,8 +245,9 @@ impl ResponsesHandler {
         }
         match kw_str(merged, "thinking_level") {
             Some("none") | Some("off") => {
-                let effort = if self.base_url.contains("api.openai.com") { super::official_off_effort(&self.model) } else { "none" };
-                body.insert("reasoning".into(), json!({"effort": effort}));
+                if let Some(effort) = super::off_effort(&self.base_url, &self.model) {
+                    body.insert("reasoning".into(), json!({"effort": effort}));
+                }
             }
             Some(l) if !l.is_empty() => {
                 body.insert("reasoning".into(), json!({"effort": l, "summary": "auto"}));

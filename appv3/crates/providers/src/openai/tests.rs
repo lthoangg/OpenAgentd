@@ -623,6 +623,21 @@ fn off_on_an_unlisted_openai_model_sends_the_lowest_effort() {
     assert_eq!(codex.build_request(&msgs, None, false, &off_kw())["reasoning"], json!({"effort": "low"}));
 }
 
+/// xAI refuses `none` on every model but grok-4.3, so Off on a model with no
+/// listed levels sends no effort.
+#[test]
+fn off_on_xai_leaves_the_effort_out_except_for_grok_4_3() {
+    let msgs = [ChatMessage::user("x")];
+    for base in ["https://api.grok.com/v1", "https://cli-chat-proxy.grok.com/v1"] {
+        let chat = |model: &str| CompletionsHandler::new(model, base, vec![], CompletionsDialect::OpenAi).build_request(&msgs, None, false, &off_kw());
+        let responses = |model: &str| ResponsesHandler::new(model, base, vec![], false).build_request(&msgs, None, false, &off_kw());
+        assert!(chat("grok-9-zeta").get("reasoning_effort").is_none());
+        assert!(responses("grok-9-zeta").get("reasoning").is_none());
+        assert_eq!(chat("grok-4.3")["reasoning_effort"], "none");
+        assert_eq!(responses("grok-4.3")["reasoning"], json!({"effort": "none"}));
+    }
+}
+
 /// A PDF from `read` goes out as a file part; an image part with a PDF data
 /// URL is refused.
 #[test]

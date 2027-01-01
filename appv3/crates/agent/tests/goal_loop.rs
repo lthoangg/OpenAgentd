@@ -57,7 +57,8 @@ impl Tool for Work {
 /// A tool that runs until the turn is stopped.
 struct Slow(Arc<AtomicBool>);
 
-/// A stand-in `shell` whose every command passes, so the runtime log sees it.
+/// A stand-in `shell` whose every command passes unless it says `broken`, so
+/// the runtime log sees it.
 struct Shell;
 
 #[async_trait]
@@ -65,7 +66,10 @@ impl Tool for Shell {
     fn name(&self) -> &str {
         "shell"
     }
-    async fn run(&self, _ctx: &ToolContext, _args: Value) -> ToolResult {
+    async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
+        if args["command"].as_str().is_some_and(|c| c.contains("broken")) {
+            return Ok(ToolOutput::failed("[Failed — exit code 2]\n\n1 fail"));
+        }
         Ok(ToolOutput::text("[Succeeded]\n\n0 fail"))
     }
 }
@@ -114,7 +118,8 @@ async fn harness_on(name: &str, mock: Arc<MockProvider>, provider: Arc<dyn LlmPr
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
     let sid = uuid::Uuid::now_v7().to_string();
-    let tools: Vec<Arc<dyn Tool>> = vec![Arc::new(Work), Arc::new(Shell), Arc::new(Slow(slow))];
+    let tools: Vec<Arc<dyn Tool>> =
+        vec![Arc::new(Work), Arc::new(Shell), Arc::new(Slow(slow)), Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::patch::PatchTool)];
     let agent = Agent::new(provider, name, "You are a test agent.", tools, Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     Harness { pool, session, mock, sid }
@@ -788,4 +793,31 @@ async fn goal_log_survives_compaction() {
     assert!(!calls[5].0[..calls[5].0.len() - 1].iter().any(|m| m.content().is_some_and(|c| c.contains("0 fail") && c.contains("verify"))), "the run itself left the model's view");
     assert!(check.contains("1. ran `make verify`: succeeded\n"), "{check}");
     assert!(check.contains("46. ran `step 44`: succeeded\n"), "{check}");
+}
+
+/// A script's commands have no rows of their own: what they did is on the
+/// script's row, and the check reads each with its own outcome.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn goal_log_lists_commands_run_in_a_script() {
+    let code = r#"
+await tools.shell({ command: "bun test" });
+await tools.patch({ patch_text: "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch" });
+try { await tools.patch({ patch_text: "*** Begin Patch\n*** Update File: absent.txt\n@@\n-a\n+b\n*** End Patch" }); } catch {}
+try { await tools.shell({ command: "broken lint" }); } catch {}
+"#;
+    let turns = vec![
+        MockProvider::tool_call("s", "script", &json!({"description": "checks", "code": code}).to_string()),
+        MockProvider::tool_call("c", "update_goal", r#"{"status": "complete", "evidence": "tests and lint pass"}"#),
+        verdict(true, "Seen."),
+        MockProvider::text("Done."),
+    ];
+    let h = harness("script-log", turns, Arc::default()).await;
+    h.start_goal("tests and lint pass", 3).await;
+    h.finish().await;
+
+    let calls = h.mock.calls.lock().unwrap().clone();
+    let check = calls[2].0.last().unwrap().content().unwrap();
+    let log = check.split("<runtime_log>\n").nth(1).and_then(|l| l.split("\n</runtime_log>").next()).unwrap_or_else(|| panic!("{check}"));
+    let steps: Vec<&str> = log.lines().filter(|l| l.starts_with(char::is_numeric)).collect();
+    assert_eq!(steps, ["1. ran `bun test` in a script: succeeded", "2. changed made.txt in a script", "3. ran `broken lint` in a script: failed, exit code 2"], "{log}");
 }

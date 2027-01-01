@@ -17,7 +17,7 @@ use appv3_jsplugin::script::{run_script, HostCallFn, HostFuture, ScriptLimits, S
 use appv3_providers::ContentBlock;
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -51,6 +51,42 @@ pub struct NestedOutput {
 pub type NestedFuture = Pin<Box<dyn Future<Output = Result<NestedOutput, String>> + Send>>;
 /// Runs one nested tool call for `script` through the agent loop.
 pub type NestedCallFn = Arc<dyn Fn(String, Value) -> NestedFuture + Send + Sync>;
+
+/// `extra` key of a script's row: what it ran, each a [`ran_record`].
+pub const RAN_KEY: &str = "ran";
+/// Most of a command and of its result's first line a [`ran_record`] keeps.
+const RAN_TEXT_CHARS: usize = 400;
+
+/// What a nested `shell` or `patch` call did, for the script's row: nested
+/// calls have no rows of their own, and the goal check judges by what ran.
+/// `None` for other tools and for a patch that changed nothing.
+pub fn ran_record(tc: &appv3_providers::ToolCall, result: &str, failed: bool) -> Option<Value> {
+    let args: Value = serde_json::from_str(&tc.function.arguments).ok()?;
+    match tc.function.name.as_str() {
+        "shell" => {
+            let mut kept = Map::new();
+            kept.insert("command".into(), json!(crate::util::head_chars(args.get("command").and_then(Value::as_str).unwrap_or(""), RAN_TEXT_CHARS)));
+            for key in ["background", "stop"] {
+                if let Some(v) = args.get(key) {
+                    kept.insert(key.into(), v.clone());
+                }
+            }
+            let first = crate::util::head_chars(result.lines().next().unwrap_or(""), RAN_TEXT_CHARS);
+            Some(json!({"shell": kept, "result": first, "failed": failed}))
+        }
+        "patch" if !failed => {
+            let files = patched_files(&args);
+            (!files.is_empty()).then(|| json!({ "changed": files }))
+        }
+        _ => None,
+    }
+}
+
+/// The files a `patch` call's arguments name, as they are after it.
+pub fn patched_files(args: &Value) -> Vec<String> {
+    let files = args.get("patch_text").and_then(Value::as_str).and_then(|t| appv3_tools::patch::parse_patch(t).ok()).unwrap_or_default();
+    files.into_iter().map(|f| f.move_to.unwrap_or(f.path)).collect()
+}
 
 /// Tools a script may not call, and why.
 pub fn refused_in_script(name: &str, args: &Value) -> Option<&'static str> {
@@ -494,7 +530,6 @@ fn save_script(dirs: &ScriptDirs, name: &str, code: &str, description: Option<&s
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn headers_come_from_the_leading_comments() {

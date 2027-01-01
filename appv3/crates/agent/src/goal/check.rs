@@ -12,12 +12,13 @@ use super::{end, fence, pause, publish, reason, save, spent, GOAL_NOTE_KEY, GOAL
 use crate::hooks::otel::{set_usage_span_attributes, GOAL_ID_ATTR, WORKSPACE_ATTR};
 use crate::session::AgentSession;
 use crate::streaming::{fit_request_images, merge_consecutive_user_messages, ModelError, RetryItem, RetryStream};
+use crate::tools::script::{patched_files, RAN_KEY};
 use anyhow::{anyhow, Result};
 use appv3_core::otel::{self, Span, SpanCtx, SpanKind};
 use appv3_db::codec::db_id;
 use appv3_db::{self as db, SessionGoal, GOAL_ACTIVE};
 use appv3_providers::usage::usage_to_dict;
-use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, ToolCall, Usage};
+use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, MessageMeta, ToolCall, Usage};
 use appv3_tools::ToolContext;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -201,6 +202,47 @@ fn shell_outcome(result: Option<&str>, failed: Option<bool>, background: bool) -
     }
 }
 
+/// The log step for a `shell` call and its `(result, recorded failure)`.
+/// `place` says where it ran, when not as a call of its own.
+fn shell_step(args: &Value, result: Option<(&str, Option<bool>)>, place: &str) -> Step {
+    if let Some(stop) = args.get("stop").filter(|v| !v.is_null()) {
+        // Ends a background command; the call's result says how.
+        let number = stop.as_u64().map_or("?".to_string(), |n| n.to_string());
+        let outcome = match result {
+            None => "no result yet".to_string(),
+            Some((r, _)) => crate::util::head_chars(r.lines().next().unwrap_or("").trim(), 160).to_string(),
+        };
+        return Step { line: format!("stopped background command {number}{place}: {outcome}"), command: None, finished: false, changed: vec![] };
+    }
+    let command = quoted_command(args.get("command").and_then(Value::as_str).unwrap_or(""));
+    let background = args.get("background").is_some_and(crate::util::truthy);
+    let (outcome, finished) = shell_outcome(result.map(|r| r.0), result.and_then(|r| r.1), background);
+    Step { line: format!("ran `{command}`{place}: {outcome}"), command: Some(command), finished, changed: vec![] }
+}
+
+/// The log step for one thing a script ran ([`crate::tools::script::ran_record`]).
+fn script_step(ran: &Value) -> Option<Step> {
+    const PLACE: &str = " in a script";
+    if let Some(shell) = ran.get("shell") {
+        let result = ran.get("result").and_then(Value::as_str).unwrap_or("");
+        return Some(shell_step(shell, Some((result, ran.get("failed").and_then(Value::as_bool))), PLACE));
+    }
+    let changed: Vec<String> = ran.get("changed")?.as_array()?.iter().filter_map(|f| f.as_str().map(String::from)).collect();
+    Some(Step { line: format!("changed {}{PLACE}", changed.join(", ")), command: None, finished: false, changed })
+}
+
+/// `command` as the log quotes it: one line, cut to a length, and no
+/// backtick to end its quote, so a command cannot pose as another step.
+fn quoted_command(command: &str) -> String {
+    let command = command.split_whitespace().collect::<Vec<_>>().join(" ").replace('`', "'");
+    let cut = crate::util::head_chars(&command, LOG_COMMAND_CHARS);
+    if cut.len() < command.len() {
+        format!("{cut}…")
+    } else {
+        command
+    }
+}
+
 /// One entry of the goal's part the runtime log reads.
 enum Ran<'a> {
     Call(&'a ToolCall),
@@ -212,9 +254,7 @@ enum Ran<'a> {
 /// of its row): how it ended, as the runtime recorded it.
 fn command_exit_step(exit: &Value) -> Step {
     let number = exit.get("number").and_then(Value::as_u64).unwrap_or(0);
-    let command = exit.get("command").and_then(Value::as_str).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace('`', "'");
-    let cut = crate::util::head_chars(&command, LOG_COMMAND_CHARS);
-    let command = if cut.len() < command.len() { format!("{cut}…") } else { command.clone() };
+    let command = quoted_command(exit.get("command").and_then(Value::as_str).unwrap_or(""));
     let code = |k: &str| exit.get(k).and_then(Value::as_i64).map(|c| c as i32);
     let (outcome, finished) = match exit.get("end").and_then(Value::as_str).unwrap_or("") {
         "timed_out" => ("timed out at its limit".to_string(), true),
@@ -254,17 +294,17 @@ fn older_lines(older: &[Step], recent: &[Step]) -> (Vec<String>, usize) {
 
 /// What the runtime saw the goal's work do, oldest first: each `shell`
 /// command with its outcome, each background command's end, and each applied
-/// `patch`, then the files patched after the last command that ran to an
+/// `patch`, a script's own included, then the files patched after the last command that ran to an
 /// end. Files a command changed are not known, and the last line says so.
 /// The check reads it beside the agent's claimed evidence, so a claim
 /// cannot cite a run that failed, never happened, or came before later
 /// edits. Fenced for the check message.
 pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
     let part = goal_part(history, goal_id);
-    let results: HashMap<&str, (&str, Option<bool>)> = part
+    let results: HashMap<&str, (&str, &MessageMeta)> = part
         .iter()
         .filter_map(|m| match m {
-            ChatMessage::Tool { tool_call_id, content, meta, .. } => Some((tool_call_id.as_str(), (content.as_deref().unwrap_or(""), meta.tool_failed()))),
+            ChatMessage::Tool { tool_call_id, content, meta, .. } => Some((tool_call_id.as_str(), (content.as_deref().unwrap_or(""), meta))),
             _ => None,
         })
         .collect();
@@ -285,37 +325,21 @@ pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
             }
         };
         let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or(Value::Null);
-        let result = results.get(call.id.as_str()).copied();
+        let (result, in_script) = match results.get(call.id.as_str()) {
+            Some((r, meta)) => (Some((*r, meta.tool_failed())), meta.extra.as_ref().and_then(|e| e.get(RAN_KEY))),
+            None => (None, None),
+        };
         match call.function.name.as_str() {
-            "shell" if args.get("stop").is_some_and(|v| !v.is_null()) => {
-                // Ends a background command; the call's result says how.
-                let number = args.get("stop").and_then(Value::as_u64).map_or("?".to_string(), |n| n.to_string());
-                let outcome = match result {
-                    None => "no result yet".to_string(),
-                    Some((r, _)) => crate::util::head_chars(r.lines().next().unwrap_or("").trim(), 160).to_string(),
-                };
-                steps.push(Step { line: format!("stopped background command {number}: {outcome}"), command: None, finished: false, changed: vec![] });
-            }
-            "shell" => {
-                // One line, and no backtick to end its quote: a command cannot
-                // pose as another step.
-                let command = args.get("command").and_then(Value::as_str).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace('`', "'");
-                let cut = crate::util::head_chars(&command, LOG_COMMAND_CHARS);
-                let command = if cut.len() < command.len() { format!("{cut}…") } else { command.clone() };
-                let background = args.get("background").is_some_and(crate::util::truthy);
-                let (outcome, finished) = shell_outcome(result.map(|r| r.0), result.and_then(|r| r.1), background);
-                steps.push(Step { line: format!("ran `{command}`: {outcome}"), command: Some(command), finished, changed: vec![] });
-            }
+            "shell" => steps.push(shell_step(&args, result, "")),
             "patch" if !result.is_some_and(|(r, failed)| failed.unwrap_or_else(|| r.starts_with("Error"))) => {
-                let files = args.get("patch_text").and_then(Value::as_str).and_then(|t| appv3_tools::patch::parse_patch(t).ok()).unwrap_or_default();
-                let changed: Vec<String> = files.into_iter().map(|f| f.move_to.unwrap_or(f.path)).collect();
+                let changed = patched_files(&args);
                 if changed.is_empty() {
                     continue;
                 }
                 let line = if result.is_some() { format!("changed {}", changed.join(", ")) } else { format!("patching {}: no result yet", changed.join(", ")) };
                 steps.push(Step { line, command: None, finished: false, changed });
             }
-            _ => {}
+            _ => steps.extend(in_script.and_then(Value::as_array).into_iter().flatten().filter_map(script_step)),
         }
     }
     if steps.is_empty() {

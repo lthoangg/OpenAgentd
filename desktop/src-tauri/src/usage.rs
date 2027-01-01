@@ -289,14 +289,34 @@ pub struct UsageRow {
     pub text: String,
 }
 
-fn status_glyph(percent: f64) -> &'static str {
+/// The app's menu bar window has the same rule (`meterTone` in
+/// web/src/tray/usage.ts): red from 90%; orange when use runs more than 10
+/// points ahead of the part of the window that has gone, or from 70% where
+/// the window's start is unknown.
+fn status_glyph(percent: f64, gone: Option<f64>) -> &'static str {
+    let warn_from = gone.map_or(70.0, |gone| gone + 10.0);
     if percent >= 90.0 {
         "\u{1F534}" // 🔴
-    } else if percent >= 70.0 {
+    } else if percent >= warn_from {
         "\u{1F7E0}" // 🟠
     } else {
         "\u{1F7E2}" // 🟢
     }
+}
+
+/// How much of a rolling window has gone (0-100), when its length and reset
+/// are known.
+fn window_gone(window: &UsageWindow, now_unix: i64) -> Option<f64> {
+    let total = window.window_minutes.filter(|minutes| *minutes > 0)? * 60;
+    let left = window.resets_at? - now_unix;
+    Some((100.0 * (1.0 - left as f64 / total as f64)).clamp(0.0, 100.0))
+}
+
+/// How much of a limit's own period has gone (0-100), when both ends are known.
+fn period_gone(limit: &UsageLimit, now_unix: i64) -> Option<f64> {
+    let (start, end) = (limit.period_start_at?, limit.period_end_at?);
+    (end > start)
+        .then(|| (100.0 * (now_unix - start) as f64 / (end - start) as f64).clamp(0.0, 100.0))
 }
 
 /// Render a countdown like "2h 14m" / "38m" / "resetting now" from a unix
@@ -482,7 +502,7 @@ fn format_window_suffix(
     now_unix: i64,
 ) -> (&'static str, String) {
     let percent = window.used_percent.round() as i64;
-    let glyph = status_glyph(window.used_percent);
+    let glyph = status_glyph(window.used_percent, window_gone(window, now_unix));
     let bar = render_bar(window.used_percent);
     let reset_suffix = window
         .resets_at
@@ -562,12 +582,16 @@ fn format_amount(value: f64) -> String {
 /// The measurable tail of a spend-cap row: ``259% ██████████ · resets 24d
 /// · 1,811.97 of 700 used``. The bar clamps at 100 but the percent does
 /// not — hiding the overage is what makes a breached cap unreadable.
-fn format_spend_suffix(spend: &UsageSpend, now_unix: i64) -> (&'static str, String) {
+fn format_spend_suffix(
+    spend: &UsageSpend,
+    gone: Option<f64>,
+    now_unix: i64,
+) -> (&'static str, String) {
     let percent = spend_percent(spend);
     let glyph = if spend.reached {
         "\u{1F534}" // 🔴 — blocked, whatever the percent says.
     } else {
-        status_glyph(percent)
+        status_glyph(percent, gone)
     };
     let reset_suffix = spend
         .resets_at
@@ -604,8 +628,6 @@ struct LimitEntry {
     /// provider label.
     name: Option<String>,
     suffix: String,
-    /// Percent used for the provider header's worst-case glyph.
-    percent: f64,
 }
 
 fn limit_entries(limit: &UsageLimit, now_unix: i64) -> Vec<LimitEntry> {
@@ -635,29 +657,20 @@ fn limit_entries(limit: &UsageLimit, now_unix: i64) -> Vec<LimitEntry> {
             glyph,
             name,
             suffix,
-            percent: window.used_percent,
         });
     }
     if let Some(spend) = spend_figures(limit) {
-        let (glyph, suffix) = format_spend_suffix(spend, now_unix);
+        let (glyph, suffix) = format_spend_suffix(spend, period_gone(limit, now_unix), now_unix);
         let name = match limit.limit_name.as_deref() {
             Some(limit_name) if !limit_name.is_empty() => {
                 format!("{limit_name} \u{00B7} {SPEND_LABEL}")
             }
             _ => SPEND_LABEL.to_string(),
         };
-        let percent = spend_percent(spend);
         entries.push(LimitEntry {
             glyph,
             name: Some(name),
             suffix,
-            // A reached cap must colour the provider header red even when
-            // upstream reports a modest percent.
-            percent: if spend.reached {
-                percent.max(CRITICAL_USAGE_PERCENT)
-            } else {
-                percent
-            },
         });
     }
     entries
@@ -809,16 +822,13 @@ fn format_item_rows(item: &UsageSummaryItem, now_unix: i64, max_limits: usize) -
             // header carrying the *worst* glyph, then indented rows so
             // names aren't each prefixed with the (repetitive) provider
             // label.
-            let worst = measurable
-                .iter()
-                .map(|entry| entry.percent)
-                .fold(0.0_f64, f64::max);
+            let worst = ["\u{1F534}", "\u{1F7E0}"]
+                .into_iter()
+                .find(|glyph| measurable.iter().any(|entry| entry.glyph == *glyph))
+                .unwrap_or("\u{1F7E2}");
             let mut rows = vec![UsageRow {
                 id_suffix: format!("{}:header", item.provider),
-                text: truncate_row_keeping_suffix(
-                    format!("{} {}", status_glyph(worst), item.label),
-                    &stale_suffix,
-                ),
+                text: truncate_row_keeping_suffix(format!("{worst} {}", item.label), &stale_suffix),
             }];
             let truncated = measurable.len() > max_limits;
             for (idx, entry) in measurable.iter().take(max_limits).enumerate() {

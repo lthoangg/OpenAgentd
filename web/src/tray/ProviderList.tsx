@@ -18,7 +18,7 @@ export function ProviderGroupView({ group, openAccounts, onToggleAccount, onMana
   onManage: () => void
 }) {
   if (group.views.length === 1) return <ProviderSection view={group.views[0]!} onManage={onManage} />
-  const alert = [group.near > 0 && `${group.near} near limit`, group.reached > 0 && `${group.reached} at limit`].filter(Boolean).join(' · ')
+  const alert = [group.near > 0 && `${group.near} near limit`, group.reached > 0 && `${group.reached} at limit`].filter(Boolean).join(', ')
   return (
     <section className="group" role="group" aria-label={group.label}>
       <header className="group-head">
@@ -91,15 +91,14 @@ function LimitRow({ row, owner }: { row: Row; owner: string }) {
     return (
       <div className="limit">
         <span className="limit-label">{row.label}</span>
-        <span />
-        <span className="line-value" data-tone={row.tone}>{row.value}</span>
+        <span className="limit-value line-value" data-tone={row.tone}>{row.value}</span>
       </div>
     )
   }
   const percent = Math.round(row.percent)
   const tone = row.reached ? 'crit' : row.tone
   const reset = shortReset(row.reset)
-  const pace = row.nowLine === null ? '' : ` · ${Math.round(row.nowLine)}% of the window gone`
+  const pace = row.nowLine === null ? '' : `, ${Math.round(row.nowLine)}% of the window gone`
   return (
     <div className="limit">
       <span className="limit-label">{row.label}</span>
@@ -111,15 +110,13 @@ function LimitRow({ row, owner }: { row: Row; owner: string }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuetext={`${percent}% used${row.reset ? `, ${row.reset.toLowerCase()}` : ''}`}
-        title={`${percent}% used${row.reset ? ` · ${row.reset}` : ''}${pace}`}
+        title={`${percent}% used${row.reset ? `, ${row.reset}` : ''}${pace}`}
       >
         <MeterFill row={row} tone={tone} />
         {row.nowLine !== null && <span className="meter-now" style={{ left: `${row.nowLine}%` }} />}
       </span>
-      <span className="row-figures">
-        <span className="row-percent" data-tone={tone}>{percent}%</span>
-        {reset && <span> · {reset}</span>}
-      </span>
+      <span className="row-percent" data-tone={tone}>{percent}%</span>
+      <span className="row-figures">{reset}</span>
       {row.detail && <p className="row-detail">{row.detail}</p>}
     </div>
   )
@@ -147,8 +144,7 @@ function AccountRow({ view, open, onToggle, onManage }: { view: ProviderView; op
     spoken = `${row.label} ${row.value}`
     summary = (
       <>
-        <span />
-        <span className="row-figures">{row.label} <span className="line-value" data-tone={row.tone}>{row.value}</span></span>
+        <span className="account-value row-figures">{row.label} <span className="line-value" data-tone={row.tone}>{row.value}</span></span>
       </>
     )
   } else {
@@ -159,9 +155,8 @@ function AccountRow({ view, open, onToggle, onManage }: { view: ProviderView; op
     summary = (
       <>
         <span className="meter" aria-hidden="true"><MeterFill row={row} tone={tone} /></span>
-        <span className="row-figures">
-          <span className="row-percent" data-tone={tone}>{percent}%</span> {lowerFirst(row.label)}{reset && ` · ${reset}`}
-        </span>
+        <span className="row-percent" data-tone={tone}>{percent}%</span>
+        <span className="row-figures">{lowerFirst(row.label)}{reset && `, ${reset}`}</span>
       </>
     )
   }
@@ -218,7 +213,7 @@ function StatusEnd({ view, onManage }: { view: ProviderView; onManage: () => voi
 }
 
 function throttleText(view: ProviderView): string {
-  return `Rate limited · ${view.retry ?? 'Retry later'}`
+  return `Rate limited, ${lowerFirst(view.retry ?? 'Retry later')}`
 }
 
 function StaleMark({ view }: { view: ProviderView }) {
@@ -232,7 +227,7 @@ function StaleMark({ view }: { view: ProviderView }) {
       >
         <Clock size={12} strokeWidth={2} aria-hidden="true" />
         Last known
-        {view.updated && <span title="When these numbers were read"> · {view.updated}</span>}
+        {view.updated && <span title="When these numbers were read">, {view.updated}</span>}
       </span>
       {view.rateLimited && <span className="stale">{throttleText(view)}</span>}
       {view.held && !view.rateLimited && <span className="stale">Unavailable</span>}
@@ -254,7 +249,7 @@ export function ProviderSkeleton() {
               <div key={row} className="limit">
                 <span className="sk" style={{ width: 44 }} />
                 <span className="meter" />
-                <span className="sk" style={{ width: 52 }} />
+                <span className="limit-value sk" style={{ width: 52 }} />
               </div>
             ))}
           </div>

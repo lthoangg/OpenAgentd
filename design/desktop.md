@@ -186,8 +186,10 @@ the tray keep their own text.
 #### Tray
 
 The macOS tray popup (`web/tray.html`) lists no sessions, only provider limits
-and actions: one list with a hairline between providers, a limit per row, and
-colour only on a limit near or at its end. A provider with several accounts
+and actions: one list with a hairline between providers and a limit per row,
+every bar the same length. A mark on the bar shows where even use would be. A
+bar is amber only more than 10 points past that mark (from 70% when the
+limit's window is unknown) and red from 90%. A provider with several accounts
 shows a row per account, its fullest limit, which unfolds into the rest. The
 Windows and Linux tray menu lists none either, and shows its
 status row only while the backend is not running normally. The popup is a

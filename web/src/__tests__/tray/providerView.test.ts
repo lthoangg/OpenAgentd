@@ -39,11 +39,19 @@ describe('providerView', () => {
     expect(view.name).toBe('ChatGPT')
     expect(view.plan).toBe('Plus')
     expect(view.rows.map((row) => row.label)).toEqual(['5-hour', 'Weekly'])
-    expect(view.tone).toBe('warn')
+    // 76% of the week used with 86% of it gone.
+    expect(view.tone).toBe('ok')
+  })
+
+  it('asks for attention when use runs more than 10 points ahead of the window', () => {
+    const at = (used: number, left: number) => providerView({
+      ...codex, usage: { provider: 'openai', limits: [{ primary: { used_percent: used, window_minutes: 100, resets_at: NOW + left * 60 } }] },
+    }, NOW).tone
+    expect([at(49, 60), at(50, 60), at(85, 20), at(90, 1)]).toEqual(['ok', 'warn', 'ok', 'crit'])
   })
 
   it('names the account in use when the provider pools several', () => {
-    expect(providerView({ ...codex, account: 'Work' }, NOW).name).toBe('ChatGPT · Work')
+    expect(providerView({ ...codex, account: 'Work' }, NOW).name).toBe('ChatGPT, Work')
     expect(providerView({ ...codex, account: null }, NOW).name).toBe('ChatGPT')
   })
 
@@ -59,7 +67,7 @@ describe('providerView', () => {
 
     const [row] = providerView(grok, NOW).rows
     expect(row.label).toBe('On-demand cap · Spend cap')
-    expect(row.kind === 'meter' && row.detail).toBe('12 of 40 used · 28 left')
+    expect(row.kind === 'meter' && row.detail).toBe('12 of 40 used, 28 left')
   })
 
   it('shows a balance as a value, without repeating the provider in its label', () => {

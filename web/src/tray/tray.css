@@ -352,13 +352,14 @@ button:focus-visible {
   color: var(--color-error);
 }
 
-/* A limit per row: label, bar, figures. The rows of one account share the
+/* A limit per row: label, bar, percent, reset. The rows of one account share the
  * columns, so its bars start and end together. */
 .limits {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(48px, 1fr) max-content;
+  /* Fixed ends, so the bars of every provider have one length. */
+  grid-template-columns: minmax(3.5rem, max-content) minmax(40px, 1fr) 2.25rem minmax(3.25rem, max-content);
   align-items: center;
-  column-gap: 10px;
+  column-gap: 8px;
   row-gap: 6px;
 }
 
@@ -367,7 +368,6 @@ button:focus-visible {
 }
 
 .limit-label {
-  min-width: 3.5rem;
   max-width: 8.5rem;
   overflow: hidden;
   white-space: nowrap;
@@ -380,10 +380,20 @@ button:focus-visible {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-align: right;
   color: var(--color-text-muted);
 }
 
+/* A balance or another value with no bar. */
+.limit-value {
+  grid-column: 3 / -1;
+  justify-self: end;
+}
+
 .row-percent {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   font-weight: 600;
   color: var(--color-text);
 }
@@ -434,7 +444,7 @@ button:focus-visible {
   top: -2px;
   bottom: -2px;
   width: 1px;
-  background: var(--color-text-muted);
+  background: var(--color-text);
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -442,9 +452,9 @@ button:focus-visible {
 /* One account of several, standing for its fullest limit. */
 .account-row {
   display: grid;
-  grid-template-columns: 5.5rem minmax(40px, 1fr) 9.5rem 12px;
+  grid-template-columns: 5rem minmax(40px, 1fr) 2.25rem 5.5rem 12px;
   align-items: center;
-  column-gap: 10px;
+  column-gap: 8px;
   width: calc(100% + 8px);
   height: 26px;
   margin: 0 -4px;
@@ -464,7 +474,10 @@ button:focus-visible {
 .account-row .row-figures {
   overflow: hidden;
   text-overflow: ellipsis;
-  text-align: right;
+}
+
+.account-row .account-value {
+  grid-column: 2 / 5;
 }
 
 .account-name {
@@ -475,7 +488,7 @@ button:focus-visible {
 }
 
 .account-note {
-  grid-column: 2 / 4;
+  grid-column: 2 / 5;
   justify-self: end;
   font-size: 11px;
   color: var(--color-text-muted);

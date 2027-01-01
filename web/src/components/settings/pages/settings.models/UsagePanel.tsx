@@ -1,3 +1,4 @@
+import { meterTone, windowGone } from '@/tray/usage'
 import { useState } from 'react'
 import { RollingNumber } from '@/components/ui/swap'
 import type { ProviderUsageLimit } from '@/api/client'
@@ -110,11 +111,10 @@ function quotaLabel(base: string, minutes: number | null | undefined, { generic 
   return windowLabel(base, minutes)
 }
 
-function barColor(percent: number): string {
-  if (percent >= 90) return 'bg-(--color-error)'
-  if (percent >= 70) return 'bg-(--accent-orange-text)'
-  return 'bg-(--accent-green-text)'
-}
+/** The menu bar's rule (``meterTone``), so a limit has one colour in both. */
+const BAR_COLOR = { crit: 'bg-(--color-error)', warn: 'bg-(--accent-orange-text)', ok: 'bg-(--accent-green-text)' } as const
+
+const barColor = (percent: number, gone: number | null = null): string => BAR_COLOR[meterTone(percent, gone)]
 
 /** A real but sub-percent use reads "<1%", never a false "0%"; only a true zero is 0%. */
 function formatPercent(raw: number): string {
@@ -144,7 +144,7 @@ function UsageRow({
 }) {
   const percent = Math.max(0, Math.min(100, window.used_percent))
   const reset = formatResetIn(window.resets_at, now)
-  const color = barColor(percent)
+  const color = barColor(percent, windowGone(window, null, null, now / 1000))
 
   return (
     <div className="min-w-0 space-y-1">

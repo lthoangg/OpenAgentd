@@ -59,9 +59,12 @@ describe('the tray popup', () => {
   })
 
   it('turns orange and red at the percentages the native menu marks', () => {
-    const glyph = /fn status_glyph\(percent: f64\)[\s\S]*?\n}/.exec(usage)?.[0] ?? ''
-    const [crit, warn] = [...glyph.matchAll(/percent >= ([\d.]+)/g)].map((m) => Number(m[1]))
-    expect([warn, crit]).toEqual([70, 90])
+    const glyph = /fn status_glyph\(percent: f64, gone: Option<f64>\)[\s\S]*?\n}/.exec(usage)?.[0] ?? ''
+    const crit = num(glyph, /percent >= ([\d.]+)/)
+    const warn = num(glyph, /map_or\(([\d.]+),/)
+    const margin = num(glyph, /gone \+ ([\d.]+)/)
+    expect([warn, crit, margin]).toEqual([70, 90, 10])
+    expect([meterTone(39 + margin, 40), meterTone(40 + margin, 40), meterTone(crit, 95)]).toEqual(['ok', 'warn', 'crit'])
     expect([meterTone(warn - 0.1), meterTone(warn), meterTone(crit - 0.1), meterTone(crit)]).toEqual(['ok', 'warn', 'warn', 'crit'])
     expect(num(usage, /pub const CRITICAL_USAGE_PERCENT: f64 = ([\d.]+);/)).toBe(crit)
   })

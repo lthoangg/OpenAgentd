@@ -13,7 +13,7 @@ import {
   type TrayUsageLimit,
   type TrayUsageResult,
   type TrayUsageWindow,
-  clampPercent,
+  windowGone,
   formatAmount,
   formatAgo,
   formatRetry,
@@ -53,7 +53,7 @@ export interface ProviderView {
   label: string
   /** The account these limits belong to, when the provider pools several. */
   account: string | null
-  /** "ChatGPT · Work": the provider and its account, for names read aloud. */
+  /** "ChatGPT, Work": the provider and its account, for names read aloud. */
   name: string
   /** Plan tier, capitalised ("Plus"), when the provider reports one. */
   plan: string | null
@@ -112,27 +112,6 @@ function joinLabel(...parts: Array<string | null>): string | null {
   return kept.length > 0 ? kept.join(' · ') : null
 }
 
-/**
- * Where the wall clock sits in the quota window (0–100): from
- * ``resets_at`` and ``window_minutes`` for a rolling window, else from an
- * explicit period. Null when neither pins a start.
- */
-function nowLinePosition(
-  window: TrayUsageWindow | null,
-  periodStart: number | null | undefined,
-  periodEnd: number | null | undefined,
-  now: number,
-): number | null {
-  if (window && typeof window.resets_at === 'number' && typeof window.window_minutes === 'number' && window.window_minutes > 0) {
-    const total = window.window_minutes * 60
-    return clampPercent(((now - (window.resets_at - total)) / total) * 100)
-  }
-  if (typeof periodStart === 'number' && typeof periodEnd === 'number' && periodEnd > periodStart) {
-    return clampPercent(((now - periodStart) / (periodEnd - periodStart)) * 100)
-  }
-  return null
-}
-
 function windowRow(key: string, limit: TrayUsageLimit, window: TrayUsageWindow, own: string | null, now: number): MeterRow {
   const percent = window.used_percent
   // The provider's own word that the account is blocked: it can come
@@ -140,14 +119,15 @@ function windowRow(key: string, limit: TrayUsageLimit, window: TrayUsageWindow, 
   const blocked = Boolean(limit.rate_limit_reached_type?.trim())
   // An allowance says its tokens left, and when it ends in place of a reset.
   const allowance = limit.tokens ? allowanceEndText(limit.period_end_at, limit.days, now * 1000) : null
+  const nowLine = windowGone(window, limit.period_start_at, limit.period_end_at, now)
   return {
     key,
     kind: 'meter',
     label: joinLabel(own, windowLabel(window.window_minutes)) ?? 'Usage',
     percent,
-    tone: meterTone(percent),
+    tone: meterTone(percent, nowLine),
     reset: allowance ?? formatResetIn(window.resets_at, now * 1000),
-    nowLine: nowLinePosition(window, limit.period_start_at, limit.period_end_at, now),
+    nowLine,
     ...(limit.tokens ? { detail: tokensLeftText(limit.tokens) } : {}),
     reached: percent >= 100 || blocked,
   }
@@ -162,17 +142,18 @@ function spendRow(key: string, limit: TrayUsageLimit, own: string | null, now: n
       : 0
   const detail = typeof spend.used === 'number' && typeof spend.limit === 'number'
     ? `${formatAmount(spend.used)} of ${formatAmount(spend.limit)} used${
-        typeof spend.remaining === 'number' && spend.remaining > 0 ? ` · ${formatAmount(spend.remaining)} left` : ''
+        typeof spend.remaining === 'number' && spend.remaining > 0 ? `, ${formatAmount(spend.remaining)} left` : ''
       }`
     : undefined
+  const nowLine = windowGone(null, limit.period_start_at, limit.period_end_at, now)
   return {
     key,
     kind: 'meter',
     label: joinLabel(own, 'Spend cap')!,
     percent,
-    tone: spend.reached ? 'crit' : meterTone(percent),
+    tone: spend.reached ? 'crit' : meterTone(percent, nowLine),
     reset: formatResetIn(spend.resets_at, now * 1000),
-    nowLine: nowLinePosition(null, limit.period_start_at, limit.period_end_at, now),
+    nowLine,
     detail,
     reached: spend.reached || percent >= 100,
   }
@@ -231,7 +212,7 @@ export function providerView(item: TrayUsageItem, now: number = Date.now() / 100
     label: item.label,
     account: item.account ?? null,
     // With several accounts, say whose limits these are (the one next in turn).
-    name: item.account ? `${item.label} · ${item.account}` : item.label,
+    name: item.account ? `${item.label}, ${item.account}` : item.label,
     stale,
     rateLimited,
     held: false,

@@ -182,9 +182,13 @@ fn format_reset_in_covers_minutes_hours_days() {
 
 #[test]
 fn glyph_thresholds_match_the_web_usage_panel() {
-    assert_eq!(status_glyph(95.0), "\u{1F534}");
-    assert_eq!(status_glyph(70.0), "\u{1F7E0}");
-    assert_eq!(status_glyph(69.9), "\u{1F7E2}");
+    assert_eq!(status_glyph(95.0, None), "\u{1F534}");
+    assert_eq!(status_glyph(70.0, None), "\u{1F7E0}");
+    assert_eq!(status_glyph(69.9, None), "\u{1F7E2}");
+    // With the window known, the pace decides: 76% is fine when 80% has gone.
+    assert_eq!(status_glyph(76.0, Some(80.0)), "\u{1F7E2}");
+    assert_eq!(status_glyph(50.0, Some(39.0)), "\u{1F7E0}");
+    assert_eq!(status_glyph(95.0, Some(99.0)), "\u{1F534}");
 }
 
 #[test]

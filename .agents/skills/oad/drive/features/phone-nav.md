@@ -54,6 +54,9 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
 
 ## Gotchas
 
+- The terminal keeps its own touch gestures, so the left-edge swipe does not
+  go back from it. The canvas reopens a terminal another journey left, so the
+  swipe step opens Changes first.
 - A `touch-hit` button with no `relative` grew its hit area over the whole
   bar: Back to Computers then never took a tap (Playwright hangs at
   "scrolling into view"). `touch-targets.test.ts` now fails on that.

@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
 
-export default async function phoneNav({ page, expect, step, open, phone, newSessionInDemo, send, run, api, swipe }) {
+export default async function phoneNav({ page, expect, step, open, phone, newSessionInDemo, send, run, api, swipe, openInReviewPanel }) {
   const width = phone ? 390 : 1440
   if (phone) await page.setViewportSize({ width: 390, height: 844 })
   const shot = async (name) => {
@@ -78,6 +78,8 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await page.getByRole("banner").getByRole("button", { name: "Canvas", exact: true }).tap()
     const canvas = page.getByRole("complementary", { name: "Canvas" })
     await expect(canvas.getByRole("button", { name: "Back to Chat" })).toBeVisible()
+    // A terminal an earlier journey left open keeps its own touch gestures.
+    await openInReviewPanel("Changes", (panel) => panel.getByRole("region", { name: "Changes" }))
     await page.waitForTimeout(600)
     await swipe({ x: 140, y: 400 }, { x: 380, y: 404 })
     await page.waitForTimeout(600)

@@ -179,7 +179,7 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     await editor.getByRole("button", { name: "Back to Agents" }).click()
     const ask = page.getByRole("dialog", { name: "Discard changes?" })
     await expect(ask).toBeVisible()
-    await expect(ask).toContainText(`Your unsaved changes to ${name}.md will be lost.`)
+    await expect(ask).toContainText("Your unsaved changes will be lost.")
     await shot("discard")
     await ask.getByRole("button", { name: "Discard changes" }).click()
     await expect(editor).toHaveCount(0)

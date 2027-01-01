@@ -423,9 +423,11 @@ impl AgentSession {
     /// a turn: one still running, or one whose report is on its way
     /// ([`crate::background_commands::has_waited`], read here rather than
     /// copied, so it cannot go stale). Not busy: a user may start a turn
-    /// while a command runs.
+    /// while a command runs. Busy is read on both sides of the wait: a report
+    /// starts its turn before the wait ends, so a turn that starts between
+    /// the first two reads is seen by the third.
     pub fn is_active(&self) -> bool {
-        self.is_busy() || crate::background_commands::has_waited(&self.session_id())
+        self.is_busy() || crate::background_commands::has_waited(&self.session_id()) || self.is_busy()
     }
     pub fn is_awaiting_question_answer(&self) -> bool {
         matches!(self.control.lock().unwrap().status(), SessionStatus::WaitingInput { .. })

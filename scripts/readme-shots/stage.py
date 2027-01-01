@@ -30,7 +30,7 @@ HERO_PROMPT = (
     "429 with a Retry-After header. Keep it dependency-free in its own module, add tests, and run the full "
     "suite. Leave the changes uncommitted so I can review them."
 )
-SIDE_QUESTION = "Why a fixed window instead of a token bucket here?"
+SIDE_QUESTION = "Would a token bucket be a better fit here?"
 PLAN_PROMPT = (
     "Links disappear whenever the server restarts. Write a plan with the plan tool and submit it for my review, "
     "changing no files yet: move storage from the in-memory LinkStore to SQLite with bun:sqlite, keeping the "

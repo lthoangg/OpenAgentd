@@ -218,7 +218,7 @@ const scenes = {
   // the working sessions' curves are caught mid-flow.
   dashboard: Object.assign(
     async (page) => {
-      // Not open(): the Dashboard holds no visible `main` landmark.
+      // Not open(): wait for the map, not only the page.
       await page.goto(WEB_URL + "/dashboard", { waitUntil: "load" })
       await page.locator("[data-dashboard-counts]").waitFor()
       await settle(page, 3000)

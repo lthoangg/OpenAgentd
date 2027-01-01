@@ -64,7 +64,7 @@ const SESSIONS = [
   ["sqlite", "agent#1: Move link storage to SQLite", checkout("linkly", "sqlite"), 18,
     { ...WORKING, agent_name: "agent#1", parent_session_id: "lead", now: tool("shell bun test", true) }],
   ["limiter", "agent#2: Add a per-IP rate limiter", checkout("linkly", "limiter"), 17,
-    { ...WORKING, agent_name: "agent#2", parent_session_id: "lead", now: tool("patch · limiter.ts", true) }],
+    { ...WORKING, agent_name: "agent#2", parent_session_id: "lead", now: tool("patch limiter.ts", true) }],
   ["redirect", "Log slow redirects", checkout("linkly"), 4,
     { ...NEEDS_YOU, now: { kind: "question", label: "Waiting for your approval" } }],
   ["reports", "Plan monthly budget reports", checkout("pocket-budget"), 9,
@@ -72,15 +72,15 @@ const SESSIONS = [
   ["rounding", "Fix rounding in currency totals", checkout("pocket-budget"), 12,
     { ...WAITING, now: { kind: "waiting", label: "Waiting for bun run build" } }],
   ["csv", "Import bank statements from CSV", checkout("pocket-budget", "csv"), 7,
-    { ...WORKING, now: tool("read · src/import/csv.ts") }],
+    { ...WORKING, now: tool("read src/import/csv.ts") }],
   ["react", "Upgrade to React 19", checkout("trailhead"), 31,
     { ...WORKING, now: tool("shell bun run typecheck", true) }],
   ["search-tests", "Write tests for trail search", checkout("trailhead"), 5,
-    { ...WORKING, now: tool("patch · search.test.ts", true) }],
+    { ...WORKING, now: tool("patch search.test.ts", true) }],
   ["signup", "Build the signup form", checkout("trailhead", "signup"), 3,
     { ...NEEDS_YOU, now: { kind: "question", label: "Asks: Should signup require a verified email?" } }],
   ["db-compare", "Compare SQLite and Postgres for a small app", CHAT, 2,
-    { ...WORKING, now: tool("web · sqlite vs postgres for small apps") }],
+    { ...WORKING, now: tool("web sqlite vs postgres for small apps") }],
 ]
 
 function sessions() {

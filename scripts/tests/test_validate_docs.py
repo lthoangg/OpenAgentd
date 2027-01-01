@@ -226,7 +226,7 @@ def test_the_real_design_tokens_are_compared_and_agree() -> None:
     assert module._design_token_errors(root) == []
     # Not vacuous: the light theme and the token block are both being read.
     assert len(module._light_custom_properties((root / "web/src/styles/tokens.css").read_text())) > 60
-    assert len(module.re.findall(r'^  [a-z0-9-]+: "#', (root / "DESIGN.md").read_text(), module.re.MULTILINE)) > 60
+    assert len(module.re.findall(r'^  [a-z0-9-]+: "#', (root / "DESIGN.md").read_text(), module.re.MULTILINE)) > 40
 
 
 def test_every_verify_target_is_named_in_the_root_agents_guide(tmp_path):

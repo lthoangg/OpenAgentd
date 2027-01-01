@@ -191,7 +191,7 @@ Two faces, each with a non-overlapping job:
 
 Sizes are rem and follow the **Text size** setting (Settings → Appearance:
 Compact · Default · Large), stored per device and applied before first paint
-(`data-text-size` on `<html>`, `--oa-text-scale` in `index.css`). Text size
+(`data-text-size` on `<html>`, the `--oa-text-*` steps in `index.css`). Text size
 scales type only; spacing and hit areas stay put. On iOS, Dynamic Type
 multiplies on top.
 

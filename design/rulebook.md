@@ -48,7 +48,7 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 
 1. **Titles.** An overlay, dialog or canvas document title is the Title
    step, `text-title font-semibold` (15/600). A Settings page's `h1` is the
-   page title (`TEXT.pageTitle`, `text-page-title`, 21.7/600). A heading
+   page title (`TEXT.pageTitle`, `text-page-title`, 22/600). A heading
    above a card is `TEXT.title`. A group label in a menu or a dense card is sentence
    case at the meta step; the sidebar's section header is `text-xs` semibold
    muted ([`navigation.md`](navigation.md)). Upper case lives only in the

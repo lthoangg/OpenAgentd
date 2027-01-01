@@ -628,8 +628,9 @@ describe('design lint', () => {
       expect(subFloorSizes('className="text-[0.625rem] uppercase"')).toEqual(['0.625rem'])
       expect(subFloorSizes('text-[10px]')).toEqual(['10px'])
       expect(subFloorSizes('  --oa-phone-meta: 0.625rem;')).toEqual(['0.625rem'])
+      expect(subFloorSizes('  --oa-text-meta: 0.625rem;')).toEqual(['0.625rem'])
       expect(subFloorSizes('.kbd { font-size: 10px; }')).toEqual(['10px'])
-      expect(subFloorSizes('text-meta text-[0.6875rem] text-[0.85em] --oa-phone-meta: 0.6875rem; --text-meta: calc(0.6875rem * var(--oa-text-scale));')).toEqual([])
+      expect(subFloorSizes('text-meta text-[0.6875rem] text-[0.85em] --oa-phone-meta: 0.6875rem; --oa-text-meta: 0.6875rem;')).toEqual([])
     })
 
     it('the source and the CSS hold the floor', () => {
@@ -657,7 +658,7 @@ describe('design lint', () => {
 
 /** Sizes under 11px (0.6875rem) written as a text class, a font size or a text-size variable. */
 function subFloorSizes(line: string): string[] {
-  const SIZE = /(?:(?<![\w-])text-\[|font-size:\s*|--(?:text-[\w-]+|oa-phone-(?:meta|subhead|body)):\s*(?:calc\()?)(\d*\.?\d+)(rem|px)/g
+  const SIZE = /(?:(?<![\w-])text-\[|font-size:\s*|--(?:text-[\w-]+|oa-text-[\w-]+|oa-phone-(?:meta|subhead|body)):\s*(?:calc\()?)(\d*\.?\d+)(rem|px)/g
   return [...line.matchAll(SIZE)]
     .filter(([, value, unit]) => Number(value) * (unit === 'rem' ? 16 : 1) < 11)
     .map(([, value, unit]) => `${value}${unit}`)

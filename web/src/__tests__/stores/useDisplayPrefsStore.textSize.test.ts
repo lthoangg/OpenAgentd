@@ -1,7 +1,7 @@
 /**
  * Text size (Settings → General): three steps, remembered per device and
  * applied to <html> as ``data-text-size`` so every rem type step scales with
- * ``--oa-text-scale`` (index.css). Default is a step above the old density;
+ * the ``--oa-text-*`` steps (index.css). Default is a step above the old density;
  * Compact keeps it.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
@@ -44,12 +44,16 @@ describe('text size', () => {
     expect(document.documentElement.dataset.textSize).toBe('compact')
   })
 
-  it('scales every rem type step from one variable', () => {
-    expect(css).toMatch(/--oa-text-scale:\s*calc\(13 \/ 12\)/)
-    expect(css).toMatch(/\[data-text-size="compact"\]\s*\{\s*--oa-text-scale:\s*1;/)
-    expect(css).toMatch(/\[data-text-size="large"\]\s*\{\s*--oa-text-scale:\s*calc\(14 \/ 12\);/)
-    for (const step of ['meta', 'subhead', 'xs', 'code', 'sm', 'stat']) {
-      expect({ step, scaled: new RegExp(`--text-${step}:\\s*calc\\([^;]*var\\(--oa-text-scale\\)\\)`).test(css) }).toEqual({ step, scaled: true })
+  it('sets every type step in whole pixels, a step larger each time', () => {
+    const steps = (selector: string) => {
+      const body = css.split(`${selector} {`).slice(1).map((rest) => rest.slice(0, rest.indexOf('}'))).join('\n')
+      return ['meta', 'xs', 'code', 'sm', 'stat'].map((name) => Number(new RegExp(`--oa-text-${name}:\\s*([\\d.]+)rem`).exec(body)?.[1]) * 16)
+    }
+    expect(steps(':root[data-text-size="compact"]')).toEqual([11, 12, 13, 14, 20])
+    expect(steps(':root')).toEqual([12, 13, 14, 15, 22])
+    expect(steps(':root[data-text-size="large"]')).toEqual([13, 14, 15, 16, 24])
+    for (const [step, from] of [['meta', 'meta'], ['subhead', 'meta'], ['xs', 'xs'], ['code', 'code'], ['sm', 'sm'], ['stat', 'stat']]) {
+      expect(css).toContain(`--text-${step}: var(--oa-text-${from});`)
     }
   })
 })

@@ -146,10 +146,10 @@
     --default-transition-timing-function: var(--ease-in-out);
 }
 
-/* Type scale (DESIGN.md → Typography). Every step is rem times
- * --oa-text-scale, the Text size setting (Compact 1, Default 13/12,
- * Large 14/12), so UI text is 12/13/14px and meta 11/12/13px. On iOS the
- * root font size follows Dynamic Type on top of it. ``meta`` and ``code``
+/* Type scale (DESIGN.md → Typography). Every step reads
+ * --oa-text-* below, which the Text size setting picks (Compact, Default,
+ * Large) in whole pixels: UI text is 12/13/14px and meta 11/12/13px. On iOS
+ * the root font size follows Dynamic Type on top of it. ``meta`` and ``code``
  * set no line height of their own: they keep the line they sit in.
  *
  * Not ``inline``: an ``@theme inline`` block writes each value into its
@@ -162,18 +162,18 @@
  * text-base, -lg, -xl and up build nothing (design-lint → off-scale-text). */
 @theme {
     --text-*: initial;
-    --text-meta: calc(0.6875rem * var(--oa-text-scale));
+    --text-meta: var(--oa-text-meta);
     /* A row's second line and status words: meta on desktop, 15px on a phone. */
-    --text-subhead: calc(0.6875rem * var(--oa-text-scale));
-    --text-xs: calc(0.75rem * var(--oa-text-scale));
+    --text-subhead: var(--oa-text-meta);
+    --text-xs: var(--oa-text-xs);
     --text-xs--line-height: calc(1 / 0.75);
-    --text-code: calc(0.8125rem * var(--oa-text-scale));
-    --text-sm: calc(0.875rem * var(--oa-text-scale));
+    --text-code: var(--oa-text-code);
+    --text-sm: var(--oa-text-sm);
     --text-sm--line-height: calc(1.25 / 0.875);
     /* The one display size: a number that is the point of its card (a
      * Telemetry total, a sign-in code, a number to match): 20px at Compact,
-     * 21.7px at Default. */
-    --text-stat: calc(1.25rem * var(--oa-text-scale));
+     * 22px at Default. */
+    --text-stat: var(--oa-text-stat);
     --text-stat--line-height: calc(28 / 20);
     /* A desktop Settings page's one heading (DESIGN.md → typography,
      * page-title): the stat's size in title weight, so a page has a clear
@@ -201,7 +201,11 @@
  * 36px); Large is Apple's (17px, 44px). Rem, so iOS Dynamic
  * Type still scales the text and rows; the button floor is px, as before. */
 :root {
-  --oa-text-scale: calc(13 / 12);
+  --oa-text-meta: 0.75rem;
+  --oa-text-xs: 0.8125rem;
+  --oa-text-code: 0.875rem;
+  --oa-text-sm: 0.9375rem;
+  --oa-text-stat: 1.375rem;
   /* A touch control sized outside Button (a bar button), and a row, field or
    * segmented track, which fills its width: 44px, and the phone's step on a
    * phone (below). */
@@ -220,7 +224,11 @@
   --oa-phone-header: 2.75rem;
 }
 :root[data-text-size="compact"] {
-  --oa-text-scale: 1;
+  --oa-text-meta: 0.6875rem;
+  --oa-text-xs: 0.75rem;
+  --oa-text-code: 0.8125rem;
+  --oa-text-sm: 0.875rem;
+  --oa-text-stat: 1.25rem;
   --oa-phone-body: 0.875rem;
   --oa-phone-subhead: 0.75rem;
   --oa-phone-meta: 0.6875rem;
@@ -230,7 +238,11 @@
   --oa-phone-header: 2.5rem;
 }
 :root[data-text-size="large"] {
-  --oa-text-scale: calc(14 / 12);
+  --oa-text-meta: 0.8125rem;
+  --oa-text-xs: 0.875rem;
+  --oa-text-code: 0.9375rem;
+  --oa-text-sm: 1rem;
+  --oa-text-stat: 1.5rem;
   --oa-phone-body: 1.0625rem;
   --oa-phone-subhead: 0.9375rem;
   --oa-phone-meta: 0.8125rem;
@@ -1084,7 +1096,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 /* label-caps (redesign → Stage type): the captions inside an opened tool step,
  * the only upper-case style (design-lint → upper-case-label). Type only. */
 @utility label-caps {
-  font-size: calc(0.6875rem * var(--oa-text-scale));
+  font-size: var(--oa-text-meta);
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1856,7 +1868,7 @@ html[data-app-hidden="true"] *::after {
  * Only markdown structure (lists, code, bold) gets rendered.
  * ───────────────────────────────────────────────────────────── */
 .tool-desc .oa-prose {
-  font-size: calc(0.75rem * var(--oa-text-scale)); /* text-xs */
+  font-size: var(--oa-text-xs); /* text-xs */
   line-height: 1.625; /* leading-relaxed */
   color: var(--color-text-muted);
 }
@@ -1867,7 +1879,7 @@ html[data-app-hidden="true"] *::after {
 .tool-desc .oa-prose li                   { margin-bottom: 0.1em; }
 .tool-desc .oa-prose h1,
 .tool-desc .oa-prose h2,
-.tool-desc .oa-prose h3                   { font-size: calc(0.75rem * var(--oa-text-scale)); font-weight: 600; margin-top: 0.6em; margin-bottom: 0.2em; color: var(--color-text-muted); }
+.tool-desc .oa-prose h3                   { font-size: var(--oa-text-xs); font-weight: 600; margin-top: 0.6em; margin-bottom: 0.2em; color: var(--color-text-muted); }
 .tool-desc .oa-prose strong               { color: var(--color-text-muted); }
 .tool-desc .oa-prose em                   { color: var(--color-text-muted); }
 .tool-desc .oa-prose code                 { font-size: 0.85em; color: var(--color-text-muted); background: var(--bg-key); }

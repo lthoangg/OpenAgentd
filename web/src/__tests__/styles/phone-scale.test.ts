@@ -81,13 +81,13 @@ describe('phone scale', () => {
   })
 
   it('sizes a touch control outside Button at 44px off a phone', () => {
-    expect(css).toMatch(/:root\s*\{\s*--oa-text-scale:\s*calc\(13 \/ 12\);\s*--phone-control:\s*44px;\s*--phone-row:\s*44px;/)
+    expect(css).toMatch(/:root\s*\{\s*[^}]*--phone-control:\s*44px;\s*--phone-row:\s*44px;/)
   })
 
   it('keeps the desktop text steps, with 32px rows', () => {
-    expect(css).toMatch(/--text-xs:\s*calc\(0\.75rem \* var\(--oa-text-scale\)\);/)
-    expect(css).toMatch(/--text-meta:\s*calc\(0\.6875rem \* var\(--oa-text-scale\)\);/)
-    expect(css).toMatch(/--text-subhead:\s*calc\(0\.6875rem \* var\(--oa-text-scale\)\);/)
+    expect(css).toMatch(/--text-xs:\s*var\(--oa-text-xs\);/)
+    expect(css).toMatch(/--text-meta:\s*var\(--oa-text-meta\);/)
+    expect(css).toMatch(/--text-subhead:\s*var\(--oa-text-meta\);/)
     expect(css).toMatch(/--spacing-list-row:\s*2rem;/)
   })
 })
@@ -134,7 +134,7 @@ describe('phone type utilities', () => {
 
   it('sets a title in the UI step, so it follows the phone scale, and a stat at the one display size', () => {
     expect(css).toMatch(/--text-title:\s*var\(--text-sm\);/)
-    expect(css).toMatch(/--text-stat:\s*calc\(1\.25rem \* var\(--oa-text-scale\)\);/)
+    expect(css).toMatch(/--text-stat:\s*var\(--oa-text-stat\);/)
   })
 
   // The variant's query has a comma (portrait or landscape phone). Written as

@@ -93,12 +93,12 @@ colors:
 typography:
   stat:                       # The one display size: a number a card is about (text-stat; 20px Compact)
     fontFamily: System UI
-    fontSize: 21.7px
+    fontSize: 22px
     fontWeight: 600
     lineHeight: 1.4
   page-title:                 # A Settings page's h1 and an editor's name (text-page-title; the stat's size, for words)
     fontFamily: System UI
-    fontSize: 21.7px
+    fontSize: 22px
     fontWeight: 600
     lineHeight: 1.4
   title:                      # Dialogs, canvas documents, Settings section groups (design/redesign.md → Stage type)

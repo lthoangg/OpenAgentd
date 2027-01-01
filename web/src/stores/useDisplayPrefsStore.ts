@@ -13,8 +13,8 @@
  * sessions, once (``seedDetail``).
  *
  * ``textSize``: Compact / Default / Large. It is applied to <html> as
- * ``data-text-size``; index.css turns that into ``--oa-text-scale``, which
- * every rem type step multiplies (13px UI text at Default, 12px at Compact).
+ * ``data-text-size``; index.css picks its ``--oa-text-*`` steps by that, which
+ * every type step reads (13px UI text at Default, 12px at Compact).
  * ``public/theme-init.js`` applies the saved size before paint. On iOS the
  * system text size (Dynamic Type) scales the root on top of it.
  *

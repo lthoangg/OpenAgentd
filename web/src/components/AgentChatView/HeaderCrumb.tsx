@@ -1,13 +1,12 @@
 /**
- * HeaderCrumb — the chat header's one line (design/redesign.md → Stage
- * layout): ``project · chat title · repo``. The title is the one part in full
- * ink and the last to shorten: a long folder or branch gives up its middle
+ * HeaderCrumb: the chat header's one line: the session's name, then where it
+ * runs in muted text, the project and the repo. The name leads, in full ink,
+ * and is the last to shorten: a long folder or branch gives up its middle
  * first, so the line never runs under the header's actions and still names
- * the session. The repo is the branch, or the worktree's
- * name inside a worktree, and is left out where the folder is not a git
- * repository (and in Chat). A chat another chat started reads
- * ``project · parent › chat · repo``, and the parent's name opens it: the way
- * back that the "Started by" strip above the composer used to be.
+ * the session. The repo is the branch, or the worktree's name inside a
+ * worktree, and is left out where the folder is not a git repository (and in
+ * Chat). A session another one started says ``from <that one>`` after its
+ * name, and the name opens it.
  *
  * Read-only text otherwise: sessions are renamed from the sidebar, and a
  * press on the bare line drags the window in the desktop app.
@@ -65,8 +64,6 @@ function Part({ text, hint, mono = false }: { text: string; hint?: string; mono?
   )
 }
 
-const SEP = <span aria-hidden="true" className="shrink-0 opacity-45">·</span>
-
 /** The repo part: the worktree, else the branch of a git folder, else nothing. */
 function useRepoPart(workspace: string, checkoutName: string | null | undefined, isChat: boolean): string | null {
   const { data } = useQuery({
@@ -118,29 +115,20 @@ export function HeaderCrumb({
     ? onOpenSession && (() => onOpenSession(sentFrom.session_id, sentFrom.workspace))
     : onOpenParent
   return (
-    <div data-header-crumb="" className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-sm text-(--color-text-muted)">
-      <Part text={projectName} hint={projectTooltip} />
-      {parentTitle && (
-        <>
-          {SEP}
-          <ParentLink title={parentTitle} onOpen={openParent} />
-          <span aria-hidden="true" className="shrink-0 opacity-45">›</span>
-        </>
-      )}
+    <div data-header-crumb="" className="flex min-w-0 items-baseline gap-3 overflow-hidden whitespace-nowrap text-sm text-(--color-text-muted)">
       {sessionTitle && (
-        <>
-          {!parentTitle && SEP}
-          <span data-header-crumb-title="" className="flex min-w-0 shrink text-(--color-text)">
-            <HeaderSessionTitle key={sessionId ?? 'new'} sessionId={sessionId} title={sessionTitle} />
-          </span>
-        </>
+        <span data-header-crumb-title="" className="flex min-w-0 shrink font-semibold text-(--color-text)">
+          <HeaderSessionTitle key={sessionId ?? 'new'} sessionId={sessionId} title={sessionTitle} />
+        </span>
       )}
-      {repo && (
-        <>
-          {SEP}
-          <Part text={repo} mono />
-        </>
+      {parentTitle && (
+        <span className="flex min-w-0 shrink-99999 items-baseline gap-1">
+          from
+          <ParentLink title={parentTitle} onOpen={openParent} />
+        </span>
       )}
+      <Part text={projectName} hint={projectTooltip} />
+      {repo && <Part text={repo} mono />}
     </div>
   )
 }

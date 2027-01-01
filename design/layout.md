@@ -84,7 +84,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
 
 ```
 8 ┌ sidebar 268 ──┐ 8 ┌ chat (≥ 520) ─────────────────┐ 8 ┌ canvas 470 ─────────┐ 8
-  │ lights ⇤ ⌕ ✎  │   │ header 36: workspace · title ▣│   │ tab strip 37        │
+  │ lights ⇤ ⌕ ✎  │   │ header 36: title  workspace ▣│   │ tab strip 37        │
   │ Needs you     │   │ transcript (prose ≤ 680,      │   │ toolbar 32 · a view │
   │ Pinned        │   │   code/tables/tools = column) │   │                     │
   │ Workspaces    │   │                               │   │                     │
@@ -98,7 +98,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   lights' room, then Hide sidebar, Search and New session; its foot the
   computer and Settings ([`navigation.md`](navigation.md)). The chat's
   36px header leads with those three buttons only while the sidebar is
-  hidden, then workspace · title. The canvas's header is its tab strip. The
+  hidden, then the session's name in bold and its workspace and branch, muted. The canvas's header is its tab strip. The
   Canvas button floats in the stage's top right corner over whichever of the
   two is there, so it never moves and a second click undoes the first; while
   the canvas is hidden, the number of uncommitted files stands before its icon. The command palette has no button: `Mod+K`, the View menu and

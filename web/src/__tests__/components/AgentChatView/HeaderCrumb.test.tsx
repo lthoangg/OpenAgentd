@@ -1,8 +1,7 @@
 /**
- * The chat header's line (design/redesign.md → Stage layout; plan step 2.3):
- * project · chat title · repo, the repo being the branch or the worktree's
- * name and left out outside git; a chat started by another reads
- * project · parent › chat · repo, and the parent's name opens it.
+ * The chat header's line: the session's name, then the project and the repo,
+ * the repo being the branch or the worktree's name and left out outside git;
+ * a session started by another says "from" it, and its name opens it.
  */
 import '@testing-library/jest-dom'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
@@ -33,25 +32,25 @@ function renderCrumb(props: Partial<ComponentProps<typeof HeaderCrumb>> = {}, st
 }
 
 describe('HeaderCrumb', () => {
-  it('reads project · session title · branch', () => {
+  it("leads with the session's name, then the project and the branch, with no dots", () => {
     const { text } = renderCrumb()
-    expect(text()).toBe('storefront · Fix checkout total rounding · main')
+    expect(text()).toBe('Fix checkout total rounding storefront main')
   })
 
   it('names the worktree instead of the branch inside a worktree', () => {
     const { text } = renderCrumb({ checkoutName: 'fix-rounding' }, { is_git_repo: true, branch: 'oad/fix-rounding' })
-    expect(text()).toBe('storefront · Fix checkout total rounding · fix-rounding')
+    expect(text()).toBe('Fix checkout total rounding storefront fix-rounding')
   })
 
   it('leaves the repo out in a folder that is not a git repository', () => {
     const { text } = renderCrumb({}, { is_git_repo: false, branch: null })
-    expect(text()).toBe('storefront · Fix checkout total rounding')
+    expect(text()).toBe('Fix checkout total rounding storefront')
   })
 
-  it('puts the title in full ink and shortens a long folder or branch before it', () => {
+  it('puts the title in bold, full ink, and shortens a long folder or branch before it', () => {
     const { crumb } = renderCrumb({ projectName: 'a-folder-with-a-very-long-name' }, { is_git_repo: true, branch: 'feature/PAY-1234-round-the-checkout-total' })
     const title = crumb.querySelector('[data-header-crumb-title]') as HTMLElement
-    expect(title.className).toContain('text-(--color-text)')
+    expect(title.className).toContain('font-semibold text-(--color-text)')
     // Next to the others' shrink its own is nothing: it is the last to lose a letter.
     expect(title.className).toMatch(/\bshrink\b/)
     const parts = Array.from(crumb.querySelectorAll('[data-header-crumb-part]'))
@@ -68,10 +67,10 @@ describe('HeaderCrumb', () => {
     for (const part of crumb.querySelectorAll('[data-header-crumb-part]')) expect(part.closest('.shrink-0')).not.toBeNull()
   })
 
-  it('reads project · parent › session for a session another session started, and the parent opens it', () => {
+  it('says which session started it, and that name opens it', () => {
     const onOpenParent = mock(() => {})
     const { text } = renderCrumb({ parentSessionId: 'parent-1', onOpenParent })
-    expect(text()).toBe('storefront · Plan the checkout › Fix checkout total rounding · main')
+    expect(text()).toBe('Fix checkout total rounding fromPlan the checkout storefront main')
     fireEvent.click(screen.getByRole('button', { name: 'Open Plan the checkout, which started this session' }))
     expect(onOpenParent).toHaveBeenCalledTimes(1)
   })

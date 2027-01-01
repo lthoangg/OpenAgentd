@@ -1,6 +1,7 @@
 // Add a phone from a computer that can add devices: where to get the app
 // first, then the code to scan, which stays while the window is hidden, and
-// Add once the phone shows up. Its card folds to a line and goes on.
+// Add once the phone shows up. It opens in the Settings page; Back leaves it
+// waiting as one line.
 // Feature notes: ../../features/devices.md
 import { ME, PHONE, cloudStandIn, connected, desktopShellStandIn, openAccountDevices } from "../cloud-stand-in.mjs"
 
@@ -29,7 +30,7 @@ export default async function devicesAddPhone(ctx) {
   await step("I have the app: the code to scan", async () => {
     await sheet.getByRole("button", { name: "I have the app" }).click()
     await expect(sheet.getByRole("img", { name: "Invitation QR code" })).toBeVisible()
-    await expect(sheet.getByText(/also if you fold this or switch windows/)).toBeVisible()
+    await expect(sheet.getByText(/also if you switch windows/)).toBeVisible()
   })
 
   await step("the code stays when the window is hidden", async () => {
@@ -43,8 +44,8 @@ export default async function devicesAddPhone(ctx) {
     expect(calls("POST /invite/cancel")).toHaveLength(0)
   })
 
-  await step("folded, it goes on as one line, and Settings works", async () => {
-    await sheet.getByRole("button", { name: "Fold" }).click()
+  await step("Back leaves it waiting as one line, and Settings works", async () => {
+    await dialog.getByRole("button", { name: "Back to Account devices" }).filter({ visible: true }).click()
     await expect(sheet).toHaveCount(0)
     await expect(line).toContainText("Waiting for your new device")
     await expect(dialog).toBeVisible()

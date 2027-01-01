@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom'
 
@@ -24,13 +24,15 @@ import { ReleaseNotesButton } from '@/components/task-cards/ReleaseNotesButton'
 import { TaskCards } from '@/components/task-cards/TaskCards'
 import { useModalFocus } from '@/hooks/useModalFocus'
 import { prefetchSurfaces } from '@/lib/lazy-surface'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useTaskCardStore } from '@/stores/useTaskCardStore'
 
 beforeAll(async () => { await prefetchSurfaces() })
 beforeEach(() => openExternalUrlMock.mockClear())
 afterEach(() => {
   cleanup()
-  useTaskCardStore.setState({ notes: null })
+  useTaskCardStore.setState({ notes: null, page: null, slot: null })
+  useSettingsStore.setState({ open: false })
 })
 
 const card = () => screen.findByRole('region', { name: /what's new in/i })
@@ -88,6 +90,22 @@ describe('ReleaseNotesButton', () => {
     } finally {
       HTMLElement.prototype.getClientRects = rects
     }
+  })
+
+  it('asked for in Settings, opens in that page and goes back to it', async () => {
+    useSettingsStore.setState({ open: true, section: 'about' })
+    const Slot = () => <div data-testid="page" ref={useTaskCardStore.getState().setSlot} />
+    render(<><Slot /><ReleaseNotesButton version="1.71.0" /><TaskCards /></>)
+    await userEvent.click(screen.getByRole('button', { name: /see release notes/i }))
+    const page = within(screen.getByTestId('page'))
+    expect(await page.findByRole('heading', { level: 1, name: "What's new in 1.71.0" })).toBeInTheDocument()
+    await userEvent.click(page.getByRole('button', { name: 'Back to About' }))
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
+
+    // Another page is not its place: it closes rather than cover that page.
+    await userEvent.click(screen.getByRole('button', { name: /see release notes/i }))
+    act(() => useTaskCardStore.getState().pageShown('appearance'))
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
   })
 
   it('opens the GitHub release page via openExternalUrl', async () => {

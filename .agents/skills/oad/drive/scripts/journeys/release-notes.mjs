@@ -1,12 +1,11 @@
-// Release notes open as a card beside the work: read them with Settings open,
-// go on using Settings, reach the card with Tab and close it with Escape.
+// Release notes asked for in Settings open in its About page, with a way back.
 // Feature notes: ../../features/release-notes.md
 export default async function releaseNotes({ page, expect, step, open, phone }) {
   const settings = page.getByRole("dialog", { name: "Settings" })
   const card = page.getByRole("region", { name: /^What's new in / })
   const link = settings.getByRole("button", { name: "See release notes" })
 
-  await step("See release notes opens the notes in a card, with Settings still there to use", async () => {
+  await step("See release notes opens the notes in the page", async () => {
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await settings.getByRole("button", { name: /^About\b/ }).first().click()
@@ -22,7 +21,7 @@ export default async function releaseNotes({ page, expect, step, open, phone }) 
     await expect(page.getByRole("dialog")).toHaveCount(1) // Settings only
   })
 
-  await step("the notes scroll inside the card, which stays on the screen", async () => {
+  await step("the notes scroll in the page", async () => {
     await card.getByText("Change number 30,").scrollIntoViewIfNeeded()
     await expect(card.getByText("Change number 30,")).toBeInViewport()
     const box = await card.boundingBox()
@@ -33,21 +32,20 @@ export default async function releaseNotes({ page, expect, step, open, phone }) 
     expect(box.y + box.height).toBeLessThanOrEqual(height)
   })
 
-  if (!phone) await step("Settings still answers, and Tab goes round Settings and the card", async () => {
-    await settings.getByRole("button", { name: /^Appearance\b/ }).first().click()
-    await expect(settings.getByRole("heading", { name: "Appearance", level: 1 })).toBeVisible()
-    await expect(card).toBeVisible()
-    await card.getByRole("button", { name: "Close" }).focus()
-    await page.keyboard.press("Tab")
-    expect(await settings.evaluate((el) => el.contains(document.activeElement))).toBe(true)
-    await page.keyboard.press("Shift+Tab")
-    await expect(card.getByRole("button", { name: "Close" })).toBeFocused()
-  })
-
-  await step("Escape closes the card and leaves Settings open", async () => {
-    await card.getByRole("button", { name: "Close" }).focus()
+  await step("Back, and Escape, return to About", async () => {
+    await settings.getByRole("button", { name: "Back to About" }).filter({ visible: true }).click()
+    await expect(card).toHaveCount(0)
+    await link.click()
+    await card.getByRole("link", { name: "View in GitHub" }).focus()
     await page.keyboard.press("Escape")
     await expect(card).toHaveCount(0)
-    await expect(settings).toBeVisible()
+    await expect(link).toBeVisible()
+  })
+
+  if (!phone) await step("another page closes them", async () => {
+    await link.click()
+    await settings.getByRole("button", { name: /^Appearance\b/ }).first().click()
+    await expect(settings.getByRole("heading", { name: "Appearance", level: 1 })).toBeVisible()
+    await expect(card).toHaveCount(0)
   })
 }

@@ -1,5 +1,5 @@
-// A provider sign-in is a card beside the work: fold it, leave Settings, open
-// it again, have it fail and try again, and cancel one from a new session.
+// A provider sign-in opens in its Settings page, and is a card beside the work
+// elsewhere: fold it, leave Settings, open it again, have it fail and try again, and cancel one from a new session.
 // Feature notes: ../../features/provider-sign-in.md
 import { createServer } from "node:http"
 
@@ -24,7 +24,7 @@ export default async function providerSignIn({ page, expect, step, open, phone, 
   page.on("popup", (popup) => { void popup.close().catch(() => {}) })
 
   try {
-    await step("Connect opens the sign-in in a card, with Settings still there", async () => {
+    await step("Connect opens the sign-in in the Settings page", async () => {
       await open("/")
       await page.getByRole("button", { name: "Settings", exact: true }).click()
       await settings.getByRole("button", { name: /^Model providers\b/ }).first().click()
@@ -35,6 +35,7 @@ export default async function providerSignIn({ page, expect, step, open, phone, 
       await expect(card.getByRole("button", { name: "Copy code" })).toBeVisible()
       await expect(card.getByRole("button", { name: "Cancel sign-in" })).toBeInViewport({ ratio: 1 })
       await expect(page.getByRole("dialog")).toHaveCount(1) // Settings only
+      await expect(settings.getByRole("button", { name: phone ? "Done" : "Close settings", exact: true })).toBeVisible()
       const box = await card.boundingBox()
       const { width, height } = page.viewportSize()
       expect(box.x).toBeGreaterThanOrEqual(0)
@@ -44,7 +45,7 @@ export default async function providerSignIn({ page, expect, step, open, phone, 
     })
 
     await step("Escape folds it to one line, and Settings is still open", async () => {
-      await card.getByRole("button", { name: "Fold" }).focus()
+      await card.getByRole("button", { name: "Cancel sign-in" }).focus()
       await page.keyboard.press("Escape")
       await expect(card).toHaveCount(0)
       await expect(line).toBeVisible()

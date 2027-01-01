@@ -143,6 +143,11 @@ line, with Dismiss and Retry; one that finishes leaves, with a toast. A
 decision that needs full attention (Review device: is this the right device?)
 still opens a dialog, and closing it answers nothing.
 
+Asked for on a Settings page, a task is drawn in that page instead, under
+"‹ Account devices", because a card there covers Settings and its Close. Back
+or Escape folds it, going to another page does too, and once Settings closes it
+is a card in the column again.
+
 ## Command palette
 
 **Command palette** (⌘K) is one overlay. Empty, it lists commands; typed, it

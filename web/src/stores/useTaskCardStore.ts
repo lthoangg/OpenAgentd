@@ -2,11 +2,16 @@
  * What the notices column holds besides one-line notices: the task cards
  * (``components/task-cards/TaskCard``). One is open at a time; a task that
  * goes on while folded shows its line instead.
+ *
+ * One opened from a Settings page is drawn in that page (``slot``), with a
+ * way back to it, as long as that page is on screen: in the column it would
+ * cover Settings and its Close. Going to another page folds it.
  */
 import { create } from 'zustand'
 
 import { onApiBaseUrlChange } from '@/api/base-url'
 import type { ProviderInfo } from '@/api/client'
+import { useSettingsStore, type SettingsSection } from './useSettingsStore'
 
 export interface ReleaseNotesRequest {
   version: string
@@ -42,6 +47,15 @@ interface TaskCardState {
   invite: { from: InviteFrom; attempt: number } | null
   /** The task whose card is open (``signInTask``, ``INVITE_TASK``); the others are folded. */
   open: string | null
+  /** The Settings page the open card was asked for on, or null. */
+  page: SettingsSection | null
+  /** Where the Settings page on screen draws it. */
+  slot: HTMLElement | null
+  setSlot: (slot: HTMLElement | null) => void
+  /** Settings shows this page: a card that belongs elsewhere folds. */
+  pageShown: (page: SettingsSection) => void
+  /** Fold the open task, close the open notes. */
+  leave: () => void
   showNotes: (notes: ReleaseNotesRequest) => void
   closeNotes: () => void
   /** Open the sign-in already waiting for this account, else start one. */
@@ -61,12 +75,22 @@ export const INVITE_TASK = 'invite'
 
 let attempts = 0
 
+const pageNow = (): SettingsSection | null => {
+  const { open, section } = useSettingsStore.getState()
+  return open ? section : null
+}
+
 export const useTaskCardStore = create<TaskCardState>((set) => ({
   notes: null,
   signIns: [],
   invite: null,
   open: null,
-  showNotes: (notes) => set({ notes, open: null }),
+  page: null,
+  slot: null,
+  setSlot: (slot) => set({ slot }),
+  pageShown: (page) => set((s) => (s.page === page ? s : { notes: null, open: null })),
+  leave: () => set({ notes: null, open: null }),
+  showNotes: (notes) => set({ notes, open: null, page: pageNow() }),
   closeNotes: () => set({ notes: null }),
   startSignIn: (request) => set((s) => {
     const { id } = request.provider
@@ -75,6 +99,7 @@ export const useTaskCardStore = create<TaskCardState>((set) => ({
       // Another account of the same provider takes the place of the one waiting.
       signIns: waiting ? s.signIns : [...s.signIns.filter((r) => r.provider.id !== id), { ...request, attempt: ++attempts }],
       open: signInTask(id),
+      page: pageNow(),
       notes: null,
     }
   }),
@@ -89,15 +114,24 @@ export const useTaskCardStore = create<TaskCardState>((set) => ({
   startInvite: (from) => set((s) => ({
     invite: s.invite ?? { from, attempt: ++attempts },
     open: INVITE_TASK,
+    page: pageNow(),
     notes: null,
   })),
   endInvite: (attempt) => set((s) => (s.invite?.attempt === attempt
     ? { invite: null, open: s.open === INVITE_TASK ? null : s.open }
     : s)),
-  openTask: (task) => set({ open: task, notes: null }),
+  openTask: (task) => set({ open: task, page: pageNow(), notes: null }),
   foldTask: (task) => set((s) => (s.open === task ? { open: null } : s)),
 }))
 
 // A sign-in belongs to the server it was started on; an invitation to this
 // device's own account.
 onApiBaseUrlChange(() => useTaskCardStore.setState((s) => ({ signIns: [], open: s.open === INVITE_TASK ? s.open : null })))
+
+/** The Settings page's place for the open card, while it is the page that asked for it. */
+export function useTaskSlot(): HTMLElement | null {
+  const page = useTaskCardStore((s) => s.page)
+  const slot = useTaskCardStore((s) => s.slot)
+  const shown = useSettingsStore((s) => s.open && s.section === page)
+  return shown ? slot : null
+}

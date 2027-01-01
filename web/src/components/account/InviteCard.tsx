@@ -1,8 +1,8 @@
 /**
  * InviteCard — adding a device to the account from a device that approves
  * (the phone, or a computer in the desktop app), as a task card at the app
- * root (``task-cards``), so it goes on while the card is folded or Settings
- * closes. The invitation QR code is the usual way; the 6-digit code is the
+ * root (``task-cards``), drawn in the Settings page that opened it, so it
+ * goes on while it is folded or Settings closes. The invitation QR code is the usual way; the 6-digit code is the
  * fallback (spec section 4.3). The phone (`phone/AddDeviceCard`) and the desktop (`DesktopAddDeviceCard`)
  * hand it their own commands.
  *
@@ -222,7 +222,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
         <p>
           <strong className="text-(--color-text)">Get OpenAgentd on your phone.</strong> Point your phone&apos;s camera here.
         </p>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-start gap-2">
           <ConnectQrCode value={GET_APP_URL} size={200} label="QR code to get the app" />
           <p className="text-(--color-text-muted)">{GET_APP_ADDRESS}</p>
         </div>
@@ -305,13 +305,13 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
             Scan QR code on Computers to scan it. That is the usual way.
           </p>
         )}
-        <div className="flex justify-center">
+        <div className="flex">
           <ConnectQrCode value={invite.link} size={200} label="Invitation QR code" />
         </div>
         {onComputer ? (
           <p>
             In OpenAgentd on your phone, tap Scan QR code. No sign-in needed there.
-            The code works for 10 minutes, {inline ? 'also if you switch windows.' : 'also if you fold this or switch windows.'}
+            The code works for 10 minutes, also if you switch windows.
           </p>
         ) : (
           <p>

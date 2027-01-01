@@ -29,6 +29,7 @@ import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/ap
 import { listRowSurface } from '@/components/ui/list-row'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useTaskCardStore } from '@/stores/useTaskCardStore'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import {
   SETTINGS_GROUPS,
@@ -328,9 +329,14 @@ export function SettingsModal() {
   const atIndex = mobileView === 'index'
   // A page under a list is named for itself (Remote control under Account devices); an editor keeps its list's name, with its own as the page's title.
   const sectionLabel = section === 'account_devices-account' ? FEATURE_NAME : pageLabel(section)
+  // A task opened on this page (a provider's sign-in, a new device) is drawn
+  // over it: Back leaves the task first.
+  const task = useTaskCardStore((s) => s.page === section && (s.open !== null || s.notes !== null))
+  useEffect(() => { if (open) useTaskCardStore.getState().pageShown(section) }, [open, section])
   const backTarget = mobileBackTarget(section)
   const goBack = () => {
-    if (backTarget === 'index') showIndex()
+    if (task) useTaskCardStore.getState().leave()
+    else if (backTarget === 'index') showIndex()
     else setSection(backTarget)
   }
   // A desktop window has no title band (mockup 7, option 1): "Settings" heads
@@ -359,13 +365,14 @@ export function SettingsModal() {
       )}
       {/* Keyed by the page, so a new section fades in (``fast``), and by
           Discard, so a discarded page comes back without its edits. */}
-      <div key={`${section}:${selectedName ?? ''}:${discards}`} className="oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col">
+      <div key={`${section}:${selectedName ?? ''}:${discards}`} inert={task} className={cn('oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col', task && 'invisible')}>
         <SectionContent
           section={section}
           selectedName={selectedName}
           setSection={setSection}
         />
       </div>
+      <div ref={useTaskCardStore.getState().setSlot} data-settings-task="" className="contents" />
     </section>
   )
 
@@ -401,7 +408,7 @@ export function SettingsModal() {
           closeLabel="Close settings"
           dragHandlers={dragHandlers}
           back={atIndex ? undefined : {
-            label: backTarget === 'index' ? 'Settings' : pageLabel(backTarget),
+            label: task ? sectionLabel : backTarget === 'index' ? 'Settings' : pageLabel(backTarget),
             onBack: goBack,
             // An editor shows its own "‹ Skills" where this one is hidden (EditorSubHeader).
             className: 'settings-beside:hidden',
@@ -421,7 +428,7 @@ export function SettingsModal() {
               pushed={!atIndex}
               onBack={goBack}
               // A page two levels down (an editor, Remote control) goes back with the bar's ‹.
-              backEnabled={backTarget === 'index'}
+              backEnabled={backTarget === 'index' && !task}
             />
           </div>
         ) : (

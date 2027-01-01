@@ -1,13 +1,14 @@
 # Provider sign-in
 
-Signing in to a provider with an account (ChatGPT, Copilot, Grok Build), in a
-task card in the notices column. The page behind it keeps working.
+Signing in to a provider with an account (ChatGPT, Copilot, Grok Build), in the
+Settings page it was asked for on, or a task card in the notices column
+anywhere else.
 
 ## How a user reaches it
 
 - Settings → Models → a provider → **Connect**, **Add account** or **Reconnect**.
 - A new session with no model: **Sign in** beside ChatGPT or GitHub Copilot.
-- − or Escape folds the card to one line; **Open** brings it back.
+- Back (in Settings), − or Escape folds it to one line; **Open** brings it back.
 - **Cancel sign-in** is the only thing that ends the attempt.
 
 ## How the journey drives it

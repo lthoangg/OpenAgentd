@@ -11,14 +11,22 @@
  * A task that waits has ``onFold`` instead of ``onClose``: folding it shows
  * its ``TaskLine`` in the same place while it goes on, and only its own
  * named button (Cancel sign-in) ends it.
+ *
+ * Asked for on a Settings page, it is that page's content instead, under
+ * "‹ {page}", which folds or closes it (``useTaskSlot``).
  */
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Minus } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { ChevronLeft, Minus } from 'lucide-react'
 
 import { NoticeLine } from '@/components/NoticeLine'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
+import { pageLabel } from '@/components/settings/sections'
+import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import { focusQuietly } from '@/lib/focus/quiet'
+import { cn } from '@/lib/utils'
+import { useTaskCardStore, useTaskSlot } from '@/stores/useTaskCardStore'
 
 export function TaskCard({ title, actions, footer, onClose, onFold, children }: {
   title: string
@@ -31,6 +39,8 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
   const card = useRef<HTMLElement>(null)
   const titleId = useId()
   const leave = onFold ?? onClose
+  const slot = useTaskSlot()
+  const page = useTaskCardStore((s) => s.page)
 
   useLayoutEffect(() => {
     const el = card.current
@@ -39,7 +49,43 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
     return () => {
       if (opener?.isConnected && el?.contains(document.activeElement)) focusQuietly(opener)
     }
-  }, [])
+    // It moves between Settings and the column as Settings opens and closes.
+  }, [slot])
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    event.stopPropagation()
+    leave()
+  }
+
+  if (slot && page) {
+    const parent = pageLabel(page)
+    return createPortal(
+      <section
+        ref={card}
+        tabIndex={-1}
+        data-task-card=""
+        aria-labelledby={titleId}
+        onKeyDown={onKeyDown}
+        className="oa-fade-in-fast pointer-events-auto absolute inset-0 overflow-x-hidden overflow-y-auto bg-(--bg-page) text-(--color-text) outline-none"
+      >
+        <div className={cn(PAGE_BODY, 'pt-4 pb-8')}>
+          <Button type="button" variant="quiet" className="-ml-3 mb-2 settings-alone:hidden" aria-label={`Back to ${parent}`} onClick={leave}>
+            <ChevronLeft size={12} className="size-3" aria-hidden="true" />
+            {parent}
+          </Button>
+          <header className="flex items-center gap-3 pb-6">
+            <h1 id={titleId} className={cn('min-w-0 flex-1', TEXT.pageTitle)}>{title}</h1>
+            {actions}
+          </header>
+          <div className="max-w-prose">{children}</div>
+          {footer && <footer className="mt-6 flex">{footer}</footer>}
+        </div>
+      </section>,
+      slot,
+    )
+  }
 
   return (
     <section
@@ -48,12 +94,7 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
       data-task-card=""
       data-swipe-ignore
       aria-labelledby={titleId}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return
-        event.preventDefault()
-        event.stopPropagation()
-        leave()
-      }}
+      onKeyDown={onKeyDown}
       className="pointer-events-auto flex max-h-[min(28rem,calc(var(--app-vh,100svh)-8rem))] w-full flex-col overflow-hidden rounded-menu border border-(--color-border-subtle) bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) md:w-96"
     >
       <header className="flex shrink-0 items-center gap-1 py-2 pr-2 pl-4">

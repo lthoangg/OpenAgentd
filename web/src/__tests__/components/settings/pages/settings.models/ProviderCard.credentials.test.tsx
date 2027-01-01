@@ -462,7 +462,7 @@ describe('ProviderCard — several OAuth accounts', () => {
     renderCard(codex)
     fireEvent.click(within(rows('Codex accounts')[1]).getByRole('button', { name: 'Reconnect' }))
     expect(await screen.findByRole('region', { name: 'Sign in to Codex again' })).toBeTruthy()
-    expect(screen.getByText('Sign in with the same account (team@example.com). You can fold this and keep working.')).toBeTruthy()
+    expect(screen.getByText('Sign in with the same account (team@example.com). You can leave this and keep working.')).toBeTruthy()
     await waitFor(() => expect(mockLoginStream).toHaveBeenCalledTimes(1))
     expect(mockLoginStream.mock.calls[0][0]).toBe('codex')
     expect(mockLoginStream.mock.calls[0][4]).toBe('cred_team')

@@ -130,7 +130,7 @@ describe('OAuthLoginCard: signing in, in the words of the person signing in', ()
     emit(0, { event: 'device_code', user_code: 'WDJB-MJHT', verification_uri: 'https://auth.example/device' })
 
     const dialog = card('Sign in to ChatGPT')
-    expect(dialog.textContent).toContain('Sign in in your browser and enter this code. You can fold this and keep working.')
+    expect(dialog.textContent).toContain('Sign in in your browser and enter this code. You can leave this and keep working.')
     expect(screen.getByText('Code to enter')).toBeTruthy()
     expect(screen.getByText('WDJB-MJHT')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()
@@ -166,7 +166,7 @@ describe('OAuthLoginCard: signing in, in the words of the person signing in', ()
   it('says to sign in again for a reconnect, and which account', () => {
     signIn(chatgpt, 'cred_1')
     const dialog = card('Sign in to ChatGPT again')
-    expect(dialog.textContent).toContain('Sign in with the same account. You can fold this and keep working.')
+    expect(dialog.textContent).toContain('Sign in with the same account. You can leave this and keep working.')
   })
 })
 

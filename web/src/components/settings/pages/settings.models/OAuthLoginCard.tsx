@@ -193,7 +193,7 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
             : hasAccounts
               ? 'Sign in with another account. New sessions then take turns across your accounts.'
               : doWhat}
-          {' You can fold this and keep working.'}
+          {' You can leave this and keep working.'}
         </p>
         {showStatus && (
           <div className="flex items-center gap-3 rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-3">

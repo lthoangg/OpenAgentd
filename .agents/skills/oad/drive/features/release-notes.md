@@ -1,8 +1,8 @@
 # Release notes
 
-What a version changed, in a card in the notices column: beside the work on a
-desktop (top right), above the composer on a phone. It dims nothing and traps
-no focus.
+What a version changed. From Settings → About it opens in that page, under
+"‹ About"; from an update notice it is a card in the notices column, beside the
+work on a desktop (top right) and above the composer on a phone.
 
 ## How a user reaches it
 
@@ -12,8 +12,8 @@ no focus.
 
 ## How the journey drives it
 
-`release-notes` opens the notes from Settings → About, scrolls them, uses
-Settings while they are open (desktop), and closes them with Escape.
+`release-notes` opens the notes from Settings → About, scrolls them, and leaves
+them with Back, with Escape and (desktop) by going to another page.
 
 ## Gotchas
 

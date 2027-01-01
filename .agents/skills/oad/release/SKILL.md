@@ -101,7 +101,7 @@ test "$(scripts/release_version.sh)" = <version>  # origin/main carries the bump
 If any check fails, stop and fix `main`. Do not dispatch `release.yml`.
 
 ```bash
-gh workflow run release.yml -f confirm=release        # creates v<version>, CLI archives (~5 min)
+gh workflow run release.yml -f confirm=release        # creates v<version>, CLI archives (~30 min, Windows last)
 gh run watch "$(gh run list --workflow=release.yml --limit=1 --json databaseId -q '.[0].databaseId')"
 ```
 

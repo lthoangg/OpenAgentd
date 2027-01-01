@@ -43,16 +43,19 @@ describe('InputComposer — offline', () => {
     expect(onSubmit.mock.calls[0]?.[0]).toBe('run the tests')
   })
 
-  it('shows why Send is blocked', () => {
+  it('shows why Send is blocked once there is something to send', async () => {
     render(<InputComposer onSubmit={mock((..._args: unknown[]) => {})} sendBlockedReason={REASON} />)
+    expect(screen.queryByText(REASON)).toBeNull()
+    await userEvent.setup().type(screen.getByLabelText('Message input'), 'hi')
     expect(screen.getByText(REASON)).toBeTruthy()
   })
 
   // The Send button is disabled while blocked, so it cannot take focus and
   // its description never reaches a screen reader: the box itself points at
   // the reason instead.
-  it('points the message box at the reason while Send is blocked', () => {
+  it('points the message box at the reason while Send is blocked', async () => {
     render(<InputComposer onSubmit={mock((..._args: unknown[]) => {})} sendBlockedReason={REASON} />)
+    await userEvent.setup().type(screen.getByLabelText('Message input'), 'hi')
     const describedBy = (screen.getByLabelText('Message input') as HTMLTextAreaElement).getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
     expect(document.getElementById(describedBy as string)?.textContent).toBe(REASON)

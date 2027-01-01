@@ -247,8 +247,8 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
 
 ### The composer and run control
 
-- **The composer.** It opens three lines tall in a new chat and two in a
-  chat, grows to six lines, then scrolls inside. The
+- **The composer.** It opens three lines tall in a new session and one in a
+  session, grows to six lines, then scrolls inside. The
   model chip's sheet picks the model and, under it, the thinking
   level (the label stacked above the levels so six fit an iPhone mini).
   The context ring is a thin gauge, never a spinner; it follows the run

@@ -1556,21 +1556,10 @@ html[data-app-hidden="true"] *::after {
 }
 .oa-prose td { font-variant-numeric: tabular-nums; }
 
-/* Drag-and-drop overlay animations */
-@keyframes drag-overlay-enter {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-.drag-overlay-enter {
-  animation: drag-overlay-enter var(--motion-fast) var(--ease-out) forwards;
-}
-
-@keyframes drag-card-enter {
-  from { transform: scale(0.95); opacity: 0; }
-  to   { transform: scale(1); opacity: 1; }
-}
-.drag-card-enter {
-  animation: drag-card-enter var(--motion-base) var(--ease-spring-soft) forwards;
+/* Files dragged over the window: the message box they would go to lights up. */
+[data-dragging-files] .oa-composer-pill {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 /* Automated session title (ui/animated-title.tsx). The new title is written

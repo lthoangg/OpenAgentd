@@ -32,10 +32,6 @@ const ALLOW: Record<string, number> = {
   // Text fields and field-like pickers: a border says "this takes input".
   'components/ui/date-time-picker.tsx': 1,
   // Attachment cards are containers, one frame each (the × on a card is borderless).
-  'components/FileCard.tsx': 1,
-  'components/FilePreviewStrip.tsx': 3,
-  'components/DesignFeedbackViews.tsx': 1,
-  'components/PlanReview/PlanCommentsViews.tsx': 1,
 }
 
 // ── Scanner ──────────────────────────────────────────────────────────────────

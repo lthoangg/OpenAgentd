@@ -61,9 +61,9 @@ describe('pasted text', () => {
 
   it('names a paste by its size, and summarises it in one line for plain-text surfaces', () => {
     expect(pastedTextLines({ text: lines(312) })).toBe(312)
-    expect(pastedTextSummary({ text: lines(312) })).toBe('Pasted text · 312 lines')
-    expect(pastedTextSummary({ text: 'one line' })).toBe('Pasted text · 1 line')
-    expect(pastedTextPlainText(composeWithPastedText('why?', [{ text: lines(3) }]))).toBe('why?\n[Pasted text · 3 lines]')
+    expect(pastedTextSummary({ text: lines(312) })).toBe('Pasted text, 312 lines')
+    expect(pastedTextSummary({ text: 'one line' })).toBe('Pasted text, 1 line')
+    expect(pastedTextPlainText(composeWithPastedText('why?', [{ text: lines(3) }]))).toBe('why?\n[Pasted text, 3 lines]')
   })
 
   it('serializes a block on its own, for the composer draft', () => {

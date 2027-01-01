@@ -197,6 +197,11 @@ stacked chip (below) is 36px: its two lines need it.
   button: while one needs the user, "+" carries a 6px dot in the orange
   text tone (its description names the connector) and opens at that
   section.
+- **What goes with the message** (files, a long paste, notes from the
+  Preview and Plan tabs) sits in the box above the text as 32px chips that
+  wrap, each with its own ×; a picture shows itself at 24px. Files dragged
+  over the window light up the box they would go to, nothing else. Why Send
+  is off shows beside it once there is something to send.
 - **A long paste** (40 or more lines, or 4,000 characters) becomes a
   "Pasted text · N lines" chip above the box, beside the files, showing
   its first line in mono, instead of filling the box. ⌘Z right after

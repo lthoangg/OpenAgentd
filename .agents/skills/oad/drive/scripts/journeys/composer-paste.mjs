@@ -8,14 +8,14 @@ export default async function composerPaste({ page, expect, step, phone, newSess
     data.setData("text/plain", value)
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
   }, text)
-  const chip = page.getByRole("button", { name: "Pasted text · 312 lines. Open" })
+  const chip = page.getByRole("button", { name: "Pasted text, 312 lines. Open" })
   const question = `why does this fail at ${run}?`
 
   await step("start a new session in demo", async () => {
     await newSessionInDemo()
   })
 
-  await step("a 312-line paste becomes a chip above the box, and the box stays empty", async () => {
+  await step("a 312-line paste becomes a chip in the box, and its text stays empty", async () => {
     await box.click()
     await paste(log)
     await expect(chip).toBeVisible()
@@ -56,14 +56,14 @@ export default async function composerPaste({ page, expect, step, phone, newSess
     }, { times: 1 })
     await page.getByRole("button", { name: "Send message" }).click()
     await expect(page.getByRole("main").getByText(question, { exact: true })).toBeVisible()
-    const card = page.getByRole("button", { name: /Pasted text · 312 lines/ })
+    const card = page.getByRole("button", { name: /Pasted text, 312 lines/ })
     await expect(card).toBeVisible()
     await expect(card).toHaveAttribute("aria-expanded", "false")
     await expect(chip).toBeHidden()
   })
 
   await step("the card opens in place to the whole text with Copy", async () => {
-    const card = page.getByRole("button", { name: /Pasted text · 312 lines/ })
+    const card = page.getByRole("button", { name: /Pasted text, 312 lines/ })
     await card.click()
     // The send is accepted and answered after the tap: the card stays open.
     await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\)/)).toBeVisible()

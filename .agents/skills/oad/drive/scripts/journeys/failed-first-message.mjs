@@ -7,7 +7,7 @@ export default async function failedFirstMessage({ page, expect, step, newSessio
   const box = page.getByRole("textbox", { name: "Message input" })
   // The request the first message goes out in; the journey drops it.
   const chatRoute = "**/agent/chat"
-  const attached = page.getByRole("button", { name: "Preview bug.txt" }).first()
+  const attached = page.getByRole("button", { name: "Open bug.txt" }).first()
   // The card's opacity, folded through its ancestors: 1 only once it is
   // fully drawn. ``toBeVisible`` passes at opacity 0, so a screenshot can
   // catch the fade's first frame without it.

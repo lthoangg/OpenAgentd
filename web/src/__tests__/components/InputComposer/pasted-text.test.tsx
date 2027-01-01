@@ -31,7 +31,7 @@ describe('long paste chip', () => {
     const { sent, box } = setup()
     paste(box, log)
     expect(box.value).toBe('')
-    expect(await screen.findByRole('button', { name: 'Pasted text · 312 lines. Open' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Pasted text, 312 lines. Open' })).toBeTruthy()
 
     fireEvent.change(box, { target: { value: 'why does this fail?' } })
     fireEvent.keyDown(box, { key: 'Enter' })
@@ -72,7 +72,7 @@ describe('long paste chip', () => {
     const { ref, box } = setup()
     act(() => ref.current?.setValue(composeWithPastedText('again', [{ text: log }])))
     expect(box.value).toBe('again')
-    expect(await screen.findByRole('button', { name: 'Pasted text · 312 lines. Open' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Pasted text, 312 lines. Open' })).toBeTruthy()
   })
 
   it('removes the chip with its x', async () => {

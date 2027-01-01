@@ -5,8 +5,7 @@
  */
 import { FileText } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { RemoveBadge } from '@/components/ui/remove-badge'
-import { cn } from '@/lib/utils'
+import { AttachmentChip, CHIP_BODY_CLASS } from '@/components/composer/AttachmentChip'
 import { planCommentsSummary, type PlanCommentsBlock } from './plan-comments-block'
 
 function Revision({ revision }: { revision: number | null }) {
@@ -14,41 +13,32 @@ function Revision({ revision }: { revision: number | null }) {
   return <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">rev {revision}</span>
 }
 
-/** The composer's chip: one per message, its x hands the comments back to the plan. */
-export function PlanCommentsChip({ block, onRemove, below = false }: { block: PlanCommentsBlock; onRemove: () => void; below?: boolean }) {
+/** The composer's chip: one per message, its × hands the comments back to the plan. */
+export function PlanCommentsChip({ block, onRemove }: { block: PlanCommentsBlock; onRemove: () => void }) {
   return (
-    <div className={cn(below ? 'mt-3' : 'mb-3', '-mx-2 -my-2')}>
-      <div className="px-2 py-2">
-        <div className="group relative inline-block max-w-full">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <div
-                  data-plan-comments-chip=""
-                  // Room on the right for the x that sits over the chip's corner.
-                  className="flex min-w-0 items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) py-2 pr-6 pl-3 text-xs text-(--color-text) md:pr-5"
-                >
-                  <FileText size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-                  <span className="truncate">{planCommentsSummary(block)}</span>
-                  <Revision revision={block.revision} />
-                </div>
-              }
-            />
-            <TooltipContent className="max-w-72">
-              <ol className="space-y-0.5">
-                {block.comments.slice(0, 6).map((comment, index) => (
-                  <li key={index} className="truncate">
-                    {index + 1}. {comment.text.split('\n')[0]}
-                  </li>
-                ))}
-                {block.comments.length > 6 && <li>…</li>}
-              </ol>
-            </TooltipContent>
-          </Tooltip>
-          <RemoveBadge label="Put the comments back in the plan" onRemove={onRemove} />
-        </div>
-      </div>
-    </div>
+    <AttachmentChip removeLabel="Put the comments back in the plan" onRemove={onRemove}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span data-plan-comments-chip="" className={CHIP_BODY_CLASS}>
+              <FileText size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+              <span className="truncate">{planCommentsSummary(block)}</span>
+              <Revision revision={block.revision} />
+            </span>
+          }
+        />
+        <TooltipContent className="max-w-72">
+          <ol className="space-y-0.5">
+            {block.comments.slice(0, 6).map((comment, index) => (
+              <li key={index} className="truncate">
+                {index + 1}. {comment.text.split('\n')[0]}
+              </li>
+            ))}
+            {block.comments.length > 6 && <li>…</li>}
+          </ol>
+        </TooltipContent>
+      </Tooltip>
+    </AttachmentChip>
   )
 }
 

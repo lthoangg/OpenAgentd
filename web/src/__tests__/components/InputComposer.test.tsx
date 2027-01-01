@@ -386,7 +386,9 @@ describe("InputComposer — slash commands", () => {
     await user.type(textarea, "/")
     const listbox = screen.getByRole("listbox", { name: "Slash commands" })
     const options = screen.getAllByRole("option")
-    expect(textarea.getAttribute("aria-expanded")).toBe("true")
+    // A text box may not say it expands (WAI-ARIA); it says it has a list.
+    expect(textarea.hasAttribute("aria-expanded")).toBe(false)
+    expect(textarea.getAttribute("aria-haspopup")).toBe("listbox")
     expect(textarea.getAttribute("aria-controls")).toBe(listbox.id)
     expect(textarea.getAttribute("aria-activedescendant")).toBe(options[0].id)
     await user.keyboard("{ArrowDown}")
@@ -407,9 +409,9 @@ describe("InputComposer — file attachment", () => {
     expect(screen.getByText("notes.txt")).toBeTruthy()
     cleanup(); render(<InputComposer onSubmit={() => {}} />)
 
-    // image — rendered as <img>
+    // image
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File([""], "photo.png", { type: "image/png" }))
-    expect(screen.getByRole("img", { name: "photo.png" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Open photo.png" })).toBeTruthy()
     cleanup(); render(<InputComposer onSubmit={() => {}} />)
 
     // audio
@@ -431,7 +433,7 @@ describe("InputComposer — file attachment", () => {
     const { user } = renderComposer()
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File([""], "notes.txt", { type: "text/plain" }))
     expect(screen.getByText("notes.txt")).toBeTruthy()
-    await user.click(screen.getByLabelText("Remove file"))
+    await user.click(screen.getByLabelText("Remove notes.txt"))
     expect(screen.queryByText("notes.txt")).toBeNull()
   })
 
@@ -439,9 +441,9 @@ describe("InputComposer — file attachment", () => {
     const { user } = renderComposer()
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(input, [new File([""], "keep.png", { type: "image/png" }), new File([""], "remove.png", { type: "image/png" })])
-    await user.click(screen.getAllByLabelText("Remove image")[1])
-    expect(screen.getByRole("img", { name: "keep.png" })).toBeTruthy()
-    expect(screen.queryByRole("img", { name: "remove.png" })).toBeNull()
+    await user.click(screen.getByLabelText("Remove remove.png"))
+    expect(screen.getByRole("button", { name: "Open keep.png" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Open remove.png" })).toBeNull()
   })
 })
 
@@ -841,7 +843,7 @@ describe("InputComposer — paste", () => {
     const textarea = screen.getByLabelText("Message input")
     const file = new File(["img"], "pasted.png", { type: "image/png" })
     fireEvent.paste(textarea, { clipboardData: { items: [{ kind: "file", type: "image/png", getAsFile: () => file }] } })
-    expect(screen.getByRole("img", { name: "pasted.png" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Open pasted.png" })).toBeTruthy()
   })
 
   it("handles null clipboardData items without crashing", () => {

@@ -4,7 +4,7 @@
  * Matched strictly against the two markers browsers actually set for OS file
  * drags. Notably ``text/uri-list`` does *not* count: an image or link dragged
  * out of another tab advertises it, but ``dataTransfer.files`` is empty on
- * drop — so a looser test lights up the "Drop files to attach" overlay for a
+ * drop — so a looser test lights up the message box for a
  * gesture that can never produce an attachment.
  *
  * Lives in ``lib/`` rather than beside the chat composer because both the

@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { RemoveBadge } from '@/components/ui/remove-badge'
+import { AttachmentChip, CHIP_BODY_CLASS } from './AttachmentChip'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { pastedTextFirstLine, pastedTextSummary, type PastedText } from '@/lib/composer/pasted-text'
 import { cn } from '@/lib/utils'
@@ -32,9 +32,9 @@ function Peek({ paste, onChange, onPutBack, onDone, touch }: PeekActions & { pas
     <div className="flex min-w-0 flex-col gap-2" data-pasted-text-peek="">
       <div className="flex min-w-0 items-center gap-2">
         <p id={labelId} className="min-w-0 flex-1 truncate text-xs text-(--color-text-muted)">
-          <span className="font-semibold text-(--color-text)">Pasted text</span> · {pastedTextSummary(paste).replace('Pasted text · ', '')}
+          <span className="font-semibold text-(--color-text)">Pasted text</span>, {pastedTextSummary(paste).replace('Pasted text, ', '')}
           {/* A phone's row is narrow: its buttons keep the room. */}
-          <span className="phone:hidden"> · {size(paste)}</span>
+          <span className="phone:hidden">, {size(paste)}</span>
         </p>
         <Button type="button" size={touch ? 'default' : 'xs'} variant="quiet" onClick={onPutBack}>Put in the box</Button>
         <Button type="button" size={touch ? 'default' : 'xs'} onClick={onDone}>Done</Button>
@@ -67,14 +67,12 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
     <button
       type="button"
       aria-label={`${pastedTextSummary(paste)}. Open`}
-      className="flex max-w-72 items-center gap-2 rounded-control bg-(--bg-key) px-3 py-2 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
+      title={pastedTextFirstLine(paste)}
+      className={CHIP_BODY_CLASS}
       onClick={isMobile ? () => setOpen(true) : undefined}
     >
       <ClipboardPaste size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate">{pastedTextSummary(paste)}</span>
-        <span className="truncate font-mono text-meta text-(--color-text-muted)">{pastedTextFirstLine(paste)}</span>
-      </span>
+      <span className="truncate">{pastedTextSummary(paste)}</span>
     </button>
   )
   const peek = (
@@ -87,7 +85,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
     />
   )
   return (
-    <li className="group relative inline-block shrink-0">
+    <AttachmentChip removeLabel="Remove pasted text" onRemove={onRemove}>
       {isMobile ? (
         <>
           {chip}
@@ -103,36 +101,26 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
           </PopoverContent>
         </Popover>
       )}
-      <RemoveBadge label="Remove pasted text" onRemove={onRemove} />
-    </li>
+    </AttachmentChip>
   )
 }
 
 /** The composer's chips, one per long paste. */
-export function PastedTextStrip({ items, below = false, onChange, onRemove, onPutBack }: {
+export function PastedTextChips({ items, onChange, onRemove, onPutBack }: {
   items: readonly PastedText[]
-  below?: boolean
   onChange: (index: number, text: string) => void
   onRemove: (index: number) => void
   onPutBack: (index: number) => void
 }) {
-  return (
-    <div className={cn(below ? 'mt-3' : 'mb-3', '-mx-2 -my-2')}>
-      <div className="overflow-x-auto px-2 py-2">
-        <ul aria-label="Pasted text" className="flex w-max flex-nowrap items-center gap-2">
-          {items.map((paste, index) => (
-            <Chip
-              key={index}
-              paste={paste}
-              onChange={(text) => onChange(index, text)}
-              onRemove={() => onRemove(index)}
-              onPutBack={() => onPutBack(index)}
-            />
-          ))}
-        </ul>
-      </div>
-    </div>
-  )
+  return items.map((paste, index) => (
+    <Chip
+      key={index}
+      paste={paste}
+      onChange={(text) => onChange(index, text)}
+      onRemove={() => onRemove(index)}
+      onPutBack={() => onPutBack(index)}
+    />
+  ))
 }
 
 /**

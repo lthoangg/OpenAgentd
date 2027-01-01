@@ -80,7 +80,7 @@ and only after the names beside it.
 5. **Buttons.** Only the primitives (`Button`, `CloseButton`), never a
    hand-rolled icon `<button>`. Buttons are 32px, and 24px inside a row
    (`xs`, `icon-xs`), with the touch floor widening their target. A control over a scrim or full-screen content sits
-   on a `ScrimTile`; the × on an attachment's corner is `RemoveBadge`.
+   on a `ScrimTile`; the × on an attachment is part of its chip (`AttachmentChip`).
 
 #### Rulebook 6: Close
 

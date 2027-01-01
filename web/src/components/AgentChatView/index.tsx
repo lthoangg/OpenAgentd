@@ -70,7 +70,6 @@ import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
 import { useTitlePending } from './ChatPlaceholders'
 import { ChatBody } from './ChatBody'
-import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { useKeyProblem } from './useKeyProblem'
@@ -585,12 +584,13 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       // guard (usePreventStrayFileDrop). While the dock covers the chat the
       // composer is inert, so drops fall back to the guard.
       data-file-drop-zone={chatCoveredByDock ? undefined : ''}
+      // Where the files would go lights up: the message box (index.css).
+      data-dragging-files={isDraggingFile ? '' : undefined}
       onDragEnter={chatCoveredByDock ? undefined : handleDragEnter}
       onDragOver={chatCoveredByDock ? undefined : handleDragOver}
       onDragLeave={chatCoveredByDock ? undefined : handleDragLeave}
       onDrop={chatCoveredByDock ? undefined : handleDrop}
     >
-      {isDraggingFile && <FileDropOverlay />}
       <ChatFrame
         phoneStack={phoneStack}
         // The Review panel and a file sheet cover the chat on a phone, and

@@ -970,7 +970,6 @@ const PHASE_STATES_ALLOWED: string[] = [
   'components/AppBackendPanel.tsx: listError',
   'components/Approval/ApprovalCard.tsx: inFlight',
   'components/FileLightbox.tsx: error',
-  'components/FilePreviewStrip.tsx: error',
   'components/MCPAppResult.tsx: error',
   'components/Preview/PreviewTabView.tsx: addressError',
   'components/Preview/PreviewTabView.tsx: error',

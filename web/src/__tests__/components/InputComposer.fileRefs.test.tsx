@@ -476,7 +476,9 @@ describe("InputComposer — @-mention picker", () => {
     const listbox = screen.getByRole("listbox", { name: "Reference workspace file" })
     const options = screen.getAllByRole("option")
 
-    expect(textarea.getAttribute("aria-expanded")).toBe("true")
+    // A text box may not say it expands (WAI-ARIA); it says it has a list.
+    expect(textarea.hasAttribute("aria-expanded")).toBe(false)
+    expect(textarea.getAttribute("aria-haspopup")).toBe("listbox")
     expect(textarea.getAttribute("aria-controls")).toBe(listbox.id)
     expect(textarea.getAttribute("aria-activedescendant")).toBe(options[0].id)
     expect(options[0].getAttribute("aria-selected")).toBe("true")

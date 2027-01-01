@@ -223,7 +223,6 @@ const RULES: Rule[] = [
       // Skeleton blocks.
       'components/ui/skeleton.tsx': 1,
       // Live dots and marks, not text.
-      'components/AgentChatView/FileDropOverlay.tsx': 1,
       'components/ui/status-dot.tsx': 1,
       // The download icon while a file downloads.
     },
@@ -571,7 +570,7 @@ describe('design lint', () => {
     const css = readFileSync(join(SRC, 'index.css'), 'utf8')
     const springy = [...css.matchAll(/animation:\s*([\w-]+)[^;]*var\(--ease-spring-(?:soft|snappy)\)/g)].map(([, name]) => name)
     // A swapped icon, and the card that follows a dragged file.
-    expect(springy).toEqual(['drag-card-enter', 'oa-icon-in'])
+    expect(springy).toEqual(['oa-icon-in'])
   })
 
   // Rulebook 5: header, overlay and find-bar chrome draws its icon actions

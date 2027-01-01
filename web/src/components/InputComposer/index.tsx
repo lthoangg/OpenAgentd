@@ -3,7 +3,7 @@
 'use no memo'
 import { useId, useRef, useState, useCallback, forwardRef, useEffect, type ReactNode } from 'react'
 import { Paperclip, X } from 'lucide-react'
-import { FilePreviewStrip } from '../FilePreviewStrip'
+import { FileChips } from '../composer/FileChips'
 import { Collapsible } from '@/components/ui/collapsible'
 import { lazySurface } from '@/lib/lazy-surface'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
@@ -40,8 +40,8 @@ import type { StopKind } from '@/stores/useAgentStore/run-state'
 import { isImeComposing } from '@/lib/keyboard/chord'
 
 // Loaded when first needed: most sessions show none of them.
-const PastedTextStrip = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextStrip')
-const DesignFeedbackStrip = lazySurface(() => import('../DesignFeedbackViews'), 'DesignFeedbackStrip')
+const PastedTextChips = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextChips')
+const DesignFeedbackChips = lazySurface(() => import('../DesignFeedbackViews'), 'DesignFeedbackChips')
 const PlanCommentsChip = lazySurface(() => import('../PlanReview/PlanCommentsViews'), 'PlanCommentsChip')
 
 // Literal class names, so Tailwind sees each one.
@@ -92,10 +92,9 @@ export interface InputComposerProps {
    */
   floating?: boolean
   /**
-   * When true, file previews render below the input container instead of
-   * above it: the new-session screen's centered composer.
+   * The menus open below the box instead of above it: the new-session
+   * screen's centered composer.
    */
-  filesBelow?: boolean
   suggestionsBelow?: boolean
   /** How many lines tall the empty box opens: four for the desktop new chat, more than one on a phone. */
   minLines?: 1 | 2 | 3 | 4
@@ -192,8 +191,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   autoFocus,
   capabilities,
   floating = false,
-  filesBelow = false,
-  suggestionsBelow,
+  suggestionsBelow = false,
   minLines = 1,
   renderPlus,
   deck,
@@ -511,55 +509,35 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     }
   }, [hasContent, onHasContentChange])
 
-  // Single-row, horizontally scrollable list so many attachments don't push
-  // the input off-screen vertically. The strip owns its own scroll-position
-  // hint (matches pencil's MultiAttachOverflow `attachmentScrollHint`).
-  // The strip folds open (ui/collapsible) as the first file lands, instead of
-  // pushing the composer, and the transcript above it, up in one frame.
-  const filePreviews = (
-    <Collapsible open={files.length > 0}>
-      {files.length > 0 && (
-        <FilePreviewStrip
-          files={files}
-          blobUrls={blobUrls}
-          onRemove={removeFile}
-          filesBelow={filesBelow}
-        />
-      )}
-    </Collapsible>
-  )
-
-  const pasteChips = pastedTexts.length > 0 ? (
-    <PastedTextStrip
-      items={pastedTexts}
-      below={filesBelow}
-      onChange={changePastedText}
-      onRemove={removePastedText}
-      onPutBack={putBackPastedText}
-    />
-  ) : null
-
-  const feedbackChips = designFeedback.length > 0 ? (
-    <DesignFeedbackStrip
-      items={designFeedback}
-      below={filesBelow}
-      onRemove={(index) => {
-        const removed = designFeedback[index]
-        setDesignFeedback((prev) => prev.filter((_, i) => i !== index))
-        if (removed) onDesignFeedbackRemoved?.(removed)
-      }}
-    />
-  ) : null
-
   const removePlanComments = useCallback(() => {
     if (!planComments) return
     setPlanComments(null)
     onPlanCommentsRemoved?.(planComments)
   }, [onPlanCommentsRemoved, planComments])
 
-  const planChip = planComments ? (
-    <PlanCommentsChip block={planComments} below={filesBelow} onRemove={removePlanComments} />
-  ) : null
+  // What goes with the message, in the box above its text. The row folds open
+  // (ui/collapsible) for the first chip instead of pushing the box, and the
+  // transcript above it, up in one frame.
+  const hasChips = files.length + pastedTexts.length + designFeedback.length > 0 || planComments !== null
+  const chips = (
+    <Collapsible open={hasChips}>
+      {hasChips && (
+        <ul aria-label="Attached" className="mb-3 flex max-h-36 flex-wrap gap-2 scroll-y">
+          {files.length > 0 && <FileChips files={files} blobUrls={blobUrls} onRemove={removeFile} />}
+          {pastedTexts.length > 0 && <PastedTextChips items={pastedTexts} onChange={changePastedText} onRemove={removePastedText} onPutBack={putBackPastedText} />}
+          {designFeedback.length > 0 && <DesignFeedbackChips
+            items={designFeedback}
+            onRemove={(index) => {
+              const removed = designFeedback[index]
+              setDesignFeedback((prev) => prev.filter((_, i) => i !== index))
+              if (removed) onDesignFeedbackRemoved?.(removed)
+            }}
+          />}
+          {planComments && <PlanCommentsChip block={planComments} onRemove={removePlanComments} />}
+        </ul>
+      )}
+    </Collapsible>
+  )
 
   // Icon controls on the action row are borderless (DESIGN.md → Buttons):
   // ghost at rest, keycap fill on hover. The run deck's steps, as Send: 28px
@@ -674,7 +652,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         autoFocus={autoFocus}
         // The blocked reason sits beside a Send button that cannot take
         // focus while disabled: the box points a screen reader at it.
-        aria-describedby={sendBlockedReason ? blockedReasonId : undefined}
+        aria-describedby={sendBlockedReason && hasMessage ? blockedReasonId : undefined}
         // ``p-0`` zeroes WebKit's asymmetric default textarea padding (WKWebView
         // in the macOS Tauri shell ships ~2px top + ~1px bottom that bias the
         // single-line baseline upward). ``align-middle`` keeps the textarea's
@@ -714,7 +692,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         aria-label="Message input"
         // F6 lands here when it enters the composer (lib/focus-regions).
         data-region-entry=""
-        aria-expanded={menu !== null}
+        aria-haspopup="listbox"
         aria-controls={activePopupId}
         aria-activedescendant={activeOptionId}
       />
@@ -750,6 +728,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       className={pillClassName}
       data-composer-pill=""
     >
+      {chips}
       {messageSlot}
       {/* The run deck: what to add, how it runs, and Send. */}
       <div className="mt-2 flex w-full min-w-0 items-center gap-1" data-run-deck="">
@@ -765,8 +744,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         {!talking && deck}
         {!talking && deckEnd}
         {!talking && <div className="min-w-0 flex-1" />}
-        {sendBlockedReason && (
-          // Why Send is off, beside it (mockup 4). Not a live region: the
+        {sendBlockedReason && hasMessage && (
+          // Why Send is off, beside it, once there is something to send. Not a live region: the
           // box's ``aria-describedby`` is what announces it.
           <span id={blockedReasonId} data-composer-blocked-reason="" className="min-w-0 text-meta text-(--color-text-muted)">
             {sendBlockedReason}
@@ -800,27 +779,19 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   return (
     <div className={floating ? '' : 'bg-(--bg-page) px-4 py-3'}>
       <div className={floating ? 'relative' : 'relative mx-auto max-w-reading'}>
-        {!filesBelow && filePreviews}
-        {!filesBelow && pasteChips}
-        {!filesBelow && feedbackChips}
-        {!filesBelow && planChip}
 
         <InputComposerSuggestions
           menu={menu}
           activeIndex={activeIndex}
           optionRefs={optionRefs}
           onSelect={commit}
-          suggestionsBelow={suggestionsBelow ?? filesBelow}
+          suggestionsBelow={suggestionsBelow}
         />
 
         <div className="relative">
           {pill}
         </div>
 
-        {filesBelow && filePreviews}
-        {filesBelow && pasteChips}
-        {filesBelow && feedbackChips}
-        {filesBelow && planChip}
 
         <input
           ref={fileInputRef}

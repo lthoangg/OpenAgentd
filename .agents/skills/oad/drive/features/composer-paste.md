@@ -5,7 +5,7 @@ Paste a long log or file into the composer, check it, and send it.
 ## Sub-features
 
 - A text paste of 40 or more lines (or 4,000 characters) becomes a
-  "Pasted text · N lines" chip above the box; the box stays as it was.
+  "Pasted text, N lines" chip in the box, above its text; the text stays as it was.
 - ⌘Z / Ctrl+Z right after puts the text in the box instead.
 - The chip opens a peek (popover on desktop, bottom sheet on a phone) with
   the whole text to read or edit, "Put in the box" and "Done".

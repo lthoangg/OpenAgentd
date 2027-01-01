@@ -63,14 +63,14 @@ describe('AgentChatView drag-and-drop files', () => {
   })
 
   it('shows and hides overlay on drag events, and adds files on drop', () => {
-    const { container, queryByText } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
+    const { container } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
 
     const mainEl = container.querySelector('#main')
     expect(mainEl).not.toBeNull()
     if (!mainEl) return
 
     // Initially overlay is not visible
-    expect(queryByText('Drop files to attach')).toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).toBeNull()
 
     // Drag enter with non-files (e.g. text) should NOT show the overlay
     fireEvent.dragEnter(mainEl, {
@@ -78,7 +78,7 @@ describe('AgentChatView drag-and-drop files', () => {
         types: ['text/plain'],
       },
     })
-    expect(queryByText('Drop files to attach')).toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).toBeNull()
 
     // Drag enter with files should show the overlay
     fireEvent.dragEnter(mainEl, {
@@ -86,7 +86,7 @@ describe('AgentChatView drag-and-drop files', () => {
         types: ['Files'],
       },
     })
-    expect(queryByText('Drop files to attach')).not.toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).not.toBeNull()
 
     // Drag leave should hide the overlay
     fireEvent.dragLeave(mainEl, {
@@ -94,7 +94,7 @@ describe('AgentChatView drag-and-drop files', () => {
         types: ['Files'],
       },
     })
-    expect(queryByText('Drop files to attach')).toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).toBeNull()
 
     // Drag enter again
     fireEvent.dragEnter(mainEl, {
@@ -102,7 +102,7 @@ describe('AgentChatView drag-and-drop files', () => {
         types: ['Files'],
       },
     })
-    expect(queryByText('Drop files to attach')).not.toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).not.toBeNull()
 
     // Drop files
     const file = new File(['hello'], 'hello.txt', { type: 'text/plain' })
@@ -114,7 +114,7 @@ describe('AgentChatView drag-and-drop files', () => {
     })
 
     // Overlay should be hidden after drop
-    expect(queryByText('Drop files to attach')).toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).toBeNull()
 
     // addFiles should have been called with the file
     expect(addFilesMock).toHaveBeenCalled()
@@ -124,7 +124,7 @@ describe('AgentChatView drag-and-drop files', () => {
   })
 
   it('accepts a drop anywhere in the window, not only on the session column', () => {
-    const { container, queryByText } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
+    const { container } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     // The app shell around the header, sidebar, chat and dock.
     const shell = container.querySelector<HTMLElement>('.mobile-safe-shell')
     expect(shell).not.toBeNull()
@@ -132,18 +132,18 @@ describe('AgentChatView drag-and-drop files', () => {
     expect(shell.hasAttribute('data-file-drop-zone')).toBe(true)
 
     fireEvent.dragEnter(shell, { dataTransfer: { types: ['Files'] } })
-    expect(queryByText('Drop files to attach')).not.toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).not.toBeNull()
 
     const file = new File(['hi'], 'notes.md', { type: 'text/markdown' })
     fireEvent.drop(shell, { dataTransfer: { types: ['Files'], files: [file] } })
 
-    expect(queryByText('Drop files to attach')).toBeNull()
+    expect(document.querySelector('[data-dragging-files]')).toBeNull()
     expect((addFilesMock.mock.calls[0][0] as File[])[0].name).toBe('notes.md')
   })
 
   it('leaves drops to the stray-drop guard while a maximized dock covers the session', async () => {
     try {
-      const { container, queryByText } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
+      const { container } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
       fireEvent.click(screen.getByRole('button', { name: 'Toggle workspace panel' }))
       await screen.findByTestId('coding-workspace-panel')
       // Closing the dock resets maximize, so maximize once it is open.
@@ -153,7 +153,7 @@ describe('AgentChatView drag-and-drop files', () => {
       if (!shell) throw new Error('shell missing')
       expect(shell.hasAttribute('data-file-drop-zone')).toBe(false)
       fireEvent.dragEnter(shell, { dataTransfer: { types: ['Files'] } })
-      expect(queryByText('Drop files to attach')).toBeNull()
+      expect(document.querySelector('[data-dragging-files]')).toBeNull()
     } finally {
       act(() => { useLayoutStore.setState({ dockMaximized: false }) })
     }

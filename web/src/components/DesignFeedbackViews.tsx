@@ -4,8 +4,7 @@
  */
 import { MousePointerClick } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { RemoveBadge } from '@/components/ui/remove-badge'
-import { cn } from '@/lib/utils'
+import { AttachmentChip, CHIP_BODY_CLASS } from '@/components/composer/AttachmentChip'
 import { type DesignFeedback, designFeedbackSummary } from '@/lib/design-feedback'
 
 /** ``localhost:5173/pricing`` */
@@ -22,41 +21,32 @@ function PinNumber({ n }: { n: number }) {
 }
 
 /** The composer's chips, one per batch sent from a Preview tab. */
-export function DesignFeedbackStrip({ items, onRemove, below = false }: { items: readonly DesignFeedback[]; onRemove: (index: number) => void; below?: boolean }) {
-  return (
-    <div className={cn(below ? 'mt-3' : 'mb-3', '-mx-2 -my-2')}>
-      <div className="overflow-x-auto px-2 py-2">
-        <ul aria-label="Preview comments" className="flex w-max flex-nowrap items-center gap-2">
-          {items.map((feedback, index) => (
-            <li key={index} className="group relative inline-block shrink-0">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <div className="flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text)">
-                      <MousePointerClick size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-                      <span>{designFeedbackSummary(feedback)}</span>
-                      <span className="max-w-40 truncate font-mono text-meta text-(--color-text-muted)">{shortWhere(feedback.where)}</span>
-                    </div>
-                  }
-                />
-                <TooltipContent className="max-w-72">
-                  <ol className="space-y-0.5">
-                    {feedback.items.slice(0, 6).map((item) => (
-                      <li key={item.n} className="truncate">
-                        {item.n}. {item.comment.split('\n')[0]}
-                      </li>
-                    ))}
-                    {feedback.items.length > 6 && <li>…</li>}
-                  </ol>
-                </TooltipContent>
-              </Tooltip>
-              <RemoveBadge label="Remove design feedback" onRemove={() => onRemove(index)} />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  )
+export function DesignFeedbackChips({ items, onRemove }: { items: readonly DesignFeedback[]; onRemove: (index: number) => void }) {
+  return items.map((feedback, index) => (
+    <AttachmentChip key={index} removeLabel="Remove design feedback" onRemove={() => onRemove(index)}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className={CHIP_BODY_CLASS}>
+              <MousePointerClick size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+              <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
+              <span className="truncate font-mono text-meta text-(--color-text-muted)">{shortWhere(feedback.where)}</span>
+            </span>
+          }
+        />
+        <TooltipContent className="max-w-72">
+          <ol className="space-y-0.5">
+            {feedback.items.slice(0, 6).map((item) => (
+              <li key={item.n} className="truncate">
+                {item.n}. {item.comment.split('\n')[0]}
+              </li>
+            ))}
+            {feedback.items.length > 6 && <li>…</li>}
+          </ol>
+        </TooltipContent>
+      </Tooltip>
+    </AttachmentChip>
+  ))
 }
 
 /** A sent block, as the user sees it in the chat. */

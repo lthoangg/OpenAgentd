@@ -18,18 +18,18 @@ describe('a paste card in a user bubble', () => {
   it('stays open when the bubble remounts under the server id', async () => {
     const timestamp = new Date('2026-12-14T09:12:00Z')
     const { rerender } = render(<UserBubble key="user-1797270449086" content={content} timestamp={timestamp} />)
-    fireEvent.click(await screen.findByRole('button', { name: /Pasted text · 40 lines/ }))
-    expect(screen.getByRole('button', { name: /Pasted text · 40 lines/ }).getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(await screen.findByRole('button', { name: /Pasted text, 40 lines/ }))
+    expect(screen.getByRole('button', { name: /Pasted text, 40 lines/ }).getAttribute('aria-expanded')).toBe('true')
 
     rerender(<UserBubble key="01a275aa-ac31-77b6-b7fc-1cbc8d8f50fa" content={content} timestamp={timestamp} />)
-    const card = await screen.findByRole('button', { name: /Pasted text · 40 lines/ })
+    const card = await screen.findByRole('button', { name: /Pasted text, 40 lines/ })
     expect(card.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('button', { name: 'Copy pasted text' })).toBeTruthy()
   })
 
   it('opens closed in another message with the same paste', async () => {
     render(<UserBubble content={content} timestamp={new Date('2026-12-14T09:13:00Z')} />)
-    const card = await screen.findByRole('button', { name: /Pasted text · 40 lines/ })
+    const card = await screen.findByRole('button', { name: /Pasted text, 40 lines/ })
     expect(card.getAttribute('aria-expanded')).toBe('false')
   })
 })

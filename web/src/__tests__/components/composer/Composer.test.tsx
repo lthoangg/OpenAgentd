@@ -85,13 +85,13 @@ describe('Composer (docked)', () => {
   })
 
   // On a phone the box opens taller than one line: three in a new chat (docked there), two in a session.
-  it('opens the phone box three lines tall in a new session and two in a session', () => {
+  it('opens the phone box three lines tall in a new session and one in a session', () => {
     mobile = true
     wrap(<Composer onSubmit={() => {}} fresh />)
     expect(screen.getByRole('textbox').className).toContain('min-h-[3lh]')
     cleanup()
     wrap(<Composer onSubmit={() => {}} />)
-    expect(screen.getByRole('textbox').className).toContain('min-h-[2lh]')
+    expect(screen.getByRole('textbox').className).not.toMatch(/min-h-\[[2-4]lh\]/)
   })
 
   it('carries the deck it is given beside Send', () => {

@@ -73,10 +73,10 @@ export function splitPastedText(raw: string): { text: string; blocks: PastedText
   return { text: text.replace(/\n{3,}/g, '\n\n').trim(), blocks }
 }
 
-/** ``Pasted text · 312 lines`` */
+/** ``Pasted text, 312 lines`` */
 export function pastedTextSummary(paste: PastedText): string {
   const n = pastedTextLines(paste)
-  return `Pasted text · ${n} ${n === 1 ? 'line' : 'lines'}`
+  return `Pasted text, ${n} ${n === 1 ? 'line' : 'lines'}`
 }
 
 /** The paste's first line that has text, for a chip or card. */

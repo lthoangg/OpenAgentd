@@ -121,6 +121,8 @@ declare module "bun:test" {
   export function afterAll(fn: () => void | Promise<void>): void
   /** The time one test may take, in milliseconds, for every test that follows. */
   export function setDefaultTimeout(ms: number): void
+  /** Sets what `Date.now()` and `new Date()` say; with nothing, the real time again. */
+  export function setSystemTime(now?: Date | number): void
   export const mock: Mock
   export const spyOn: <T extends object, K extends keyof T>(obj: T, method: K) => MockInstance
   /** Bun's fake clock: timers, intervals and ``Date.now`` move only when advanced. */

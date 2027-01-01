@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery, scheduledTask } from '@/__tests__/helpers/comp-nz/scheduler'
 import { CreateTaskForm } from '@/components/SchedulerPanel/CreateTaskForm'
@@ -197,9 +197,9 @@ describe('scheduler TanStack Form mutations', () => {
   })
 
   describe('when the task runs next', () => {
-    let now: ReturnType<typeof spyOn> | null = null
-    const clock = (iso: string) => { now = spyOn(Date, 'now').mockReturnValue(new Date(iso).getTime()) }
-    afterEach(() => { now?.mockRestore(); now = null })
+    // Date.now and new Date both, or the year beside the date depends on the day the test runs.
+    const clock = (iso: string) => { setSystemTime(new Date(iso)) }
+    afterEach(() => { setSystemTime() })
 
     it('says when a repeating task first runs if saved now, in the local clock', async () => {
       clock('2026-11-07T10:00:00Z')

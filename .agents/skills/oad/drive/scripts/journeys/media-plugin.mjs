@@ -44,7 +44,9 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
     } else {
       await dialog.getByRole("button", { name: "Reload" }).click()
     }
-    await expect(row.getByText("Running")).toBeVisible()
+    // A plugin that runs says nothing about it; one that does not says why.
+    await expect(row).toBeVisible()
+    await expect(row.getByText(/couldn't start|failed/i)).toHaveCount(0)
     await row.getByRole("button").first().click()
     await expect(row.getByText("reads and writes files in the session's workspace")).toBeVisible()
     await expect(row.getByText("googlegenai", { exact: true })).toBeVisible()

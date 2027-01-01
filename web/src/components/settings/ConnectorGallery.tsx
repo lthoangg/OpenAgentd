@@ -2,7 +2,7 @@
  * Ready-made connectors on Settings → Connectors: the marketplace's list,
  * minus the ones already added, under "Add a connector". It follows the
  * Model providers pattern (DESIGN.md → Panels and management surfaces): a
- * filter, the first four, then "Show N more".
+ * filter, the first four, then "Show all N".
  *
  * Each row's one button says what adding takes: Add (free), Add and sign in
  * (the service's page opens on the click, so no popup blocker stops it) or
@@ -23,7 +23,7 @@ import { ActionRow } from '@/components/ui/action-row'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
-import { DisclosureButton } from '@/components/ui/link-row'
+import { ShowAllRow } from '@/components/ui/link-row'
 import { SearchBar } from '@/components/ui/search-bar'
 import { SectionCard } from '@/components/ui/section-card'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -38,7 +38,7 @@ import { errorMessage } from '@/utils/errors'
 /** How long a failed sign-in's toast stays (an error toast otherwise waits to be closed). */
 const SIGN_IN_FAILURE_MS = 8_000
 
-/** Connectors to add shown before "Show N more" while the filter is empty. */
+/** Connectors to add shown before "Show all N" while the filter is empty. */
 export const GALLERY_SHOWN = 4
 
 /**
@@ -285,9 +285,7 @@ export function ConnectorGallery() {
             ))}
             {more > 0 && (
               <li>
-                <DisclosureButton open={false} controls="connectors-add-list" onClick={() => setShowAll(true)} className="min-h-11 items-center px-3 md:px-4">
-                  <span className={TEXT.label}>{`Show ${more} more`}</span>
-                </DisclosureButton>
+                <ShowAllRow total={matching.length} controls="connectors-add-list" onClick={() => setShowAll(true)} />
               </li>
             )}
           </ul>

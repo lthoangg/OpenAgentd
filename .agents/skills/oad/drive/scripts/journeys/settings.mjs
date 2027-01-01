@@ -154,10 +154,10 @@ export default async function settings({ page, expect, step, open, phone, api })
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
-  await step("Add a provider shows a few, then Show more lists the rest", async () => {
+  await step("Add a provider shows a few, then Show all lists the rest", async () => {
     await pageRow("Model providers").click()
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
-    const more = add.getByRole("button", { name: /^Show \d+ more$/ })
+    const more = add.getByRole("button", { name: /^Show all \d+$/ })
     const rows = add.locator("[data-provider]")
     const before = await rows.count()
     await more.click()

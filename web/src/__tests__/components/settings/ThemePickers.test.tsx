@@ -36,10 +36,10 @@ describe('ThemePickers', () => {
 
     await user.click(screen.getByRole('button', { name: 'Dark theme' }))
     const search = screen.getByRole('combobox', { name: 'Search dark themes' })
-    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Paper · built in', 'Nord · user', 'Amber · retro', 'Solarized · retro'])
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Paper, built in', 'Nord, user', 'Amber, retro', 'Solarized, retro'])
 
     await user.type(search, 'retro')
-    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Amber · retro', 'Solarized · retro'])
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Amber, retro', 'Solarized, retro'])
 
     await user.keyboard('{ArrowDown}{Enter}')
     expect(readCustomTheme().dark?.id).toBe('plugin.retro.solar')

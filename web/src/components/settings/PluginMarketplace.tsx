@@ -2,7 +2,7 @@
  * The plugin marketplace on Settings → Plugins, under the installed plugin
  * folders: plugins people have shared, each with who made it and how many
  * installed it. It follows the Model providers pattern (DESIGN.md → Panels and
- * management surfaces): the first four, then "Show N more".
+ * management surfaces): the first four, then "Show all N".
  *
  * Add opens a dialog that says what the plugin adds and asks for, from the
  * list, and the commit it is pinned to; Install plugin has the server
@@ -32,7 +32,7 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
-import { DisclosureButton } from '@/components/ui/link-row'
+import { ShowAllRow } from '@/components/ui/link-row'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Switch } from '@/components/ui/switch'
@@ -53,7 +53,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { timeAgo } from '@/utils/telemetryFormat'
 
-/** Plugins shown before "Show N more". */
+/** Plugins shown before "Show all N". */
 export const MARKETPLACE_SHOWN = 4
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
@@ -342,9 +342,7 @@ export function PluginMarketplace() {
         ))}
         {more > 0 && (
           <li>
-            <DisclosureButton open={false} controls="plugin-marketplace-list" onClick={() => setShowAll(true)} className="min-h-11 items-center px-3 md:px-4">
-              <span className={TEXT.label}>{`Show ${more} more`}</span>
-            </DisclosureButton>
+            <ShowAllRow total={plugins.length} controls="plugin-marketplace-list" onClick={() => setShowAll(true)} />
           </li>
         )}
       </ul>

@@ -18,7 +18,7 @@ import { useHistoryPart } from '@/components/settings/pages/sessions/history'
 
 /** The History part alone, in the shell the Sessions page gives it. */
 function TelemetrySettingsPage() {
-  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useHistoryPart()]} />
+  return <SettingsPartsPage title="Sessions" parts={[useHistoryPart()]} />
 }
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'

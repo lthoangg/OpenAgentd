@@ -46,16 +46,14 @@ function PartState({ part }: { part: SettingsPart }) {
   )
 }
 
-export function SettingsPartsPage({ title, description, parts }: {
+export function SettingsPartsPage({ title, parts }: {
   title: string
-  description: string
   parts: readonly SettingsPart[]
 }) {
   const edited = parts.filter((part) => part.draft.dirty)
   return (
     <SettingsPage
       title={title}
-      description={description}
       draft={combineDrafts(parts.map((part) => part.draft))}
       saveBlockedReason={edited.find((part) => part.saveBlockedReason)?.saveBlockedReason ?? null}
       confirmSave={edited.find((part) => part.confirmSave?.when)?.confirmSave ?? parts.find((part) => part.confirmSave)?.confirmSave}

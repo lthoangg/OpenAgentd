@@ -51,6 +51,11 @@ export function modelState(models: VoiceState['voiceModels'], model: ModelFile):
   return models[model.name] ?? NO_VOICE_MODEL
 }
 
+/** What ``language`` needs, the speech detector included: one figure, before it is here and after. */
+export function languageBytes(language: VoiceLanguage): number {
+  return language.model.bytes + VAD.bytes
+}
+
 /** What downloading ``language`` takes now: the speech detector comes with the first. */
 export function downloadBytes(models: VoiceState['voiceModels'], language: VoiceLanguage): number {
   return language.model.bytes + (modelState(models, VAD).kind === 'ready' ? 0 : VAD.bytes)

@@ -56,7 +56,7 @@ const mod = isPrimaryModifierOS(getPlatform().os) ? { metaKey: true } : { ctrlKe
 
 async function startRecording() {
   const [button] = await screen.findAllByRole('button', { name: /^Change the shortcut for / })
-  const name = button!.getAttribute('aria-label')!.replace('Change the shortcut for ', '')
+  const name = button!.getAttribute('aria-label')!.replace(/^Change the shortcut for (.*), now .*$/, '$1')
   fireEvent.click(button!)
   return { button: button!, name }
 }
@@ -67,7 +67,7 @@ describe('KeyboardSettingsPage', () => {
     const { button, name } = await startRecording()
     // WebKit does not focus a clicked button: the recorder does it.
     expect(document.activeElement).toBe(button)
-    expect(screen.getByRole('status')).toHaveTextContent(`Press the new keys for ${name}, or Escape to cancel.`)
+    expect(screen.getByRole('status')).toHaveTextContent(`Press the new keys for ${name}. Escape cancels.`)
     // Another device changed a key after this page loaded.
     held = [{ command: 'app.newTab', key: 'Mod+Alt+N' }]
     fireEvent.keyDown(button, { key: 'y', code: 'KeyY', shiftKey: true, ...mod })
@@ -85,8 +85,25 @@ describe('KeyboardSettingsPage', () => {
     fireEvent.keyDown(button, { key: 'g', code: 'KeyG' })
     expect(screen.getByRole('status')).toHaveTextContent('with the key, so the shortcut never fires while you type.')
     fireEvent.keyDown(button, { key: 'Escape', code: 'Escape' })
-    expect(button).toHaveTextContent('Change')
+    expect(button.getAttribute('aria-label')).toMatch(/^Change the shortcut for /)
     expect(puts).toEqual([])
+  })
+
+  it('shows the key on its own button, and Remove only while it listens', async () => {
+    renderPage()
+    const [first] = await screen.findAllByRole('button', { name: /^Change the shortcut for / })
+    expect(first!.getAttribute('aria-label')).toBe(`Change the shortcut for Command palette, now ${first!.textContent}`)
+    expect(screen.queryByText('Default')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Remove the shortcut/ })).toBeNull()
+
+    const { button, name } = await startRecording()
+    const remove = screen.getByRole('button', { name: `Remove the shortcut for ${name}` })
+    // Moving to Remove keeps the recorder: it is still that row's.
+    fireEvent.blur(button, { relatedTarget: remove })
+    fireEvent.click(remove)
+    await waitFor(() => expect(puts).toEqual([[{ command: 'app.commandPalette', key: null }]]))
+    expect(await screen.findByRole('button', { name: `Reset ${name}` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: `Change the shortcut for ${name}, now none` })).toBe(document.activeElement as HTMLElement)
   })
 
   it('changes nothing when the keymap did not load', async () => {

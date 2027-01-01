@@ -8,9 +8,9 @@ every app connected to it uses the same keys.
 
 - Rows by area (App, Chat, Canvas, Moving around, Dialogs and viewers), then
   Plugins: each plugin command, with the plugin's default key if it has one.
-- Change records the next key press that carries ⌘/Ctrl (or ⌃ on a Mac);
-  Escape cancels. The row then says "You" and offers Reset; a default or
-  plugin key offers Remove.
+- The key is the button: pressing it records the next key press that carries
+  ⌘/Ctrl (or ⌃ on a Mac); Escape cancels. Remove shows while it listens. A
+  changed row offers Reset.
 - A key used twice says "Also used by …" on both rows.
 - A recorded key works at once; the old key stops working.
 - A plugin's `contributes.keybindings` key runs its command.

@@ -39,7 +39,7 @@ export default async function connectors({ page, expect, step, open, api, phone,
       await expect(dialog.getByText(/Add a ready-made one below, or ask in any/)).toBeVisible()
       await expect(toAdd.getByRole("heading", { name: /^Add a connector \d+$/ })).toBeVisible({ timeout: 15_000 })
       await expect(toAdd.getByRole("listitem")).toHaveCount(5) // four, and Show N more
-      await toAdd.getByRole("button", { name: /^Show \d+ more$/ }).click()
+      await toAdd.getByRole("button", { name: /^Show all \d+$/ }).click()
       await expect(readyMade("Canva")).toBeVisible()
     })
 

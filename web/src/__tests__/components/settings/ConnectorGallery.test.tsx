@@ -88,9 +88,9 @@ describe('ConnectorGallery', () => {
     expect(within(row('keyed')).getByRole('button', { name: 'Add with key' })).toBeTruthy()
     expect(within(row('linear')).getByRole('button', { name: 'Update' })).toBeTruthy()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 6' }))
     expect(row('canva')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull()
   })
 
   it('shows the host each connector connects to, so a renamed entry cannot hide where it goes', async () => {

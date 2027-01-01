@@ -9,7 +9,7 @@ import { TEXT } from '@/components/ui/panel-tokens'
 import type { VoiceFailure } from '@/lib/voice/dictation-state'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { readyLanguages, useVoiceStore } from '@/stores/useVoiceStore'
-import { LANGUAGES, type VoiceLanguage } from '@/utils/voice/models'
+import { offeredLanguages } from './offered-languages'
 import { VoiceLanguageRow } from './VoiceLanguageRow'
 
 const FAILURES: Record<VoiceFailure, { title: string; body: string; retry: boolean }> = {
@@ -24,15 +24,6 @@ const FAILURES: Record<VoiceFailure, { title: string; body: string; retry: boole
   busy: { title: 'The microphone is in use', body: 'Another app may be holding it. Close that app, then try again.', retry: true },
   silent: { title: "OpenAgentd can't hear you", body: "No sound comes from the microphone. Check the sound input in the system's settings, then try again. What was heard so far is in the message.", retry: true },
   engine: { title: 'Speech recognition stopped', body: 'What was heard so far is in the message.', retry: true },
-}
-
-/** English, Vietnamese, and the language of this device when it is another one that can be spoken. */
-function offered(): VoiceLanguage[] {
-  const own = navigator.languages.flatMap((tag) => {
-    const base = tag.split('-')[0]
-    return LANGUAGES.filter(({ code }) => code === tag || code === base || code.startsWith(`${base}-`)).slice(0, 1)
-  })
-  return [...new Set([...own.slice(0, 1), ...LANGUAGES.slice(0, 2)])]
 }
 
 export function VoiceCard({ failure, onStart, onClose }: { failure: VoiceFailure | null; onStart: () => void; onClose: () => void }) {
@@ -57,7 +48,7 @@ export function VoiceCard({ failure, onStart, onClose }: { failure: VoiceFailure
         <p className={TEXT.body}>Speech becomes text on this device. Audio never leaves it. Pick a language to download once.</p>
       </div>
       <div className="divide-y divide-(--color-border-subtle)">
-        {offered().map((language) => <VoiceLanguageRow key={language.code} language={language} className="py-2" />)}
+        {offeredLanguages().map((language) => <VoiceLanguageRow key={language.code} language={language} className="py-2" />)}
       </div>
       <div className="flex items-center justify-between gap-2">
         <Button type="button" variant="quiet" onClick={() => { onClose(); useSettingsStore.getState().openSettings('voice') }}>More languages</Button>

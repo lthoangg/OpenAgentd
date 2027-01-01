@@ -192,12 +192,12 @@ describe('PluginMarketplace', () => {
     expect(useSettingsStore.getState().pluginToInstall).toBeNull()
   })
 
-  it('shows four, then the rest on Show more', async () => {
+  it('shows four, then the rest on Show all', async () => {
     serve({ source: 'cloud', plugins: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => plugin({ id: `p-${id}`, name: `Plugin ${id}` })) })
     renderCard()
     await screen.findByRole('listitem', { name: 'Plugin a' })
     expect(screen.queryByRole('listitem', { name: 'Plugin e' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Show all \d+$/ }))
     expect(screen.getByRole('listitem', { name: 'Plugin f' })).toBeInTheDocument()
   })
 

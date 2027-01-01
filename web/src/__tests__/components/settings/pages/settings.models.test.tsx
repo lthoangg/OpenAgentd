@@ -513,7 +513,7 @@ describe('ModelsSettingsPage', () => {
       expect(withModels.querySelector('[data-provider="agentd"]')).not.toBeNull()
     })
 
-    it('shows a few providers to add, then Show N more', async () => {
+    it('shows a few providers to add, then Show all N', async () => {
       useProviders([
         provider('Alpha'),
         ...['Delta', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'].map((id) => provider(id, { is_configured: false, is_saved: false, is_reachable: null })),
@@ -521,10 +521,10 @@ describe('ModelsSettingsPage', () => {
       renderPage()
       const add = await screen.findByRole('region', { name: 'Add a provider 6' })
       expect(within(add).queryByRole('button', { name: /Juliet/ })).toBeNull()
-      fireEvent.click(within(add).getByRole('button', { name: 'Show 2 more' }))
+      fireEvent.click(within(add).getByRole('button', { name: /^Show all \d+$/ }))
       expect(within(add).getByRole('button', { name: /Juliet/ })).toBeTruthy()
       expect(within(add).getByRole('button', { name: /Kilo/ })).toBeTruthy()
-      expect(within(add).queryByRole('button', { name: /Show \d+ more/ })).toBeNull()
+      expect(within(add).queryByRole('button', { name: /^Show all/ })).toBeNull()
     })
 
     it('filters every group from one field at the top, and says when none match', async () => {

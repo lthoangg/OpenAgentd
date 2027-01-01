@@ -18,7 +18,7 @@ import { useQuestionsPart } from '@/components/settings/pages/sessions/questions
 import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
 function QuestionsSettingsPage() {
-  return <SettingsPartsPage title="Chats" description="Names, summaries, goals, questions and history." parts={[useQuestionsPart()]} />
+  return <SettingsPartsPage title="Chats" parts={[useQuestionsPart()]} />
 }
 
 const server = useSettingsServer()

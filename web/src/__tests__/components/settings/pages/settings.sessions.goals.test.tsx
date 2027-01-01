@@ -19,7 +19,7 @@ import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
 /** The Goals part alone, in the shell the Sessions page gives it. */
 function GoalsSettingsPage() {
-  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useGoalsPart()]} />
+  return <SettingsPartsPage title="Sessions" parts={[useGoalsPart()]} />
 }
 
 const server = useSettingsServer()

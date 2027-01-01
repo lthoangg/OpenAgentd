@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { cn } from '@/lib/utils'
-import { downloadBytes, modelState, readyLanguages, useVoiceStore } from '@/stores/useVoiceStore'
+import { languageBytes, modelState, readyLanguages, useVoiceStore } from '@/stores/useVoiceStore'
 import { formatBytes } from '@/utils/format'
 import type { VoiceLanguage } from '@/utils/voice/models'
 
@@ -21,7 +21,7 @@ export function VoiceLanguageRow({ language, removable = false, className }: { l
         <p className={TEXT.label}>{name}</p>
         {model.kind === 'downloading' ? (
           <>
-            <p className={cn(TEXT.hint, 'tabular-nums')}>{formatBytes(model.received)} of {formatBytes(model.total)}</p>
+            <p className={cn(TEXT.hint, 'tabular-nums')}>{Math.floor((model.received / model.total) * 100)}% of {formatBytes(languageBytes(language))}</p>
             <div
               role="progressbar"
               aria-label={`Downloading ${name}`}
@@ -36,7 +36,7 @@ export function VoiceLanguageRow({ language, removable = false, className }: { l
         ) : model.kind === 'failed' ? (
           <p role="alert" className="text-meta leading-relaxed text-(--color-error)">{model.message}</p>
         ) : (
-          <p className={TEXT.hint}>{model.kind === 'ready' ? (added ? formatBytes(language.model.bytes) : 'Comes with a language already here') : formatBytes(downloadBytes(voice.voiceModels, language))}</p>
+          <p className={TEXT.hint}>{model.kind === 'ready' && !added ? 'Comes with a language already here' : formatBytes(languageBytes(language))}</p>
         )}
       </div>
       {model.kind === 'downloading' ? (

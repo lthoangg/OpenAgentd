@@ -9,7 +9,7 @@ import { SearchBar } from '@/components/ui/search-bar'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionCard } from '@/components/ui/section-card'
-import { DisclosureButton } from '@/components/ui/link-row'
+import { ShowAllRow } from '@/components/ui/link-row'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { PINNED_FILTER, TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
@@ -39,7 +39,7 @@ function matchesQuery(p: ProviderInfo, q: string): boolean {
     matchingModelCount(p, q) > 0
 }
 
-/** Providers to add shown before "Show N more" while the filter is empty. */
+/** Providers to add shown before "Show all N" while the filter is empty. */
 export const ADD_PROVIDERS_SHOWN = 4
 
 // ─── Page ───────────────────────────────────────────────────────────────────
@@ -154,9 +154,7 @@ export function ModelsSettingsPage() {
                       key: 'show-more',
                       open: false,
                       node: (
-                        <DisclosureButton open={false} controls="providers-add" onClick={() => setShowAll(true)} className="min-h-11 items-center px-3 md:px-4">
-                          <span className={TEXT.label}>{`Show ${more} more`}</span>
-                        </DisclosureButton>
+                        <ShowAllRow total={toAdd.length} controls="providers-add" onClick={() => setShowAll(true)} />
                       ),
                     }]
                   : []),

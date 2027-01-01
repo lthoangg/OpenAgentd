@@ -23,11 +23,13 @@ describe('PanelRow', () => {
     expect(row.className).not.toContain('flex-col')
   })
 
-  it('stacks other controls under the label on a phone', () => {
-    const { container } = render(
-      <PanelRow label="Name" htmlFor="n"><input id="n" /></PanelRow>,
-    )
-    expect((container.firstElementChild as HTMLElement).className.split(/\s+/)).toContain('flex-col')
+  it('stacks other controls under a description on a phone, and keeps them beside a label alone where they fit', () => {
+    const described = render(<PanelRow label="Name" htmlFor="n" description="What it is called."><input id="n" /></PanelRow>)
+    expect((described.container.firstElementChild as HTMLElement).className.split(/\s+/)).toContain('flex-col')
+    const bare = render(<PanelRow label="Theme"><button>Dark</button></PanelRow>)
+    const classes = (bare.container.firstElementChild as HTMLElement).className.split(/\s+/)
+    expect(classes).toContain('flex-wrap')
+    expect(classes).not.toContain('flex-col')
   })
 
   it('keeps an inline number and its unit on the label line at every width', () => {

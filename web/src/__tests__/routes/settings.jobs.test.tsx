@@ -32,10 +32,10 @@ import { useSummariesPart } from '@/components/settings/pages/sessions/summaries
 
 /** One part alone, in the shell the Sessions page gives it. */
 function TitlesSettingsPage() {
-  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useTitlesPart()]} />
+  return <SettingsPartsPage title="Sessions" parts={[useTitlesPart()]} />
 }
 function ContextSettingsPage() {
-  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useSummariesPart()]} />
+  return <SettingsPartsPage title="Sessions" parts={[useSummariesPart()]} />
 }
 
 const server = setupServer()

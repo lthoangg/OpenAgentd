@@ -51,13 +51,13 @@ function PanelSection({
   // every card and make each title a second label for the field it contains.
   return (
     <section className="space-y-2 md:space-y-3" {...props}>
-      {/* A bare heading centres on its actions; a described one sits on their baseline. */}
+      {/* A bare heading centres on its actions; a described one sits on their baseline. A phone gives a search its own line. */}
       <div className={cn('flex flex-wrap gap-x-4 gap-y-2', description ? 'items-end' : 'items-center')}>
         <div className="min-w-0 flex-1 select-none">
           <h2 className={TEXT.title}>{title}</h2>
           {description && <p className={cn('mt-1 max-w-prose', TEXT.hint)}>{description}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:has-[input]:w-full">{actions}</div>}
       </div>
       <SectionCard className={className}>
         <div

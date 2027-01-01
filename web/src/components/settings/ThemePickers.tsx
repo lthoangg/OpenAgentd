@@ -159,7 +159,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
                 id={optionId(index)}
                 role="option"
                 aria-selected={selected}
-                aria-label={`${option.name} · ${option.source}`}
+                aria-label={`${option.name}, ${option.source}`}
                 {...hoverIntent(() => setActive(index))}
                 onClick={() => choose(index)}
                 data-highlighted={index === highlighted ? '' : undefined}
@@ -197,7 +197,7 @@ export function ThemePickers() {
     ]
     const current = choice[mode]
     return (
-      <PanelRow label={label} description={`Used when the mode is ${mode}.`}>
+      <PanelRow label={label}>
         <ThemeSelect label={label} value={current?.id ?? PAPER} valueName={current?.name ?? 'Paper'} options={options} onChange={pick(mode)} />
       </PanelRow>
     )

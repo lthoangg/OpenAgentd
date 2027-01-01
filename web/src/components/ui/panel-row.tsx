@@ -1,8 +1,9 @@
 /**
  * PanelRow — one setting: label and description on the left, its control
- * on the right. Stacks on phones, or always with `stack` for controls too wide
- * to sit beside the text (a full-width input, a list). A lone `Switch` never
- * stacks: it sits right of its label at every width, as in iOS Settings.
+ * on the right. A phone puts the control under a description, and beside a
+ * label alone where it fits. `stack` puts it under the text at every width,
+ * for controls too wide to sit beside it (a full-width input, a list). A lone
+ * `Switch` never stacks, as in iOS Settings.
  *
  *   <PanelRow label="Theme" description="…">
  *     <SegmentedControl … />
@@ -54,7 +55,7 @@ export function PanelRow({
   ) : (
     <p id={labelId} className={labelClass}>{label}</p>
   )
-  const notes = (
+  const notes = (description || error) && (
     <>
       {description && <div className={cn('mt-1 max-w-prose', TEXT.hint)}>{description}</div>}
       {error && <p className="mt-1 text-meta leading-relaxed text-(--color-error)">{error}</p>}
@@ -76,21 +77,21 @@ export function PanelRow({
       >
         <div className="min-w-0">{labelEl}</div>
         <div className="flex shrink-0 items-center justify-end gap-2 md:row-span-2">{children}</div>
-        {(description || error) && <div className="col-span-2 min-w-0 md:col-span-1">{notes}</div>}
+        {notes && <div className="col-span-2 min-w-0 md:col-span-1">{notes}</div>}
       </div>
     )
   }
   return (
     <div
       className={cn(
-        'flex min-h-(--phone-row) md:min-h-12',
+        'flex min-h-(--phone-row) gap-2 md:min-h-12 md:gap-3',
         ROW_PAD,
-        'flex-col gap-2 md:gap-3',
-        !stack && 'sm:flex-row sm:items-center sm:justify-between sm:gap-8',
+        !stack && !notes ? 'flex-row flex-wrap items-center justify-between sm:flex-nowrap sm:gap-8' : 'flex-col',
+        !stack && Boolean(notes) && 'sm:flex-row sm:items-center sm:justify-between sm:gap-8',
         className,
       )}
     >
-      <div className="min-w-0 flex-1">
+      <div className={cn('min-w-0', notes || stack ? 'flex-1' : 'grow sm:flex-1')}>
         {labelEl}
         {notes}
       </div>

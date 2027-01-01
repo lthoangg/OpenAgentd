@@ -176,8 +176,8 @@ Settings adds its own shell on top:
   model of that name, its subline says "1 model matches", and opening it
   shows those models).
   Below it three groups: **Connected** (a key, a sign-in or a running local
-  server, shown in pickers), **Hidden from pickers** (connected), then **Add a provider**: the first four and "Show N
-  more" for the rest. The group says how a provider stands, so a row adds a
+  server, shown in pickers), **Hidden from pickers** (connected), then **Add a provider**: the first four and "Show all
+  N" for the rest. The group says how a provider stands, so a row adds a
   word only for what is broken ("Key rejected", "Unreachable", in red at the
   right). A provider to add shows Connect there instead. An open provider is a
   card of its own, 8px from the rows around it, so its end is plain. Inside
@@ -188,7 +188,10 @@ Settings adds its own shell on top:
   outside the app). A right-hand chevron always means "opens a page". A row
   that opens details in place is a `DisclosureButton` with the chevron on
   the left, its body in a `Collapsible` (a provider, a plugin folder, a
-  tool). Lists are text only: no icons in rows.
+  tool). A list cut short ends in `ShowAllRow` ("Show all 78"). Lists are
+  text only: no icons in rows. A shortcut's key is the button that changes it.
+- **Notes.** A page's line under its title, and a row's under its label, say
+  what the name does not ("For this device only"), or are left out.
 - **Phones.** Settings opens on the list of pages. Each opens full-screen,
   with Back in the overlay header. A skill or connector editor brings its
   own Back, so the overlay's Back hides while one is open: one Back on

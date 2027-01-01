@@ -9,7 +9,9 @@
  *   and turns as the row folds open; the body goes in a `Collapsible`
  *   (design/motion.md → folds), so every fold in Settings moves the same.
  *
- * Both hover with the one quiet wash on a mouse only (a tap would leave it
+ * - `ShowAllRow` ends a list cut short: it shows the rest in place.
+ *
+ * They hover with the one quiet wash on a mouse only (a tap would leave it
  * stuck on touch), darken while pressed, and take the app's focus outline,
  * inset so the card does not clip it.
  */
@@ -93,5 +95,14 @@ export function DisclosureButton({ open, controls, children, className, type = '
       <FoldChevron open={open} className="mt-0.5" />
       {children}
     </button>
+  )
+}
+
+/** The last row of a list that shows only its first few; the caller lists every item once it is pressed. */
+export function ShowAllRow({ total, controls, onClick }: { total: number; controls: string; onClick: () => void }) {
+  return (
+    <DisclosureButton open={false} controls={controls} onClick={onClick} className="min-h-11 items-center px-3 md:px-4">
+      <span className={TEXT.label}>{`Show all ${total}`}</span>
+    </DisclosureButton>
   )
 }

@@ -18,6 +18,7 @@ import { ThemePickers } from '@/components/settings/ThemePickers'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useThemePreference } from '@/hooks/useThemePreference'
 import { CHAT_WIDTHS, PREVIEW_OPENS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
@@ -51,14 +52,16 @@ export function AppearanceSettingsPage() {
   const { preference, setPreference } = useThemePreference()
   const textSize = useDisplayPrefsStore((s) => s.textSize)
   const setTextSize = useDisplayPrefsStore((s) => s.setTextSize)
+  // A mouse has no system text size that reaches the app.
+  const touch = useTouchFirst()
   return (
-    <SettingsPage title="Appearance" description="How the app looks on this device. Each change applies at once.">
+    <SettingsPage title="Appearance" description="For this device only.">
       <Rows>
-        <PanelRow label="Theme" description="Follow the system, or always use light or dark.">
+        <PanelRow label="Theme">
           <SegmentedChoice label="Theme" options={THEME_OPTIONS} value={preference} onChange={setPreference} />
         </PanelRow>
         <ThemePickers />
-        <PanelRow label="Text size" description="On phones and tablets, the system text size adds to it.">
+        <PanelRow label="Text size" description={touch ? 'The system text size adds to it.' : undefined}>
           <SegmentedChoice label="Text size" options={TEXT_SIZES} value={textSize} onChange={setTextSize} />
         </PanelRow>
       </Rows>
@@ -76,13 +79,13 @@ export function ChatSettingsPage() {
   const previewOpen = useDisplayPrefsStore((s) => s.previewOpen)
   const setPreviewOpen = useDisplayPrefsStore((s) => s.setPreviewOpen)
   return (
-    <SettingsPage title="Session view" description="How sessions show on this device. Each change applies at once.">
+    <SettingsPage title="Session view" description="For this device only.">
       <Rows>
         <PanelRow label="Detail" description="Simple shows answers and folds the work. Full shows every step and number.">
           <SegmentedChoice label="Detail" options={TRANSCRIPT_STYLES} value={transcriptStyle} onChange={setTranscriptStyle} />
         </PanelRow>
         {!phone && (
-          <PanelRow label="Chat width" description="Full lets sessions fill their panel, for wide tables and code.">
+          <PanelRow label="Chat width" description="Full gives wide tables and code more room.">
             <SegmentedChoice label="Chat width" options={CHAT_WIDTHS} value={chatWidth} onChange={setChatWidth} />
           </PanelRow>
         )}

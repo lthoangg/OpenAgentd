@@ -1,7 +1,7 @@
 /**
  * Settings → Keyboard shortcuts: every app shortcut and every plugin
- * command, with the key in use, where it comes from (the app, a plugin, or
- * you) and a way to record another or go back to the default. The keymap
+ * command, with the key in use. The key is the button that records another
+ * one; Remove shows while it listens, Reset beside a key you changed. The keymap
  * lives on the server (`/settings/keybindings`), so every app connected to
  * it uses the same keys. A key must carry ⌘/Ctrl (or ⌃ on a Mac), so no
  * shortcut ever fires while someone types; copy, paste, undo and quit keys
@@ -9,14 +9,13 @@
  * change applies to the keymap the server holds at that moment.
  *
  * The recorder takes keys on its button, which it focuses itself (Safari
- * and WebKit do not focus a clicked button); a status line says what it
- * waits for and what it saved.
+ * and WebKit do not focus a clicked button), and its row says what it waits
+ * for. A status line tells a screen reader that, and what was saved.
  */
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { SectionCard, SectionCardHeader } from '@/components/ui/section-card'
 import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
 import { cn } from '@/lib/utils'
 import { SearchBar } from '@/components/ui/search-bar'
 import { TEXT } from '@/components/ui/panel-tokens'
@@ -40,8 +39,6 @@ interface Row {
   key: string | null
   /** The key it has without the user's binding. */
   defaultKey: string | null
-  /** "Default", a plugin's name, or "You". */
-  source: string
   mine: boolean
 }
 
@@ -70,9 +67,9 @@ export function KeyboardSettingsPage() {
 
   const groups = useMemo<Group[]>(() => {
     const mine = new Map(keymap.bindings.map((b) => [b.command, b.key]))
-    const row = (command: string, text: string, defaultKey: string | null, defaultSource: string): Row => {
+    const row = (command: string, text: string, defaultKey: string | null): Row => {
       const has = mine.has(command)
-      return { command, label: text, key: has ? mine.get(command) ?? null : defaultKey, defaultKey, source: has ? 'You' : defaultKey ? defaultSource : 'Not set', mine: has }
+      return { command, label: text, key: has ? mine.get(command) ?? null : defaultKey, defaultKey, mine: has }
     }
     const app: Group[] = shortcutHelp(os, { desktopApp: true })
       .map((group) => ({
@@ -81,13 +78,13 @@ export function KeyboardSettingsPage() {
           .filter((entry) => entry.shortcuts?.length === 1)
           .map((entry) => {
             const name = entry.shortcuts![0] as AppShortcutName
-            return row(appCommandId(name), entry.label, shortcutKey(DEFAULT_APP_SHORTCUTS[name]), 'Default')
+            return row(appCommandId(name), entry.label, shortcutKey(DEFAULT_APP_SHORTCUTS[name]))
           }),
       }))
       .filter((group) => group.rows.length > 0)
     const plugins: Row[] = (contributions?.plugins ?? []).flatMap((c) => {
       const defaults = new Map((c.keybindings ?? []).map((k) => [k.command, k.key]))
-      return c.commands.map((cmd) => row(pluginCommandId(c.plugin, cmd.id), `${cmd.title} (${c.plugin})`, defaults.get(cmd.id) ?? null, c.plugin))
+      return c.commands.map((cmd) => row(pluginCommandId(c.plugin, cmd.id), `${cmd.title} (${c.plugin})`, defaults.get(cmd.id) ?? null))
     })
     return plugins.length > 0 ? [...app, { title: 'Plugins', rows: plugins }] : app
   }, [contributions, keymap, os])
@@ -118,15 +115,12 @@ export function KeyboardSettingsPage() {
     }
     focusQuietly(event.currentTarget)
     setRecording(row.command)
-    setStatus(`Press the new keys for ${row.label}, or Escape to cancel.`)
+    setStatus(`Press the new keys for ${row.label}. Escape cancels.`)
   }
 
   const onRecordKey = (row: Row) => (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    // Tab leaves the recorder, so a keyboard user is never trapped in it.
-    if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey) {
-      stopRecording()
-      return
-    }
+    // Tab goes on to the next control, so a keyboard user is never trapped.
+    if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey) return
     // The key belongs to the recorder: no shortcut runs while it listens.
     event.preventDefault()
     event.stopPropagation()
@@ -150,7 +144,7 @@ export function KeyboardSettingsPage() {
 
   if (!supported && !asking) {
     return (
-      <SettingsPage title="Keyboard shortcuts" description="This server is older than custom shortcuts. Update OpenAgentd on it to change them.">
+      <SettingsPage title="Keyboard shortcuts" description="OpenAgentd on this computer is older than custom shortcuts. Update it to change them.">
         {null}
       </SettingsPage>
     )
@@ -159,13 +153,13 @@ export function KeyboardSettingsPage() {
   return (
     <SettingsPage
       title="Keyboard shortcuts"
-      description={`Change any shortcut. Every app connected to this server uses the same keys. A shortcut needs ${isPrimaryModifierOS(os) ? 'the Command or Control key' : 'the Ctrl key'}, so none fires while you type.`}
+      description="Every app connected to this computer uses the same keys."
       loading={asking || isLoading}
       error={data ? null : error}
     >
       <div className="flex flex-col gap-4">
         <SearchBar label="Search shortcuts" value={query} onSearch={setQuery} onChange={(e) => setQuery(e.target.value)} />
-        <p role="status" className={status ? TEXT.hint : 'sr-only'}>{status}</p>
+        <p role="status" className="sr-only">{status}</p>
         {shown.map((group) => (
           <SectionCard key={group.title}>
             <SectionCardHeader>{group.title}</SectionCardHeader>
@@ -174,32 +168,50 @@ export function KeyboardSettingsPage() {
                 const clash = row.key ? conflicts.get(row.key.toLowerCase())?.filter((c) => c !== row.command) : undefined
                 const listening = recording === row.command
                 return (
-                  <li key={row.command} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 md:px-4">
+                  <li
+                    key={row.command}
+                    className="flex min-h-(--phone-row) flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:min-h-12 md:px-4"
+                    onBlur={(event) => { if (listening && !event.currentTarget.contains(event.relatedTarget)) stopRecording() }}
+                  >
                     <div className="min-w-0 flex-1">
-                      {/* "workspace/session" has no space to break at: it ran into its key chip. */}
+                      {/* "workspace/session" has no space to break at: it ran into its key. */}
                       <p className={cn(TEXT.label, '[overflow-wrap:anywhere]')}>{row.label}</p>
-                      <p className={TEXT.hint}>{row.source}</p>
+                      {listening && <p aria-hidden="true" className={TEXT.hint}>{status.replace(` for ${row.label}`, '')}</p>}
                       {clash && clash.length > 0 && (
                         <p className="text-meta text-(--color-error)">Also used by {clash.map((c) => names.get(c) ?? c).join(', ')}</p>
                       )}
                     </div>
-                    {row.key ? <Kbd>{label(row.key, os)}</Kbd> : <span className={TEXT.hint}>None</span>}
+                    {listening && row.key && (
+                      <Button
+                        type="button"
+                        variant="quiet"
+                        aria-label={`Remove the shortcut for ${row.label}`}
+                        // A mouse press keeps the focus in the row, so the button is still there for its click.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={(event) => {
+                          // It goes away with the recorder: the key's button takes the focus.
+                          focusQuietly(event.currentTarget.nextElementSibling as HTMLElement)
+                          setRecording(null)
+                          store(row.command, null, `${row.label}: no shortcut`)
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                    {row.mine && !listening && (
+                      <Button type="button" variant="quiet" aria-label={`Reset ${row.label}`} disabled={!data} onClick={() => store(row.command, undefined, `${row.label}: back to its default`)}>Reset</Button>
+                    )}
                     <Button
                       type="button"
                       variant={listening ? 'primary' : 'secondary'}
-                      aria-label={listening ? `Press the new keys for ${row.label}` : `Change the shortcut for ${row.label}`}
+                      aria-label={listening ? `Press the new keys for ${row.label}` : `Change the shortcut for ${row.label}, now ${label(row.key, os) || 'none'}`}
                       disabled={!data}
                       onClick={startRecording(row)}
                       onKeyDown={listening ? onRecordKey(row) : undefined}
-                      onBlur={() => listening && stopRecording()}
+                      className="min-w-12 justify-center"
                     >
-                      {listening ? 'Press keys…' : 'Change'}
+                      {listening ? 'Press keys' : label(row.key, os) || 'None'}
                     </Button>
-                    {row.mine ? (
-                      <Button type="button" variant="quiet" aria-label={`Reset ${row.label}`} disabled={!data} onClick={() => store(row.command, undefined, `${row.label}: back to its default`)}>Reset</Button>
-                    ) : row.key ? (
-                      <Button type="button" variant="quiet" aria-label={`Remove the shortcut for ${row.label}`} disabled={!data} onClick={() => store(row.command, null, `${row.label}: no shortcut`)}>Remove</Button>
-                    ) : null}
                   </li>
                 )
               })}

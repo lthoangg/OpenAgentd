@@ -193,12 +193,12 @@ fn shell_outcome(result: Option<&str>, failed: Option<bool>, background: bool) -
         (format!("timed out after {t}"), true)
     } else {
         // A long result was moved to a file: only its row says how it ended.
-        let outcome = match failed {
-            Some(true) => "failed",
-            Some(false) => "succeeded",
-            None => "ended, outcome not shown",
-        };
-        (outcome.into(), true)
+        // A Stop leaves a row that says neither, and so did older releases.
+        match failed {
+            Some(true) => ("failed".into(), true),
+            Some(false) => ("succeeded".into(), true),
+            None => ("no outcome recorded (it was stopped, or ran before outcomes were kept)".into(), false),
+        }
     }
 }
 

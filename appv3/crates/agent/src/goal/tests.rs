@@ -476,6 +476,22 @@ fn the_runtime_log_shows_how_a_background_command_ended() {
     assert!(stopped.contains("5. background command 2 (`make 'verify'`) ended: stopped by the human\nPatched after the last finished command: a.rs."), "{stopped}");
 }
 
+/// The row of a call a Stop ended holds what it had printed and no outcome:
+/// it proves nothing about the files changed before it.
+#[test]
+fn the_runtime_log_does_not_count_a_stopped_command_as_finished() {
+    let patch = json!({"patch_text": "*** Begin Patch\n*** Add File: a.rs\n+x\n*** End Patch"});
+    let history = [
+        objective("g"),
+        calls(&[("p", "patch", patch)]),
+        result("p", "Success."),
+        calls(&[("s", "shell", json!({"command": "make verify"}))]),
+        result("s", "test 1 ok\n\nCancelled by the human after 3.0 seconds."),
+    ];
+    let log = runtime_log(&history, "g");
+    assert!(log.contains("\n2. ran `make verify`: no outcome recorded") && log.contains("\nPatched after the last finished command: a.rs."), "{log}");
+}
+
 #[test]
 fn the_runtime_log_names_files_changed_after_the_last_command_and_keeps_short() {
     let patch = |path: &str| json!({"patch_text": format!("*** Begin Patch\n*** Add File: {path}\n+x\n*** End Patch")});
@@ -556,7 +572,7 @@ fn a_result_moved_to_a_file_still_says_how_the_command_ended() {
     };
     assert!(ended(Some(false)).contains("ran `make verify`: succeeded\n"));
     assert!(ended(Some(true)).contains("ran `make verify`: failed\n"));
-    assert!(ended(None).contains("ran `make verify`: ended, outcome not shown\n"), "a row from before the record");
+    assert!(ended(None).contains("ran `make verify`: no outcome recorded (it was stopped, or ran before outcomes were kept)\n"), "{}", ended(None));
 }
 
 /// Older steps are cut to the latest run of each command and the latest

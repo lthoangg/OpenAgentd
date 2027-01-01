@@ -729,7 +729,8 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       ) : accountParts ? accountParts('in_use') : null}
       {(!loaded || localRows.length > 0 || addRow) && (
         <ComputerGroup id="local" title="Local servers" note={isDesktopShell() ? 'This computer and ones added by address' : 'Added by address'}>
-          {loaded ? localRows : <ServerRowsSkeleton />}
+          {/* A hidden host (the phone's Computers screen beside a chat) stands still. */}
+          {loaded ? localRows : active ? <ServerRowsSkeleton /> : null}
           {loaded || canScanQr() ? addRow : null}
         </ComputerGroup>
       )}

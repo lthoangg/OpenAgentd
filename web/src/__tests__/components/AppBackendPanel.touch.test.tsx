@@ -66,6 +66,11 @@ describe('Servers rows on touch', () => {
     expect(screen.queryByRole('status', { name: 'Loading computers' })).toBeNull()
   })
 
+  it('draws no placeholders while its screen is hidden: they would pulse for as long as a chat is open', () => {
+    render(<AppBackendPanel active={false} />)
+    expect(screen.queryByRole('status', { name: 'Loading computers' })).toBeNull()
+  })
+
   it('shows the placeholders, and takes no scan, until the first read lands', async () => {
     let release = () => {}
     holdStatus = new Promise<void>((resolve) => { release = resolve })

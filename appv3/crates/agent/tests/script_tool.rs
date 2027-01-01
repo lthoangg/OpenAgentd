@@ -123,6 +123,11 @@ impl Run {
         let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
         rows.iter().find(|r| r.tool_call_id.as_deref() == Some(id)).and_then(|r| r.content.clone()).expect("stored tool result")
     }
+    /// What the saved row of call `id` records about its failure.
+    async fn recorded_failure(&self, id: &str) -> Option<bool> {
+        let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
+        rows.iter().find(|r| r.tool_call_id.as_deref() == Some(id)).expect("a saved row").extra_json()?.get("failed")?.as_bool()
+    }
     async fn stored_parts(&self, id: &str) -> Option<Vec<ContentBlock>> {
         let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
         let msgs = appv3_agent::history::rows_to_llm_messages(rows);
@@ -540,4 +545,34 @@ async fn file_tools_reach_the_app_state() {
         assert!(text.contains("NO_DENY_TEST_KEY"), "{id}: {text}");
     }
     assert!(run.result("r2").contains("data dir is readable"), "{}", run.result("r2"));
+}
+
+/// Whether a call failed is what the run saw, kept on the row beside the text
+/// the model reads.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn tool_rows_record_failure() {
+    recorder();
+    let ws = workspace("row-failure");
+    std::fs::write(ws.join("empty.txt"), "").unwrap();
+    std::fs::write(ws.join("looks-bad.txt"), "Error: this is the file's own text\n").unwrap();
+    let shell = |command: &str, timeout: u64| json!({"command": command, "timeout": timeout}).to_string();
+    let (ok, exits, slow) = (shell("echo hi", 20), shell("echo no && exit 3", 20), shell("sleep 5", 1));
+    let list: Vec<ToolRef> = tools().into_iter().chain([Arc::new(appv3_tools::shell::ShellTool) as ToolRef]).collect();
+    let calls = [
+        ("empty", "read", r#"{"path":"empty.txt"}"#),
+        ("looks-bad", "read", r#"{"path":"looks-bad.txt"}"#),
+        ("ran", "shell", ok.as_str()),
+        ("missing", "read", r#"{"path":"missing.txt"}"#),
+        ("unknown", "teleport", "{}"),
+        ("blocked", "read", r#"{"path":"blocked.txt"}"#),
+        ("exited", "shell", exits.as_str()),
+        ("timed-out", "shell", slow.as_str()),
+    ];
+
+    let run = turn_with_tools("row-failure", &ws, list, &calls).await;
+
+    for (id, failed) in [("empty", false), ("looks-bad", false), ("ran", false), ("missing", true), ("unknown", true), ("blocked", true), ("exited", true), ("timed-out", true)] {
+        assert_eq!(run.recorded_failure(id).await, Some(failed), "{id}: {}", run.result(id));
+    }
+    assert_eq!(run.result("exited"), "[Failed — exit code 3]\n\nno\n", "the text the model reads stays as it was");
 }

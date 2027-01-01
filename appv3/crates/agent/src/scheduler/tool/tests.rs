@@ -38,7 +38,8 @@ async fn schedule_tool_create_and_update() {
     // ── update ── (same test: the scheduler is a process-wide singleton)
     async fn run(ctx: &ToolContext, args: serde_json::Value) -> String {
         match ScheduleTaskTool.run(ctx, args).await {
-            Ok(ToolOutput::Text(t)) => t,
+            Ok(ToolOutput::Text(t)) if !t.starts_with("Error:") => t,
+            Ok(ToolOutput::Failed(t)) => t,
             Err(e) => format!("ERR {e:?}"),
             other => panic!("unexpected: {other:?}"),
         }

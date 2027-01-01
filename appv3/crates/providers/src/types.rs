@@ -111,6 +111,10 @@ pub struct EncryptedReasoningItem {
 
 // ── Messages ────────────────────────────────────────────────────────────────
 
+/// `extra` key of a tool row: whether the call failed, as the run saw it.
+/// Rows from before it was kept have none (see [`MessageMeta::tool_failed`]).
+pub const TOOL_FAILED_KEY: &str = "failed";
+
 /// Internal flags carried by every message (never serialised to providers).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MessageMeta {
@@ -130,6 +134,10 @@ impl Default for MessageMeta {
 }
 
 impl MessageMeta {
+    /// Whether this tool row's call failed; `None` when the row does not say.
+    pub fn tool_failed(&self) -> Option<bool> {
+        self.extra.as_ref()?.get(TOOL_FAILED_KEY)?.as_bool()
+    }
     pub fn is_summary(&self) -> bool {
         self.kind == "summary"
     }

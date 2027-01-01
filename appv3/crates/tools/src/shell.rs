@@ -789,7 +789,7 @@ impl Tool for ShellTool {
                 "\n\n<shell_metadata>\nThe command exited, but a process it started is still running in the background and holds its output; that output is not shown. Send a long-running process's output to a file (`cmd > out.log 2>&1 &`), or start it with background=true.\n</shell_metadata>",
             );
         }
-        Ok(ToolOutput::Text(result))
+        Ok(if ok && !aborted { ToolOutput::Text(result) } else { ToolOutput::Failed(result) })
     }
 }
 

@@ -108,12 +108,22 @@ impl ToolContext {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ToolOutput {
     Text(String),
-    Parts { parts: Vec<ContentBlock>, mcp_app: Option<Value> },
+    /// What the model reads of a call that ran and failed, such as a command
+    /// with a non-zero exit. An error with no output of its own is a
+    /// [`ToolError`].
+    Failed(String),
+    Parts {
+        parts: Vec<ContentBlock>,
+        mcp_app: Option<Value>,
+    },
 }
 
 impl ToolOutput {
     pub fn text(s: impl Into<String>) -> Self {
         ToolOutput::Text(s.into())
+    }
+    pub fn failed(s: impl Into<String>) -> Self {
+        ToolOutput::Failed(s.into())
     }
 }
 
@@ -244,6 +254,9 @@ pub struct ExecOutcome {
     pub text: String,
     pub parts: Option<Vec<ContentBlock>>,
     pub mcp_app: Option<Value>,
+    /// The call did not do what it was asked. Known here only: the text of a
+    /// successful read can look like an error.
+    pub failed: bool,
 }
 
 /// Innermost executor: parse args, look up, run, coerce result, format errors.
@@ -282,10 +295,11 @@ pub async fn execute(tools: &ToolSet, ctx: &ToolContext, name: &str, raw_args: &
     }
     .await;
     let elapsed = start.elapsed().as_secs_f64();
+    let failed = matches!(res, Ok(ToolOutput::Failed(_)) | Err(_));
     match res {
-        Ok(ToolOutput::Text(t)) => {
+        Ok(ToolOutput::Text(t) | ToolOutput::Failed(t)) => {
             tracing::info!("tool_done agent={} tool={} elapsed={:.2}s result_len={}", ctx.agent_name, name, elapsed, t.chars().count());
-            Ok(ExecOutcome { text: t, parts: None, mcp_app: None })
+            Ok(ExecOutcome { text: t, parts: None, mcp_app: None, failed })
         }
         Ok(ToolOutput::Parts { mut parts, mcp_app }) => {
             // Tool images: shrink oversized ones and store PNGs as lossless WebP, off the runtime.
@@ -313,12 +327,12 @@ pub async fn execute(tools: &ToolSet, ctx: &ToolContext, name: &str, raw_args: &
                     .collect::<Vec<_>>()
                     .join(" ");
             }
-            Ok(ExecOutcome { text, parts: Some(parts), mcp_app })
+            Ok(ExecOutcome { text, parts: Some(parts), mcp_app, failed })
         }
         Err(ToolError::Suspended(s)) => Err(s),
         Err(e) => {
             tracing::warn!("tool_error agent={} tool={} elapsed={:.2}s error={}", ctx.agent_name, name, elapsed, e);
-            Ok(ExecOutcome { text: format!("Error: {e}"), parts: None, mcp_app: None })
+            Ok(ExecOutcome { text: format!("Error: {e}"), parts: None, mcp_app: None, failed })
         }
     }
 }

@@ -342,7 +342,7 @@ impl Tool for TeamTool {
         if !call.action.is_some_and(Action::changes_workspaces) {
             self.drop_fields_naming_here(&mut call, &current).await;
         }
-        let err = |e: String| Ok(ToolOutput::text(format!("Error: {e}")));
+        let err = |e: String| Ok(ToolOutput::failed(format!("Error: {e}")));
         match call.action.unwrap_or(Action::Send) {
             Action::AddWorkspace => match crate::workspace_changes::propose_add(&self.pool, call.workspace.as_deref().unwrap_or_default()).await {
                 Err(e) => err(e),
@@ -377,10 +377,11 @@ impl Tool for TeamTool {
                 }
             }
             Action::List => {
-                let reach = wm::list(&self.pool, &current, call.workspace.as_deref()).await.unwrap_or_else(|e| format!("Error: {e}"));
+                let listed = wm::list(&self.pool, &current, call.workspace.as_deref()).await;
                 if call.workspace.is_some() {
-                    return Ok(ToolOutput::text(reach));
+                    return listed.map_or_else(err, |text| Ok(ToolOutput::text(text)));
                 }
+                let reach = listed.unwrap_or_else(|e| format!("Error: {e}"));
                 Ok(ToolOutput::text(format!("{}\n\n{reach}", describe(&self.pool, &self.session_id, &current).await)))
             }
             Action::Stop => {

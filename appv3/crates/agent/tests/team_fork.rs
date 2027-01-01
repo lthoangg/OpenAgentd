@@ -22,7 +22,7 @@ use common::{wait_until, CopyRouter};
 
 fn text(out: ToolOutput) -> String {
     match out {
-        ToolOutput::Text(t) => t,
+        ToolOutput::Text(t) | ToolOutput::Failed(t) => t,
         other => panic!("expected text, got {other:?}"),
     }
 }

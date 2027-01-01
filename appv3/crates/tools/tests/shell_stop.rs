@@ -28,7 +28,7 @@ fn context(root: &std::path::Path) -> (ToolContext, String) {
 
 async fn text(ctx: &ToolContext, args: serde_json::Value) -> String {
     match ShellTool.run(ctx, args).await.unwrap() {
-        ToolOutput::Text(t) => t,
+        ToolOutput::Text(t) | ToolOutput::Failed(t) => t,
         other => panic!("{other:?}"),
     }
 }

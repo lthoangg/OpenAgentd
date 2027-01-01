@@ -98,10 +98,12 @@ pub fn wire(messages: &[ChatMessage]) -> Vec<String> {
     messages.iter().map(|m| format!("{:?}: {}", std::mem::discriminant(m), m.content().unwrap_or_default())).collect()
 }
 
-/// A tool's text output; panics on any other kind.
+/// A tool's text output; panics on any other kind, and on an error given as
+/// a success.
 pub fn text(out: ToolOutput) -> String {
     match out {
-        ToolOutput::Text(t) => t,
+        ToolOutput::Text(t) if !t.starts_with("Error:") => t,
+        ToolOutput::Failed(t) => t,
         other => panic!("expected text, got {other:?}"),
     }
 }

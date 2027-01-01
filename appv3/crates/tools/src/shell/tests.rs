@@ -96,9 +96,9 @@ async fn runs_commands_like_v2() {
     };
     assert_eq!(out, ToolOutput::text("[Succeeded]\n\nhi\nerr\n"));
     let out = ShellTool.run(&c, serde_json::json!({"command": "exit 3"})).await.unwrap();
-    assert_eq!(out, ToolOutput::text("[Failed — exit code 3]"));
+    assert_eq!(out, ToolOutput::failed("[Failed — exit code 3]"));
     let out = ShellTool.run(&c, serde_json::json!({"command": sleep, "timeout": 1})).await.unwrap();
-    let ToolOutput::Text(t) = out else { panic!() };
+    let ToolOutput::Failed(t) = out else { panic!() };
     assert!(t.starts_with("[Timed out after 1s]\n\n(No output before timeout)\n\n<shell_metadata>"), "{t}");
 }
 
@@ -112,7 +112,7 @@ async fn timeout_seconds_is_an_alias_for_timeout() {
         _ => "sleep 5",
     };
     let out = ShellTool.run(&c, serde_json::json!({"command": sleep, "timeout_seconds": 1})).await.unwrap();
-    let ToolOutput::Text(t) = out else { panic!() };
+    let ToolOutput::Failed(t) = out else { panic!() };
     assert!(t.starts_with("[Timed out after 1s]"), "{t}");
 }
 

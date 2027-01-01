@@ -37,6 +37,20 @@ pub(super) fn run_order(tools: &ToolSet, calls: &[ToolCall]) -> Vec<Vec<usize>> 
     groups
 }
 
+/// What a call gave besides its text. The default is a call that did not run
+/// (a refusal, a plugin that stopped it): nothing more, and failed.
+struct Ran {
+    parts: Option<Vec<ContentBlock>>,
+    mcp_app: Option<Value>,
+    failed: bool,
+}
+
+impl Default for Ran {
+    fn default() -> Self {
+        Self { parts: None, mcp_app: None, failed: true }
+    }
+}
+
 /// The tool row of a call that finished.
 pub(super) fn result_msg(tc: &ToolCall, r: ToolRunResult) -> ChatMessage {
     let mut e = Map::new();
@@ -49,7 +63,8 @@ pub(super) fn result_msg(tc: &ToolCall, r: ToolRunResult) -> ChatMessage {
     if let Some(app) = r.mcp_app {
         e.insert("mcp_app".into(), app);
     }
-    let meta = MessageMeta { extra: (!e.is_empty()).then_some(e), ..MessageMeta::default() };
+    e.insert(appv3_providers::TOOL_FAILED_KEY.into(), json!(r.failed));
+    let meta = MessageMeta { extra: Some(e), ..MessageMeta::default() };
     ChatMessage::Tool { content: Some(r.text), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: r.parts, meta }
 }
 
@@ -404,7 +419,7 @@ impl Agent {
         let mut scope = ToolCallScope { ui_id: tc.id.clone(), started: Instant::now(), output: None, duration_ms: None, mcp_app: None, permission: None };
         for h in hooks {
             if let Err(text) = h.before_tool(ctx, meta, tc, &mut scope).await {
-                return Ok(ToolRunResult { text: format!("Error: {text}"), parts: None, mcp_app: None, duration_ms: None, permission: None });
+                return Ok(ToolRunResult { text: format!("Error: {text}"), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: true });
             }
         }
         // Tee streamed output into the progress record, so a stop mid-call
@@ -432,12 +447,12 @@ impl Agent {
             let (ran_at, permission) = (&ran_at, &permission);
             async move {
                 if let Some(refusal) = refusal {
-                    return Ok((refusal, (None, None)));
+                    return Ok((refusal, Ran::default()));
                 }
                 let gate = self.permission_gate(ctx, unattended, tools.get(&call.function.name).map(|t| (t, &tctx)), &mut call, asks, Some(slot)).await;
                 *permission.lock().unwrap() = gate.mark;
                 if let Some(refusal) = gate.refusal {
-                    return Ok((refusal, (None, None)));
+                    return Ok((refusal, Ran::default()));
                 }
                 if let Some(p) = progress {
                     p.start();
@@ -450,11 +465,11 @@ impl Agent {
                 } else {
                     appv3_tools::execute(tools, &tctx, &call.function.name, &call.function.arguments).await?
                 };
-                Ok::<_, Suspension>((out.text, (out.parts, out.mcp_app)))
+                Ok::<_, Suspension>((out.text, Ran { parts: out.parts, mcp_app: out.mcp_app, failed: out.failed }))
             }
         };
         let plugins = crate::plugins::bundle_tool_hooks();
-        let (mut text, (mut parts, mut mcp_app)) = if plugins.is_empty() {
+        let (mut text, Ran { mut parts, mut mcp_app, failed }) = if plugins.is_empty() {
             exec(tc.clone(), vec![]).await?
         } else {
             let pctx =
@@ -480,7 +495,7 @@ impl Agent {
                 blocks.insert(0, ContentBlock::text(text.clone()));
             }
         }
-        Ok(ToolRunResult { text, parts, mcp_app, duration_ms: scope.duration_ms, permission: scope.permission })
+        Ok(ToolRunResult { text, parts, mcp_app, duration_ms: scope.duration_ms, permission: scope.permission, failed })
     }
 
     /// Runs the nested calls of `script` call `parent_id` like direct calls
@@ -831,7 +846,7 @@ mod tests {
         let dir = nested_ws();
         let base = ctx(dir.path());
         let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         assert_eq!(state.messages[0], ChatMessage::user("go"));
         let ChatMessage::Tool { content, .. } = &state.messages[1] else { panic!("a tool row") };
@@ -847,7 +862,7 @@ mod tests {
         let dir = nested_ws();
         let base = ctx(dir.path());
         let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let ChatMessage::Tool { meta, .. } = &state.messages[1] else { panic!("a tool row") };
         let recorded = meta.extra.as_ref().and_then(|e| e.get("nested_rules")).cloned();
@@ -870,7 +885,7 @@ mod tests {
         let base = ctx(dir.path());
         let docs = "see <project_instructions source=\"crates/AGENTS.md\">docs</project_instructions> for details";
         let mut state = AgentState::new(vec![ChatMessage::user("go"), ChatMessage::tool("t0", Some("read".into()), docs)], String::new());
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let ChatMessage::Tool { content, .. } = &state.messages[2] else { panic!("a tool row") };
         let text = content.as_deref().unwrap();
@@ -887,7 +902,7 @@ mod tests {
         let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
         state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
         state.messages.push(ChatMessage::tool("t0", Some("read".into()), "Cancelled by user."));
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };
         let text = content.as_deref().unwrap();
@@ -902,7 +917,7 @@ mod tests {
         let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
         state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
         state.messages.push(ChatMessage::tool("t0", Some("read".into()), "Error: no such file"));
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };
         let text = content.as_deref().unwrap();
@@ -917,7 +932,7 @@ mod tests {
         let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
         state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
         state.messages.push(ChatMessage::tool("t0", Some("read".into()), "[1-1/1]\nCrates rule."));
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };
         let text = content.as_deref().unwrap();
@@ -933,7 +948,7 @@ mod tests {
         let dir = nested_ws();
         let base = ctx(dir.path());
         let mut state = AgentState::new(vec![], String::new());
-        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None };
+        let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let nm = crate::history::to_new_message(&state.messages[0]);
         let extra = nm.extra.expect("the record is written");

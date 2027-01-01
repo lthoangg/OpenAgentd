@@ -135,7 +135,7 @@ struct UpdateArgs {
 
 /// `action='update'`: change only the given fields of an existing task.
 async fn update_task(s: &Arc<TaskScheduler>, ctx: &ToolContext, existing: &ScheduledTask, a: UpdateArgs) -> ToolResult {
-    let fail = |m: String| Ok(ToolOutput::text(m));
+    let fail = |m: String| Ok(ToolOutput::failed(m));
     if let Some(tz) = a.timezone.as_deref().filter(|tz| cron::parse_tz(tz).is_none()) {
         return fail(format!("Error: unknown timezone '{tz}'."));
     }
@@ -338,7 +338,7 @@ impl Tool for ScheduleTaskTool {
             let slug = slug.unwrap_or_default();
             let existing = s.get_task(&slug).await.map_err(exec)?;
             let Some(existing) = existing.filter(|t| in_scope(t)) else {
-                return Ok(ToolOutput::text(format!("Error: no task with slug '{slug}'.")));
+                return Ok(ToolOutput::failed(format!("Error: no task with slug '{slug}'.")));
             };
             if action == "update" {
                 return update_task(
@@ -386,11 +386,11 @@ impl Tool for ScheduleTaskTool {
         let timezone = timezone_arg.unwrap_or_else(local_timezone);
         let session_id = match resolve_current_session(ctx, session_id) {
             Ok(s) => s,
-            Err(msg) => return Ok(ToolOutput::text(msg)),
+            Err(msg) => return Ok(ToolOutput::failed(msg)),
         };
         let at_dt = match parse_at_datetime(at_datetime.as_deref(), &timezone) {
             Ok(d) => d,
-            Err(msg) => return Ok(ToolOutput::text(msg)),
+            Err(msg) => return Ok(ToolOutput::failed(msg)),
         };
         let mut body = TaskCreate {
             name: name.unwrap_or_default(),
@@ -407,11 +407,11 @@ impl Tool for ScheduleTaskTool {
             enabled: enabled.unwrap_or(true),
         };
         if let Err(e) = body.validate() {
-            return Ok(ToolOutput::text(format!("Error: invalid task configuration — {}", pydantic_error_text("ScheduledTaskCreate", &e))));
+            return Ok(ToolOutput::failed(format!("Error: invalid task configuration — {}", pydantic_error_text("ScheduledTaskCreate", &e))));
         }
         let created = match s.create(body).await {
             Ok(c) => c,
-            Err(e) => return Ok(ToolOutput::text(format!("Error: failed to create task — {e}"))),
+            Err(e) => return Ok(ToolOutput::failed(format!("Error: failed to create task — {e}"))),
         };
         tracing::info!("schedule_tool_create name={} workspace={} schedule_type={} next_fire={:?}", created.name, created.workspace, created.schedule_type, created.next_fire_at);
         let mut out = format!(

@@ -201,6 +201,9 @@ async fn a_deny_rule_refuses_with_its_rule() {
     assert!(text.starts_with("Error: Denied by the user's permission rule \"read: deny\" (Settings → Permissions)."), "{text}");
     assert!(!text.contains("alpha"));
     assert_eq!(run.mark("r1").await.as_deref(), Some("denied_rule"));
+    let rows = appv3_db::llm_window_rows(&run.pool, &run.sid, false).await.unwrap();
+    let row = rows.iter().find(|r| r.tool_call_id.as_deref() == Some("r1")).unwrap();
+    assert_eq!(row.extra_json().unwrap()["failed"], true, "a refused call did not do what it was asked");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

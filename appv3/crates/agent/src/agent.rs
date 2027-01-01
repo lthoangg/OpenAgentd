@@ -220,6 +220,8 @@ struct ToolRunResult {
     duration_ms: Option<f64>,
     /// What the permission gate did (`extra.permission` on the tool row).
     permission: Option<&'static str>,
+    /// The call failed (`extra.failed` on the tool row).
+    failed: bool,
 }
 
 /// Ends the run's `agent_run` span when the run's future is dropped (a

@@ -39,7 +39,7 @@ async fn user_rows(pool: &appv3_db::DbPool, sid: &str) -> Vec<(String, String, V
 /// The tool's text. Not `{:?}`: Debug doubles the backslashes of Windows paths.
 fn text(out: appv3_tools::ToolOutput) -> String {
     match out {
-        appv3_tools::ToolOutput::Text(s) => s,
+        appv3_tools::ToolOutput::Text(s) | appv3_tools::ToolOutput::Failed(s) => s,
         other => panic!("expected text output, got {other:?}"),
     }
 }

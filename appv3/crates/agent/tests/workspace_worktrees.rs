@@ -19,7 +19,7 @@ use std::time::Duration;
 /// The tool's text. Not `{:?}`: Debug doubles the backslashes of Windows paths.
 fn text(out: ToolOutput) -> String {
     match out {
-        ToolOutput::Text(s) => s,
+        ToolOutput::Text(s) | ToolOutput::Failed(s) => s,
         other => panic!("expected text output, got {other:?}"),
     }
 }

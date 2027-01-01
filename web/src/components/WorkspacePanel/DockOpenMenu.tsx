@@ -39,7 +39,7 @@ export function DockOpenMenu({ at, items, onDismiss }: {
             className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
             onClick={() => { onDismiss(); item.run() }}
           >
-            <span className="flex-1">{item.label}</span>
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
             {item.shortcut && <MenuShortcut>{item.shortcut}</MenuShortcut>}
             {item.open && <Check size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
           </button>

@@ -58,6 +58,8 @@ export interface ComposerProps {
   disabled?: boolean
   /** Send is off for this reason (the server does not answer); the draft stays. */
   sendBlockedReason?: string | null
+  /** A line under the box: why the last message did not go out. */
+  notice?: ReactNode
   placeholder?: string
   autoFocus?: boolean
   capabilities?: AgentCapabilities
@@ -101,6 +103,7 @@ const GLIDE_EASING = `cubic-bezier(${EASINGS.out.join(', ')})`
 export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(function Composer({
   aboveComposer,
   need = null,
+  notice,
   placement = 'docked',
   fresh = placement === 'inline',
   onHandoffCapture,
@@ -284,6 +287,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       >
         {input}
       </div>
+      {notice}
     </div>
   )
 

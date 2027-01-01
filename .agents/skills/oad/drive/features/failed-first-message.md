@@ -15,6 +15,8 @@ component that is gone.
 - A failure that lands after the user moved on (a slow request, a fresh
   draft typed in meanwhile) goes back after what is typed, never over it.
   Desktop only: a phone's New session is another screen away.
+- One line under the box says why it was not sent ("Not sent. Can't reach
+  the server."), with no toast, and the next send clears it.
 
 ## How to get to it (user POV)
 

@@ -36,6 +36,7 @@ import { modelNeedsSetup } from './useLeadModel'
 import type { ModelReadiness } from '@/lib/model-readiness'
 import { btwSubmit, newestUserBlockId, parseBuiltInSlashCommand } from './helpers'
 import type { DraftHandoff } from './useDraftHandoff'
+import { SendFailure } from './SendFailure'
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -281,6 +282,7 @@ export function ChatComposer({
       ref={composerRef}
       placement={placement}
       fresh={isDraft}
+      notice={<SendFailure />}
       need={need ? <ComposerNeedSlot key={need.id} need={need} onReply={replyInChat} onRetry={onRetry} onSwitchModel={onSwitchModel} /> : null}
       onHandoffCapture={draftHandoff.capture}
       enterFrom={draftHandoff.active ? draftHandoff.snapshot : null}

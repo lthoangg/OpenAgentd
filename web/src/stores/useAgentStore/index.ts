@@ -66,6 +66,8 @@ export const useAgentStore = create<AgentStore>()(
 useAgentStore.subscribe((state, prev) => {
   if (pageUnloading()) return
   for (const source of FAILURE_SOURCES) {
+    // A message that did not go out is said under the message box (``SendFailure``).
+    if (source === 'send') continue
     const slot = state.failureSlots[source]
     const before = prev.failureSlots[source]
     // A failure already shown (the same object, or the same text) is not raised again.

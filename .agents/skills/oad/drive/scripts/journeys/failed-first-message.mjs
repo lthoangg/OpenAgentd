@@ -38,6 +38,9 @@ export default async function failedFirstMessage({ page, expect, step, newSessio
     await expect(box).toHaveValue(text, { timeout: 5000 })
     expect(new URL(page.url()).pathname).toBe("/")
     await expect(attached).toBeVisible()
+    // One line under the box says why; no toast repeats it.
+    await expect(page.getByText("Not sent. Can't reach the server.")).toHaveCount(1)
+    await expect(page.getByText("Couldn't send the message")).toHaveCount(0)
     // Wait for the card to be fully drawn, so this step's screenshot shows it.
     await expect.poll(cardOpacity, { message: "the attached file card never reaches full opacity" }).toBe(1)
     await page.unroute(chatRoute)
@@ -52,6 +55,7 @@ export default async function failedFirstMessage({ page, expect, step, newSessio
     // block before the prompt, and the protocol depends on the model in use.
     await expect(page.getByLabel("Transcript").getByText(new RegExp(`Stub reply \\(\\w+\\): .*${text} and check the tests`))).toBeVisible()
     expect(sessionId()).toBeTruthy()
+    await expect(page.getByText(/^Not sent/)).toHaveCount(0)
   })
 
   await step("text typed while a slow send is still out is not overwritten when it fails", async () => {

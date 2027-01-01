@@ -206,9 +206,19 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ failureSlots: failuresWith('send', { title: "Couldn't send the message", message: "Couldn't send the message" }) });
+    useAgentStore.setState({ failureSlots: failuresWith('queue', { title: "Couldn't take it back", message: "Couldn't take it back" }) });
 
-    expect(push).toHaveBeenCalledWith({ tone: "error", title: "Couldn't send the message" });
+    expect(push).toHaveBeenCalledWith({ tone: "error", title: "Couldn't take it back" });
+  });
+
+  it("raises no toast for a message that did not go out: the message box says it", () => {
+    const push = makePush();
+    useToastStore.setState({ ...useToastStore.getState(), push });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
+
+    useAgentStore.setState({ failureSlots: failuresWith('send', { title: "Couldn't send the message", message: "Failed to fetch" }) });
+
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

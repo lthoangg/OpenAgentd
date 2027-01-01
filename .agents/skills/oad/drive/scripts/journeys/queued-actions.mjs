@@ -29,7 +29,7 @@ export default async function queuedActions({ page, expect, step, phone, newSess
 
   await step("a message queued until done offers Send now", async () => {
     await queueUntilDone(`Edit me ${run}`)
-    await expect(transcript.getByText(/Sends when this turn ends/)).toBeVisible()
+    await expect(transcript.getByText(/Sends next/)).toBeVisible()
     await expect(transcript.getByRole("button", { name: "Send now" })).toBeVisible()
   })
 

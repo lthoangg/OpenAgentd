@@ -143,7 +143,7 @@ export function onProviderStatus(set: StoreSet, d: Record<string, unknown>) {
 }
 
 export function onError(set: StoreSet, d: Record<string, unknown>) {
-  const message = (d.message as string) || 'An error occurred'
+  const message = (d.message as string) || 'The agent stopped without saying why.'
   const title = d.title as string | undefined
   const code = d.code as string | undefined
   const category = d.category as AgentError['category'] | undefined

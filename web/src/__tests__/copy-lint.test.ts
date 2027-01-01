@@ -85,7 +85,6 @@ function pointerVerbStrings(source: string): string[] {
 const POINTER_VERBS: Record<string, { count: number; why: string }> = {
   'components/computers/ComputersList.tsx': { count: 1, why: 'the touch branch of the list description; the other branch names the Use button' },
   'components/Sidebar/WorkspaceTree.tsx': { count: 1, why: "the phone Sessions page's first-run hint, which names the floating New session button" },
-  'components/PendingMessageQueue.tsx': { count: 1, why: 'the phone-only queued bubble' },
   'components/Preview/PreviewTabView.tsx': { count: 2, why: 'the commenting line: "Tap" in the phone branch, "Click" in the desktop one' },
   'components/account/InviteCard.tsx': { count: 2, why: 'says what to do on the phone that scans the code' },
   'components/account/AccountSetup.tsx': { count: 1, why: 'a device a phone scanned says what to do on that phone' },
@@ -279,7 +278,7 @@ describe('the scanner', () => {
  * says the same. This is how many literals still hold one. It only falls:
  * take some out and lower it.
  */
-const MIDDLE_DOTS_LEFT = 178
+const MIDDLE_DOTS_LEFT = 172
 
 describe('wording', () => {
   const files = sourceFiles(SRC).map((path) => ({ file: relative(SRC, path), source: readFileSync(path, 'utf8') }))

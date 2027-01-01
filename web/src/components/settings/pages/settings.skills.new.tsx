@@ -112,7 +112,6 @@ export function NewSkillPage({ onBack, onCreated }: NewSkillPageProps) {
         }}
         onSave={() => { void handleCreate() }}
         saveBlockedReason={invalid ? (firstDraftError ?? 'Fix the errors above to create it.') : null}
-        discardDescription="The skill goes back to the starting template."
       />
     </div>
   )

@@ -456,7 +456,7 @@ export function AgentsSettingsPage() {
         open={pendingKey !== null}
         onOpenChange={(o) => { if (!o && discardTarget(agentDialog.current) !== null) move({ type: 'close' }) }}
         title="Discard changes?"
-        description={`Your unsaved edits to ${selected?.ref.file ?? 'this file'} will be lost.`}
+        description="Your unsaved changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={() => {
           const next = pendingKey

@@ -28,6 +28,9 @@ import type { HistoryLoad } from './history-load-state'
 export const SESSION_STATUSES = ['idle', 'working', 'waiting_input', 'error', 'offline'] as const
 export type SessionStatus = (typeof SESSION_STATUSES)[number]
 
+/** The code of a failure a running turn caused: stopping it is the way on. */
+export const AGENT_WORKING = 'agent_working'
+
 export interface AgentError {
   title?: string
   message: string

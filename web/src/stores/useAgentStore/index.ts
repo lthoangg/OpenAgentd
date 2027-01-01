@@ -9,7 +9,7 @@ import { createPendingSlice } from './pending-slice'
 import { createUISlice } from './ui-slice'
 import { FAILURE_SOURCES, isProviderFailure } from './failure-state'
 import { markPageUnloading, pageUnloading } from '@/stores/page-life'
-import type { AgentStore } from './types'
+import { AGENT_WORKING, type AgentStore } from './types'
 
 export { isAwaitingRestartOutput } from './run-state'
 
@@ -49,7 +49,7 @@ export function inferErrorTitle(message: string, category?: string): string {
     return "Can't reach the server"
   }
   if (lower.includes('compact') || lower.includes('compaction')) return "Couldn't summarize earlier messages"
-  return 'Agent error'
+  return 'The agent stopped'
 }
 
 export const useAgentStore = create<AgentStore>()(
@@ -83,7 +83,12 @@ useAgentStore.subscribe((state, prev) => {
     }
 
     const title = customTitle || inferErrorTitle(message, category)
-    useToastStore.getState().push({ tone: 'error', title, ...(message !== title && { description: message }) })
+    useToastStore.getState().push({
+      tone: 'error',
+      title,
+      ...(message !== title && { description: message }),
+      ...(code === AGENT_WORKING && { action: { label: 'Stop', onAction: () => { void useAgentStore.getState().stopAgent() } } }),
+    })
   }
 })
 

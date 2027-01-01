@@ -42,7 +42,7 @@ describe('PhoneEditorPage', () => {
     const events = renderEditor(true)
     fireEvent.click(screen.getByRole('button', { name: 'Back to Agents' }))
     expect(events).toEqual([])
-    expect(await screen.findByText('Your unsaved changes to review.md will be lost.')).toBeTruthy()
+    expect(await screen.findByText('Your unsaved changes will be lost.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
     expect(events).toEqual(['discard', 'leave'])
   })
@@ -50,7 +50,7 @@ describe('PhoneEditorPage', () => {
   it('takes Escape (Android Back) as its own ‹, before Settings does', async () => {
     const events = renderEditor(true)
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(await screen.findByText('Your unsaved changes to review.md will be lost.')).toBeTruthy()
+    expect(await screen.findByText('Your unsaved changes will be lost.')).toBeTruthy()
     expect(events).toEqual([])
   })
 })

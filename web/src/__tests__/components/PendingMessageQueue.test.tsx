@@ -513,7 +513,7 @@ describe('PendingMessageQueue', () => {
     const heldBubble = screen.getByText('After the turn')
     expect(steer.compareDocumentPosition(heldBubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Read before the next step')).toBeTruthy()
-    expect(screen.getByText(/^Sends when this turn ends/)).toBeTruthy()
+    expect(screen.getByText(/^Sends next/)).toBeTruthy()
     expect(screen.queryByText('Other session')).toBeNull()
   })
 
@@ -589,7 +589,7 @@ describe('PendingMessageQueue', () => {
 
     render(<PendingMessageQueue />)
 
-    expect(screen.getByText('From api · Sends when this turn ends')).toBeTruthy()
+    expect(screen.getByText('From api. Sends next')).toBeTruthy()
   })
 
   it('opens the sender of a queued message from its chip, held or not', async () => {
@@ -611,7 +611,7 @@ describe('PendingMessageQueue', () => {
       expect(chip.textContent).toContain('api')
       expect(chip.className).toContain('pointer-coarse:min-h-9')
       // The delivery state stays beside it.
-      expect(screen.getByText('· Sends when this turn ends')).toBeTruthy()
+      expect(screen.getByText('Sends next')).toBeTruthy()
       await userEvent.setup().click(chip)
       expect(opened).toEqual([{ sessionId: 'api-session', workspace: '/r/api' }])
     } finally {

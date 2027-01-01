@@ -16,7 +16,7 @@ export default async function connectionStrip({ page, expect, step, open, run, s
     await page.waitForTimeout(5_000)
     await page.context().setOffline(true)
     await expect(strip).toBeVisible({ timeout: 15_000 })
-    await expect(strip).toHaveText(/offline|Can't reach|Lost the connection|stopped/i)
+    await expect(strip).toHaveText(/^Can't reach/)
   })
 
   await step("the network returns and the strip leaves on its own within seconds", async () => {

@@ -54,7 +54,7 @@ export function PhoneEditorPage({ open, list, title, dirty, onLeave, onDiscard, 
         open={asking}
         onOpenChange={(next) => { if (!next) setAsking(false) }}
         title="Discard changes?"
-        description={`Your unsaved changes to ${title} will be lost.`}
+        description="Your unsaved changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={() => {
           setAsking(false)

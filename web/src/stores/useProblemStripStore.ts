@@ -54,5 +54,6 @@ export function stripOf(problems: readonly Problem[]): Problem | null {
   const sorted = [...problems].sort((a, b) => RANK[a.severity] - RANK[b.severity])
   const [worst, ...rest] = sorted
   if (rest.length === 0) return worst
-  return { ...worst, text: [worst.text, ...rest.map((p) => p.text)].join(' · ') }
+  // Each reads as a sentence of its own.
+  return { ...worst, text: sorted.map((p) => p.text).join('. ').replace(/([.…!?])\./g, '$1') }
 }

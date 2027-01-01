@@ -117,8 +117,8 @@ function SendNowButton({ busy, onSendNow }: { busy: boolean; onSendNow?: () => v
   if (!onSendNow) return null
   return (
     <>
-      {' · '}
-      <Button variant="link" size="inline" className="text-meta" onClick={() => { void onSendNow() }} disabled={busy}>
+      {' '}
+      <Button variant="link" size="inline" className="ml-1 text-meta" onClick={() => { void onSendNow() }} disabled={busy}>
         Send now
       </Button>
     </>
@@ -177,7 +177,7 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
         {sender ? (
           <span className="flex max-w-full flex-wrap items-center justify-end pr-6 text-meta text-(--color-text-muted)">
             <QueuedSenderChip sender={sender} />
-            <span>· {label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
+            <span>{label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
           </span>
         ) : (
           <span className="pr-8 text-meta text-(--color-text-muted)">{label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
@@ -218,7 +218,7 @@ function QueuedPhoneBubble({ id, content, label, onEdit, onSendNow }: {
       >
         <span className="line-clamp-4 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</span>
       </button>
-      <span className="text-meta text-(--color-text-muted)">{label} · Tap to edit<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
+      <span className="text-meta text-(--color-text-muted)">{label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
     </div>
   )
 }
@@ -294,7 +294,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
           attachments={msg.attachments}
           // The backend hands it to the agent before its next model call, or
           // ahead of the next message once the turn has failed.
-          label={`${msg.sentFromWorkspace && !msg.sentFromSession ? `From ${msg.sentFromWorkspace} · ` : ''}${turnFailed ? 'Sends with your next message' : msg.heldUntilTurnEnd ? 'Sends when this turn ends' : 'Read before the next step'}`}
+          label={`${msg.sentFromWorkspace && !msg.sentFromSession ? `From ${msg.sentFromWorkspace}. ` : ''}${turnFailed ? 'Sends with your next message' : msg.heldUntilTurnEnd ? 'Sends next' : 'Read before the next step'}`}
           sender={msg.sentFromWorkspace && msg.sentFromSession ? { workspaceName: msg.sentFromWorkspace, ...msg.sentFromSession } : undefined}
           onEdit={async () => {
             const outcome = await removePendingMessage(msg.id)

@@ -57,10 +57,10 @@ describe('ConnectionBanner', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('says OpenAgentd stopped on this computer once the health check has failed', () => {
+  it("says it can't reach OpenAgentd once the health check has failed, not that it stopped", () => {
     health = { isSuccess: false, isError: true, isPending: false }
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').textContent).toContain("OpenAgentd stopped on this computer. Trying again…")
+    expect(screen.getByRole('alert').textContent).toContain("Can't reach OpenAgentd. Trying again…")
   })
 
   // A phone is 390pt wide: the banner stays one line and never pushes the
@@ -72,11 +72,12 @@ describe('ConnectionBanner', () => {
     expect(message?.className.split(' ')).toContain('truncate')
   })
 
-  it('says a remote computer that does not answer is offline', () => {
+  it("says it can't reach a remote computer that does not answer, in red", () => {
     health = { isSuccess: false, isError: true, isPending: false }
     external = true
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').textContent).toContain("192.168.1.20 is offline. Its sessions can't run until it's back.")
+    expect(screen.getByRole('alert').textContent).toContain("Can't reach 192.168.1.20. Trying again…")
+    expect(screen.getByRole('alert').getAttribute('data-problem-strip')).toBe('error')
   })
 
   it('opens the backend connection dialog from Switch computer', async () => {
@@ -117,7 +118,7 @@ describe('ConnectionBanner', () => {
     rerender(<ConnectionBanner />)
     // It keeps its words while it slides away, then leaves.
     expect(drop()?.getAttribute('data-stage-drop')).toBe('out')
-    expect(drop()?.textContent).toContain('stopped on this computer')
+    expect(drop()?.textContent).toContain("Can't reach OpenAgentd")
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -129,7 +130,7 @@ describe('ConnectionBanner', () => {
     const strips = document.querySelectorAll('[data-problem-strip]')
     expect(strips).toHaveLength(1)
     expect(strips[0].getAttribute('data-problem-strip')).toBe('error')
-    expect(strips[0].textContent).toContain("192.168.1.20 is offline. Its sessions can't run until it's back. · OpenAgentd 4.0 is ready")
+    expect(strips[0].textContent).toContain("Can't reach 192.168.1.20. Trying again… OpenAgentd 4.0 is ready")
     expect(screen.queryByRole('button', { name: 'Restart to update' })).toBeNull()
   })
 

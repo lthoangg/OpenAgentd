@@ -5,7 +5,7 @@ Change your mind about a message waiting for the turn to end.
 ## Sub-features
 
 - A message sent with **Queue until done** waits at the end of the
-  transcript, faded, with "Sends when this turn ends".
+  transcript, faded, with "Sends next".
 - **Edit** (a pencil on desktop; a tap on the bubble on a phone) takes it off
   the queue and puts its text, files and mentions back in the box, after
   anything already typed.

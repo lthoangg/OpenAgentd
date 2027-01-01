@@ -96,14 +96,14 @@ describe('ConnectionBanner on desktop', () => {
   it('says it short on a phone so the one line is not cut', () => {
     isPhone = true
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').querySelector('p')?.textContent).toBe('Stopped on this computer')
+    expect(screen.getByRole('alert').querySelector('p')?.textContent).toBe("Can't reach OpenAgentd")
   })
 
   it('names an unreachable remote computer short on a phone', () => {
     isPhone = true
     status = { ...BUNDLED, mode: 'remote', external: true, base_url: 'http://mini.local:4082' }
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').querySelector('p')?.textContent).toMatch(/^.+ is offline$/)
+    expect(screen.getByRole('alert').querySelector('p')?.textContent).toMatch(/^Can't reach .+[^.…]$/)
   })
 
   it('sends a phone to its Computers screen, not a dialog', () => {

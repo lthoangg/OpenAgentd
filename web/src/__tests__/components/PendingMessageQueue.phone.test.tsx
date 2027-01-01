@@ -39,7 +39,7 @@ describe('PendingMessageQueue on a phone', () => {
     const { container } = render(<PendingMessageQueue />)
     const bubble = container.querySelector('[data-queued-bubble]')!
     expect(bubble.className.split(/\s+/)).toContain('opacity-60')
-    expect(bubble.textContent).toContain('Sends when this turn ends')
+    expect(bubble.textContent).toContain('Sends next')
   })
 
   it('a tap takes it back into the composer, with no remove button', async () => {
@@ -50,7 +50,7 @@ describe('PendingMessageQueue on a phone', () => {
     render(<PendingMessageQueue />)
 
     expect(screen.queryByRole('button', { name: 'Remove queued message' })).toBeNull()
-    expect(screen.getByText(/^Sends when this turn ends · Tap to edit/)).toBeTruthy()
+    expect(screen.getByText(/^Sends next/)).toBeTruthy()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Edit queued message: Then run lint' })) })
     expect(restored).toEqual(['Then run lint'])
     expect(useAgentStore.getState()._pendingMessages).toEqual([])

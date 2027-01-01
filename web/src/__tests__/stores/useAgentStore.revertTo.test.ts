@@ -101,7 +101,7 @@ describe('revertToMessage', () => {
 
     expect(await useAgentStore.getState().revertToMessage('m2')).toBeNull()
     expect(postAgentCommand).not.toHaveBeenCalled()
-    expect(failureOf(useAgentStore.getState(), 'revert')).toEqual({ title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working: /stop first' })
+    expect(failureOf(useAgentStore.getState(), 'revert')).toEqual({ title: 'Stop the agent first, then edit the prompt', message: 'Stop the agent first, then edit the prompt', code: 'agent_working' })
   })
 
   it('stops at the first failed undo', async () => {

@@ -116,7 +116,7 @@ describe("team error toast subscriber", () => {
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith({
       tone: "error",
-      title: "Agent error",
+      title: "The agent stopped",
       description: "boom",
     });
   });
@@ -182,7 +182,7 @@ describe("team error toast subscriber", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("titles a refused undo and redo by what could not be done, with the reason below", async () => {
+  it("says to stop the agent before an undo or redo, and offers Stop", async () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
     useAgentStore.setState({ sessionId: "s-1", sessionRun: runOf(true) });
@@ -192,13 +192,13 @@ describe("team error toast subscriber", () => {
 
     expect(push).toHaveBeenCalledWith({
       tone: "error",
-      title: "Couldn't undo",
-      description: "Cannot undo while agents are working: /stop first",
+      title: "Stop the agent first, then undo",
+      action: { label: "Stop", onAction: expect.any(Function) },
     });
     expect(push).toHaveBeenCalledWith({
       tone: "error",
-      title: "Couldn't redo",
-      description: "Cannot redo while agents are working: /stop first",
+      title: "Stop the agent first, then redo",
+      action: { label: "Stop", onAction: expect.any(Function) },
     });
   });
 
@@ -223,7 +223,7 @@ describe("inferErrorTitle", () => {
     expect(inferErrorTitle("Invalid API key provided")).toBe("Provider authentication failed");
     expect(inferErrorTitle("Failed to fetch stream")).toBe("Can't reach the server");
     expect(inferErrorTitle("Failed to compact session")).toBe("Couldn't summarize earlier messages");
-    expect(inferErrorTitle("boom")).toBe("Agent error");
+    expect(inferErrorTitle("boom")).toBe("The agent stopped");
   });
 });
 

@@ -72,18 +72,21 @@ export function ConnectionBanner({ retry = true }: {
 
   let connection: Problem | null = null
   if (health.isError && updatingTo) {
-    connection = { severity: 'info', busy: true, text: `Updating to v${updatingTo} · it reconnects on its own` }
+    connection = { severity: 'info', busy: true, text: `Updating to v${updatingTo}. It reconnects on its own.` }
   } else if (health.isError) {
     const actions: ProblemAction[] = []
     if (!isPhone && retry) actions.push({ label: 'Reconnect', quiet: true, run: () => { void health.refetch() } })
     if (builtin) actions.push({ label: builtin, disabled: starting, run: () => { void switchToBuiltin() } })
     actions.push({ label: 'Switch computer', run: () => (isPhone ? openServersScreen() : send({ type: 'pick' })) })
-    // A phone strip stays one line beside Switch computer, so it says less.
-    connection = status?.external
-      ? { severity: 'error', text: isPhone ? `${label} is offline` : `${label} is offline. Its sessions can't run until it's back.`, actions }
-      : { severity: 'warn', busy: true, text: isPhone
-          ? (label === 'built-in' ? 'Stopped on this computer' : `Can't reach ${label}`)
-          : `${label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Lost the connection to ${label}`}. Trying again…`, actions }
+    // All it knows is that nothing answers, not that OpenAgentd stopped.
+    const unreached = `Can't reach ${label === 'built-in' ? 'OpenAgentd' : label}`
+    connection = {
+      severity: status?.external ? 'error' : 'warn',
+      busy: true,
+      // A phone strip stays one line beside Switch computer, so it says less.
+      text: isPhone ? unreached : `${unreached}. Trying again…`,
+      actions,
+    }
   }
   const strip = stripOf([...(connection ? [connection] : []), ...Object.values(published)])
   // The strip slides down and, once fixed, back up with its last words

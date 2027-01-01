@@ -273,7 +273,6 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
           }}
           onSave={() => { void handleSave() }}
           saveBlockedReason={invalid ? (firstError ?? 'Fix the errors above to save.') : null}
-          discardDescription={`Your edits to ${name} go back to the last saved version.`}
         />
       )}
 
@@ -290,7 +289,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
         open={confirmLeave}
         onOpenChange={setConfirmLeave}
         title="Discard changes?"
-        description={`Your edits to ${name} will be lost.`}
+        description="Your unsaved changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={onBack}
       />

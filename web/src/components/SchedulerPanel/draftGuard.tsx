@@ -56,7 +56,7 @@ export function useSchedulerDraftGuard() {
         open={pending !== null}
         onOpenChange={(open) => { if (!open) setPending(null) }}
         title="Discard changes?"
-        description="Your changes to this automation have not been saved."
+        description="Your unsaved changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={discard}
       />

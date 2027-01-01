@@ -98,7 +98,6 @@ export function NewConnectorPage({ onBack, onCreated }: NewMcpServerPageProps) {
         }}
         onSave={() => { void handleCreate() }}
         saveBlockedReason={invalid ? (firstError ?? 'Fix the errors above to create it.') : null}
-        discardDescription="The form goes back to empty."
       />
     </div>
   )

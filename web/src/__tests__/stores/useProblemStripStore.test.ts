@@ -15,9 +15,9 @@ describe('stripOf', () => {
   it('makes one strip of two problems, the worse first, with its actions', () => {
     const strip = stripOf([update, offline])
     expect(strip?.severity).toBe('error')
-    expect(strip?.text).toBe('Mac mini is offline. · OpenAgentd 4.0 is ready')
+    expect(strip?.text).toBe('Mac mini is offline. OpenAgentd 4.0 is ready')
     expect(strip?.actions?.map((a) => a.label)).toEqual(['Switch computer'])
-    expect(stripOf([update, key, offline])?.text).toBe('Mac mini is offline. · Your Anthropic key stopped working. · OpenAgentd 4.0 is ready')
+    expect(stripOf([update, key, offline])?.text).toBe('Mac mini is offline. Your Anthropic key stopped working. OpenAgentd 4.0 is ready')
   })
 
   it('keeps a problem until its source clears it', () => {

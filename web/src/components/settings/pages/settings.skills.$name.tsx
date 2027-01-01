@@ -155,7 +155,6 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
         saveBlockedReason={
           readOnly ? `Read-only: this skill is ${sourceLabel}.` : invalid ? (firstDraftError ?? 'Fix the errors above to save.') : null
         }
-        discardDescription={`Your edits to ${name} go back to the last saved version.`}
       />
 
       <ConfirmDialog
@@ -171,7 +170,7 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
         open={confirmLeave}
         onOpenChange={setConfirmLeave}
         title="Discard changes?"
-        description={`Your edits to ${name} will be lost.`}
+        description="Your unsaved changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={onBack}
       />

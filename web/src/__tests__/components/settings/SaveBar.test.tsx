@@ -60,10 +60,10 @@ describe('SaveBar', () => {
 
   it('asks before discarding, then resets the draft', async () => {
     const reset = mock(() => {})
-    render(<SaveBar draft={draft({ reset })} onSave={() => {}} discardDescription="Your edits go back." />)
+    render(<SaveBar draft={draft({ reset })} onSave={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Discard…' }))
     expect(reset).not.toHaveBeenCalled()
-    expect(await screen.findByText('Your edits go back.')).toBeTruthy()
+    expect(await screen.findByText('Your unsaved changes will be lost.')).toBeTruthy()
     // The one discard question, as Settings and the editors ask it.
     expect(screen.getByText('Discard changes?')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))

@@ -11,7 +11,7 @@ import { applyFailure } from './failure-state'
 import { actionError, isDirectUserBlock } from './helpers'
 import { applyRevert, cutStreams, revertMachine } from './revert-state'
 import { isRunLive } from './run-state'
-import type { AgentStore, StoreSet } from './types'
+import { AGENT_WORKING, type AgentError, type AgentStore, type StoreSet } from './types'
 
 function mergeChangedPaths(
   changed: { added: string[]; modified: string[]; removed: string[] } | undefined,
@@ -56,6 +56,12 @@ function noteKeptFolders(paths: string[] | undefined) {
   if (!toasts.some((t) => t.title === title && t.description === description)) push({ tone: 'info', title, description })
 }
 
+/** A running turn blocks undo, redo and edit: the toast says so and offers Stop (``useAgentStore``). */
+function stopFirst(what: string): AgentError {
+  const message = `Stop the agent first, then ${what}`
+  return { title: message, message, code: AGENT_WORKING }
+}
+
 export type RevertSlice = Pick<
   AgentStore,
   | 'undoAgent'
@@ -87,7 +93,7 @@ export const createRevertSlice: StateCreator<
     // backend precondition in AgentSession.handle_undo.
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'Cannot undo while agents are working: /stop first' } })
+        applyFailure(draft, 'revert', { type: 'fail', error: stopFirst('undo') })
       })
       return
     }
@@ -138,7 +144,7 @@ export const createRevertSlice: StateCreator<
     const target = blocks[index]
     if (!target || !isDirectUserBlock(target)) return null
     if (isRunLive(get().sessionRun)) {
-      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working: /stop first' } }) })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: stopFirst('edit the prompt') }) })
       return null
     }
     // The server only steps back one prompt (or compaction) per undo, so walk
@@ -175,7 +181,7 @@ export const createRevertSlice: StateCreator<
     }
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working: /stop first' } })
+        applyFailure(draft, 'revert', { type: 'fail', error: stopFirst('redo') })
       })
       return undefined
     }
@@ -227,7 +233,7 @@ export const createRevertSlice: StateCreator<
     }
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working: /stop first' } })
+        applyFailure(draft, 'revert', { type: 'fail', error: stopFirst('redo') })
       })
       return
     }

@@ -37,8 +37,6 @@ export interface SaveBarProps {
   saveBlockedReason?: string | null
   /** Save button text; "Create skill" on a new item. */
   saveLabel?: string
-  /** What Discard… goes back to, in its confirmation. */
-  discardDescription?: string
 }
 
 /** Save-bar enter/exit. Module scope so framer sees a stable target
@@ -60,7 +58,6 @@ export function SaveBar({
   onSave,
   saveBlockedReason,
   saveLabel = 'Save',
-  discardDescription = 'The edits on this page go back to the last saved values.',
 }: SaveBarProps) {
   const prefersReducedMotion = useReducedMotion()
   const shortcut = useShortcutHint()
@@ -120,7 +117,7 @@ export function SaveBar({
             open={confirmDiscard}
             onOpenChange={setConfirmDiscard}
             title="Discard changes?"
-            description={discardDescription}
+            description="Your unsaved changes will be lost."
             confirmLabel="Discard changes"
             onConfirm={draft.reset}
           />

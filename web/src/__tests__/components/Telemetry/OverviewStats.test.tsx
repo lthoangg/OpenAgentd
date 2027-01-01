@@ -15,12 +15,18 @@ const headline = (over: Partial<Headline> = {}) => ({ spend: 0, spendPerTurn: 0,
 
 describe('SpendTile', () => {
   it('puts the last 24 hours and the cost per turn on separate lines', () => {
-    render(<SpendTile data={headline()} days={7} spend24h={0} />)
+    render(<SpendTile data={headline({ spend: 3, spendPerTurn: 1 })} days={7} spend24h={0} />)
     const day = screen.getByText('$0.00 in the last 24 hours')
-    const perTurn = screen.getByText('$0.00 per turn')
+    const perTurn = screen.getByText('$1.00 per turn')
     expect(day.tagName).toBe('P')
     expect(perTurn.tagName).toBe('P')
     expect(day).not.toBe(perTurn)
+  })
+
+  it('says once that nothing was spent', () => {
+    render(<SpendTile data={headline()} days={7} spend24h={0} />)
+    expect(screen.getByText('No spend')).toBeInTheDocument()
+    expect(screen.queryByText(/\$0/)).toBeNull()
   })
 
   it('says there were no turns instead of a cost per turn', () => {

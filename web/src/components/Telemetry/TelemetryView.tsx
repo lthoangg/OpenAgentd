@@ -108,8 +108,9 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
     // Under a session filter the rows are the session and its sub-agents.
     const showSessions = sessions.length > 1
     const subAgentCount = session === null ? 0 : sessions.filter((row) => sessionKey(row.session_id) !== sessionKey(session)).length
-    // A one-row breakdown says nothing, so its card is hidden; say why.
-    const hiddenNote = [
+    const totals = headline(data)
+    // A one-row breakdown says nothing, so its card is hidden; where money went, say why.
+    const hiddenNote = totals.spend === 0 ? '' : [
       workspace === null && session === null && workspaces.length === 1
         ? `All turns are in one workspace (${workspaceName(workspaces[0].workspace)}).`
         : null,
@@ -131,7 +132,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
           </p>
         )}
         <SpendTile
-          data={headline(data)}
+          data={totals}
           days={days}
           spend24h={lastDay.data?.totals.estimated_cost_usd}
           chart={days > 1 ? (
@@ -140,7 +141,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
             <p className="border-t border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-muted)">Daily activity shows for 7 days or more.</p>
           )}
         />
-        <OverviewStats data={headline(data)} onShowFailed={errorsOnly ? undefined : () => setErrorsOnly(true)} />
+        <OverviewStats data={totals} onShowFailed={errorsOnly ? undefined : () => setErrorsOnly(true)} />
         {hiddenNote && <p className="text-meta text-(--color-text-muted)">{hiddenNote}</p>}
         <BreakdownSwitch
           value={breakdown}

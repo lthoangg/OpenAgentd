@@ -220,7 +220,7 @@ describe('TelemetryView overview', () => {
     const spend = screen.getByRole('region', { name: 'Spend' })
     expect(within(spend).getByText('$0.42')).toBeTruthy()
     expect(within(spend).getByText(/ per turn$/)).toBeTruthy()
-    expect(within(overview).getByText(/^1 failed · /)).toBeTruthy()
+    expect(within(overview).getByText(/^1 failed, /)).toBeTruthy()
     // The chart is titled by what it plots, with its peak spelled out
     expect(screen.getByText('Spend per day', { selector: 'span' })).toBeTruthy()
     expect(screen.getByText(/Busiest day:/)).toBeTruthy()
@@ -418,7 +418,7 @@ describe('TelemetryView overview', () => {
     useHandlers()
     const user = userEvent.setup()
     renderView()
-    await screen.findByRole('list', { name: 'Spend per day' })
+    await screen.findByRole('group', { name: 'Spend per day' })
     expect(screen.getByText('Range')).toBeTruthy()
 
     await user.click(screen.getByRole('radio', { name: '30d' }))
@@ -428,7 +428,7 @@ describe('TelemetryView overview', () => {
     // The 24-hour window is already loaded for the spend tile's last-24-hours line.
     await waitFor(() => expect(useTelemetryStore.getState().days).toBe(1))
     expect(summaryRequests.some((p) => p.get('days') === '1')).toBe(true)
-    await waitFor(() => expect(screen.queryByRole('list', { name: 'Spend per day' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Spend per day' })).toBeNull())
     expect(screen.getByText('Daily activity shows for 7 days or more.')).toBeTruthy()
   })
 
@@ -459,10 +459,10 @@ describe('TelemetryView overview', () => {
     const user = userEvent.setup()
     renderView()
 
-    await user.click(await screen.findByRole('button', { name: /^1 failed · / }))
+    await user.click(await screen.findByRole('button', { name: /^1 failed, / }))
     expect(useTelemetryStore.getState().errorsOnly).toBe(true)
     // Once filtered it is plain text again, not a second toggle.
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^1 failed · / })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^1 failed, / })).toBeNull())
   })
 
   it('says why a one-row Workspaces or Sessions card is hidden', async () => {
@@ -737,8 +737,8 @@ describe('TelemetryView trace', () => {
     useHandlers()
     renderView()
 
-    const chart = await screen.findByRole('list', { name: 'Spend per day' })
-    const days = within(chart).getAllByRole('listitem')
+    const chart = await screen.findByRole('group', { name: 'Spend per day' })
+    const days = within(chart).getAllByRole('button')
     expect(days.filter((day) => day.tabIndex === 0)).toHaveLength(1)
     const last = days[days.length - 1]
     expect(last.tabIndex).toBe(0)
@@ -885,7 +885,7 @@ describe('TelemetryView as the Usage tab', () => {
     expect(within(spend).getByText('Spend (est.), 7 days')).toBeTruthy()
     expect(within(spend).getByText('$0.42')).toBeTruthy()
     expect(await within(spend).findByText('$0.14 in the last 24 hours')).toBeTruthy()
-    expect(within(spend).getByRole('list', { name: 'Spend per day' })).toBeTruthy()
+    expect(within(spend).getByRole('group', { name: 'Spend per day' })).toBeTruthy()
     const labels = Array.from(screen.getByLabelText('Overview').querySelectorAll('dt')).map((dt) => dt.textContent)
     expect(labels).toEqual(['Turns', 'Turn duration', 'Time to first token', 'Output speed', 'Tokens', 'Cache hit'])
   })

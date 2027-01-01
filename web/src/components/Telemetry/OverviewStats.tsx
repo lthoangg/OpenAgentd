@@ -69,23 +69,29 @@ const RANGE_NAMES: Record<number, string> = { 1: '24 hours', 7: '7 days', 30: '3
 /**
  * Spend first and on its own (gallery page 8): the estimate for the range,
  * what the last 24 hours cost (the old status bar's number), the part agent
- * sessions spent, and the per-day bars under it.
+ * sessions spent, and the per-day bars under it. Nothing spent (a model on
+ * this computer) is said once.
  */
 export function SpendTile({ data, days, spend24h, chart }: { data: Headline; days: number; spend24h?: number; chart?: ReactNode }) {
+  const free = data.turns > 0 && data.spend === 0
   return (
     <section aria-label="Spend" className="overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
       <div className="flex flex-col gap-0.5 px-3 py-2">
         <p className="text-meta text-(--color-text-muted)">
           <Term definition={TERMS.spendEstimate}>{`Spend (est.), ${RANGE_NAMES[days] ?? `${days} days`}`}</Term>
         </p>
-        <p className="font-mono text-stat font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>
+        {free
+          ? <p className="text-sm font-semibold text-(--color-text)">No spend</p>
+          : <p className="font-mono text-stat font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>}
         {/* One fact per line: side by side the two amounts read as one. */}
-        {days > 1 && spend24h !== undefined && (
+        {!free && days > 1 && spend24h !== undefined && (
           <p className="text-meta leading-snug text-(--color-text-muted)">{`${formatSpend(spend24h)} in the last 24 hours`}</p>
         )}
-        <p className="text-meta leading-snug text-(--color-text-muted)">
-          {data.turns > 0 ? `${formatSpend(data.spendPerTurn)} per turn` : 'No turns in this range'}
-        </p>
+        {!free && (
+          <p className="text-meta leading-snug text-(--color-text-muted)">
+            {data.turns > 0 ? `${formatSpend(data.spendPerTurn)} per turn` : 'No turns in this range'}
+          </p>
+        )}
         {data.agentSpend > 0 && data.spend > 0 && (
           <p className="text-meta leading-snug text-(--color-text-muted)">
             {`${formatSpend(data.agentSpend)} by agents (${formatPercent((data.agentSpend / data.spend) * 100)})`}
@@ -100,16 +106,14 @@ export function SpendTile({ data, days, spend24h, chart }: { data: Headline; day
 export function OverviewStats({ data, onShowFailed }: { data: Headline; onShowFailed?: () => void }) {
   const failedShare = data.turns > 0 ? (data.failedTurns / data.turns) * 100 : 0
   const totalTokens = data.inputTokens + data.outputTokens
-  const failedText = `${formatCompact(data.failedTurns)} failed · ${formatPercent(failedShare)}`
+  const failedText = `${formatCompact(data.failedTurns)} failed, ${formatPercent(failedShare)}`
   return (
     <StatGrid aria-label="Overview" className="grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-6">
       <OverviewStat
         label="Turns"
         value={formatCompact(data.turns)}
         detail={
-          data.failedTurns === 0 ? (
-            'None failed'
-          ) : onShowFailed ? (
+          data.failedTurns === 0 ? null : onShowFailed ? (
             <button
               type="button"
               onClick={onShowFailed}

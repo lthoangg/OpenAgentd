@@ -40,7 +40,7 @@ export default async function usage({ page, expect, step, newSessionInDemo, send
     await expect(canvas.getByRole("radio", { name: "7d" })).toBeChecked()
     const spend = canvas.getByRole("region", { name: "Spend" })
     await expect(spend.getByText("Spend (est.), 7 days")).toBeVisible()
-    await expect(spend.getByRole("list", { name: /per day$/ })).toBeVisible()
+    await expect(spend.getByRole("group", { name: /per day$/ })).toBeVisible()
     if (!phone) await expect(page.getByRole("dialog", { name: "Usage" })).toHaveCount(0)
     await shot("overview")
   })

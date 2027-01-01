@@ -1,6 +1,6 @@
 /**
  * Per-day activity, folded into the spend tile: spend or turns as a bar
- * series over the selected window.
+ * series over the selected window; turns alone when nothing was spent.
  * Failed turns stack at the base of each turns bar in the error tone. Days
  * with no activity keep their slot so gaps read as gaps.
  */
@@ -31,8 +31,9 @@ function barLabel(point: DayPoint): string {
 
 export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost: boolean }) {
   const [chosen, setChosen] = useState<Metric>('spend')
-  // Older backends report no per-day cost; fall back to turns.
-  const metric: Metric = hasCost ? chosen : 'turns'
+  // Nothing was spent (or an older backend reports no per-day cost): the turns are what there is to draw.
+  const spent = hasCost && points.some((p) => p.cost > 0)
+  const metric: Metric = spent ? chosen : 'turns'
   const value = (p: DayPoint) => (metric === 'spend' ? p.cost : p.turns)
   const max = Math.max(0, ...points.map(value))
   const fmt = (v: number) => (metric === 'spend' ? formatSpend(v) : `${formatCompact(v)} ${v === 1 ? 'turn' : 'turns'}`)
@@ -51,7 +52,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
     const next = Math.min(points.length - 1, Math.max(0, index))
     if (!points[next]) return
     setFocusDay(points[next].day)
-    listRef.current?.querySelectorAll<HTMLElement>('[role="listitem"]')[next]?.focus()
+    listRef.current?.querySelectorAll<HTMLElement>('button')[next]?.focus()
   }
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = { ArrowLeft: focusIndex - 1, ArrowRight: focusIndex + 1, Home: 0, End: points.length - 1 }[event.key]
@@ -65,7 +66,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
     <div className="border-t border-(--color-border-subtle)">
       <div className="flex items-center justify-between gap-2 px-3 py-1 text-xs text-(--color-text-muted)">
         <span>{metric === 'spend' ? 'Spend per day' : 'Turns per day'}</span>
-        {hasCost && (
+        {spent && (
           <SegmentedControl
             label="Chart metric"
             size="sm"
@@ -82,9 +83,6 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
               <>
                 Busiest day: <span className="font-mono text-(--color-text-muted)">{fmt(max)}</span> on {dayLabel(peakPoint.day)}
               </>
-            ) : metric === 'spend' && points.some((p) => p.turns > 0) ? (
-              // Turns ran on a model that costs nothing (or reports no cost).
-              'No spend in this range'
             ) : (
               'No activity in this range'
             )}
@@ -103,7 +101,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
         </div>
         <div
           ref={listRef}
-          role="list"
+          role="group"
           aria-label={metric === 'spend' ? 'Spend per day' : 'Turns per day'}
           className="flex h-28 min-w-0 flex-1 items-end gap-px border-b border-(--color-border-subtle)"
           onKeyDown={handleKeyDown}
@@ -117,21 +115,22 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
                 <TooltipTrigger
                   className="flex h-full min-w-0 flex-1 items-end"
                   render={
-                    <div
-                      role="listitem"
+                    <button
+                      type="button"
+                      aria-pressed={picked === point.day}
                       aria-label={barLabel(point)}
                       tabIndex={index === focusIndex ? 0 : -1}
                       onFocus={() => setFocusDay(point.day)}
                       onClick={() => setPicked((d) => (d === point.day ? null : point.day))}
                       className="group flex h-full min-w-0 flex-1 items-end rounded-t-xs"
                     >
-                      <div
+                      <span
                         className="flex w-full flex-col-reverse overflow-hidden rounded-t-xs bg-(--color-text-muted) transition-colors duration-(--motion-instant) group-hover:bg-(--color-accent) group-focus-visible:bg-(--color-accent)"
                         style={{ height: `${height}%` }}
                       >
-                        {failedShare > 0 && <div className="w-full bg-(--color-error)" style={{ height: `${failedShare}%` }} />}
-                      </div>
-                    </div>
+                        {failedShare > 0 && <span className="w-full bg-(--color-error)" style={{ height: `${failedShare}%` }} />}
+                      </span>
+                    </button>
                   }
                 />
                 <TooltipContent>{barLabel(point)}</TooltipContent>
@@ -148,7 +147,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
           </div>
         )}
         <p className="mt-2 flex justify-between gap-2 text-meta text-(--color-text-muted)" aria-live="polite">
-          <span className="text-(--color-text-muted)">{pickedPoint ? barLabel(pickedPoint) : 'Select a bar for its numbers.'}</span>
+          <span className="text-(--color-text-muted)">{pickedPoint ? barLabel(pickedPoint) : spent ? 'Select a bar for its numbers.' : null}</span>
           <span>Days in UTC</span>
         </p>
       </div>

@@ -2,7 +2,8 @@
 
 Usage (redesign 5.4, gallery page 8) is spend and turn traces, shown as a
 canvas tab beside the chat. The spend tile holds the range's estimate, the
-last 24 hours, and the per-day bars; the six other tiles follow; the
+last 24 hours, and the per-day bars (with nothing spent: "No spend" once, and
+the turns per day); the six other tiles follow; the
 breakdowns (Projects, Chats, Models, Tools) are one switch; recent turns open
 a turn with a way back. Without a workspace (no canvas), the same view opens
 as an overlay.

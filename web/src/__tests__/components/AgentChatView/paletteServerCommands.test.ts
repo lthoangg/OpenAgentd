@@ -73,8 +73,8 @@ describe('Switch computer…', () => {
     const { rows, handlers } = build({
       status: status({ base_url: `${REMOTE}/`, mode: 'external', external: true, sidecar_running: false }),
     })
-    expect(rows[0].description).toBe('Stopped · starts when selected')
-    expect(rows[1].description?.startsWith('Current · ')).toBe(true)
+    expect(rows[0].description).toBe('Stopped, starts when selected')
+    expect(rows[1].description?.startsWith('Current, ')).toBe(true)
     rows[1].action()
     expect(handlers.useExternal).not.toHaveBeenCalled()
     rows[0].action()

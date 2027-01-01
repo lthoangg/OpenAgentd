@@ -15,7 +15,7 @@ export function PaletteLoadingRow() {
       className="oa-fade-in-late"
     >
       {['w-2/5', 'w-1/3'].map((width) => (
-        <div key={width} aria-hidden="true" className="flex items-center gap-3 px-3 py-1 pointer-coarse:min-h-9">
+        <div key={width} aria-hidden="true" className="flex items-center gap-3 h-8 px-3 pointer-coarse:h-9 phone:h-(--phone-row)">
           <Skeleton className={`h-3 ${width}`} />
         </div>
       ))}

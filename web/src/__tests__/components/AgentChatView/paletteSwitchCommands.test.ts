@@ -102,7 +102,7 @@ describe('Switch workspace/session…', () => {
     })
 
     expect(workspaces(commands).map((c) => [c.label, c.description])).toEqual([
-      ['app', 'Current workspace · /repo/app'],
+      ['app', 'Current workspace, /repo/app'],
       ['Chat', 'Chat workspace'],
       ['docs', '/repo/docs'],
       ['app-wt', 'Worktree of app'],
@@ -121,9 +121,9 @@ describe('Switch workspace/session…', () => {
     })
 
     expect(workspaces(commands).map((c) => [c.label, c.description, c.status])).toEqual([
-      ['app', 'Current workspace · /repo/app', 'idle'],
-      ['docs', 'Needs you · /repo/docs', 'needs_input'],
-      ['Chat', 'Running · Chat workspace', 'running'],
+      ['app', 'Current workspace, /repo/app', 'idle'],
+      ['docs', 'Needs you, /repo/docs', 'needs_input'],
+      ['Chat', 'Running, chat workspace', 'running'],
       ['app-wt', 'Worktree of app', 'idle'],
     ])
   })
@@ -132,7 +132,7 @@ describe('Switch workspace/session…', () => {
     const { commands, handlers } = build()
     const docs = byId(workspaces(commands), 'workspace:/repo/docs')
 
-    expect(docs.page?.placeholder).toBe('Search sessions in docs…')
+    expect(docs.page?.placeholder).toBe('Search sessions in docs')
     docs.onOpenPage?.()
     expect(handlers.loadWorkspace).toHaveBeenCalledWith('/repo/docs')
   })

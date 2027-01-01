@@ -23,7 +23,7 @@ describe('buildDockTabCommands', () => {
     expect(root.shortcut).toBeUndefined()
     expect(root.page?.commands.map((c) => [c.label, c.description])).toEqual([
       ['Changes', undefined],
-      ['app.ts', 'Current tab · src/app.ts'],
+      ['app.ts', 'Current tab, src/app.ts'],
       ['zsh', 'Terminal'],
     ])
   })

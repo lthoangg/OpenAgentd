@@ -143,14 +143,15 @@ function workspaceCommands(input: SwitchCommandsInput, handlers: SwitchCommandHa
     .map((r): Command => {
       const state = urgent.get(r.path) ?? 'idle'
       const word = sessionStateWord(state)
-      const where = word ? `${word} · ${r.description}` : r.description
+      const about = [isCurrent(r.path) && 'Current workspace', word, r.description].filter((part): part is string => Boolean(part))
       return {
         id: `workspace:${r.path}`,
         label: r.label,
-        description: isCurrent(r.path) ? `Current workspace · ${where}` : where,
+        // One phrase: only its first word is a capital.
+        description: about.map((part, i) => (i > 0 ? part[0]!.toLowerCase() + part.slice(1) : part)).join(', '),
         status: state,
         page: {
-          placeholder: `Search sessions in ${r.label}…`,
+          placeholder: `Search sessions in ${r.label}`,
           commands: sessionPage(r.path, r.label, input, handlers, now),
           loading: sameWorkspacePath(input.loadingWorkspace, r.path),
         },
@@ -170,7 +171,7 @@ export function buildSwitchCommands(input: SwitchCommandsInput, handlers: Switch
     description: 'Pick a workspace, then one of its sessions or a new one',
     keywords: 'session workspace repository worktree chat',
     shortcut: input.shortcuts?.switchWorkspace,
-    page: { placeholder: 'Search workspaces…', commands: workspaces },
+    page: { placeholder: 'Search workspaces', commands: workspaces },
     action: () => {},
   }]
   // The current workspace sorts first; it is absent from a fresh draft with

@@ -86,7 +86,12 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     const box = await palette.boundingBox()
     const screenHeight = page.viewportSize().height
     await shot("palette")
-    if (phone) expect(box.y + box.height).toBeGreaterThan(screenHeight - 40)
+    if (phone) {
+      expect(box.y + box.height).toBeGreaterThan(screenHeight - 40)
+      // The list fills the sheet: a long one is not cut above empty space.
+      const list = await palette.getByRole("listbox", { name: "Results" }).boundingBox()
+      expect(list.y + list.height).toBeGreaterThan(screenHeight - 60)
+    }
     else expect(box.y + box.height).toBeLessThan(screenHeight - 100)
     await page.keyboard.press("Escape")
     await expect(palette).toHaveCount(0)

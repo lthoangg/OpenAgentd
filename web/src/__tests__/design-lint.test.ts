@@ -411,11 +411,11 @@ const RULES: Rule[] = [
   },
   {
     name: 'hand-kbd',
-    why: 'a key on screen is Kbd (a keycap), MenuShortcut (the end of a menu row) or KeyHints (a hint row), from ui/kbd; hand-made ones drew four keycap looks, one with a border',
+    why: 'a key on screen is Kbd (a keycap), MenuShortcut (the end of a menu row) or KeyHints or PlainKeyHint (a hint row), from ui/kbd; hand-made ones drew four keycap looks, one with a border',
     pattern: /<kbd\b/g,
     allow: {
       // The primitives: Kbd and MenuShortcut.
-      'components/ui/kbd.tsx': 2,
+      'components/ui/kbd.tsx': 3,
       // An option's number key, on KBD_CLASS, toned with the option's own fill.
       'components/AskUser/QuestionCard.tsx': 1,
     },

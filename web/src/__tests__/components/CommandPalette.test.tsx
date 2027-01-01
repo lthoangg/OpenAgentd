@@ -30,16 +30,19 @@ function renderPalette(props: Omit<ComponentProps<typeof CommandPalette>, "onClo
     ...view,
     user,
     /** The root list's search field. */
-    get input() { return screen.getByPlaceholderText("Search commands…") as HTMLInputElement },
+    get input() { return screen.getByPlaceholderText("Search commands") as HTMLInputElement },
   }
 }
+
+/** The keys under the list, as they read. */
+const footer = () => [...document.querySelectorAll("[data-palette-hints] > span")].map((hint) => hint.textContent).join(" ")
 
 describe("CommandPalette", () => {
   // ── basic rendering ─────────────────────────────────────────────────────────
 
   it("renders search input with placeholder", () => {
     render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-    const input = screen.getByPlaceholderText("Search commands…")
+    const input = screen.getByPlaceholderText("Search commands")
     expect(input).toBeTruthy()
     expect(input.className).toContain("focus:outline-none")
   })
@@ -60,7 +63,7 @@ describe("CommandPalette", () => {
     const ran: string[] = []
     const commands = ["a", "b", "c"].map((id) => ({ id, label: `Cmd ${id}`, action: () => { ran.push(id) } }))
     const view = render(<CommandPalette commands={commands} onClose={() => {}} />)
-    const input = screen.getByPlaceholderText("Search commands…")
+    const input = screen.getByPlaceholderText("Search commands")
     fireEvent.keyDown(input, { key: "ArrowDown" })
     fireEvent.keyDown(input, { key: "ArrowDown" })
     // Rows load or go away while the third is highlighted.
@@ -96,9 +99,7 @@ describe("CommandPalette", () => {
 
   it("renders footer navigation hint", () => {
     render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-    expect(screen.getByText("navigate")).toBeTruthy()
-    expect(screen.getByText("run")).toBeTruthy()
-    expect(screen.getByText("close")).toBeTruthy()
+    expect(footer()).toBe("↑↓Move ↵Run escClose")
   })
 
   it("renders role=dialog with aria-modal", () => {
@@ -134,7 +135,7 @@ describe("CommandPalette", () => {
       </>,
     )
 
-    const input = screen.getByPlaceholderText("Search commands…")
+    const input = screen.getByPlaceholderText("Search commands")
     expect(document.activeElement).toBe(input)
 
     await user.keyboard("{Shift>}{Tab}{/Shift}")
@@ -170,7 +171,7 @@ describe("CommandPalette", () => {
       { id: "new-chat", label: "New session", description: "Start a new session", action: () => {} },
     ]
     render(<CommandPalette commands={commands} onClose={() => {}} />)
-    const input = screen.getByPlaceholderText("Search commands…")
+    const input = screen.getByPlaceholderText("Search commands")
 
     await user.type(input, "reader view")
     expect(screen.getByText("Toggle simple view")).toBeTruthy()
@@ -189,7 +190,7 @@ describe("CommandPalette", () => {
       { id: "terminal", group: "Dock", label: "Open Terminal", description: "Interactive shell", action: () => {} },
     ]
     render(<CommandPalette commands={commands} onClose={() => {}} />)
-    await user.type(screen.getByPlaceholderText("Search commands…"), "terminal")
+    await user.type(screen.getByPlaceholderText("Search commands"), "terminal")
 
     const rows = Array.from(document.querySelectorAll("[data-idx]")).map((row) => row.textContent)
     expect(rows[0]).toContain("Open Terminal")
@@ -243,7 +244,7 @@ describe("CommandPalette", () => {
     ]
     render(<CommandPalette commands={commands} onClose={() => { closed = true }} />)
 
-    const input = screen.getByPlaceholderText("Search commands…")
+    const input = screen.getByPlaceholderText("Search commands")
     await user.click(input)
     await user.keyboard("{Enter}")
 
@@ -331,7 +332,7 @@ describe("CommandPalette", () => {
       />,
     )
 
-    expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Find file")).toBeTruthy()
     expect(screen.getByText("App.tsx")).toBeTruthy()
     expect(screen.queryByText("New session")).toBeNull()
   })
@@ -339,7 +340,7 @@ describe("CommandPalette", () => {
   it("keeps the Find file affordance when the workspace is empty", () => {
     render(<QuickOpen workspaceFiles={[]} onFileOpen={() => {}} onClose={() => {}} />)
 
-    expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Find file")).toBeTruthy()
     expect(screen.getByText(/No files match/)).toBeTruthy()
   })
 
@@ -351,7 +352,7 @@ describe("CommandPalette", () => {
         onClose={() => {}}
       />,
     )
-    const input = screen.getByPlaceholderText("Find file…")
+    const input = screen.getByPlaceholderText("Find file")
     expect(input).toBeTruthy()
     expect(input.className).toContain("focus:outline-none")
   })
@@ -401,7 +402,7 @@ describe("CommandPalette", () => {
         onClose={() => {}}
       />,
     )
-    await user.type(screen.getByPlaceholderText("Find file…"), "App")
+    await user.type(screen.getByPlaceholderText("Find file"), "App")
     expect(screen.getByText("App.tsx")).toBeTruthy()
     expect(screen.queryByText("config.ts")).toBeNull()
   })
@@ -415,7 +416,7 @@ describe("CommandPalette", () => {
     render(
       <CommandPalette scope="files" commands={[]} workspaceFiles={files} onFileOpen={() => {}} onClose={() => {}} />,
     )
-    await user.type(screen.getByPlaceholderText("Find file…"), "lib")
+    await user.type(screen.getByPlaceholderText("Find file"), "lib")
     expect(screen.getByText("utils.ts")).toBeTruthy()
     expect(screen.queryByText("App.tsx")).toBeNull()
   })
@@ -433,7 +434,7 @@ describe("CommandPalette", () => {
       <CommandPalette scope="files" commands={[]} workspaceFiles={files} onFileOpen={() => {}} onClose={() => {}} />,
     )
     // "dockcom" is not a substring of the path, only an ordered subsequence.
-    await user.type(screen.getByPlaceholderText("Find file…"), "dockcom")
+    await user.type(screen.getByPlaceholderText("Find file"), "dockcom")
     // The list filters on a query debounced by 60 ms; on a busy machine it can
     // fire mid-typing, so wait for the list to settle on the whole query.
     await waitFor(() => expect(screen.queryByText("README.md")).toBeNull())
@@ -449,7 +450,7 @@ describe("CommandPalette", () => {
     render(
       <CommandPalette scope="files" commands={[]} workspaceFiles={files} onFileOpen={() => {}} onClose={() => {}} />,
     )
-    await user.type(screen.getByPlaceholderText("Find file…"), "index.ts")
+    await user.type(screen.getByPlaceholderText("Find file"), "index.ts")
     // Both contain the subsequence; the exact match must rank first.
     const rows = screen.getAllByRole('option').filter((b) => b.textContent?.includes('.ts'))
     expect(rows[0].textContent).toContain('index.ts')
@@ -464,9 +465,9 @@ describe("CommandPalette", () => {
     render(
       <CommandPalette scope="files" commands={[]} workspaceFiles={files} onFileOpen={() => {}} onClose={() => {}} />,
     )
-    await user.type(screen.getByPlaceholderText("Find file…"), "clip")
+    await user.type(screen.getByPlaceholderText("Find file"), "clip")
     const rows = screen.getAllByRole('option').filter((b) => b.textContent?.includes('clip.mp4'))
-    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('assets/media/'), expect.stringContaining('dist/')])
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('assets/media'), expect.stringContaining('dist')])
   })
 
   it("calls onFileOpen and onClose when a file row is activated via Enter", async () => {
@@ -499,7 +500,7 @@ describe("CommandPalette", () => {
         onClose={() => {}}
       />,
     )
-    await user.type(screen.getByPlaceholderText("Find file…"), "xyznotfound")
+    await user.type(screen.getByPlaceholderText("Find file"), "xyznotfound")
     // The file filter reads a debounced query; wait for it to settle.
     expect(await screen.findByText(/No files match/)).toBeTruthy()
   })
@@ -543,7 +544,7 @@ describe("CommandPalette — nested pages", () => {
         label: "Switch Session…",
         action: () => {},
         page: {
-          placeholder: "Search sessions…",
+          placeholder: "Search sessions",
           commands: [
             { id: "s1", label: "Fix login bug", action: () => onPick("s1") },
             { id: "s2", label: "Refactor store", action: () => onPick("s2") },
@@ -560,7 +561,7 @@ describe("CommandPalette — nested pages", () => {
     await user.click(screen.getByText("Switch Session…"))
 
     expect(closed).toBe(false)
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
     expect(screen.getByText("Fix login bug")).toBeTruthy()
     expect(screen.queryByText("New session")).toBeNull()
   })
@@ -571,7 +572,7 @@ describe("CommandPalette — nested pages", () => {
     const { user } = renderPalette({ commands: pageCommands((id) => picked.push(id)), onClose: () => { closed = true } })
 
     await user.click(screen.getByText("Switch Session…"))
-    await user.type(screen.getByPlaceholderText("Search sessions…"), "refac")
+    await user.type(screen.getByPlaceholderText("Search sessions"), "refac")
     await user.keyboard("{Enter}")
 
     expect(picked).toEqual(["s2"])
@@ -584,7 +585,7 @@ describe("CommandPalette — nested pages", () => {
     await user.click(screen.getByText("Switch Session…"))
     await user.keyboard("{Backspace}")
 
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
     expect(screen.getByText("New session")).toBeTruthy()
   })
 
@@ -618,7 +619,7 @@ describe("CommandPalette — nested pages", () => {
     await user.keyboard("{ArrowDown}{ArrowRight}")
 
     expect(closed).toBe(false)
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
     expect(screen.getByText("Fix login bug")).toBeTruthy()
   })
 
@@ -632,7 +633,7 @@ describe("CommandPalette — nested pages", () => {
 
     await user.keyboard("{ArrowRight}")
 
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
     expect(closed).toBe(false)
     expect(ran).toBe(false)
   })
@@ -642,11 +643,11 @@ describe("CommandPalette — nested pages", () => {
 
     await user.type(input, "switch")
     await user.keyboard("{Home}{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
     expect(input.selectionStart).toBe(1)
 
     await user.keyboard("{End}{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
   })
 
   it("ignores ArrowRight with a modifier held", async () => {
@@ -654,7 +655,7 @@ describe("CommandPalette — nested pages", () => {
 
     await user.keyboard("{ArrowDown}{Shift>}{ArrowRight}{/Shift}")
 
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
   })
 
   it("returns to the root list on ArrowLeft in an empty query", async () => {
@@ -663,7 +664,7 @@ describe("CommandPalette — nested pages", () => {
     await user.click(screen.getByText("Switch Session…"))
     await user.keyboard("{ArrowLeft}")
 
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
     expect(screen.getByText("New session")).toBeTruthy()
   })
 
@@ -671,11 +672,11 @@ describe("CommandPalette — nested pages", () => {
     const { user } = renderPalette({ commands: pageCommands() })
 
     await user.click(screen.getByText("Switch Session…"))
-    const input = screen.getByPlaceholderText("Search sessions…") as HTMLInputElement
+    const input = screen.getByPlaceholderText("Search sessions") as HTMLInputElement
     await user.type(input, "fix")
     await user.keyboard("{ArrowLeft}")
 
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
     expect(input.value).toBe("fix")
     expect(input.selectionStart).toBe(2)
   })
@@ -688,24 +689,20 @@ describe("CommandPalette — nested pages", () => {
 
     // Enter runs the highlighted page command again, not New Chat.
     await user.keyboard("{Enter}")
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
 
     await user.keyboard("{Escape}")
     expect(container.querySelector("[data-idx='1']")?.hasAttribute("data-highlighted")).toBe(true)
   })
 
-  it("hints → while a page command is highlighted and ← inside a page", async () => {
+  it("says Open in place of Run on a command that opens a list, and Back inside it", async () => {
     const { user } = renderPalette({ commands: pageCommands() })
 
-    expect(screen.queryByText("open")).toBeNull()
+    expect(footer()).toBe("↑↓Move ↵Run escClose")
     await user.keyboard("{ArrowDown}")
-    expect(screen.getByText("open")).toBeTruthy()
-    expect(screen.getByText("→").closest("kbd")).toBeTruthy()
-
+    expect(footer()).toBe("↑↓Move ↵Open escClose")
     await user.keyboard("{ArrowRight}")
-    expect(screen.queryByText("open")).toBeNull()
-    expect(screen.getByText("←").closest("kbd")).toBeTruthy()
-    expect(screen.getByText("back")).toBeTruthy()
+    expect(footer()).toBe("↑↓Move ↵Run escBack")
   })
 })
 
@@ -718,16 +715,16 @@ describe("CommandPalette — pages inside pages", () => {
         label: "Switch workspace/chat…",
         action: () => {},
         page: {
-          placeholder: "Search workspaces…",
+          placeholder: "Search workspaces",
           commands: [
-            { id: "ws:docs", label: "docs", action: () => {}, page: { placeholder: "Search sessions in docs…", commands: [] } },
+            { id: "ws:docs", label: "docs", action: () => {}, page: { placeholder: "Search sessions in docs", commands: [] } },
             {
               id: "ws:app",
               label: "app",
               action: () => {},
               onOpenPage: opts.onOpen,
               page: {
-                placeholder: "Search sessions in app…",
+                placeholder: "Search sessions in app",
                 commands: [
                   { id: "new:app", label: "New Session", browseOnly: true, action: () => {} },
                   ...(opts.sessions ?? [{ id: "s1", label: "Fix login bug", action: () => {} }]),
@@ -746,21 +743,21 @@ describe("CommandPalette — pages inside pages", () => {
     const { user, container } = renderPalette({ commands: nested() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app")).toBeTruthy()
     expect(screen.getByText("Fix login bug")).toBeTruthy()
 
     await user.keyboard("{ArrowLeft}")
-    expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search workspaces")).toBeTruthy()
     expect(activeLabel(container)).toContain("app")
 
     await user.keyboard("{ArrowLeft}")
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
     expect(activeLabel(container)).toContain("Switch workspace/chat…")
   })
 
   it("focuses the search box, not the back chip, when opened on a page", async () => {
     render(<CommandPalette commands={nested()} onClose={() => {}} initialPagePath={["switch", "ws:app"]} />)
-    const input = screen.getByPlaceholderText("Search sessions in app…")
+    const input = screen.getByPlaceholderText("Search sessions in app")
     // The overlay's focus helper runs a frame after mount; wait past it.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))))
     expect(document.activeElement).toBe(input)
@@ -772,9 +769,9 @@ describe("CommandPalette — pages inside pages", () => {
 
     await user.keyboard("{ArrowDown}{Enter}{ArrowDown}{Enter}")
     await user.keyboard("{Escape}")
-    expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search workspaces")).toBeTruthy()
     await user.keyboard("{Backspace}")
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
     expect(closed).toBe(false)
   })
 
@@ -786,7 +783,7 @@ describe("CommandPalette — pages inside pages", () => {
     expect(chip.textContent).toBe("Switch workspace/chat › app")
 
     await user.click(chip)
-    expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search workspaces")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Back to all commands" }).textContent).toBe("Switch workspace/chat")
   })
 
@@ -796,7 +793,7 @@ describe("CommandPalette — pages inside pages", () => {
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     expect(container.querySelector("[data-idx='0']")?.textContent).toContain("New Session")
 
-    await user.type(screen.getByPlaceholderText("Search sessions in app…"), "new")
+    await user.type(screen.getByPlaceholderText("Search sessions in app"), "new")
     expect(screen.queryByText("New Session")).toBeNull()
   })
 
@@ -810,7 +807,7 @@ describe("CommandPalette — pages inside pages", () => {
     expect(screen.queryByText("Refactor store")).toBeNull()
 
     rerender(<CommandPalette commands={nested({ sessions: [{ id: "s2", label: "Refactor store", action: () => {} }], onOpen })} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app")).toBeTruthy()
     expect(screen.getByText("Refactor store")).toBeTruthy()
   })
 
@@ -822,9 +819,9 @@ describe("CommandPalette — pages inside pages", () => {
     withoutApp[1].page!.commands = withoutApp[1].page!.commands.filter((c) => c.id !== "ws:app")
     rerender(<CommandPalette commands={withoutApp} onClose={() => {}} />)
 
-    expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search workspaces")).toBeTruthy()
     await user.keyboard("{ArrowLeft}")
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
   })
 })
 
@@ -872,34 +869,34 @@ describe("CommandPalette — hover follows the mouse, not the layout", () => {
 describe("CommandPalette — opening on a page", () => {
   const commands = (workspaces: Command[]): Command[] => [
     { id: "new-chat", label: "New session", action: () => {} },
-    { id: "switch", label: "Switch workspace/chat…", action: () => {}, page: { placeholder: "Search workspaces…", commands: workspaces } },
+    { id: "switch", label: "Switch workspace/chat…", action: () => {}, page: { placeholder: "Search workspaces", commands: workspaces } },
   ]
   const app = (onOpen?: () => void): Command => ({
     id: "ws:app",
     label: "app",
     action: () => {},
     onOpenPage: onOpen,
-    page: { placeholder: "Search sessions in app…", commands: [{ id: "new", label: "New Session", browseOnly: true, action: () => {} }] },
+    page: { placeholder: "Search sessions in app", commands: [{ id: "new", label: "New Session", browseOnly: true, action: () => {} }] },
   })
 
   it("opens on the page it is given and steps back one level at a time", async () => {
     let opened = 0
     const { user } = renderPalette({ commands: commands([app(() => { opened += 1 })]), initialPagePath: ["switch", "ws:app"] })
-    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app")).toBeTruthy()
     expect(opened).toBe(1)
 
     await user.keyboard("{Escape}")
-    expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search workspaces")).toBeTruthy()
     await user.keyboard("{Escape}")
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
   })
 
   it("waits for a page whose rows load after it opened", () => {
     const { rerender } = render(<CommandPalette commands={commands([])} initialPagePath={["switch", "ws:app"]} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search workspaces")).toBeTruthy()
 
     rerender(<CommandPalette commands={commands([app()])} initialPagePath={["switch", "ws:app"]} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app")).toBeTruthy()
   })
 })
 
@@ -913,7 +910,7 @@ describe("QuickOpen — > command mode", () => {
     render(<QuickOpen workspaceFiles={files} commands={makeCommands()} onFileOpen={() => {}} onClose={() => {}} />)
 
     expect(screen.queryByText("New session")).toBeNull()
-    await user.type(screen.getByPlaceholderText("Find file…"), ">side")
+    await user.type(screen.getByPlaceholderText("Find file"), ">side")
 
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
     expect(screen.queryByText("New session")).toBeNull()
@@ -927,7 +924,7 @@ describe("QuickOpen — > command mode", () => {
     const commands: Command[] = [{ id: "c1", label: "Run Me", action: () => { ran = true } }]
     render(<QuickOpen workspaceFiles={files} commands={commands} onFileOpen={() => { opened = true }} onClose={() => {}} />)
 
-    await user.type(screen.getByPlaceholderText("Find file…"), ">")
+    await user.type(screen.getByPlaceholderText("Find file"), ">")
     await user.keyboard("{Enter}")
 
     expect(ran).toBe(true)
@@ -946,15 +943,15 @@ describe("QuickOpen — > command mode", () => {
         id: "switch-session",
         label: "Switch Session…",
         action: () => {},
-        page: { placeholder: "Search sessions…", commands: [{ id: "s1", label: "Fix login bug", action: () => {} }] },
+        page: { placeholder: "Search sessions", commands: [{ id: "s1", label: "Fix login bug", action: () => {} }] },
       },
     ]
     render(<QuickOpen workspaceFiles={files} commands={commands} onFileOpen={() => {}} onClose={() => {}} />)
 
-    await user.type(screen.getByPlaceholderText("Find file…"), ">switch")
+    await user.type(screen.getByPlaceholderText("Find file"), ">switch")
     await user.keyboard("{ArrowRight}")
 
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
   })
 })
 
@@ -968,7 +965,7 @@ describe("QuickOpen — a query with a line", () => {
   it("opens already searching for its initial query, the query selected", () => {
     render(<QuickOpen workspaceFiles={files} initialQuery="Button.tsx" onFileOpen={() => {}} onClose={() => {}} />)
 
-    const input = screen.getByPlaceholderText("Find file…") as HTMLInputElement
+    const input = screen.getByPlaceholderText("Find file") as HTMLInputElement
     expect(input.value).toBe("Button.tsx")
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, "Button.tsx".length])
     expect(screen.getAllByText("Button.tsx")).toHaveLength(2)
@@ -1014,7 +1011,7 @@ describe("QuickOpen — a query with a line", () => {
     let opened: { path: string; line?: number } | null = null
     render(<QuickOpen workspaceFiles={files} onFileOpen={(file, line) => { opened = { path: file.path, line } }} onClose={() => {}} />)
 
-    await user.type(screen.getByPlaceholderText("Find file…"), "App.tsx")
+    await user.type(screen.getByPlaceholderText("Find file"), "App.tsx")
     await user.keyboard("{Enter}")
 
     expect(opened as { path: string; line?: number } | null).toEqual({ path: 'web/src/App.tsx', line: undefined })
@@ -1025,7 +1022,7 @@ describe("QuickOpen — a query with a line", () => {
 
 const file = (path: string): WorkspaceFileInfo => ({ path, name: path.split("/").pop()!, size: 0, mtime: 0, mime: "text/plain" })
 const sessionRow = (id: string, title: string, over: Partial<PaletteSession> = {}): PaletteSession =>
-  ({ id, title, description: "app · 3h", activityAt: null, open: () => {}, ...over })
+  ({ id, title, description: "app, 3h", activityAt: null, open: () => {}, ...over })
 const sessionsOf = (items: PaletteSession[], over: Partial<PaletteSessions> = {}): PaletteSessions =>
   ({ items, loading: false, onSearch: () => {}, ...over })
 const rowTexts = () => Array.from(document.querySelectorAll("[data-idx]")).map((row) => row.textContent ?? "")
@@ -1046,25 +1043,25 @@ describe("CommandPalette — names and placeholders", () => {
     const both = render(
       <CommandPalette commands={makeCommands()} sessions={sessionsOf([])} workspaceFiles={[]} onFileOpen={() => {}} onClose={() => {}} />,
     )
-    expect(screen.getByPlaceholderText("Search commands, sessions and files…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands, sessions and files")).toBeTruthy()
     expect(screen.getByLabelText("Search commands, sessions and files")).toBeTruthy()
     both.unmount()
 
     const sessionsOnly = render(<CommandPalette commands={makeCommands()} sessions={sessionsOf([])} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search commands and sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands and sessions")).toBeTruthy()
     sessionsOnly.unmount()
 
     const filesOnly = render(<CommandPalette commands={makeCommands()} workspaceFiles={[]} onFileOpen={() => {}} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search commands and files…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands and files")).toBeTruthy()
     filesOnly.unmount()
 
     render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
   })
 
   it("scopes ⌘P to Find file", () => {
     render(<QuickOpen workspaceFiles={[]} sessions={sessionsOf([])} onFileOpen={() => {}} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Find file")).toBeTruthy()
     expect(screen.getByLabelText("Find file")).toBeTruthy()
   })
 
@@ -1100,7 +1097,7 @@ describe("CommandPalette — grouped results", () => {
 
   it("shows a session's workspace and age under its title", () => {
     render(palette())
-    expect(within(screen.getByRole("group", { name: "Sessions" })).getByText("app · 3h")).toBeTruthy()
+    expect(within(screen.getByRole("group", { name: "Sessions" })).getByText("app, 3h")).toBeTruthy()
   })
 
   it("styles the headings as the one menu group label (regular, muted meta) and keeps them out of the rows", () => {
@@ -1241,12 +1238,12 @@ describe("CommandPalette — grouped results", () => {
     render(palette({ initialQuery: "", sessions: sessionsOf([], { onSearch }) }))
     expect(onSearch).toHaveBeenLastCalledWith("")
 
-    await user.type(screen.getByPlaceholderText("Search commands, sessions and files…"), " plan ")
+    await user.type(screen.getByPlaceholderText("Search commands, sessions and files"), " plan ")
     expect(onSearch).toHaveBeenLastCalledWith("plan")
 
     // Commands scope: Sessions is not showing.
-    await user.clear(screen.getByPlaceholderText("Search commands, sessions and files…"))
-    await user.type(screen.getByPlaceholderText("Search commands, sessions and files…"), ">plan")
+    await user.clear(screen.getByPlaceholderText("Search commands, sessions and files"))
+    await user.type(screen.getByPlaceholderText("Search commands, sessions and files"), ">plan")
     expect(onSearch).toHaveBeenLastCalledWith("")
   })
 
@@ -1268,8 +1265,8 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
   it("opens on the files, with a Files label before the field", () => {
     render(scoped())
     expect(scopeLabel()?.textContent).toBe("Files")
-    expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
-    expect(rowTexts().map((text) => text.split("src/")[0])).toEqual(["App.tsx", "main.tsx"])
+    expect(screen.getByPlaceholderText("Find file")).toBeTruthy()
+    expect(rowTexts()).toEqual(["App.tsxsrc", "main.tsxsrc"])
     expect(screen.queryByText("New session")).toBeNull()
     expect(screen.queryByText("Fix the App")).toBeNull()
   })
@@ -1281,7 +1278,7 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
     await user.keyboard("{Backspace}")
 
     expect(scopeLabel()).toBeNull()
-    const input = screen.getByPlaceholderText("Search commands, sessions and files…")
+    const input = screen.getByPlaceholderText("Search commands, sessions and files")
     expect(document.activeElement).toBe(input)
     // Browsing again: the commands.
     expect(screen.getByText("New session")).toBeTruthy()
@@ -1294,7 +1291,7 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
   it("deletes text first and widens only once the query is empty", async () => {
     const user = userEvent.setup()
     render(scoped())
-    const input = screen.getByPlaceholderText("Find file…") as HTMLInputElement
+    const input = screen.getByPlaceholderText("Find file") as HTMLInputElement
     await user.type(input, "ap")
 
     await user.keyboard("{Backspace}")
@@ -1314,7 +1311,7 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
     await user.click(scopeLabel()!)
 
     expect(scopeLabel()).toBeNull()
-    expect((screen.getByPlaceholderText("Search commands, sessions and files…") as HTMLInputElement).value).toBe("App")
+    expect((screen.getByPlaceholderText("Search commands, sessions and files") as HTMLInputElement).value).toBe("App")
     expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Sessions", "Files"])
   })
 
@@ -1322,22 +1319,22 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
     const user = userEvent.setup()
     render(scoped())
     expect(screen.getByText("⌫")).toBeTruthy()
-    await user.type(screen.getByPlaceholderText("Find file…"), "a")
+    await user.type(screen.getByPlaceholderText("Find file"), "a")
     expect(screen.queryByText("⌫")).toBeNull()
   })
 
   it("does not widen a Backspace that steps back out of a page", async () => {
     const user = userEvent.setup()
-    const withPage: Command[] = [{ id: "sw", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions…", commands: [] } }]
+    const withPage: Command[] = [{ id: "sw", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions", commands: [] } }]
     render(scoped({ commands: withPage }))
-    await user.type(screen.getByPlaceholderText("Find file…"), ">switch")
+    await user.type(screen.getByPlaceholderText("Find file"), ">switch")
     await user.keyboard("{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions")).toBeTruthy()
 
     await user.keyboard("{Backspace}")
 
     // Back to the list the page was opened from, still scoped to files.
-    expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Find file")).toBeTruthy()
     expect(scopeLabel()).not.toBeNull()
   })
 
@@ -1352,7 +1349,7 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
   it("opens as the full palette when there are no files to scope to", () => {
     render(<CommandPalette scope="files" commands={commands} onClose={() => {}} />)
     expect(scopeLabel()).toBeNull()
-    expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands")).toBeTruthy()
   })
 })
 
@@ -1364,7 +1361,7 @@ describe("CommandPalette — > scopes to commands", () => {
     const user = userEvent.setup()
     render(<QuickOpen workspaceFiles={files} commands={makeCommands()} sessions={sessions()} onFileOpen={() => {}} onClose={() => {}} />)
 
-    await user.type(screen.getByPlaceholderText("Find file…"), ">side")
+    await user.type(screen.getByPlaceholderText("Find file"), ">side")
 
     expect(rowTexts()).toHaveLength(1)
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
@@ -1375,14 +1372,14 @@ describe("CommandPalette — > scopes to commands", () => {
     // The ">" is the scope now; the Files label steps aside until it is deleted.
     expect(screen.queryByRole("button", { name: /^Files only/ })).toBeNull()
 
-    await user.clear(screen.getByPlaceholderText("Find file…"))
+    await user.clear(screen.getByPlaceholderText("Find file"))
     expect(screen.getByRole("button", { name: /^Files only/ })).toBeTruthy()
   })
 
   it("searches commands alone, in the full palette too", async () => {
     const { user } = renderPalette({ commands: makeCommands(), sessions: sessions(), workspaceFiles: files, onFileOpen: () => {} })
 
-    await user.type(screen.getByPlaceholderText("Search commands, sessions and files…"), ">side")
+    await user.type(screen.getByPlaceholderText("Search commands, sessions and files"), ">side")
 
     expect(rowTexts()).toHaveLength(1)
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
@@ -1403,7 +1400,7 @@ describe("CommandPalette — > scopes to commands", () => {
         onClose={() => {}}
       />,
     )
-    await user.type(screen.getByPlaceholderText("Find file…"), ">run")
+    await user.type(screen.getByPlaceholderText("Find file"), ">run")
     await user.keyboard("{Enter}")
     expect(ran).toHaveBeenCalledTimes(1)
     expect(opened).not.toHaveBeenCalled()
@@ -1412,7 +1409,7 @@ describe("CommandPalette — > scopes to commands", () => {
 
 describe("CommandPalette — loading rows", () => {
   const loadingPage = (over: Partial<NonNullable<Command["page"]>> = {}): Command[] => [
-    { id: "switch", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions…", commands: [], loading: true, ...over } },
+    { id: "switch", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions", commands: [], loading: true, ...over } },
   ]
   // Rows of a row's shape, named "Loading…" for screen readers (Rulebook 10).
   const loading = () => screen.queryByRole("status", { name: "Loading…" })
@@ -1447,7 +1444,7 @@ describe("CommandPalette — loading rows", () => {
   it("shows Loading… instead of 'no results' while a loading page is searched", async () => {
     const { user } = renderPalette({ commands: loadingPage() })
     await user.click(screen.getByText("Switch Session…"))
-    await user.type(screen.getByPlaceholderText("Search sessions…"), "zzz")
+    await user.type(screen.getByPlaceholderText("Search sessions"), "zzz")
     expect(loading()).toBeTruthy()
     expect(screen.queryByText(/No results match/)).toBeNull()
   })
@@ -1473,7 +1470,7 @@ describe("CommandPalette — loading rows", () => {
     expect(screen.getByText("App.tsx")).toBeTruthy()
   })
 
-  it("shows Loading… under the Files and Sessions headings of a search", () => {
+  it("shows a search's rows on their way without a heading over them, which may have nothing to head", () => {
     render(
       <CommandPalette
         commands={[]}
@@ -1485,8 +1482,8 @@ describe("CommandPalette — loading rows", () => {
         initialQuery="app"
       />,
     )
-    for (const name of ["Sessions", "Files"]) expect(within(screen.getByRole("group", { name })).getByRole("status", { name: "Loading…" })).toBeTruthy()
-    expect(screen.queryByRole("group", { name: "Commands" })).toBeNull()
+    expect(screen.getAllByRole("status", { name: "Loading…" })).toHaveLength(2)
+    for (const name of ["Commands", "Sessions", "Files"]) expect(screen.queryByText(name)).toBeNull()
     expect(screen.queryByText(/No results match/)).toBeNull()
   })
 

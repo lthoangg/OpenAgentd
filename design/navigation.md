@@ -150,7 +150,12 @@ shows up to three headed groups in order: Commands, Sessions (by title) and
 Files, which the arrow keys walk as one list. ⌘P opens it on Files
 ("Find file…"); Backspace in the empty field, or a click on the Files label,
 widens it to every group, and a leading ">" keeps to commands. A page that is
-still loading shows a Loading… row, never "Nothing here yet". The field is
+still loading shows a Loading… row, never "Nothing here yet". It is one
+surface at one height: a 52px field, one-line rows (32px, 44px on a phone) with
+what a row does in muted words after its name and its key as plain text at the
+end, and plain key hints under the list, Esc at the right. Rows fade out at
+the list's edges. Nothing moves while you type, and a heading shows only over
+rows. The field is
 16px on phones, so iOS does not zoom on focus.
 View options is a context menu with a `menuitemcheckbox` (Show details); it
 stays open while choices apply.

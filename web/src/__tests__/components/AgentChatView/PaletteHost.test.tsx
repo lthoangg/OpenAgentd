@@ -67,7 +67,7 @@ function open(props: { sessionId?: string | null; onClose?: () => void } = {}) {
       <PaletteHost sessionId={props.sessionId ?? 'current'} commands={[]} onClose={props.onClose ?? (() => {})} />
     </QueryClientProvider>,
   )
-  return { user, input: screen.getByPlaceholderText('Search commands and sessions…') }
+  return { user, input: screen.getByPlaceholderText('Search commands and sessions') }
 }
 
 beforeEach(() => {
@@ -107,9 +107,9 @@ describe('PaletteHost — Sessions group', () => {
       return copy.textContent
     }
     expect(within(group).getAllByRole('option').map(shown)).toEqual([
-      'Login helperapp · 3h',
-      'Login pagedocs · 2d',
-      'Fix login bugapp · 3h',
+      'Login helperapp, 3h',
+      'Login pagedocs, 2d',
+      'Fix login bugapp, 3h',
     ])
   })
 
@@ -163,13 +163,15 @@ describe('PaletteHost — Sessions group', () => {
 
     await user.type(input, 'login')
 
-    const group = await screen.findByRole('group', { name: 'Sessions' })
-    expect(within(group).getByRole('status', { name: 'Loading…' }).getAttribute('aria-live')).toBe('polite')
+    // No heading over rows that may not come.
+    expect((await screen.findByRole('status', { name: 'Loading…' })).getAttribute('aria-live')).toBe('polite')
+    expect(screen.queryByText('Sessions')).toBeNull()
     expect(screen.queryByText(/No results match/)).toBeNull()
 
     release()
+    const group = await screen.findByRole('group', { name: 'Sessions' })
     await within(group).findByText('Fix login bug')
-    expect(within(group).queryByRole('status', { name: 'Loading…' })).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
   })
 
   it('searches the server by the longest word, and only the matching titles show', async () => {
@@ -223,7 +225,7 @@ describe('session search helpers', () => {
     const at = Date.parse(session('a', 't').last_message_at!)
     const now = new Date(at + 3 * HOUR)
     const lastMessage = new Date(at).toISOString()
-    expect(sessionDescription(session('a', 't', { workspace: '/repo/app', last_message_at: lastMessage }), now)).toBe('app · 3h')
+    expect(sessionDescription(session('a', 't', { workspace: '/repo/app', last_message_at: lastMessage }), now)).toBe('app, 3h')
     expect(sessionDescription(session('a', 't', { workspace: null, last_message_at: lastMessage }), now)).toBe('3h')
     expect(sessionDescription(session('a', 't', { workspace: '/repo/app', last_message_at: null }), now)).toBe('app')
   })

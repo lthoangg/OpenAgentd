@@ -69,7 +69,7 @@ describe("CommandPalette — results that arrive late", () => {
     view.rerender(palette({ sessions: [session("s1", "Terminal output"), session("s2", "Term sheet")] }))
     expect(highlighted()).toBe(chosen)
     fireEvent.keyDown(input(), { key: "Enter" })
-    expect(chosen).toContain(ran[0])
+    expect(`src/${chosen}`).toContain(ran[0]!)
   })
 
   it("opens the first match that was shown, when nothing was chosen", () => {
@@ -78,7 +78,7 @@ describe("CommandPalette — results that arrive late", () => {
     view.rerender(palette({ sessions: [session("s1", "Terminal output")] }))
     expect(highlighted()).toBe(shown)
     fireEvent.keyDown(input(), { key: "Enter" })
-    expect(shown).toContain(ran[0])
+    expect(`src/${shown}`).toContain(ran[0]!)
   })
 
   it("starts at the top again for a new query", () => {

@@ -1,7 +1,6 @@
 /**
  * useHeightGlide — a box whose content grows or shrinks glides to its new
- * height instead of snapping (the command palette as you type, a dialog
- * whose body loads).
+ * height instead of snapping (a dialog whose body loads).
  *
  * Two elements: ``outer`` clips, ``inner`` holds the content at its natural
  * height. When the inner box resizes, the outer one animates its height from

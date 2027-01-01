@@ -31,13 +31,13 @@ export function searchTerm(query: string): string {
 }
 
 /**
- * ``workspace name · age``. The age is the session's last activity; a session
+ * ``workspace name, age``. The age is the session's last activity; a session
  * without a workspace (older data) shows the age alone.
  */
 export function sessionDescription(session: SessionResponse, now: Date): string {
   const workspace = session.workspace ? workspaceLabel(session.workspace) : ''
   const age = formatCompactRelative(sessionActivityTime(session), now)
-  return [workspace, age].filter(Boolean).join(' · ')
+  return [workspace, age].filter(Boolean).join(', ')
 }
 
 export function usePaletteSessions({ currentSessionId }: { currentSessionId: string | null }): PaletteSessions {

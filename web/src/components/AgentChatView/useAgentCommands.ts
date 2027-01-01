@@ -194,7 +194,7 @@ export function useAgentCommands({
       description: `Theme and text size. Now: ${THEME_OPTIONS.find((o) => o.value === theme)?.label ?? 'System'}, ${TEXT_SIZES.find((size) => size.value === textSize)?.label ?? 'Default'}`,
       keywords: 'theme color mode system light dark text size font zoom bigger smaller density',
       page: {
-        placeholder: 'Theme or text size…',
+        placeholder: 'Theme or text size',
         commands: [
           ...THEME_OPTIONS.map(({ value, label }) => ({
             id: `theme-${value}`,

@@ -7,7 +7,8 @@
  * in up to three labeled groups — Commands, Sessions, Files — in one
  * keyboard-navigable list: the arrows run straight across group boundaries
  * and the headings are not rows. Each group is capped so one of them cannot
- * push the others off screen.
+ * push the others off screen. The list keeps one height whatever it holds, so
+ * neither the field nor the keys under it move while you type.
  *
  * Scope: the Files scope shows a "Files" label before the field; Backspace
  * in an empty field (or a click on the label) widens to all groups. Typing
@@ -32,7 +33,7 @@ import { Search, ChevronLeft, X } from 'lucide-react'
 import { CommandRow, FileRow } from '@/components/CommandPalette/CommandPaletteRows'
 import { PaletteLoadingRow } from '@/components/CommandPalette/PaletteLoadingRow'
 import { AppOverlay } from '@/components/ui/app-overlay'
-import { KeyHints } from '@/components/ui/kbd'
+import { PlainKeyHint } from '@/components/ui/kbd'
 import { BACK_CHIP_CLASS } from '@/components/ui/menu/menu-styles'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { isImeComposing } from '@/lib/keyboard/chord'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { IGNORED_FILE_PENALTY } from '@/components/InputComposer/mentions'
-import { useHeightGlide } from '@/hooks/useHeightGlide'
 import { useSlidingHighlight } from '@/hooks/useSlidingHighlight'
 import type { SessionStatus } from '@/components/Sidebar/SessionStatusMark'
 import { loadPaletteRecents, rememberPaletteRun } from '@/lib/palette-recents'
@@ -85,7 +85,7 @@ export interface PaletteSession {
   id: string
   /** What the query is matched against. */
   title: string
-  /** Shown under the title, e.g. ``app · 3d``. */
+  /** Shown after the title, e.g. ``app, 3d``. */
   description: string
   /** When it was last active (ISO); among equal matches the newest comes first. */
   activityAt: string | null
@@ -337,9 +337,7 @@ export function CommandPalette({
   const [recentIds] = useState(loadPaletteRecents)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const listClipRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
-  useHeightGlide(listClipRef, listRef)
   const paletteId = useId()
 
   const trail = useMemo(() => {
@@ -611,12 +609,19 @@ export function CommandPalette({
     ? hasSessions ? 'Search commands, sessions and files' : 'Search commands and files'
     : hasSessions ? 'Search commands and sessions' : 'Search commands'
   const searchLabel = page ? page.title : filesScoped ? 'Find file' : allPrompt
-  const placeholder = page ? page.page.placeholder : filesScoped ? 'Find file…' : `${allPrompt}…`
+  const placeholder = page ? page.page.placeholder : filesScoped ? 'Find file' : allPrompt
   // Ids hold no spaces, which paths, titles and group names do.
   const domId = (key: string) => `${paletteId}-${encodeURIComponent(key)}`
   const rowId = (row: PaletteRow) => domId(row.key)
   const activeRow = byIdx.get(activeIdx)
-  const activeOpensPage = activeRow?.type === 'cmd' && Boolean(activeRow.cmd.page)
+  // Enter runs a command; on a file, a session or a list it opens it.
+  const activeOpens = activeRow?.type === 'file' || Boolean(activeRow?.cmd.page || activeRow?.cmd.status !== undefined || activeRow?.cmd.id.startsWith('session:'))
+  const hints = [
+    { keys: '↑↓', label: 'Move' },
+    { keys: '↵', label: activeOpens ? 'Open' : 'Run' },
+    ...(mode === 'files' ? [{ keys: '>', label: 'Commands' }] : []),
+    ...(mode === 'files' && query === '' ? [{ keys: '⌫', label: 'Everything' }] : []),
+  ]
   const searchesFiles = hasFiles && (mode === 'files' || mode === 'all')
   const emptyKind = page ? 'results' : mode === 'files' ? 'files' : mode === 'commands' || (!hasFiles && !hasSessions) ? 'commands' : 'results'
   const emptyLabel = !query.trim() && page ? (page.page.empty ?? 'Nothing here yet') : `No ${emptyKind} match "${query}"`
@@ -635,7 +640,7 @@ export function CommandPalette({
           while the search field and hints stay put. */}
       <div onKeyDown={handleKeyDown} className="flex min-h-0 flex-1 flex-col max-md:pt-4">
           {/* Search input */}
-          <div className="flex shrink-0 items-center gap-2 border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-2 md:py-3">
+          <div className="flex h-13 shrink-0 items-center gap-3 px-4">
             <Search size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
             {page && (
               <button
@@ -687,10 +692,12 @@ export function CommandPalette({
           </div>
 
           {/* Results: groups of rows, walked by the arrows as one list. */}
-          {/* The clip glides to the list's new height as results narrow or
-              grow (useHeightGlide), so the card's edge never jumps per key. */}
-          <div ref={listClipRef} className="flex min-h-0 flex-col overflow-hidden">
-          <div ref={listRef} id={`${paletteId}-list`} role={totalCount > 0 ? 'listbox' : undefined} aria-label={totalCount > 0 ? 'Results' : undefined} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1 md:max-h-[28rem]">
+          {/* One height: a phone's whole sheet, else a card's (a small window
+              or the keyboard may take some of it).
+              Rows fade out at the edges; the list's own padding keeps the
+              first and the last one clear of the fade. */}
+          <div className="flex h-80 min-h-0 flex-col phone:h-auto phone:flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_8px,#000_calc(100%-24px),transparent)] md:h-[min(28rem,calc(100dvh-13rem))]">
+          <div ref={listRef} id={`${paletteId}-list`} role={totalCount > 0 ? 'listbox' : undefined} aria-label={totalCount > 0 ? 'Results' : undefined} className="oa-slide-list relative min-h-0 flex-1 scroll-y overscroll-contain px-1 pt-2 pb-6 [scroll-padding-block:24px]">
             {/* The highlight: glides between rows on ↑↓ (useSlidingHighlight). */}
             <div ref={pillRef} hidden aria-hidden="true" className="oa-slide-pill pointer-events-none absolute rounded-control bg-(--color-fill-highlight)" />
             {sections.length === 0 ? (
@@ -704,14 +711,15 @@ export function CommandPalette({
               sections.map((section) => (
                 <div
                   key={section.key}
-                  role={section.heading ? 'group' : undefined}
-                  aria-labelledby={section.heading ? domId(section.key) : undefined}
+                  // No heading over rows that may not come.
+                  role={section.heading && section.rows.length > 0 ? 'group' : undefined}
+                  aria-labelledby={section.heading && section.rows.length > 0 ? domId(section.key) : undefined}
                 >
-                  {section.heading && (
+                  {section.heading && section.rows.length > 0 && (
                     <p
                       id={domId(section.key)}
                       role="presentation"
-                      className="px-3 pb-1 pt-2 text-meta text-(--color-text-muted) select-none"
+                      className="px-3 pb-1 pt-2 text-meta text-(--color-text-muted) select-none first:in-first:pt-0"
                     >
                       {section.heading}
                     </p>
@@ -747,21 +755,12 @@ export function CommandPalette({
           </div>
           </div>
 
-          {/* Keyboard hints: phones have no keys to press, and the row would
-              clip at 320px. */}
-          <div data-palette-hints="" className="hidden shrink-0 items-center gap-3 border-t border-(--color-border-subtle) bg-(--bg-sidebar) px-3 py-2 md:flex">
-            <KeyHints
-              hints={[
-                { keys: ['↑↓'], label: 'navigate' },
-                { keys: ['↵'], label: 'run' },
-                ...(activeOpensPage ? [{ keys: ['→'], label: 'open' }] : []),
-                { keys: page ? ['←', 'Esc'] : ['Esc'], label: page ? 'back' : 'close' },
-                ...(mode === 'files' ? [{ keys: ['>'], label: 'commands' }] : []),
-                ...(mode === 'files' && query === '' ? [{ keys: ['⌫'], label: 'all' }] : []),
-              ]}
-            />
+          {/* Keyboard hints: phones have no keys to press. Plain keys on the
+              list's own surface; the one that leaves keeps the right edge. */}
+          <div data-palette-hints="" className="hidden h-10 shrink-0 items-center gap-4 px-4 text-meta text-(--color-text-muted) md:flex">
+            {hints.map((hint) => <PlainKeyHint key={hint.keys} {...hint} />)}
             {searchesFiles && filesTruncated && (
-              <Tooltip className="ml-auto min-w-0">
+              <Tooltip className="min-w-0">
                 <TooltipTrigger
                   className="min-w-0"
                   render={<span className="truncate text-xs text-(--accent-orange-text)">file list truncated</span>}
@@ -769,6 +768,7 @@ export function CommandPalette({
                 <TooltipContent>The workspace has more files than the listing cap, so some files are not searchable here.</TooltipContent>
               </Tooltip>
             )}
+            <PlainKeyHint keys="esc" label={page ? 'Back' : 'Close'} className="ml-auto" />
           </div>
       </div>
     </AppOverlay>

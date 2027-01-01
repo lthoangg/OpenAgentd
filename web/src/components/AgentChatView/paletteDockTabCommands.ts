@@ -16,7 +16,7 @@ const KIND: Partial<Record<DockTab['type'], string>> = { terminal: 'Terminal' }
 
 function tabCommand(tab: DockTab, current: boolean, pick: (id: string) => void): Command {
   const detail = dockTabTooltip(tab) ?? KIND[tab.type]
-  const description = [current ? 'Current tab' : null, detail].filter(Boolean).join(' · ')
+  const description = [current ? 'Current tab' : null, detail].filter(Boolean).join(', ')
   return {
     id: `tab:${tab.id}`,
     label: tab.title,
@@ -38,7 +38,7 @@ export function buildDockTabCommands(
     description: 'Go to one of the tabs open in the canvas',
     keywords: 'canvas dock panel tabs go to',
     page: {
-      placeholder: 'Search open tabs…',
+      placeholder: 'Search open tabs',
       commands: tabs.map((tab) => tabCommand(tab, tab.id === list?.activeId, options.pick)),
       empty: 'No tabs open in the canvas',
     },

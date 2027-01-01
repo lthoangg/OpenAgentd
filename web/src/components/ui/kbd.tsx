@@ -2,9 +2,11 @@
  * Keys on screen (DESIGN.md → Shortcuts in menus and tooltips): one keycap
  * look everywhere a key is drawn, and one way to write a menu row's key.
  *
- * - `Kbd`: a keycap, in the command palette, the shortcut sheet, hint rows
- *   and the canvas launcher. Mono, meta size, the keycap wash.
- * - `KeyHints`: the "↑↓ navigate · ↵ run · Esc close" row under a list.
+ * - `Kbd`: a keycap, in the shortcut sheet, hint rows and the canvas
+ *   launcher. Mono, meta size, the keycap wash.
+ * - `KeyHints`: a row of keycaps and what they do, under a field.
+ * - `PlainKeyHint`: one key and what it does with no keycap, under the
+ *   command palette's list.
  * - `MenuShortcut`: the key at the end of a menu row, plain muted text,
  *   hidden on touch (no keyboard to press it with) and from assistive tech
  *   (the row carries `aria-keyshortcuts`). Spell keys with the platform
@@ -26,7 +28,7 @@ const KBD_TONE = {
 } as const
 
 export function Kbd({ children, className, tone = 'wash' }: { children: ReactNode; className?: string; tone?: keyof typeof KBD_TONE }) {
-  return <kbd className={cn(KBD_CLASS, KBD_TONE[tone], className)}>{children}</kbd>
+  return <kbd data-slot="keycap" className={cn(KBD_CLASS, KBD_TONE[tone], className)}>{children}</kbd>
 }
 
 export interface KeyHint {
@@ -45,6 +47,16 @@ export function KeyHints({ hints, className }: { hints: readonly KeyHint[]; clas
         </span>
       ))}
     </div>
+  )
+}
+
+/** One key and what it does, in plain text; decorative like `KeyHints`. */
+export function PlainKeyHint({ keys, label, className }: { keys: string; label: string; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn('inline-flex shrink-0 items-center gap-2 text-meta text-(--color-text-muted)', className)}>
+      <kbd className="font-sans text-(--color-text)">{keys}</kbd>
+      {label}
+    </span>
   )
 }
 

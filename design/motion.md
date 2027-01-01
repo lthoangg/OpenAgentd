@@ -52,10 +52,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 - **Don't animate layout.** Width, height, inset, margin and padding re-lay-out
   every frame. Progress fills slide with `translate` inside a clipping track,
   and folds use `ui/collapsible` (grid rows at `base`, `inert` when closed).
-  The exceptions: the pill ↔ card morph of a fixed notice; the command
-  palette's and a dialog's height following their content at `fast`
-  (`hooks/useHeightGlide`, one clipped box, so the card's edge never jumps
-  per key); a switch thumb widening while pressed (a 16px box); the
+  The exceptions: the pill ↔ card morph of a fixed notice; a dialog's
+  height following its content at `fast` (`hooks/useHeightGlide`, one
+  clipped box; the command palette keeps one height instead); a switch thumb widening while pressed (a 16px box); the
   palette's one highlight pill gliding between rows; and a stage panel's
   column showing or hiding (below), whose panel keeps its width so only the
   chat beside it relayouts.

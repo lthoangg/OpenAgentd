@@ -20,7 +20,7 @@ export type ServerHealth = 'checking' | 'online' | 'offline'
 export interface PaletteComputer {
   device_id: string
   label: string
-  /** Its row's line: "Connected", "Can't reach", "Current · on your network", … */
+  /** Its row's line: "Connected", "Can't reach", "Current, on your network", … */
   line: string
   /** The window is on it now. */
   current: boolean
@@ -65,10 +65,10 @@ export function buildServerCommands(input: ServerCommandsInput, handlers: Server
       id: 'server:bundled',
       label: 'This computer',
       description: current
-        ? 'Current · runs inside this app'
+        ? 'Current, runs inside this app'
         : status.sidecar_running
           ? 'Runs inside this app'
-          : 'Stopped · starts when selected',
+          : 'Stopped, starts when selected',
       keywords: 'builtin built-in server bundled local sidecar',
       // Already on it: nothing to do (selecting just closes the palette).
       action: current ? () => {} : handlers.useBundled,
@@ -92,7 +92,7 @@ export function buildServerCommands(input: ServerCommandsInput, handlers: Server
       // Its name (yours, else its computer's) and one status line; the
       // address is a keyword, so typing it still finds the row.
       label: savedServerTitle({ ...server, base_url: base }, status.computer_names),
-      description: `${current ? 'Current · ' : ''}${state}`,
+      description: `${current ? 'Current, ' : ''}${state}`,
       keywords: `remote saved server ${base}`,
       action: current ? () => {} : () => handlers.useExternal(server),
     })
@@ -112,7 +112,7 @@ export function buildServerCommands(input: ServerCommandsInput, handlers: Server
     label: 'Switch computer…',
     description: 'Use this computer or another one',
     keywords: 'server servers backend remote builtin built-in sidecar connection connect',
-    page: { placeholder: 'Search computers…', commands: rows },
+    page: { placeholder: 'Search computers', commands: rows },
     onOpenPage: handlers.checkHealth,
     action: () => {},
   }]

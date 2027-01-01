@@ -576,7 +576,7 @@ input:-webkit-autofill:focus {
   .oa-menu-item:hover:not(:disabled, [aria-disabled="true"], .oa-menu-item-keyed) * {
     color: inherit;
   }
-  .oa-menu-item:hover:not(:disabled, [aria-disabled="true"], .oa-menu-item-keyed) :is(kbd, [data-slot="chip"]) {
+  .oa-menu-item:hover:not(:disabled, [aria-disabled="true"], .oa-menu-item-keyed) :is([data-slot="keycap"], [data-slot="chip"]) {
     background-color: color-mix(in srgb, currentColor 16%, transparent);
     border-color: transparent;
   }
@@ -588,7 +588,7 @@ input:-webkit-autofill:focus {
 .oa-menu-item:is([data-highlighted], :focus-visible, :active):not(:disabled, [aria-disabled="true"]) * {
   color: inherit;
 }
-.oa-menu-item:is([data-highlighted], :focus-visible, :active):not(:disabled, [aria-disabled="true"]) :is(kbd, [data-slot="chip"]) {
+.oa-menu-item:is([data-highlighted], :focus-visible, :active):not(:disabled, [aria-disabled="true"]) :is([data-slot="keycap"], [data-slot="chip"]) {
   background-color: color-mix(in srgb, currentColor 16%, transparent);
   border-color: transparent;
 }

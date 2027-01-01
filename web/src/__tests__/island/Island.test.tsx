@@ -77,8 +77,8 @@ const pill = () => document.querySelector('.island') as HTMLElement
 /** The number in the compact pill's right wing. */
 const trail = () => document.querySelector('.island-trail')?.textContent
 const list = () => screen.getByRole('list', { name: 'Sessions' })
-/** The open list's session and server rows, without its foot (Open Dashboard is always there). */
-const rows = () => within(list()).getAllByRole('listitem').filter((li) => !li.classList.contains('island-foot'))
+/** The open list's session and server rows, without its counts and its foot. */
+const rows = () => within(list()).getAllByRole('listitem').filter((li) => li.classList.contains('island-row-item'))
 const onlyRow = () => {
   const [row, ...rest] = rows()
   expect(rest).toHaveLength(0)
@@ -348,11 +348,11 @@ describe('Island', () => {
     await mount({ expandOnHover: true })
     push(status(2, [running('a', 'Docs')]))
     point(true)
-    fireEvent.contextMenu(within(list()).getByRole('button', { name: /^Docs/ }), { clientX: 100, clientY: 60 })
+    fireEvent.contextMenu(within(list()).getByRole('button', { name: /Docs$/ }), { clientX: 100, clientY: 60 })
     push(status(3, []))
     point(false)
     expect(list()).toBeInTheDocument()
-    expect(within(list()).getByRole('button', { name: /^Docs/ })).toBeInTheDocument()
+    expect(within(list()).getByRole('button', { name: /Docs$/ })).toBeInTheDocument()
     await act(async () => closeMenu?.())
     expect(screen.queryByRole('list')).toBeNull()
     expect(pill().dataset.open).toBe('false')
@@ -435,14 +435,13 @@ describe('Island', () => {
     }
   })
 
-  it('lists what needs you, then unread sessions, then running ones, with a word on each finished or waiting row', async () => {
+  it('lists what needs you, then unread sessions, then running ones, each with its mark, under their counts', async () => {
     await mount()
     push(status(2, [running('a', 'Docs'), waiting('w', 'Plan', 'Ship it?')], [done('d', 'Fix tooltip slide')]))
     openList()
     expect(rowTitles()).toEqual(['Plan', 'Fix tooltip slide', 'Docs'])
-    const chips = rows().map((li) => li.querySelector('.island-chip')?.textContent)
-    expect(chips).toEqual(['Needs you', 'Done', undefined])
-    expect(within(list()).queryByText('Running')).toBeNull()
+    expect(rows().map((li) => li.querySelector('.island-mark, .island-spinner')?.getAttribute('class')?.match(/island-(mark--\w+|spinner)/)?.[1])).toEqual(['mark--needs', 'mark--done', 'spinner'])
+    expect(within(list()).getByText('1 needs you, 1 working, 1 done')).toBeInTheDocument()
   })
 
   // × on a finished row only hid it in the notch: it stayed unread in the
@@ -470,7 +469,7 @@ describe('Island', () => {
     expect(pill().dataset.mode).toBe('expanded')
     expect(rowTitles()).toEqual(['Plan'])
     const row = onlyRow()
-    expect(row).toHaveAttribute('data-deferred')
+    expect(row.querySelector('.island-mark--paused')).not.toBeNull()
     expect(within(row).queryByRole('button', { name: /^Later/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Close the list/ }))
@@ -532,10 +531,8 @@ describe('Island', () => {
     push(status(2, [{ ...running('a', 'Migrate'), goal: { status: 'active', turn: 7, maxTurns: 50 } }]))
     expect(screen.getByText('Goal 7/50')).toBeInTheDocument()
     openList()
-    // The goal has its own line: the workspace stays in the meta.
     const working = onlyRow()
     expect(working.querySelector('.island-row-goal')?.textContent).toBe('Goal 7/50')
-    expect(working.querySelector('.island-row-meta')?.textContent).toBe('web')
     fireEvent.click(screen.getByRole('button', { name: /Close the list/ }))
 
     push(status(3, [], [{ ...done('a', 'Migrate'), goal: { status: 'achieved' } }]))
@@ -543,19 +540,20 @@ describe('Island', () => {
     expect(pill().querySelector('.island-mark--goal')).not.toBeNull()
 
     openList()
-    const row = within(list()).getByRole('button', { name: /^Goal achieved Migrate/ })
-    expect(row.querySelector('.island-row-meta')?.textContent).toBe('web')
+    const row = within(list()).getByRole('button', { name: /^Migrate/ })
+    expect(row.querySelector('.island-row-meta')?.textContent).toBe('Goal achieved')
   })
 
-  // A blocked goal showed a red alert on the pill and a green Done chip on its row.
+  // A blocked goal showed a red alert on the pill and a green Done on its row.
   it('says a blocked goal the same way on the pill and on its row', async () => {
     await mount()
     push(status(2, [], [{ ...done('a', 'Migrate'), goal: { status: 'blocked' } }]))
     expect(pill().querySelector('.island-lead .island-mark--failed')).not.toBeNull()
     openList()
-    const chip = onlyRow().querySelector('.island-chip')
-    expect(chip?.textContent).toBe('Goal blocked')
-    expect(chip).toHaveAttribute('data-state', 'blocked')
+    const word = onlyRow().querySelector('.island-row-finish')
+    expect(word?.textContent).toBe('Goal blocked')
+    expect(word).toHaveAttribute('data-finish', 'blocked')
+    expect(onlyRow().querySelector('.island-mark--failed')).not.toBeNull()
   })
 
   it('ignores a snapshot older than the one it has', async () => {
@@ -574,14 +572,14 @@ describe('Island', () => {
     ], [{ ...done('d', 'Migrate'), server: 'LAN server' }]))
     openList()
     const metas = rows().map((li) => li.querySelector('.island-row-meta')?.textContent)
-    expect(metas).toEqual(['Built-in server · api', 'LAN server · web', 'LAN server · web'])
+    expect(metas).toEqual(['Built-in server, api', 'Done, LAN server, web', 'LAN server, web'])
   })
 
-  it('leaves the server out when there is only one', async () => {
+  it('names no place when every row shares it', async () => {
     await mount()
-    push(status(2, [{ ...running('a', 'Docs'), server: null }]))
+    push(status(2, [running('a', 'Docs'), running('b', 'Tests')]))
     openList()
-    expect(onlyRow().querySelector('.island-row-meta')?.textContent).toBe('web')
+    expect(rows().map((li) => li.querySelector('.island-row-meta')?.textContent)).toEqual(['', ''])
   })
 
   // A server that dropped off used to take its rows with it, in silence.
@@ -590,9 +588,8 @@ describe('Island', () => {
     push(status(2, [running('a', 'Docs')], [], [lost]))
     openList()
     const row = within(list()).getByText('NAS').closest('li')!
-    expect(within(row).getByText("Can't reach")).toBeInTheDocument()
     // One word for it ("Can't reach"), then what a click does.
-    expect(within(row).getByText('Retry')).toBeInTheDocument()
+    expect(within(row).getByText("Can't reach. Retry")).toBeInTheDocument()
     expect(within(row).queryByText('Not answering')).toBeNull()
 
     expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull()

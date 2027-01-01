@@ -162,12 +162,6 @@ button:focus-visible {
   min-width: 0;
 }
 
-.island-text {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* ── Compact: the symbol in the left wing, the number in the right ───── */
 .island:not([data-mode="expanded"]) .island-bar {
   grid-template-columns: var(--island-wing) var(--notch-width) var(--island-wing);
@@ -188,8 +182,7 @@ button:focus-visible {
   justify-content: center;
 }
 
-/* The words stay for screen readers (the lead is a live region). */
-.island:not([data-mode="expanded"]) .island-lead .island-text,
+/* Words for screen readers only (the lead is a live region). */
 .island-sr {
   position: absolute;
   width: 1px;
@@ -275,13 +268,15 @@ button:focus-visible {
 }
 
 /* ── Expanded list ───────────────────────────────────────────────────── *
- * One grid for every row (each row a subgrid of it), so the state column
- * is as wide as its widest chip and every title starts at the same place,
- * whatever chip, or spinner, its row has. */
+ * One grid for every row (each row a subgrid of it): a column for the
+ * mark, so every title starts at the same place. */
 .island-list {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   column-gap: 8px;
+  /* As wide as the open pill from the start: text that wrapped while it
+   * grew would be measured too tall. */
+  width: var(--pill-width);
   align-content: start;
   list-style: none;
   margin: 0;
@@ -340,47 +335,10 @@ button:focus-visible {
   background: var(--island-row-press);
 }
 
-.island-row > .island-chip,
-.island-row > .island-spinner {
-  justify-self: start;
+.island-row-mark {
+  display: grid;
+  place-items: center;
 }
-
-/* The word that says a row's state, beside its mark's colour. */
-.island-chip {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-  background: var(--island-row-hover);
-  color: var(--color-text-muted);
-}
-
-.island-chip[data-state="needs_input"] {
-  background: color-mix(in srgb, var(--accent-orange) 24%, transparent);
-  color: var(--accent-orange);
-}
-
-.island-chip[data-state="done"] {
-  background: color-mix(in srgb, var(--color-success) 22%, transparent);
-  color: var(--color-success);
-}
-
-.island-chip[data-state="failed"],
-.island-chip[data-state="blocked"] {
-  background: color-mix(in srgb, var(--color-error) 24%, transparent);
-  color: var(--color-error);
-}
-
-.island-chip[data-state="achieved"] {
-  background: color-mix(in srgb, var(--logo-signal) 22%, transparent);
-  color: var(--logo-signal);
-}
-
-/* A question put off for later, and a paused goal, wait quietly: the
- * chip's default grey. */
 
 .island-row-title {
   overflow: hidden;
@@ -389,7 +347,7 @@ button:focus-visible {
 }
 
 .island-row-meta {
-  /* "Server name · workspace": the server name must not crowd the title out. */
+  /* "Done, server name, workspace": the server name must not crowd the title out. */
   max-width: 180px;
   overflow: hidden;
   white-space: nowrap;
@@ -407,15 +365,18 @@ button:focus-visible {
   overflow: hidden;
   margin-top: 2px;
   font-size: 12px;
-  color: var(--accent-orange-text);
-}
-
-.island-row-goal {
   color: var(--color-text-muted);
 }
 
-.island-row-item[data-deferred] .island-row-question {
+/* Finished work is quieter than what runs or waits, unless it went wrong. */
+.island-row-item[data-state="done"] .island-row-title,
+.island-row-item[data-state="achieved"] .island-row-title {
   color: var(--color-text-muted);
+}
+
+.island-row-finish[data-finish="failed"],
+.island-row-finish[data-finish="blocked"] {
+  color: var(--color-error);
 }
 
 .island-row-item {
@@ -425,32 +386,47 @@ button:focus-visible {
   grid-template-columns: subgrid;
 }
 
-/* The list's foot: "+N more", Mark all read and Open Dashboard (one style). */
+/* The counts and Dashboard above the rows; "+N more" and Mark all read below. */
+.island-head,
 .island-foot {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px 2px;
-}
-
-.island-more {
-  margin-right: auto;
-  font-size: 11px;
+  padding: 0 8px;
   color: var(--color-text-muted);
 }
 
-.island-mark-read {
+/* No notch, nothing to go around: the counts share the bar's line, after
+ * its mark. The bar under them still takes the click. */
+.island[data-notch="false"][data-mode="expanded"] .island-list {
+  margin-top: calc(-1 * var(--notch-height));
+  padding-top: 0;
+  max-height: var(--pill-height);
+}
+
+.island[data-notch="false"] .island-head {
+  height: var(--notch-height);
+  padding-left: 29px;
+  pointer-events: none;
+}
+
+.island[data-notch="false"] .island-head button {
+  pointer-events: auto;
+}
+
+.island-action {
+  margin-left: auto;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 6px;
   font-size: 12px;
   color: var(--color-text-muted);
 }
 
-.island-mark-read[data-hover],
-.island-mark-read:hover {
+.island-action[data-hover],
+.island-action:hover {
   color: var(--color-text);
   background: var(--island-row-hover);
 }
@@ -459,7 +435,7 @@ button:focus-visible {
  * never hover-only. */
 .island-later {
   position: absolute;
-  top: 4px;
+  top: 1px;
   right: 8px;
   display: grid;
   place-items: center;

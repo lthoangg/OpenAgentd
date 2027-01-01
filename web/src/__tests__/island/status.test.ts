@@ -12,6 +12,7 @@ import {
   compactLabels,
   compactFinish,
   countLabel,
+  countsLine,
   deferLater,
   finishOf,
   goalProgress,
@@ -21,6 +22,7 @@ import {
   islandWidth,
   listOrder,
   primarySessionId,
+  rowPlaces,
   rowSignature,
   serverSignature,
   serversWithoutLater,
@@ -213,6 +215,8 @@ describe('islandWidth and islandHeight', () => {
     expect(islandHeight('running', notch, 120)).toBe(38)
     expect(islandHeight('expanded', notch, 120)).toBe(158)
     expect(islandHeight('expanded', notch, 5_000)).toBe(CANVAS_HEIGHT)
+    // Without a notch the counts sit on the bar's own line.
+    expect(islandHeight('expanded', plain, 120)).toBe(120)
   })
 })
 
@@ -251,6 +255,23 @@ describe('listOrder', () => {
   it('lists a question put off for later after the waiting ones, before the finishes', () => {
     const order = listOrder([running('r'), { ...waiting('p'), deferred: true }, waiting('w')], [done('x')]).map((s) => s.id)
     expect(order).toEqual(['w', 'p', 'x', 'r'])
+  })
+})
+
+describe('countsLine', () => {
+  it('counts what waits, works, failed and is done, leaving out what there is none of', () => {
+    expect(countsLine([waiting('w'), running('a'), running('b')], [done('x')])).toBe('1 needs you, 2 working, 1 done')
+    expect(countsLine([waiting('w'), { ...waiting('p'), deferred: true }], [])).toBe('2 need you')
+    expect(countsLine([], [failed('y'), withGoal(done('x'), { status: 'blocked' }), done('z')], 3)).toBe('2 failed, 4 done')
+    expect(countsLine([], [])).toBe('')
+  })
+})
+
+describe('rowPlaces', () => {
+  it('names only what tells the rows apart', () => {
+    expect(rowPlaces([running('a'), running('b')])).toEqual(['', ''])
+    expect(rowPlaces([running('a'), { ...running('b'), workspace: 'api' }])).toEqual(['web', 'api'])
+    expect(rowPlaces([{ ...running('a'), server: 'nas' }, { ...running('b'), server: 'mini' }])).toEqual(['nas', 'mini'])
   })
 })
 

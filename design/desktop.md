@@ -156,9 +156,11 @@ place, and only a plain single-choice question with a few short options
 Later: the question stays until answered, in the island's list under a muted ! that no longer leads the pill. On a
 finished row × means Dismiss: the session is read. The island's marks are
 ! Needs you, the spinner Running, ✓ Done (blue for an achieved goal), ✗
-Failed or Goal blocked, and pause for Goal paused; a finished row's chip
-says the same word as the pill, and of several finishes a failure leads.
-Finished rows the island has no room for
+Failed or Goal blocked, and pause for Goal paused. The open list starts with
+its counts (1 needs you, 2 working, 1 done) and **Dashboard**; each row has
+its mark, and a finished one its word, red only when it went wrong. A
+workspace or computer is named only where rows differ. Of several finishes a
+failure leads. Finished rows the island has no room for
 show as **+N more**, beside **Mark all read**. Every
 way of opening a session goes through one router, which focuses the window
 that already shows it. Opening or dismissing a notification on a companion

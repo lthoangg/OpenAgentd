@@ -199,10 +199,10 @@ export function countLabel(count: number): string {
   return count > 99 ? '99+' : String(count)
 }
 
-/** The pill's height: the notch's, or that plus the session list when expanded. */
+/** The pill's height: the notch's, or that plus the session list when expanded. Without a notch the list's first line is the bar's own. */
 export function islandHeight(mode: IslandMode, geometry: NotchGeometry, listHeight: number): number {
   if (mode !== 'expanded') return geometry.height
-  return Math.min(geometry.height + listHeight, CANVAS_HEIGHT)
+  return Math.min((geometry.hasNotch ? geometry.height : 0) + listHeight, CANVAS_HEIGHT)
 }
 
 /**
@@ -242,7 +242,7 @@ export function compactFinish(unread: readonly IslandSession[], moreUnread = 0):
   return finishes.includes('blocked') ? 'blocked' : 'done'
 }
 
-/** "Goal 7/50" while a goal works; null otherwise (a finished row's chip says what became of it). */
+/** "Goal 7/50" while a goal works; null otherwise (a finished row says what became of it). */
 export function goalProgress(session: IslandSession): string | null {
   const goal = session.goal
   return goal?.status === 'active' ? `Goal ${goal.turn}/${goal.maxTurns}` : null
@@ -306,6 +306,26 @@ export function listOrder(sessions: readonly IslandSession[], unread: readonly I
   const deferred = sessions.filter(isDeferred)
   const running = sessions.filter((s) => s.state === 'running')
   return [...waiting, ...deferred, ...unread, ...running]
+}
+
+/** The open list's first line: "1 needs you, 2 working, 1 done". */
+export function countsLine(sessions: readonly IslandSession[], unread: readonly IslandSession[], moreUnread = 0): string {
+  const wrong = unread.filter((s) => wentWrong(finishOf(s))).length
+  const counts: [number, string, string][] = [
+    [sessions.filter((s) => s.state === 'needs_input').length, 'needs you', 'need you'],
+    [sessions.filter((s) => s.state === 'running').length, 'working', 'working'],
+    [wrong, 'failed', 'failed'],
+    [unread.length - wrong + moreUnread, 'done', 'done'],
+  ]
+  return counts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(', ')
+}
+
+/** Where each row runs, naming only what tells the rows apart: nothing when all share one workspace. */
+export function rowPlaces(rows: readonly IslandSession[]): string[] {
+  const differ = (key: 'server' | 'workspace') => new Set(rows.map((row) => row[key] ?? null)).size > 1
+  const server = differ('server')
+  const workspace = differ('workspace')
+  return rows.map((row) => [server && row.server, workspace && row.workspace].filter(Boolean).join(', '))
 }
 
 /**

@@ -23,6 +23,7 @@ import {
   compactLabels,
   compactMode,
   countLabel,
+  countsLine,
   deferLater,
   finishOf,
   goalProgress,
@@ -32,6 +33,7 @@ import {
   islandWidth,
   listOrder,
   primarySessionId,
+  rowPlaces,
   rowSignature,
   serverSignature,
   serversWithoutLater,
@@ -98,17 +100,19 @@ function StateMark({ mode, finish }: { mode: IslandMode; finish: Finish }) {
 }
 
 /**
- * The word that says a row's state: colour alone never does. A finished
- * row says how it ended, in the pill's words; a running row shows the
- * spinner, no word.
+ * A row's state, by shape, in the pill's own marks. Waiting and running
+ * have no word on screen; a screen reader hears it. A finished row says how
+ * it ended beside its title.
  */
-function StateChip({ session }: { session: IslandSession }) {
-  if (session.state === 'running') return <span className="island-spinner" aria-hidden="true" />
-  if (session.state === 'needs_input') {
-    return <span className="island-chip" data-state={session.deferred ? 'deferred' : 'needs_input'}>Needs you</span>
-  }
-  const finish = finishOf(session)
-  return <span className="island-chip" data-state={finish}>{FINISH_WORD[finish]}</span>
+function RowMark({ session }: { session: IslandSession }) {
+  if (session.state === 'done' || session.state === 'failed') return <FinishMark finish={finishOf(session)} />
+  const waiting = session.state === 'needs_input'
+  return (
+    <span className="island-row-mark">
+      <StateMark mode={!waiting ? 'running' : session.deferred ? 'deferred' : 'needs_input'} finish="done" />
+      <span className="island-sr">{waiting ? 'Needs you' : 'Running'}</span>
+    </span>
+  )
 }
 
 /** Which control the pointer is over, as `data-hit` keys it (the shell sends positions, not :hover). */
@@ -128,17 +132,17 @@ interface RowActions {
  * any answer) are. Its × puts a question off until later (it stays listed,
  * quietened) and dismisses a finished row (it is read).
  */
-function SessionRow({ session, actions }: { session: IslandSession; actions: RowActions }) {
+function SessionRow({ session, place, actions }: { session: IslandSession; place: string; actions: RowActions }) {
   const { hit, onMenu, onLater } = actions
   const waiting = session.state === 'needs_input'
   const finished = session.state === 'done' || session.state === 'failed'
   const close = finished ? 'Dismiss' : waiting && !session.deferred ? 'Later' : null
-  const meta = [session.server, session.workspace].filter(Boolean).join(' · ')
+  const finish = finished ? finishOf(session) : null
   const progress = goalProgress(session)
   const hover = (key: string) => (hit === key ? '' : undefined)
   const closeKey = `close:${session.id}`
   return (
-    <li className="island-row-item" data-state={session.state} data-deferred={session.deferred ? '' : undefined} onContextMenu={(event) => onMenu(event, session.id)}>
+    <li className="island-row-item" data-state={finish ?? session.state} onContextMenu={(event) => onMenu(event, session.id)}>
       <button
         type="button"
         className="island-row"
@@ -147,9 +151,13 @@ function SessionRow({ session, actions }: { session: IslandSession; actions: Row
         data-hover={hover(`row:${session.id}`)}
         onClick={() => openSession(session.id)}
       >
-        <StateChip session={session} />
+        <RowMark session={session} />
         <span className="island-row-title">{session.title}</span>
-        <span className="island-row-meta">{meta}</span>
+        <span className="island-row-meta">
+          {finish && <span className="island-row-finish" data-finish={finish}>{FINISH_WORD[finish]}</span>}
+          {finish && place && ', '}
+          {place}
+        </span>
         {waiting && session.question && <span className="island-row-question">{session.question}</span>}
         {progress && <span className="island-row-goal">{progress}</span>}
       </button>
@@ -185,9 +193,7 @@ function ServerRow({ server, hit, onRetry, onFixKey, onLater }: {
   const retry = `retry:${server.id}`
   const later = `later:server:${server.id}`
   const rejected = server.reason === 'key_rejected'
-  // The chip says "Can't reach" (the one word for it, lib/status); the meta
-  // says why when it is known, otherwise what a click does.
-  const reason = rejected ? 'Access key rejected' : 'Retry'
+  const reason = rejected ? 'Access key rejected' : "Can't reach. Retry"
   return (
     <li className="island-row-item island-row-item--server" data-state="offline">
       <button
@@ -198,7 +204,7 @@ function ServerRow({ server, hit, onRetry, onFixKey, onLater }: {
         aria-label={rejected ? `Can't reach ${server.name}: ${reason}. Fix in Settings` : `Can't reach ${server.name}. Retry`}
         onClick={rejected ? onFixKey : onRetry}
       >
-        <span className="island-chip" data-state="offline">Can't reach</span>
+        <WifiOff size={13} className="island-mark island-mark--paused" aria-hidden="true" />
         <span className="island-row-title">{server.name}</span>
         <span className="island-row-meta">{reason}</span>
       </button>
@@ -387,6 +393,8 @@ export function Island() {
     '--notch-height': `${geometry.height}px`,
   } as CSSProperties
   const primary = primarySessionId(sessions, unread)
+  const ordered = listOrder(sessions, unread)
+  const places = rowPlaces(ordered)
   // A click opens the list; with hover on, the list is already open and a
   // click on the bar goes to the session it names. Opened by a click, the
   // bar closes it again.
@@ -415,9 +423,8 @@ export function Island() {
               {barMode !== 'hidden' && visible && (
                 <span key={barMode} className="island-swap island-lead-inner">
                   <StateMark mode={barMode} finish={finish} />
-                  {lead && <span className="island-text">{lead}</span>}
-                  {/* Running work has no word on screen (the spinner says it); a screen reader still hears it. */}
-                  {!lead && barMode === 'running' && <span className="island-sr">Running</span>}
+                  {/* The mark alone on screen; the open list has the words. A screen reader hears the change. */}
+                  <span className="island-sr">{lead || (barMode === 'running' ? 'Running' : '')}</span>
                 </span>
               )}
             </span>
@@ -430,7 +437,20 @@ export function Island() {
           </button>
           {mode === 'expanded' && (
             <ul ref={listRef} className="island-list" aria-label="Sessions">
-              {listOrder(sessions, unread).map((session) => <SessionRow key={session.id} session={session} actions={rowActions} />)}
+              <li className="island-head">
+                <span>{countsLine(sessions, unread, moreUnread)}</span>
+                <button
+                  type="button"
+                  className="island-action"
+                  data-hit={OPEN_DASHBOARD_HIT}
+                  data-hover={hit === OPEN_DASHBOARD_HIT ? '' : undefined}
+                  aria-label="Open Dashboard"
+                  onClick={() => void invoke(OPEN_DASHBOARD_COMMAND).catch(() => {})}
+                >
+                  Dashboard
+                </button>
+              </li>
+              {ordered.map((session, i) => <SessionRow key={session.id} session={session} place={places[i]} actions={rowActions} />)}
               {servers.map((server) => (
                 <ServerRow
                   key={server.id}
@@ -441,30 +461,21 @@ export function Island() {
                   onLater={(item) => putOff(`server:${item.id}`, serverSignature(item))}
                 />
               ))}
-              <li className="island-foot">
-                {/* Finished rows past the few on show: reading these brings them up. */}
-                {moreUnread > 0 && <span className="island-more">+{moreUnread} more</span>}
-                {(unread.length > 1 || moreUnread > 0) && (
+              {(unread.length > 1 || moreUnread > 0) && (
+                <li className="island-foot">
+                  {/* Finished rows past the few on show: reading these brings them up. */}
+                  {moreUnread > 0 && <span>+{moreUnread} more</span>}
                   <button
                     type="button"
-                    className="island-mark-read"
+                    className="island-action"
                     data-hit={MARK_ALL_READ_HIT}
                     data-hover={hit === MARK_ALL_READ_HIT ? '' : undefined}
                     onClick={() => void invoke(MARK_ALL_READ_COMMAND).catch(() => {})}
                   >
                     Mark all read
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="island-mark-read"
-                  data-hit={OPEN_DASHBOARD_HIT}
-                  data-hover={hit === OPEN_DASHBOARD_HIT ? '' : undefined}
-                  onClick={() => void invoke(OPEN_DASHBOARD_COMMAND).catch(() => {})}
-                >
-                  Open Dashboard
-                </button>
-              </li>
+                </li>
+              )}
             </ul>
           )}
         </div>

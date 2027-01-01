@@ -17,26 +17,24 @@ function renderTranscript(blocks: ContentBlock[] = []) {
       blocks={blocks}
       currentBlocks={[]}
       isWorking={false}
-      emptyState={<p>Start something new</p>}
     />,
   )
 }
 
 describe("AgentView — opening a saved session", () => {
-  it("shows a loading transcript, not the empty state, while its history is on the way", () => {
+  it("shows a loading transcript while its history is on the way", () => {
     useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "loading" as const } })
     renderTranscript()
 
     const loading = screen.getByRole("status", { name: "Loading conversation" })
     expect(loading.getAttribute("aria-busy")).toBe("true")
-    expect(screen.queryByText("Start something new")).toBeNull()
   })
 
-  it("shows the empty state once an empty session's history has loaded", () => {
+  it("shows no placeholder and no error once an empty session's history has loaded", () => {
     useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "loaded" as const } })
     renderTranscript()
 
-    expect(screen.getByText("Start something new")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
     expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
   })
 
@@ -48,12 +46,11 @@ describe("AgentView — opening a saved session", () => {
     expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
   })
 
-  it("says the server cannot be reached, not that the session is empty, when its history did not come", () => {
+  it("says the server cannot be reached, not a blank page, when its history did not come", () => {
     useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "unavailable" as const, error: "Load failed", transient: true } })
     renderTranscript()
 
     expect(screen.getByText("Can't reach the server")).toBeTruthy()
-    expect(screen.queryByText("Start something new")).toBeNull()
   })
 
   it("names the error and offers Retry when the server refused the history", () => {

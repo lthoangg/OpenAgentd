@@ -232,9 +232,9 @@ export function WorkspaceGroupsSettings() {
   return (
     <div>
       {groups.length === 0 && !creating && (
-        <div className="px-4 py-8">
+        <div className="p-4">
           <EmptyState
-            fill={false}
+            inline
             title="No groups yet"
             body="Group related repositories so their agents can message each other."
           />

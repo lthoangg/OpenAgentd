@@ -5,7 +5,6 @@
  */
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { FolderCode, WifiOff } from 'lucide-react'
 import { TranscriptSkeleton } from '@/components/AgentView/TranscriptSkeleton'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -87,7 +86,6 @@ export function ServerUnreachable() {
   const queryClient = useQueryClient()
   return (
     <EmptyState
-      icon={WifiOff}
       title="Can't reach the server"
       body="This session opens once the server answers again."
       action={
@@ -102,7 +100,6 @@ export function ServerUnreachable() {
 export function NoWorkspace({ onOpenFolder }: { onOpenFolder: () => void }) {
   return (
     <EmptyState
-      icon={FolderCode}
       title="No workspace attached"
       body="Open a workspace, a folder on this computer, to start a session."
       action={

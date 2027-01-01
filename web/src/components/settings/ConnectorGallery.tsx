@@ -13,7 +13,6 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
 
 import { ApiValidationError, cancelMcpSignIn, type GalleryEntry } from '@/api/client'
 import { ConnectorIcon } from '@/components/ConnectorIcon'
@@ -271,11 +270,9 @@ export function ConnectorGallery() {
       {matching.length === 0 ? (
         <SectionCard>
           <EmptyState
-            fill={false}
-            className="py-6"
-            icon={Search}
-            title="Nothing matches"
-            body="No ready-made connector has that name."
+            inline
+            className="p-4"
+            title="No ready-made connector has that name"
             action={<Button variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
           />
         </SectionCard>

@@ -49,7 +49,7 @@ describe('TaskListPane', () => {
   it('offers "New task" from the empty state, which opens the create form', () => {
     const onCreate = mock(() => {})
     renderPane({ onCreate })
-    expect(screen.getByRole('heading', { name: 'No automations yet' })).toBeInTheDocument()
+    expect(screen.getByText('No automations yet')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'New' }))
     expect(onCreate).toHaveBeenCalledTimes(1)
   })
@@ -67,7 +67,7 @@ describe('TaskListPane', () => {
   it('has none for a search with no matches, which is not an empty list', async () => {
     renderPane({ onCreate: () => {}, tasks: [TASK] })
     fireEvent.change(screen.getByLabelText('Search automations'), { target: { value: 'nothing like this' } })
-    expect(await screen.findByRole('heading', { name: 'No automations match your search' })).toBeInTheDocument()
+    expect(await screen.findByText('No automations match your search')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })
 })

@@ -17,7 +17,6 @@
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
-import { Mark } from '@/components/brand/Logo'
 
 import { Loader2 } from 'lucide-react'
 import { TimelineScrubber } from './TimelineScrubber'
@@ -56,7 +55,6 @@ import { canRequestOlder, hasOlderHistory, isLoadingOlder } from '@/stores/useAg
 import { isHistoryKnown, isHistoryLoading } from '@/stores/useAgentStore/history-load-state'
 import { HistoryUnavailable } from './HistoryUnavailable'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
-import { EmptyState } from '@/components/ui/empty-state'
 import { olderZonePx, useAutoFollowScroll } from '@/hooks/transcript-scroll/useAutoFollowScroll'
 import { useDismissKeyboardOnTouch } from '@/hooks/use-mobile-viewport'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -155,8 +153,6 @@ interface AgentViewProps {
    * out of the transcript until "Reply in chat" gives the box back.
    */
   composerErrorId?: string
-  /** Optional slot rendered in place of the default mark empty state. */
-  emptyState?: React.ReactNode
   /** Open a mentioned workspace file in the file viewer. */
   onMentionFileOpen?: (path: string) => void
   /** Open another session (the other end of a workspace message). */
@@ -186,7 +182,6 @@ export function AgentView({
   isTurnOpen = isWorking,
   isAwaitingRestart = false,
   isError, lastError, errorsInComposer = false, composerErrorId,
-  emptyState,
   onMentionFileOpen,
   onOpenSession,
   fileRefOpener,
@@ -838,18 +833,6 @@ export function AgentView({
             a new session remounts it empty. */}
         {touchHistory && !isEmpty && <div key={sessionId} ref={runwayRef} aria-hidden="true" data-history-runway="" />}
         {isEmpty && !isLoadingHistory && !historyKnown && <HistoryUnavailable />}
-        {isEmpty && historyKnown && (
-           emptyState ?? (
-             // Same weight as every other blank state (see `EmptyState`); the
-             // The mark rides in the chip instead of as a 4xl hero.
-             <EmptyState
-               fill={false}
-               className="py-16 select-none"
-               icon={<Mark size={16} className="text-(--color-text)" />}
-               title="Ask anything"
-             />
-           )
-         )}
 
          {/* Earlier pages on their way: a pill pinned to the top of the view,
              in a box of no height, so its coming and going never moves the

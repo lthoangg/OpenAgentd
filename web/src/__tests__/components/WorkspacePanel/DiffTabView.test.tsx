@@ -42,6 +42,6 @@ describe('DiffTabView — load failure', () => {
     // A boolean: a failing toBeNull pretty-prints the element on every retry.
     await waitFor(() => expect(screen.queryByText("Couldn't load the diff.") === null).toBe(true))
     // An empty state, not a stray line of text.
-    expect(screen.getByRole('heading', { name: 'No uncommitted changes in this file' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'This file matches the last commit' })).toBeTruthy()
   })
 })

@@ -41,7 +41,7 @@ interface ChatBodyProps {
   onOpenFolder: () => void
   draftHandoff: ReturnType<typeof useDraftHandoff>
   reducedMotion: boolean
-  activeView: Omit<ActiveAgentViewProps, 'emptyState'>
+  activeView: ActiveAgentViewProps
 }
 
 export function ChatBody({
@@ -124,9 +124,6 @@ export function ChatBody({
       >
         <ActiveAgentView
           {...activeView}
-          // A chat with no messages yet shows nothing: the composer is the
-          // call to action.
-          emptyState={effectiveWorkspace ? <></> : undefined}
         />
       </m.div>
     </>

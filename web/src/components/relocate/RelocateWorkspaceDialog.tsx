@@ -200,7 +200,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                     </div>
                   )}
                   {!browsing && browser && browser.directories.length === 0 && (
-                    <EmptyState compact icon={Folder} title="No folders here" className="px-2 py-3" />
+                    <EmptyState inline title="No folders here" className="px-2 py-3" />
                   )}
                   {browser?.directories.map((dir) => (
                     <button

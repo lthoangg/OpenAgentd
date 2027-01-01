@@ -1,7 +1,6 @@
 import type React from 'react'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { MessageCircle } from 'lucide-react'
 import { useWorkspaceSessionsQuery } from '@/queries/useSessionsQuery'
 import { WORKSPACE_SESSION_PAGE_SIZE, nextPageCount } from '@/lib/session-pages'
 import { queryKeys } from '@/queries/keys'
@@ -171,7 +170,7 @@ export function WorkspaceSessionList({
         // The icon sits in the status-mark slot, so the words line up with the titles.
         // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
         <div data-workspace-empty="" className="contents">
-          <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-2 py-1" />
+          <EmptyState inline title="No sessions yet" className="px-2 py-1" />
         </div>
       )}
       {rows.map((session) => {

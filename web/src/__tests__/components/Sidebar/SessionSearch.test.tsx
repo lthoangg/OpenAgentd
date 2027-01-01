@@ -46,7 +46,7 @@ describe('SessionSearch — no matches', () => {
     const results = screen.getByRole('region', { name: 'Search results' })
     // An empty state at row scale: straight quotes, no trailing period.
     const title = within(results).getByText('No sessions match "migration"')
-    expect(title.closest('[data-empty-state="compact"]')).toBeTruthy()
+    expect(title.closest('[data-empty-state="inline"]')).toBeTruthy()
 
     fireEvent.click(within(results).getByRole('button', { name: 'Clear search' }))
     expect((input as HTMLInputElement).value).toBe('')

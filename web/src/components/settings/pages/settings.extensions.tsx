@@ -230,9 +230,8 @@ export function ExtensionsSettingsPage({
       ) : rows.length === 0 ? (
         <SectionCard>
           <EmptyState
-            fill={false}
-            className="py-6"
-            icon={page.icon}
+            inline
+            className="p-4"
             title={`No ${page.noun} yet`}
             body="Ask for one in any session; it shows here when it is ready."
           />

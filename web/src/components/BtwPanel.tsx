@@ -188,7 +188,7 @@ export function BtwPanel({ sessionId, workspace, countEnabled, chipOnly = false,
         ) : btw.isLoading ? (
           <DockLinesSkeleton label="Loading side questions" lines={3} className="oa-fade-in-late py-1" />
         ) : (
-          <EmptyState compact icon={MessageCircleQuestion} title={COPY.emptyTitle} body={COPY.emptyBody} className="py-1" />
+          <EmptyState inline title={COPY.emptyTitle} body={COPY.emptyBody} className="py-1" />
         )}
       </div>
       {current?.status === 'streaming' && (

@@ -371,10 +371,9 @@ describe("AgentView — AssistantFooter", () => {
       expect(footer).toBeNull()
     })
 
-    it("renders the empty state when only compaction markers are visible", () => {
+    it("keeps the summary marker when nothing else is visible", () => {
       renderStream({ blocks: [makeCompactionBlock("c1", "Older context compacted")] })
 
-      expect(screen.getByText("Ask anything")).toBeTruthy()
       expect(screen.getByRole("region", { name: "Earlier messages summarized" })).toBeTruthy()
     })
 

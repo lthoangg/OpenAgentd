@@ -82,7 +82,7 @@ describe('PluginMarketplace', () => {
   it('has the heading the settings search scrolls to', async () => {
     serve({ source: 'cloud', plugins: [] })
     renderCard()
-    await screen.findByText('No plugins in the marketplace yet.')
+    await screen.findByText('No plugins in the marketplace yet')
     expect(revealSetting(document.body, 'Marketplace')).toBe(true)
   })
 
@@ -204,11 +204,11 @@ describe('PluginMarketplace', () => {
   it('says when the list is empty, and when it could not be reached', async () => {
     serve({ source: 'cloud', plugins: [] })
     const { unmount } = renderCard()
-    expect(await screen.findByText('No plugins in the marketplace yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No plugins in the marketplace yet')).toBeInTheDocument()
     unmount()
     serve({ source: 'none', plugins: [] })
     renderCard()
-    expect(await screen.findByText("Couldn't reach the marketplace.")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't reach the marketplace")).toBeInTheDocument()
     expect(screen.getByText('You can still ask an agent to install a plugin.')).toBeInTheDocument()
   })
 

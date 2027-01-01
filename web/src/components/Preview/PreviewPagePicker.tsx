@@ -57,30 +57,37 @@ export function PreviewPagePicker({ workspace, current, title, body, onPick, onA
   )
 
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 scroll-y bg-(--bg-sidebar) p-4">
-      <EmptyState fill={false} title={title} body={body} />
-      {rows.length === 0 && onAskAgent && pageData && (
-        <Button type="button" variant="secondary" onClick={onAskAgent}>Ask the agent to start it</Button>
-      )}
-      {rows.length > 0 && (
-        <nav aria-label="Pages to open" className="w-full max-w-sm">
-          <p className="px-2 pb-1 text-meta text-(--color-text-muted)">Open a page instead</p>
-          <ul className="rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-1">
-            {rows.map((row) => (
-              <li key={`${row.group}:${row.value}`}>
-                <button type="button" title={row.title} aria-label={`Open ${row.title}`} onClick={() => onPick(row.value)} className={cn(MENU_ITEM_CLASS, 'w-full pointer-coarse:min-h-9')}>
-                  <span className="max-w-full shrink-0 truncate">{row.label}</span>
-                  {row.folder && (
-                    <span dir="rtl" className="min-w-0 shrink-[100] truncate text-left text-(--color-text-muted)">
-                      <bdi>{row.folder}</bdi>
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+    <div className="absolute inset-0 scroll-y bg-(--bg-sidebar)">
+      <EmptyState
+        title={title}
+        body={body}
+        action={(
+          <>
+            {rows.length === 0 && onAskAgent && pageData && (
+              <Button type="button" variant="secondary" onClick={onAskAgent}>Ask the agent to start it</Button>
+            )}
+            {rows.length > 0 && (
+              <nav aria-label="Pages to open" className="w-full text-left">
+                <p className="px-2 pb-1 text-meta text-(--color-text-muted)">Open a page instead</p>
+                <ul className="rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-1">
+                  {rows.map((row) => (
+                    <li key={`${row.group}:${row.value}`}>
+                      <button type="button" title={row.title} aria-label={`Open ${row.title}`} onClick={() => onPick(row.value)} className={cn(MENU_ITEM_CLASS, 'w-full pointer-coarse:min-h-9')}>
+                        <span className="max-w-full shrink-0 truncate">{row.label}</span>
+                        {row.folder && (
+                          <span dir="rtl" className="min-w-0 shrink-[100] truncate text-left text-(--color-text-muted)">
+                            <bdi>{row.folder}</bdi>
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+          </>
+        )}
+      />
     </div>
   )
 }

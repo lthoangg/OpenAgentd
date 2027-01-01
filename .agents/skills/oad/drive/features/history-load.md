@@ -2,8 +2,8 @@
 
 A saved chat opens by loading its newest history page. When that request
 fails (the connection dropped, or a gateway answered 502, 503 or 504), the
-transcript says "Can't reach the server" with Retry instead of the empty
-"Ask anything" state, which would pass the chat off as empty. An error the
+transcript says "Can't reach the server" with Retry instead of a
+blank page, which would pass the chat off as empty. An error the
 server meant ("Couldn't load this chat") names it, with Retry too.
 
 ## Sub-features

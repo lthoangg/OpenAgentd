@@ -3,7 +3,6 @@ import type React from 'react'
 import type { ReactNode } from 'react'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { SearchBar } from '@/components/ui/search-bar'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -187,8 +186,7 @@ export function SessionSearch({
       >
         {needle && !isFetching && results.length === 0 && (
           <EmptyState
-            compact
-            icon={Search}
+            inline
             title={`No sessions match "${query}"`}
             className="px-2 py-1"
             action={(

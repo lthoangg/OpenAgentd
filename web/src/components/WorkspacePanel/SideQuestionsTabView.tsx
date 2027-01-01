@@ -11,7 +11,6 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useRef, useState } from 'react'
-import { MessageCircleQuestion } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -50,7 +49,7 @@ export function SideQuestionsTabView({ sessionId, workspace, active }: SideQuest
   }, [newestKey, newestQuestion])
 
   if (!sessionId) {
-    return <EmptyState icon={MessageCircleQuestion} title="No session yet" body="Start a conversation, then ask a side question with /btw." />
+    return <EmptyState title="No session yet" body="Start one, then ask a side question with /btw." />
   }
   const store = useBtwStore.getState()
 
@@ -84,7 +83,7 @@ export function SideQuestionsTabView({ sessionId, workspace, active }: SideQuest
         btw.isLoading ? (
           <DockLinesSkeleton label="Loading side questions" className="px-4 py-4" />
         ) : (
-          <EmptyState icon={MessageCircleQuestion} title={COPY.emptyTitle} body={COPY.emptyBody} />
+          <EmptyState title={COPY.emptyTitle} body={COPY.emptyBody} />
         )
       ) : (
         <div ref={listRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">

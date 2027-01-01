@@ -227,7 +227,7 @@ a reply is 13px beside 15px prose; tool output, diffs and file views stay on
 
 **Icons** (lucide) have two sizes: 12px for arrows, checks and spinners, and
 for anything beside 12px text (a count chip, the note under a step), and 16px
-for the rest. A phone's bars and an empty state use
+for the rest. A phone's bars use
 20px (Rulebook 4; the `icon-off-scale` lint holds it). `index.css` draws every
 icon with the same 1.35px line, whatever its size (`icon-stroke`).
 

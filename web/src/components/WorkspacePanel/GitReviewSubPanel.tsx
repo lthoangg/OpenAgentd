@@ -191,7 +191,7 @@ function GitReviewSubPanelView({
     )
   }
   if (changedFiles.length === 0) {
-    return <EmptyState title="No changes" body="Files that change in this workspace show up here." />
+    return <EmptyState title="No changes" />
   }
 
   const hiddenRows = changedFiles.length - shownRows

@@ -273,9 +273,9 @@ describe('Sidebar frame and drawer', () => {
       )
 
       const title = await screen.findByText('No workspaces yet')
-      // Sentence case, no trailing period, in the compact (row-scale) form.
-      expect(title.closest('[data-empty-state="compact"]')).toBeTruthy()
-      const empty = title.closest('[data-empty-state="compact"]') as HTMLElement
+      // Sentence case, no trailing period, in the inline form.
+      expect(title.closest('[data-empty-state="inline"]')).toBeTruthy()
+      const empty = title.closest('[data-empty-state="inline"]') as HTMLElement
       expect(within(empty).getByRole('button', { name: 'Open workspace…' })).toBeTruthy()
       // The word is explained once, where a newcomer first meets it.
       expect(empty.textContent).toContain('A workspace is a folder the agent works in.')

@@ -49,7 +49,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { approverPromotionMachine, PROMOTION_IDLE, type ApproverPromotionEvent } from './approver-promotion-state'
 import { computerRowsMachine, openingDevice, ROWS_IDLE, rowsError, type ComputerRowsEvent } from './computer-rows-state'
-import { ChevronRight, Laptop } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import { deviceLabel, isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
 import { ServerRow } from '@/components/AppBackendPanel'
@@ -254,8 +254,7 @@ export function AccountComputerRows({
     return group(
       <div data-account-note="">
         <EmptyState
-          compact
-          icon={Laptop}
+          inline
           title="No computers in your account yet"
           body={isDesktopShell()
             ? 'On another computer, open OpenAgentd, go to Settings → Account devices and sign in.'

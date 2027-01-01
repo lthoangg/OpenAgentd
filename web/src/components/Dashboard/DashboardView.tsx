@@ -11,7 +11,7 @@
  * (`lazySurface`).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
-import { LayoutDashboard, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -170,16 +170,14 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         }}
         onPointerCancel={pan.end}
       >
-        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4', narrow ? 'px-4' : 'w-max px-6')}>
+        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4', narrow ? 'px-4' : 'px-6', empty ? 'h-full' : !narrow && 'w-max')}>
           {loading ? (
             <div className="flex flex-col gap-2" aria-label="Loading the Dashboard">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-72 rounded-xl" />)}
             </div>
           ) : empty ? (
             <EmptyState
-              icon={LayoutDashboard}
               title="Nothing running"
-              body="Sessions show here while they work, wait on a command or need you."
               action={newSession && <Button variant="primary" onClick={newSession}>New session</Button>}
             />
           ) : narrow ? (

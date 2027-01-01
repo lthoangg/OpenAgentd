@@ -49,7 +49,7 @@ export default async function connectors({ page, expect, step, open, api, phone,
       await expect(toAdd.getByRole("listitem")).toHaveCount(1)
       await expect(readyMade("Hugging Face").getByText(/^Try: /)).toBeVisible()
       await filter.fill(`nothing-${run}`)
-      await expect(toAdd.getByText("Nothing matches")).toBeVisible()
+      await expect(toAdd.getByText("No ready-made connector has that name")).toBeVisible()
       await toAdd.getByRole("button", { name: "Clear filter" }).click()
       await expect(readyMade("Sentry")).toBeVisible()
     })

@@ -120,7 +120,7 @@ export function OpenWorkspaceView({
                   </div>
                 )}
                 {!loading && dirs.length === 0 && (
-                  <EmptyState compact icon={Folder} title="No folders here" className="px-2 py-3" />
+                  <EmptyState inline title="No folders here" className="px-2 py-3" />
                 )}
                 {dirs.map((dir) => (
                   <button

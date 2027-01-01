@@ -14,7 +14,6 @@ import type { FileRefOpener } from '../FileRefLink'
 const EMPTY_BLOCKS: ContentBlock[] = []
 
 interface ActiveAgentViewProps {
-  emptyState?: React.ReactNode
   onMentionFileOpen?: (path: string) => void
   onOpenSession?: OpenSessionHandler
   fileRefOpener?: FileRefOpener
@@ -25,7 +24,6 @@ interface ActiveAgentViewProps {
 }
 
 export const ActiveAgentView = memo(function ActiveAgentView({
-  emptyState,
   onMentionFileOpen,
   onOpenSession,
   fileRefOpener,
@@ -60,7 +58,6 @@ export const ActiveAgentView = memo(function ActiveAgentView({
       onMentionFileOpen={onMentionFileOpen}
       onOpenSession={onOpenSession}
       fileRefOpener={fileRefOpener}
-      emptyState={emptyState}
       onRetry={onRetry}
       onSwitchModel={onSwitchModel}
       jumpToLatestInComposer={jumpToLatestInComposer}

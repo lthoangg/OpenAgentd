@@ -1,5 +1,4 @@
 import { Fragment, useMemo, useRef } from 'react'
-import { MessageCircle } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
 import { useActiveSessionsQuery, useAllSessionsQuery } from '@/queries/useSessionsQuery'
@@ -93,7 +92,7 @@ export function FlatSessionGroups({
       {all.isLoading && <SessionRowsSkeleton rows={5} />}
       {groups.length === 0 && !all.isLoading && !all.isError && !draftWorkspace && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
-        <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-2 py-1" />
+        <EmptyState inline title="No sessions yet" className="px-2 py-1" />
       )}
       {groups.map((group) => {
           // The ``status:`` prefix keeps folds stored by earlier builds.

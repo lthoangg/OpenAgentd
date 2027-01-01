@@ -106,7 +106,9 @@ and only after the names beside it.
 #### Rulebook 10: Empty, loading, error
 
 10. **Empty, loading, error.** Empty uses `EmptyState`: a sentence-case title
-    with no full stop, and a create action when the user can create. Loading
+    with no full stop, a body only when it says what to do next, and a create
+    action when the user can create. No icon. It fills and centres in a pane;
+    in a list or a settings box it is `inline`, left where the rows start. Loading
     shows a skeleton. An error reads "Couldn't load X." with Retry.
 
 #### Rulebook 11: Copy

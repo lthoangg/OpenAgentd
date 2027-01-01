@@ -1,10 +1,9 @@
 /**
  * The transcript of a saved chat whose first history page failed
  * (``historyLoad`` is ``unavailable``): says so and offers Retry, instead of
- * the empty "Ask anything" state, which would pass the chat off as empty.
+ * a blank page, which would pass the chat off as empty.
  * Worded like ``ServerUnreachable`` when the connection dropped.
  */
-import { AlertCircle, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -17,10 +16,7 @@ export function HistoryUnavailable() {
   if (!failure) return null
   return (
     <EmptyState
-      fill={false}
-      className="py-16"
-      icon={failure.transient ? WifiOff : AlertCircle}
-      tone={failure.transient ? 'muted' : 'error'}
+      className="pt-16"
       title={failure.transient ? "Can't reach the server" : "Couldn't load this session"}
       body={failure.transient ? 'This session loads once the server answers.' : failure.error}
       action={

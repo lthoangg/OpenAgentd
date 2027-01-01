@@ -7,7 +7,7 @@
  */
 import { formatInt } from '@/utils/format'
 import { useState, useEffect, useReducer, useRef } from 'react'
-import { Brain, ChevronRight, FileText } from 'lucide-react'
+import { ChevronRight, FileText } from 'lucide-react'
 
 import {
   useMemoryTreeQuery,
@@ -285,11 +285,11 @@ export function MemorySettingsPage() {
         <LoadError message="Couldn't load memory pages." retrying={treeFetching} onRetry={() => { void refetchTree() }} />
       ) : treeData?.pages.length === 0 ? (
         <EmptyState
-          fill={false}
-          className="py-6"
+          inline
+          className="px-1 py-3"
           title="No memory pages yet"
           action={(
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="primary" onClick={tellAboutYou}>
                 Tell the agent about you
               </Button>
@@ -470,9 +470,7 @@ export function MemorySettingsPage() {
           ) : treeLoading || Boolean(treeData?.pages.length) ? null : (
             // Said once the list is known; its first page opens on its own.
             <EmptyState
-              icon={Brain}
-              title="No page selected"
-              body="Select a memory page to edit or create a new one."
+              title="Select a memory page to edit, or create a new one."
             />
           )}
         </div>

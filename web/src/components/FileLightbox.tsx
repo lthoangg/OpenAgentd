@@ -22,7 +22,7 @@ import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Download, File } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { haptic } from '@/lib/haptics'
 import { DURATIONS_S } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -364,11 +364,8 @@ export function FileLightboxGeneric({ item }: { item: FileLightboxItem }) {
       onClick={(e) => e.stopPropagation()}
     >
       <EmptyState
-        icon={File}
         title={item.name}
         body="No preview available"
-        fill={false}
-        className="flex justify-center px-6 py-8"
         action={
           <a
             href={item.src}

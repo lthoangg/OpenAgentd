@@ -5,7 +5,7 @@
  * view (``LineWindow``).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
-import { FileText, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { codingWorkspaceFileUrl } from '@/api/client'
 import { cn } from '@/lib/utils'
@@ -327,7 +327,6 @@ export function TextPreview({
   if (tooLarge) {
     return (
       <EmptyState
-        icon={FileText}
         title="File too large to preview"
         body={`${formatBytes(file.size)}. The limit is ${formatBytes(MAX_TEXT_PREVIEW_BYTES)}.`}
       />
@@ -336,7 +335,7 @@ export function TextPreview({
   // The file's lines on their way, where they will be (Rulebook 10).
   if (fileContents.kind === 'loading') return <DockLinesSkeleton label="Loading file" lines={8} className="oa-fade-in-late px-4 py-3" />
   if (fileContents.kind === 'failed') {
-    if (fileContents.message.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
+    if (fileContents.message.includes('404')) return <EmptyState title="File no longer exists" />
     return (
       <LoadError
         message="Couldn't load the file."

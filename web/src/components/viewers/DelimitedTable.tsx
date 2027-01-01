@@ -6,7 +6,6 @@
  */
 import { formatInt } from '@/utils/format'
 import { useCallback, useMemo, useRef } from 'react'
-import { Table2 } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { cn } from '@/lib/utils'
@@ -84,7 +83,7 @@ export function DelimitedTable({ name, ext, content, scrollKey, findOpen, onFind
   // One text per row, its cells on lines of their own, so a match never spans two.
   const findTexts = useMemo(() => (findOpen ? body.map((row) => row.slice(0, shown).join('\n')) : []), [findOpen, body, shown])
 
-  if (rows.length === 0) return <EmptyState icon={Table2} title="This file has no rows" />
+  if (rows.length === 0) return <EmptyState title="This file has no rows" />
 
   const numberCh = String(body.length).length
   const cells = (row: readonly string[], role: 'cell' | 'columnheader') => columns.map((column, index) => (

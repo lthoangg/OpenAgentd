@@ -4,7 +4,6 @@
  * it (over it on phones).
  */
 import { useMemo, type ReactNode } from 'react'
-import { SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -66,7 +65,6 @@ export function TraceView({
   if (!data || !summary) {
     return (
       <EmptyState
-        icon={SearchX}
         title="Trace not found"
         body={days < 90
           ? `It isn't in the last ${days === 1 ? '24 hours' : `${days} days`}. It may be older, or already removed by Settings → Sessions.`

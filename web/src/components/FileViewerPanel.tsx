@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { FileLightbox } from './LazyFileLightbox'
-import { Check, Copy, FileHeadphone, FileText, Loader2 } from 'lucide-react'
+import { Check, Copy, Loader2 } from 'lucide-react'
 import { codingWorkspaceFileUrl, readCodingWorkspaceFileText } from '@/api/client'
 import { downloadWorkspaceFile } from '@/lib/files/workspace-download'
 import { cn } from '@/lib/utils'
@@ -192,7 +192,6 @@ function AudioPreview({ workspace, file }: { workspace: string; file: WorkspaceF
   const url = codingWorkspaceFileUrl(workspace, file.path)
   return (
     <EmptyState
-      icon={FileHeadphone}
       title={file.name}
       body={`${file.mime}, ${formatBytes(file.size)}`}
       action={<audio key={url} src={url} controls preload="metadata" className="w-full max-w-md" />}
@@ -205,7 +204,6 @@ function BinaryPreview({ workspace, file }: { workspace: string; file: Workspace
   const url = codingWorkspaceFileUrl(workspace, file.path)
   return (
     <EmptyState
-      icon={FileText}
       title="No inline preview for this file type"
       body={`${file.mime}, ${formatBytes(file.size)}`}
       action={

@@ -1,6 +1,6 @@
 // A saved chat whose history does not come (a dropped connection, a gateway
-// error) says it cannot reach the server, with Retry, not the empty "Ask
-// anything" state; Retry loads the chat.
+// error) says it cannot reach the server, with Retry, not a blank page;
+// Retry loads the chat.
 // Feature notes: ../../features/history-load.md
 export default async function historyLoad({ page, expect, step, open, run, seedSession }) {
   const id = await seedSession(`History ${run}`)
@@ -13,7 +13,6 @@ export default async function historyLoad({ page, expect, step, open, run, seedS
     const main = page.getByRole("main")
     await expect(main.getByText("Can't reach the server")).toBeVisible({ timeout: 20_000 })
     await expect(main.getByRole("button", { name: "Retry", exact: true })).toBeVisible()
-    await expect(main.getByText("Ask anything")).toHaveCount(0)
   })
 
   await step("Retry loads the chat", async () => {

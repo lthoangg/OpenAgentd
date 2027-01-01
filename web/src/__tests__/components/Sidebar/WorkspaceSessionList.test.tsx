@@ -71,13 +71,13 @@ describe('WorkspaceSessionList — first load', () => {
     expect(screen.queryByRole('status', { name: 'Loading sessions' })).toBeNull()
   })
 
-  it('says "No sessions yet" as a compact empty state once the list loaded empty', async () => {
+  it('says "No sessions yet" as an inline empty state once the list loaded empty', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
     renderList({ path: '/empty/workspace' })
 
-    // Sentence case, no trailing period, at row scale (no centred 48px chip).
+    // Sentence case, no trailing period, where the rows would start.
     const title = await screen.findByText('No sessions yet')
-    const empty = title.closest('[data-empty-state="compact"]') as HTMLElement
+    const empty = title.closest('[data-empty-state="inline"]') as HTMLElement
     expect(empty).toBeTruthy()
     expect(empty.className).toContain('px-2')
     expect(screen.queryByText('No sessions yet.')).toBeNull()

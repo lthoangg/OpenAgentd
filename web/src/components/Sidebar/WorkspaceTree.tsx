@@ -23,7 +23,7 @@
  */
 import { Fragment, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ReactNode } from 'react'
-import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronRight, GitBranch, Loader2, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse, WorkspaceGroup } from '@/api/types'
 import { needsYouSessions, runningSessions, sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
@@ -475,8 +475,7 @@ export function WorkspaceTree({
 
       {!workspaceTreePending && !workspaceTreeFailed && visibleWorkspaces.length === 0 && (
         <EmptyState
-          compact
-          icon={FolderPlus}
+          inline
           title="No workspaces yet"
           body="A workspace is a folder the agent works in."
           className="px-3 py-3"
@@ -534,10 +533,8 @@ export function WorkspaceTree({
         </p>
       ) : (
         <EmptyState
-          compact
-          icon={MessageCircle}
+          inline
           title="No sessions yet"
-          body="Start one and it shows here."
           className="px-3 py-3"
           action={(
             <Button type="button" onClick={() => { newSessionIn(chatWorkspace?.path ?? sourceWorkspaces[0]) }}>

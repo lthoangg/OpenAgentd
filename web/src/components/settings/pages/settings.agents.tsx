@@ -10,7 +10,7 @@
  * read-only. A phone edits a file full screen, with Save in its bar.
  */
 import { useRef, useState } from 'react'
-import { Bot, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import {
   useAgentFileQuery,
@@ -363,7 +363,7 @@ export function AgentsSettingsPage() {
       ) : list.isError ? (
         <LoadError message="Couldn't load the agents." retrying={list.isFetching} onRetry={() => { void list.refetch() }} />
       ) : entries.length === 0 ? (
-        <EmptyState fill={false} className="py-6" title="No agent files yet" body="Choose a model in Model providers, or start one with New agent." />
+        <EmptyState inline className="px-1 py-3" title="No agent files yet" body="Choose a model in Model providers, or start one with New agent." />
       ) : (
         <>
           {profiles.map(row)}
@@ -421,7 +421,7 @@ export function AgentsSettingsPage() {
               <div className="relative flex min-h-0 flex-1 flex-col">{editorBody(false)}</div>
             </>
           ) : (
-            <EmptyState icon={Bot} title="No agent open" body="Open an agent from the list, or start one with New agent." />
+            <EmptyState title="Open an agent from the list, or start one with New agent." />
           )}
         </div>}
       </div>

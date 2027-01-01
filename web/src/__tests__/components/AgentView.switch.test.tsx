@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 function view(blocks: ContentBlock[]) {
-  return <AgentView blocks={blocks} currentBlocks={[]} isWorking={false} emptyState={<p>Start something new</p>} />
+  return <AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />
 }
 
 /** Session A on screen, then a switch to `next` whose history is still loading. */
@@ -42,7 +42,6 @@ describe("AgentView — switching sessions", () => {
 
     expect(screen.getByText("Question in A")).toBeTruthy()
     expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
-    expect(screen.queryByText("Start something new")).toBeNull()
     expect(hold(container)?.getAttribute("data-session-hold")).toBe("outgoing")
     expect(hold(container)?.hasAttribute("inert")).toBe(true)
   })
@@ -86,13 +85,13 @@ describe("AgentView — switching sessions", () => {
 
   it("does not hold anything for a new session", () => {
     useAgentStore.setState({ sessionId: "a", historyLoad: { kind: "loaded" as const } })
-    const { rerender } = render(view(A))
+    const { container, rerender } = render(view(A))
     act(() => {
       useAgentStore.setState({ sessionId: null, historyLoad: { kind: "none" as const } })
       rerender(view([]))
     })
 
     expect(screen.queryByText("Question in A")).toBeNull()
-    expect(screen.getByText("Start something new")).toBeTruthy()
+    expect(hold(container)).toBeNull()
   })
 })

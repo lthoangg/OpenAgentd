@@ -420,7 +420,7 @@ describe('PreviewTabView', () => {
     expect(screen.getByText('careful')).toBeTruthy()
     expect(screen.queryByText('hi')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Errors 0' }))
-    expect(screen.getByRole('heading', { name: 'No errors' })).toBeTruthy()
+    expect(screen.getByText('No errors')).toBeTruthy()
   })
 
   it('closes the console from its own ×', async () => {
@@ -463,7 +463,7 @@ describe('PreviewTabView', () => {
   it('shows an empty state, not a stray line, in a console with no output', async () => {
     await renderView()
     fireEvent.click(await screen.findByRole('button', { name: 'Console' }))
-    expect(screen.getByRole('heading', { name: 'No console output yet' })).toBeTruthy()
+    expect(screen.getByText('No console output yet')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'All 0' }).getAttribute('aria-checked')).toBe('true')
   })
 

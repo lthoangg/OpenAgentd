@@ -5,7 +5,6 @@ import type { ProviderInfo } from '@/api/client'
 import { useProvidersQuery } from '@/queries'
 import { eagerlyWarmProviderModels } from './settings.models/eagerModels'
 import { isConnectedProvider } from './settings.models/providerUtils'
-import { Search } from 'lucide-react'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -124,11 +123,9 @@ export function ModelsSettingsPage() {
           {filtering && matching.length === 0 && (
             <SectionCard>
               <EmptyState
-                fill={false}
-                className="py-6"
-                icon={Search}
-                title="Nothing matches"
-                body="No provider or model has that name."
+                inline
+                className="p-4"
+                title="No provider or model has that name"
                 action={<Button variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
               />
             </SectionCard>

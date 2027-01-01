@@ -67,7 +67,7 @@ describe('Automations', () => {
 
   it('says what to do when there are none yet', async () => {
     serve([])
-    expect(await screen.findByRole('heading', { name: 'No automations yet' })).toBeInTheDocument()
+    expect(await screen.findByText('No automations yet')).toBeInTheDocument()
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
 

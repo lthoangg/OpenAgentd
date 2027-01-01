@@ -4,7 +4,7 @@
  *
  * - ``none``: a draft, with no history to wait for.
  * - ``loading``: a saved session opened, its first page not here yet. The
- *   transcript shows its outline, not the empty "Ask anything" state.
+ *   transcript shows its outline, not a blank page.
  * - ``loaded``: a first page landed (or the session was created here, so
  *   it is known to be empty). Only here may an empty transcript read as an
  *   empty chat.

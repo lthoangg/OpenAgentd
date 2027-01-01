@@ -436,8 +436,8 @@ export function PluginsSettingsPage() {
           >
             {bundles.length === 0 ? (
               <EmptyState
-                fill={false}
-                className="py-6"
+                inline
+                className="p-4"
                 title="No plugin folders yet"
                 // The desktop app puts no `agentd` on PATH: an agent is the way in for its users.
                 // A phone has no terminal, so it is offered the agent only.

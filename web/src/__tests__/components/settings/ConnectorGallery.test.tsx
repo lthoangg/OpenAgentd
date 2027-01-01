@@ -109,7 +109,7 @@ describe('ConnectorGallery', () => {
     expect(document.querySelectorAll('[data-connector]').length).toBe(1)
     expect(row('tldraw')).toBeTruthy()
     await userEvent.type(screen.getByLabelText('Search connectors'), 'zzz')
-    expect(screen.getByText('Nothing matches')).toBeTruthy()
+    expect(screen.getByText('No ready-made connector has that name')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
     expect(document.querySelectorAll('[data-connector]').length).toBe(GALLERY_SHOWN)
   })

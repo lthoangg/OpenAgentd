@@ -15,7 +15,7 @@
  * on Local servers (`settings.local_servers.tsx`).
  */
 import { type ReactNode } from 'react'
-import { ChevronRight, MonitorSmartphone } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { ComputersList } from '@/components/computers/ComputersList'
@@ -130,9 +130,8 @@ export function AccountDevicesSettingsPage() {
       {serverAccount ? <RemoteControlSection around={page} /> : nothing ? (
         <SectionCard>
           <EmptyState
-            fill={false}
-            className="py-6"
-            icon={MonitorSmartphone}
+            inline
+            className="p-4"
             title="No account here"
             body={`The computer this app uses doesn't offer ${FEATURE_NAME}.`}
           />

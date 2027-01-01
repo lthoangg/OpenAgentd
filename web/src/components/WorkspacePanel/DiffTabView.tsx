@@ -14,7 +14,7 @@
  */
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Columns2, ExternalLink, FileDiff, RefreshCw, Search, WrapText } from 'lucide-react'
+import { Columns2, ExternalLink, RefreshCw, Search, WrapText } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { CanvasToolbar } from '@/components/ui/toolbar'
@@ -124,9 +124,7 @@ export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
           </>
         ) : (
           <EmptyState
-            icon={FileDiff}
-            title={changed ? 'No diff body for this file' : 'No uncommitted changes in this file'}
-            body={changed ? undefined : 'It matches the last commit.'}
+            title={changed ? 'No text changes to show' : 'This file matches the last commit'}
           />
         )}
       </div>

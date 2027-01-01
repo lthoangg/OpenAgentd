@@ -15,7 +15,6 @@
  * orange while it waits on the user, red when blocked, neutral when paused.
  */
 import { failureToast } from '@/lib/failure-toast'
-import { Target } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import type { SessionGoal, SessionPlan } from '@/api/types'
@@ -61,7 +60,7 @@ const NOW_CLASS: Record<GoalTone, string> = {
   blocked: 'bg-(--color-error-subtle) text-(--color-error)',
 }
 
-const NO_GOAL_BODY = 'Choose Approve and keep going on a plan and the agent works through it turn after turn until a check confirms its Done when. The result shows here.'
+const NO_GOAL_BODY = 'Choose Approve and keep going on a plan. The agent works until the plan\'s Done when is met, and the result shows here.'
 /** Files named in What changed before the rest fold into "+N more". */
 const SHOWN_FILES = 3
 
@@ -318,7 +317,7 @@ export function ResultTabView({ sessionId, plan = null, onOpenPlan, changedFiles
       {sessionId && !data && isError ? (
         <LoadError message="Couldn't load the goal." onRetry={() => void refetch()} retrying={isFetching} className="m-3" />
       ) : !sessionId || (!goal && !isLoading) ? (
-        <EmptyState icon={Target} title="No result yet" body={NO_GOAL_BODY} />
+        <EmptyState title="No result yet" body={NO_GOAL_BODY} />
       ) : !goal ? (
         <DockLinesSkeleton label="Loading the goal" className="px-4 py-4" />
       ) : (

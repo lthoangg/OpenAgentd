@@ -37,7 +37,7 @@
 import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ChevronRight, ExternalLink, FileText, MoreHorizontal } from 'lucide-react'
+import { ChevronRight, ExternalLink, MoreHorizontal } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { PHONE_BAR_BUTTON_CLASS } from '@/components/phone/PhoneNavBar'
@@ -332,9 +332,8 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   if (!plan) {
     return (
       <EmptyState
-        icon={FileText}
         title="No plan yet"
-        body="Ask the agent for a plan and it appears here for you to review."
+        body="Ask the agent for one."
       />
     )
   }

@@ -74,7 +74,7 @@ export function VoiceSettingsPage() {
         flush
       >
         {others.length === 0
-          ? <EmptyState title="No language matches" />
+          ? <EmptyState inline className="p-4" title="No language has that name" />
           : others.map((language) => <VoiceLanguageRow key={language.code} language={language} className={ROW_PAD} />)}
       </PanelSection>
     </SettingsPage>

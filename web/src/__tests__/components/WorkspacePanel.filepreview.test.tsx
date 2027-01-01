@@ -214,8 +214,8 @@ describe('Coding workspace two-layer file preview', () => {
 
     await renderViewer({ path: 'deleted.txt', name: 'deleted.txt', size: 0, mtime: 0, mime: 'text/plain', deleted: true })
 
-    expect(screen.getByText('File deleted from workspace')).toBeTruthy()
-    expect(screen.getByText('Open Changes to review the removed contents.')).toBeTruthy()
+    expect(screen.getByText('File deleted')).toBeTruthy()
+    expect(screen.getByText('Its old contents are in Changes.')).toBeTruthy()
     expect(screen.queryByText(/Couldn't load the file/i)).toBeNull()
     // A deleted file has nothing to download or copy.
     expect((screen.getByRole('button', { name: 'File deleted from workspace' }) as HTMLButtonElement).disabled).toBe(true)
@@ -361,7 +361,7 @@ describe('Coding workspace two-layer file preview', () => {
   it('shows the deleted notice instead of a player for a deleted audio file', async () => {
     await renderViewer({ path: 'old.wav', name: 'old.wav', size: 0, mtime: 0, mime: 'audio/x-wav', deleted: true })
     expect(document.querySelector('audio')).toBeNull()
-    expect(screen.getByText('File deleted from workspace')).toBeTruthy()
+    expect(screen.getByText('File deleted')).toBeTruthy()
   })
 
   it('previews a small PDF via pdf.js instead of raw binary text', async () => {

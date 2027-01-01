@@ -325,8 +325,8 @@ export function PluginMarketplace() {
     body = <div className="p-3 md:p-4"><SettingsLoadError message="Couldn't load the marketplace." error={error} onRetry={() => void refetch()} retrying={isFetching} /></div>
   } else if (plugins.length === 0) {
     body = data?.source === 'none'
-      ? <EmptyState fill={false} className="py-6" title="Couldn't reach the marketplace." body="You can still ask an agent to install a plugin." />
-      : <EmptyState fill={false} className="py-6" title="No plugins in the marketplace yet." />
+      ? <EmptyState inline className="p-4" title="Couldn't reach the marketplace" body="You can still ask an agent to install a plugin." />
+      : <EmptyState inline className="p-4" title="No plugins in the marketplace yet" />
   } else {
     body = (
       <ul id="plugin-marketplace-list" className="divide-y divide-(--color-border-subtle)">

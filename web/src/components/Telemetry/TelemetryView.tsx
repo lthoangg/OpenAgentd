@@ -10,7 +10,7 @@
  * counts the session's sub-agent sessions in it, listed in the Sessions card.
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { ChartColumn, Info, SearchX } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
@@ -85,23 +85,20 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
       <TelemetrySkeleton withFilterBar={false} />
     )
   } else if (data.totals.turns === 0 && data.totals.llm_calls === 0 && data.totals.tool_calls === 0) {
-    // The same empty state as Automations: a chip, a title and what to do.
+    // The same empty state as Automations.
     body = filtered ? (
       <EmptyState
-        fill={false}
-        className="px-6 py-8"
-        icon={SearchX}
+        inline
+        className="p-4"
         title="No turns match these filters"
         body="Try a longer range or clear the filters."
         action={<Button onClick={clearFilters}>Clear filters</Button>}
       />
     ) : (
       <EmptyState
-        fill={false}
-        className="px-6 py-8"
-        icon={ChartColumn}
+        inline
+        className="p-4"
         title="No usage yet"
-        body="Spend, turns, and traces appear here after an agent runs."
       />
     )
   } else {

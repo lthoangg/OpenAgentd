@@ -5,7 +5,6 @@
  * errors, with the page's address, into the composer.
  */
 import { useLayoutEffect, useRef, useState } from 'react'
-import { SquareTerminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -72,7 +71,7 @@ export function PreviewConsole({ entries, onSend, onClear, onClose }: {
         <CloseButton size="icon-xs" className="pointer-coarse:size-9" label="Close console" tooltip="Close console" onClick={onClose} />
       </div>
       {shown.length === 0 ? (
-        <EmptyState icon={SquareTerminal} title={EMPTY_TITLE[filter]} fill={false} className="flex min-h-0 flex-1 justify-center overflow-x-hidden overflow-y-auto py-4" />
+        <EmptyState title={EMPTY_TITLE[filter]} inline className="min-h-0 flex-1 scroll-y px-3 py-2" />
       ) : (
         <ol
           ref={listRef}

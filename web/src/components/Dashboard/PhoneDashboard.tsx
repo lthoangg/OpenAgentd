@@ -9,7 +9,7 @@
  * top (`active`). Loaded on first use, with the Dashboard's chunk.
  */
 import { useMemo, useState } from 'react'
-import { LayoutDashboard, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { useLargeTitleCollapse } from '@/components/Sidebar/useLargeTitleCollapse'
 import { Button } from '@/components/ui/button'
@@ -54,9 +54,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
             </div>
           ) : empty ? (
             <EmptyState
-              icon={LayoutDashboard}
               title="Nothing running"
-              body="Sessions show here while they work, wait on a command or need you."
               action={newSession && <Button variant="primary" onClick={newSession}>New session</Button>}
             />
           ) : (

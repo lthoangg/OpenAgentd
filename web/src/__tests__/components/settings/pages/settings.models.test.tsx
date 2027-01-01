@@ -558,7 +558,7 @@ describe('ModelsSettingsPage', () => {
       expect(within(screen.getByRole('region', { name: 'Connected 1' })).getByRole('button', { name: /Alpha/ })).toBeTruthy()
 
       fireEvent.change(field, { target: { value: 'zzz' } })
-      expect(screen.getByText('Nothing matches')).toBeTruthy()
+      expect(screen.getByText('No provider or model has that name')).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
       expect(screen.getByRole('button', { name: /Delta/ })).toBeTruthy()
     })

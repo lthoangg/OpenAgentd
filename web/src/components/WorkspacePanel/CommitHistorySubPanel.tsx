@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { GitCommitHorizontal } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Button } from '@/components/ui/button'
@@ -117,10 +116,10 @@ function CommitHistorySubPanelView({
     )
   }
   if (gitHistory.data?.pages[0]?.is_git_repo === false) {
-    return <EmptyState icon={GitCommitHorizontal} title="Not a git repository" body="Run git init in this folder to see its history here." />
+    return <EmptyState title="Not a git repository" body="Run git init in this folder to see its history here." />
   }
   if (commits.length === 0) {
-    return <EmptyState icon={GitCommitHorizontal} title="No commits yet" body="Commits on this branch show up here." />
+    return <EmptyState title="No commits yet" />
   }
 
   return (

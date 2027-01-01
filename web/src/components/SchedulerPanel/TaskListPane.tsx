@@ -121,8 +121,8 @@ export function TaskListPane({
           />
         ) : filteredTasks.length === 0 ? (
           <EmptyState
-            fill={false}
-            className="px-6 py-8"
+            inline
+            className="p-4"
             title={searching ? 'No automations match your search' : 'No automations yet'}
             body={searching ? undefined : ASK_IN_CHAT_HINT}
             action={!searching && onCreate ? <Button onClick={onCreate}>New</Button> : undefined}

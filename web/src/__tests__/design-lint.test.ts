@@ -435,7 +435,7 @@ const RULES: Rule[] = [
   },
   {
     name: 'icon-off-scale',
-    why: 'arrows, checks, spinners and icons beside 12px text are 12px, every other icon 16 (20 in phone bars and EmptyState) (DESIGN.md → Rulebook 4)',
+    why: 'arrows, checks, spinners and icons beside 12px text are 12px, every other icon 16 (20 in phone bars) (DESIGN.md → Rulebook 4)',
     pattern: /(?<![\w-])size=\{(?:9|10|11|13|14|15|17|18|19|21|22|23|24)\}/g,
     allow: {
       // The menu-bar popup and the island are their own small windows.

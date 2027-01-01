@@ -206,7 +206,7 @@ button:focus-visible {
   padding: 4px;
   border-radius: 8px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--bg-card);
   box-shadow: var(--menu-shadow);
   transform-origin: top right;
   animation: menu-in var(--motion-fast) var(--ease-out);
@@ -556,7 +556,7 @@ button:focus-visible {
   padding: 0 10px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: var(--color-surface);
+  background: var(--bg-card);
   font-size: 12px;
   font-weight: 400;
   color: var(--color-text);

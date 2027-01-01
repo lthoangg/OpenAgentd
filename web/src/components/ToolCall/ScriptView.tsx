@@ -22,7 +22,7 @@ interface ScriptViewProps {
   onCollapse: (control: HTMLElement) => void
 }
 
-const PRE = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)'
+const PRE = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)'
 
 function CallLine({ call }: { call: ScriptCall }) {
   const running = call.status === 'running'
@@ -82,13 +82,13 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
       {code === null && source && (
         <div>
           <SectionHeader label={source.file ? `code · ${source.file}` : 'code'} controls={controls} onCollapse={onCollapse} />
-          <p className="bg-(--bg-input) px-3 py-2.5 font-mono text-xs text-(--color-text)">{source.label}</p>
+          <p className="bg-(--bg-page) px-3 py-2.5 font-mono text-xs text-(--color-text)">{source.label}</p>
         </div>
       )}
       {!listed && (calls.length > 0 || (done && run)) && (
         <div>
           <SectionHeader label={`calls · ${total}`} controls={controls} onCollapse={onCollapse} divided={code !== null || Boolean(source)} />
-          <ol aria-label="Nested tool calls" className="max-h-48 sm:max-h-72 scroll-y bg-(--bg-input) px-3 py-2 font-mono text-xs leading-relaxed">
+          <ol aria-label="Nested tool calls" className="max-h-48 sm:max-h-72 scroll-y bg-(--bg-page) px-3 py-2 font-mono text-xs leading-relaxed">
             {calls.map((call, i) => (
               <CallLine key={i} call={call} />
             ))}
@@ -112,11 +112,11 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
           )}
           {result === undefined && loading && !loadError ? (
             // The result on its way: its lines, not the words (Rulebook 10).
-            <DockLinesSkeleton label="Loading result" lines={3} className="oa-fade-in-late bg-(--bg-input) px-3 py-2.5" />
+            <DockLinesSkeleton label="Loading result" lines={3} className="oa-fade-in-late bg-(--bg-page) px-3 py-2.5" />
           ) : result === undefined && loadError ? (
             <LoadFailed what="the result" error={loadError} onRetry={onRetry} />
           ) : result === undefined ? (
-            <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">No result.</p>
+            <p className="bg-(--bg-page) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">No result.</p>
           ) : run ? (
             <pre className={PRE}>
               {run.output || <span className="text-(--color-text-muted)">(nothing logged or returned)</span>}

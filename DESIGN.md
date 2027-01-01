@@ -17,19 +17,14 @@ colors:
   bg-page: "#FBF9F5"
   bg-sidebar: "#F5F2EC"
   bg-card: "#FFFEFB"
-  bg-input: "#FBF9F5"
   bg-key: "#F0ECE4"           # "Keycap" — hover/press wash, header strips
-  bg-send: "#241E18"          # Inverted ink pill (composer send)
-  bg-tooltip: "#FFFEFB"       # Tooltip chip: a light card on paper, a raised warm tone in dark
-  surface: "#FFFEFB"
-  surface-2: "#F2EDE4"
 
   # ── Selection fills ────────────────────────────────────────────────────────
   fill-selected: "#D0C5B2"    # A chosen option or menu fill (a sand, 1.45:1 on the track)
   thumb: "#FFFEFB"            # The raised pill a chosen segment, tab or switch-like option sits on
   thumb-edge: "rgba(28, 23, 18, 0.11)"  # Its hairline edge (#6E604F under Increase contrast)
   on-selected: "#1C1712"
-  fill-highlight: "#F1EDE6"   # Menu row under the pointer or keyboard (a lighter wash)
+  fill-highlight: "#F0ECE4"   # Menu row under the pointer or keyboard: the keycap wash
   on-highlight: "#1C1712"
   fill-key-hover: "#E6E0D5"   # A control on the keycap wash, hovered: half way to fill-selected
   fill-danger: "#F7DCD6"      # Highlighted destructive menu row
@@ -45,8 +40,6 @@ colors:
   on-surface: "#1C1712"       # Ink
   on-surface-muted: "#6B5F51"
   on-accent: "#FFFEFB"
-  tooltip-text: "#1C1712"
-  tooltip-border: "#D6CDBE"   # A hairline edge in both themes
 
   # ── Agent identity chips ───────────────────────────────────────────────────
   # Six hues at one weight: 3.6–4.1:1 on bg-page, so no agent reads louder.
@@ -240,7 +233,7 @@ components:
     rounded: "{rounded.control}"
     size: 28px
   button-send:
-    backgroundColor: "{colors.bg-send}"
+    backgroundColor: "{colors.primary}"
     textColor: "{colors.on-accent}"
     rounded: "{rounded.full}"
     size: 32px
@@ -273,13 +266,13 @@ components:
     backgroundColor: "{colors.switch-on}"
     rounded: "{rounded.full}"
   input:
-    backgroundColor: "{colors.bg-input}"
+    backgroundColor: "{colors.bg-page}"
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
     padding: 10px
   input-focus:
-    backgroundColor: "{colors.bg-input}"
+    backgroundColor: "{colors.bg-page}"
     textColor: "{colors.on-surface}"
   card:
     backgroundColor: "{colors.bg-card}"
@@ -336,7 +329,7 @@ components:
     rounded: "{rounded.control}"
     padding: 12px
   code-block:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.bg-card}"
     textColor: "{colors.on-surface}"
     typography: "{typography.code-md}"
     rounded: "{rounded.control}"
@@ -352,9 +345,9 @@ components:
     rounded: "{rounded.panel}"
     width: 860px
   tooltip:
-    backgroundColor: "{colors.bg-tooltip}"
-    textColor: "{colors.tooltip-text}"
-    borderColor: "{colors.tooltip-border}"
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.on-surface}"
+    borderColor: "{colors.border-subtle}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.md}"
     padding: 8px
@@ -448,7 +441,7 @@ citation that names nothing, so rename a rule and its citations together.
 - Do let content carry the color; keep chrome in the neutral ramp.
 - Do keep blue for the logo (`tertiary`, Signal Blue) and keyboard focus
   (`focus-outline`, a deeper blue) only, and
-  `bg-send` as the only inverted surface. A chosen segment or tab sits on the
+  `primary` (the accent ink) as the only inverted surface. A chosen segment or tab sits on the
   `thumb`, and other selections fill with `fill-selected`, never the
   accent: in dark mode the accent is near-white.
 - Don't introduce a new hue for emphasis — step the surface ramp or the text

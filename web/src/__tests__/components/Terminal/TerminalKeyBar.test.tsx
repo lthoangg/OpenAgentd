@@ -106,7 +106,9 @@ describe('TerminalKeyBar', () => {
     const ctrl = screen.getByRole('button', { name: 'Ctrl' })
     expect(ctrl.getAttribute('aria-pressed')).toBe('true')
     expect(ctrl.className).toContain('bg-(--color-fill-selected)')
-    expect(ctrl.className).not.toContain('bg-(--color-surface-2)')
+    expect(ctrl.className).not.toContain('bg-(--bg-key)')
+    // A press steps off the wash the key rests on, or it gives no answer.
+    expect(screen.getByRole('button', { name: 'Esc' }).className).toContain('active:bg-(--color-fill-key-hover)')
     const alt = screen.getByRole('button', { name: 'Alt, locked' })
     expect(alt.getAttribute('aria-pressed')).toBe('true')
     expect(alt.getAttribute('data-locked')).toBe('')

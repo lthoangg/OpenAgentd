@@ -31,7 +31,9 @@ Tooltips follow native timing: 500 ms on hover, then instant for 300 ms after
 one closes; a press, key or scroll closes them, and focus opens them only when
 it came from the keyboard. A button that appears under a resting pointer (search
 closed with Escape, the sidebar brought back with its key) shows its hint only
-once the pointer moves. A tooltip is a raised `bg-tooltip` chip with a
-`tooltip-border` hairline (its arrow carries the hairline on its outer sides).
+once the pointer moves. A tooltip is a `bg-card` chip, as a menu is, with a
+`border-subtle` hairline; on dark it takes the wash (`bg-key`) and `border`, so
+so small a chip still stands off the page. Its arrow carries the hairline on
+its outer sides.
 Every button that has a keyboard shortcut shows it in its hint, `Name (⌘X)`,
 spelled for the platform (Rulebook → Shortcuts in menus and tooltips).

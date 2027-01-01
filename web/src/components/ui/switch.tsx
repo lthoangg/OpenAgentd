@@ -172,7 +172,7 @@ function Switch({
           // Faded while a press is in the cancel zone.
           cancelled && 'opacity-55',
           'phone:top-switch-phone-pad phone:left-switch-phone-pad phone:h-switch-phone-thumb',
-          checked ? 'bg-(--color-text-on-accent)' : 'bg-(--color-surface) dark:bg-(--color-text)',
+          checked ? 'bg-(--color-text-on-accent)' : 'bg-(--bg-card) dark:bg-(--color-text)',
           // A slight spring at the end of its travel, like an OS switch. The
           // press stretch animates ``width``: the one layout property we
           // allow (design-lint ``layout-transition``), as it is a 16px dot

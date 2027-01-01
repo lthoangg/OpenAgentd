@@ -466,7 +466,7 @@ describe('useTerminalStore', () => {
     await settle()
     s.syncTheme('light')
     for (const t of createdTerms) {
-      expect((t.options.theme as { background: string }).background).not.toBe('#221c16')
+      expect((t.options.theme as { background: string }).background).not.toBe('#1c1813')
     }
     const lightBg = (createdTerms[0].options.theme as { background: string }).background
     s.syncTheme('dark')

@@ -79,11 +79,7 @@
     --bg-page:           #15110D;
     --bg-sidebar:        #110D0A;
     --bg-card:           #1C1813;
-    --bg-input:          #15110D;
     --bg-key:            #2A2219;
-    --bg-send:           #F5EBD8;
-    --color-surface:     #221C16;
-    --color-surface-2:   #2A2219;
 
     /* Borders */
     --color-border-subtle: #2C231A;
@@ -119,7 +115,7 @@
     --shadow-thumb:          0 1px 1.5px rgba(11, 9, 7, 0.45);
     /* The menu row under the pointer or keyboard: a wash a step softer than
      * a chosen segment, since it only follows the pointer. */
-    --color-fill-highlight:   #372D22;
+    --color-fill-highlight:   #2A2219;
     --color-text-on-highlight: #F5EBD8;
     /* A control resting on the keycap wash, hovered: half way to a chosen
      * fill, so a hovered option never reads as the picked one. */
@@ -130,9 +126,6 @@
     --color-fill-hover:       color-mix(in srgb, var(--bg-key) 60%, transparent);
     --color-fill-danger:     #6B2724;
     --color-text-on-danger:  #F5EBD8;
-    --bg-tooltip:            #2E251C;
-    --color-tooltip-text:    #F5EBD8;
-    --color-tooltip-border:  #4D3E2D;
 
     /* Agent chips. Warm tints of the light set, not stock pastels. */
     --accent-blue:        #7CC2F0;
@@ -220,11 +213,7 @@
     --bg-page:           #FBF9F5;
     --bg-sidebar:        #F5F2EC;
     --bg-card:           #FFFEFB;
-    --bg-input:          #FBF9F5;
     --bg-key:            #F0ECE4;
-    --bg-send:           #241E18;
-    --color-surface:     #FFFEFB;
-    --color-surface-2:   #F2EDE4;
 
     /* Borders */
     --color-border-subtle: #E9E3D9;
@@ -252,7 +241,7 @@
     --shadow-thumb:          0 1px 1.5px rgba(28, 23, 18, 0.10);
     /* The menu row under the pointer or keyboard: a light wash, as a native
      * list's hover, so a moving pointer does not darken every row it crosses. */
-    --color-fill-highlight:   #F1EDE6;
+    --color-fill-highlight:   #F0ECE4;
     --color-text-on-highlight: #1C1712;
     /* A control resting on the keycap wash, hovered: half way to the chosen
      * sand, not the border sand, which is as dark as a picked option. */
@@ -263,9 +252,6 @@
     --color-fill-hover:       color-mix(in srgb, var(--bg-key) 60%, transparent);
     --color-fill-danger:     #F7DCD6;
     --color-text-on-danger:  #991B1B;
-    --bg-tooltip:            #FFFEFB;
-    --color-tooltip-text:    #1C1712;
-    --color-tooltip-border:  #D6CDBE;
 
     /* Agent chips: one weight, 3.6–4.1:1 on paper, so no dot outweighs
      * another (token-pairs.test.ts). */

@@ -85,7 +85,7 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
           ? 'bg-(--color-diff-add-bg)'
           : isRemoved
             ? 'bg-(--color-diff-del-bg)'
-            : 'bg-(--bg-input)'
+            : 'bg-(--bg-page)'
 
         const lineText = isAdded
           ? 'text-(--color-diff-add-text)'
@@ -187,7 +187,7 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="h-full touch-pan-y overflow-x-hidden overflow-y-auto bg-(--bg-input) font-mono text-xs leading-relaxed">
+          <div className="h-full touch-pan-y overflow-x-hidden overflow-y-auto bg-(--bg-page) font-mono text-xs leading-relaxed">
             <FileDiffBody kind={kind} moveTo={moveTo} lines={lines} oldStart={oldStart} newStart={newStart} />
           </div>
         </div>

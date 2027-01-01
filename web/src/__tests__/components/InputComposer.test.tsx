@@ -468,7 +468,7 @@ describe("InputComposer — send and stop buttons", () => {
 
     const send = screen.getByLabelText("Send message")
     expect(send.className).toContain("rounded-full")
-    expect(send.className).toContain("bg-(--bg-send)")
+    expect(send.className).toContain("bg-(--color-accent)")
   })
 
   it("draws Stop as the same neutral pill, not an error", () => {
@@ -476,7 +476,7 @@ describe("InputComposer — send and stop buttons", () => {
 
     const stop = screen.getByLabelText("Stop generation")
     expect(stop.className).toContain("rounded-full")
-    expect(stop.className).toContain("bg-(--bg-send)")
+    expect(stop.className).toContain("bg-(--color-accent)")
     expect(stop.className).not.toContain("--color-error")
   })
 })

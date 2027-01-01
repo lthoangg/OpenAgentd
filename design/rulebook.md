@@ -181,7 +181,7 @@ hand-rolled `<button>`.
 
 #### Inputs
 
-**Inputs** use `bg-input` (matching the page, not the card) with a 1px
+**Inputs** use `bg-page`, not the card, with a 1px
 `border` hairline (`border-subtle` all but vanished on a dark card, 1.15:1;
 Increase contrast darkens it to 3:1 with every other border).
 Focus steps the border to `on-surface-muted` (5.9:1; `border-strong` was

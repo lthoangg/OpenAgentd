@@ -518,14 +518,14 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
       {/* The shared fold (grid rows, no per-frame measuring), as every
           other fold in the transcript. */}
       <Collapsible open={expanded && hasDetails} id={detailsId}>
-            <section className="group relative mt-1 overflow-hidden rounded-(--radius-control) border border-(--color-border-subtle) bg-(--bg-input) dark:bg-(--bg-card)">
+            <section className="group relative mt-1 overflow-hidden rounded-(--radius-control) border border-(--color-border-subtle) bg-(--bg-page) dark:bg-(--bg-card)">
               {awaitingArgs && (usesDiffView || !formattedArgs) && (
                 <div>
                   <SectionHeader label="arguments" controls={detailsId} onCollapse={collapse} />
                   {remoteArgs.error ? (
                     <LoadFailed what="the arguments" error={remoteArgs.error} onRetry={remoteArgs.retry} />
                   ) : (
-                    <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">Loading arguments…</p>
+                    <p className="bg-(--bg-page) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">Loading arguments…</p>
                   )}
                 </div>
               )}
@@ -571,7 +571,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                         action={<CopyButton label={argsCopyLabel} text={argsCopyText} />}
                       />
                       {isShellTerminal ? (
-                        <div className="flex flex-col gap-1 bg-(--bg-input) p-2.5">
+                        <div className="flex flex-col gap-1 bg-(--bg-page) p-2.5">
                           <pre
                             ref={liveOutputRef}
                             onScroll={handleScroll}
@@ -597,7 +597,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                           )}
                         </div>
                       ) : formattedArgs ? (
-                        <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] scroll-y whitespace-pre-wrap break-all bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
+                        <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] scroll-y whitespace-pre-wrap break-all bg-(--bg-page) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
                           {displayedArgs}
                         </pre>
                       ) : null}
@@ -611,7 +611,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                         onCollapse={collapse}
                         action={<CopyButton label="Copy arguments" text={targetArg} />}
                       />
-                      <p className="whitespace-pre-wrap break-all bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
+                      <p className="whitespace-pre-wrap break-all bg-(--bg-page) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
                         {targetArg}
                       </p>
                     </div>
@@ -629,7 +629,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                       <pre
                         ref={liveOutputRef}
                         onScroll={handleScroll}
-                        className="max-h-40 scroll-y touch-pan-y sm:max-h-64 phone:max-h-[12lh] phone:text-code whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)"
+                        className="max-h-40 scroll-y touch-pan-y sm:max-h-64 phone:max-h-[12lh] phone:text-code whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)"
                       >
                         {shownLiveOutput}
                       </pre>
@@ -647,7 +647,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                       {remote.error ? (
                         <LoadFailed what="the result" error={remote.error} onRetry={remote.retry} />
                       ) : (
-                        <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">Loading result…</p>
+                        <p className="bg-(--bg-page) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">Loading result…</p>
                       )}
                     </div>
                   )}
@@ -663,7 +663,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                           divided={Boolean(argsShown || shownLiveOutput)}
                           action={resultCopyButton}
                         />
-                        <div className="bg-(--bg-input) px-3 py-2.5 text-xs leading-relaxed text-(--color-text)">
+                        <div className="bg-(--bg-page) px-3 py-2.5 text-xs leading-relaxed text-(--color-text)">
                           <ToolResult toolName={resultTool} result={shownResult} />
                         </div>
                       </div>

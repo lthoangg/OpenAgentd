@@ -101,7 +101,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
           <span
             data-mcp-attention=""
             aria-hidden="true"
-            className="absolute top-1 right-1 size-1.5 rounded-full bg-(--accent-orange-text) ring-2 ring-(--color-surface)"
+            className="absolute top-1 right-1 size-1.5 rounded-full bg-(--accent-orange-text) ring-2 ring-(--bg-card)"
           />
           <span id={attentionId} hidden>{attention.summary}</span>
         </>

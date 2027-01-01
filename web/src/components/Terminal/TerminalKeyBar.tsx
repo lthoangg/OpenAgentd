@@ -81,8 +81,8 @@ function keyClass(armed = false, fixed = false): string {
     'flex h-11 items-center justify-center rounded-md',
     // A page key shares its page's width; ⋯ and the keyboard key keep theirs.
     fixed ? 'w-10 shrink-0' : 'min-w-0 flex-1 basis-0',
-    'text-xs active:bg-(--bg-key) select-none',
-    armed ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)' : 'bg-(--color-surface-2) text-(--color-text)',
+    'text-xs active:bg-(--color-fill-key-hover) select-none',
+    armed ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)' : 'bg-(--bg-key) text-(--color-text)',
   )
 }
 

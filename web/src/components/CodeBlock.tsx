@@ -49,7 +49,7 @@ export function CodeBlock({ children, language, rawText, noHeader = false, runna
   return (
     <div
       data-slot="code-block"
-      className="relative my-1.5 overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-input)"
+      className="relative my-1.5 overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-page)"
     >
       {/* Every block has a header with Copy at rest (muted), the same
           control the tool sections use; a bare fence is captioned "text". */}

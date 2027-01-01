@@ -97,7 +97,7 @@ function ColorField({ value, onChange, onValidChange }: {
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          'flex h-9 items-center gap-2 rounded-control border bg-(--bg-input) pr-2.5 pl-2 transition-colors sm:w-36',
+          'flex h-9 items-center gap-2 rounded-control border bg-(--bg-page) pr-2.5 pl-2 transition-colors sm:w-36',
           invalid ? 'border-(--color-error) ring-2 ring-(--color-error)/20' : 'border-(--color-border) focus-within:border-(--color-text-muted)',
         )}
       >

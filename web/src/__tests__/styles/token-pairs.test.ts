@@ -71,7 +71,7 @@ const THEMES = [
 
 describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
   it('keeps secondary text AA on every surface it sits on', () => {
-    for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key', '--color-surface']) {
+    for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key']) {
       expect({ surface, ratio: contrast(t['--color-text-muted'], t[surface]) >= 4.5 }).toEqual({ surface, ratio: true })
     }
   })
@@ -82,7 +82,7 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     // 1.2:1 step left Light / Dark / System looking unchosen), yet never a
     // dark block on paper or a glowing one on dark (Increase contrast takes
     // it to 3:1).
-    for (const surface of ['--bg-key', '--bg-card', '--color-surface']) {
+    for (const surface of ['--bg-key', '--bg-card']) {
       const ratio = contrast(t['--color-fill-selected'], t[surface])
       expect({ surface, shows: ratio >= 1.4, quiet: ratio <= 1.8 }).toEqual({ surface, shows: true, quiet: true })
     }
@@ -109,17 +109,14 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     expect(contrast(t['--color-text-on-highlight'], fill)).toBeGreaterThanOrEqual(4.5)
     // A row that only follows the pointer is a wash, as a native list's
     // hover: never a block that darkens the row on paper.
-    for (const surface of ['--bg-card', '--color-surface']) {
-      const ratio = contrast(fill, t[surface])
-      const chosen = contrast(t['--color-fill-selected'], t[surface])
-      expect({ surface, shows: ratio >= 1.12, wash: ratio <= 1.35, quieter: ratio < chosen })
-        .toEqual({ surface, shows: true, wash: true, quieter: true })
-    }
+    const ratio = contrast(fill, t['--bg-card'])
+    expect({ shows: ratio >= 1.12, wash: ratio <= 1.35, quieter: ratio < contrast(t['--color-fill-selected'], t['--bg-card']) })
+      .toEqual({ shows: true, wash: true, quieter: true })
   })
 
   it('keeps light fills light: the label is dark on them, as on paper', () => {
     if (name !== 'light') return
-    for (const fill of ['--color-fill-selected', '--color-fill-highlight', '--color-fill-key-hover', '--color-fill-danger', '--bg-tooltip']) {
+    for (const fill of ['--color-fill-selected', '--color-fill-highlight', '--color-fill-key-hover', '--color-fill-danger', '--bg-card']) {
       expect({ fill, light: luminance(t[fill]) > 0.5 }).toEqual({ fill, light: true })
     }
   })
@@ -140,16 +137,9 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
   it('never lets a chrome fill outshine the content: dark fills stay far below the text tone', () => {
     if (name !== 'dark') return
     // A near-white block on a dark window glows brighter than the words.
-    for (const fill of ['--color-fill-selected', '--color-fill-highlight', '--color-fill-key-hover', '--color-fill-danger', '--bg-tooltip']) {
+    for (const fill of ['--color-fill-selected', '--color-fill-highlight', '--color-fill-key-hover', '--color-fill-danger', '--bg-card']) {
       expect({ fill, dim: luminance(t[fill]) < luminance(t['--color-text']) / 4 }).toEqual({ fill, dim: true })
     }
-  })
-
-  it('reads a tooltip at AA, its edge visible on the page', () => {
-    expect(contrast(t['--color-tooltip-text'], t['--bg-tooltip'])).toBeGreaterThanOrEqual(4.5)
-    // A light card on paper (light), a raised tone on dark: the edge and the
-    // shadow set it off, as a native tooltip.
-    expect(contrast(t['--color-tooltip-border'], t['--bg-page'])).toBeGreaterThanOrEqual(1.4)
   })
 
   it('sets a switch thumb apart from its on track at 2.5:1, and the track from the page at 2:1', () => {
@@ -163,7 +153,7 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     // Off, the track is a solid border-strong (components/ui/switch.tsx); the
     // thumb is the surface on paper and the ink on dark.
     const track = t['--color-border-strong']
-    const thumb = name === 'light' ? t['--color-surface'] : t['--color-text']
+    const thumb = name === 'light' ? t['--bg-card'] : t['--color-text']
     for (const surface of ['--bg-page', '--bg-card']) {
       expect({ surface, ratio: contrast(track, t[surface]) >= 2.2 }).toEqual({ surface, ratio: true })
     }
@@ -171,7 +161,7 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
   })
 
   it('draws keyboard focus at 3:1 on every surface a focused control sits on, chosen fills included', () => {
-    for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key', '--color-surface', '--color-fill-selected']) {
+    for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key', '--color-fill-selected']) {
       expect({ surface, ratio: contrast(t['--focus-ring'], t[surface]) >= 3 }).toEqual({ surface, ratio: true })
     }
   })
@@ -182,6 +172,17 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card']) {
       expect({ surface, muted: apca(t['--color-text-muted'], t[surface]) >= 48 }).toEqual({ surface, muted: true })
     }
+  })
+
+  it('has eight neutral backgrounds, each its own tone', () => {
+    // A near twin of an existing tone reads as a mistake, not as a level. The
+    // hover wash is the keycap at 60%, and the menu row is the keycap wash.
+    const grounds = ['--bg-stage', '--bg-sidebar', '--bg-page', '--bg-card', '--bg-key', '--color-fill-key-hover', '--color-fill-selected', '--color-accent']
+    expect(new Set(grounds.map((g) => t[g])).size).toBe(8)
+    expect(Object.keys(t).filter((k) => /^--(bg-|color-(surface|fill-|accent$))/.test(k)).sort())
+      .toEqual([...grounds, '--color-fill-hover', '--color-fill-highlight', '--color-fill-danger'].sort())
+    expect(t['--color-fill-highlight']).toBe(t['--bg-key'])
+    expect(grounds).toContain(Object.keys(t).find((k) => grounds.includes(k) && t[k] === t['--color-thumb']))
   })
 
   it('has two text colours, ink and muted, a clear step apart', () => {
@@ -210,7 +211,7 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     const syntax = Object.keys(t).filter((k) => k.startsWith('--color-syn-'))
     expect(syntax.length).toBeGreaterThan(5)
     for (const token of syntax) {
-      for (const surface of ['--bg-input', '--bg-card', '--bg-key', '--color-surface']) {
+      for (const surface of ['--bg-page', '--bg-card', '--bg-key']) {
         expect({ token, surface, aa: contrast(t[token], t[surface]) >= 4.5 }).toEqual({ token, surface, aa: true })
       }
     }

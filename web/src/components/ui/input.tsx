@@ -2,7 +2,7 @@
  * Input — OpenAgentd's own primitive.
  *
  * Design language lifted from the inputs in AppBackendDialog:
- *   --bg-input surface · 1px border hairline · text-xs · natural height ·
+ *   --bg-page surface · 1px border hairline · text-xs · natural height ·
  *   focus steps the edge to the muted text tone (3:1+) · no hover border jump
  *
  * No base-ui. Plain <input> only.
@@ -49,7 +49,7 @@ function Input({ className, ref, fullWidth = true, compact = false, ...props }: 
         fullWidth && 'w-full',
         'min-w-0 rounded-control border',
         // Surface
-        'border-(--color-border) bg-(--bg-input)',
+        'border-(--color-border) bg-(--bg-page)',
         // Typography
         compact ? 'h-6 px-1.5 py-0 text-meta pointer-coarse:h-9' : 'px-2.5 py-1.5 text-xs',
         'text-(--color-text)',

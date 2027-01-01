@@ -30,9 +30,11 @@ pub const MAX_BYTES: u64 = 64 * 1024;
 pub const MAX_USER_THEMES: usize = 50;
 
 /// The colour tokens a theme may set (DESIGN.md's palette, light and dark).
-/// `--color-text-2` and `--color-text-subtle` are still taken, so theme files
-/// written for older builds load without a warning; the app draws text
-/// in `--color-text` and `--color-text-muted` only.
+/// The app no longer draws in `--color-text-2`, `--color-text-subtle`,
+/// `--bg-input`, `--bg-send`, `--bg-tooltip`, `--color-surface`,
+/// `--color-surface-2`, `--color-tooltip-text` and `--color-tooltip-border`;
+/// they stay here so theme files written for older builds load without a
+/// warning.
 pub const TOKENS: &[&str] = &[
     "--bg-stage",
     "--bg-page",

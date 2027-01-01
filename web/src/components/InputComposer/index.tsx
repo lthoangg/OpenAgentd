@@ -739,7 +739,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   // the composer holds focus nearly all the time, and a standing blue halo
   // on its warm border read as a stray colour. Its controls keep their own
   // focus rings. Stage: Raised (input paper light, card dark), 18px corners.
-  const pillClassName = 'oa-composer-pill @container relative block w-full rounded-(--radius-composer) border border-(--color-border) bg-(--bg-input) dark:bg-(--bg-card) px-2.5 pt-3 pb-2 transition-[border-color] duration-(--motion-base) focus-within:border-(--color-border-strong)'
+  const pillClassName = 'oa-composer-pill @container relative block w-full rounded-(--radius-composer) border border-(--color-border) bg-(--bg-page) dark:bg-(--bg-card) px-2.5 pt-3 pb-2 transition-[border-color] duration-(--motion-base) focus-within:border-(--color-border-strong)'
 
   const pill = (
     <div

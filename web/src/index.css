@@ -522,7 +522,7 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-page) inset;
   -webkit-text-fill-color: var(--color-text);
   caret-color: var(--color-text);
 }
@@ -1169,7 +1169,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   top: 0;
   left: 0;
   padding: 8px 16px;
-  background: var(--bg-send);
+  background: var(--color-accent);
   color: var(--color-text-on-accent);
   z-index: 100;
   translate: 0 calc(-100% - 4px);

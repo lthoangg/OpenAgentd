@@ -139,7 +139,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
           'w-full min-w-0 border text-(--color-text) outline-none transition-colors',
           phone
             ? 'h-10 rounded-full border-transparent bg-(--bg-key) px-4 text-center text-xs focus:border-(--color-text-muted) focus:text-left'
-            : 'h-8 rounded-xs border-(--color-border) bg-(--bg-input) px-2 font-mono text-xs focus:border-(--color-text-muted) pointer-coarse:h-9',
+            : 'h-8 rounded-xs border-(--color-border) bg-(--bg-page) px-2 font-mono text-xs focus:border-(--color-text-muted) pointer-coarse:h-9',
           // At rest the parts below are drawn in place of the text; the value stays for assistive tech.
           !focused && 'text-transparent',
           errorChip && (phone ? 'pr-24' : 'pr-20'),

@@ -126,7 +126,7 @@ export function isKeyboardFocus(el: Element): boolean {
 
 /** The hint's look, shared with the ``title`` layer. A raised dark chip in
  * both themes (a cream block glowed brighter than the words in dark mode). */
-export const TOOLTIP_CONTENT_CLASS = 'pointer-events-none fixed z-9999 w-max max-w-xs rounded-md border border-(--color-tooltip-border) px-2 py-1 text-meta bg-(--bg-tooltip) text-(--color-tooltip-text) shadow-(--shadow-depth)'
+export const TOOLTIP_CONTENT_CLASS = 'pointer-events-none fixed z-9999 w-max max-w-xs rounded-md border border-(--color-border-subtle) dark:border-(--color-border) px-2 py-1 text-meta bg-(--bg-card) dark:bg-(--bg-key) text-(--color-text) shadow-(--shadow-depth)'
 
 /**
  * A hint with its key, as the rulebook writes it: ``Name (⌘X)``, then any
@@ -427,8 +427,8 @@ function TooltipContent({ className, side = 'top', sideOffset = 8, children, ...
       className={cn(
         'pointer-events-none fixed z-9999 w-max max-w-xs',
         'rounded-md px-2 py-1 text-meta',
-        'border border-(--color-tooltip-border)',
-        'bg-(--bg-tooltip) text-(--color-tooltip-text)',
+        'border border-(--color-border-subtle) dark:border-(--color-border)',
+        'bg-(--bg-card) dark:bg-(--bg-key) text-(--color-text)',
         'shadow-(--shadow-depth)',
         // Hide (not unmount) until the first measurement lands, so the box
         // never flashes at (0, 0) before `reposition()` places it.
@@ -443,7 +443,7 @@ function TooltipContent({ className, side = 'top', sideOffset = 8, children, ...
       <span
         aria-hidden="true"
         className={cn(
-          'absolute size-1.75 rotate-45 border-(--color-tooltip-border) bg-(--bg-tooltip)',
+          'absolute size-1.75 rotate-45 border-(--color-border-subtle) dark:border-(--color-border) bg-(--bg-card) dark:bg-(--bg-key)',
           arrowClass,
         )}
       />

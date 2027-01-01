@@ -152,7 +152,10 @@ const RULES: Rule[] = [
     name: 'accent-selection-fill',
     why: 'a chosen segment, tab or option fills with --color-fill-selected (a raised tone on dark), not the near-white accent, which outshines the content in dark mode',
     pattern: /(?:[\w-]+:)?bg-\(--color-accent\)\s+(?:[\w-]+:)?text-\(--color-text-on-accent\)/g,
-    allow: {},
+    allow: {
+      // Send and Stop are the action, not a selection.
+      'components/InputComposer/sendButton.tsx': 1,
+    },
   },
   {
     name: 'border-tone-hover',

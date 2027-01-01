@@ -30,7 +30,7 @@ const DELIVERY_TRIGGER_CLASS =
   // touch minimum (36px) would otherwise leave it taller than a 32px pill.
   // ``relative``: it paints over the Steer half's grown touch area, so a tap
   // on the chevron opens the chevron.
-  'relative flex h-8 min-h-0 w-5 shrink-0 items-center justify-center gap-0 rounded-l-none rounded-r-full border-0 border-l border-l-(--color-text-on-accent)/20 bg-(--bg-send) px-0 py-0 text-(--color-text-on-accent) hover:bg-(--bg-send) hover:opacity-90 hover:shadow-none active:bg-(--bg-send) pointer-coarse:min-h-0 md:h-7 pointer-coarse:h-9 [&>span]:hidden [&_svg]:text-(--color-text-on-accent)'
+  'relative flex h-8 min-h-0 w-5 shrink-0 items-center justify-center gap-0 rounded-l-none rounded-r-full border-0 border-l border-l-(--color-text-on-accent)/20 bg-(--color-accent) px-0 py-0 text-(--color-text-on-accent) hover:bg-(--color-accent) hover:opacity-90 hover:shadow-none active:bg-(--color-accent) pointer-coarse:min-h-0 md:h-7 pointer-coarse:h-9 [&>span]:hidden [&_svg]:text-(--color-text-on-accent)'
 
 export function SendButton({
   hasMessage,
@@ -73,7 +73,7 @@ export function SendButton({
   // composer compact at 36px and grows the touch area to 44px (``touch-hit``).
   const sendSlotClass =
     'relative touch-hit flex size-8 shrink-0 items-center justify-center rounded-full transition-[color,background-color,opacity,scale] duration-(--motion-instant) pointer-fine:active:opacity-80 pointer-coarse:active:scale-90 motion-reduce:active:scale-100 md:size-7 pointer-coarse:size-9'
-  const sendPillClass = 'bg-(--bg-send) text-(--color-text-on-accent) hover:opacity-90'
+  const sendPillClass = 'bg-(--color-accent) text-(--color-text-on-accent) hover:opacity-90'
 
   // Mid-turn, Send splits: the pill steers, the chevron offers the other ways.
   const splitSend = isStreaming && hasMessage && !disabled && !sendBlockedReason

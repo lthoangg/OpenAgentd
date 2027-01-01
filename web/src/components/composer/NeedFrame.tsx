@@ -51,7 +51,7 @@ export function NeedFrame({ tone, caption, label, title, children, hint, actions
       aria-label={label ?? (typeof caption === 'string' ? caption : undefined)}
       data-composer-need={tone}
       className={cn(
-        'flex flex-col gap-2.5 rounded-(--radius-composer) border bg-(--bg-input) pt-3.5 outline-none dark:bg-(--bg-card)',
+        'flex flex-col gap-2.5 rounded-(--radius-composer) border bg-(--bg-page) pt-3.5 outline-none dark:bg-(--bg-card)',
         bleed ? 'px-0' : 'px-3 pb-2.5',
         EDGE[tone],
         className,

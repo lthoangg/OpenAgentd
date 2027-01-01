@@ -14,7 +14,7 @@ export function FileReadResult({ result }: { result: string }) {
   const body = truncateForDisplay(match ? match[4] : result)
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-input)">
+    <div className="min-w-0 overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-page)">
       <div className="flex min-h-8 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-key) px-3 py-0 font-mono text-meta text-(--color-text-muted)">
         <span className="truncate">read</span>
         <span className="ml-auto shrink-0 font-normal normal-case tracking-normal">

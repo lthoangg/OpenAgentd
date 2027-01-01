@@ -95,7 +95,7 @@ function SearchBar({
           filled
             ? 'flex h-(--phone-control) items-center gap-1.5 rounded-control border border-transparent bg-(--bg-key)'
             // 32px; 36px on touch, the phone's control step on a phone.
-            : 'flex min-h-10 items-center gap-1.5 rounded-control border border-(--color-border) bg-(--bg-input) md:min-h-8 pointer-coarse:min-h-9 phone:min-h-(--phone-control)',
+            : 'flex min-h-10 items-center gap-1.5 rounded-control border border-(--color-border) bg-(--bg-page) md:min-h-8 pointer-coarse:min-h-9 phone:min-h-(--phone-control)',
           // Focus strengthens the edge, as on the Input primitive
           'transition-colors',
           'focus-within:border-(--color-text-muted)',

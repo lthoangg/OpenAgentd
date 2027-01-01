@@ -27,19 +27,26 @@ reserved almost entirely for *meaning*. Nothing is decorative.
 
 ### Surface ramp
 
-Surfaces step tonally, not by elevation. Cards sit *lighter* than the page:
+Surfaces step tonally, not by elevation. Cards sit *lighter* than the page.
+There are eight neutral grounds and no near twins; `token-pairs.test.ts` fails
+on a ninth:
 
-`bg-sidebar (#F5F2EC)` → `bg-page (#FBF9F5)` → `bg-card (#FFFEFB)` → `surface (#FFFEFB)`
-
-`bg-key (#F0ECE4)` is the "keycap" wash — hover and pressed states, the header
-strips of dense section cards, and keyboard-shortcut badges. `bg-send (#241E18)` is the one
-inverted surface, reserved for the composer's send action.
+| Ground | What sits on it |
+|---|---|
+| `bg-stage` | The window behind the panels |
+| `bg-sidebar` | Recessed rails: page lists, tab strips |
+| `bg-page` | The page, text fields, code and output |
+| `bg-card` | Cards, menus, dialogs, tooltips (the wash in dark), the terminal in dark |
+| `bg-key` | The wash: the open row, a default button, the menu row under the pointer. At 60% it is `fill-hover` |
+| `fill-key-hover` | A control on the wash, hovered |
+| `fill-selected` | A chosen option |
+| `primary` | The one inverted surface: send, and a view's one main button |
 
 ### Selection fills
 
 A chosen segment, tab or question option fills with `fill-selected` and sets
 its text in `on-selected`; a tooltip is a
-`bg-tooltip` chip. The fills read **at a glance** but stay calm: a tone
+`bg-card` chip, as a menu is (`bg-key` in dark). The fills read **at a glance** but stay calm: a tone
 1.4–1.8:1 off the track and the menu, with the normal text colour on it, as a
 native segmented control marks its choice (a 1.2:1 step left Light / Dark /
 System looking unchosen). Paper stays light: a sand fill (`#D0C5B2`, 1.45:1
@@ -55,7 +62,7 @@ fills light and dark fills well below the text tone, and the lint
 
 The menu row under the pointer or the keyboard takes `fill-highlight` with
 `on-highlight`: a wash softer than a chosen segment (1.12–1.35:1 on the menu;
-`#F1EDE6` on paper, `#372D22` on dark), as a native list's hover, because it
+the keycap wash in both themes), as a native list's hover, because it
 follows every pointer move and a sand block would darken each row it crosses.
 The ✓ marks the chosen row, not the fill. Increase contrast lifts it to 3:1
 like the other fills.
@@ -94,19 +101,16 @@ Front-matter tokens carry the canonical light values; substitute these when
 
 | Token | Light | Dark |
 |---|---|---|
-| `bg-page` / `bg-input` | `#FBF9F5` | `#15110D` |
+| `bg-page` | `#FBF9F5` | `#15110D` |
 | `bg-sidebar` | `#F5F2EC` | `#110D0A` |
 | `bg-card` | `#FFFEFB` | `#1C1813` |
 | `bg-key` | `#F0ECE4` | `#2A2219` |
-| `bg-send` | `#241E18` | `#F5EBD8` |
 | `fill-selected` / `on-selected` | `#D0C5B2` / `#1C1712` | `#4A3C2E` / `#F5EBD8` |
-| `fill-highlight` / `on-highlight` (menu row under pointer or keyboard) | `#F1EDE6` / `#1C1712` | `#372D22` / `#F5EBD8` |
+| `fill-highlight` / `on-highlight` (menu row under pointer or keyboard) | `#F0ECE4` / `#1C1712` | `#2A2219` / `#F5EBD8` |
 | `fill-key-hover` (keycap control, hovered) | `#E6E0D5` | `#332A20` |
 | `fill-hover` (a quiet control or row, hovered: `bg-key` at 60%; full `bg-key` under Increase contrast) | `bg-key` 60% | `bg-key` 60% |
 | `fill-danger` / `on-danger` (highlighted destructive row) | `#F7DCD6` / `#991B1B` | `#6B2724` / `#F5EBD8` |
-| `bg-tooltip` / `tooltip-text` / `tooltip-border` | `#FFFEFB` / `#1C1712` / `#D6CDBE` | `#2E251C` / `#F5EBD8` / `#4D3E2D` |
 | `switch-on` | `#2A231C` (accent; white thumb) | `#F5EBD8` (accent; near-black thumb) |
-| `surface` / `surface-2` | `#FFFEFB` / `#F2EDE4` | `#221C16` / `#2A2219` |
 | `border-subtle` / `border` / `border-strong` | `#E9E3D9` / `#DCD4C6` / `#B3A795` | `#2C231A` / `#3A2F23` / `#6A5640` |
 | `on-surface` | `#1C1712` | `#F5EBD8` |
 | `on-surface-muted` | `#6B5F51` | `#AF9F85` |

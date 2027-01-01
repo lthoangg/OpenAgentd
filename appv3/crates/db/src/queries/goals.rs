@@ -8,7 +8,7 @@
 
 use crate::codec::{api_dt, api_uuid, db_id, json_db, new_id, now_db};
 use crate::pool::DbPool;
-use crate::NewMessage;
+use crate::{NewMessage, SessionMessage};
 use anyhow::Result;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -248,6 +248,41 @@ pub async fn goal_note_seq(pool: &DbPool, session_id: &str, goal_id: &str) -> Re
     .await?)
 }
 
+/// Most characters of a row's text [`goal_work_rows`] reads: a tool result
+/// opens with how the call ended, and the rest can be megabytes.
+const WORK_TEXT_CHARS: usize = 400;
+
+/// Binds the session, the note's `seq` twice, then the undo boundary's
+/// `(seq, id)` when there is one.
+fn goal_work_sql(undo: bool) -> String {
+    let before = if undo { " AND (seq, id) < (?, ?)" } else { "" };
+    format!(
+        "SELECT id, session_id, role, substr(content, 1, {WORK_TEXT_CHARS}) AS content, NULL AS reasoning_content, tool_calls, tool_call_id, name, extra, created_at, seq, kind, pinned \
+         FROM session_messages WHERE session_id = ? AND seq >= ? \
+         AND (seq = ? OR role = 'tool' OR (role = 'assistant' AND tool_calls IS NOT NULL) OR extra LIKE '%\"command_exit\"%') \
+         AND kind != 'reverted' AND kind NOT IN {}{before} ORDER BY seq ASC, id ASC",
+        crate::queries::queued::QUEUED_KINDS_SQL
+    )
+}
+
+/// What ran for `goal_id`, oldest first: its rules note, then every tool
+/// call, tool result and background command's end since, whether or not a
+/// summary has covered it. Texts are cut to their start. Empty when the goal
+/// has no note.
+pub async fn goal_work_rows(pool: &DbPool, session_id: &str, goal_id: &str) -> Result<Vec<SessionMessage>> {
+    let Some(from) = goal_note_seq(pool, session_id, goal_id).await? else { return Ok(vec![]) };
+    let boundary = match crate::get_session(pool, session_id).await? {
+        Some(session) => crate::revert_boundary(pool, &session).await?,
+        None => None,
+    };
+    let sql = goal_work_sql(boundary.is_some());
+    let mut q = sqlx::query_as::<_, SessionMessage>(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).bind(from).bind(from);
+    if let Some(b) = &boundary {
+        q = q.bind(b.seq).bind(&b.id);
+    }
+    Ok(q.fetch_all(pool).await?)
+}
+
 /// Release one rules note: unpin it with `note_extra` (no longer hidden from
 /// summaries) and append `ended`, in one transaction, so a crash cannot
 /// release the note without its end note.
@@ -380,5 +415,35 @@ mod tests {
         assert_eq!(delete_queued_goal_reminders(&pool, SID).await.unwrap(), 1);
         assert!(crate::has_queued_user_messages(&pool, SID).await.unwrap(), "the user's message stays");
         assert!(crate::has_queued_user_messages(&pool, OTHER).await.unwrap(), "other sessions keep theirs");
+    }
+
+    /// The goal's work is every row from its rules note on, summarized ones
+    /// included; an undone row did not happen.
+    #[tokio::test]
+    async fn goal_work_is_read_from_its_note_without_what_was_undone() {
+        let (_d, pool) = pool().await;
+        crate::create_session(&pool, crate::NewSession { id: Some(uuid::Uuid::parse_str(SID).unwrap()), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let goal = insert_session_goal(&pool, SID, "ship it", 50).await.unwrap();
+        let call =
+            |id: &str| NewMessage { tool_calls: Some(json!([{"id": id, "type": "function", "function": {"name": "shell", "arguments": "{}"}}])), ..NewMessage::assistant(None) };
+        let save = |m: NewMessage| crate::save_message(&pool, SID, m);
+        save(call("before")).await.unwrap();
+        let Value::Object(note) = json!({"goal_note": true, "goal_id": api_uuid(&goal.id)}) else { unreachable!() };
+        save(NewMessage { kind: Some("note".into()), extra: Some(note), ..NewMessage::user("<session_goal>") }).await.unwrap();
+        save(call("ran")).await.unwrap();
+        save(NewMessage::tool("ran", "shell", "x".repeat(5_000))).await.unwrap();
+        save(NewMessage { is_summary: true, ..NewMessage::user("Summary.") }).await.unwrap();
+        let undone = save(call("undone")).await.unwrap();
+        sqlx::query("UPDATE session_messages SET kind = 'reverted' WHERE id = ?").bind(&undone.id).execute(&pool).await.unwrap();
+
+        let rows = goal_work_rows(&pool, SID, &goal.id).await.unwrap();
+
+        let roles: Vec<&str> = rows.iter().map(|r| r.role.as_str()).collect();
+        assert_eq!(roles, ["user", "assistant", "tool"], "the note, the call and its result");
+        assert!(rows[2].content.as_ref().unwrap().len() < 1_000, "only the start of a result is read");
+        assert!(goal_work_rows(&pool, SID, &new_id()).await.unwrap().is_empty(), "no note, no work");
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {}", goal_work_sql(false)))).bind(SID).bind(0).bind(0).fetch_all(&pool).await.unwrap();
+        assert!(plan.iter().any(|p| p.3.contains("ix_session_messages_session_seq_id (session_id=? AND seq>?)")), "{plan:?}");
     }
 }

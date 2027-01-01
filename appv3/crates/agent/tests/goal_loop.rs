@@ -747,3 +747,45 @@ async fn compaction_hands_the_goal_rules_to_the_summary() {
     assert!(read.contains("Summary: three steps of work are done."), "the turn reads the summary: {read}");
     assert!(h.notes(goal::GOAL_NOTE_KEY).await.is_empty(), "the summary replaces the rules note in the window");
 }
+
+/// A summary takes the calls it covers out of the model's view, not out of
+/// the record the check judges by; nor does a restart, nor a long run after it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn goal_log_survives_compaction() {
+    let steps: Vec<(String, String)> = (0..45).map(|i| (format!("s{i}"), json!({"command": format!("step {i}")}).to_string())).collect();
+    let steps: Vec<(&str, &str, &str)> = steps.iter().map(|(id, args)| (id.as_str(), "shell", args.as_str())).collect();
+    let turns = vec![
+        MockProvider::tool_call("v", "shell", r#"{"command": "make verify"}"#),
+        MockProvider::text("Verified."),
+        MockProvider::text("Summary: the work is verified."),
+        MockProvider::tool_calls(&steps),
+        MockProvider::tool_call("c", "update_goal", r#"{"status": "complete", "evidence": "make verify passes"}"#),
+        verdict(true, "make verify passed."),
+        MockProvider::text("Done."),
+    ];
+    let h = harness("log-survives", turns, Arc::default()).await;
+    h.start_goal("make verify passes", 1).await;
+    h.finish().await;
+    let ws = h.session.workspace();
+    h.session.handle_compact(&h.sid, Some(&ws)).await.unwrap();
+    h.finish().await;
+
+    // A new process knows only what was saved.
+    let Harness { pool, session, mock, sid } = h;
+    let agent = session.agent();
+    drop(session);
+    let provider: Arc<dyn LlmProvider> = mock.clone();
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
+    let session = AgentSession::new((*agent).clone(), None, Some(ws), pool.clone(), factory, None);
+    let h = Harness { pool, session, mock, sid };
+    h.session.resume_goal(&h.sid).await.unwrap();
+    h.finish().await;
+
+    assert_eq!(h.goal().await.status, "achieved");
+    let calls = h.mock.calls.lock().unwrap().clone();
+    let check = calls[5].0.last().unwrap().content().unwrap();
+    assert!(check.contains("<goal_check>"), "{check}");
+    assert!(!calls[5].0[..calls[5].0.len() - 1].iter().any(|m| m.content().is_some_and(|c| c.contains("0 fail") && c.contains("verify"))), "the run itself left the model's view");
+    assert!(check.contains("1. ran `make verify`: succeeded\n"), "{check}");
+    assert!(check.contains("46. ran `step 44`: succeeded\n"), "{check}");
+}

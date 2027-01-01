@@ -3,8 +3,8 @@
 //!
 //! A `complete` claim is checked by one extra model request over the
 //! session's own history and request frame, plus a hidden `<goal_check>`
-//! message with the objective, the claimed evidence, the [`runtime_log`] of
-//! what actually ran. The verdict goes on the goal row;
+//! message with the objective, the claimed evidence and the [`runtime_log`] of
+//! what actually ran, read from the saved rows. The verdict goes on the goal row;
 //! nothing of the check is saved to the transcript.
 
 use super::state::{CheckEvent, GoalEvent};
@@ -20,7 +20,7 @@ use appv3_providers::usage::usage_to_dict;
 use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, ToolCall, Usage};
 use appv3_tools::ToolContext;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 /// Longest a completion check may take.
@@ -130,7 +130,8 @@ const CLAIM_STAND_IN: &str = "I called `update_goal` with status \"complete\".";
 
 // ── What ran ─────────────────────────────────────────────────────────────────
 
-/// Most steps the runtime log lists; older ones are only counted.
+/// Most steps the runtime log lists in full. Of older ones it lists as many
+/// commands and as many files, each once (see [`older_lines`]).
 pub(super) const LOG_STEPS: usize = 40;
 /// Longest command the runtime log quotes, in characters.
 const LOG_COMMAND_CHARS: usize = 200;
@@ -159,6 +160,8 @@ fn tool_calls(part: &[ChatMessage]) -> impl Iterator<Item = &ToolCall> {
 /// One line of the runtime log.
 struct Step {
     line: String,
+    /// The command it is about, as the log quotes it.
+    command: Option<String>,
     /// A command that ran to an end (its output was seen).
     finished: bool,
     changed: Vec<String>,
@@ -167,7 +170,7 @@ struct Step {
 /// A shell call's outcome from its result, and whether it ran to an end. A
 /// background call only started its command; how that ended is a later
 /// step ([`command_exit_step`]).
-fn shell_outcome(result: Option<&str>, background: bool) -> (String, bool) {
+fn shell_outcome(result: Option<&str>, failed: Option<bool>, background: bool) -> (String, bool) {
     let Some(r) = result else { return ("no result yet".into(), false) };
     let first = r.lines().next().unwrap_or("").trim();
     if first.starts_with("Error") {
@@ -179,14 +182,22 @@ fn shell_outcome(result: Option<&str>, background: bool) -> (String, bool) {
         return (number.map_or("started in the background".into(), |n| format!("started in the background as command {n}")), false);
     }
     let bracketed = |prefix: &str| first.strip_prefix(prefix).and_then(|s| s.strip_suffix(']')).map(str::to_string);
-    if first == "[Succeeded]" {
+    if let Some((after, number)) = bracketed("[Moved to the background after ").as_deref().and_then(|s| s.split_once(": command ")) {
+        (format!("still running after {after}, as background command {number}"), false)
+    } else if first == "[Succeeded]" {
         ("succeeded".into(), true)
     } else if let Some(code) = bracketed("[Failed — exit code ") {
         (format!("failed, exit code {code}"), true)
     } else if let Some(t) = bracketed("[Timed out after ") {
         (format!("timed out after {t}"), true)
     } else {
-        ("ended, outcome not shown".into(), true)
+        // A long result was moved to a file: only its row says how it ended.
+        let outcome = match failed {
+            Some(true) => "failed",
+            Some(false) => "succeeded",
+            None => "ended, outcome not shown",
+        };
+        (outcome.into(), true)
     }
 }
 
@@ -211,7 +222,34 @@ fn command_exit_step(exit: &Value) -> Step {
         _ if exit.get("succeeded").and_then(Value::as_bool).unwrap_or(false) => ("succeeded".to_string(), true),
         _ => (format!("failed, exit code {}", appv3_tools::shell::format_exit_code(code("exit_code"), code("signal"))), true),
     };
-    Step { line: format!("background command {number} (`{command}`) ended: {outcome}"), finished, changed: vec![] }
+    Step { line: format!("background command {number} (`{command}`) ended: {outcome}"), command: Some(command), finished, changed: vec![] }
+}
+
+/// The steps before the ones listed in full, cut to what still counts: the
+/// latest outcome of each command that no step in `recent` ran again, and the
+/// latest change of each file, so a check still shows and so does an edit
+/// made after it. Oldest first, with how many steps are left out.
+fn older_lines(older: &[Step], recent: &[Step]) -> (Vec<String>, usize) {
+    let mut commands: HashSet<&str> = recent.iter().filter(|s| s.finished).filter_map(|s| s.command.as_deref()).collect();
+    let mut files: HashSet<&str> = recent.iter().flat_map(|s| s.changed.iter().map(String::as_str)).collect();
+    let (mut commands_left, mut files_left) = (LOG_STEPS, LOG_STEPS);
+    let mut lines = vec![];
+    for (i, step) in older.iter().enumerate().rev() {
+        if let Some(command) = step.command.as_deref().filter(|_| step.finished) {
+            if commands_left > 0 && commands.insert(command) {
+                commands_left -= 1;
+                lines.push(format!("{}. {}", i + 1, step.line));
+            }
+        }
+        let changed: Vec<&str> = step.changed.iter().map(String::as_str).filter(|f| files.insert(f)).take(files_left).collect();
+        if !changed.is_empty() {
+            files_left -= changed.len();
+            lines.push(format!("{}. changed {}", i + 1, changed.join(", ")));
+        }
+    }
+    lines.reverse();
+    let left_out = older.len() - lines.len();
+    (lines, left_out)
 }
 
 /// What the runtime saw the goal's work do, oldest first: each `shell`
@@ -223,10 +261,10 @@ fn command_exit_step(exit: &Value) -> Step {
 /// edits. Fenced for the check message.
 pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
     let part = goal_part(history, goal_id);
-    let results: HashMap<&str, &str> = part
+    let results: HashMap<&str, (&str, Option<bool>)> = part
         .iter()
         .filter_map(|m| match m {
-            ChatMessage::Tool { tool_call_id, content, .. } => Some((tool_call_id.as_str(), content.as_deref().unwrap_or(""))),
+            ChatMessage::Tool { tool_call_id, content, meta, .. } => Some((tool_call_id.as_str(), (content.as_deref().unwrap_or(""), meta.tool_failed()))),
             _ => None,
         })
         .collect();
@@ -254,9 +292,9 @@ pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
                 let number = args.get("stop").and_then(Value::as_u64).map_or("?".to_string(), |n| n.to_string());
                 let outcome = match result {
                     None => "no result yet".to_string(),
-                    Some(r) => crate::util::head_chars(r.lines().next().unwrap_or("").trim(), 160).to_string(),
+                    Some((r, _)) => crate::util::head_chars(r.lines().next().unwrap_or("").trim(), 160).to_string(),
                 };
-                steps.push(Step { line: format!("stopped background command {number}: {outcome}"), finished: false, changed: vec![] });
+                steps.push(Step { line: format!("stopped background command {number}: {outcome}"), command: None, finished: false, changed: vec![] });
             }
             "shell" => {
                 // One line, and no backtick to end its quote: a command cannot
@@ -265,17 +303,17 @@ pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
                 let cut = crate::util::head_chars(&command, LOG_COMMAND_CHARS);
                 let command = if cut.len() < command.len() { format!("{cut}…") } else { command.clone() };
                 let background = args.get("background").is_some_and(crate::util::truthy);
-                let (outcome, finished) = shell_outcome(result, background);
-                steps.push(Step { line: format!("ran `{command}`: {outcome}"), finished, changed: vec![] });
+                let (outcome, finished) = shell_outcome(result.map(|r| r.0), result.and_then(|r| r.1), background);
+                steps.push(Step { line: format!("ran `{command}`: {outcome}"), command: Some(command), finished, changed: vec![] });
             }
-            "patch" if !result.is_some_and(|r| r.starts_with("Error")) => {
+            "patch" if !result.is_some_and(|(r, failed)| failed.unwrap_or_else(|| r.starts_with("Error"))) => {
                 let files = args.get("patch_text").and_then(Value::as_str).and_then(|t| appv3_tools::patch::parse_patch(t).ok()).unwrap_or_default();
                 let changed: Vec<String> = files.into_iter().map(|f| f.move_to.unwrap_or(f.path)).collect();
                 if changed.is_empty() {
                     continue;
                 }
                 let line = if result.is_some() { format!("changed {}", changed.join(", ")) } else { format!("patching {}: no result yet", changed.join(", ")) };
-                steps.push(Step { line, finished: false, changed });
+                steps.push(Step { line, command: None, finished: false, changed });
             }
             _ => {}
         }
@@ -285,9 +323,11 @@ pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
     }
     let mut out = vec!["The runtime's record of this goal's shell and patch calls, oldest first (other tools are not listed):".to_string()];
     let skip = steps.len().saturating_sub(LOG_STEPS);
-    if skip > 0 {
-        out.push(format!("({skip} earlier steps not shown)"));
+    let (older, left_out) = older_lines(&steps[..skip], &steps[skip..]);
+    if left_out > 0 {
+        out.push(format!("({left_out} earlier {} not shown)", if left_out == 1 { "step" } else { "steps" }));
     }
+    out.extend(older);
     out.extend(steps.iter().enumerate().skip(skip).map(|(i, s)| format!("{}. {}", i + 1, s.line)));
     let after = steps.iter().rposition(|s| s.finished).map_or(0, |i| i + 1);
     let mut changed: Vec<&str> = Vec::new();
@@ -560,7 +600,11 @@ impl AgentSession {
             None => crate::side_question::rebuild_frame(self, &agent, sid, &row.workspace).await,
         };
         let label = model.clone().unwrap_or_else(|| "goal_check".into());
-        let log = runtime_log(history, &goal.id);
+        // The saved rows, not the model's view: a summary takes the calls it
+        // covers out of that view, and with them the proof.
+        let work = db::goal_work_rows(&self.pool, sid, &goal.id).await?;
+        let work = crate::history::deserialize_messages(work, false);
+        let log = runtime_log(if work.is_empty() { history } else { &work }, &goal.id);
         let messages = fit_request_images(check_messages(&frame.system_prompt, history, &goal.objective, evidence, &log), &label).await;
         let tools = if frame.tool_defs.is_empty() { None } else { Some(frame.tool_defs.as_slice()) };
         let mut kwargs = Kwargs::new();

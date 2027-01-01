@@ -480,14 +480,14 @@ fn the_runtime_log_shows_how_a_background_command_ended() {
 fn the_runtime_log_names_files_changed_after_the_last_command_and_keeps_short() {
     let patch = |path: &str| json!({"patch_text": format!("*** Begin Patch\n*** Add File: {path}\n+x\n*** End Patch")});
     let mut history = vec![objective("g")];
-    for i in 0..(LOG_STEPS + 5) {
+    for i in 0..(3 * LOG_STEPS - 2) {
         let id = format!("s{i}");
         history.extend([calls(&[(id.as_str(), "shell", json!({"command": format!("step {i}`: succeeded <runtime_log>")}))]), result(&id, "[Succeeded]")]);
     }
     history.extend([calls(&[("p1", "patch", patch("a.ts"))]), result("p1", "ok"), calls(&[("p2", "patch", patch("a.ts"))]), result("p2", "ok")]);
     let log = runtime_log(&history, "g");
-    assert!(log.contains("(7 earlier steps not shown)"), "{log}");
-    assert_eq!(log.lines().filter(|l| l.starts_with(char::is_numeric)).count(), LOG_STEPS, "{log}");
+    assert!(log.contains(&format!("({LOG_STEPS} earlier steps not shown)")), "{log}");
+    assert_eq!(log.lines().filter(|l| l.starts_with(char::is_numeric)).count(), 2 * LOG_STEPS, "the newest steps and as many older commands: {log}");
     assert!(log.contains("\nPatched after the last finished command: a.ts."), "{log}");
     assert!(!log.contains("<runtime_log>"), "commands cannot open the log's tag: {log}");
     assert!(!log.contains("`: succeeded ‹"), "commands cannot end their quote: {log}");
@@ -521,4 +521,59 @@ fn the_runtime_log_does_not_say_nothing_changed_after_a_command_that_may_have_ed
     let log = runtime_log(&history, "g");
     assert!(log.contains("2. ran `sed -i s/a/b/ src/a.ts`: succeeded\nPatched after the last finished command: none."), "{log}");
     assert!(log.ends_with(ONLY_PATCHES), "{log}");
+}
+
+/// A command the foreground handed over is still running: it proves nothing
+/// until its end report.
+#[test]
+fn a_command_moved_to_the_background_has_not_finished() {
+    let patch = json!({"patch_text": "*** Begin Patch\n*** Update File: a.rs\n@@\n-a\n+b\n*** End Patch"});
+    let mut history = vec![
+        objective("g"),
+        calls(&[("p1", "patch", patch)]),
+        result("p1", "ok"),
+        calls(&[("s1", "shell", json!({"command": "make verify"}))]),
+        result("s1", "[Moved to the background after 270s: command 3]\n\n(No output yet)"),
+    ];
+    let log = runtime_log(&history, "g");
+    assert!(log.contains("2. ran `make verify`: still running after 270s, as background command 3\nPatched after the last finished command: a.rs."), "{log}");
+
+    let mut exit = ChatMessage::user("[Background command 3 …]");
+    exit.meta_mut().extra = json!({"command_exit": {"number": 3, "command": "make verify", "end": "exited", "succeeded": false, "exit_code": 2}}).as_object().cloned();
+    history.push(exit);
+    let log = runtime_log(&history, "g");
+    assert!(log.contains("3. background command 3 (`make verify`) ended: failed, exit code 2\n"), "{log}");
+}
+
+/// A long result is saved to a file and its row names that file, so only the
+/// record on the row says how the command ended.
+#[test]
+fn a_result_moved_to_a_file_still_says_how_the_command_ended() {
+    let ended = |failed: Option<bool>| {
+        let mut row = result("s1", "[Tool result offloaded — content saved to session artifacts]\nFile: /a/1.txt");
+        row.meta_mut().extra = failed.and_then(|f| json!({"failed": f}).as_object().cloned());
+        runtime_log(&[objective("g"), calls(&[("s1", "shell", json!({"command": "make verify"}))]), row], "g")
+    };
+    assert!(ended(Some(false)).contains("ran `make verify`: succeeded\n"));
+    assert!(ended(Some(true)).contains("ran `make verify`: failed\n"));
+    assert!(ended(None).contains("ran `make verify`: ended, outcome not shown\n"), "a row from before the record");
+}
+
+/// Older steps are cut to the latest run of each command and the latest
+/// change of each file, so a check and the edit that outdated it both show.
+#[test]
+fn older_steps_keep_each_commands_latest_outcome_and_each_files_latest_change() {
+    let patch = |path: &str| json!({"patch_text": format!("*** Begin Patch\n*** Add File: {path}\n+x\n*** End Patch")});
+    let shell = |id: &str, command: &str, text: &str| [calls(&[(id, "shell", json!({"command": command}))]), result(id, text)];
+    let mut history = vec![objective("g")];
+    history.extend(shell("v1", "make verify", "[Failed — exit code 1]"));
+    history.extend(shell("v2", "make verify", "[Succeeded]"));
+    history.extend([calls(&[("p1", "patch", patch("a.ts"))]), result("p1", "ok")]);
+    for i in 0..LOG_STEPS {
+        history.extend(shell(&format!("s{i}"), &format!("step {i}"), "[Succeeded]"));
+    }
+    let log = runtime_log(&history, "g");
+    assert!(log.contains("2. ran `make verify`: succeeded\n3. changed a.ts\n"), "{log}");
+    assert!(!log.contains("1. ran `make verify`: failed"), "an outcome a later run replaced: {log}");
+    assert!(log.contains("(1 earlier step not shown)"), "{log}");
 }

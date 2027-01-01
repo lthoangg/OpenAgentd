@@ -63,9 +63,9 @@ afterEach(() => {
 describe('PermissionsSettingsPage', () => {
   it('says Developer runs everything and that rules are not a sandbox', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
-    await screen.findByText('No rules')
-    expect(screen.getByText(/Every tool runs without asking, as before/)).toBeTruthy()
-    expect(screen.getByText('Not a sandbox')).toBeTruthy()
+    await screen.findByText('No rules, so every tool call runs')
+    expect(screen.getByText(/Every tool runs without asking/)).toBeTruthy()
+    expect(screen.getByText('Not a sandbox.')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Developer' }).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -79,7 +79,7 @@ describe('PermissionsSettingsPage', () => {
 
   it('switches to Restricted and shows its rules', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
-    await screen.findByText('No rules')
+    await screen.findByText('No rules, so every tool call runs')
     await act(async () => { fireEvent.click(screen.getByRole('radio', { name: 'Restricted' })) })
     expect(puts).toEqual([{ preset: 'restricted' }])
     await screen.findByText('Restricted rules')
@@ -90,7 +90,7 @@ describe('PermissionsSettingsPage', () => {
 
   it('switches to Ask first, which asks about the shell instead of turning it off', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
-    await screen.findByText('No rules')
+    await screen.findByText('No rules, so every tool call runs')
     await act(async () => { fireEvent.click(screen.getByRole('radio', { name: 'Ask first' })) })
     expect(puts).toEqual([{ preset: 'ask_first' }])
     await screen.findByText('Ask first rules')
@@ -101,7 +101,7 @@ describe('PermissionsSettingsPage', () => {
   // The form takes no room until it is wanted: a row opens it.
   it('keeps the add-rule form folded until Add a rule is tapped', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
-    await screen.findByText('No rules')
+    await screen.findByText('No rules, so every tool call runs')
     const open = screen.getByRole('button', { name: 'Add a rule' })
     expect(open.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByLabelText('Command (optional)')).toBeNull()
@@ -112,7 +112,7 @@ describe('PermissionsSettingsPage', () => {
 
   it('adds a command rule to the list in use', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
-    await screen.findByText('No rules')
+    await screen.findByText('No rules, so every tool call runs')
     fireEvent.click(screen.getByRole('button', { name: 'Add a rule' }))
     fireEvent.change(screen.getByLabelText('Command (optional)'), { target: { value: 'git push *' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add rule' })) })
@@ -153,7 +153,7 @@ describe('PermissionsSettingsPage', () => {
     current = settings({ preset: 'restricted', presets: { ...settings().presets, restricted: { rules: restrictedDefaults.slice(1), edited: true, problems: [] } } })
     renderWithQuery(<PermissionsSettingsPage />)
     await screen.findByText('Restricted rules')
-    expect(screen.getByRole('radio', { name: 'Restricted · edited' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Restricted (edited)' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults…' }))
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Reset rules' })) })
     expect(puts.at(-1)).toEqual({ reset: true })
@@ -163,7 +163,7 @@ describe('PermissionsSettingsPage', () => {
     current = settings({ preset: 'ask_first', presets: { ...settings().presets, ask_first: { rules: askFirstDefaults.slice(1), edited: true, problems: [] } } })
     renderWithQuery(<PermissionsSettingsPage />)
     await screen.findByText('Ask first rules')
-    expect(screen.getByRole('radio', { name: 'Ask first · edited' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Ask first (edited)' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults…' }))
     await screen.findByText('Reset Ask first to its defaults?')
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Reset rules' })) })

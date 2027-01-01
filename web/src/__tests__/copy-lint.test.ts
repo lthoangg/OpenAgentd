@@ -278,7 +278,7 @@ describe('the scanner', () => {
  * says the same. This is how many literals still hold one. It only falls:
  * take some out and lower it.
  */
-const MIDDLE_DOTS_LEFT = 99
+const MIDDLE_DOTS_LEFT = 98
 
 describe('wording', () => {
   const files = sourceFiles(SRC).map((path) => ({ file: relative(SRC, path), source: readFileSync(path, 'utf8') }))

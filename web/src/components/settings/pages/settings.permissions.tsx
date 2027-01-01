@@ -26,6 +26,7 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
+import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { failureToast } from '@/lib/failure-toast'
 import { usePermissionSettingsQuery, useUpdatePermissionSettingsMutation } from '@/queries/usePermissionSettingsQuery'
@@ -39,7 +40,7 @@ const PRESETS: readonly { value: PermissionPreset; label: string }[] = [
 ]
 
 const PRESET_DESCRIPTION: Record<PermissionPreset, string> = {
-  developer: 'Every tool runs without asking, as before. Add rules to ask about or refuse some calls.',
+  developer: 'Every tool runs without asking. Add rules to ask about or refuse some calls.',
   ask_first: 'Asks before running a command, deleting or moving files, fetching or searching the web, and every connector or plugin tool call. Edits to files run.',
   restricted: 'Shell is off. Deleting or moving files, fetching or searching the web, and every connector or plugin tool call ask you first.',
 }
@@ -49,12 +50,6 @@ const ACTIONS: readonly { value: PermissionAction; label: string }[] = [
   { value: 'ask', label: 'Ask' },
   { value: 'deny', label: 'Deny' },
 ]
-
-const ACTION_CHIP: Record<PermissionAction, string> = {
-  allow: 'bg-(--color-success-subtle) text-(--accent-green-text)',
-  ask: 'bg-(--color-warning-subtle) text-(--accent-orange-text)',
-  deny: 'bg-(--color-error-subtle) text-(--color-error)',
-}
 
 function RuleRow({ rule, index, count, problem, unknownTool, busy, onMove, onDelete }: {
   rule: PermissionRule
@@ -72,12 +67,12 @@ function RuleRow({ rule, index, count, problem, unknownTool, busy, onMove, onDel
   const note = problem ?? (unknownTool ? 'No such tool: this rule matches nothing.' : null)
   return (
     <li data-permission-rule="" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--color-border-subtle) px-3 py-2 first:border-t-0 md:px-4">
-      <span className={`w-14 shrink-0 rounded-md px-2 py-0.5 text-center text-meta font-semibold ${action ? ACTION_CHIP[action] : 'bg-(--bg-key) text-(--color-text-muted)'}`}>
+      <span className="w-10 shrink-0 text-xs text-(--color-text)">
         {action ? ACTIONS.find((a) => a.value === action)?.label : '?'}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <code className={`font-mono text-xs [overflow-wrap:anywhere] ${note ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>{text}</code>
-        {(note || scope) && <span className={`text-meta ${note ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)'}`}>{note ?? scope}</span>}
+        {(note || scope) && <span className={`text-meta ${note ? 'text-(--color-error)' : 'text-(--color-text-muted)'}`}>{note ?? scope}</span>}
       </span>
       {/* Narrow, the controls take their own line, so the rule keeps the row's width. */}
       <span className="flex shrink-0 items-center justify-end gap-1 max-md:basis-full">
@@ -108,7 +103,7 @@ function AddRuleForm({ tools, busy, onAdd }: { tools: string[]; busy: boolean; o
   }
   const tool = form.tool.trim()
   return (
-    <form aria-label="Add a rule" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 px-3 pt-1 pb-3 md:px-4">
+    <form aria-label="Add a rule" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-3 md:px-4">
       <Field label="Tool" htmlFor={ids.tool} hint="A built-in tool's name, such as shell, patch, web or mcp.">
         <Input id={ids.tool} list={ids.list} value={form.tool} autoComplete="off" spellCheck={false} className="font-mono text-xs" onChange={(e) => patch({ tool: e.target.value })} />
         <datalist id={ids.list}>{tools.map((t) => <option key={t} value={t} />)}</datalist>
@@ -159,11 +154,12 @@ function Rules({ data, busy, save }: { data: PermissionSettings; busy: boolean; 
   return (
     <PanelSection
       title={`${PRESETS.find((p) => p.value === data.preset)?.label} rules`}
-      description="The most specific rule that matches a call decides: a tool, then a server, command or file deletion, then a server's tool. On a tie, the rule higher in the list wins; a new rule goes first. No rule: the call runs."
+      // One rule alone has nothing to win against.
+      description={rules.length < 2 ? undefined : "The most specific rule that matches a call decides: a tool, then a server, command or file deletion, then a server's tool. On a tie, the rule higher in the list wins; a new rule goes first. No rule: the call runs."}
       flush
     >
       {rules.length === 0 ? (
-        <PanelRow label="No rules" description="Every tool call runs." />
+        <PanelRow label="No rules, so every tool call runs" />
       ) : (
         <ul aria-label="Rules">
           {rules.map((rule, i) => (
@@ -222,9 +218,9 @@ export function PermissionsSettingsPage() {
             </Callout>
           )}
 
-          <PanelSection title="Preset" flush>
+          <SectionCard className="divide-y divide-(--color-border-subtle)">
             <PanelRow
-              label="Rules in use"
+              label="Preset"
               description={(
                 <>
                   {PRESET_DESCRIPTION[data.preset]}
@@ -233,10 +229,10 @@ export function PermissionsSettingsPage() {
               )}
             >
               <SegmentedControl
-                label="Rules in use"
+                label="Preset"
                 value={data.preset}
                 onChange={(preset) => void save({ preset })}
-                options={PRESETS.map((p) => ({ value: p.value, label: p.value !== 'developer' && data.presets[p.value].edited ? `${p.label} · edited` : p.label }))}
+                options={PRESETS.map((p) => ({ value: p.value, label: p.value !== 'developer' && data.presets[p.value].edited ? `${p.label} (edited)` : p.label }))}
               />
             </PanelRow>
             {inUseEdited && (
@@ -244,15 +240,15 @@ export function PermissionsSettingsPage() {
                 <Button type="button" disabled={update.isPending} onClick={() => setConfirmReset(true)}>Reset to defaults…</Button>
               </PanelRow>
             )}
-          </PanelSection>
+          </SectionCard>
 
-          <Callout tone="warning" title="Not a sandbox">
-            Command rules help you notice and approve commands. They match the command's text, and a command can be written in ways a rule does not match.
-          </Callout>
+          <p className={TEXT.hint}>
+            <span className="text-(--color-text)">Not a sandbox.</span> Command rules help you notice and approve commands. They match the command's text, and a command can be written in ways a rule does not match.
+          </p>
 
           <Rules data={data} busy={update.isPending} save={save} />
 
-          <p className="px-1 text-meta text-(--color-text-muted)">
+          <p className={TEXT.hint}>
             Rules never apply to questions, plan reviews or setup changes you confirm on a card. Automations, goals and sub-agents have nobody to answer, so a call that would ask is refused there.
           </p>
           <ConfirmDialog

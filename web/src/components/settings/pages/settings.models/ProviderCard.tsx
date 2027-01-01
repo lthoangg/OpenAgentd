@@ -375,8 +375,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
   const credentialCount = storedCredentials.length
   const modelCount = provider.is_configured ? (provider.cached_models?.length ?? 0) : 0
   const subline = [
-    kindSubline(provider.kind),
-    credentialCount > 0 ? plural(credentialCount, provider.kind === 'oauth' ? 'account' : 'key') : null,
+    credentialCount > 0 ? plural(credentialCount, provider.kind === 'oauth' ? 'account' : 'key') : kindSubline(provider.kind),
     provider.env_pinned ? 'from environment' : null,
     modelMatches && modelMatches.count > 0
       ? `${plural(modelMatches.count, 'model')} ${modelMatches.count === 1 ? 'matches' : 'match'}`

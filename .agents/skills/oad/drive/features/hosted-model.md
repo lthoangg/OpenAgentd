@@ -32,11 +32,11 @@ to: no key. The serving endpoint decides which models exist; the app invents non
   and shows no per-token price. **Refresh** also asks for access again, so a
   grant or a revoke shows without reopening the card.
 - **A stopped run** says why once, in the composer's place; **Reply in chat**
-  gives the box back and the transcript then says it. Another provider's card
-  has no Copy details (the transcript's error has its own). The hosted
+  gives the box back and the transcript then says it. The code and the
+  service's own text are under Details. The hosted
   model's own refusals (access ended, off for now, a window used up, the
-  allowance ended, high usage) lead with **Switch model**, show no raw code
-  but offer **Copy details**, and count down to the reset live; once it passes
+  allowance ended, high usage) lead with **Switch model** and count down to
+  the reset live; once it passes
   the card says **You can retry now** and **Retry** leads.
 
 ## How to get to it (user POV)

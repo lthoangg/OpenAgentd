@@ -1,9 +1,7 @@
 /** A need (question, plan, stopped run) takes the composer's place; the draft waits, hidden. */
 import { afterEach, describe, expect, it, jest, mock } from 'bun:test'
 import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
-import { agentStream } from '@/__tests__/helpers/agent-stream'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 
 mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
@@ -11,13 +9,13 @@ mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUER
 
 const { Composer } = await import('@/components/composer/Composer')
 const { ComposerError } = await import('@/components/ErrorNotice')
+const { plainError } = await import('@/components/AgentView/plain-error')
 const { _resetKeyboardForTests } = await import('@/lib/keyboard/dispatcher')
 
-/** A stopped run whose error the store carries, as the server sends it. */
-function stopRunOn(message: string, code: string) {
-  useAgentStore.setState({ leadName: 'code', agentStreams: { code: agentStream({ status: 'working' }) } })
-  useAgentStore.getState()._handleSSEEvent('error', { title: 'Provider Authentication Failed', message, code, category: 'provider' })
-  useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null })
+/** The stopped run's error, read as the store reads it (``runStoppedError``). */
+function stopped(message: string, more: { code?: string; switchFirst?: boolean; resetsAt?: number } = {}) {
+  const { code, switchFirst = false, resetsAt = null } = more
+  return { ...plainError(message, code ? { code } : undefined), id: 'e1', switchFirst, resetsAt }
 }
 
 afterEach(() => {
@@ -42,46 +40,34 @@ describe('Composer with a need', () => {
     expect(screen.getByLabelText('Message input')).toBe(box)
   })
 
-  // Step 6.6: the need and the box crossfade into each other's place at fast
-  // (index.css → [data-stage-swap]): the one coming fades in, in the flow,
-  // while the one going stays over it, fading out, then leaves. The box does
-  // not fade on first show.
-  it('crossfades the need and the box, both ways, but not the box at first', async () => {
-    const { rerender, container } = render(<Composer onSubmit={() => {}} need={null} />)
+  // Their words never show through each other: the one going leaves at once.
+  it('swaps the need and the box at once, fading in the one that comes, but not the box at first', () => {
+    const { rerender } = render(<Composer onSubmit={() => {}} need={null} />)
     const box = () => screen.getByLabelText('Message input').closest('[data-composer-box]')!
     expect(box().hasAttribute('data-stage-swap')).toBe(false)
 
     rerender(<Composer onSubmit={() => {}} need={<div>Which toggle style?</div>} />)
-    expect(screen.getByText('Which toggle style?').closest('[data-stage-swap]')?.getAttribute('data-stage-swap')).toBe('in')
-    // The box fades out over it, out of the flow and out of reach…
-    expect(box().getAttribute('data-stage-swap')).toBe('out')
-    expect(box().hasAttribute('hidden')).toBe(false)
-    expect((box() as HTMLElement).inert).toBe(true)
-    // …then hides, still mounted (its draft survives).
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
+    expect(screen.getByText('Which toggle style?').closest('[data-stage-swap]')).not.toBeNull()
     expect(box().hasAttribute('hidden')).toBe(true)
-    expect(box().hasAttribute('data-stage-swap')).toBe(false)
 
     rerender(<Composer onSubmit={() => {}} need={null} />)
-    expect(box().getAttribute('data-stage-swap')).toBe('in')
-    // The need stays a moment, fading out over the box, with its words.
-    const leaving = screen.getByText('Which toggle style?').closest('[data-stage-swap]')!
-    expect(leaving.getAttribute('data-stage-swap')).toBe('out')
-    expect((leaving as HTMLElement).inert).toBe(true)
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(screen.queryByText('Which toggle style?')).toBeNull()
-    expect(container.querySelectorAll('[data-stage-swap="out"]')).toHaveLength(0)
+    expect(box().hasAttribute('hidden')).toBe(false)
+    expect(box().hasAttribute('data-stage-swap')).toBe(true)
   })
 
   it('retries a stopped run with ⌘↵, and Reply in chat gives the box back', () => {
     const onRetry = mock(() => {})
     const onReply = mock(() => {})
-    render(<ComposerError message="Rate limit reached." detail="429 · anthropic" copyText={null} onRetry={onRetry} onSwitchModel={() => {}} onReply={onReply} />)
-    expect(screen.getByText('The run stopped')).toBeTruthy()
-    expect(screen.getByText('429 · anthropic')).toBeTruthy()
+    render(<ComposerError error={stopped('openai:gpt rejected the request (HTTP 400): invalid_request_error: The prompt is too long.')} onRetry={onRetry} onSwitchModel={() => {}} onReply={onReply} />)
+    expect(screen.getByRole('group', { name: 'The run stopped' })).toBeTruthy()
+    expect(screen.getByText('The provider rejected this request')).toBeTruthy()
+    expect(screen.getByText('The prompt is too long. Your work so far is kept.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retry' }).className).toContain('bg-(--color-accent)')
-    // Another provider's card is unchanged: its details stay on the transcript's error card.
-    expect(screen.queryByRole('button', { name: 'Copy details' })).toBeNull()
+    // The service's own text waits under Details, to read and to copy.
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from this run' }))
+    expect(screen.getByText(/rejected the request \(HTTP 400\): invalid_request_error/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy details' })).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
     expect(onRetry).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
@@ -96,11 +82,7 @@ describe('Composer with a need', () => {
       const resetsAt = Math.ceil(Date.now() / 1000) + 150
       render(
         <ComposerError
-          message="The free model's allowance is used up. Pick another model to keep working now."
-          detail={null}
-          copyText="usage_limit_reached"
-          switchFirst
-          resetsAt={resetsAt}
+          error={stopped("The free model's allowance is used up. Pick another model to keep working now.", { code: 'usage_limit_reached', switchFirst: true, resetsAt })}
           onRetry={onRetry}
           onSwitchModel={onSwitchModel}
           onReply={() => {}}
@@ -108,7 +90,6 @@ describe('Composer with a need', () => {
       )
       const primary = (name: string) => screen.getByRole('button', { name }).className.includes('bg-(--color-accent)')
       expect(screen.getByText(/Resets in 3m/)).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Copy details' })).toBeTruthy()
       expect([primary('Switch model'), primary('Retry')]).toEqual([true, false])
       fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
       expect([onSwitchModel.mock.calls.length, onRetry.mock.calls.length]).toEqual([1, 0])
@@ -124,20 +105,18 @@ describe('Composer with a need', () => {
   })
 
   it('says the work is kept once, whether or not the message already says it', () => {
-    const { unmount } = render(<ComposerError message="It answered with an error 5 times in a row (HTTP 500). Your messages and the files changed so far are kept." detail={null} copyText={null} onReply={() => {}} />)
-    expect(screen.queryByText('Your work so far is kept')).toBeNull()
-    unmount()
-    render(<ComposerError message="Rate limit reached." detail={null} copyText={null} onReply={() => {}} />)
-    expect(screen.getByText('Your work so far is kept')).toBeTruthy()
+    render(<ComposerError error={stopped('Acme answered with an error 5 times in a row (HTTP 500). Your messages and the files changed so far are kept.')} onReply={() => {}} />)
+    expect(screen.getByText('Acme answered with an error 5 times in a row')).toBeTruthy()
+    expect(screen.getByText('Your work so far is kept.')).toBeTruthy()
+    expect(screen.queryByText(/files changed so far/)).toBeNull()
   })
 
   // An authentication failure cannot be retried into working with the same
   // key: Fix key leads, opens Settings → Model providers at the provider
   // the error names, and Retry stays the secondary way on.
   it('leads an authentication failure with Fix key, opening the provider\'s settings', () => {
-    stopRunOn('openrouter:anthropic/claude-sonnet rejected the request — authentication failed (HTTP 401): invalid key.', 'provider_auth_failed')
     const onRetry = mock(() => {})
-    render(<ComposerError message="openrouter:anthropic/claude-sonnet rejected the request — authentication failed (HTTP 401): invalid key." detail={null} copyText={null} onRetry={onRetry} onSwitchModel={() => {}} onReply={() => {}} />)
+    render(<ComposerError error={stopped('openrouter:anthropic/claude-sonnet rejected the request — authentication failed (HTTP 401): invalid key.')} onRetry={onRetry} onSwitchModel={() => {}} onReply={() => {}} />)
     const primary = (name: string) => screen.getByRole('button', { name }).className.includes('bg-(--color-accent)')
     expect(primary('Fix key')).toBe(true)
     expect(primary('Retry')).toBe(false)
@@ -153,32 +132,14 @@ describe('Composer with a need', () => {
   })
 
   it('opens the provider list when an authentication failure names no provider', () => {
-    stopRunOn('The model rejected the request — authentication failed (HTTP 401).', 'provider_auth_failed')
-    render(<ComposerError message="The model rejected the request — authentication failed (HTTP 401)." detail={null} copyText={null} onRetry={() => {}} onReply={() => {}} />)
+    render(<ComposerError error={stopped('The model rejected the request — authentication failed (HTTP 401).')} onRetry={() => {}} onReply={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Fix key' }))
     expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'models', selectedName: null })
   })
 
   it('keeps Retry leading for a failure that is not an authentication one', () => {
-    stopRunOn('It answered with an error 5 times in a row (HTTP 503).', 'provider_unavailable')
-    render(<ComposerError message="It answered with an error 5 times in a row (HTTP 503)." detail={null} copyText={null} onRetry={() => {}} onReply={() => {}} />)
+    render(<ComposerError error={stopped('It answered with an error 5 times in a row (HTTP 503).')} onRetry={() => {}} onReply={() => {}} />)
     expect(screen.queryByRole('button', { name: 'Fix key' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Retry' }).className).toContain('bg-(--color-accent)')
-  })
-
-  // After a reload the stored error is its text alone, with no code beside
-  // it: the auth failure's own sentence still says what it was.
-  it('leads the reloaded authentication failure with Fix key too', () => {
-    useAgentStore.setState({
-      leadName: 'code',
-      agentStreams: {
-        code: agentStream({ status: 'error', lastError: 'openrouter:anthropic/claude rejected the request — authentication failed (HTTP 401): invalid key.' }),
-      },
-    })
-    useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null })
-    render(<ComposerError message="openrouter:anthropic/claude rejected the request — authentication failed (HTTP 401): invalid key." detail={null} copyText={null} onRetry={() => {}} onReply={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Fix key' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Fix key' }))
-    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'models-edit', selectedName: 'openrouter' })
   })
 })

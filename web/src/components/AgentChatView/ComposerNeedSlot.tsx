@@ -52,16 +52,7 @@ export function ComposerNeedSlot({ need, onReply, onRetry, onSwitchModel }: {
       return <PinnedQuestion onReply={onReply} />
     case 'error':
       return (
-        <ComposerError
-          message={need.message}
-          detail={need.detail}
-          copyText={need.copyText}
-          switchFirst={need.switchFirst}
-          resetsAt={need.resetsAt}
-          onRetry={onRetry}
-          onSwitchModel={onSwitchModel}
-          onReply={onReply}
-        />
+        <ComposerError error={need} onRetry={onRetry} onSwitchModel={onSwitchModel} onReply={onReply} />
       )
   }
 }

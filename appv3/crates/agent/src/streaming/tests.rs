@@ -293,7 +293,7 @@ async fn a_reply_cut_three_times_in_a_row_fails_the_turn() {
     assert_eq!(provider.calls.lock().unwrap().len(), 3, "a cut reply is retried at most twice in a row");
     let err = out.unwrap_err();
     let ModelError::Agent(AgentError::Unavailable { message, .. }) = &err else { panic!("{err:?}") };
-    assert!(message.contains("cut off before it finished 3 times in a row"), "{message}");
+    assert!(message.contains("cut off 3 times in a row"), "{message}");
     assert!(message.contains("may not be sending the end of replies"), "{message}");
     let statuses = log.0.lock().unwrap();
     assert_eq!(statuses.len(), 3, "two retries, then the exhaustion");

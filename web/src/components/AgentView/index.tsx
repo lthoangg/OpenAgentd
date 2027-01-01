@@ -38,6 +38,7 @@ import type { OpenSessionHandler } from './UserBubble'
 import { sentFrom } from '@/utils/workspace-messages'
 import { isLeadMessage } from '@/utils/lead-messages'
 import { ErrorCard } from './ErrorCard'
+import { plainError } from './plain-error'
 import { endingProviderError, endsOnRunningTool, isBlankContentBlock, isProviderErrorBlock, latestActiveRetryBlockId } from './provider-status'
 import { TranscriptSkeleton } from './TranscriptSkeleton'
 import { PendingDots } from './PendingDots'
@@ -936,7 +937,7 @@ export function AgentView({
 
             {showsLastError && lastError && (
               <div className="oa-fade-in">
-                <ErrorCard message={lastError} onRetry={errorRetry} onSwitchModel={errorSwitchModel} />
+                <ErrorCard error={plainError(lastError)} onRetry={errorRetry} onSwitchModel={errorSwitchModel} />
               </div>
             )}
 

@@ -30,17 +30,11 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useComposerKeyboardSwipe } from '@/hooks/use-composer-keyboard-swipe'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
-import { useToggleTween } from '@/hooks/useToggleTween'
 import type { AgentCapabilities } from '@/api/types'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 
 /** Where the centered composer sat when the first message was sent. */
-
-/** How long the one leaving the composer's place stays, fading out (``fast``). */
-const STAGE_SWAP_MS = DURATIONS_S.fast * 1000
-/** The one leaving sits over the one coming, bottoms aligned, out of reach. */
-const STAGE_SWAP_OUT = 'pointer-events-none absolute inset-x-0 bottom-0'
 
 export interface ComposerHandoff {
   rect: { left: number; top: number; width: number; height: number }
@@ -247,17 +241,11 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   // One tree either way: the box stays the same element while a need comes
   // and goes, so its draft and plan comments survive (``display: contents``
   // keeps the wrapper out of the layout while the box shows).
-  // The need and the box crossfade into each other's place at fast
-  // (``data-stage-swap``): the one coming fades in, in the flow; the one
-  // going stays a moment over it (out of the flow and out of reach), fading
-  // out, with its last words. Never the box on its first show.
+  // The one going leaves at once and the one coming fades in at fast
+  // (``data-stage-swap``), so their words are never read through each other.
+  // Never the box on its first show.
   const [needSeen, setNeedSeen] = useState(false)
   if (need && !needSeen) setNeedSeen(true)
-  const lastNeed = useRef(need)
-  if (need) lastNeed.current = need
-  const swapping = useToggleTween(Boolean(need), STAGE_SWAP_MS)
-  const leavingNeed = !need && swapping ? lastNeed.current : null
-  const boxLeaving = Boolean(need) && swapping
   // The keyboard goes with the place: a need takes the focus the box had (on
   // the frame, never a button, so a key being typed answers nothing), the
   // next need takes it from the last, and the box gets it back at the end.
@@ -272,7 +260,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
     // An answered need, or a button it disabled, leaves the focus on the page.
     const lost = needFocused.current && (active === null || active === document.body)
     const inside = active !== null && stageRef.current?.contains(active)
-    const frame = stageRef.current?.querySelector<HTMLElement>('[data-stage-swap="in"] [data-composer-need]')
+    const frame = stageRef.current?.querySelector<HTMLElement>('[data-composer-need]')
     if (needKey !== null) {
       if (lost || (inside && active.closest('[data-composer-box]'))) frame?.focus({ preventScroll: true })
       return
@@ -287,17 +275,12 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       className="contents"
       onFocus={(e) => { needFocused.current = e.target.closest('[data-composer-box]') === null }}
     >
-      {need
-        ? <div data-stage-swap="in" className="contents">{need}</div>
-        : leavingNeed
-          ? <div data-stage-swap="out" inert aria-hidden className={STAGE_SWAP_OUT}>{leavingNeed}</div>
-          : null}
+      {need && <div data-stage-swap="" className="contents">{need}</div>}
       <div
         data-composer-box=""
-        data-stage-swap={boxLeaving ? 'out' : !need && needSeen ? 'in' : undefined}
-        hidden={need && !boxLeaving ? true : undefined}
-        inert={boxLeaving || undefined}
-        className={boxLeaving ? STAGE_SWAP_OUT : need ? undefined : 'contents'}
+        data-stage-swap={!need && needSeen ? '' : undefined}
+        hidden={Boolean(need)}
+        className={need ? undefined : 'contents'}
       >
         {input}
       </div>

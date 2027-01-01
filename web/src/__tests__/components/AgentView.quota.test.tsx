@@ -53,7 +53,7 @@ function makeQuotaBlock(
 }
 
 describe("AgentView — waiting_quota status rendering", () => {
-  it("renders quota wait block, with the provider's message one Copy details away", async () => {
+  it("renders quota wait block, with the provider's message under Details", async () => {
     const customMsg =
       "Provider quota exhausted for codex:gpt-5.4. Waiting 2h 00m for reset. Agent will automatically resume work. You can stop anytime."
     const writeText = mock(async (_text: unknown) => {})
@@ -66,10 +66,11 @@ describe("AgentView — waiting_quota status rendering", () => {
       />
     )
 
-    expect(screen.getByText("Waiting for quota reset")).toBeTruthy()
+    expect(screen.getByText("Waiting for the limit to reset")).toBeTruthy()
     expect(screen.getByText("2h 00m")).toBeTruthy()
     // No native hover title: the provider's own wording is a visible action.
     expect(document.querySelector("[title]")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Details of the error from this wait" }))
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copy details" })) })
     expect(writeText).toHaveBeenCalledWith(customMsg)
     expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy()
@@ -86,12 +87,12 @@ describe("AgentView — waiting_quota status rendering", () => {
       />
     )
 
-    expect(screen.getByText("Waiting for quota reset")).toBeTruthy()
+    expect(screen.getByText("Waiting for the limit to reset")).toBeTruthy()
     expect(screen.getByText("2h 00m")).toBeTruthy()
     expect(document.querySelector("[data-model-name]")?.textContent).toContain("claude-sonnet-4")
     expect(screen.getByText(/used up its provider quota.*Resumes automatically\./)).toBeTruthy()
     // Nothing to copy without the provider's message; no pinned-account choices either.
-    expect(screen.queryByRole("button", { name: "Copy details" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Details/ })).toBeNull()
     expect(screen.queryByRole("button", { name: "Use Auto for this session" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Choose account…" })).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Stop" }))
@@ -161,7 +162,7 @@ describe("AgentView — waiting_quota status rendering", () => {
       />,
     )
 
-    expect(screen.getByText("Waiting for quota reset")).toBeTruthy()
+    expect(screen.getByText("Waiting for the limit to reset")).toBeTruthy()
     expect(screen.getByText("2h 00m")).toBeTruthy()
   })
 
@@ -174,7 +175,7 @@ describe("AgentView — waiting_quota status rendering", () => {
       />,
     )
 
-    expect(screen.queryByText("Waiting for quota reset")).toBeNull()
+    expect(screen.queryByText("Waiting for the limit to reset")).toBeNull()
   })
 
   it("gives way to the reply dots once the quota has reset", () => {
@@ -194,12 +195,12 @@ describe("AgentView — waiting_quota status rendering", () => {
           isWorking={true}
         />,
       )
-      expect(screen.getByText("Waiting for quota reset")).toBeTruthy()
+      expect(screen.getByText("Waiting for the limit to reset")).toBeTruthy()
 
       dateNow.mockReturnValue(start + 91_000)
       act(() => wake?.())
 
-      expect(screen.queryByText("Waiting for quota reset")).toBeNull()
+      expect(screen.queryByText("Waiting for the limit to reset")).toBeNull()
       expect(screen.queryByRole("button", { name: "Stop" })).toBeNull()
       expect(screen.getByRole("status", { name: "Agent is preparing a response" })).toBeTruthy()
     } finally {
@@ -217,7 +218,7 @@ describe("AgentView — waiting_quota status rendering", () => {
       />,
     )
 
-    expect(screen.queryByText("Waiting for quota reset")).toBeNull()
+    expect(screen.queryByText("Waiting for the limit to reset")).toBeNull()
   })
 
   it("clears stored quota wait when no active wait is present", () => {
@@ -235,20 +236,20 @@ describe("AgentView — waiting_quota status rendering", () => {
       />,
     )
 
-    expect(screen.queryByText("Waiting for quota reset")).toBeNull()
+    expect(screen.queryByText("Waiting for the limit to reset")).toBeNull()
     expect(localStorage.getItem("openagentd:quota-wait:quota-session")).toBeNull()
   })
 })
 
 describe("AgentView — every account at its limit", () => {
-  it("says every account is limited and resumes on the first to reset, with only Stop and Copy details", () => {
+  it("says every account is limited and resumes on the first to reset, with only Stop and Details", () => {
     const message = "Every account for codex:gpt-5.4 is at its usage limit. Waiting 2h 00m for the first one to reset. Agent will automatically resume work. You can stop at any time."
     render(<AgentView blocks={[makeQuotaBlock("all", "codex:gpt-5.4", message)]} currentBlocks={[]} isWorking={true} />)
 
-    expect(screen.getByText("Waiting for quota reset")).toBeTruthy()
+    expect(screen.getByText("Waiting for the limit to reset")).toBeTruthy()
     expect(screen.getByText(/Every account.*is at its usage limit\. Resumes on the first one that resets\./)).toBeTruthy()
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /^Details/ })).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Use Auto/ })).toBeNull()
     expect(screen.queryByRole("button", { name: "Choose account…" })).toBeNull()
   })
@@ -272,7 +273,7 @@ describe("AgentView — an older wait for the pinned account", () => {
     expect(screen.getByText("2h 00m")).toBeTruthy()
     expect(screen.getByText("Personal")).toBeTruthy()
     expect(screen.getByText("gpt-5.4").closest("[data-model-name]")?.className).toContain("font-mono")
-    for (const name of ["Stop", "Copy details"]) {
+    for (const name of ["Stop", "Details of the error from this wait"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy()
     }
     expect(screen.queryByRole("button", { name: /Use Auto/ })).toBeNull()

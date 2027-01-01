@@ -275,7 +275,7 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
             if spent.stream_cut + 1 >= MAX_STREAM_CUT_ATTEMPTS {
                 let error = AgentError::Unavailable {
                     message: format!(
-                        "The reply was cut off before it finished {MAX_STREAM_CUT_ATTEMPTS} times in a row, and the provider or a proxy in front of it may not be sending the end of replies. {KEPT}"
+                        "The reply was cut off {MAX_STREAM_CUT_ATTEMPTS} times in a row. The provider, or a proxy in front of it, may not be sending the end of replies. {KEPT}"
                     ),
                     details: msg.clone(),
                     status: None,

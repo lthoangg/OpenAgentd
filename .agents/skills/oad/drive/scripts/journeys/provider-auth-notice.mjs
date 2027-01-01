@@ -1,4 +1,4 @@
-// A provider that rejects the key: the stopped run names the provider, and
+// A provider that rejects the key: the stopped run says so in plain words, and
 // Fix key leads — Retry with the same key cannot work. Checked live and
 // after a reload, at both widths, with ⌘↵ following the primary button.
 // Feature notes: ../../features/provider-auth-notice.md
@@ -20,8 +20,14 @@ export default async function providerAuthNotice({ page, expect, step, phone, ne
   await step("the provider rejects the key (drive:status 401)", async () => {
     await send("drive:status 401")
     await expect(page.getByRole("group", { name: "The run stopped" })).toBeVisible()
-    // The sentence names the provider the run called.
+    await expect(page.getByText("The provider rejected this key")).toBeVisible()
+    await expect(page.getByText(/HTTP 401/)).toBeHidden()
+  })
+
+  await step("Details has what the provider answered", async () => {
+    await page.getByRole("button", { name: "Details of the error from this run" }).click()
     await expect(page.getByText(/local:stub rejected the request — authentication failed \(HTTP 401\)/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copy details" })).toBeVisible()
   })
 
   await step("Fix key leads; Retry stays as the secondary way on", async () => {
@@ -47,7 +53,7 @@ export default async function providerAuthNotice({ page, expect, step, phone, ne
   await step("the notice is still there after a reload, and still leads with Fix key", async () => {
     await page.reload({ waitUntil: "load" })
     await expect(page.getByRole("group", { name: "The run stopped" })).toBeVisible()
-    await expect(page.getByText(/rejected the request — authentication failed \(HTTP 401\)/)).toBeVisible()
+    await expect(page.getByText("The provider rejected this key")).toBeVisible()
     await expect(fix).toBeVisible()
     await expect(fix).toHaveClass(/bg-\(--color-accent\)/)
   })

@@ -30,7 +30,7 @@ export default async function retriedReply({ page, expect, step, run, newSession
     await expect(picker).toBeHidden()
     await watchAnswers()
     await send(prompt("planets"))
-    await expect(page.getByText("Reply cut off")).toBeVisible()
+    await expect(page.getByText(/^The reply was cut off\. Trying again/)).toBeVisible()
     await expect(answers).toHaveCount(1)
     await expect(answers).not.toHaveText(whole("planets"))
   })
@@ -44,7 +44,7 @@ export default async function retriedReply({ page, expect, step, run, newSession
 
   await step("a page opened during the retry shows the whole answer only", async () => {
     await send(prompt("oceans"))
-    await expect(page.getByText("Reply cut off")).toBeVisible()
+    await expect(page.getByText(/^The reply was cut off\. Trying again/)).toBeVisible()
     await page.reload()
     await watchAnswers()
     await expect(answers.last()).toHaveText(whole("oceans"), { timeout: 20_000 })

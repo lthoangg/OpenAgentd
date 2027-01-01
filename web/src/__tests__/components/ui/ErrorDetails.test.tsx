@@ -13,7 +13,7 @@ describe('ErrorDetails', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(toggle)
     expect(screen.getByText(/invalid_grant/)).toBeTruthy()
-    expect(toggle.textContent).toBe('Hide details')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('shows nothing when there is no raw text to show', () => {

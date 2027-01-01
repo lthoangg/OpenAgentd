@@ -5,9 +5,8 @@
 // the waitlist and Check again; every other way in stays.
 // In Settings the card is Connected only once its endpoint listed models for
 // the account, and Refresh asks for access again, both ways. Another
-// provider's run that stops says why once, in the composer's place, with no
-// Copy details there (the hosted refusals add it; web tests); Reply in chat
-// gives the box back and the transcript then says it.
+// provider's run that stops says why once, in the composer's place; Reply in
+// chat gives the box back and the transcript then says it.
 // The drive backend has no account and no endpoint, so the page's providers
 // list and the hosted model's three calls are answered here (the real app draws
 // the card); the server side is covered by cloud_hosted_model_e2e, and the
@@ -76,7 +75,6 @@ export default async function hostedModel(ctx) {
       await expect(stopped).toBeVisible()
       said = (await stopped.locator(".font-semibold").first().innerText()).trim()
       await expect(page.getByText(said, { exact: true })).toHaveCount(1)
-      await expect(stopped.getByRole("button", { name: "Copy details" })).toHaveCount(0)
       await expect(stopped.getByRole("button", { name: "Retry" })).toBeVisible()
     })
 

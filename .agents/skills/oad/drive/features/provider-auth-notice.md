@@ -1,7 +1,7 @@
 # A rejected key's notice
 
 When the provider answers an authentication failure, the run stops and the
-notice in the composer's place says who rejected the request and offers the
+notice in the composer's place says the provider rejected the key and offers the
 way on: **Fix key** leads (it opens Settings → Model providers at the
 provider the error named), Retry stays as the secondary button because
 retrying with the same key meets the same refusal, and ⌘↵ follows the
@@ -9,7 +9,8 @@ primary button.
 
 ## Sub-features
 
-- The stopped-run notice names the provider in its sentence.
+- The notice is one plain sentence; the provider's own answer is under
+  Details, with Copy details.
 - Fix key leads; Retry and Switch model stay secondary.
 - Fix key opens Settings → Model providers at that provider; with no
   provider named, the provider list.

@@ -1327,14 +1327,11 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   box-shadow: var(--shadow-depth);
   padding-block: 1.5rem;
 }
-/* The composer's need and its box crossfade into each other's place: the
- * one coming fades in (what its ``display: contents`` wrapper holds) while
- * the one going fades out over it. */
-[data-stage-swap="in"] > * {
+/* The composer's need and its box take each other's place: the one going
+ * leaves at once, the one coming fades in (what its ``display: contents``
+ * wrapper holds). */
+[data-stage-swap] > * {
   animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
-}
-[data-stage-swap="out"] {
-  animation: oa-fade-in var(--motion-fast) var(--ease-in-out) reverse forwards;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1382,8 +1379,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
     animation-name: oa-stage-fade-out !important;
   }
   .oa-stage-fade,
-  [data-stage-swap="in"] > *,
-  [data-stage-swap="out"] {
+  [data-stage-swap] > * {
     animation-duration: var(--motion-fast) !important;
   }
 }

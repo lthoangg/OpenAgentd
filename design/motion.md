@@ -215,11 +215,10 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   fold, clipped, never squeezed), so the title glides with the panel.
   Maximizing the canvas slides its width the same way. Phone screens push
   and pop as before.
-- **The composer's place crossfades.** A question, a plan to approve or a
-  stopped run takes the composer's place by fading in at `fast` while the
-  box fades out over it, and the two swap back the same way when the box
-  returns (`data-stage-swap` `in` and `out`; never the box on its first
-  show). A plan waits for the plan to load, so its card arrives whole. The problem strip slides down, and back up once the problem is fixed, at
+- **The composer's place fades in.** A question, an approval or a stopped run
+  takes the composer's place: the box leaves at once and the card fades in at
+  `fast`, and the box returns the same way (`data-stage-swap`; never the box
+  on its first show). Two sets of words never show through each other. The problem strip slides down, and back up once the problem is fixed, at
   `base` on `ease-out` (`data-stage-drop`), while its row opens and closes
   on the same curve (`ui/collapsible`): the strip rides the row's edge and
   the chat below moves with it. "esc again to stop" fades in at `fast`

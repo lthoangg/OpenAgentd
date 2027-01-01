@@ -101,6 +101,13 @@ files the turn edited (in Simple and in Full), each opening its diff.
 
 ## Cards in the transcript
 
+**An error** is said once, in plain words: what failed, what to do, and the
+button that does it ("The provider rejected this key", **Fix key**). The
+service's own text, the code and the status wait under **Details**, where they
+can be copied (`AgentView/plain-error.ts`). A failed call that is asked again
+is one muted line ("The reply was cut off. Trying again in 5s."), with no
+frame, model ID or code.
+
 **Cards in the transcript** (a question, a plan review, a goal claim, a
 waiting or stopped turn, the undo notice): one `border-subtle` frame, no
 icon before the title, nothing framed inside. The decision sits on the card:

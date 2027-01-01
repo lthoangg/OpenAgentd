@@ -22,9 +22,10 @@ import { Thinking } from '../Thinking'
 import { ToolCall } from '../ToolCall'
 import { ErrorCard } from './ErrorCard'
 import { GoalTurnDivider } from './GoalTurnDivider'
-import { isBareExhausted, isProviderErrorBlock, providerErrorDetails, switchedAccount } from './provider-status'
+import { isBareExhausted, isProviderErrorBlock, switchedAccount } from './provider-status'
 import { QuotaWaitNotice, quotaWaitFromBlock } from './QuotaWaitNotice'
 import { RestartDivider } from './RestartDivider'
+import { plainError } from './plain-error'
 import { RetryNotice } from './RetryNotice'
 import { CommandReport } from './CommandReport'
 import { UserBubble, type OpenSessionHandler } from './UserBubble'
@@ -34,12 +35,6 @@ import { PlanApprovalRow, planDecisionOf } from '../PlanReview/PlanApprovalRow'
 // MCP app results (and the MCP SDK they need) are rare: kept out of the
 // startup bundle and prefetched while the app is idle.
 const MCPAppResult = lazySurface(() => import('../MCPAppResult'), 'MCPAppResult')
-
-/** The server's error title, with its legacy Title Case default in plain words. */
-function providerErrorTitle(title: unknown): string {
-  if (typeof title !== 'string' || !title || title === 'Provider Error') return 'Model error'
-  return title
-}
 
 export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, sessionId, leadSessionId, onEdit, editLocked, promptModel, promptThinkingLevel, onRetry, onSwitchModel, latestMCPAppBlockIds, onMentionFileOpen, onOpenSession, activeQuotaWaitBlockId, activeRetryBlockId }: {
   block: ContentBlock
@@ -108,32 +103,11 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       const status = block.extra?.status
       const customMsg = block.extra?.message as string | undefined
 
-      if (isBareExhausted(block)) {
-        const model = typeof block.extra?.model === 'string' ? block.extra.model : undefined
-        return (
-          <RetryNotice
-            exhausted
-            model={model}
-            maxAttempts={block.extra?.max_attempts}
-            errorType={block.extra?.error_type}
-            statusCode={block.extra?.status_code}
-          />
-        )
-      }
+      // The error the turn ends with follows it and says how often it was tried.
+      if (isBareExhausted(block)) return null
 
       if (isProviderErrorBlock(block)) {
-        const title = providerErrorTitle(block.extra?.title)
-        const message = customMsg || block.content
-        return (
-          <ErrorCard
-            title={title}
-            message={message}
-            details={providerErrorDetails({ title, message, extra: block.extra })}
-            code={typeof block.extra?.code === 'string' ? block.extra.code : undefined}
-            onRetry={onRetry}
-            onSwitchModel={onSwitchModel}
-          />
-        )
+        return <ErrorCard error={plainError(customMsg || block.content || 'The model provider returned an error.', block.extra)} onRetry={onRetry} onSwitchModel={onSwitchModel} />
       }
 
       if (status === 'waiting_quota' || status === 'waiting_credential') {
@@ -147,7 +121,6 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
         if (block.id !== activeRetryBlockId) return null
         return (
           <RetryNotice
-            model={model}
             attempt={block.extra?.attempt}
             maxAttempts={block.extra?.max_attempts}
             delay={block.extra?.delay_seconds}

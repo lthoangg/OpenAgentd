@@ -34,7 +34,7 @@ describe("loadSession and the session's last error", () => {
     mockSessionHistory.mockImplementation(() => Promise.resolve(history({ running: false, last_error: "The provider returned HTTP 500." })))
     await useAgentStore.getState().loadSession("sess-1")
 
-    expect(runStoppedError(useAgentStore.getState())?.message).toBe("The provider returned HTTP 500.")
+    expect(runStoppedError(useAgentStore.getState())?.title).toBe("The provider returned HTTP 500")
   })
 
   it("shows nothing when the last turn ended well", async () => {

@@ -11,10 +11,9 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { NeedFrame } from '@/components/composer/NeedFrame'
-import { useComposerNeed } from '@/components/composer/useComposerNeed'
-import { CopyDetailsButton } from '@/components/AgentView/ErrorCard'
+import type { RunStoppedError } from '@/components/composer/useComposerNeed'
+import { openModelProviders } from '@/components/AgentView/ErrorCard'
 import { useNowMs } from '@/hooks/use-now-ms'
-import { useSettingsStore } from '@/stores/useSettingsStore'
 import { formatResetIn } from '@/lib/usage/time-left'
 
 export function errorOf(value: unknown): Error {
@@ -60,80 +59,53 @@ export function ErrorNotice({ title, description, error, actions, heading: Headi
   )
 }
 
+/** On a phone the main answer takes the width and the others share the row under it, as on an approval. */
+const MAIN = 'phone:order-first phone:basis-full'
+const SHARED = 'phone:flex-1'
+
 /**
- * An error that stopped the run, in the composer's place (gallery page 2):
- * said plainly, the raw detail one line below, then Retry and Switch model
- * (and Copy details when `copyText` is given: a hosted refusal shows no raw
- * detail). ⌘↵ takes the main one. Reply in chat brings the composer
- * back, and a new message runs as usual. Errors of a single step stay in the
- * step list.
+ * An error that stopped the run, in the composer's place: one plain sentence,
+ * what to do, the full text under Details, then Retry and Switch model. ⌘↵
+ * takes the main one. Reply in chat brings the composer back, and a new
+ * message runs as usual. Errors of a single step stay in the step list.
  *
- * `switchFirst`: retrying now meets the same answer (the hosted model
- * refused), so Switch model leads until `resetsAt` (unix seconds) passes,
- * counted down live; then Retry leads again.
- *
- * An authentication failure (`provider_auth_failed`) leads with Fix key
- * instead: retrying meets the same refusal with the same key. The stop
- * error in the store says which; the notice reads it there because the
- * slot that renders this notice passes only the run's own words.
+ * Retry leads unless it would meet the same answer: a rejected key is fixed
+ * first (``fix``), and while the hosted model refuses, Switch model leads
+ * until ``resetsAt`` (unix seconds) passes, counted down live.
  */
-export function ComposerError({ message, detail, copyText = null, switchFirst = false, resetsAt = null, onRetry, onSwitchModel, onReply }: {
-  message: string
-  detail: string | null
-  copyText?: string | null
-  switchFirst?: boolean
-  resetsAt?: number | null
+export function ComposerError({ error, onRetry, onSwitchModel, onReply }: {
+  error: RunStoppedError
   onRetry?: () => void
   onSwitchModel?: () => void
   onReply: () => void
 }) {
+  const { title, body, details, fix, provider, switchFirst, resetsAt } = error
   const resetMs = resetsAt === null ? undefined : resetsAt * 1000
   const now = useNowMs(resetMs !== undefined, 1000, resetMs)
   const reset = resetMs !== undefined && now >= resetMs
-  const switchLeads = switchFirst && !reset && Boolean(onSwitchModel)
-  // The stopped run's own code and provider: an authentication failure
-  // cannot be retried into working, so Fix key leads and ⌘↵ follows it.
-  const need = useComposerNeed()
-  const authFailed = need?.kind === 'error' && need.code === 'provider_auth_failed'
-  const authProvider = need?.kind === 'error' ? need.provider : null
-  const fixKey = () => useSettingsStore.getState().openSettings(authProvider === null ? 'models' : 'models-edit', authProvider)
-  const yes = authFailed ? fixKey : switchLeads ? onSwitchModel : onRetry
-  // Provider errors already end with "...so far are kept." (streaming.rs KEPT).
-  const kept = /\bkept\.?\s*$/.test(message) ? null : 'Your work so far is kept'
-  const when = resetMs === undefined ? null : reset ? 'You can retry now' : formatResetIn(resetsAt, now)
-  const hint = when ? [when, kept].filter(Boolean).join('. ') + '.' : kept ?? undefined
+  const openFix = fix === null ? undefined : () => openModelProviders(provider)
+  const lead = openFix ? 'fix' : switchFirst && !reset && onSwitchModel ? 'switch' : 'retry'
+  const when = resetMs === undefined ? null : reset ? 'You can retry now.' : `${formatResetIn(resetsAt, now)}.`
   return (
     <NeedFrame
       tone="error"
-      caption="The run stopped"
-      title={message}
-      hint={hint}
-      onYes={yes}
+      label="The run stopped"
+      title={title}
+      onYes={{ fix: openFix, switch: onSwitchModel, retry: onRetry }[lead]}
       actions={(
         <>
-          <Button type="button" variant="quiet" onClick={onReply}>Reply in chat</Button>
-          {copyText && <CopyDetailsButton text={copyText} size="default" />}
-          {authFailed ? (
-            <>
-              {onRetry && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
-              {onSwitchModel && <Button type="button" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
-              <Button type="button" variant="primary" onClick={fixKey}>Fix key</Button>
-            </>
-          ) : switchLeads ? (
-            <>
-              {onRetry && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
-              <Button type="button" variant="primary" onClick={onSwitchModel}>Switch model</Button>
-            </>
-          ) : (
-            <>
-              {onSwitchModel && <Button type="button" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
-              {onRetry && <Button type="button" variant="primary" onClick={onRetry}>Retry</Button>}
-            </>
-          )}
+          <Button type="button" variant="quiet" className={SHARED} onClick={onReply}>Reply in chat</Button>
+          {lead !== 'retry' && onRetry && <Button type="button" variant="secondary" className={SHARED} onClick={onRetry}>Retry</Button>}
+          {onSwitchModel && <Button type="button" variant={lead === 'switch' ? 'primary' : 'secondary'} className={lead === 'switch' ? MAIN : SHARED} onClick={onSwitchModel}>Switch model</Button>}
+          {openFix && <Button type="button" variant="primary" className={MAIN} onClick={openFix}>{fix}</Button>}
+          {lead === 'retry' && onRetry && <Button type="button" variant="primary" className={MAIN} onClick={onRetry}>Retry</Button>}
         </>
       )}
     >
-      {detail && <p className="mx-0.5 rounded-control bg-(--bg-page) px-3 py-2 font-mono text-meta break-words text-(--color-text-muted)">{detail}</p>}
+      <p className="-mt-1 px-1 text-sm break-words text-(--color-text-muted)">
+        {[body, when, 'Your work so far is kept.'].filter(Boolean).join(' ')}
+      </p>
+      <ErrorDetails of="this run" error={details} copyable className="px-1" />
     </NeedFrame>
   )
 }

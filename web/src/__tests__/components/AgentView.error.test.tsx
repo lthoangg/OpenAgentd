@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
+import { describe, it, expect, afterEach, mock } from "bun:test"
 import { userBlock, textBlock } from "../helpers/agent-stream"
 import { act, render, screen, cleanup, fireEvent } from "@testing-library/react"
 import "@testing-library/jest-dom"
@@ -289,59 +289,33 @@ describe("AgentView — provider retry notice", () => {
     }
   }
 
-  it("counts attempts without a budget while waiting for the network", () => {
+  it("counts no attempts while waiting for the network, which has no budget", () => {
     render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: null })]} isWorking />)
     const notice = screen.getByRole("status")
-    expect(notice.textContent).toBe("Retrying openai:gpt · attempt 3 · in 4.2sRemoteProtocolError")
-    expect(screen.getByText("RemoteProtocolError").closest("[data-slot=chip]")).toBeTruthy()
+    expect(notice.textContent).toBe("The connection dropped. Trying again in 5s.")
   })
 
-  it("shows the budget when the retries have one", () => {
+  it("counts the tries when they have a budget", () => {
     render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: 5, error_type: "HTTPStatusError", status_code: 503 })]} isWorking />)
-    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 3/5 · in 4.2s503 HTTPStatusError")
+    expect(screen.getByRole("status").textContent).toBe("The model is busy. Trying again in 5s (3 of 5).")
   })
 
   it("says in words that a reply was cut off", () => {
     render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: 3, attempt: 1, error_type: "StreamCut" })]} isWorking />)
-    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 1/3 · in 4.2sReply cut off")
+    expect(screen.getByRole("status").textContent).toBe("The reply was cut off. Trying again in 5s.")
   })
 
   const notice = () => document.querySelector("[data-provider-retry]")
   const prompt: ContentBlock = { id: "u1", type: "user", content: "prompt" }
 
-  describe("with the Detail setting on Simple", () => {
-    beforeEach(() => { useDisplayPrefsStore.setState({ transcriptStyle: "reader" }) })
-    afterEach(() => { useDisplayPrefsStore.setState({ transcriptStyle: "detailed" }) })
+  it("does not call the model busy when it answered with an error", () => {
+    render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 5, attempt: 2, delay_seconds: 90, status_code: 500 })]} isWorking />)
+    expect(notice()?.textContent).toBe("The provider answered with an error. Trying again in 1m 30s (2 of 5).")
+  })
 
-    it("says it in a sentence, with no model ID and no error code", () => {
-      render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 5, delay_seconds: 8, attempt: 2, error_type: "rate_limit", status_code: 429 })]} isWorking />)
-      expect(notice()?.textContent).toBe("The model is busy. Trying again in 8 seconds (2 of 5).")
-    })
-
-    it("does not call the model busy when its reply was cut off", () => {
-      render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 3, attempt: 1, delay_seconds: 4, error_type: "StreamCut" })]} isWorking />)
-      expect(notice()?.textContent).toBe("The reply was cut off. Trying again in 4 seconds (1 of 3).")
-    })
-
-    it("leaves the count out while waiting for the network, which has no budget", () => {
-      render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: null, delay_seconds: 90 })]} isWorking />)
-      expect(notice()?.textContent).toBe("The connection dropped. Trying again in 2 minutes.")
-    })
-
-    it("says when it stopped trying, and leaves the reason to the error card", () => {
-      const exhausted: ContentBlock = {
-        id: "x1", type: "provider_status", content: "",
-        extra: { type: "provider_status", status: "exhausted", model: "openai:gpt", max_attempts: 5, error_type: "HTTPStatusError", status_code: 503, message: null },
-      }
-      const error: ContentBlock = { id: "e1", type: "provider_status", content: "Provider returned 503", extra: { status: "error", title: "Provider Unavailable", message: "Provider returned 503", category: "provider" } }
-      render(<AgentView blocks={[prompt, exhausted, error]} currentBlocks={[]} isWorking={false} onRetry={() => {}} />)
-      expect(document.querySelector("[data-provider-exhausted]")?.textContent).toBe("Stopped trying after 5 attempts.")
-    })
-
-    it("says only that it is trying again when the wait is unknown", () => {
-      render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 5, delay_seconds: undefined })]} isWorking />)
-      expect(notice()?.textContent).toBe("The model is busy. Trying again (3 of 5).")
-    })
+  it("says only that it is trying again when the wait is unknown", () => {
+    render(<AgentView blocks={[prompt]} currentBlocks={[retrying({ max_attempts: 5, delay_seconds: undefined })]} isWorking />)
+    expect(notice()?.textContent).toBe("The model is busy. Trying again (3 of 5).")
   })
 
   it("goes away once the retried call answers", () => {
@@ -381,7 +355,7 @@ describe("AgentView — provider retry notice", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
   })
 
-  it("says the retries stopped in one line, with one error card after it", () => {
+  it("shows one error card, and nothing for the exhausted mark before it", () => {
     // What the server sends: a bare `exhausted` mark, then the turn's error.
     const exhausted: ContentBlock = {
       id: "x1",
@@ -397,10 +371,7 @@ describe("AgentView — provider retry notice", () => {
     }
     render(<AgentView blocks={[prompt, retrying({ max_attempts: 5 }), exhausted, error]} currentBlocks={[]} isWorking={false} onRetry={() => {}} />)
 
-    expect(document.querySelector("[data-provider-exhausted]")?.textContent).toBe("Stopped retrying openai:gpt after 5 attempts503 HTTPStatusError")
-    // One error card: no blank "Model error" card for the exhausted mark.
-    expect(screen.queryByText("Model error")).toBeNull()
-    expect(screen.getAllByRole("button", { name: "Copy details" })).toHaveLength(1)
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
     expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1)
   })
 
@@ -477,6 +448,7 @@ describe("AgentView — error card details and settings", () => {
       />,
     )
 
+    fireEvent.click(screen.getByRole("button", { name: "Details of the error from this run" }))
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copy details" })) })
 
     expect(writeText).toHaveBeenCalledWith(
@@ -493,8 +465,8 @@ describe("AgentView — error card details and settings", () => {
     ]
     render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} onRetry={() => {}} onSwitchModel={() => {}} />)
 
-    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Open Providers" })).toBeNull()
+    expect(screen.getByRole("button", { name: /^Details/ })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Switch model" })).toBeNull()
   })
 
@@ -503,9 +475,9 @@ describe("AgentView — error card details and settings", () => {
     const original = useSettingsStore.getState().openSettings
     act(() => { useSettingsStore.setState({ openSettings }) })
     try {
-      render(<AgentView blocks={ended(detailed({}))} currentBlocks={[]} isWorking={false} onRetry={() => {}} />)
-      fireEvent.click(screen.getByRole("button", { name: "Open Providers" }))
-      expect(openSettings).toHaveBeenCalledWith("models")
+      render(<AgentView blocks={ended(detailed({ message: "router9:gpt rejected the request — authentication failed (HTTP 401): bad key." }))} currentBlocks={[]} isWorking={false} onRetry={() => {}} />)
+      fireEvent.click(screen.getByRole("button", { name: "Fix key" }))
+      expect(openSettings).toHaveBeenCalledWith("models-edit", "router9")
     } finally {
       act(() => { useSettingsStore.setState({ openSettings: original }) })
     }
@@ -536,7 +508,7 @@ describe("AgentView — error card details and settings", () => {
       act(() => { useAgentStore.setState({ sessionCredentialId: "cred-work" }) })
       try {
         render(<AgentView blocks={failed({ code: "provider_auth_failed" })} currentBlocks={[]} isWorking={false} onRetry={() => {}} onSwitchModel={() => {}} />)
-        expect(screen.getByRole("button", { name: "Open Providers" })).toBeTruthy()
+        expect(screen.getByRole("button", { name: "Fix key" })).toBeTruthy()
         expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
         expect(screen.getByRole("button", { name: "Switch model" })).toBeTruthy()
         expect(screen.queryByRole("button", { name: /Use Auto/ })).toBeNull()

@@ -7,9 +7,9 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ContentBlock } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { ModelName } from '@/components/ui/model-name'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { CopyDetailsButton } from './ErrorCard'
 import { PendingDots } from './PendingDots'
 import { isBlankContentBlock, waitAccount } from './provider-status'
 
@@ -169,8 +169,8 @@ function formatQuotaCountdown(resetsAt: number, now = Date.now()): string | null
  * The turn is waiting for a provider quota to reset (DESIGN.md → Notices):
  * one card, for one account or (a provider with several) every account at
  * its limit. Calm on purpose: it resolves itself, so no pulse and no alarm
- * words. Stop is always on the card. The provider's own message is one
- * "Copy details" away. ``pinned`` cards come from older transcripts, when a
+ * words. Stop is always on the card. The provider's own message is under
+ * Details. ``pinned`` cards come from older transcripts, when a
  * locked session waited for its own account.
  */
 export function QuotaWaitNotice({ wait, sessionId, persist }: { wait: QuotaWait; sessionId?: string; persist: boolean }) {
@@ -215,19 +215,22 @@ export function QuotaWaitNotice({ wait, sessionId, persist }: { wait: QuotaWait;
   return (
     <div className="my-2">
       <Callout
-        tone="warning"
+        tone="neutral"
         role="status"
         title={
           <>
-            {wait.pinned ? 'Waiting for the pinned account' : 'Waiting for quota reset'}
+            {wait.pinned ? 'Waiting for the pinned account' : 'Waiting for the limit to reset'}
             {countdown !== undefined && (
               <span className="font-normal text-(--color-text-muted)" aria-live="polite">
-                {' · resumes in '}<span className="font-mono phone:font-sans tabular-nums">{countdown}</span>
+                {', '}<span className="font-mono phone:font-sans tabular-nums">{countdown}</span>{' left'}
               </span>
             )}
           </>
         }
-        action={<WaitActions details={wait.message} />}
+        action={(
+          // A wait means no account has room, so there is no other to go on with.
+          <Button type="button" size="xs" onClick={() => void useAgentStore.getState().stopAgent()}>Stop</Button>
+        )}
       >
         <span className="text-(--color-text-muted)">
           {wait.pinned
@@ -246,23 +249,8 @@ export function QuotaWaitNotice({ wait, sessionId, persist }: { wait: QuotaWait;
                 . Resumes automatically.
               </>}
         </span>
+        <ErrorDetails of="this wait" error={wait.message} copyable />
       </Callout>
-    </div>
-  )
-}
-
-/**
- * The ways out of a wait, on the card itself: Stop, and Copy details for the
- * provider's own message. A wait means no account has room, so there is no
- * other account to go on with.
- */
-function WaitActions({ details }: { details?: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="quiet" onClick={() => void useAgentStore.getState().stopAgent()}>
-        Stop
-      </Button>
-      {details && <CopyDetailsButton text={details} size="default" />}
     </div>
   )
 }

@@ -1,64 +1,49 @@
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { useSettingsStore } from '@/stores/useSettingsStore'
+import type { PlainError } from './plain-error'
 
-/** A "Copy details" text action that says "Copied" for a moment. */
-export function CopyDetailsButton({ text, size = 'xs' }: { text: string; size?: 'xs' | 'default' }) {
-  const { copied, copy } = useCopyFeedback()
-  return (
-    <Button type="button" size={size} variant="quiet" onClick={() => void copy(text)}>
-      {copied ? 'Copied' : 'Copy details'}
-    </Button>
-  )
+/** Settings → Model providers, at one provider when the error names it. */
+export function openModelProviders(provider: string | null): void {
+  useSettingsStore.getState().openSettings(provider === null ? 'models' : 'models-edit', provider)
 }
 
 /**
- * A failure in the transcript, as an error Notice (DESIGN.md → Notices):
- * a sentence-case title and one line of body. Only the failure a finished
- * turn ended with carries a way forward (Retry, Switch model, Open
- * Providers); the caller decides which one that is. Every failure can copy
- * its details, for a bug report.
+ * A failure in the transcript: the same words as the one that takes the
+ * composer's place (``ComposerError``), the full text under Details. Only the
+ * failure a finished turn ended with carries a way forward; the caller
+ * decides which one that is.
  */
-export function ErrorCard({ title, message, details, onRetry, onSwitchModel }: {
-  /** Omitted when the message is the whole story. */
-  title?: string
-  message: string
-  /** What Copy details copies (type, status, model…); the title and message by default. */
-  details?: string
-  /** The error's code (`provider_auth_failed`…). */
-  code?: string
+export function ErrorCard({ error, onRetry, onSwitchModel }: {
+  error: PlainError
   /** Resend the latest prompt with the session's current model. */
   onRetry?: () => void
   /** Pick another model; it applies from the next message, so Retry after. */
   onSwitchModel?: () => void
 }) {
-  // A body that only repeats the title adds nothing.
-  const body = title && message.trim() === title.trim() ? null : message
-  const copyable = details ?? [title, message].filter((part, i, all) => part && all.indexOf(part) === i).join('\n')
+  const { title, body, details, fix, provider } = error
   const hasWayForward = Boolean(onRetry || onSwitchModel)
-  // A locked account moves on to the next one by itself, so an error here
-  // means no account could take the call: Open Providers is the way on.
   return (
     <div className="my-2">
       <Callout
         tone="error"
         role="alert"
         title={title}
-        action={(
+        action={hasWayForward && (
           <div className="flex flex-wrap items-center gap-2">
             {onRetry && <Button size="xs" onClick={onRetry}>Retry</Button>}
-            {onSwitchModel && <Button size="xs" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
-            {hasWayForward && (
-              <Button type="button" size="xs" variant="secondary" onClick={() => useSettingsStore.getState().openSettings('models')}>
-                Open Providers
-              </Button>
-            )}
-            <CopyDetailsButton text={copyable} />
+            {onSwitchModel && <Button size="xs" onClick={onSwitchModel}>Switch model</Button>}
+            {fix && <Button size="xs" onClick={() => openModelProviders(provider)}>{fix}</Button>}
           </div>
         )}
       >
-        {body && <p className="break-words text-(--color-text)">{body}</p>}
+        {(body || details) && (
+          <>
+            {body && <p className="break-words text-(--color-text)">{body}</p>}
+            <ErrorDetails of="this run" error={details} copyable />
+          </>
+        )}
       </Callout>
     </div>
   )

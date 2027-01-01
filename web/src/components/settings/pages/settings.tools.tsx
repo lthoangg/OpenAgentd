@@ -84,7 +84,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
         {summary}
       </DisclosureButton>
       <Collapsible open={open} id={detailsId}>
-        <div className="px-4 pb-3.5 pl-9.5">
+        <div className="px-4 pb-3 pl-9.5">
           <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-muted)')}>{withCode(tool.details)}</p>
         </div>
       </Collapsible>

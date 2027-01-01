@@ -95,7 +95,7 @@ export function TaskListItem({
           {/* The name, then what needs the user or is happening now: a run
               waiting on them, or one at work. The slug is the detail's
               (Full detail), never the row's. */}
-          <p className="flex min-w-0 items-center gap-1.5">
+          <p className="flex min-w-0 items-center gap-2">
             <span className={cn('truncate', TEXT.label)}>{task.name}</span>
             {task.runs?.needs_you
               ? <Chip tone="warning" dot className="shrink-0">Needs you</Chip>
@@ -118,7 +118,7 @@ export function TaskListItem({
             36px on touch) for Run now, Pause / Resume and Delete in words:
             the same menu as a right-click or a long press. It shows a
             spinner while one runs. */}
-        <div className="-mr-1.5 flex shrink-0 items-center gap-2">
+        <div className="-mr-2 flex shrink-0 items-center gap-2">
           {/* The row's click still opens the task; the switch's does not. */}
           <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="flex">
             <Switch

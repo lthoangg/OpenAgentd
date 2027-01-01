@@ -170,7 +170,7 @@ function ReviewFeedback({ feedback }: { feedback: string }) {
   const shown = comments.slice(0, SHOWN_COMMENTS)
   const hidden = comments.length - shown.length
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {shown.map((comment, index) => (
         <div key={index} className="flex min-w-0 flex-col gap-0.5">
           {comment.quote && (
@@ -244,7 +244,7 @@ export function PlanReviewCard({
   )
 
   const title = (
-    <div className="flex items-center gap-1.5 text-xs text-(--color-text-muted)">
+    <div className="flex items-center gap-2 text-xs text-(--color-text-muted)">
       Plan review
       {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
       {delta(true)}
@@ -262,7 +262,7 @@ export function PlanReviewCard({
     // the tab nor the composer's strip is on screen.
     return (
       <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
-        <div className="flex min-h-8 items-center gap-3 py-1 pr-1.5 pl-3">
+        <div className="flex min-h-8 items-center gap-3 py-1 pr-2 pl-3">
           <span className="min-w-0 flex-1 truncate text-xs text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
           {delta(false)}
           {!shownElsewhere && openPlan}
@@ -274,7 +274,7 @@ export function PlanReviewCard({
   return (
     <div className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
       <div className="px-3 pt-2 pb-1">{title}</div>
-      <div className="flex items-start gap-3 px-3 pb-2.5">
+      <div className="flex items-start gap-3 px-3 pb-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className={cn('text-xs leading-relaxed', state.kind === 'approved' ? 'text-(--accent-green-text)' : 'text-(--color-text-muted)')}>
             {stateLabel(state, revision)}

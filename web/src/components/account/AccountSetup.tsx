@@ -114,7 +114,7 @@ export function SetupSteps({ step }: { step: SetupStep }) {
   const second = step.step === 1 ? SETUP_STEP_ADD : step.kind === 'recovery_code' ? SETUP_STEP_SAVE_CODE : SETUP_STEP_APPROVE
   const labels = [SETUP_STEP_SIGN_IN, second, SETUP_STEP_DONE]
   return (
-    <ol data-setup-steps="" aria-label="Setup steps" className="flex gap-1.5 text-meta text-(--color-text-muted)">
+    <ol data-setup-steps="" aria-label="Setup steps" className="flex gap-2 text-meta text-(--color-text-muted)">
       {labels.map((label, i) => {
         const n = i + 1
         const current = n === step.step
@@ -137,7 +137,7 @@ export function SetupSteps({ step }: { step: SetupStep }) {
 }
 
 function Waiting() {
-  return <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 animate-spin rounded-full border-2 border-(--color-border) border-t-(--color-text) align-[-1px]" />
+  return <span aria-hidden="true" className="mr-2 inline-block size-2.5 animate-spin rounded-full border-2 border-(--color-border) border-t-(--color-text) align-[-1px]" />
 }
 
 export function AccountSetup(props: AccountSetupProps) {
@@ -227,7 +227,7 @@ export function AccountSetup(props: AccountSetupProps) {
                 </div>
                 {props.onScan && <p className={cn('text-(--color-text-muted)', props.large && 'text-center')}>Scan the code your computer shows under Add a device.</p>}
                 <div className="border-t border-(--color-border-subtle) pt-2">
-                  <Button variant="quiet" className="-ml-2.5" aria-expanded={more} aria-controls="setup-more" onClick={() => setMore((o) => !o)}>
+                  <Button variant="quiet" className="-ml-3" aria-expanded={more} aria-controls="setup-more" onClick={() => setMore((o) => !o)}>
                     <FoldChevron open={more} />
                     More options
                   </Button>

@@ -124,7 +124,7 @@ export function ServerRow({
       <div
         // The tap target is the row's full height: it takes over the row's
         // own vertical padding (``ROW_PAD``).
-        className={cn('flex min-w-0 flex-1 items-center gap-3', onOpen && '-my-2.5 cursor-pointer self-stretch py-2.5 md:-my-3.5 md:py-3.5')}
+        className={cn('flex min-w-0 flex-1 items-center gap-3', onOpen && '-my-2 cursor-pointer self-stretch py-2 md:-my-3 md:py-3')}
         {...(onOpen ? {
           role: 'button',
           tabIndex: 0,
@@ -152,7 +152,7 @@ export function ServerRow({
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate', TEXT.label, mono && 'font-mono')}>{title}</span>
           {line ? (
-            <span className={cn('mt-0.5 flex min-w-0 items-center gap-1.5', TEXT.hint)}>
+            <span className={cn('mt-0.5 flex min-w-0 items-center gap-2', TEXT.hint)}>
               {health === null ? null : health === 'stopped' ? (
                 <span aria-hidden="true" data-status-dot="stopped" className="size-1.5 shrink-0 rounded-full bg-(--color-text-muted)" />
               ) : (
@@ -175,7 +175,7 @@ export function ServerRow({
         </span>
       </div>
       {children || hasMore ? (
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {children}
           {hasMore ? (
             <IconButton

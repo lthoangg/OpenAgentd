@@ -97,7 +97,7 @@ function ColorField({ value, onChange, onValidChange }: {
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          'flex h-8 phone:h-(--phone-row) items-center gap-2 rounded-control border bg-(--bg-page) pr-2.5 pl-2 transition-colors sm:w-36',
+          'flex h-8 phone:h-(--phone-row) items-center gap-2 rounded-control border bg-(--bg-page) pr-3 pl-2 transition-colors sm:w-36',
           invalid ? 'border-(--color-error) ring-2 ring-(--color-error)/20' : 'border-(--color-border) focus-within:border-(--color-text-muted)',
         )}
       >
@@ -152,8 +152,8 @@ function GroupForm({
     if (canSubmit) onSubmit({ name: name.trim(), brief: brief.trim(), color, colorChanged: color !== initial.color })
   }
   return (
-    <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-[1fr_auto]">
+    <form onSubmit={submit} className="space-y-6">
+      <div className="grid gap-x-4 gap-y-6 sm:grid-cols-[1fr_auto]">
         <Field label="Name">
           <Input
             value={name}
@@ -267,7 +267,7 @@ export function WorkspaceGroupsSettings() {
             }
 
             return (
-              <li key={group.id} className="group/row space-y-3 px-4 py-3.5 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
+              <li key={group.id} className="group/row space-y-3 px-4 py-3 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
                 <div className="flex items-start gap-3">
                   <span className="flex h-5 items-center"><GroupDot group={group} /></span>
                   <div className="min-w-0 flex-1">
@@ -277,7 +277,7 @@ export function WorkspaceGroupsSettings() {
                     </p>
                     {group.brief && <p className={cn('mt-1 break-words', TEXT.hint)}>{group.brief}</p>}
                   </div>
-                  <div className="-my-1.5 flex shrink-0 items-center gap-0.5">
+                  <div className="-my-2 flex shrink-0 items-center gap-0.5">
                     <Button type="button" size="icon" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Edit group ${group.name}`} onClick={() => startEditing(group.id)}>
                       <Pencil size={ICON_SIZE_INLINE} aria-hidden="true" />
                     </Button>
@@ -287,11 +287,11 @@ export function WorkspaceGroupsSettings() {
                   </div>
                 </div>
 
-                <div className={cn(TEXT_COLUMN, 'flex flex-wrap items-center gap-1.5')}>
+                <div className={cn(TEXT_COLUMN, 'flex flex-wrap items-center gap-2')}>
                   {members.length > 0 && (
                     <ul className="contents" aria-label={`Members of ${group.name}`}>
                       {members.map((repo) => (
-                        <li key={repo.path} title={repo.path} className="inline-flex h-6 items-center gap-1 rounded-full bg-(--bg-key) pr-1 pl-2.5 text-xs text-(--color-text) pointer-coarse:h-9 pointer-coarse:pr-0">
+                        <li key={repo.path} title={repo.path} className="inline-flex h-6 items-center gap-1 rounded-full bg-(--bg-key) pr-1 pl-3 text-xs text-(--color-text) pointer-coarse:h-9 pointer-coarse:pr-0">
                           <span className="max-w-40 truncate">{repo.name}</span>
                           <button
                             type="button"
@@ -309,7 +309,7 @@ export function WorkspaceGroupsSettings() {
                     <Dropdown
                       trigger={<><Plus size={ICON_SIZE_INLINE} aria-hidden="true" />Add workspace</>}
                       aria-label={`Add a workspace to ${group.name}`}
-                      className="border-dashed px-2.5 text-xs text-(--color-text-muted)"
+                      className="border-dashed px-3 text-xs text-(--color-text-muted)"
                     >
                       {others.map((repo) => (
                         <DropdownItem key={repo.path} title={repo.path} onSelect={() => setMember(group, repo.path, true)}>

@@ -150,7 +150,7 @@ function VideoCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
           preload="metadata"
           muted
         />
-        <div className="flex items-center gap-1.5 px-2 py-1">
+        <div className="flex items-center gap-2 px-2 py-1">
           <FileTypeIcon name={file.name} size={12} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
@@ -170,11 +170,11 @@ function AudioCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
   const displayName = file.name.length > 22 ? `${file.name.slice(0, 19)}…` : file.name
   return (
     <div className="group relative inline-block">
-      <div className="flex flex-col gap-1.5 rounded-md border border-(--color-border-subtle) bg-(--bg-card) px-2.5 py-2">
+      <div className="flex flex-col gap-2 rounded-md border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
         <button
           type="button"
           onClick={onOpen}
-          className="flex items-center gap-1.5 rounded-xs text-left"
+          className="flex items-center gap-2 rounded-xs text-left"
           aria-label={`Preview ${file.name}`}
         >
           <FileTypeIcon name={file.name} size={12} />
@@ -212,7 +212,7 @@ function PdfCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
           src={blobUrl}
           className="pointer-events-none flex h-22.5 w-37.5 items-center justify-center bg-(--bg-page)"
         />
-        <div className="flex items-center gap-1.5 border-t border-(--color-border-subtle) px-2 py-1">
+        <div className="flex items-center gap-2 border-t border-(--color-border-subtle) px-2 py-1">
           <FileTypeIcon name={file.name} size={12} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
@@ -255,7 +255,7 @@ function TextCard({ file, onRemove, onOpen }: Omit<CardProps, 'blobUrl'> & { blo
         className="flex w-47.5 flex-col overflow-hidden rounded-md border border-(--color-border-subtle) bg-(--bg-card) text-left"
         aria-label={`Preview ${file.name}`}
       >
-        <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 py-1.5">
+        <div className="flex items-center gap-2 border-b border-(--color-border-subtle) px-2 py-2">
           <FileTypeIcon name={file.name} size={12} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
@@ -265,7 +265,7 @@ function TextCard({ file, onRemove, onOpen }: Omit<CardProps, 'blobUrl'> & { blo
             <TooltipContent>{file.name}</TooltipContent>
           </Tooltip>
         </div>
-        <pre className="h-17 overflow-hidden whitespace-pre-wrap break-all px-2 py-1.5 font-mono text-xs md:text-meta leading-relaxed text-(--color-text-muted) select-none">
+        <pre className="h-17 overflow-hidden whitespace-pre-wrap break-all px-2 py-1 font-mono text-xs md:text-meta leading-relaxed text-(--color-text-muted) select-none">
           {snippet ?? ''}
         </pre>
       </button>

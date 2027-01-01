@@ -326,7 +326,7 @@ function StatusCard({ server }: { server: NonNullable<ReturnType<typeof useMcpSe
       </PanelRow>
       {server.tool_names.length > 0 && (
         <PanelRow label={`Tools ${server.tool_names.length}`} stack>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {server.tool_names.map((tool) => (
               <Chip key={tool} mono>{tool}</Chip>
             ))}

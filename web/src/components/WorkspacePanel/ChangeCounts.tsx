@@ -15,7 +15,7 @@ const STATUS_TONE: Record<ChangedFileStatus, string> = {
  */
 export function ChangeCounts({ file, className }: { file: ChangedFileInfo; className?: string }) {
   return (
-    <span className={cn('flex shrink-0 items-center gap-1.5 font-mono text-xs md:text-meta', className)}>
+    <span className={cn('flex shrink-0 items-center gap-2 font-mono text-xs md:text-meta', className)}>
       {/* The counts roll as the agent edits the file (ui/swap). */}
       {file.additions > 0 && <span className="inline-flex text-(--color-diff-add-text)">+<RollingNumber text={String(file.additions)} value={file.additions} /></span>}
       {file.deletions > 0 && <span className="inline-flex text-(--color-diff-del-text)">-<RollingNumber text={String(file.deletions)} value={file.deletions} /></span>}

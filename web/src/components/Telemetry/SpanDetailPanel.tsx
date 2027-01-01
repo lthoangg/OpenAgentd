@@ -20,7 +20,7 @@ import { copyText } from '@/lib/copy-text'
 import { SpanTypeChip } from './categories'
 import { formatFullDateTime } from '@/utils/format'
 
-const SECTION_LABEL_CLASS = 'mb-1.5 mt-4 text-meta text-(--color-text-muted)'
+const SECTION_LABEL_CLASS = 'mb-2 mt-4 text-meta text-(--color-text-muted)'
 
 function Kv({ label, value, mono = true }: { label: ReactNode; value: ReactNode; mono?: boolean }) {
   return (
@@ -60,7 +60,7 @@ function Group({ title, count, children, collapsible = false }: { title: string;
       <span className="ml-auto font-sans text-(--color-text-muted)">{count}</span>
     </>
   )
-  const headerClass = 'flex h-8 items-center gap-1.5 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-muted)'
+  const headerClass = 'flex h-8 items-center gap-2 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-muted)'
   if (collapsible) {
     return (
       <details className="group/grp overflow-hidden rounded-surface border border-(--color-border-subtle)">
@@ -145,7 +145,7 @@ export function SpanDetailPanel({
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs">
           <Kv label="Duration" value={formatMs(span.duration_ms)} />
           {offsetMs !== null && <Kv label="Starts at" value={`+${(offsetMs / 1000).toFixed(2)} s`} />}
           {speed.firstChunkMs !== null && (
@@ -158,7 +158,7 @@ export function SpanDetailPanel({
         </dl>
 
         {isError && (
-          <div role="note" className="mt-3 rounded-control bg-(--color-error-subtle) px-2.5 py-2 text-xs text-(--color-text)">
+          <div role="note" className="mt-3 rounded-control bg-(--color-error-subtle) px-3 py-2 text-xs text-(--color-text)">
             <span className="font-semibold">This span failed</span>
             {errorType && (
               <>
@@ -174,7 +174,7 @@ export function SpanDetailPanel({
             <h4 className={SECTION_LABEL_CLASS}>Tokens</h4>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--color-border-subtle)">
               {tokens.map((t) => (
-                <div key={t.label} className="bg-(--bg-card) px-2.5 py-1.5">
+                <div key={t.label} className="bg-(--bg-card) px-3 py-2">
                   <dt className="text-meta text-(--color-text-muted)">{t.label}</dt>
                   <dd className="font-mono text-sm font-semibold tabular-nums text-(--color-text)">{formatInt(t.value)}</dd>
                 </div>

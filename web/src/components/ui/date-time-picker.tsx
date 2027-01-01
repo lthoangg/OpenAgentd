@@ -140,7 +140,7 @@ export function DateTimePicker({
           aria-describedby={ariaDescribedBy}
           className={cn(
             buttonVariants({ variant: 'secondary' }),
-            'h-8 w-full justify-start gap-2 rounded-control border border-(--color-border) bg-(--bg-page) px-2.5 text-xs font-normal text-(--color-text) hover:border-(--color-border-strong) hover:bg-(--color-fill-hover) transition-colors',
+            'h-8 w-full justify-start gap-2 rounded-control border border-(--color-border) bg-(--bg-page) px-3 text-xs font-normal text-(--color-text) hover:border-(--color-border-strong) hover:bg-(--color-fill-hover) transition-colors',
             !parsed && 'text-(--color-text-muted)',
             triggerClassName,
           )}
@@ -160,7 +160,7 @@ export function DateTimePicker({
 
           {/* Time + Done row */}
           <div className="flex items-center justify-between gap-3 border-t border-(--color-border-subtle) bg-(--bg-sidebar)/60 px-3 py-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="text-meta text-(--color-text-muted)">Time</span>
               {isMobile ? (
                 <input
@@ -168,7 +168,7 @@ export function DateTimePicker({
                   aria-label="Time"
                   value={`${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`}
                   onChange={handleNativeTime}
-                  className="h-8 rounded-xs border border-(--color-border) bg-(--bg-page) px-1.5 text-center text-xs font-mono tabular-nums text-(--color-text) outline-none transition-colors focus:border-(--color-text-muted) focus:outline-none accent-(--color-accent)"
+                  className="h-8 rounded-xs border border-(--color-border) bg-(--bg-page) px-2 text-center text-xs font-mono tabular-nums text-(--color-text) outline-none transition-colors focus:border-(--color-text-muted) focus:outline-none accent-(--color-accent)"
                 />
               ) : (
                 <>

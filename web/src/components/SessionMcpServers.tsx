@@ -114,12 +114,12 @@ function RowShell({
     <li
       aria-label={title}
       aria-busy={busy || undefined}
-      className={cn('flex items-center gap-2.5', menu ? 'min-h-11 rounded-xs px-2 py-1.5 phone:min-h-(--phone-row)' : 'min-h-12 px-4 py-2.5')}
+      className={cn('flex items-center gap-2', menu ? 'min-h-11 rounded-xs px-2 py-1 phone:min-h-(--phone-row)' : 'min-h-12 px-4 py-2')}
     >
       <ConnectorIcon name={title} icon={icon} size="sm" />
       <div className="min-w-0 flex-1">
         <p className={cn(TEXT.label, 'truncate', mono && 'font-mono')}>{title}</p>
-        <p className="flex min-w-0 items-center gap-1.5 text-meta leading-snug">
+        <p className="flex min-w-0 items-center gap-2 text-meta leading-snug">
           <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[status.tone])} />
           <span className={cn('shrink-0', STATUS_TEXT[status.tone])}>{status.label}</span>
           {detail && (
@@ -348,7 +348,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
         </div>
       )}
       {waitingForProject ? null : !hasServers ? (
-        <p className={cn(menu ? 'px-2 py-1.5' : 'px-4 py-4', TEXT.body)}>
+        <p className={cn(menu ? 'px-2 py-2' : 'px-4 py-4', TEXT.body)}>
           No connectors for this agent yet. Add one, then list it in the agent's config.
         </p>
       ) : isLoading ? (
@@ -411,7 +411,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
         <div className="flex items-center justify-between gap-2 py-0.5 pl-2">
           <h3 className="text-meta text-(--color-text-muted)">
             Connectors
-            {count > 0 && <span className="ml-1.5 text-(--color-text-muted)">{count}</span>}
+            {count > 0 && <span className="ml-2 text-(--color-text-muted)">{count}</span>}
           </h3>
           {manage}
         </div>

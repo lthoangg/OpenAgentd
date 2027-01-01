@@ -147,7 +147,7 @@ function ProfileShell({
 }) {
   return (
     <div role="listitem" className={cn(ROW_BORDER, 'py-3', className)} {...rest}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">{identity}</div>
         {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
       </div>
@@ -221,7 +221,7 @@ function RenameForm({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
   if (renaming?.id !== c.id) return null
   return (
     <form
-      className="flex items-center gap-1.5"
+      className="flex items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         saveRename()
@@ -306,7 +306,7 @@ function ManageMenu({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
       aria-label={`More actions for ${c.label || c.id}`}
       trigger={<MoreHorizontal size={14} aria-hidden="true" />}
       align="end"
-      className="min-w-0 gap-1 bg-transparent px-1.5 text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+      className="min-w-0 gap-1 bg-transparent px-2 text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
     >
       {items}
     </Dropdown>
@@ -541,7 +541,7 @@ export function CredentialList({
               <UsageScope providerId={provider.id} providerLabel={provider.label} label="From environment" emptyText="No usage details reported.">
                 {({ plan, refresh, body }) => (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                       <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className={TEXT.label}>From environment</span>
                         {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
@@ -559,10 +559,10 @@ export function CredentialList({
                 )}
               </UsageScope>
             ) : (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
                 <Chip mono className="mt-0.5">env</Chip>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={TEXT.label}>From environment</span>
                     {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
                     <StatusChip status={STATUS.inUse} />

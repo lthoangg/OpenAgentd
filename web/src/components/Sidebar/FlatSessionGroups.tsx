@@ -84,7 +84,7 @@ export function FlatSessionGroups({
   )
 
   return (
-    <div ref={listRef} className="relative space-y-1 px-1.5 pt-0.5">
+    <div ref={listRef} className="relative space-y-1 px-2 pt-0.5">
       {draftWorkspace && (
         <div className="space-y-px">
           <DraftSessionRow label={workspaceName(draftWorkspace)} />
@@ -93,7 +93,7 @@ export function FlatSessionGroups({
       {all.isLoading && <SessionRowsSkeleton rows={5} />}
       {groups.length === 0 && !all.isLoading && !all.isError && !draftWorkspace && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
-        <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
+        <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-2 py-1" />
       )}
       {groups.map((group) => {
           // The ``status:`` prefix keeps folds stored by earlier builds.
@@ -102,7 +102,7 @@ export function FlatSessionGroups({
           const listId = `sidebar-group-status-${group.id}`
           return (
             <section key={group.id} aria-label={group.label}>
-              <div className="-mx-1.5">
+              <div className="-mx-2">
                 <SessionGroupHeader
                   label={group.label}
                   count={group.sessions.length}

@@ -57,7 +57,7 @@ export function CanvasCoverLead({
         needsYouCount={needsYouCount}
         altKey={false}
       />
-      <div data-cover-chat="" className={cn('flex min-w-0 items-center gap-1.5 pr-2', sidebarShown && !isMacOverlay && 'pl-1')}>
+      <div data-cover-chat="" className={cn('flex min-w-0 items-center gap-2 pr-2', sidebarShown && !isMacOverlay && 'pl-1')}>
         <Button
           type="button"
           variant="quiet"

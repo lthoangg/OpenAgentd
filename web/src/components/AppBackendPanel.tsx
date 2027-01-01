@@ -712,7 +712,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   const accountNode = typeof accountRows === 'function' ? null : accountRows
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {scanned ? (
         <Callout tone="info" role="status">
           Scanned from another device. Check the address, then connect.

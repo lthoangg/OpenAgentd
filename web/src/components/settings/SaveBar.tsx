@@ -83,7 +83,7 @@ export function SaveBar({
           animate={slide.animate}
           exit={slide.exit}
           transition={{ duration: prefersReducedMotion ? 0 : DURATIONS_S.fast, ease: EASINGS.out }}
-          className="sticky bottom-0 z-20 shrink-0 border-t border-(--color-border-subtle) bg-(--bg-sidebar) py-2.5"
+          className="sticky bottom-0 z-20 shrink-0 border-t border-(--color-border-subtle) bg-(--bg-sidebar) py-2"
           role="region"
           aria-label="Unsaved changes"
         >

@@ -140,7 +140,7 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
     >
       <div className="flex flex-col gap-2 px-1">
         {/* A shell command is code, as in the shell row; the other subjects (a server and tool, file operations, a URL) are plain words. */}
-        <pre data-approval-subject="" className="max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere] text-(--color-text)">
+        <pre data-approval-subject="" className="max-h-60 scroll-y rounded-md bg-(--bg-key) px-3 py-2 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere] text-(--color-text)">
           {card.tool === 'shell' ? <HighlightedCode code={subject} language="shell" /> : subject}
         </pre>
         {clamped && (
@@ -149,7 +149,7 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
         {showArgs && (
           <details className="text-xs">
             <summary className="cursor-pointer text-(--color-text-muted)">Arguments</summary>
-            <pre className="mt-1.5 max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <pre className="mt-2 max-h-60 scroll-y rounded-md bg-(--bg-key) px-3 py-2 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">
               <HighlightedCode code={JSON.stringify(card.arguments, null, 2)} language="json" />
             </pre>
           </details>

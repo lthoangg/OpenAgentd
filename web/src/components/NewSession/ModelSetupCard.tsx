@@ -194,7 +194,7 @@ export function ModelSetupCard({
         onClick={() => handlePick(provider)}
         disabled={pending !== null}
         className={cn(
-          'flex h-8 min-w-0 items-center rounded-control px-2.5 text-left text-xs transition-colors phone:h-auto phone:min-h-(--phone-row)',
+          'flex h-8 min-w-0 items-center rounded-control px-3 text-left text-xs transition-colors phone:h-auto phone:min-h-(--phone-row)',
           'disabled:opacity-50',
           active
             ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
@@ -208,8 +208,8 @@ export function ModelSetupCard({
   /** One named group of tiles; one column under 360px, so a long name is not clipped. */
   const group = (label: string, items: ProviderInfo[]) => items.length > 0 && (
     <div className="mt-3">
-      <p className="mb-1.5 text-meta text-(--color-text-muted)">{label}</p>
-      <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2" role="group" aria-label={label}>
+      <p className="mb-2 text-meta text-(--color-text-muted)">{label}</p>
+      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2" role="group" aria-label={label}>
         {items.map(tile)}
       </div>
     </div>
@@ -227,13 +227,13 @@ export function ModelSetupCard({
       {offer}
 
       {detected.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-1.5" aria-label="Ready to use">
+        <ul className="mt-3 flex flex-col gap-2" aria-label="Ready to use">
           {detected.map((item) => {
             const text = detectedText(item)
             return (
               <li
                 key={item.provider.id}
-                className="flex items-center gap-2.5 rounded-control bg-(--color-success-subtle) px-2.5 py-2"
+                className="flex items-center gap-2 rounded-control bg-(--color-success-subtle) px-3 py-2"
               >
                 {/* Green text (not the solid state hue) on the green wash: AA. */}
                 <CheckCircle2 size={14} className="shrink-0 text-(--accent-green-text)" aria-hidden="true" />
@@ -259,11 +259,11 @@ export function ModelSetupCard({
       {!needsProvider && group(signIns.length > 0 ? 'Or paste an API key' : 'Paste an API key', keys)}
 
       {selected && selected.kind === 'api_key' && (
-        <form onSubmit={(event) => { void handleConnect(event) }} className="mt-2 rounded-control bg-(--bg-page) p-2.5">
+        <form onSubmit={(event) => { void handleConnect(event) }} className="mt-2 rounded-control bg-(--bg-page) p-3">
           <label htmlFor="model-setup-key" className="mb-1 block text-xs text-(--color-text)">
             {selected.credentials[0]?.label ?? `${shortLabel(selected)} API key`}
           </label>
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <Input
               id="model-setup-key"
               type="password"
@@ -281,7 +281,7 @@ export function ModelSetupCard({
               Connect
             </Button>
           </div>
-          <p id="model-setup-hint" className="mt-1.5 text-meta text-(--color-text-muted)">
+          <p id="model-setup-hint" className="mt-2 text-meta text-(--color-text-muted)">
             We check the key, save it on this machine and pick a model for you.
             {selected.docs_url && (
               <>
@@ -328,7 +328,7 @@ export function ModelSetupCard({
         </div>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-meta text-(--color-text-muted)">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span>
           {needsProvider
             ? 'Or use a different model in Settings → Model providers.'

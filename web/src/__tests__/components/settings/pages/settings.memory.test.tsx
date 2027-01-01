@@ -83,7 +83,7 @@ describe('MemorySettingsPage', () => {
     const tokens = (footer?.className ?? '').split(/\s+/)
     for (const own of ['flex-row', 'justify-end', 'mt-4']) expect(tokens).not.toContain(own)
     // Its own spacing from the body (16px), not the page's.
-    expect(tokens).toContain('mt-5')
+    expect(tokens).toContain('mt-6')
   }
 
   afterEach(() => {

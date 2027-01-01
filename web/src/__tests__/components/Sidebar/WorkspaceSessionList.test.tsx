@@ -79,7 +79,7 @@ describe('WorkspaceSessionList — first load', () => {
     const title = await screen.findByText('No sessions yet')
     const empty = title.closest('[data-empty-state="compact"]') as HTMLElement
     expect(empty).toBeTruthy()
-    expect(empty.className).toContain('px-1.5')
+    expect(empty.className).toContain('px-2')
     expect(screen.queryByText('No sessions yet.')).toBeNull()
   })
 

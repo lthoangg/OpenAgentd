@@ -73,8 +73,8 @@ export function EmptyState({
 }: EmptyStateProps) {
   if (compact) {
     return (
-      <div data-empty-state="compact" className={cn('flex flex-col items-start gap-1.5', className)}>
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div data-empty-state="compact" className={cn('flex flex-col items-start gap-2', className)}>
+        <div className="flex min-w-0 items-center gap-2">
           <EmptyStateIcon icon={icon} tone={tone} compact />
           <p className="min-w-0 text-xs text-(--color-text) [overflow-wrap:anywhere]">{title}</p>
         </div>
@@ -84,7 +84,7 @@ export function EmptyState({
     )
   }
   return (
-    <div className={cn(fill && 'flex h-full items-center justify-center p-10', className)}>
+    <div className={cn(fill && 'flex h-full items-center justify-center p-8', className)}>
       <div className="flex max-w-md flex-col items-center gap-4 text-center">
         {icon != null && (
           <div
@@ -96,13 +96,13 @@ export function EmptyState({
             <EmptyStateIcon icon={icon} tone={tone} />
           </div>
         )}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <h2 className="text-sm font-semibold text-(--color-text)">{title}</h2>
           {body && <p className="text-xs leading-relaxed text-pretty text-(--color-text-muted)">{body}</p>}
         </div>
         {action}
         {tips && tips.length > 0 && (
-          <ul className="mt-2 w-full space-y-1.5 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left text-xs text-(--color-text-muted)">
+          <ul className="mt-2 w-full space-y-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left text-xs text-(--color-text-muted)">
             {tips.map((tip, i) => (
               <li key={i} className="flex gap-2">
                 <span aria-hidden="true">•</span>

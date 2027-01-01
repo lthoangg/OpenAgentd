@@ -107,7 +107,7 @@ export function CommentComposer({
     // The chat composer's shape: the passage, the text, its actions inside.
     return (
       <ReviewPill {...overlay} role="group" aria-label="New comment">
-        <p className="mb-1.5 line-clamp-2 text-xs leading-relaxed text-(--color-text-muted) phone:text-subhead">
+        <p className="mb-2 line-clamp-2 text-xs leading-relaxed text-(--color-text-muted) phone:text-subhead">
           {quote}
         </p>
         <ReviewTextarea
@@ -142,7 +142,7 @@ export function CommentComposer({
       className="shadow-(--shadow-depth) absolute z-20 rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-2"
       style={!anchor ? undefined : { top: anchor.top + 6, left: overlayLeft(anchor, width), width }}
     >
-      <p className="mb-1.5 line-clamp-2 text-xs leading-relaxed text-(--color-text-muted)">
+      <p className="mb-2 line-clamp-2 text-xs leading-relaxed text-(--color-text-muted)">
         {quote}
       </p>
       <Textarea
@@ -155,7 +155,7 @@ export function CommentComposer({
         onKeyDown={onKeyDown}
         className="max-h-40 min-h-16 text-xs"
       />
-      <div className="mt-1.5 flex items-center justify-end gap-1.5">
+      <div className="mt-2 flex items-center justify-end gap-2">
         <Button type="button" variant="quiet" size="xs" onClick={onCancel}>
           Cancel
         </Button>

@@ -171,7 +171,7 @@ const DIALOG_PADDING = {
  * panels lay out their own footer.
  */
 const FOOTER_BLEED = {
-  default: 'mt-5',
+  default: 'mt-6',
   compact: 'mt-4',
   none: '',
 } as const
@@ -190,7 +190,7 @@ const DialogSheetContext = createContext(false)
  * (above the keyboard), room at the top for its bar. Not ``data-dialog-content``:
  * that rule centres a card on the keyboard-shortened screen.
  */
-const SHEET_PANEL = 'fixed inset-x-0 top-[calc(var(--app-vt,0px)+var(--app-vh,100svh))] z-50 -translate-y-full w-full max-h-[calc(var(--app-vh,100svh)-3rem)] rounded-t-panel border-t px-4 pt-12 pb-[calc(1rem+env(safe-area-inset-bottom))]'
+const SHEET_PANEL = 'fixed inset-x-0 top-[calc(var(--app-vt,0px)+var(--app-vh,100svh))] z-50 -translate-y-full w-full max-h-[calc(var(--app-vh,100svh)-3rem)] rounded-t-panel border-t px-4 pt-8 pb-[calc(1rem+env(safe-area-inset-bottom))]'
 /** The bar's buttons: text in the accent, the main one semibold, as a sheet's bar reads. */
 const SHEET_BAR_BUTTONS = [
   'pointer-events-none [&>[data-slot=button]]:pointer-events-auto',
@@ -322,7 +322,7 @@ function DialogHeader({ className, ...props }: ComponentPropsWithRef<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col', alert ? 'items-center gap-1 px-4 pt-5 pb-4 text-center' : 'gap-2', className)}
+      className={cn('flex flex-col', alert ? 'items-center gap-1 px-4 pt-6 pb-4 text-center' : 'gap-2', className)}
       {...props}
     />
   )

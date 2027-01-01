@@ -59,11 +59,11 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
 
   return (
     <div className="flex flex-col overflow-hidden">
-      <div className="flex w-full items-center border-b border-(--color-border) pr-1.5 font-mono text-xs text-(--color-text)">
+      <div className="flex w-full items-center border-b border-(--color-border) pr-2 font-mono text-xs text-(--color-text)">
         <button
           type="button"
           onClick={handleCollapse}
-          className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left transition-colors hover:text-(--color-text) pointer-coarse:min-h-9"
+          className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left transition-colors hover:text-(--color-text) pointer-coarse:min-h-9"
           aria-expanded={expanded}
           aria-label="Collapse read result"
         >
@@ -90,7 +90,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
             ) : lines.map((line, idx) => (
               <div key={idx} className="flex items-stretch text-(--color-text)">
                 <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-(--bg-page) text-right text-xs md:text-meta text-(--color-text-muted)">
-                  <span className="w-9 py-0.5 pr-1.5">{startLine + idx}</span>
+                  <span className="w-9 py-0.5 pr-2">{startLine + idx}</span>
                 </div>
                 <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words px-2 py-0.5 [overflow-wrap:anywhere]">{line || ' '}</pre>
               </div>

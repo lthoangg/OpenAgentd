@@ -23,7 +23,7 @@ export function reachabilityLabel(state: Reachability): string {
 
 export function StatusDot({ state, showLabel = false, className }: { state: Reachability; showLabel?: boolean; className?: string }) {
   return (
-    <span data-status-dot={state} className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
+    <span data-status-dot={state} className={cn('inline-flex min-w-0 items-center gap-2', className)}>
       <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', DOT[state])} />
       <span className={showLabel ? 'truncate' : 'sr-only'}>{reachabilityLabel(state)}</span>
     </span>

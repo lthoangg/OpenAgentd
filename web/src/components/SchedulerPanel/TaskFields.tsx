@@ -122,7 +122,7 @@ export function TaskFields({
 
   if (page === 'more') {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
         <h3 className={TEXT.title}>More options</h3>
 
         {mode === 'create' && (
@@ -147,9 +147,9 @@ export function TaskFields({
               : <p id={id('title-help')} className={FIELD_HINT}>Leave empty to name it after what it does.</p>}
             {/* The slug is the agent's schedule tool's name for the task: Full detail only. */}
             {!simple && values.title && (
-              <div className="mt-2 flex items-center gap-1.5 text-meta text-(--color-text-muted)">
+              <div className="mt-2 flex items-center gap-2 text-meta text-(--color-text-muted)">
                 <span>Slug:</span>
-                <code className="rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text)">
+                <code className="rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-2 py-0.5 font-mono text-xs md:text-meta text-(--color-text)">
                   {slugify(values.title)}
                 </code>
               </div>

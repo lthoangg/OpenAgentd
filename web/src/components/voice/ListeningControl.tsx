@@ -18,7 +18,7 @@ import type { KeepKeyboardHandlers } from '@/components/InputComposer/keepKeyboa
 import { VoiceMeter } from './VoiceMeter'
 
 const PART = 'relative touch-hit flex h-full items-center rounded-full transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover)'
-const TAG = 'pr-3 pl-1.5 text-meta text-(--color-text-muted)'
+const TAG = 'pr-3 pl-2 text-meta text-(--color-text-muted)'
 
 function spokenTime(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -56,7 +56,7 @@ export function ListeningControl({ dictation, keepKeyboard, refocusAfterTap, sto
           stop()
           refocusAfterTap()
         }}
-        className={cn(PART, 'min-w-0 flex-1 gap-2.5 pr-1.5 pl-3', finishing ? 'cursor-progress text-(--color-text-muted)' : 'text-(--color-text)')}
+        className={cn(PART, 'min-w-0 flex-1 gap-2 pr-2 pl-3', finishing ? 'cursor-progress text-(--color-text-muted)' : 'text-(--color-text)')}
       >
         <Square size={12} fill="currentColor" aria-hidden="true" className="shrink-0" />
         <VoiceMeter meterRef={meterRef} still={finishing} />

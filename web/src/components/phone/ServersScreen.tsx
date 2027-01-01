@@ -229,7 +229,7 @@ export function ServersScreen({ active, onOpenSessions }: {
         </div>
       </PullToRefresh>
       {/* Where the thumb rests: add a computer by its address, or scan its code. */}
-      {!keyboardOpen && <div data-computers-actions="" className="flex shrink-0 gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2.5 pb-safe">
+      {!keyboardOpen && <div data-computers-actions="" className="flex shrink-0 gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2 pb-safe">
         <Button type="button" variant="secondary" className="min-w-0 flex-1" onClick={(event) => panel.current?.openAdd(event.currentTarget)}>
           <Plus aria-hidden="true" />
           Add by address

@@ -12,7 +12,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
         // Surface — matches Input primitive
         "border-(--color-border) bg-(--bg-page)",
         // Typography — text-xs consistent with Input; callers override for code (text-code)
-        "px-2.5 py-2 text-xs leading-relaxed text-(--color-text)",
+        "px-3 py-2 text-xs leading-relaxed text-(--color-text)",
         // Placeholder
         "placeholder:text-(--color-text-muted)",
         // Interaction — no hover border jump

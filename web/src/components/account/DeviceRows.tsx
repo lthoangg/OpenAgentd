@@ -124,7 +124,7 @@ function DeviceRowsSkeleton() {
   return (
     <div role="status" aria-label="Loading devices" className="oa-fade-in-late divide-y divide-(--color-border-subtle)">
       {[['w-1/3', 'w-1/2'], ['w-2/5', 'w-1/3']].map(([name, line]) => (
-        <div key={name} aria-hidden="true" className={cn('flex min-h-(--phone-row) flex-col justify-center gap-1.5 md:min-h-12', ROW_PAD)}>
+        <div key={name} aria-hidden="true" className={cn('flex min-h-(--phone-row) flex-col justify-center gap-2 md:min-h-12', ROW_PAD)}>
           <Skeleton className={cn('h-3', name)} />
           <Skeleton className={cn('h-2.5', line)} />
         </div>

@@ -428,7 +428,7 @@ export function DockTabBar({
           const dragging = drag.draggingId === tab.id
           // Views first, then a hairline, then documents.
           const divider = index === viewCount && viewCount > 0 && index < tabs.length
-            ? <span key={`${tab.id}:divider`} aria-hidden="true" data-dock-tab-divider="" className="mx-1 my-1.5 w-px shrink-0 self-stretch bg-(--color-border-subtle)" />
+            ? <span key={`${tab.id}:divider`} aria-hidden="true" data-dock-tab-divider="" className="mx-1 my-2 w-px shrink-0 self-stretch bg-(--color-border-subtle)" />
             : null
           if (tab.type === 'terminal') {
             return [divider, (
@@ -530,7 +530,7 @@ export function DockTabBar({
                     sendMenu({ type: 'openList', at: { x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 } })
                   }}
                   className={cn(
- 'gap-0.5 px-1.5 py-0 font-mono phone:font-sans text-meta tabular-nums',
+ 'gap-0.5 px-2 py-0 font-mono phone:font-sans text-meta tabular-nums',
  listMenuAt !== null && 'bg-(--bg-key) text-(--color-text)',
  )}
                   aria-label={`All tabs (${tabs.length})`}

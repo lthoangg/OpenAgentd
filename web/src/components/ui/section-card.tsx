@@ -35,7 +35,7 @@ function SectionCard({ className, ...props }: ComponentPropsWithRef<'div'>) {
 interface SectionCardHeaderProps extends ComponentPropsWithRef<'div'> {
   /** Drop the strip padding so a full-bleed child (a disclosure button) can
    *  own it. A `p-0` className cannot do this: `cn` does not merge, and
-   *  `px-3 py-1.5` sort after `p-0` in the stylesheet. */
+   *  `px-3 py-2` sort after `p-0` in the stylesheet. */
   flush?: boolean
 }
 
@@ -44,7 +44,7 @@ function SectionCardHeader({ className, flush = false, ...props }: SectionCardHe
     <div
       className={cn(
         'border-b border-(--color-border-subtle) bg-(--bg-key)',
-        !flush && 'px-3 py-1.5',
+        !flush && 'px-3 py-2',
         'text-xs text-(--color-text-muted)',
         'select-none',
         className,

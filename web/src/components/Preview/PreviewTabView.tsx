@@ -773,7 +773,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       />
       {!phone && commentingLine}
       {(error || addressError || scriptMissing) && (
-        <div role={error || addressError ? 'alert' : 'status'} className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-meta', error || addressError ? 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)' : 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-muted)')}>
+        <div role={error || addressError ? 'alert' : 'status'} className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-2 text-meta', error || addressError ? 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)' : 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-muted)')}>
           <p className="min-w-0 flex-1 break-words">
             {addressError ?? error ?? 'Comment tools and the console are unavailable on this page: it did not load the OpenAgentd page script (a strict Content-Security-Policy can block it).'}
           </p>

@@ -174,7 +174,7 @@ export function KeyboardSettingsPage() {
                 const clash = row.key ? conflicts.get(row.key.toLowerCase())?.filter((c) => c !== row.command) : undefined
                 const listening = recording === row.command
                 return (
-                  <li key={row.command} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 md:px-4">
+                  <li key={row.command} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 md:px-4">
                     <div className="min-w-0 flex-1">
                       {/* "workspace/session" has no space to break at: it ran into its key chip. */}
                       <p className={cn(TEXT.label, '[overflow-wrap:anywhere]')}>{row.label}</p>

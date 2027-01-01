@@ -175,7 +175,7 @@ export function OverlayHeader({
         data-slot="overlay-header"
         data-sheet-bar=""
         className={cn(
-          'min-h-(--spacing-app-header) shrink-0 select-none border-b border-(--color-border) bg-(--bg-page) px-2 pt-1.5',
+          'min-h-(--spacing-app-header) shrink-0 select-none border-b border-(--color-border) bg-(--bg-page) px-2 pt-2',
           android ? 'flex items-center gap-2' : 'flex items-center gap-1',
           className,
         )}
@@ -205,7 +205,7 @@ export function OverlayHeader({
         {...dragHandlers}
         data-slot="overlay-header"
         data-overlay-header-plain=""
-        className={cn('flex shrink-0 items-start gap-3 px-4 pt-4 pb-1 select-none md:px-6 md:pt-5', className)}
+        className={cn('flex shrink-0 items-start gap-3 px-4 pt-4 pb-1 select-none md:px-6 md:pt-6', className)}
       >
         {leading}
         <div className="min-w-0 flex-1">
@@ -503,7 +503,7 @@ export function AppOverlay({
               <div
                 aria-hidden="true"
                 data-slot="sheet-grabber"
-                className="absolute inset-x-0 top-0 z-10 flex h-4 cursor-grab touch-none justify-center pt-1.5"
+                className="absolute inset-x-0 top-0 z-10 flex h-4 cursor-grab touch-none justify-center pt-2"
                 data-sheet-handle=""
                 {...grabberPull}
               >

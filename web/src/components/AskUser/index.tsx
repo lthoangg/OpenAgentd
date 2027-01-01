@@ -314,7 +314,7 @@ function QuestionShell({
 }) {
   return (
     <div data-question-waiting={open ? '' : undefined} className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
-      <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs text-(--color-text-muted)">
+      <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs text-(--color-text-muted)">
         {waiting ? 'Needs you · a question' : 'Your input'}
       </div>
       {children}
@@ -416,7 +416,7 @@ function ClosedQuestions({
   const unsent = useUnsentAnswer(toolCallId, reason, questions)
   const label = (reason && REASON_LABEL[reason]) ?? 'Closed without an answer'
   return (
-    <div className="flex flex-col gap-1 px-3 pt-1 pb-2.5">
+    <div className="flex flex-col gap-1 px-3 pt-1 pb-2">
       <span className="text-xs leading-relaxed text-(--color-text-muted)">
         {unsent.moved ? `${label}. Your answer was moved to the message box.` : label}
       </span>
@@ -437,7 +437,7 @@ function ClosedQuestions({
 
 function AnswerList({ pairs }: { pairs: { question: string; answer: string }[] }) {
   return (
-    <div className="flex flex-col gap-1.5 px-3 pt-1 pb-2.5">
+    <div className="flex flex-col gap-2 px-3 pt-1 pb-2">
       {pairs.map(({ question, answer }, index) => (
         <div key={index} className="flex flex-col gap-0.5">
           <span className="text-xs leading-relaxed text-(--color-text-muted) [overflow-wrap:anywhere]">
@@ -460,7 +460,7 @@ function AnswerList({ pairs }: { pairs: { question: string; answer: string }[] }
 
 function QuestionNote({ text }: { text: string }) {
   return (
-    <p className="px-3 pt-1 pb-2.5 text-xs leading-relaxed text-(--color-text-muted)">
+    <p className="px-3 pt-1 pb-2 text-xs leading-relaxed text-(--color-text-muted)">
       {text}
     </p>
   )

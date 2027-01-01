@@ -114,12 +114,12 @@ export function Waterfall({
 
   return (
     <div className="flex shrink-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-(--color-text-muted)">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-meta text-(--color-text-muted)">
         <span>
           {rows.length} span{rows.length === 1 ? '' : 's'} · trace duration{' '}
           <span className="font-mono text-(--color-text)">{formatMs(bounds.duration_ms)}</span>
         </span>
-        <ul aria-label="Span types" className="flex flex-wrap items-center gap-1.5">
+        <ul aria-label="Span types" className="flex flex-wrap items-center gap-2">
           {present.map((c) => (
             <li key={c} title={categoryDescription(c)}>
               <SpanTypeChip category={c} />
@@ -195,7 +195,7 @@ const WaterfallRow = memo(function WaterfallRow({
       aria-label={`${span.name}${summary ? `, ${summary}` : ''}, ${isError ? 'error' : 'ok'}, duration ${formatMs(span.duration_ms)}`}
       className={cn(
         COLS,
-        'min-h-(--phone-row) w-full px-3 pt-1.5 text-left md:pt-0 text-xs transition-colors hover:bg-(--color-fill-hover) focus-visible:ring-inset md:min-h-6',
+        'min-h-(--phone-row) w-full px-3 pt-2 text-left md:pt-0 text-xs transition-colors hover:bg-(--color-fill-hover) focus-visible:ring-inset md:min-h-6',
         selected && 'bg-(--bg-key)',
       )}
     >
@@ -204,7 +204,7 @@ const WaterfallRow = memo(function WaterfallRow({
         <Tooltip className="min-w-0">
           <TooltipTrigger
             render={
-              <span className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+              <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
                 <span className="truncate font-mono text-(--color-text)">{span.name}</span>
                 {summary && (
                   <span className={cn('max-w-[60%] shrink-0 truncate text-meta', isError ? 'text-(--color-error)' : 'text-(--color-text-muted)')}>

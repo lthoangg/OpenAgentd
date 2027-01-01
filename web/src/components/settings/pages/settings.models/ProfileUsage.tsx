@@ -167,7 +167,7 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
 
   if (!notice && !empty && !hasData) return null
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {notice}
       {empty}
       {hasData && data && (
@@ -257,7 +257,7 @@ export function ProviderUsageBlock({ providerId, label, credentialId, onRefresh 
   return (
     <UsageScope providerId={providerId} credentialId={credentialId} providerLabel={label} label={label} title="Usage" quietUnsupported onRefresh={onRefresh}>
       {({ refresh, body }) => (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex justify-end">{refresh}</div>
           {body}
         </div>

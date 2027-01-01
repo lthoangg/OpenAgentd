@@ -121,7 +121,7 @@ export function SessionsPageHeader({
             aria-hidden="true"
             tabIndex={-1}
             onClick={onSearch}
-            className="flex h-(--phone-row) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
+            className="flex h-(--phone-row) w-full items-center gap-2 rounded-control bg-(--bg-key) px-3 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
           >
             <Search size={16} aria-hidden="true" className="shrink-0" />
             <span className="min-w-0 truncate">Search sessions</span>
@@ -138,7 +138,7 @@ function SessionsDashboardRow() {
   const navigate = useNavigate()
   const active = useActiveSessionsQuery().data
   return (
-    <div data-sessions-dashboard="" className="mx-1.5 overflow-hidden rounded-surface bg-(--bg-card)">
+    <div data-sessions-dashboard="" className="mx-2 overflow-hidden rounded-surface bg-(--bg-card)">
       {/* What waits on you is the Needs you section right under it: the line counts only what works. */}
       <EndRow label="Dashboard" line={active && dashboardSummary(runningSessions(active).length, 0)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
     </div>
@@ -187,9 +187,9 @@ export function SessionsPageEnd({ onOpenScheduler, onOpenUsage }: { onOpenSchedu
   const usageLine = week ? `${formatSpend(week.totals.estimated_cost_usd ?? 0)} this week` : 'Spend, turns and speed'
   return (
     // ``mb-20``: room under the last row for the floating New chat (52px and its margin).
-    <section aria-label={`On ${computerMidSentence(name)}`} data-sessions-page-end="" className="mx-1.5 mt-4 mb-20">
+    <section aria-label={`On ${computerMidSentence(name)}`} data-sessions-page-end="" className="mx-2 mt-4 mb-20">
       {/* The label lines up with the list's headings above it (Workspaces). */}
-      <h2 className="truncate pl-1.5 pb-1 text-xs font-semibold text-(--color-text-muted)">On {computerMidSentence(name)}</h2>
+      <h2 className="truncate pl-2 pb-1 text-xs font-semibold text-(--color-text-muted)">On {computerMidSentence(name)}</h2>
       <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-surface bg-(--bg-card)">
         <EndRow label="Automations" line={automationsLine(tasks?.tasks)} onClick={onOpenScheduler} />
         <EndRow label="Usage" line={usageLine} onClick={onOpenUsage} />

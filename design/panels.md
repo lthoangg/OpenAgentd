@@ -18,7 +18,7 @@ primitives in `components/ui/`:
   lists (shortcuts, tools, connectors, detail facts) use the 44px
   `COMPACT_ROW` with the same layout.
 - **Fields.** `Field` puts the label 8px above the control and a hint or
-  error 8px below it; grids use 16px columns and 20px rows. Inputs are 32px
+  error 8px below it; grids use 16px columns and 24px rows. Inputs are 32px
   tall. Actions that commit a form go in a footer row, not beside an input.
 - **Notices.** States and warnings between sections (a failed server, a
   scanned link, a security caveat, lint results, a failed run) use `Callout`

@@ -244,7 +244,7 @@ const CommitRow = memo(function CommitRow({
             const at = menuPointFor(e.currentTarget)
             onCommitActions(target, { x: at.clientX, y: at.clientY })
           }}
-          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 px-3 py-1.5 text-left outline-none focus-key:bg-(--color-fill-hover)"
+          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left outline-none focus-key:bg-(--color-fill-hover)"
         >
           <span className="flex w-full items-center gap-2">
             <Tooltip className="min-w-0 flex-1">
@@ -256,10 +256,10 @@ const CommitRow = memo(function CommitRow({
             </Tooltip>
             <span className="shrink-0 font-mono text-meta text-(--color-text-muted)">{commit.short_sha}</span>
           </span>
-          <span className="flex w-full min-w-0 items-center gap-1.5 text-xs text-(--color-text-muted) md:text-meta">
+          <span className="flex w-full min-w-0 items-center gap-2 text-xs text-(--color-text-muted) md:text-meta">
             {refs.length > 0 && (
               // Labels shrink (and end in "…") before the date does.
-              <span className="flex min-w-0 shrink items-center gap-1.5 overflow-hidden">
+              <span className="flex min-w-0 shrink items-center gap-2 overflow-hidden">
                 {refs.map((ref) => (
                   <span
                     key={ref}

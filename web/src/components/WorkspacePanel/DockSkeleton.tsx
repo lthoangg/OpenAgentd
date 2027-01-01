@@ -45,7 +45,7 @@ export function DockRowsSkeleton({ label, rows = 5, twoLine = false, inset = 'px
     <div role="status" aria-label={label} className={className}>
       {Array.from({ length: rows }, (_, index) => (
         twoLine ? (
-          <div key={index} className={cn('space-y-1.5 py-2.5', inset)}>
+          <div key={index} className={cn('space-y-2 py-2', inset)}>
             <Skeleton className={cn('h-3', width(index + 1))} />
             <Skeleton className={cn('h-2.5', width(index + 2))} />
           </div>

@@ -604,7 +604,7 @@ export function Sidebar({
           sidebar starts one from New session in its header, the Sessions page
           from ✎ in its top bar. */}
       {isMobile && !isPage && (
-      <div className="shrink-0 px-1.5 pb-1 pt-1.5">
+      <div className="shrink-0 px-2 pb-1 pt-2">
         <button
           type="button"
           data-sidebar-new-session=""

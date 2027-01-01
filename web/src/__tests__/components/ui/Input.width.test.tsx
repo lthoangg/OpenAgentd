@@ -25,8 +25,8 @@ describe('Input compact', () => {
   it('is a 24px field for a number inside a sentence, with no second padding or size to fight', () => {
     render(<Input aria-label="Turns" compact />)
     const cls = classes(screen.getByLabelText('Turns'))
-    expect(cls).toEqual(expect.arrayContaining(['h-6', 'px-1.5', 'text-meta']))
-    expect(cls).not.toContain('px-2.5')
+    expect(cls).toEqual(expect.arrayContaining(['h-6', 'px-2', 'text-meta']))
+    expect(cls).not.toContain('px-3')
     expect(cls).not.toContain('text-xs')
   })
 })

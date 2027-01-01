@@ -285,7 +285,7 @@ export function QuestionCard({
                 aria-current={index === step ? 'step' : undefined}
                 onClick={() => update({ step: index })}
                 className={cn(
-                  'flex min-h-6 items-center gap-1.5 rounded-md px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3 phone:min-h-(--phone-row)',
+                  'flex min-h-6 items-center gap-2 rounded-md px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3 phone:min-h-(--phone-row)',
                   index === step
                     ? 'bg-(--bg-key) text-(--color-text)'
                     : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
@@ -306,7 +306,7 @@ export function QuestionCard({
           (tables, lists, code): a div, since a legend only takes phrasing content. */}
       <div
         id={`${question.id}-q${step}`}
-        className="selectable-text max-h-[30dvh] min-w-0 shrink-0 scroll-y overscroll-contain px-3 pt-1 pb-2.5 text-code leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
+        className="selectable-text max-h-[30dvh] min-w-0 shrink-0 scroll-y overscroll-contain px-3 pt-1 pb-2 text-code leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
       >
         <MarkdownBlock content={current.question} linksAsText />
       </div>
@@ -314,7 +314,7 @@ export function QuestionCard({
       <div data-question-choices="" className="min-h-0 flex-1 scroll-y overscroll-contain px-3 pb-3">
         <fieldset className="min-w-0 border-0 p-0" aria-labelledby={`${question.id}-q${step}`}>
           <div
-            className="flex flex-col gap-1.5"
+            className="flex flex-col gap-2"
             role={current.multiple ? 'group' : 'radiogroup'}
           >
             {current.options.map((option, index) => {
@@ -436,7 +436,7 @@ function OptionRow({
       data-option-row=""
       onDoubleClick={onChooseAndContinue}
       className={cn(
-        'flex cursor-pointer items-start gap-2.5 rounded-control px-2.5 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--focus-ring) pointer-coarse:min-h-9 phone:min-h-12 phone:items-center',
+        'flex cursor-pointer items-start gap-2 rounded-control px-3 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--focus-ring) pointer-coarse:min-h-9 phone:min-h-12 phone:items-center',
         checked
           ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
           : 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)',
@@ -482,7 +482,7 @@ function OptionRow({
             // keycap-filled row, so it takes the card fill (or a lighter Bark).
             <span
               className={cn(
-                'ml-1.5 inline-flex h-4.5 items-center rounded-full px-1.5 align-middle text-meta leading-none whitespace-nowrap',
+                'ml-2 inline-flex h-4.5 items-center rounded-full px-2 align-middle text-meta leading-none whitespace-nowrap',
                 checked ? 'bg-(--color-text-on-selected)/20 text-(--color-text-on-selected)' : 'bg-(--bg-card) text-(--color-text-muted)',
               )}
             >

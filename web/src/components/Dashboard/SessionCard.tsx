@@ -152,15 +152,15 @@ export function SessionCard({
         aria-haspopup={touch ? 'dialog' : undefined}
         onClick={act}
         onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
-        className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left phone:h-14 [-webkit-touch-callout:none]"
+        className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl pr-2 pl-3 text-left phone:h-14 [-webkit-touch-callout:none]"
       >
         <StatusRing state={session.state} failed={failed} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="flex min-w-0 items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
             {time && <span className="shrink-0 font-mono phone:font-sans text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
-          <span className="flex min-w-0 items-baseline gap-1.5 font-mono phone:font-sans text-meta">
+          <span className="flex min-w-0 items-baseline gap-2 font-mono phone:font-sans text-meta">
             {session.handle && <span className={cn('text-(--color-text-muted)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
             <span className={cn('min-w-0 truncate', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
           </span>
@@ -168,7 +168,7 @@ export function SessionCard({
       </button>
       {/* Only what it needs from you; Open, Stop and Changes are in its menu and peek. */}
       {session.ask && (
-        <Button size="xs" variant="primary" className={cn('mr-2.5', PRESS)} onClick={act} data-dashboard-ask={session.ask}>{ASK_LABEL[session.ask]}</Button>
+        <Button size="xs" variant="primary" className={cn('mr-3', PRESS)} onClick={act} data-dashboard-ask={session.ask}>{ASK_LABEL[session.ask]}</Button>
       )}
       </div>
       {peekOpen && !done && (
@@ -176,7 +176,7 @@ export function SessionCard({
           role="group"
           aria-label={`${session.title}: details`}
           data-dashboard-peek=""
-          className="absolute left-6 top-full z-30 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-(--color-border-subtle) bg-(--bg-card) p-3 shadow-(--shadow-depth)"
+          className="absolute left-6 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-(--color-border-subtle) bg-(--bg-card) p-3 shadow-(--shadow-depth)"
         >
           <div className="flex min-w-0 items-center gap-2">
             <StatusRing state={session.state} size="sm" />
@@ -185,9 +185,9 @@ export function SessionCard({
           </div>
           <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 font-mono phone:font-sans text-meta', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
           {session.now?.tail && (
-            <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-1.5 font-mono text-meta text-(--color-text)">{session.now.tail}</pre>
+            <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-2 font-mono text-meta text-(--color-text)">{session.now.tail}</pre>
           )}
-          <div className="mt-2.5 flex items-center gap-1.5">
+          <div className="mt-3 flex items-center gap-2">
             <Button size="xs" variant={session.ask ? 'secondary' : 'primary'} onClick={() => actions.open(session.id)}>Open</Button>
             {canStop && <Button size="xs" variant="secondary" onClick={() => actions.stop(session)}>Stop</Button>}
             {git && <Button size="xs" variant="secondary" onClick={() => actions.showChanges(session.id)}>Changes</Button>}

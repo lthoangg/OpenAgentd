@@ -205,7 +205,7 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
         )}
         {deviceEvent?.user_code && (
           <div className="overflow-hidden rounded-md bg-(--bg-key)">
-            <div className="p-3 text-center sm:p-5">
+            <div className="p-3 text-center sm:p-4">
               <p className="text-meta text-(--color-text-muted)">Code to enter</p>
               <div className="mt-2 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <p className="min-w-0 max-w-full break-all font-mono text-stat font-semibold tracking-[0.12em] text-(--color-text) sm:tracking-[0.18em]">{deviceEvent.user_code}</p>

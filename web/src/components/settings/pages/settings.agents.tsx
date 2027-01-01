@@ -244,7 +244,7 @@ export function AgentsSettingsPage() {
     const muted = entry.kind === 'profile' && !entry.profile.in_use
     const content = entry.kind === 'profile' ? (
       <>
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{entry.profile.name}</span>
           {entry.profile.is_default && <Chip>Default</Chip>}
         </span>
@@ -284,7 +284,7 @@ export function AgentsSettingsPage() {
         onClick={() => open(entry.key)}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'w-full rounded-control px-2.5 py-1.5 text-left text-xs transition-colors pointer-coarse:py-2.5 pointer-coarse:text-sm',
+          'w-full rounded-control px-3 py-2 text-left text-xs transition-colors pointer-coarse:py-2 pointer-coarse:text-sm',
           grid,
           active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text) hover:bg-(--color-fill-hover)',
           muted && !active && 'text-(--color-text-muted)',
@@ -332,7 +332,7 @@ export function AgentsSettingsPage() {
       bare={isPhone}
       title={selected.ref.file}
       className={isPhone
-        ? cn(SHEET_BAR_BUTTON_CLASS, 'inline-flex items-center px-1.5 text-xs')
+        ? cn(SHEET_BAR_BUTTON_CLASS, 'inline-flex items-center px-2 text-xs')
         : 'min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)'}
     >
       <DropdownItem onSelect={() => { void copyText(fileData.path).then((ok) => push(ok ? { tone: 'success', title: 'Path copied' } : { tone: 'error', title: "Couldn't copy" })) }}>
@@ -355,7 +355,7 @@ export function AgentsSettingsPage() {
   const agentList = (
     <>
       {list.isLoading ? (
-        <div className="space-y-1.5 p-1" role="status" aria-label="Loading agents">
+        <div className="space-y-2 p-1" role="status" aria-label="Loading agents">
           <Skeleton className="h-8 w-3/4" />
           <Skeleton className="h-8 w-2/3" />
         </div>
@@ -368,7 +368,7 @@ export function AgentsSettingsPage() {
           {profiles.map(row)}
           {skipped.length > 0 && (
             <>
-              <p className={cn('pt-3 pb-1 text-meta text-(--color-text-muted)', isPhone ? 'px-4' : 'px-2.5')}>Not loaded</p>
+              <p className={cn('pt-3 pb-1 text-meta text-(--color-text-muted)', isPhone ? 'px-4' : 'px-3')}>Not loaded</p>
               {skipped.map(row)}
             </>
           )}

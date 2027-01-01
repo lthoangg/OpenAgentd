@@ -274,7 +274,7 @@ export function MemorySettingsPage() {
   const pageList = (
     <>
       {treeLoading ? (
-        <div className="space-y-1.5 p-1" role="status" aria-label="Loading pages">
+        <div className="space-y-2 p-1" role="status" aria-label="Loading pages">
           <Skeleton className="h-6 w-3/4" />
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-6 w-1/2" />
@@ -307,7 +307,7 @@ export function MemorySettingsPage() {
               onClick={() => { openPage(p.path); if (isPhone && !isDirty) setPhoneEditing(true) }}
               aria-current={active ? 'page' : undefined}
               className={isPhone ? PHONE_LIST_ROW : cn(
-                'group flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-left text-xs transition-colors pointer-coarse:h-9 pointer-coarse:text-sm',
+                'group flex h-8 w-full items-center gap-2 rounded-control px-3 text-left text-xs transition-colors pointer-coarse:h-9 pointer-coarse:text-sm',
                 active
                   ? 'bg-(--bg-key) text-(--color-text)'
                   : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
@@ -363,9 +363,9 @@ export function MemorySettingsPage() {
           }
         >
           {lintFindings.length > 0 && (
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {lintFindings.map((f, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-1.5 leading-relaxed">
+                <li key={i} className="flex flex-wrap items-center gap-2 leading-relaxed">
                   <span className="font-mono">[{f.code}]</span>
                   <InlineCode>{f.path}</InlineCode>
                   <span>{f.message}</span>
@@ -422,7 +422,7 @@ export function MemorySettingsPage() {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <Dropdown
                     aria-label={`More actions for ${selectedPath}`}
                     trigger="More"
@@ -460,7 +460,7 @@ export function MemorySettingsPage() {
                     onChange={(e) => setDraftContent(e.target.value)}
                     placeholder="Markdown content…"
                     spellCheck={false}
-                    className="h-full w-full min-h-0 flex-1 resize-none border-0 bg-transparent px-4 py-3.5 font-mono text-xs leading-relaxed text-(--color-text) placeholder:text-(--color-text-muted) outline-none focus:outline-none"
+                    className="h-full w-full min-h-0 flex-1 resize-none border-0 bg-transparent px-4 py-3 font-mono text-xs leading-relaxed text-(--color-text) placeholder:text-(--color-text-muted) outline-none focus:outline-none"
                   />
                 )}
               </div>

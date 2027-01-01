@@ -18,7 +18,7 @@ export function NeedFooter({ hint, hintId, children }: {
   children: ReactNode
 }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 px-3 pb-3">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-3 pb-3">
       {hint ? <span id={hintId} className="mr-auto flex-1 basis-48 pl-1 text-xs text-(--color-text-muted)">{hint}</span> : null}
       {children}
     </div>

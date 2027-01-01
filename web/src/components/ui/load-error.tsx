@@ -16,7 +16,7 @@ export function LoadError({ message, onRetry, retrying = false, className }: {
   return (
     <div
       data-load-error=""
-      className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-(--color-error-subtle) py-1.5 pr-1.5 pl-3 text-xs text-(--color-error)', className)}
+      className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-(--color-error-subtle) py-2 pr-2 pl-3 text-xs text-(--color-error)', className)}
     >
       {/* Only the words are announced, not the Retry beside them. */}
       <p role="alert" className="min-w-0 flex-1">{message}</p>

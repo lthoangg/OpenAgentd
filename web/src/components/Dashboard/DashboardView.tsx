@@ -170,7 +170,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         }}
         onPointerCancel={pan.end}
       >
-        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-10 pt-4', narrow ? 'px-4' : 'w-max px-6.5')}>
+        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4', narrow ? 'px-4' : 'w-max px-6')}>
           {loading ? (
             <div className="flex flex-col gap-2" aria-label="Loading the Dashboard">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-72 rounded-xl" />)}
@@ -190,7 +190,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         </div>
       </div>
       {!loading && !empty && (
-        <footer className={cn('flex min-h-9 shrink-0 items-center gap-3 border-t border-(--color-border-subtle) py-1.5', narrow ? 'px-4' : 'px-6.5')}>
+        <footer className={cn('flex min-h-9 shrink-0 items-center gap-3 border-t border-(--color-border-subtle) py-1', narrow ? 'px-4' : 'px-6')}>
           <DashboardCounts counts={model.counts} className="flex-1" />
           {diagram && <Button size="xs" variant="quiet" onClick={pan.fit} title="Move the diagram back into view">Fit</Button>}
         </footer>

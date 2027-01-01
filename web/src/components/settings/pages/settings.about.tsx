@@ -48,12 +48,12 @@ const TAGLINE = 'The coding agent that shows its work'
 const WEBSITE_URL = 'https://openagentd.dev'
 
 /** "See release notes" reads as the link it is, like every other link in Settings. */
-const RELEASE_NOTES_LINK = 'mt-1.5 underline decoration-(--color-border-strong) hover:decoration-current'
+const RELEASE_NOTES_LINK = 'mt-2 underline decoration-(--color-border-strong) hover:decoration-current'
 
 function IdentityCard({ version }: { version?: string }) {
   return (
     <SectionCard>
-      <div className="flex items-center gap-4 px-4 py-5 sm:px-5">
+      <div className="flex items-center gap-4 px-4 py-6 sm:px-4">
         <Mark size={56} className="shrink-0 text-(--color-text)" />
         <div className="min-w-0 flex-1">
           <Name height={20} title="OpenAgentd" className="block text-(--color-text)" />
@@ -120,7 +120,7 @@ function VersionSection({ client, server }: { client?: string; server?: string }
         <p
           role={skew.warn ? 'alert' : 'status'}
           className={cn(
-            'flex items-start gap-2 px-4 py-3 sm:px-5',
+            'flex items-start gap-2 px-4 py-3 sm:px-4',
             TEXT.hint,
             skew.warn && 'text-(--accent-orange-text)',
           )}
@@ -238,7 +238,7 @@ function UpdatesSection() {
             <span role="status" className="block">{status?.status === 'error' ? FAILED[action] : statusDescription(status, mobile)}</span>
             {status?.status === 'error' && <ErrorDetails of={`the update ${action === 'check' ? 'check' : action}`} error={status.message} />}
             {showNotes ? (
-              <ReleaseNotesButton className="mt-1.5" version={status.version!} fallbackNotes={status.notes} />
+              <ReleaseNotesButton className="mt-2" version={status.version!} fallbackNotes={status.notes} />
             ) : null}
           </>
         }

@@ -119,7 +119,7 @@ export function GettingStartedCard() {
           </li>
         ))}
       </ul>
-      <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
+      <div className="mt-3 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span className="min-w-0">
           {keys ? <>All shortcuts: <Kbd>{shortcut('shortcutsHelp')}</Kbd></> : 'Change the model later in Settings → Model providers.'}
         </span>

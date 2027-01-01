@@ -148,7 +148,7 @@ export function ModelsPanel({
         onClick={onToggle}
         aria-expanded={expanded}
         className={cn(
-          'flex min-h-(--phone-row) w-full items-center justify-between gap-2 px-3 py-2.5 text-left md:min-h-0 md:px-4',
+          'flex min-h-(--phone-row) w-full items-center justify-between gap-2 px-3 py-2 text-left md:min-h-0 md:px-4',
           'text-xs md:text-meta text-(--color-text-muted) transition-colors',
           'hover:bg-(--color-fill-hover) hover:text-(--color-text)',
           'focus-visible:-outline-offset-2',
@@ -170,7 +170,7 @@ export function ModelsPanel({
 
       {/* Expanded body */}
       <Collapsible open={expanded}>
-        <div className="space-y-2 px-3 pt-1.5 pb-3 md:px-4">
+        <div className="space-y-2 px-3 pt-2 pb-3 md:px-4">
           {(indexed.length >= MODEL_FILTER_FROM || search !== '') && (
             <SearchBar
               value={search}
@@ -241,7 +241,7 @@ export function ModelsPanel({
                 <button
                   type="button"
                   onClick={() => setShowAll(true)}
-                  className="w-full rounded-xs px-2 py-1.5 text-center text-xs md:text-meta text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+                  className="w-full rounded-xs px-2 py-2 text-center text-xs md:text-meta text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
                 >
                   Show all {visible.length} {search.trim() ? 'matches' : 'models'}
                 </button>
@@ -291,7 +291,7 @@ function ModelRow({
 
   return (
     <li
-      className="group flex min-h-(--phone-row) items-center gap-1.5 rounded-xs px-2 py-1 hover:bg-(--color-fill-hover) md:min-h-0"
+      className="group flex min-h-(--phone-row) items-center gap-2 rounded-xs px-2 py-1 hover:bg-(--color-fill-hover) md:min-h-0"
       onContextMenu={(e) => {
         if (isTauriMobile) return
         e.preventDefault()
@@ -321,7 +321,7 @@ function ModelRow({
     >
       {/* Model ID, then its price per 1M tokens: one line from md, two on a
           phone so the id is never squeezed to a letter by the price. */}
-      <span data-model-text="" className="flex min-w-0 flex-1 flex-col items-start gap-0.5 py-0.5 md:flex-row md:items-center md:gap-1.5 md:py-0">
+      <span data-model-text="" className="flex min-w-0 flex-1 flex-col items-start gap-0.5 py-0.5 md:flex-row md:items-center md:gap-2 md:py-0">
         <Tooltip className="min-w-0 max-w-full md:flex-1">
           <TooltipTrigger
             className="min-w-0 max-w-full md:flex-1"
@@ -339,7 +339,7 @@ function ModelRow({
               render={
                 <span
                   className={cn(
-                    'inline-flex items-center rounded-xs px-1.5 py-0.5 text-meta tabular-nums select-none',
+                    'inline-flex items-center rounded-xs px-2 py-0.5 text-meta tabular-nums select-none',
                     priceBadge.isFree
                       ? 'bg-(--color-success-subtle) text-(--accent-green-text)'
                       : 'bg-(--bg-key) text-(--color-text-muted)',
@@ -364,7 +364,7 @@ function ModelRow({
           aria-label={`${selected ? 'Hide' : 'Show'} ${qualifiedId} ${selected ? 'from' : 'in'} model pickers`}
           // 24px, 36px on touch. Borderless: the word (Shown / Hidden) and the fill carry the state.
           className={cn(
-            'flex h-6 min-w-16 shrink-0 items-center justify-center gap-1 rounded-xs px-1.5 pointer-coarse:h-9',
+            'flex h-6 min-w-16 shrink-0 items-center justify-center gap-1 rounded-xs px-2 pointer-coarse:h-9',
             'text-xs transition-colors',
             selected
               ? 'bg-(--color-success-subtle) text-(--accent-green-text)'
@@ -379,7 +379,7 @@ function ModelRow({
 
       {/* Off: chat completions, which every OpenAI-compatible server has. */}
       {responsesApi && (
-        <span className="flex shrink-0 items-center gap-1.5 text-xs md:text-meta text-(--color-text-muted)">
+        <span className="flex shrink-0 items-center gap-2 text-xs md:text-meta text-(--color-text-muted)">
           <span aria-hidden="true">Responses API</span>
           <Switch
             checked={responsesApi.on}

@@ -35,7 +35,7 @@ describe('phone layout contracts', () => {
   })
 
   it('puts first-run provider picks in one column under 360px', () => {
-    expect(src('NewSession/ModelSetupCard.tsx')).toContain('grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2')
+    expect(src('NewSession/ModelSetupCard.tsx')).toContain('grid grid-cols-1 gap-2 min-[360px]:grid-cols-2')
   })
 
   it('wraps telemetry span values on phones and truncates them only from md', () => {

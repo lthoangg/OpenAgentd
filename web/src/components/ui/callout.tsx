@@ -48,7 +48,7 @@ export function Callout({ tone = 'neutral', title, children, action, role, class
       <div className="min-w-0 flex-1 space-y-1">
         {title && <p className="font-semibold text-(--color-text)">{title}</p>}
         {children && <div>{children}</div>}
-        {action && <div className="pt-1.5">{action}</div>}
+        {action && <div className="pt-2">{action}</div>}
       </div>
     </div>
   )

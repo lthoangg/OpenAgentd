@@ -89,7 +89,7 @@ export function CommitDetail({
 
   if (commitDiff.isLoading) {
     // The card around it insets the content; the rows match the file rows below.
-    return <DockRowsSkeleton label="Loading commit changes" rows={3} inset="px-2" className="mt-1.5" />
+    return <DockRowsSkeleton label="Loading commit changes" rows={3} inset="px-2" className="mt-2" />
   }
   if (commitDiff.isError) {
     const refetch = commitDiff.refetch
@@ -106,7 +106,7 @@ export function CommitDetail({
   const nextPage = Math.min(COMMIT_FILES_PAGE, hidden)
   return (
     <>
-      <ul className="mt-1.5 divide-y divide-(--color-border-subtle) overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page)">
+      <ul className="mt-2 divide-y divide-(--color-border-subtle) overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page)">
         {commitChangedFiles.slice(0, shownCount).map((changedFile) => (
           <CommitFileRow
             key={changedFile.path}

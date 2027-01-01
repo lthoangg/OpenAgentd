@@ -156,7 +156,7 @@ function FilePathLabel({ workspace, path, deleted, mobile }: { workspace: string
                 setPathMenu({ at: { x: at.clientX, y: at.clientY } })
               }}
               aria-keyshortcuts={mobile ? undefined : 'Shift+F10'}
-              className="flex min-w-0 cursor-default items-baseline gap-1.5 rounded-control text-left font-mono text-xs outline-none focus-key:bg-(--color-fill-hover)"
+              className="flex min-w-0 cursor-default items-baseline gap-2 rounded-control text-left font-mono text-xs outline-none focus-key:bg-(--color-fill-hover)"
               aria-label={`File path ${path}`}
             >
               <span className="min-w-0 truncate text-(--color-text)">{fileBaseName(path)}</span>

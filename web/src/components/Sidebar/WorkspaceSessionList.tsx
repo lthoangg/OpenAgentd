@@ -171,7 +171,7 @@ export function WorkspaceSessionList({
         // The icon sits in the status-mark slot, so the words line up with the titles.
         // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
         <div data-workspace-empty="" className="contents">
-          <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
+          <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-2 py-1" />
         </div>
       )}
       {rows.map((session) => {
@@ -200,7 +200,7 @@ export function WorkspaceSessionList({
           data-workspace-show-all=""
           onClick={() => setShowAll(!showAll)}
           aria-label={showAll ? `Show fewer sessions in ${label ?? path}` : `Show all${total !== null ? ` ${total}` : ''} sessions in ${label ?? path}`}
-          className="flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control px-1.5 text-left text-meta text-(--color-text-muted) transition-colors active:bg-(--bg-key)"
+          className="flex h-(--spacing-list-row) w-full items-center gap-2 rounded-control px-2 text-left text-meta text-(--color-text-muted) transition-colors active:bg-(--bg-key)"
         >
           {/* The status-mark slot, so the words line up with the titles. */}
           <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden="true" />

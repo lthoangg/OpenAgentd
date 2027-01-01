@@ -52,7 +52,7 @@ function Note({ tone, children }: { tone: 'hint' | 'warn' | 'ok'; children: Reac
       role={tone === 'warn' ? 'alert' : 'status'}
       data-server-update-note={tone}
       className={cn(
-        'flex items-start gap-2 px-4 pb-3 sm:px-5',
+        'flex items-start gap-2 px-4 pb-3 sm:px-4',
         TEXT.hint,
         tone === 'warn' && 'text-(--accent-orange-text)',
         tone === 'ok' && 'text-(--accent-green-text)',
@@ -215,7 +215,7 @@ function OnRow() {
   return (
     // Part of the row above it, which drops the list's hairline between them.
     <div data-server-update-on-row="">
-      <div className="flex justify-end px-4 pb-2 empty:hidden sm:px-5">
+      <div className="flex justify-end px-4 pb-2 empty:hidden sm:px-4">
         <ServerUpdateButton onRequest={flow.request} ownApp={ownApp} />
       </div>
       <ServerUpdateNote ownApp={ownApp} />

@@ -47,14 +47,14 @@ export const TEXT = {
 } as const
 
 /** Padding for a row inside a panel card. */
-export const ROW_PAD = 'px-3 py-2.5 md:px-4 md:py-3.5'
+export const ROW_PAD = 'px-3 py-2 md:px-4 md:py-3'
 
 /**
  * Compact row for long reference lists (shortcuts, tools, servers): the same
  * left/right layout as `PanelRow`, 44px tall instead of 56px (36px on
  * phones, so a small screen shows more of the list).
  */
-export const COMPACT_ROW = 'flex min-h-11 items-center gap-3 px-3 py-2 md:px-4 md:py-2.5'
+export const COMPACT_ROW = 'flex min-h-11 items-center gap-3 px-3 py-2 md:px-4 md:py-2'
 
 /**
  * Scrolling body of a modal `AppOverlay`; stack sections with

@@ -43,7 +43,7 @@ export function Stat({
   className?: string
 }) {
   return (
-    <div data-stat="" title={title} className={cn('flex min-w-0 flex-col gap-0.5 bg-(--bg-card) px-3 py-2.5', className)}>
+    <div data-stat="" title={title} className={cn('flex min-w-0 flex-col gap-0.5 bg-(--bg-card) px-3 py-2', className)}>
       <dt className="text-meta text-(--color-text-muted)">{label}</dt>
       <dd className="min-w-0 text-(--color-text)">{children}</dd>
       {detail != null && (

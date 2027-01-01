@@ -75,7 +75,7 @@ export function SettingsSearchResults({
 }) {
   if (!search.searching) return null
   if (search.hits.length === 0) {
-    return <p className={cn('px-2.5 pt-4 text-xs text-(--color-text-muted)', className)}>No settings match "{search.query.trim()}".</p>
+    return <p className={cn('px-3 pt-4 text-xs text-(--color-text-muted)', className)}>No settings match "{search.query.trim()}".</p>
   }
   return (
     <ul aria-label="Search results" className={cn('flex flex-col gap-0.5 pt-2', className)}>
@@ -87,7 +87,7 @@ export function SettingsSearchResults({
             aria-label={hit.kind === 'section' ? hit.label : `${hit.label}, in ${hit.sectionLabel}`}
             onClick={() => onOpen(hit)}
             className={cn(
-              'flex min-h-8 phone:min-h-(--phone-row) w-full flex-col justify-center rounded-control px-2.5 py-1 text-left transition-colors duration-(--motion-instant)',
+              'flex min-h-8 phone:min-h-(--phone-row) w-full flex-col justify-center rounded-control px-3 py-1 text-left transition-colors duration-(--motion-instant)',
               'text-(--color-text) hover:bg-(--color-fill-hover)',
               'focus-visible:-outline-offset-2',
             )}

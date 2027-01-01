@@ -47,7 +47,7 @@ export function ErrorNotice({ title, description, error, actions, heading: Headi
 }) {
   return (
     <div role="alert" className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Heading className="text-title font-semibold text-(--color-text)">{title}</Heading>
         <p className="text-sm text-(--color-text-muted)">{description}</p>
       </div>
@@ -133,7 +133,7 @@ export function ComposerError({ message, detail, copyText = null, switchFirst = 
         </>
       )}
     >
-      {detail && <p className="mx-0.5 rounded-control bg-(--bg-page) px-2.5 py-2 font-mono text-meta break-words text-(--color-text-muted)">{detail}</p>}
+      {detail && <p className="mx-0.5 rounded-control bg-(--bg-page) px-3 py-2 font-mono text-meta break-words text-(--color-text-muted)">{detail}</p>}
     </NeedFrame>
   )
 }

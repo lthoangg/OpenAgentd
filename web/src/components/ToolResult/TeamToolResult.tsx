@@ -78,7 +78,7 @@ export function TeamToolResult({ result }: { result: string }) {
     return (
       <div className="flex flex-col gap-1">
         <TeamRow {...targetRow(target, roster)} />
-        <p className={`px-1.5 ${TEXT_CLASS}`}>{text}</p>
+        <p className={`px-2 ${TEXT_CLASS}`}>{text}</p>
       </div>
     )
   }
@@ -90,7 +90,7 @@ export function TeamToolResult({ result }: { result: string }) {
           piece.type === 'row' ? (
             <TeamRow key={`${piece.row.handle}:${index}`} {...piece.row} />
           ) : (
-            <p key={index} className={`px-1.5 ${TEXT_CLASS}`}>{piece.lines.join('\n').trim()}</p>
+            <p key={index} className={`px-2 ${TEXT_CLASS}`}>{piece.lines.join('\n').trim()}</p>
           ),
         )}
       </div>

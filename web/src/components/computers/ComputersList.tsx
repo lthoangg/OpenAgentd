@@ -48,7 +48,7 @@ export function ComputerGroup({ title, note, current = false, id, children }: {
 }) {
   const labelId = useId()
   return (
-    <div role="group" aria-labelledby={labelId} data-computer-group={id} className="space-y-1.5">
+    <div role="group" aria-labelledby={labelId} data-computer-group={id} className="space-y-2">
       <div className="min-w-0 px-0.5 select-none">
         <h3 id={labelId} className={TEXT.hint}>{title}</h3>
         {note ? <p data-computer-group-note="" className={TEXT.subtle}>{note}</p> : null}
@@ -75,7 +75,7 @@ export function ServerRowsSkeleton({ rows = 2, label = 'Loading computers' }: { 
         return (
           <div key={index} aria-hidden="true" className={cn('flex min-h-(--phone-row) items-center gap-3 md:min-h-12', ROW_PAD)}>
             <Skeleton className="size-8 shrink-0 rounded-control" />
-            <span className="min-w-0 flex-1 space-y-1.5">
+            <span className="min-w-0 flex-1 space-y-2">
               <Skeleton className={cn('h-3', name)} />
               <Skeleton className={cn('h-2.5', line)} />
             </span>

@@ -146,7 +146,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
         )}
       />
       {!focused && (
-        <p aria-hidden="true" data-address-at-rest="" className={cn('pointer-events-none absolute inset-0 flex min-w-0 items-center gap-1.5 text-xs', phone ? 'justify-center px-4' : 'px-2', errorChip && (phone ? 'pr-24' : 'pr-20'))}>
+        <p aria-hidden="true" data-address-at-rest="" className={cn('pointer-events-none absolute inset-0 flex min-w-0 items-center gap-2 text-xs', phone ? 'justify-center px-4' : 'px-2', errorChip && (phone ? 'pr-24' : 'pr-20'))}>
           <span className="max-w-full shrink-0 truncate text-(--color-text)">{parts.name}</span>
           {/* The name keeps its width; the rest takes what is left, cut from its start so the end of the path stays. */}
           {parts.rest && (
@@ -193,7 +193,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
           {suggestions.map((suggestion, index) => (
             <li key={`${suggestion.group}:${suggestion.value}`} role="presentation" title={suggestion.title}>
               {suggestion.group !== suggestions[index - 1]?.group && (
-                <p role="presentation" className="px-2 pt-1.5 pb-1 text-meta text-(--color-text-muted)">
+                <p role="presentation" className="px-2 pt-2 pb-1 text-meta text-(--color-text-muted)">
                   {GROUP_TITLE[suggestion.group]}
                 </p>
               )}

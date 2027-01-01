@@ -24,6 +24,9 @@ interface Rule {
 /** A spacing or size utility with a px literal, under any variants (``phone:w-[51px]``, ``before:-inset-y-[7px]``). */
 const PX_SIZE = /(?<![\w-])-?(?:p[xytblrse]?|m[xytblrse]?|gap(?:-[xy])?|space-[xy]|[hw]|size|min-[hw]|max-[hw]|inset(?:-[xy])?|top|bottom|left|right|start|end|translate-[xy]|basis|indent|scroll-[mp][xytblr]?)-\[-?\d+(?:\.\d+)?px\]/g
 
+/** A padding, margin or gap off the six spaces (4, 8, 12, 16, 24, 32). ``0.5`` and ``px`` are optical nudges; a ``pl-5`` or more is room kept for an icon. */
+const OFF_SPACE = /(?<![\w-])-?(?:(?:p[xytb]?|m[xytblr]?|gap(?:-[xy])?|space-[xy]|p[lr])-(?:1\.5|2\.\d+|3\.5|4\.5)|(?:p[xytb]?|m[xytb]?|gap(?:-[xy])?|space-[xy])-(?:5|7|9|1[0-4])(?:\.\d+)?)(?![\w.])/g
+
 const RULES: Rule[] = [
   {
     name: 'px-text',
@@ -135,6 +138,19 @@ const RULES: Rule[] = [
     why: 'a spacing or size is a quarter step of the scale (w-30, -top-1, pr-4.75) or a named --spacing-* token in index.css for geometry the OS fixes in points (the phone switch, the alert), never w-[120px]',
     pattern: PX_SIZE,
     allow: {},
+  },
+  {
+    name: 'off-space',
+    why: 'padding, margins and gaps come from six steps: 1, 2, 3, 4, 6, 8 (4 to 32px), so like things line up (layout → Spacing rhythm)',
+    pattern: OFF_SPACE,
+    allow: {
+      // Room kept for the arrows beside a picture, and for a sheet's two bar buttons.
+      'components/FileLightbox.tsx': 1,
+      'components/ui/bottom-sheet.tsx': 1,
+      // The phone's model, thinking and account picker keeps its feel, spacing included.
+      'components/composer/RunPicker.tsx': 3,
+      'components/ui/expanding-tabs.tsx': 2,
+    },
   },
   {
     name: 'accent-focus-ring',
@@ -522,6 +538,12 @@ describe('design lint', () => {
     const hits = (text: string) => text.match(PX_SIZE)?.length ?? 0
     expect(hits('w-[120px] phone:h-[31px] before:-inset-y-[7px] bottom-[-4px] max-w-[640px] pr-[19px]')).toBe(6)
     expect(hits('w-30 phone:h-switch-phone-h -inset-y-2.75 max-w-160 max-w-[calc(100%-2rem)] text-[13px] border-[1.5px]')).toBe(0)
+  })
+
+  it('off-space catches values between the steps, and leaves the steps, nudges and icon room alone', () => {
+    const hits = (text: string) => text.match(OFF_SPACE)?.length ?? 0
+    expect(hits('px-2.5 md:gap-1.5 -mt-3.5 space-y-5 py-10 pr-1.5 hover:p-7')).toBe(7)
+    expect(hits('px-3 md:gap-2 mt-0.5 space-y-px pl-5 pr-14 py-8 w-2.5 top-1.5 gap-16 -mx-4 px-6')).toBe(0)
   })
 
   it('z-index-off-scale catches a number off the scale, under a variant too, and leaves the layers alone', () => {

@@ -368,7 +368,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         )}
         {touchMenu && steering && <TerminalSteerPad direction={steering} />}
         {textSize.shown !== null && (
-          <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-control bg-(--bg-card) px-3 py-1.5 text-xs text-(--color-text) shadow-(--shadow-depth)">
+          <div role="status" className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-control bg-(--bg-card) px-3 py-2 text-xs text-(--color-text) shadow-(--shadow-depth)">
             Text size {textSize.shown}
           </div>
         )}
@@ -387,7 +387,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             {!touchMenu && !find && hasSelection && (
               <Button
                 type="button"
-                className="gap-1.5 bg-(--bg-card) shadow-(--shadow-depth)"
+                className="gap-2 bg-(--bg-card) shadow-(--shadow-depth)"
                 title={`Add selection to chat (${addToChatShortcutLabel(getPlatform().os)})`}
                 // Keep the terminal's selection and focus while pressing.
                 onMouseDown={(event) => event.preventDefault()}
@@ -413,7 +413,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
           </div>
         )}
         {status === 'exited' && (
-          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 bg-(--bg-page)/90 px-3 py-2 dark:bg-(--bg-card)/90 text-center text-xs text-(--color-text-muted)">
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-(--bg-page)/90 px-3 py-2 dark:bg-(--bg-card)/90 text-center text-xs text-(--color-text-muted)">
             {terminalClosedMessage(closedReasonOf(meta))}
             <ReconnectButton onClick={reconnect} />
           </div>

@@ -47,7 +47,7 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
   return (
     <div
       data-sidebar-foot={layout}
-      className={cn('flex shrink-0 items-center gap-0.5 pb-2 pl-1.5 pr-2 pt-1', drawer && 'pb-safe md:hidden')}
+      className={cn('flex shrink-0 items-center gap-0.5 pb-2 pl-2 pr-2 pt-1', drawer && 'pb-safe md:hidden')}
     >
       <button
         type="button"

@@ -33,7 +33,7 @@ export const MENU_SEPARATOR_CLASS = 'my-1 border-t border-(--color-border-subtle
  * the text size and any width cap.
  */
 export const BACK_CHIP_CLASS =
-  'inline-flex min-w-0 items-center gap-0.5 rounded-md bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-(--color-text-muted) transition-colors hover:text-(--color-text)'
+  'inline-flex min-w-0 items-center gap-0.5 rounded-md bg-(--bg-key) py-0.5 pl-0.5 pr-2 text-(--color-text-muted) transition-colors hover:text-(--color-text)'
 
 /**
  * A small heading over a group of menu rows (a provider's models). It sits
@@ -43,11 +43,11 @@ export const BACK_CHIP_CLASS =
 export const MENU_GROUP_HEADING_CLASS = 'px-2 pb-0.5 pt-1 text-meta text-(--color-text-muted) select-none'
 
 /** A group of menu rows under a heading: apart from the group above it. */
-export const MENU_GROUP_CLASS = 'not-first:mt-1.5'
+export const MENU_GROUP_CLASS = 'not-first:mt-2'
 
 /**
  * A menu group's label ("Group by", "Groups", "Folders"): sentence case in
  * the muted tone, regular weight, the same in every menu and sheet.
  * Callers keep it ``aria-hidden`` and name the group with ``aria-label``.
  */
-export const MENU_LABEL_CLASS = 'px-2 pb-0.5 pt-1.5 text-meta text-(--color-text-muted)'
+export const MENU_LABEL_CLASS = 'px-2 pb-0.5 pt-2 text-meta text-(--color-text-muted)'

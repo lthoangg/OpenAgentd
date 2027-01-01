@@ -44,7 +44,7 @@ export interface GitReviewSubPanelProps {
   onFileActions: (file: ChangedFileInfo, at?: Point) => void
 }
 
-const NOTICE_CLASS = 'border-b border-(--color-border-subtle) bg-(--color-warning-subtle) px-3 py-1.5 text-xs text-(--accent-orange-text)'
+const NOTICE_CLASS = 'border-b border-(--color-border-subtle) bg-(--color-warning-subtle) px-3 py-2 text-xs text-(--accent-orange-text)'
 
 /** An expanded row's diff: fetched for this file alone, only while open. */
 function ChangedFileDiff({ workspace, path }: { workspace: string; path: string }) {

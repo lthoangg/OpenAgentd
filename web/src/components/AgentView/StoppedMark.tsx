@@ -11,7 +11,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 export function StoppedMark({ resumable }: { resumable: boolean }) {
   const workspace = useAgentStore((s) => s._workspace)
   return (
-    <div role="note" aria-label="Stopped" className="flex items-center gap-1.5 text-xs text-(--color-text-muted)">
+    <div role="note" aria-label="Stopped" className="flex items-center gap-2 text-xs text-(--color-text-muted)">
       <Square size={12} aria-hidden="true" className="shrink-0 fill-current" />
       <span>Stopped</span>
       {resumable && workspace && (

@@ -30,7 +30,7 @@ export function PlanApprovalRow({ revision, keepGoing, timestamp }: { revision: 
         type="button"
         onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}
         title={timestamp ? `${formatFullDateTime(timestamp)} · Open plan` : 'Open plan'}
-        className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) focus-visible:outline-offset-2 pointer-coarse:min-h-10"
+        className="inline-flex min-h-8 max-w-full items-center gap-2 rounded-control bg-(--bg-key) px-3 text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) focus-visible:outline-offset-2 pointer-coarse:min-h-10"
       >
         <Check size={13} aria-hidden="true" className="shrink-0 text-(--accent-green-text)" />
         <span className="min-w-0 truncate">

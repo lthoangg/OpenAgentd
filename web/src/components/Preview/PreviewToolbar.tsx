@@ -86,7 +86,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
         data-preview-toolbar="slim"
         aria-label={`Show the preview tools: ${name}${errors ? `, ${errors} ${errors === 1 ? 'error' : 'errors'}` : ''}`}
         onClick={props.onExpand}
-        className="order-last flex min-h-8 w-full shrink-0 items-center justify-center gap-1.5 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-meta text-(--color-text-muted)"
+        className="order-last flex min-h-8 w-full shrink-0 items-center justify-center gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-meta text-(--color-text-muted)"
       >
         <span className="min-w-0 truncate">{name}</span>
         {errors > 0 && (
@@ -148,7 +148,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
         // A phone's button is plain like the tools beside it, and takes the
         // pressed keycap fill while a fixed size is chosen: the page is then
         // not at the phone's own width.
-        className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !props.fixedSize && 'bg-transparent! text-(--color-text-muted)!') : 'shrink-0 gap-1 rounded-md px-1.5 text-meta'}
+        className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !props.fixedSize && 'bg-transparent! text-(--color-text-muted)!') : 'shrink-0 gap-1 rounded-md px-2 text-meta'}
         trigger={null}
         // The icon always; the size's name once the panel has room for it.
         renderValue={() => (
@@ -184,7 +184,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
             aria-pressed={props.commenting}
             onClick={props.onComment}
             disabled={props.commentDisabled}
-            className={cn('h-11! gap-1.5 rounded-full! px-3 text-meta [&_svg]:size-5!', props.commenting && 'bg-(--bg-key) text-(--color-text)')}
+            className={cn('h-11! gap-2 rounded-full! px-3 text-meta [&_svg]:size-5!', props.commenting && 'bg-(--bg-key) text-(--color-text)')}
           >
             <MessageSquare size={14} aria-hidden="true" />
             {/* With Rotate beside it the row has no room for the word. */}

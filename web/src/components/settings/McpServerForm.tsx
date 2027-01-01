@@ -93,7 +93,7 @@ export function McpServerForm({
       {/* The first question, then only that half's fields ───────────── */}
       {/* The heading names the part; the question is the control's own label. */}
       <PanelSection title="Connection">
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <SegmentedControl
             label="How does it connect?"
             value={viaAddress ? 'address' : 'program'}
@@ -205,8 +205,8 @@ export function McpServerForm({
 
       {/* What most connectors never change ─────────────────────────── */}
       <PanelSection title="Options">
-        <div className="flex flex-col gap-5">
-          <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <div className="grid gap-x-4 gap-y-6 md:grid-cols-2">
             {/* Not "Status": that is the running connection, in its own card. */}
             <Field
               label="Turned on"
@@ -254,7 +254,7 @@ export function McpServerForm({
               />
 
               {value.oauthEnabled && (
-                <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
+                <div className="grid gap-x-4 gap-y-6 md:grid-cols-2">
                   <Field
                     label="Client ID"
                     htmlFor="mcp-client-id"
@@ -364,7 +364,7 @@ function PairListField({
   const append = () => onChange([...pairs, { key: '', value: '' }])
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <span className="text-xs text-(--color-text)">{label}</span>
         <Button
@@ -380,9 +380,9 @@ function PairListField({
       {pairs.length === 0 ? (
         <p className="text-meta text-(--color-text-muted)">None.</p>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           {pairs.map((pair, idx) => (
-            <div key={idx} className="grid gap-1.5 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+            <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
               <Input
                 value={pair.key}
                 onChange={(e) => setAt(idx, { key: e.target.value })}

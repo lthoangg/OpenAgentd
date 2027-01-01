@@ -27,7 +27,7 @@ export function useSchedulerChrome(): SchedulerChrome {
  */
 export function useSchedulerPaneHeaderClass(): string {
   return useSchedulerChrome() === 'dock'
-    ? `${CANVAS_TOOLBAR_CLASS} py-1.5 [&>*]:min-w-0 [&>*]:flex-1`
+    ? `${CANVAS_TOOLBAR_CLASS} py-2 [&>*]:min-w-0 [&>*]:flex-1`
     : 'border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-3 @xl:px-6'
 }
 

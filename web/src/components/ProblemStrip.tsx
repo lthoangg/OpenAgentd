@@ -19,14 +19,14 @@ export function ProblemStrip({ strip }: { strip: Problem }) {
     <div
       role={strip.severity === 'info' ? 'status' : 'alert'}
       data-problem-strip={strip.severity}
-      className={cn('mx-3 mt-2.5 flex min-h-8 shrink-0 items-center gap-2.5 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-1 rounded-(--radius-control) py-1 pr-1.5 pl-3 text-xs', TONE[strip.severity])}
+      className={cn('mx-3 mt-3 flex min-h-8 shrink-0 items-center gap-2 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-1 rounded-(--radius-control) py-1 pr-2 pl-3 text-xs', TONE[strip.severity])}
     >
       {strip.busy && (
         <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-[1.5px] border-current border-t-transparent motion-safe:animate-spin" />
       )}
       <p className="min-w-0 flex-1 truncate max-sm:flex-auto max-sm:py-1 max-sm:whitespace-normal">{strip.text}</p>
       {strip.actions && (
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           {strip.actions.map((action) => (
             <Button key={action.label} type="button" size="xs" variant={action.quiet ? 'quiet' : 'secondary'} disabled={action.disabled} onClick={action.run}>
               {action.label}

@@ -147,7 +147,7 @@ function TabsTrigger({ className, value, id, type = 'button', onClick, onKeyDown
       aria-controls={`${groupId}-${encodeURIComponent(value)}-panel`}
       tabIndex={active ? 0 : -1}
       className={cn(
-        'relative inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap transition-colors',
+        'relative inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap transition-colors',
         TABS_TRIGGER_SIZE[size],
         'focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50',
         // Its own thumb until the list's thumb is drawn.

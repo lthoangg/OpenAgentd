@@ -89,7 +89,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
     body = filtered ? (
       <EmptyState
         fill={false}
-        className="px-6 py-12"
+        className="px-6 py-8"
         icon={SearchX}
         title="No turns match these filters"
         body="Try a longer range or clear the filters."
@@ -98,7 +98,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
     ) : (
       <EmptyState
         fill={false}
-        className="px-6 py-12"
+        className="px-6 py-8"
         icon={ChartColumn}
         title="No usage yet"
         body="Spend, turns, and traces appear here after an agent runs."

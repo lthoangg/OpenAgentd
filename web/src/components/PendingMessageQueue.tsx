@@ -23,7 +23,7 @@ const NO_IDS: string[] = []
 
 function QueuedAttachmentList({ attachments }: { attachments: MessageAttachment[] }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
+    <div className="mt-2 flex flex-wrap gap-2">
       {attachments.map((att, i) => (
         <span
           key={`${att.original_name ?? att.filename ?? 'file'}-${i}`}
@@ -101,7 +101,7 @@ function QueuedSenderChip({ sender }: { sender: QueuedSender }) {
     <button
       type="button"
       onClick={() => requestOpenSession({ sessionId: sender.sessionId, workspace: sender.workspace })}
-      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-1.5 text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
+      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-2 text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
       title={`Sent by the agent in ${sender.workspace || sender.workspaceName}`}
       aria-label={`Open the sending session in ${sender.workspaceName}`}
       data-sent-from
@@ -144,7 +144,7 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
   return (
     // Queued from the composer: it rises into place like a sent prompt.
     <div className="oa-rise-in flex justify-end">
-      <div className="flex max-w-full flex-col items-end gap-1.5 md:max-w-[78%]">
+      <div className="flex max-w-full flex-col items-end gap-2 md:max-w-[78%]">
         <div className="flex max-w-full items-start gap-2">
           <QueuedMessageContent content={content} attachments={attachments} />
           <div className="mt-1 flex shrink-0 flex-col gap-0.5">
@@ -214,7 +214,7 @@ function QueuedPhoneBubble({ id, content, label, onEdit, onSendNow }: {
         aria-label={`Edit queued message: ${text.replace(/\s+/g, ' ')}`}
         onClick={() => { void onEdit() }}
         disabled={busy}
-        className="min-w-0 max-w-[85%] rounded-control bg-(--bg-key) px-3 py-2.5 text-left text-sm leading-relaxed text-(--color-text) transition-transform duration-(--motion-instant) active:scale-[0.98] motion-reduce:active:scale-100"
+        className="min-w-0 max-w-[85%] rounded-control bg-(--bg-key) px-3 py-2 text-left text-sm leading-relaxed text-(--color-text) transition-transform duration-(--motion-instant) active:scale-[0.98] motion-reduce:active:scale-100"
       >
         <span className="line-clamp-4 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</span>
       </button>
@@ -285,7 +285,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
   const Item = isPhone ? QueuedPhoneBubble : QueuedBubble
 
   return (
-    <div className={isPhone ? 'flex flex-col gap-2.5' : 'flex flex-col gap-3'}>
+    <div className={isPhone ? 'flex flex-col gap-2' : 'flex flex-col gap-3'}>
       {messages.map((msg) => (
         <Item
           key={msg.id}

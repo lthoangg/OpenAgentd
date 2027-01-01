@@ -50,7 +50,7 @@ function reason(cause: unknown): string {
 
 type View = 'diagram' | 'code'
 
-const TOGGLE_CLASS = 'h-5 rounded-xs px-1.5 text-meta text-(--color-text-muted) hover:text-(--color-text) aria-pressed:bg-(--bg-card) aria-pressed:text-(--color-text)'
+const TOGGLE_CLASS = 'h-5 rounded-xs px-2 text-meta text-(--color-text-muted) hover:text-(--color-text) aria-pressed:bg-(--bg-card) aria-pressed:text-(--color-text)'
 
 function MermaidFullscreen({ source, onClose }: { source: string; onClose: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -157,9 +157,9 @@ export function MermaidBlock({ source }: { source: string }) {
       data-slot="mermaid-block"
       onContextMenu={chatMenu.onContextMenu}
       onKeyDown={chatMenu.onKeyDown}
-      className="group relative my-1.5 overflow-hidden bg-(--bg-card)"
+      className="group relative my-2 overflow-hidden bg-(--bg-card)"
     >
-      <div className="flex items-center justify-between gap-3 bg-(--bg-key) py-0.5 pr-1.5 pl-3">
+      <div className="flex items-center justify-between gap-3 bg-(--bg-key) py-0.5 pr-2 pl-3">
         <div className="flex min-w-0 items-center gap-2">
           <span className="font-mono text-meta text-(--color-text-muted)">mermaid</span>
           {!failed && (
@@ -180,7 +180,7 @@ export function MermaidBlock({ source }: { source: string }) {
         </div>
       </div>
       {failed && (
-        <p role="alert" className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-3 py-1.5 text-xs text-(--color-text-muted)">
+        <p role="alert" className="flex items-center gap-2 border-b border-(--color-border-subtle) px-3 py-2 text-xs text-(--color-text-muted)">
           <AlertCircle size={12} aria-hidden="true" className="shrink-0 text-(--color-error)" />
           <span className="min-w-0 break-words">Couldn't draw this diagram: {state.reason}</span>
         </p>
@@ -193,7 +193,7 @@ export function MermaidBlock({ source }: { source: string }) {
         <div ref={hostRef} className="w-full" />
       </div>
       {showCode && (
-        <pre className="overflow-auto px-3 py-2.5 font-mono text-code leading-relaxed text-(--color-text)">
+        <pre className="overflow-auto px-3 py-2 font-mono text-code leading-relaxed text-(--color-text)">
           <code>{source}</code>
         </pre>
       )}

@@ -38,7 +38,7 @@ export function MobileHeaderAction({
   )
   if (phone) {
     return (
-      <PhoneBarButton label={label} onClick={onClick} disabled={disabled || !onClick} aria-pressed={active} className={cn(badge > 0 && 'w-auto! gap-1.5 px-2.5')}>
+      <PhoneBarButton label={label} onClick={onClick} disabled={disabled || !onClick} aria-pressed={active} className={cn(badge > 0 && 'w-auto! gap-2 px-3')}>
         {count}
         <Icon aria-hidden="true" />
       </PhoneBarButton>
@@ -55,7 +55,7 @@ export function MobileHeaderAction({
             onClick={onClick}
             disabled={disabled || !onClick}
             aria-pressed={active}
-            className={cn('relative touch-hit', badge > 0 && 'w-auto! gap-1.5 px-2!', active && 'bg-(--bg-key) text-(--color-text)')}
+            className={cn('relative touch-hit', badge > 0 && 'w-auto! gap-2 px-2!', active && 'bg-(--bg-key) text-(--color-text)')}
             aria-label={label}
           >
             {count}

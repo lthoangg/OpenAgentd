@@ -151,7 +151,7 @@ export function WorkspacePicker({
         <span className="min-w-0 truncate">{label}</span>
       </PopoverTrigger>
       <PopoverContent sheet="Workspace" align="start" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
-        <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5 pt-1">
+        <div className="flex items-center gap-2 border-b border-(--color-border-subtle) px-2 pb-2 pt-1">
           <input
             autoFocus={hasFinePointer()}
             value={query}
@@ -174,7 +174,7 @@ export function WorkspacePicker({
         </div>
         <div id={listId} role="listbox" aria-label="Workspaces" className="max-h-72 scroll-y pt-1">
           {options.length === 0 && (
-            <p className="px-2 py-1.5 text-xs text-(--color-text-muted)">No workspace matches</p>
+            <p className="px-2 py-2 text-xs text-(--color-text-muted)">No workspace matches</p>
           )}
           {options.map((option, index) => {
             const selected = sameWorkspacePath(option.path, workspace)

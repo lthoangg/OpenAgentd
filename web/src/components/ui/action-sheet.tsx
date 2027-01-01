@@ -99,7 +99,7 @@ export function ActionSheet({ open, onClose, title, description, items, children
       >
         {swatch && <span aria-hidden="true" className="flex shrink-0">{swatch}</span>}
         {hint ? (
-          <span className="flex min-w-0 flex-1 flex-col py-1.5">
+          <span className="flex min-w-0 flex-1 flex-col py-2">
             <span className="truncate">{label}</span>
             <span className="truncate text-xs text-(--color-text-muted)">{hint}</span>
           </span>

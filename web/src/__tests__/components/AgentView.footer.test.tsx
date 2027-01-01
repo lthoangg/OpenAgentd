@@ -351,7 +351,7 @@ describe("AgentView — AssistantFooter", () => {
         currentBlocks: [],
         isWorking: true,
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeNull()
     })
 
@@ -359,7 +359,7 @@ describe("AgentView — AssistantFooter", () => {
       const { container } = renderStream({
         blocks: [userBlock("u1", "Hello"), userBlock("u2", "World")],
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeNull()
     })
 
@@ -367,7 +367,7 @@ describe("AgentView — AssistantFooter", () => {
       const { container } = renderStream({
         blocks: [],
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeNull()
     })
 
@@ -385,7 +385,7 @@ describe("AgentView — AssistantFooter", () => {
           toolBlock("tool1", "read"),
         ],
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeNull()
     })
   })
@@ -488,7 +488,7 @@ describe("AgentView — AssistantFooter", () => {
       const { container } = renderStream({
         blocks: [block],
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeTruthy()
       const timeEl = Array.from(footer?.querySelectorAll("span") ?? []).find((el) =>
         /\d+:\d+/.test(el.textContent ?? ""),
@@ -524,7 +524,7 @@ describe("AgentView — AssistantFooter", () => {
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeTruthy()
       // Check that there's no footer with timestamp
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       const timeSpan = Array.from(footer?.querySelectorAll("span") ?? []).find((el) =>
         /\d+:\d+/.test(el.textContent ?? ""),
       )
@@ -541,7 +541,7 @@ describe("AgentView — AssistantFooter", () => {
       })
       // The last non-user block is the text block, so it should have a timestamp
       // But since we didn't add one, there should be no timestamp rendered
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       const timeSpan = Array.from(footer?.querySelectorAll("span") ?? []).find((el) =>
         /\d+:\d+/.test(el.textContent ?? ""),
       )
@@ -566,7 +566,7 @@ describe("AgentView — AssistantFooter", () => {
         ],
       })
       // The footer renders for its duration; the time is in its details.
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeTruthy()
       expect(screen.getByRole("button", { name: /Turn details/ }).getAttribute("aria-label")).toContain(formatTime(date))
     })
@@ -584,7 +584,7 @@ describe("AgentView — AssistantFooter", () => {
           response,
         ],
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeTruthy()
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeTruthy()
@@ -618,7 +618,7 @@ describe("AgentView — AssistantFooter", () => {
       })
       const copyBtn = screen.queryByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeNull()
-      expect(container.querySelector(".mt-1.flex.items-center.gap-1\\.5")).toBeNull()
+      expect(container.querySelector(".mt-1.flex.items-center.gap-2")).toBeNull()
     })
   })
 
@@ -629,7 +629,7 @@ describe("AgentView — AssistantFooter", () => {
         currentBlocks: [textBlock("b1", "Streaming response")],
         isWorking: true,
       })
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeNull()
     })
 
@@ -671,7 +671,7 @@ describe("AgentView — AssistantFooter", () => {
       })
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeTruthy()
-      const footer = container.querySelector(".mt-1.flex.items-center.gap-1\\.5")
+      const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeTruthy()
     })
   })

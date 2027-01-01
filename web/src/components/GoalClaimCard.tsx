@@ -129,7 +129,7 @@ export const GoalClaimCard = memo(function GoalClaimCard({ args, result, done, a
         <span className="text-xs text-(--color-text-muted)">Goal check</span>
         <Chip tone={outcome.tone} dot={outcome.dot} role={claim.kind === 'checking' ? 'status' : undefined}>{outcomeLabel}</Chip>
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5 px-3 pt-1 pb-2.5">
+      <div className="flex min-w-0 flex-col gap-2 px-3 pt-1 pb-2">
         {claim.kind === 'checking' && (
           <span className="text-xs leading-relaxed text-(--color-text-muted)">A separate check is reviewing the claim.</span>
         )}

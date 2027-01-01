@@ -69,7 +69,7 @@ export function OpeningScreen({ title, withComposer = false }: { title: string; 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-hidden">
-        <div className={`mx-auto px-3 py-5 sm:px-4 sm:py-6 ${column}`}>
+        <div className={`mx-auto px-3 py-6 sm:px-4 sm:py-6 ${column}`}>
           <TranscriptSkeleton label={title} />
         </div>
       </div>

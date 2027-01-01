@@ -40,7 +40,7 @@ export function DeliveryMenu({ className, os, showShortcuts, onPick }: {
             aria-label={label}
             aria-keyshortcuts={shortcut.aria}
             onSelect={() => onPick(id)}
-            className="py-1.5"
+            className="py-2"
           >
             <span className="flex items-center gap-3">
               <span className="flex min-w-0 flex-1 flex-col">

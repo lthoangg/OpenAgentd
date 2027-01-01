@@ -47,7 +47,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
             </div>
           )}
         </div>
-        <div className="px-3 pb-10">
+        <div className="px-3 pb-8">
           {loading ? (
             <div className="flex flex-col gap-2" aria-label="Loading the Dashboard">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}

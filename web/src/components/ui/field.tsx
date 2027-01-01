@@ -1,6 +1,6 @@
 /**
  * Field — label + control + hint/error, the form field used on every panel.
- * Pair fields in grids with `gap-x-4 gap-y-5`.
+ * Pair fields in grids with `gap-x-4 gap-y-6`.
  *
  * Usage:
  *   <Field label="Name" required error={nameError} hint="…">

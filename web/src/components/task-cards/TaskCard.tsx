@@ -56,7 +56,7 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
       }}
       className="pointer-events-auto flex max-h-[min(28rem,calc(var(--app-vh,100svh)-8rem))] w-full flex-col overflow-hidden rounded-menu border border-(--color-border-subtle) bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) md:w-96"
     >
-      <header className="flex shrink-0 items-center gap-1 py-1.5 pr-1.5 pl-3.5">
+      <header className="flex shrink-0 items-center gap-1 py-2 pr-2 pl-4">
         <h2 id={titleId} className="min-w-0 flex-1 text-xs font-semibold">{title}</h2>
         {actions}
         {onFold ? (
@@ -65,8 +65,8 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
           </Button>
         ) : <CloseButton onClick={onClose} />}
       </header>
-      <div className="min-h-0 scroll-y overscroll-contain touch-pan-y px-3.5 pt-0.5 pb-3.5">{children}</div>
-      {footer && <footer className="shrink-0 border-t border-(--color-border-subtle) px-3.5 py-2.5">{footer}</footer>}
+      <div className="min-h-0 scroll-y overscroll-contain touch-pan-y px-4 pt-0.5 pb-3">{children}</div>
+      {footer && <footer className="shrink-0 border-t border-(--color-border-subtle) px-4 py-2">{footer}</footer>}
     </section>
   )
 }

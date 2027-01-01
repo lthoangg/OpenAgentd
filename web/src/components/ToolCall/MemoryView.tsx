@@ -53,19 +53,19 @@ export function MemoryView({ args, result, controls, onCollapse }: MemoryViewPro
       {change?.kind === 'delete-page' && (
         <div>
           <SectionHeader label="change" controls={controls} onCollapse={onCollapse} />
-          <p className="bg-(--color-diff-del-bg) px-3 py-2.5 font-mono text-xs text-(--color-diff-del-text)">Deletes the page</p>
+          <p className="bg-(--color-diff-del-bg) px-3 py-2 font-mono text-xs text-(--color-diff-del-text)">Deletes the page</p>
         </div>
       )}
       {change?.kind === 'page' && (
         <div>
           <SectionHeader label="new page" controls={controls} onCollapse={onCollapse} action={<CopyButton label="Copy page" text={change.content} />} />
-          <pre className={cn(BOX, 'whitespace-pre-wrap break-words px-3 py-2.5 text-(--color-text)')}>{change.content}</pre>
+          <pre className={cn(BOX, 'whitespace-pre-wrap break-words px-3 py-2 text-(--color-text)')}>{change.content}</pre>
         </div>
       )}
       {detail && (
         <div>
           <SectionHeader label="result" controls={controls} onCollapse={onCollapse} divided={Boolean(change)} action={<CopyButton label="Copy result" text={result ?? ''} />} />
-          <p className="whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2.5 text-xs leading-relaxed text-(--color-text)">{detail}</p>
+          <p className="whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2 text-xs leading-relaxed text-(--color-text)">{detail}</p>
         </div>
       )}
     </>

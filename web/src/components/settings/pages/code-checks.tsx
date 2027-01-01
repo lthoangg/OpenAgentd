@@ -86,7 +86,7 @@ function LanguageRow({ lang, enabled, downloads }: { lang: LspLanguage; enabled:
       data-language={lang.id}
       data-status={status}
       className={cn(
-        'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-3 py-2.5 md:grid-cols-[10rem_minmax(0,1fr)_auto] md:px-4 md:py-3',
+        'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-3 py-2 md:grid-cols-[10rem_minmax(0,1fr)_auto] md:px-4 md:py-3',
         !enabled && 'opacity-60',
       )}
     >
@@ -106,7 +106,7 @@ function LanguageRow({ lang, enabled, downloads }: { lang: LspLanguage; enabled:
         {missing ? <MissingLine lang={lang} downloads={downloads} /> : <p className={cn('mt-0.5', TEXT.hint)}>{sourceWords(lang)}</p>}
       </div>
       <p
-        className="col-start-2 row-start-1 flex items-center gap-1.5 self-start pt-0.5 text-meta whitespace-nowrap text-(--color-text-muted) md:col-start-3"
+        className="col-start-2 row-start-1 flex items-center gap-2 self-start pt-0.5 text-meta whitespace-nowrap text-(--color-text-muted) md:col-start-3"
       >
         <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', DOT[status])} />
         {statusWord(status, lang.running)}
@@ -146,7 +146,7 @@ export function CodeChecksSection() {
               <LanguageRow key={lang.id} lang={lang} enabled={enabled} downloads={data?.downloads_enabled ?? false} />
             ))}
           </div>
-          <p className={cn('px-3 pb-2.5 md:px-4', TEXT.subtle)}>Other languages are not checked.</p>
+          <p className={cn('px-3 pb-2 md:px-4', TEXT.subtle)}>Other languages are not checked.</p>
         </div>
       )}
     </PanelSection>

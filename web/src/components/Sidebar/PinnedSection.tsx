@@ -46,7 +46,7 @@ export function PinnedSection({
   if (shown.length === 0) return null
   return (
     <Collapsible open={sessions.length > 0}>
-    <section aria-label="Pinned" data-list-section="" className="shrink-0 pb-1.5">
+    <section aria-label="Pinned" data-list-section="" className="shrink-0 pb-2">
       <SidebarHeading
         label="Pinned"
         count={shown.length}
@@ -55,7 +55,7 @@ export function PinnedSection({
         controls={listId}
       />
       <Collapsible open={!collapsed}>
-        <div ref={listRef} id={listId} className="relative space-y-px px-1.5">
+        <div ref={listRef} id={listId} className="relative space-y-px px-2">
           {shown.map((session) => (
             <LeadSessionRow
               key={session.id}

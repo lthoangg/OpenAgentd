@@ -181,11 +181,11 @@ function Permissions({ bundle }: { bundle: PluginBundle }) {
   if (p.credentials && p.credentials.length > 0) lines.push({ label: 'Credentials', body: list(p.credentials) })
   if (lines.length === 0) return <None>None requested</None>
   return (
-    <ul className="space-y-1.5">
+    <ul className="space-y-2">
       {lines.map((line) => (
         <li key={line.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
           <span className={TEXT.hint}>{line.label}</span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">{line.body}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{line.body}</span>
         </li>
       ))}
     </ul>
@@ -304,7 +304,7 @@ function BundleRow({
           controls={detailsId}
           onClick={() => setExpanded((open) => !open)}
           // The row's wash is on the whole grid, so the button draws none of its own.
-          className="col-start-1 row-start-1 min-h-12 bg-transparent! pr-3 max-sm:min-h-0 max-sm:pb-1.5"
+          className="col-start-1 row-start-1 min-h-12 bg-transparent! pr-3 max-sm:min-h-0 max-sm:pb-2"
         >
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -318,12 +318,12 @@ function BundleRow({
           </span>
         </DisclosureButton>
 
-        <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 pr-3 max-sm:col-start-1 max-sm:row-start-2 max-sm:pr-4 max-sm:pb-3 max-sm:pl-10">
+        <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-2 pr-3 max-sm:col-start-1 max-sm:row-start-2 max-sm:pr-4 max-sm:pb-3 max-sm:pl-10">
           <Chip tone={status.tone} title={`state: ${bundle.state}`}>{status.label}</Chip>
           {bundle.warnings.length > 0 && <Chip tone="warning">{plural(bundle.warnings.length, 'warning')}</Chip>}
         </div>
 
-        <div className="col-start-3 row-start-1 flex items-center pr-4 max-sm:col-start-2 max-sm:items-start max-sm:pt-2.5">
+        <div className="col-start-3 row-start-1 flex items-center pr-4 max-sm:col-start-2 max-sm:items-start max-sm:pt-2">
           <Switch
             checked={bundle.enabled}
             disabled={busy || locked}

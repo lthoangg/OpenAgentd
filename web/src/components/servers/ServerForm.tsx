@@ -103,7 +103,7 @@ export function ServerForm({
       }}
     >
       {sheet ? <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader> : <p className={cn('px-4 pt-4', TEXT.title)}>{title}</p>}
-      <div ref={fieldsRef} className={cn('grid gap-y-5', sheet ? 'py-2' : 'px-4 py-4')}>
+      <div ref={fieldsRef} className={cn('grid gap-y-6', sheet ? 'py-2' : 'px-4 py-4')}>
         <Field label="Address" htmlFor="app-backend-url">
           <Input
             ref={urlRef}

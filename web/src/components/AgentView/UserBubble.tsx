@@ -132,7 +132,7 @@ function useRenderedLines(ref: React.RefObject<HTMLElement | null>, text: string
 export type OpenSessionHandler = (sessionId: string, workspace: string) => void
 
 const SOURCE_CHIP_CLASS =
-  'inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-1.5 text-meta text-(--color-text-muted) pointer-coarse:min-h-9'
+  'inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-2 text-meta text-(--color-text-muted) pointer-coarse:min-h-9'
 
 /**
  * The chip above a prompt another session wrote: plain text, or, with
@@ -360,7 +360,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       type="button"
       onClick={onOpen}
       title={item.name}
-      className="flex max-w-full min-w-0 items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover)"
+      className="flex max-w-full min-w-0 items-center gap-2 rounded-control bg-(--bg-key) px-3 py-2 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover)"
     >
       <span className="shrink-0 text-(--color-text-muted)">
         <FileTypeIcon name={item.name} size={14} />
@@ -499,11 +499,11 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     )
     return (
       <div className="group mb-3 flex justify-start">
-        <div className="flex max-w-full flex-col items-start gap-1.5 md:max-w-[85%]">
+        <div className="flex max-w-full flex-col items-start gap-2 md:max-w-[85%]">
           {/* Opened, the report's header pins while the report scrolls under it. */}
           <div
             ref={report.anchorRef}
-            className={cn('flex max-w-full items-center gap-1.5 px-0.5 text-xs text-(--color-text-muted)', reportExpanded && cn(PINNED_HEADER, 'self-stretch bg-(--bg-page)'))}
+            className={cn('flex max-w-full items-center gap-2 px-0.5 text-xs text-(--color-text-muted)', reportExpanded && cn(PINNED_HEADER, 'self-stretch bg-(--bg-page)'))}
           >
             {linked ? (
               <>
@@ -524,7 +524,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               aria-expanded={reportExpanded}
               aria-controls={reportExpanded ? reportBodyId : undefined}
               aria-label={`${reportExpanded ? 'Collapse' : 'Expand'} ${reply ? 'reply' : 'report'} from ${fromAgent}`}
-              className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
+              className="-mx-1 flex min-w-0 items-center gap-2 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
             >
               {!reply && <span className="shrink-0 text-meta text-(--color-text-muted)">Report from</span>}
               <Chip mono className="min-w-0">{fromAgent}</Chip>
@@ -538,7 +538,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             <CopyButton label={linked ? 'Copy reply' : 'Copy report'} text={content} className="ml-0.5" />
           </div>
           {!linked && <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
-            <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
+            <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-4 py-2 text-sm leading-relaxed text-(--color-text)">
               <MarkdownBlock content={content} />
             </div>
           </Collapsible>}
@@ -554,7 +554,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     >
       {/* One hover region: the prompt, what is attached to it, and its row. */}
       <div
-        className={cn('flex max-w-full flex-col items-end gap-1.5 md:max-w-[min(78%,38rem)]', isPhone && '[-webkit-touch-callout:none]')}
+        className={cn('flex max-w-full flex-col items-end gap-2 md:max-w-[min(78%,38rem)]', isPhone && '[-webkit-touch-callout:none]')}
         onMouseEnter={() => setRowShown(true)}
         onMouseLeave={() => setRowShown(false)}
         {...(isPhone ? longPress : {})}
@@ -571,7 +571,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               floating layer (see DESIGN.md — Elevation & Depth). It clips
               rather than hides overflow, so the collapse button can pin. */}
           {text && (
-          <div data-user-bubble-text="" className="relative min-w-0 max-w-full overflow-clip rounded-control bg-(--bg-key) px-3 py-2.5 text-sm leading-relaxed text-(--color-text) selectable-text">
+          <div data-user-bubble-text="" className="relative min-w-0 max-w-full overflow-clip rounded-control bg-(--bg-key) px-3 py-2 text-sm leading-relaxed text-(--color-text) selectable-text">
            {/* Expand / collapse button — top-right inside the bubble, on a rail
                as tall as the bubble so an expanded message keeps it in view. */}
            {needsCollapse && (

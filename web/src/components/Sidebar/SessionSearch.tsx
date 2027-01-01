@@ -138,7 +138,7 @@ export function SessionSearch({
           // The phone: iOS's search bar, the field easing in and Cancel
           // sliding in beside it, on the page's own inset.
           ? 'flex shrink-0 items-center gap-2 px-3 pt-1 pb-2 animate-in fade-in-0 slide-in-from-top-1 animation-duration-(--motion-base) ease-(--ease-out)'
-          : 'shrink-0 px-1.5 pb-1'}
+          : 'shrink-0 px-2 pb-1'}
       >
         <SearchBar
           ref={inputRef}
@@ -176,7 +176,7 @@ export function SessionSearch({
         ref={resultsRef}
         role="region"
         aria-label="Search results"
-        className={cancel ? 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-2 animate-in fade-in-0 animation-duration-(--motion-base)' : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'}
+        className={cancel ? 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-2 animate-in fade-in-0 animation-duration-(--motion-base)' : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2'}
         onKeyDown={(event) => {
           // ↑ from the first result goes back to the field; the sidebar walks the rest.
           if (event.key === 'ArrowUp' && event.target === firstResult()) {
@@ -190,7 +190,7 @@ export function SessionSearch({
             compact
             icon={Search}
             title={`No sessions match "${query}"`}
-            className="px-1.5 py-1"
+            className="px-2 py-1"
             action={(
               <button
                 type="button"
@@ -207,21 +207,21 @@ export function SessionSearch({
         )}
         {recent.length > 0 && (
           <>
-            <h3 id="session-search-recent" className="pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-muted)">Recently opened</h3>
+            <h3 id="session-search-recent" className="pl-6 pr-2 pt-2 pb-1 text-meta text-(--color-text-muted)">Recently opened</h3>
             <ul aria-labelledby="session-search-recent" className="space-y-px">{recent.map(renderRow)}</ul>
           </>
         )}
         {grouped ? (
           results.length > 0 && (
             <>
-              <p className="pl-6 pr-1.5 pt-1 pb-1 text-meta text-(--color-text-muted)">
+              <p className="pl-6 pr-2 pt-1 pb-1 text-meta text-(--color-text-muted)">
                 {plural(results.length, 'result')} · {plural(groups.length, 'workspace')}
               </p>
               {groups.map((group) => {
                 const name = workspaceName(group.path)
                 return (
                   <section key={group.path}>
-                    <h3 className="truncate pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-muted)">
+                    <h3 className="truncate pl-6 pr-2 pt-2 pb-1 text-meta text-(--color-text-muted)">
                       {name} · {group.sessions.length}
                     </h3>
                     <ul aria-label={`${name}, ${plural(group.sessions.length, 'session')}`} className="space-y-px">
@@ -236,7 +236,7 @@ export function SessionSearch({
           <ul className="space-y-px">{results.map(renderRow)}</ul>
         )}
         {hasMore && (
-          <p className="px-1.5 py-1 text-meta text-(--color-text-muted)">Showing the newest matches; type more to narrow.</p>
+          <p className="px-2 py-1 text-meta text-(--color-text-muted)">Showing the newest matches; type more to narrow.</p>
         )}
       </div>
     </div>

@@ -40,7 +40,7 @@ function RunInTerminalButton({ command }: { command: string }) {
 export function CodeBlock({ children, language, rawText, noHeader = false, runnable = true }: CodeBlockProps) {
   if (noHeader) {
     return (
-      <pre className="overflow-auto px-3 py-2.5 font-mono text-code leading-relaxed text-(--color-text)">
+      <pre className="overflow-auto px-3 py-2 font-mono text-code leading-relaxed text-(--color-text)">
         <code>{children}</code>
       </pre>
     )
@@ -49,11 +49,11 @@ export function CodeBlock({ children, language, rawText, noHeader = false, runna
   return (
     <div
       data-slot="code-block"
-      className="relative my-1.5 overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-page)"
+      className="relative my-2 overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-page)"
     >
       {/* Every block has a header with Copy at rest (muted), the same
           control the tool sections use; a bare fence is captioned "text". */}
-      <div data-copy-skip="" className="flex select-none items-center justify-between gap-3 border-b border-(--color-border-subtle) bg-(--bg-key) py-0.5 pr-1.5 pl-3">
+      <div data-copy-skip="" className="flex select-none items-center justify-between gap-3 border-b border-(--color-border-subtle) bg-(--bg-key) py-0.5 pr-2 pl-3">
         <span className="font-mono text-meta text-(--color-text-muted)">
           {language || 'text'}
         </span>
@@ -62,7 +62,7 @@ export function CodeBlock({ children, language, rawText, noHeader = false, runna
           <CopyButton label="Copy code" text={rawText} />
         </span>
       </div>
-      <pre className="overflow-auto px-3 py-2.5 font-mono text-code leading-relaxed text-(--color-text)">
+      <pre className="overflow-auto px-3 py-2 font-mono text-code leading-relaxed text-(--color-text)">
         <code>{children}</code>
       </pre>
     </div>

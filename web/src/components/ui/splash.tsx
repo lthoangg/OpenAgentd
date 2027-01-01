@@ -36,13 +36,13 @@ export function Splash({ label, tone = 'status', pulse = false, title, message, 
   const status = tone === 'status'
   return (
     <div data-splash="" className={cn('mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)', className)}>
-      <div className="flex max-w-sm flex-col items-center gap-5 px-6 text-center">
+      <div className="flex max-w-sm flex-col items-center gap-6 px-6 text-center">
         <Mark size={88} pulse={pulse} title="OpenAgentd" className="text-(--color-text)" />
         <div
           role={tone}
           aria-label={status ? label : undefined}
           aria-live={status ? 'polite' : undefined}
-          className="flex flex-col items-center gap-1.5"
+          className="flex flex-col items-center gap-2"
         >
           {title && <h1 className="text-title font-semibold text-(--color-text)">{title}</h1>}
           {typeof message === 'string' ? <p className="text-sm text-(--color-text-muted)">{message}</p> : message}

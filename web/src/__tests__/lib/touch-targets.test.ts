@@ -136,8 +136,8 @@ describe('controls that measured under the size rule', () => {
     // The session rows' step: 36px on a tablet, the phone step on a phone.
     expect(readSrc('components/Sidebar/SessionRow.tsx')).toMatch(/className="flex h-6 [^"]*pointer-coarse:h-\(--spacing-list-row\)"/)
     const tree = readSrc('components/Sidebar/WorkspaceTree.tsx')
-    expect(tree).toContain("'group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control'")
-    expect(tree).toContain("'flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control")
+    expect(tree).toContain("'group mx-2 flex h-(--spacing-list-row) items-center rounded-control'")
+    expect(tree).toContain("'flex h-(--spacing-list-row) w-full items-center gap-2 rounded-control")
   })
 
   it('gives the row chip a 24px target with a mouse without changing the 20px pill', () => {
@@ -170,7 +170,7 @@ describe('controls that measured under the size rule', () => {
   it('spreads the session title over the whole title block, and a server row over its full height', () => {
     expect(src('AgentChatView/AgentChatHeader.tsx')).toMatch(/aria-label="Session info"[\s\S]{0,900}before:absolute before:inset-0 before:-bottom-px/)
     expect(src('phone/PhoneNavBar.tsx')).toMatch(/data-phone-nav-title="" className=\{cn\('relative flex min-w-0 flex-col justify-center self-stretch'/)
-    expect(src('servers/ServerRow.tsx')).toMatch(/onOpen && '-my-2\.5 cursor-pointer self-stretch py-2\.5 md:-my-3\.5 md:py-3\.5'/)
+    expect(src('servers/ServerRow.tsx')).toMatch(/onOpen && '-my-2 cursor-pointer self-stretch py-2 md:-my-3 md:py-3'/)
   })
 
   it('keeps Edit prompt and Copy prompt from sharing a target on a phone', () => {

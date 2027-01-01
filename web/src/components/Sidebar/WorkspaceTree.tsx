@@ -244,7 +244,7 @@ export function WorkspaceTree({
                     onClick={openActions}
                     aria-haspopup="dialog"
                     aria-label={`Actions for ${sourceLabel}`}
-                    className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-control pl-3 text-left text-xs font-semibold text-(--color-text-muted) transition-colors active:text-(--color-text)"
+                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-control pl-3 text-left text-xs font-semibold text-(--color-text-muted) transition-colors active:text-(--color-text)"
                   >
                     <span className="truncate">{sourceLabel}</span>
                     {sourceMissing && <MissingBadge />}
@@ -254,8 +254,8 @@ export function WorkspaceTree({
                 </h3>
                 {worktreeChip}
               </div>
-              {/* The card shares the list end's inset (``mx-1.5``). */}
-              <div data-workspace-card="" className="mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5">
+              {/* The card shares the list end's inset (``mx-2``). */}
+              <div data-workspace-card="" className="mx-2 overflow-hidden rounded-surface bg-(--bg-card) p-0.5">
                 {checkouts.selected && (
                   <FilterStrip
                     name={selectedWorktree?.name ?? 'Main workspace'}
@@ -286,7 +286,7 @@ export function WorkspaceTree({
 
         return (
           <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile && !inFold ? '' : undefined}>
-            <div className={cn('group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control', listRowSurface())}>
+            <div className={cn('group mx-2 flex h-(--spacing-list-row) items-center rounded-control', listRowSurface())}>
               {/* The chevron folds; the name opens. Keyboard users fold with
                   ←/→ on the name, so the chevron is not a Tab stop. Its
                   padding keeps it over the session guide below. */}
@@ -295,7 +295,7 @@ export function WorkspaceTree({
                 tabIndex={-1}
                 data-sidebar-workspace-toggle=""
                 onClick={() => toggleWorkspaceExpanded(path)}
-                className="flex h-full shrink-0 items-center rounded-control px-1.5 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:pr-4.75"
+                className="flex h-full shrink-0 items-center rounded-control px-2 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:pr-4.75"
                 aria-expanded={sourceIsExpanded}
                 aria-label={`${sourceIsExpanded ? 'Collapse' : 'Expand'} workspace ${sourceLabel}`}
               >
@@ -327,7 +327,7 @@ export function WorkspaceTree({
                         event.preventDefault()
                         setDesktopWorkspaceActions({ path, sessionPath: sessionTarget, x: event.clientX, y: event.clientY })
                       }}
-                      className="flex h-full min-w-0 flex-1 items-center gap-1.5 truncate rounded-control pr-1.5 text-left text-xs"
+                      className="flex h-full min-w-0 flex-1 items-center gap-2 truncate rounded-control pr-2 text-left text-xs"
                       aria-label={`Open workspace ${sourceLabel}`}
                       aria-description={sourceIsExpanded ? 'Expanded' : 'Collapsed'}
                     >
@@ -429,7 +429,7 @@ export function WorkspaceTree({
               {/* One level: every checkout's sessions hang off a single
                   guide under the chevron (the tree's one indent), status
                   marks under the folder. Expanding and collapsing fold the rows (height motion). */}
-              <div className="mr-1.5 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
+              <div className="mr-2 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
                 {checkouts.selected && sourceIsExpanded && (
                   // The active filter, named where its sessions are, with
                   // a one-step way back to every checkout.
@@ -469,7 +469,7 @@ export function WorkspaceTree({
           message="Couldn't load workspaces."
           retrying={workspaceTreeRetrying}
           onRetry={() => { void refetchWorkspaceTree() }}
-          className="mx-1.5 my-1"
+          className="mx-2 my-1"
         />
       )}
 
@@ -564,13 +564,13 @@ export function TreeSkeleton({ hold }: { hold: boolean }) {
     <div role="status" aria-label="Loading workspaces" className="oa-fade-in-late" data-sidebar-tree-loading="" data-hold={hold ? '' : undefined}>
       {SKELETON_WORKSPACES.map(({ name, sessions }) => (
         <div key={name} aria-hidden="true">
-          <div className="mx-1.5 flex h-(--spacing-list-row) items-center gap-1.5 pl-1.5">
+          <div className="mx-2 flex h-(--spacing-list-row) items-center gap-2 pl-2">
             <Skeleton className="size-3 shrink-0" />
             <Skeleton className={`h-3 ${name}`} />
           </div>
-          <div className="mr-1.5 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
+          <div className="mr-2 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
             {sessions.map((width) => (
-              <div key={width} className="flex h-(--spacing-list-row) items-center gap-1.5 px-1.5">
+              <div key={width} className="flex h-(--spacing-list-row) items-center gap-2 px-2">
                 <span className="flex size-3 shrink-0 items-center justify-center"><Skeleton className="size-1.5 rounded-full" /></span>
                 <Skeleton className={`h-2.5 ${width}`} />
               </div>
@@ -605,7 +605,7 @@ function FilterStrip({ name, prefix, dot, showAllLabel, onShowAll, className, ..
   className?: string
 } & { [key: `data-${string}`]: string }): ReactNode {
   return (
-    <div className={cn('flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-muted) pointer-coarse:h-9', className)} {...data}>
+    <div className={cn('flex h-6 items-center gap-2 px-2 text-meta text-(--color-text-muted) pointer-coarse:h-9', className)} {...data}>
       {dot && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: dot }} aria-hidden="true" />}
       <span className="min-w-0 flex-1 truncate">
         {prefix}<span className="font-mono text-(--color-text)">{name}</span>
@@ -673,7 +673,7 @@ function WorkspaceGroupSection({ name, dot, count, open, onToggle, page, childre
         onClick={onToggle}
         aria-expanded={open}
         className={cn(
-          'mx-1.5 flex h-(--spacing-list-row) w-[calc(100%-0.75rem)] items-center gap-1.5 rounded-control px-1.5 text-left font-semibold',
+          'mx-2 flex h-(--spacing-list-row) w-[calc(100%-0.75rem)] items-center gap-2 rounded-control px-2 text-left font-semibold',
           // On the page a workspace is itself a heading (muted), so its
           // group reads a step above it, in ink.
           page ? 'text-sm text-(--color-text)' : 'text-meta text-(--color-text-muted)',
@@ -707,13 +707,13 @@ function FoldedWorkspaces({ id, label, open, onToggle, page, divider, children, 
   return (
     <div className={page ? 'mt-3' : 'mt-1'} {...data}>
       {!page && divider && <div aria-hidden="true" className="mx-3 mb-1 border-t border-(--color-border-subtle)" />}
-      <div className={page ? 'mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-1.5'}>
+      <div className={page ? 'mx-2 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-2'}>
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={id}
-          className={cn('flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control pl-1.5 pr-1.5 text-left text-xs text-(--color-text-muted)', listRowSurface())}
+          className={cn('flex h-(--spacing-list-row) w-full items-center gap-2 rounded-control pl-2 pr-2 text-left text-xs text-(--color-text-muted)', listRowSurface())}
         >
           <FoldChevron open={open} />
           <span className="min-w-0 flex-1 truncate">{label}</span>

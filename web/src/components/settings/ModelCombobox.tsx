@@ -308,7 +308,7 @@ export function ModelCombobox({
           )
           return showHeading
             ? [
-                <li key={`h:${o.provider}`} role="presentation" className="px-2.5 pt-2 pb-1 text-meta text-(--color-text-muted) select-none">
+                <li key={`h:${o.provider}`} role="presentation" className="px-3 pt-2 pb-1 text-meta text-(--color-text-muted) select-none">
                   {providerLabel(o.provider)}
                 </li>,
                 row,

@@ -55,7 +55,7 @@ export function PluginStatusChips({ workspace, sessionId }: PluginStatusChipsPro
             onClick={clickable ? handleClick : undefined}
             title={item.tooltip ?? label}
             className={cn(
-              'h-6 gap-1.5 rounded-full px-2 text-xs text-(--color-text-muted) hover:text-(--color-text)',
+              'h-6 gap-2 rounded-full px-2 text-xs text-(--color-text-muted) hover:text-(--color-text)',
               !clickable && 'cursor-default opacity-100',
             )}
           >

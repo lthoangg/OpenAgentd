@@ -265,7 +265,7 @@ components:
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
-    padding: 10px
+    padding: 12px
   input-focus:
     backgroundColor: "{colors.bg-page}"
     textColor: "{colors.on-surface}"

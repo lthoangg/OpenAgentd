@@ -42,7 +42,7 @@ function PlanLink({ target, title, doneWhen, phone }: { target: PlanReviewTarget
   const revision = target.revision
   return (
     <div className="@container min-w-0">
-      <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs">
+      <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-2 px-1 pb-2 text-xs">
         <span className="shrink-0 text-(--accent-orange-text)">{planReviewLabel(revision)}</span>
         {/* The title only where it has room: beside Approve it would squeeze to a stray "·". */}
         {title && (

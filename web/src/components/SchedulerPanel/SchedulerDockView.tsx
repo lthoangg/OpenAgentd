@@ -72,7 +72,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
                 Where they run is the title line, with New on it; when they run is the line under it,
                 so a narrow canvas wraps the sentence, not the button's row. */}
             <CanvasToolbar
-              className="items-start py-1.5 pr-2"
+              className="items-start py-2 pr-2"
               actions={
                 <Button
                   type="button"

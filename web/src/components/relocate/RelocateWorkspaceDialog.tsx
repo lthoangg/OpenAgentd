@@ -148,7 +148,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                 {moves.map((line) => <li key={line}>{line}</li>)}
               </ul>
               {preview.merge && (
-                <p data-relocate-merge="" className="rounded-control bg-(--color-warning-subtle) px-2.5 py-2 text-xs text-(--color-text)">
+                <p data-relocate-merge="" className="rounded-control bg-(--color-warning-subtle) px-3 py-2 text-xs text-(--color-text)">
                   {`"${pathBasename(preview.workspace)}" is already in the sidebar${preview.target_sessions > 0 ? ` with ${plural(preview.target_sessions, 'session')}` : ''}. They are merged into one workspace.`}
                 </p>
               )}
@@ -187,7 +187,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                     <button
                       type="button"
                       aria-label="Up one folder"
-                      className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
+                      className="w-full rounded-md px-2 py-1 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
                       onClick={() => void browse(browser.parent)}
                     >
                       ..
@@ -206,7 +206,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                     <button
                       type="button"
                       key={dir.path}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
+                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
                       onClick={() => void browse(dir.path)}
                     >
                       <Folder size={14} className="shrink-0" />

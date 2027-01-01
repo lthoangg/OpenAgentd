@@ -161,7 +161,7 @@ export function PlanRevisionChanges({
               key={section}
               type="button"
               onClick={() => jumpTo(id)}
-              className="max-w-full truncate rounded-control bg-(--bg-key) px-1.5 py-0.5 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:min-h-9"
+              className="max-w-full truncate rounded-control bg-(--bg-key) px-2 py-0.5 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:min-h-9"
             >
               {section}
             </button>

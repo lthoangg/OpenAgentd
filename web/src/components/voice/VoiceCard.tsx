@@ -57,7 +57,7 @@ export function VoiceCard({ failure, onStart, onClose }: { failure: VoiceFailure
         <p className={TEXT.body}>Speech becomes text on this device. Audio never leaves it. Pick a language to download once.</p>
       </div>
       <div className="divide-y divide-(--color-border-subtle)">
-        {offered().map((language) => <VoiceLanguageRow key={language.code} language={language} className="py-2.5" />)}
+        {offered().map((language) => <VoiceLanguageRow key={language.code} language={language} className="py-2" />)}
       </div>
       <div className="flex items-center justify-between gap-2">
         <Button type="button" variant="quiet" onClick={() => { onClose(); useSettingsStore.getState().openSettings('voice') }}>More languages</Button>

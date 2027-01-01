@@ -145,7 +145,7 @@ export function TaskDetailView({
             </p>
           </div>
           {/* A phone has one row of actions, the bottom bar, and Delete at the page's end. */}
-          {!isMobile && <div className="flex shrink-0 items-center gap-1.5">
+          {!isMobile && <div className="flex shrink-0 items-center gap-2">
             <Button type="button" onClick={triggerTask} pending={triggerMutation.isPending}>
               Run now
             </Button>
@@ -168,7 +168,7 @@ export function TaskDetailView({
       {/* Content, in the order it is read: what went wrong, how it stands,
           what it did (each run opens in the chat), what it does, then where
           and when. */}
-      <div className="flex-1 space-y-8 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
+      <div className="flex-1 space-y-8 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-6 @xl:px-6 @xl:py-6">
         {task.last_error && (
           // Its last allowed run failed: it has stopped, and says how to go on.
           <Callout
@@ -229,7 +229,7 @@ export function TaskDetailView({
               workspaceLabel(task.workspace)
             ) : isMobile ? (
               // No hover on touch: show the whole path instead of a tooltip.
-              <span className="inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5">
+              <span className="inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2">
                 <span className="shrink-0">{workspaceLabel(task.workspace)}</span>
                 <span className="min-w-0 break-all font-mono text-(--color-text-muted)">{task.workspace}</span>
               </span>
@@ -251,7 +251,7 @@ export function TaskDetailView({
           </DetailRow>
           {showExpression && (
             <DetailRow label="Expression">
-              <code className="rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs text-(--color-text)">
+              <code className="rounded-xs bg-(--bg-key) px-2 py-0.5 font-mono text-xs text-(--color-text)">
                 {task.cron_expression}
               </code>
             </DetailRow>
@@ -312,7 +312,7 @@ function DetailRow({ label, long = false, children }: { label: string; long?: bo
       className={
         long
           ? // COMPACT_ROW geometry, stacked below md (`cn` does not merge, so not layered on it).
-            'flex min-h-(--phone-row) flex-col gap-1 px-4 py-2.5 md:flex-row md:items-center md:justify-between md:gap-3'
+            'flex min-h-(--phone-row) flex-col gap-1 px-4 py-2 md:flex-row md:items-center md:justify-between md:gap-3'
           : cn(COMPACT_ROW, 'justify-between')
       }
     >

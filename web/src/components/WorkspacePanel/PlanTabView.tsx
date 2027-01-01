@@ -97,7 +97,7 @@ import { usePhoneBarSlot } from './phone-bar-slot'
 const HTML_FILE = /\.html?$/i
 
 /** A phone's band for the comment being written and the selection's Comment, as the chat composer's: the page under a framed box. */
-const FOOTER_BAND_MOBILE = 'shrink-0 bg-(--bg-page) px-2 pt-1.5 pb-safe'
+const FOOTER_BAND_MOBILE = 'shrink-0 bg-(--bg-page) px-2 pt-2 pb-safe'
 /** The review's own band: a hairline over it, as there is no framed box to set it off. */
 const REVIEW_BAND_MOBILE = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-2 pt-2 pb-safe'
 /** Desktop: the plan's own side padding (its body is ``px-4``), so the hint and the actions line up with its text. */
@@ -449,7 +449,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       aria-expanded={appendixOpen}
       aria-controls={appendixId}
       onClick={() => toggleAppendix(!appendixOpen)}
-      className="flex w-full min-w-0 items-center gap-1.5 rounded-control py-1 text-left text-xs pointer-coarse:min-h-9"
+      className="flex w-full min-w-0 items-center gap-2 rounded-control py-1 text-left text-xs pointer-coarse:min-h-9"
     >
       <ChevronRight
         size={12}
@@ -512,7 +512,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       {barSlot && moreMenu && createPortal(moreMenu, barSlot)}
       {!barSlot && (
-      <CanvasToolbar className="pr-1.5">
+      <CanvasToolbar className="pr-2">
         <span className="text-xs text-(--color-text)">Plan</span>
         <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>
         {plan.revision !== undefined && (
@@ -575,7 +575,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
             <FileRefContext.Provider value={fileOpener}>
               <MarkdownBlock content={parts.body} sessionId={sessionId ?? undefined} />
               {parts.appendix !== null && (
-                <div className="oa-reading-measure mt-5 border-t border-(--color-border-subtle) pt-2 text-sm">
+                <div className="oa-reading-measure mt-6 border-t border-(--color-border-subtle) pt-2 text-sm">
                   {appendixToggle}
                   <section id={appendixId} ref={appendixRef} hidden={!appendixOpen} aria-label={parts.title} className="pt-1">
                     <MarkdownBlock content={parts.appendix} sessionId={sessionId ?? undefined} />
@@ -626,7 +626,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
             <Button
               type="button"
               variant="primary"
-              className="flex-1 gap-1.5"
+              className="flex-1 gap-2"
               // Keep the selection and the hold alive through the tap.
               onPointerDown={(event) => {
                 event.preventDefault()
@@ -653,7 +653,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
         // not stretch it across the screen.
         <div data-plan-review-footer="" className={mobile ? REVIEW_BAND_MOBILE : REVIEW_BAND_DESKTOP}>
           <PlanAnswerKeys decision={decision} blocked={approveHint !== null} within={rootRef} />
-          <div className="oa-review-column @container space-y-1.5">
+          <div className="oa-review-column @container space-y-2">
             {comments.length > 0 && (!compactFooter || showComments) && (
               <CommentList
                 comments={comments}

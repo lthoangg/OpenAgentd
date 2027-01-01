@@ -52,7 +52,7 @@ export function WebSearchResult({ result }: { result: string }) {
         return (
           <li key={i} className="group flex flex-col gap-0.5">
             {/* Title + link */}
-            <div className="flex items-start gap-1.5">
+            <div className="flex items-start gap-2">
               <Globe size={12} className="mt-0.5 shrink-0 text-(--color-text-muted)" />
               {link ? (
                 <a
@@ -89,7 +89,7 @@ export function WebSearchResult({ result }: { result: string }) {
 
             {/* Divider (not after last) */}
             {i < items.length - 1 && (
-              <hr className="mt-1.5 border-t border-(--color-border)" />
+              <hr className="mt-2 border-t border-(--color-border)" />
             )}
           </li>
         )

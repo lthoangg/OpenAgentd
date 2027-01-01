@@ -44,8 +44,8 @@ function ChangeTotals({ additions, deletions }: { additions: number; deletions: 
     deletions > 0 && `${deletions} ${deletions === 1 ? 'line' : 'lines'} removed`,
   ].filter(Boolean).join(', ')
   return (
-    <span data-change-totals="" className="flex items-center gap-1.5 font-mono text-xs md:text-meta">
-      <span aria-hidden="true" className="flex items-center gap-1.5">
+    <span data-change-totals="" className="flex items-center gap-2 font-mono text-xs md:text-meta">
+      <span aria-hidden="true" className="flex items-center gap-2">
         {additions > 0 && <span className="inline-flex text-(--color-diff-add-text)">+<RollingNumber text={String(additions)} value={additions} /></span>}
         {deletions > 0 && <span className="inline-flex text-(--color-diff-del-text)">-<RollingNumber text={String(deletions)} value={deletions} /></span>}
       </span>

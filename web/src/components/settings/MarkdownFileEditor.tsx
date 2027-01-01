@@ -17,7 +17,7 @@ import { tokenizeCode } from '@/utils/code-highlight'
 const HEADER = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/
 
 /** What the copy and the textarea share, so they lay the text out alike. */
-const LAYER = 'col-start-1 row-start-1 m-0 w-full min-w-0 border-0 px-4 py-3.5 font-mono leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]'
+const LAYER = 'col-start-1 row-start-1 m-0 w-full min-w-0 border-0 px-4 py-3 font-mono leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]'
 
 function Highlighted({ code, lang }: { code: string; lang: string }) {
   return tokenizeCode(code, lang).map((token, index) =>

@@ -20,7 +20,7 @@ export function DashboardRow({ current = false, onNavigate }: { current?: boolea
   // Nothing until the sessions are read: "Nothing running" would be a guess.
   const summary = active && dashboardSummary(runningSessions(active).length, needsYouSessions(active).length)
   return (
-    <div className="shrink-0 px-1.5 pb-1 pt-1">
+    <div className="shrink-0 px-2 pb-1 pt-1">
       <button
         type="button"
         data-sidebar-dashboard=""

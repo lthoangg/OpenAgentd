@@ -244,7 +244,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 
 **Badges & Counters**:
 - **Agent / Status Chip**: `rounded-full`, 20px height, `px-2 py-0.5`, `label-sm` (11px).
-- **Counter / Sync Badge**: `rounded-full`, `bg-(--bg-key)`, `text-(--color-text-muted)`, JetBrains Mono `text-meta`, `px-1.5 py-0.5`.
+- **Counter / Sync Badge**: `rounded-full`, `bg-(--bg-key)`, `text-(--color-text-muted)`, JetBrains Mono `text-meta`, `px-2 py-0.5`.
 - **Kbd Shortcut Badge**: `Kbd` (`ui/kbd`): `rounded-xs`, `bg-(--bg-key)`, no border, JetBrains Mono `text-meta`, 20px tall. A menu row's key is `MenuShortcut`, plain muted text; a hint row under a list is `KeyHints`.
 
 #### Chips

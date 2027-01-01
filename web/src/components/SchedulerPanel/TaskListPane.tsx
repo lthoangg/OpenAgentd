@@ -122,7 +122,7 @@ export function TaskListPane({
         ) : filteredTasks.length === 0 ? (
           <EmptyState
             fill={false}
-            className="px-6 py-12"
+            className="px-6 py-8"
             title={searching ? 'No automations match your search' : 'No automations yet'}
             body={searching ? undefined : ASK_IN_CHAT_HINT}
             action={!searching && onCreate ? <Button onClick={onCreate}>New</Button> : undefined}
@@ -132,7 +132,7 @@ export function TaskListPane({
           // line need not repeat it.
           groupTasksByWorkspace(filteredTasks, contextWorkspace).map((group, index) => (
             <section key={group.workspace} aria-labelledby={`${searchKey}-group-${index}`} data-automation-group={group.workspace}>
-              <h3 id={`${searchKey}-group-${index}`} className={cn('px-4 pt-4 pb-1.5 select-none', TEXT.hint, 'font-semibold')}>
+              <h3 id={`${searchKey}-group-${index}`} className={cn('px-4 pt-4 pb-2 select-none', TEXT.hint, 'font-semibold')}>
                 {group.label} <span className="font-normal tabular-nums">{group.tasks.length}</span>
               </h3>
               <div className="divide-y divide-(--color-border-subtle) border-y border-(--color-border-subtle)">
@@ -174,7 +174,7 @@ function TaskListSkeleton() {
         <div key={row} className="space-y-2 px-4 py-3">
           <Skeleton className="h-3 w-2/5" />
           <Skeleton className="h-3 w-1/2" />
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <Skeleton className="h-5 w-16" />
             <Skeleton className="h-5 w-20" />
           </div>

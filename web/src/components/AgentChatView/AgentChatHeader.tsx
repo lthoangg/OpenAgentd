@@ -391,7 +391,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
                 <span className="truncate text-sm font-semibold text-(--color-text)">Choose a workspace</span>
               ) : (
                 <>
-                  <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="flex min-w-0 items-baseline gap-2">
                     <span className="truncate text-sm font-semibold text-(--color-text)">
                       {sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'}
                     </span>
@@ -455,7 +455,7 @@ function PhoneChatNavBar({ onBack, backLabel, workspace, workspaceName, sessionI
         titleAlign="start"
         back={{ label: backLabel, onBack }}
         title={sessionId ? (
-          <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="flex min-w-0 items-baseline gap-2">
           <Button
             type="button"
             variant="quiet"

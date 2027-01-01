@@ -74,7 +74,7 @@ const RANGE_NAMES: Record<number, string> = { 1: '24 hours', 7: '7 days', 30: '3
 export function SpendTile({ data, days, spend24h, chart }: { data: Headline; days: number; spend24h?: number; chart?: ReactNode }) {
   return (
     <section aria-label="Spend" className="overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
-      <div className="flex flex-col gap-0.5 px-3 py-2.5">
+      <div className="flex flex-col gap-0.5 px-3 py-2">
         <p className="text-meta text-(--color-text-muted)">
           <Term definition={TERMS.spendEstimate}>{`Spend (est.), ${RANGE_NAMES[days] ?? `${days} days`}`}</Term>
         </p>

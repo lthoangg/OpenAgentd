@@ -125,7 +125,7 @@ export function NewSessionScreen({
           is the shorter one), so it lands near the optical middle. */}
       <div className={`mx-auto flex w-full max-w-3xl flex-col px-4 ${isMobile ? 'pt-6 pb-4' : 'flex-1 pb-28'}`}>
         {!isMobile && <div className="min-h-8 flex-[38]" aria-hidden="true" />}
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-4">
           {where}
           {treeError}
           {/* The composer's width (components/composer/Composer.tsx, max-w-160), so the card's edges line up with it. */}

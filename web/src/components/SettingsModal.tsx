@@ -102,7 +102,7 @@ function SidebarRow({
             onClick={onClick}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'group flex h-8 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
+              'group flex h-8 w-full items-center gap-2 rounded-control px-3 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
               'settings-rail:justify-center settings-rail:px-0',
               'focus-visible:-outline-offset-2',
               // The open page reads at a glance: the selected fill, in bold.
@@ -133,7 +133,7 @@ function SidebarRow({
 function GroupLabel({ children, first = false }: { children: string; first?: boolean }) {
   return (
     // A small muted label over its rows, not a bold row of its own.
-    <p className={cn('px-2.5 pb-1 text-meta text-(--color-text-muted) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
+    <p className={cn('px-3 pb-1 text-meta text-(--color-text-muted) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
       {children}
     </p>
   )
@@ -200,12 +200,12 @@ function ModalSidebar({
       data-settings-nav=""
       aria-label="Settings categories"
       className={cn(
-        'hidden h-full w-12 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-1.5 pt-2 pb-4 select-none md:flex',
+        'hidden h-full w-12 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-2 pt-2 pb-4 select-none md:flex',
         'settings-list:w-60 settings-list:px-2',
       )}
     >
       {titled && (
-        <h2 {...dragHandlers} className="px-2.5 pt-2 pb-3 text-title font-semibold text-(--color-text) settings-rail:sr-only">Settings</h2>
+        <h2 {...dragHandlers} className="px-3 pt-2 pb-3 text-title font-semibold text-(--color-text) settings-rail:sr-only">Settings</h2>
       )}
       {/* The search field's own gap sits over the first heading (General). */}
       <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="mb-3 settings-rail:hidden" />
@@ -218,7 +218,7 @@ function ModalSidebar({
           // The footer group (About) sits apart at the bottom.
           if (group.id === 'footer') {
             return (
-              <div key={group.id} className="mt-auto flex flex-col gap-0.5 border-t border-(--color-border-subtle) pt-1.5 settings-list:pt-2">
+              <div key={group.id} className="mt-auto flex flex-col gap-0.5 border-t border-(--color-border-subtle) pt-2 settings-list:pt-2">
                 {items.map((item) => (
                   <SidebarRow
                     key={item.id}
@@ -236,7 +236,7 @@ function ModalSidebar({
               key={group.id}
               role="group"
               aria-label={group.label ?? 'Pages'}
-              className="settings-rail:mt-1.5 settings-rail:border-t settings-rail:border-(--color-border-subtle) settings-rail:pt-1.5 settings-rail:first:mt-0 settings-rail:first:border-t-0 settings-rail:first:pt-0"
+              className="settings-rail:mt-2 settings-rail:border-t settings-rail:border-(--color-border-subtle) settings-rail:pt-2 settings-rail:first:mt-0 settings-rail:first:border-t-0 settings-rail:first:pt-0"
             >
               {group.label && <GroupLabel first={index === 0}>{group.label}</GroupLabel>}
               <div className="flex flex-col gap-0.5">

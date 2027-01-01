@@ -63,7 +63,7 @@ export function AppBackendDialog({ open, onOpenChange, prefill = null }: AppBack
       <div className={`${OVERLAY_BODY} pt-3 md:pt-4`}>
         <AppBackendPanel active={open} prefill={prefill} untitled accountRows={parts ?? signIn} addPlacement="host" controlRef={panel} />
       </div>
-      <footer data-computers-footer="" className="flex shrink-0 items-center gap-2 border-t border-(--color-border-subtle) px-4 py-2.5 md:px-6">
+      <footer data-computers-footer="" className="flex shrink-0 items-center gap-2 border-t border-(--color-border-subtle) px-4 py-2 md:px-6">
         <Button type="button" variant="secondary" onClick={(event) => panel.current?.openAdd(event.currentTarget)}>
           <Plus size={12} aria-hidden="true" />
           Add by address

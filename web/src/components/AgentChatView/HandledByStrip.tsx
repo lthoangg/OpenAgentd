@@ -26,7 +26,7 @@ interface HandledByStripProps {
   onOpenParent?: () => void
 }
 
-const STRIP_CLASS = 'flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs text-(--color-text-muted)'
+const STRIP_CLASS = 'flex min-w-0 items-center gap-2 px-1 pb-2 text-xs text-(--color-text-muted)'
 const LINK_CLASS = 'touch-hit relative font-mono text-(--color-text) underline-offset-2 hover:underline focus-visible:underline'
 
 function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: string; onOpenParent?: () => void }) {

@@ -127,7 +127,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
         <ChevronDown size={12} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')} />
       </PopoverTrigger>
       <PopoverContent sheet={label} align="end" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
-        <div className="border-b border-(--color-border-subtle) px-2 pb-1.5 pt-1">
+        <div className="border-b border-(--color-border-subtle) px-2 pb-2 pt-1">
           <input
             ref={searchRef}
             value={query}
@@ -150,7 +150,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
           />
         </div>
         <div ref={listRef} id={listId} role="listbox" aria-label={label} className="max-h-72 scroll-y pt-1">
-          {shown.length === 0 && <p className="px-2 py-1.5 text-xs text-(--color-text-muted)">No theme matches</p>}
+          {shown.length === 0 && <p className="px-2 py-2 text-xs text-(--color-text-muted)">No theme matches</p>}
           {shown.map((option, index) => {
             const selected = option.id === value
             return (

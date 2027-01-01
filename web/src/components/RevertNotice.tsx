@@ -43,9 +43,9 @@ export function RevertNotice({ count, messages = [], keptFiles = false, onRedo, 
 
   return (
     <div className="my-2 flex justify-center">
-      <div className={cn('flex w-full max-w-xl flex-col gap-2 px-3 py-2.5 text-xs text-(--color-text-muted)', TRANSCRIPT_CARD)}>
+      <div className={cn('flex w-full max-w-xl flex-col gap-2 px-3 py-2 text-xs text-(--color-text-muted)', TRANSCRIPT_CARD)}>
         <p className="leading-relaxed">{caption}</p>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Tooltip>
             <TooltipTrigger
               render={

@@ -46,7 +46,7 @@ export interface AssistantTurnFooterProps {
 const NO_FILES: readonly ChangedFileInfo[] = []
 
 /** The files toggle carries numbers, so it is a short pill, not a square. */
-const FILES_CLASS = 'relative touch-hit inline-flex h-6 shrink-0 items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:gap-1 max-md:pointer-coarse:px-1.5 max-md:pointer-coarse:text-meta'
+const FILES_CLASS = 'relative touch-hit inline-flex h-6 shrink-0 items-center gap-2 rounded-xs px-2 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-3 max-md:pointer-coarse:h-7 max-md:pointer-coarse:gap-1 max-md:pointer-coarse:px-2 max-md:pointer-coarse:text-meta'
 
 /**
  * An icon action on the footer (DESIGN.md → Transcript rows): muted, shown at
@@ -143,7 +143,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
   const hasActions = Boolean(textContent || changedFiles.length > 0)
 
   // Phones keep the row tight: an iPhone mini has ~340px for it.
-  const wrapperClass = size === 'roomy' ? 'mt-1 flex min-w-0 flex-wrap items-center gap-1.5 max-md:pointer-coarse:gap-1' : 'mt-0.5 flex min-w-0 flex-wrap items-center gap-1 max-md:pointer-coarse:gap-1'
+  const wrapperClass = size === 'roomy' ? 'mt-1 flex min-w-0 flex-wrap items-center gap-2 max-md:pointer-coarse:gap-1' : 'mt-0.5 flex min-w-0 flex-wrap items-center gap-1 max-md:pointer-coarse:gap-1'
   const hasUsage = outputTokens > 0 || costUsd > 0
   const additions = changedFiles.reduce((sum, file) => sum + file.additions, 0)
   const deletions = changedFiles.reduce((sum, file) => sum + file.deletions, 0)
@@ -226,7 +226,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           </button>
           <BottomSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} label="Turn details" title="Turn details">
             <div data-turn-details-sheet="" className="flex flex-col gap-3 px-4 pb-4">
-            <dl className="flex flex-col gap-1.5">
+            <dl className="flex flex-col gap-2">
               {timestamp && <DetailRow label="Finished">{formatFullDateTime(timestamp)}</DetailRow>}
               {model && <DetailRow label="Model"><span title={model}>{model}</span></DetailRow>}
               {thinkingLevel && <DetailRow label="Thinking">{thinkingLevel}</DetailRow>}
@@ -261,12 +261,12 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           <PopoverTrigger
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
-            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
+            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </PopoverTrigger>
           <PopoverContent align="start" side="top" role="dialog" aria-label="Turn details" className="w-[min(20rem,calc(100vw-1rem))]">
-            <dl className="flex flex-col gap-1.5">
+            <dl className="flex flex-col gap-2">
               {timestamp && <DetailRow label="Finished">{formatFullDateTime(timestamp)}</DetailRow>}
               {model && <DetailRow label="Model"><span title={model}>{model}</span></DetailRow>}
               {thinkingLevel && <DetailRow label="Thinking">{thinkingLevel}</DetailRow>}

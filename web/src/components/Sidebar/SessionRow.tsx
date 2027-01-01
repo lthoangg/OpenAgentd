@@ -203,7 +203,7 @@ function SessionRowView({
             runs out, the names beside it give way first. */}
         <div className="min-w-0 flex-[1_1_auto]">
         {isEditing ? (
-          <div className="flex h-(--spacing-list-row) min-w-0 items-center gap-1.5 px-1.5 text-xs">
+          <div className="flex h-(--spacing-list-row) min-w-0 items-center gap-2 px-2 text-xs">
             <SessionStatusMark status={status} />
             <InlineTitleInput
               initial={session.title || ''}
@@ -444,7 +444,7 @@ export function ShowMoreRow({ loading, count = null, label, onLoadMore }: { load
       type="button"
       onClick={() => { if (!loading) onLoadMore() }}
       disabled={loading}
-      className="flex h-6 w-full items-center gap-1.5 rounded-control px-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) disabled:cursor-default pointer-coarse:h-(--spacing-list-row)"
+      className="flex h-6 w-full items-center gap-2 rounded-control px-2 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) disabled:cursor-default pointer-coarse:h-(--spacing-list-row)"
       aria-busy={loading || undefined}
     >
       {/* The status-mark slot, so the label lines up with the titles. */}
@@ -465,7 +465,7 @@ export function SessionRowsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading sessions" data-session-skeleton className="oa-fade-in-late space-y-px">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} aria-hidden="true" className="flex h-(--spacing-list-row) items-center gap-1.5 px-1.5">
+        <div key={index} aria-hidden="true" className="flex h-(--spacing-list-row) items-center gap-2 px-2">
           <span className="flex size-3 shrink-0 items-center justify-center">
             <Skeleton className="size-1.5 rounded-full" />
           </span>

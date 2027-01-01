@@ -51,7 +51,7 @@ function Input({ className, ref, fullWidth = true, compact = false, ...props }: 
         // Surface
         'border-(--color-border) bg-(--bg-page)',
         // Typography
-        compact ? 'h-6 px-1.5 py-0 text-meta pointer-coarse:h-9 phone:h-(--phone-row)' : 'h-8 px-3 text-xs phone:h-(--phone-row)',
+        compact ? 'h-6 px-2 py-0 text-meta pointer-coarse:h-9 phone:h-(--phone-row)' : 'h-8 px-3 text-xs phone:h-(--phone-row)',
         'text-(--color-text)',
         // Placeholder
         'placeholder:text-(--color-text-muted)',

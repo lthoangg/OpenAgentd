@@ -14,7 +14,7 @@ export function ExchangeView({ exchange, sessionId, workspace }: { exchange: Btw
   const files = useMemo<FileRefOpener | null>(() => (workspace ? { workspace, canOpen: () => false, open: () => {} } : null), [workspace])
   const streaming = exchange.status === 'streaming'
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <p className="whitespace-pre-wrap break-words text-(--color-text-muted)">{exchange.question}</p>
       {exchange.answer ? (
         <FileRefContext.Provider value={files}>

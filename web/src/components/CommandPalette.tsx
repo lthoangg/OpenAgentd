@@ -635,7 +635,7 @@ export function CommandPalette({
           while the search field and hints stay put. */}
       <div onKeyDown={handleKeyDown} className="flex min-h-0 flex-1 flex-col max-md:pt-4">
           {/* Search input */}
-          <div className="flex shrink-0 items-center gap-2.5 border-b border-(--color-border) bg-(--bg-sidebar) px-3.5 py-2.5 md:py-3">
+          <div className="flex shrink-0 items-center gap-2 border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-2 md:py-3">
             <Search size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
             {page && (
               <button
@@ -655,7 +655,7 @@ export function CommandPalette({
                 type="button"
                 onClick={widenScope}
                 aria-label="Files only. Search everything instead"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta text-(--color-text) transition-colors"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-2 pr-1 text-meta text-(--color-text) transition-colors"
               >
                 <span>Files</span>
                 <X size={12} className="shrink-0" aria-hidden="true" />
@@ -690,7 +690,7 @@ export function CommandPalette({
           {/* The clip glides to the list's new height as results narrow or
               grow (useHeightGlide), so the card's edge never jumps per key. */}
           <div ref={listClipRef} className="flex min-h-0 flex-col overflow-hidden">
-          <div ref={listRef} id={`${paletteId}-list`} role={totalCount > 0 ? 'listbox' : undefined} aria-label={totalCount > 0 ? 'Results' : undefined} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1.5 md:max-h-[28rem]">
+          <div ref={listRef} id={`${paletteId}-list`} role={totalCount > 0 ? 'listbox' : undefined} aria-label={totalCount > 0 ? 'Results' : undefined} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1 md:max-h-[28rem]">
             {/* The highlight: glides between rows on ↑↓ (useSlidingHighlight). */}
             <div ref={pillRef} hidden aria-hidden="true" className="oa-slide-pill pointer-events-none absolute rounded-control bg-(--color-fill-highlight)" />
             {sections.length === 0 ? (
@@ -711,7 +711,7 @@ export function CommandPalette({
                     <p
                       id={domId(section.key)}
                       role="presentation"
-                      className="px-2.5 pb-1 pt-2 text-meta text-(--color-text-muted) select-none"
+                      className="px-3 pb-1 pt-2 text-meta text-(--color-text-muted) select-none"
                     >
                       {section.heading}
                     </p>

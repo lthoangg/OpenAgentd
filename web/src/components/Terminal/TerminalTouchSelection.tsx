@@ -103,7 +103,7 @@ function BarButton({ label, onPress, children }: { label?: string; onPress: () =
     <button
       type="button"
       aria-label={label}
-      className="flex h-full items-center whitespace-nowrap border-l border-(--color-border-subtle) px-3.5 select-none first:border-l-0 active:bg-(--bg-key)"
+      className="flex h-full items-center whitespace-nowrap border-l border-(--color-border-subtle) px-4 select-none first:border-l-0 active:bg-(--bg-key)"
       // A press must not move the focus: that would bring the keyboard up.
       onPointerDown={(event) => event.preventDefault()}
       onClick={onPress}

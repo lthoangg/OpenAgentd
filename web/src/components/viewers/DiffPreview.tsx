@@ -161,7 +161,7 @@ function DiffRowView({ index, row, wrap, measure, gutter }: {
       )}
     >
       <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta phone:text-meta text-(--color-text-muted)">
-        <span className="py-0.5 pr-1.5 whitespace-nowrap" style={{ width: gutter }}>{line.lineNo}</span>
+        <span className="py-0.5 pr-2 whitespace-nowrap" style={{ width: gutter }}>{line.lineNo}</span>
       </div>
       <DiffMark kind={line.kind} />
       <pre className={cn('m-0 flex-1 py-0.5 pr-2 pl-1', wrap ? 'min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]' : 'whitespace-pre')}>{line.text}</pre>
@@ -187,7 +187,7 @@ function SplitHalf({ kind, lineNo, text, gutter, divider = false }: { kind: 'add
       )}
     >
       <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-muted)">
-        <span className="py-0.5 pr-1.5 whitespace-nowrap" style={{ width: gutter }}>{lineNo}</span>
+        <span className="py-0.5 pr-2 whitespace-nowrap" style={{ width: gutter }}>{lineNo}</span>
       </div>
       <DiffMark kind={kind === 'empty' ? 'ctx' : kind} />
       <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words py-0.5 pr-2 pl-1 [overflow-wrap:anywhere]">{text}</pre>

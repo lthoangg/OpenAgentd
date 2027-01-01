@@ -23,7 +23,7 @@ import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useToastStore } from '@/stores/useToastStore'
 
 const OPTION = cn(
-  'flex min-w-0 flex-1 flex-col gap-0.5 rounded-control bg-(--bg-key) px-3 py-2.5 text-left transition-colors',
+  'flex min-w-0 flex-1 flex-col gap-0.5 rounded-control bg-(--bg-key) px-3 py-2 text-left transition-colors',
   'hover:bg-(--color-fill-key-hover) disabled:opacity-50 phone:min-h-(--phone-row)',
   'aria-pressed:ring-2 aria-pressed:ring-(--color-accent)',
 )
@@ -64,8 +64,8 @@ export function UsageProfileCard() {
       <p className="mt-0.5 text-xs text-(--color-text-muted)">
         This sets what the agent may do without asking. You can change it in Settings → Permissions.
       </p>
-      {model && <p className="mt-1.5 text-meta text-(--color-text-muted)">Replies use {model}.</p>}
-      <div className="mt-2.5 flex flex-col gap-2 min-[560px]:flex-row">
+      {model && <p className="mt-2 text-meta text-(--color-text-muted)">Replies use {model}.</p>}
+      <div className="mt-3 flex flex-col gap-2 min-[560px]:flex-row">
         <button type="button" className={OPTION} aria-pressed={marked('developer')} disabled={update.isPending} onClick={() => choose('developer')}>
           <span className="text-xs font-semibold text-(--color-text)">Writing software</span>
           <span className="text-xs text-(--color-text-muted)">Runs commands and edits files without asking.</span>
@@ -77,7 +77,7 @@ export function UsageProfileCard() {
           <span className="mt-1 text-meta text-(--color-text-muted)">Designer, analyst, marketer, researcher, writer, founder, operations</span>
         </button>
       </div>
-      <div className="mt-2.5 flex justify-end">
+      <div className="mt-3 flex justify-end">
         <Button type="button" variant="quiet" disabled={update.isPending} onClick={answer} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           Skip
         </Button>

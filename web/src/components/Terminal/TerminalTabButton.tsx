@@ -88,7 +88,7 @@ export function TerminalTabButton({
           button are siblings (never a control nested inside a button). */}
       <div data-dock-tab={dockTabId} className={cn(dockTabClass(active), className)}>
         {renaming ? (
-          <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2">
+          <div className="flex h-full min-w-0 flex-1 items-center gap-2 px-2">
             <InlineTitleInput
               initial={meta.title}
               label="Terminal name"

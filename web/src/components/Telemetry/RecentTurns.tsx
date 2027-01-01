@@ -34,7 +34,7 @@ export interface RecentTurnsProps {
   showAgent?: boolean
 }
 
-const TH = 'px-3 py-1.5 text-meta text-(--color-text-muted) whitespace-nowrap'
+const TH = 'px-3 py-2 text-meta text-(--color-text-muted) whitespace-nowrap'
 const TD = 'px-3 py-2 whitespace-nowrap'
 
 export function RecentTurns({
@@ -114,7 +114,7 @@ export function RecentTurns({
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-(--color-border-subtle) px-3 py-1.5 text-meta text-(--color-text-muted)">
+          <div className="flex items-center justify-between gap-2 border-t border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-muted)">
             <span>
               Showing {formatCompact(turns.length)} of {formatCompact(total)} turns
             </span>
@@ -220,7 +220,7 @@ function TurnCard({
         type="button"
         onClick={() => onOpen(turn.trace_id)}
         aria-label={`Open turn from ${when}${turn.error ? ', failed' : ''}`}
-        className="flex min-h-12 w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:-outline-offset-2"
+        className="flex min-h-12 w-full flex-col gap-1 px-3 py-2 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:-outline-offset-2"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-(--color-text-muted) tabular-nums">

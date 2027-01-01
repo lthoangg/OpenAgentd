@@ -10,7 +10,7 @@ describe('EmptyState', () => {
     const { container } = render(<EmptyState icon={FolderPlus} title="No workspaces yet" body="Open a folder." />)
 
     expect(container.querySelector('[data-empty-state]')).toBeNull()
-    expect(container.firstElementChild?.className).toContain('p-10')
+    expect(container.firstElementChild?.className).toContain('p-8')
     expect(screen.getByRole('heading', { level: 2, name: 'No workspaces yet' })).toBeTruthy()
     expect(container.querySelector('svg')?.getAttribute('width')).toBe('20')
     expect(container.querySelector('.h-12.w-12')).toBeTruthy()
@@ -25,7 +25,7 @@ describe('EmptyState', () => {
       expect(root.className).toContain('items-start')
       // The caller sets the inset; the primitive adds none and does not fill.
       expect(root.className).toContain('px-2 py-3')
-      expect(root.className).not.toContain('p-10')
+      expect(root.className).not.toContain('p-8')
       expect(root.className).not.toContain('h-full')
       expect(container.querySelector('.h-12')).toBeNull()
       expect(container.querySelector('svg')?.getAttribute('width')).toBe('12')

@@ -46,7 +46,7 @@ export function ErrorCard({ title, message, details, onRetry, onSwitchModel }: {
         role="alert"
         title={title}
         action={(
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {onRetry && <Button size="xs" onClick={onRetry}>Retry</Button>}
             {onSwitchModel && <Button size="xs" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
             {hasWayForward && (

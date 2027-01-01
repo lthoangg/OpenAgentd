@@ -69,7 +69,7 @@ function Calendar({
           defaultClassNames.month_caption
         ),
         dropdowns: cn(
-          "flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm",
+          "flex h-(--cell-size) w-full items-center justify-center gap-2 text-sm",
           defaultClassNames.dropdowns
         ),
         dropdown_root: cn(

@@ -221,7 +221,7 @@ function SpendRow({
             aria-label={label}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-x-1.5 text-meta text-(--color-text-muted) tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-2 text-meta text-(--color-text-muted) tabular-nums">
           <span><Percent raw={rawPercent} suffix=" used" /></span>
           {typeof spend.remaining === 'number' && (
             <>
@@ -287,7 +287,7 @@ function CreditsRow({
     <div className="min-w-0 space-y-1 @md:col-span-2">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
         <span className="truncate text-(--color-text)">{label}</span>
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 text-meta text-(--color-text-muted) tabular-nums">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 text-meta text-(--color-text-muted) tabular-nums">
           <span>{text}</span>
           {showBalance && (
             <>
@@ -308,7 +308,7 @@ function PeriodRow({ label, periodEndAt, now }: { label: string; periodEndAt?: n
     <div className="min-w-0 space-y-1 @md:col-span-2">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
         <span className="truncate text-(--color-text)">{label}</span>
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 text-meta text-(--color-text-muted) tabular-nums">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 text-meta text-(--color-text-muted) tabular-nums">
           <span>Usage period available</span>
           {periodEnd && (
             <>
@@ -444,7 +444,7 @@ export function UsagePanel({
   return (
     // A plain section inside the profile, not a card in a card. `@container`:
     // columns follow the panel's own width, not the viewport's.
-    <section aria-label={ariaLabel ?? title ?? 'Usage'} className="@container space-y-2.5">
+    <section aria-label={ariaLabel ?? title ?? 'Usage'} className="@container space-y-3">
       {title && <p className="text-xs leading-none text-(--color-text)">{title}</p>}
 
       <div data-slot="usage-grid" className="grid grid-cols-1 gap-x-6 gap-y-3 @md:grid-cols-2">
@@ -461,14 +461,14 @@ export function UsagePanel({
       )}
 
       {(updated || plan || hasResets || footnote) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {updated && <span className="text-meta text-(--color-text-muted)">{updated}</span>}
             {footnote && <span className="text-meta text-(--color-text-muted)">{footnote}</span>}
             {plan && <Chip>{plan}</Chip>}
           </div>
           {hasResets && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className="text-meta text-(--accent-green-text)"
                 title="A reset clears this usage limit right away. Redeem one once you reach the limit."

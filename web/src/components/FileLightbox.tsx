@@ -251,7 +251,7 @@ export function FileLightboxPdf({ item }: { item: FileLightboxItem }) {
         href={item.src}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex shrink-0 items-center gap-1.5 text-xs text-(--color-text-muted) hover:text-(--color-text)"
+        className="flex shrink-0 items-center gap-2 text-xs text-(--color-text-muted) hover:text-(--color-text)"
         onClick={(e) => e.stopPropagation()}
       >
         Open in new tab
@@ -343,7 +343,7 @@ export function FileLightboxText({ item }: { item: FileLightboxItem }) {
         <p className="p-4 text-xs text-(--color-error)" role="alert">Couldn't load {item.name}.</p>
       ) : content === null ? (
         // DESIGN.md → Rulebook 10: loading shows a skeleton, not the word.
-        <div role="status" aria-label={`Loading ${item.name}`} className="flex flex-col gap-2.5 p-4">
+        <div role="status" aria-label={`Loading ${item.name}`} className="flex flex-col gap-2 p-4">
           {TEXT_SKELETON_WIDTHS.map((width) => <Skeleton key={width} className={`h-3 ${width}`} />)}
         </div>
       ) : (
@@ -374,7 +374,7 @@ export function FileLightboxGeneric({ item }: { item: FileLightboxItem }) {
             href={item.src}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-xs text-(--color-text-muted) hover:text-(--color-text)"
+            className="flex items-center gap-2 text-xs text-(--color-text-muted) hover:text-(--color-text)"
           >
             Open in new tab
           </a>
@@ -707,7 +707,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
 
             {/* Dot strip ≤ 10 items */}
             {items.length <= 10 && (
-              <div className="flex gap-1.5" aria-hidden="true">
+              <div className="flex gap-2" aria-hidden="true">
                 {items.map((_, i) => (
                   <button
                     key={i}

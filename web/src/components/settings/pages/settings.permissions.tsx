@@ -71,8 +71,8 @@ function RuleRow({ rule, index, count, problem, unknownTool, busy, onMove, onDel
   const scope = ruleScope(rule)
   const note = problem ?? (unknownTool ? 'No such tool: this rule matches nothing.' : null)
   return (
-    <li data-permission-rule="" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--color-border-subtle) px-3 py-2.5 first:border-t-0 md:px-4">
-      <span className={`w-14 shrink-0 rounded-md px-1.5 py-0.5 text-center text-meta font-semibold ${action ? ACTION_CHIP[action] : 'bg-(--bg-key) text-(--color-text-muted)'}`}>
+    <li data-permission-rule="" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--color-border-subtle) px-3 py-2 first:border-t-0 md:px-4">
+      <span className={`w-14 shrink-0 rounded-md px-2 py-0.5 text-center text-meta font-semibold ${action ? ACTION_CHIP[action] : 'bg-(--bg-key) text-(--color-text-muted)'}`}>
         {action ? ACTIONS.find((a) => a.value === action)?.label : '?'}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">

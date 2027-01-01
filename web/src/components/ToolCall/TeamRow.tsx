@@ -59,7 +59,7 @@ export function TeamRow({ handle, status, running = false, sessionId, workspace,
           {view.label}
         </Chip>
       )}
-      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+      <span className="ml-auto flex shrink-0 items-center gap-2">
         {elapsed && (
           <span data-subagent-elapsed="" className="font-mono text-meta tabular-nums text-(--color-text-muted)">
             {elapsed}
@@ -72,7 +72,7 @@ export function TeamRow({ handle, status, running = false, sessionId, workspace,
 
   if (!sessionId) {
     return (
-      <div data-subagent-row="" className={cn('flex h-(--spacing-list-row) w-full min-w-0 items-center gap-1.5 px-1.5 text-xs', className)}>
+      <div data-subagent-row="" className={cn('flex h-(--spacing-list-row) w-full min-w-0 items-center gap-2 px-2 text-xs', className)}>
         {body}
       </div>
     )

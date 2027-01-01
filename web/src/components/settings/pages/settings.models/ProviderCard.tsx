@@ -32,7 +32,7 @@ import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } fro
 import { BaseUrlField, SaveFailure } from './ProviderFormParts'
 
 /** The header of a phone's link row or page heading; ROW_PRESS is ``ui/link-row``'s wash. */
-const HEADER = 'flex w-full min-w-0 min-h-12 items-center gap-2 px-3 py-2.5 text-left md:px-4'
+const HEADER = 'flex w-full min-w-0 min-h-12 items-center gap-2 px-3 py-2 text-left md:px-4'
 const ROW_PRESS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)'
 
 /**
@@ -427,7 +427,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
           {heading}
         </div>
       ) : (
-        <DisclosureButton open={expanded} controls={bodyId} onClick={toggleExpanded} className="min-h-12 items-center px-3 py-2.5 md:px-4">
+        <DisclosureButton open={expanded} controls={bodyId} onClick={toggleExpanded} className="min-h-12 items-center px-3 py-2 md:px-4">
           {heading}
         </DisclosureButton>
       )}
@@ -673,7 +673,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
       {/* ── Cloud credential providers (Bedrock, Vertex AI) ─────────── */}
       {provider.kind === 'cloud_creds' && (
         <div className="space-y-2 pt-1">
-          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
             {provider.credentials.map((credential) => (
               <Field key={credential.name} label={credential.label} htmlFor={`${bodyId}-${credential.name}`}>
                   <Input

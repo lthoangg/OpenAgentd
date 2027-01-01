@@ -93,9 +93,9 @@ function SearchBar({
         className={cn(
           // Shape
           filled
-            ? 'flex h-(--phone-row) items-center gap-1.5 rounded-control border border-transparent bg-(--bg-key)'
+            ? 'flex h-(--phone-row) items-center gap-2 rounded-control border border-transparent bg-(--bg-key)'
             // 32px; 36px on touch, the phone's control step on a phone.
-            : 'flex min-h-8 items-center gap-1.5 rounded-control border border-(--color-border) bg-(--bg-page) pointer-coarse:min-h-9 phone:min-h-(--phone-row)',
+            : 'flex min-h-8 items-center gap-2 rounded-control border border-(--color-border) bg-(--bg-page) pointer-coarse:min-h-9 phone:min-h-(--phone-row)',
           // Focus strengthens the edge, as on the Input primitive
           'transition-colors',
           'focus-within:border-(--color-text-muted)',
@@ -105,7 +105,7 @@ function SearchBar({
         <Search
           size={filled ? 16 : 12}
           aria-hidden="true"
-          className="ml-2.5 shrink-0 text-(--color-text-muted)"
+          className="ml-3 shrink-0 text-(--color-text-muted)"
         />
 
         {/* The input itself — no own border, transparent bg, fills remaining space */}
@@ -125,7 +125,7 @@ function SearchBar({
           className={cn(
             // As tall as its frame, the 1px edge included (``-my-px``), so a
             // tap anywhere down the frame lands in the field.
-            '-my-px min-w-0 flex-1 self-stretch bg-transparent py-2 text-xs text-(--color-text) md:py-1.5',
+            '-my-px min-w-0 flex-1 self-stretch bg-transparent py-2 text-xs text-(--color-text) md:py-2',
             'placeholder:text-(--color-text-muted)',
             'border-none outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none',
             // Remove browser-default search cancel button — we render our own
@@ -157,7 +157,7 @@ function SearchBar({
           <span
             aria-live="polite"
             aria-atomic="true"
-            className="mr-2.5 shrink-0 font-mono phone:font-sans text-xs md:text-meta tabular-nums text-(--color-text-muted) select-none"
+            className="mr-3 shrink-0 font-mono phone:font-sans text-xs md:text-meta tabular-nums text-(--color-text-muted) select-none"
           >
             {count === 1 ? '1 item' : `${count} items`}
           </span>

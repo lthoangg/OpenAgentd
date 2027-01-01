@@ -11,13 +11,21 @@ document and exposing pixels outside the layout.
 
 ### Spacing rhythm
 
-**Spacing rhythm** is a 4px base scale. The dominant intervals are 8px (`gutter`
-— the default gap between related controls) and 12px (`card-padding` — standard
-horizontal padding and card inset). Vertical padding runs tighter than
-horizontal: a 12px-tall row typically pairs `py-1.5` with `px-3`.
+**Spacing rhythm** is six steps: 4, 8, 12, 16, 24 and 32px (`1`, `2`, `3`, `4`,
+`6`, `8`). Anything between them reads as a mistake, not as a level, and
+`design-lint` (`off-space`) fails on it.
 
-Management surfaces use a roomier panel rhythm: 16px card insets, 8px from a
-label to its control, 20px between fields, and 32px between sections.
+| Between | Step |
+|---|---|
+| An icon and its words, a label and its control | 8 |
+| The edge of a row or button and its words | 12 |
+| Things that belong together | 8, or 12 between paragraphs |
+| A card's or page's edge and its content | 16 |
+| Groups, and fields of a form | 24 |
+| Sections of a page | 32 |
+
+2px and 1px are nudges, for lining an icon up with its text or showing the
+ground between two fills. `pl-5` and more keeps room for an icon.
 
 **Sizes are steps of the scale.** A spacing or size is a quarter step of the
 4px scale (`w-30` is 120px, `pr-4.75` is 19px, `-top-1` is −4px), never an

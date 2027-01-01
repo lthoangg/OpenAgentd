@@ -33,7 +33,7 @@ export function CanvasButton({ open, onToggle, workspace, isChat }: { open: bool
         tooltipNote={changed}
         pressed={open}
         onClick={onToggle}
-        className={cn('focus-visible:ring-inset', count > 0 && 'w-auto! gap-1.5 pr-2.25! pl-2!')}
+        className={cn('focus-visible:ring-inset', count > 0 && 'w-auto! gap-2 pr-2! pl-2!')}
       >
         {count > 0 && <span data-canvas-change-count="" aria-hidden="true" className="font-mono text-meta tabular-nums">{shortChangeCount(count)}</span>}
         <PanelRight aria-hidden="true" />

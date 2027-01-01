@@ -53,7 +53,7 @@ export function deviceFacts(device: {
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-11 items-center gap-3 py-1.5">
+    <div className="flex min-h-11 items-center gap-3 py-1">
       <dt className={cn('w-20 shrink-0', TEXT.hint)}>{label}</dt>
       <dd className="flex min-w-0 flex-1 items-center gap-2">{children}</dd>
     </div>

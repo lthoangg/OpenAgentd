@@ -42,14 +42,14 @@ function WaitingMeta({ session, workspaceName }: { session: SessionResponse; wor
 }
 
 /** The rows' list: a card on the phone's Sessions screen, the sidebar's plain list elsewhere. */
-const listClass = (page: boolean) => (page ? 'mx-1.5 space-y-px overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'space-y-px px-1.5')
+const listClass = (page: boolean) => (page ? 'mx-2 space-y-px overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'space-y-px px-2')
 
 export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSelect, page = false }: SectionProps) {
   const sessions = activeRowsOf(useActiveSessionsQuery().data).needsYou
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Needs you" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-1.5'}>
+    <section aria-label="Needs you" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
       {/* The sidebar's chip is its one waiting signal; a page's rows say it, the count is plain like Running's. */}
       <SidebarHeading label="Needs you" count={sessions.length} countLabel={`${sessions.length} waiting`} tone={page ? 'neutral' : 'warning'} />
       <ul className={listClass(page)}>
@@ -79,7 +79,7 @@ export function RunningSection({ currentSessionId, workspaceName, onSessionSelec
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Running" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-1.5'}>
+    <section aria-label="Running" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
       <SidebarHeading label="Running" count={sessions.length} countLabel={`${sessions.length} running`} />
       <ul className={listClass(page)}>
         {sessions.map((session) => (

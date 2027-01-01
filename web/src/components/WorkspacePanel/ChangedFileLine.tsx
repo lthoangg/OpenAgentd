@@ -40,7 +40,7 @@ export function ChangedFileLine({ file, expanded }: { file: ChangedFileInfo; exp
         <ChevronRight size={12} className={cn(FOLD_CHEVRON_CLASS, expanded && 'rotate-90')} />
       </span>
       <FileTypeIcon name={file.path} size={13} />
-      <span className="flex min-w-0 flex-1 items-baseline gap-1.5 font-mono">
+      <span className="flex min-w-0 flex-1 items-baseline gap-2 font-mono">
         <MiddleCut text={name} className="shrink-0" />
         {folder && <span className="min-w-0 truncate text-meta text-(--color-text-muted)">{folder}</span>}
       </span>

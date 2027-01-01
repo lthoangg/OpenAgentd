@@ -829,7 +829,7 @@ export function AgentView({
         ref={contentRef}
         inert={hold !== null}
         data-session-hold={hold?.kind}
-        className={`mx-auto ${column} px-3 py-5 transition-opacity duration-(--motion-fast) ease-(--ease-in-out) sm:px-4 sm:py-6${hold?.kind === 'outgoing' ? ' opacity-70' : ''}`}
+        className={`mx-auto ${column} px-3 py-6 transition-opacity duration-(--motion-fast) ease-(--ease-in-out) sm:px-4 sm:py-6${hold?.kind === 'outgoing' ? ' opacity-70' : ''}`}
       >
         {isEmpty && isLoadingHistory && <TranscriptSkeleton />}
         {/* Touch: room above the first turn for earlier ones to land in

@@ -41,8 +41,8 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
   const cut = exit.shownLines > 0 && exit.shownLines < exit.lines
   return (
     <div data-command-report="" className="group mb-3 flex justify-start">
-      <div className="flex min-w-0 max-w-full flex-col items-start gap-1.5 md:max-w-[85%]">
-        <div className="flex max-w-full items-center gap-1.5 px-0.5 text-xs text-(--color-text-muted)">
+      <div className="flex min-w-0 max-w-full flex-col items-start gap-2 md:max-w-[85%]">
+        <div className="flex max-w-full items-center gap-2 px-0.5 text-xs text-(--color-text-muted)">
           <button
             ref={anchorRef}
             type="button"
@@ -50,9 +50,9 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             aria-expanded={open}
             aria-controls={open ? bodyId : undefined}
             aria-label={`${open ? 'Collapse' : 'Expand'} output of command ${exit.number}`}
-            className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
+            className="-mx-1 flex min-w-0 items-center gap-2 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
           >
-            <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
+            <span data-command-report-head="" className="flex min-w-0 items-center gap-2">
               <span className="text-meta text-(--color-text-muted)">Command</span>
               {/* `shrink!`: the chip's own `shrink-0` would keep a long name from truncating on a phone. */}
               <Chip mono className="min-w-0 shrink!">{exit.description || exit.command}</Chip>
@@ -72,8 +72,8 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             </Button>
           )}
         </div>
-        <Collapsible open={open} id={bodyId} className="max-w-full" innerClassName="flex flex-col items-start gap-1.5">
-          <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3.5 py-2.5">
+        <Collapsible open={open} id={bodyId} className="max-w-full" innerClassName="flex flex-col items-start gap-2">
+          <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-4 py-2">
             {output ? (
               <pre className="max-h-[calc(8*1.55em)] scroll-y whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text) sm:max-h-[calc(10*1.55em)]">
                 <LinkifiedText text={output} />

@@ -78,7 +78,7 @@ export function EditorSubHeader({
         // Where Settings has its bar (a phone, a narrow window) its ‹ is this
         // Back: one way up, not a second "‹ Skills" under it.
         <div className={cn(PAGE_BODY, 'pt-4 max-md:hidden')}>
-          <Button type="button" variant="quiet" className="-ml-2" aria-label={`Back to ${parent}`} onClick={onBack}>
+          <Button type="button" variant="quiet" className="-ml-3" aria-label={`Back to ${parent}`} onClick={onBack}>
             <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
             {parent}
           </Button>
@@ -86,7 +86,7 @@ export function EditorSubHeader({
       )}
       {/* Phones: the switch drops to a second row, so the name and path keep
           the width instead of a few characters. */}
-      <header className={cn(PAGE_BODY, 'flex items-center gap-3 pt-2 pb-4 max-sm:flex-wrap', !onBack && 'pt-5 md:pt-8')}>
+      <header className={cn(PAGE_BODY, 'flex items-center gap-3 pt-2 pb-4 max-sm:flex-wrap', !onBack && 'pt-6 md:pt-8')}>
         {leading}
         <div className="min-w-0 flex-1">
           <h1 className={cn('truncate', TEXT.pageTitle)}>{name}</h1>

@@ -148,10 +148,10 @@ export function BtwPanel({ sessionId, workspace, countEnabled, chipOnly = false,
         ? 'flex flex-col text-sm'
         : 'pointer-events-auto mb-2 flex flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card) text-xs shadow-(--shadow-depth) animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-(--motion-base) ease-(--ease-out)'}
     >
-      <header className="flex h-8 shrink-0 items-center gap-0.5 pl-2.5 pr-1">
+      <header className="flex h-8 shrink-0 items-center gap-0.5 pl-3 pr-1">
         {/* A phone's sheet names it under its handle. */}
         {!isPhone && <span className="text-(--color-text)">{COPY.title}</span>}
-        <span className="ml-1.5 hidden truncate text-(--color-text-muted) sm:inline">{COPY.note}</span>
+        <span className="ml-2 hidden truncate text-(--color-text-muted) sm:inline">{COPY.note}</span>
         <span className="flex-1" />
         {count > 1 && (
           <>
@@ -192,7 +192,7 @@ export function BtwPanel({ sessionId, workspace, countEnabled, chipOnly = false,
         )}
       </div>
       {current?.status === 'streaming' && (
-        <footer className="flex shrink-0 justify-end px-1.5 py-1">
+        <footer className="flex shrink-0 justify-end px-2 py-1">
           <Button size="xs" variant="quiet" onClick={onStop}>Stop</Button>
         </footer>
       )}

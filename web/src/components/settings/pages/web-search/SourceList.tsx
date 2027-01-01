@@ -131,18 +131,18 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             aria-pressed={dragging}
             title="Drag to reorder"
             className={cn(
-              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-muted) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-8',
+              '-ml-2 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-muted) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-8',
               dragging && 'bg-(--bg-key) text-(--color-text)',
             )}
           >
             <GripVertical aria-hidden className="size-4" />
           </button>
         ) : (
-          <span aria-hidden className="-ml-1.5 size-9 shrink-0 md:size-8" />
+          <span aria-hidden className="-ml-2 size-9 shrink-0 md:size-8" />
         )}
         <RankBadge rank={rank} />
         <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-(--color-text)">{source.label}</span>
             {source.cooling && on && <Chip tone="warning">{coolingText(source.cooling)}</Chip>}
           </div>
@@ -188,7 +188,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
         <div className={cn('-mt-1', INDENT)}>
-          <Button type="button" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
+          <Button type="button" variant="quiet" className="-ml-3" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>
@@ -285,7 +285,7 @@ export function SourceList({
       </ul>
       {off.length > 0 && (
         <div>
-          <p aria-hidden className="bg-(--bg-key) px-3 py-1.5 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
+          <p aria-hidden className="bg-(--bg-key) px-3 py-2 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
           <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
             {off.map((s) => rowFor(s, null, false))}
           </ul>

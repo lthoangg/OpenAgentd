@@ -169,14 +169,14 @@ function InstallDialog({ plugin, latest, onClose, onAgent }: {
             {'Pinned to commit '}<span className="font-mono">{shortRev(p.rev)}</span>{' · files checked by fingerprint'}
           </p>
           {(p.adds?.mcpServers ?? 0) > 0 && (
-            <p className="pt-1.5 text-meta leading-relaxed text-pretty text-(--accent-orange-text)">
+            <p className="pt-2 text-meta leading-relaxed text-pretty text-(--accent-orange-text)">
               Adds a connector. A local connector runs outside the sandbox, with your access to this computer.
             </p>
           )}
           {refusal && (
             <Callout role="alert" tone={refusal.status === 409 ? 'warning' : 'error'} className="mt-2">{refusal.message}</Callout>
           )}
-          <Button variant="link" size="inline" className="mt-1.5 text-meta" disabled={pending} onClick={() => { close(); onAgent(p) }}>
+          <Button variant="link" size="inline" className="mt-2 text-meta" disabled={pending} onClick={() => { close(); onAgent(p) }}>
             Set up with an agent instead
           </Button>
         </div>
@@ -218,7 +218,7 @@ function MarketplaceRow({
   const pending = plugin.installed ? record?.pending : undefined
   const updated = plugin.installed ? updateLine(record, Date.now()) : null
   return (
-    <li aria-label={plugin.name} data-plugin={plugin.id} className="flex items-start gap-3 px-3 py-2.5 md:px-4 md:py-3">
+    <li aria-label={plugin.name} data-plugin={plugin.id} className="flex items-start gap-3 px-3 py-2 md:px-4 md:py-3">
       <div className="min-w-0 flex-1">
         <span className={cn(TEXT.label, 'block [overflow-wrap:anywhere]')}>{plugin.name}</span>
         <p className={TEXT.hint}>{plugin.description}</p>

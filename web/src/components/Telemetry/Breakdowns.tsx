@@ -74,7 +74,7 @@ function BreakdownTable({
     <div className={columns.length > 4 ? '@container/many' : '@container/few'} style={{ '--breakdown-cols': template } as React.CSSProperties}>
       <div
         aria-hidden="true"
-        className="hidden gap-x-3 border-b border-(--color-border-subtle) px-3 py-1.5 text-meta text-(--color-text-muted) @min-[420px]/few:grid @min-[560px]/many:grid @min-[420px]/few:[grid-template-columns:var(--breakdown-cols)] @min-[560px]/many:[grid-template-columns:var(--breakdown-cols)]"
+        className="hidden gap-x-3 border-b border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-muted) @min-[420px]/few:grid @min-[560px]/many:grid @min-[420px]/few:[grid-template-columns:var(--breakdown-cols)] @min-[560px]/many:[grid-template-columns:var(--breakdown-cols)]"
       >
         <span>{nameHeader}</span>
         {columns.map((c) => <span key={c.label} className="text-right whitespace-nowrap">{c.header}</span>)}
@@ -126,7 +126,7 @@ function BreakdownRow({
   const name = (
     <>
       {label}
-      {detail && <span className="ml-1.5 text-meta text-(--color-text-muted)">{detail}</span>}
+      {detail && <span className="ml-2 text-meta text-(--color-text-muted)">{detail}</span>}
     </>
   )
   const barTitle = `${shareTitle}: ${Math.round(share + innerShare)}%`
@@ -219,7 +219,7 @@ function FoldChip({ kind, count, open, of, onToggle }: { kind: 'worktree' | 'age
       aria-label={`${open ? 'Fold' : 'Show'} ${count} ${noun} of ${of}`}
       title={open ? `Fold ${kind}s` : `Show ${kind}s`}
       onClick={onToggle}
-      className="ml-1.5"
+      className="ml-2"
     />
   )
 }
@@ -251,7 +251,7 @@ function ShowAllButton({ expanded, total, noun, onToggle }: { expanded: boolean;
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="relative touch-hit w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
+      className="relative touch-hit w-full border-t border-(--color-border-subtle) px-3 py-1 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
     >
       {expanded ? 'Show fewer' : `Show all ${total} ${noun}`}
     </button>

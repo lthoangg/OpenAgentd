@@ -44,7 +44,7 @@ export function CanvasToolbar({ leading, title, mono = false, meta, actions, chi
           {title}
         </span>
       )}
-      {meta != null && <span className="flex shrink-0 items-center gap-1.5">{meta}</span>}
+      {meta != null && <span className="flex shrink-0 items-center gap-2">{meta}</span>}
       {children}
       {actions != null && <span className="ml-auto flex shrink-0 items-center gap-0.5">{actions}</span>}
     </div>

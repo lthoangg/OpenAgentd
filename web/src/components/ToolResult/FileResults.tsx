@@ -21,7 +21,7 @@ export function FileReadResult({ result }: { result: string }) {
           {rangeLabel}
         </span>
       </div>
-      <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] min-w-0 scroll-y whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
+      <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] min-w-0 scroll-y whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-relaxed text-(--color-text)">
         {body}
       </pre>
     </div>

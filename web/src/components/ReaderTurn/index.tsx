@@ -73,7 +73,7 @@ function useLiveNow(active: boolean): number {
 }
 
 /** Both of the fold's controls; each adds its own text tone. */
-const ROW_CLASS = 'group inline-flex max-w-full items-center gap-1.5 py-1 text-left font-mono phone:font-sans text-xs transition-colors duration-(--motion-instant) pointer-coarse:min-h-9 hover:text-(--color-text)'
+const ROW_CLASS = 'group inline-flex max-w-full items-center gap-2 py-1 text-left font-mono phone:font-sans text-xs transition-colors duration-(--motion-instant) pointer-coarse:min-h-9 hover:text-(--color-text)'
 /** The row's height (``ROW_CLASS``: one ``text-xs`` line plus ``py-1``, or ``min-h-9`` on touch), so an opened step pins below it. */
 const BELOW_ROW = '[--fold-top:1.5rem] pointer-coarse:[--fold-top:2.25rem]'
 
@@ -140,7 +140,7 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
       </div>
       {/* Opening and closing fold the steps (height motion), not a cut. */}
       <Collapsible open={open}>
-        <div id={bodyId} className={cn('ml-1.5 min-w-0 border-l border-(--color-border-strong) pl-3.5', BELOW_ROW)}>
+        <div id={bodyId} className={cn('ml-2 min-w-0 border-l border-(--color-border-strong) pl-4', BELOW_ROW)}>
           {children}
           <button
             type="button"

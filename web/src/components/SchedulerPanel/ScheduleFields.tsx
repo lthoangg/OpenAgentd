@@ -66,7 +66,7 @@ export function IntervalField({
         }}
         trigger={unit}
         aria-label="Interval unit"
-        className="w-28 flex-none rounded-control px-2.5 text-xs"
+        className="w-28 flex-none rounded-control px-3 text-xs"
       >
         {units.map((u) => (
           <DropdownItem key={u.value} value={u.value}>

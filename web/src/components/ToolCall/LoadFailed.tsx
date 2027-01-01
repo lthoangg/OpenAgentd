@@ -12,7 +12,7 @@ export function LoadFailed({ what, error, onRetry }: {
   onRetry: () => void
 }) {
   return (
-    <div role="status" className="bg-(--bg-page) px-3 py-2.5 text-xs text-(--color-text-muted)">
+    <div role="status" className="bg-(--bg-page) px-3 py-2 text-xs text-(--color-text-muted)">
       <span>Couldn't load {what}.</span>{' '}
       <Button type="button" variant="link" size="inline" onClick={onRetry}>Retry</Button>
       <ErrorDetails of={what} error={error} />

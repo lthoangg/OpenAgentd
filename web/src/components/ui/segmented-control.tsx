@@ -45,7 +45,7 @@ const ITEM_SIZE: Record<SegmentedSize, string> = {
   // segment is that less the 3px padding above and below. On a phone its
   // touch area takes the padding back (``before``), so it is the step's full
   // 44px tall.
-  default: 'rounded-[calc(var(--radius-control)-3px)] px-2.5 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-w-11 phone:min-h-[calc(var(--phone-row)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-3.5',
+  default: 'rounded-[calc(var(--radius-control)-3px)] px-3 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-w-11 phone:min-h-[calc(var(--phone-row)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-3.5',
 }
 
 /** The room around the thumb: its edge and shadow show in it. */
@@ -80,7 +80,7 @@ export function segmentedItemClass({
   dimDisabled?: boolean
 }): string {
   return cn(
-    'relative inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap select-none',
+    'relative inline-flex h-full items-center justify-center gap-2 whitespace-nowrap select-none',
     'transition-colors duration-(--motion-instant)',
     'focus-visible:ring-inset',
     dimDisabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : 'disabled:cursor-default',

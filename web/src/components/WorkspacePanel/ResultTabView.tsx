@@ -67,7 +67,7 @@ const SHOWN_FILES = 3
 
 function NowLine({ now }: { now: GoalNow }) {
   return (
-    <div role="status" data-goal-now={now.tone} className={cn('rounded-surface px-3 py-2.5', NOW_CLASS[now.tone])}>
+    <div role="status" data-goal-now={now.tone} className={cn('rounded-surface px-3 py-2', NOW_CLASS[now.tone])}>
       <div className="min-w-0">
         <p className="text-sm font-semibold leading-snug">{now.text}</p>
         {now.note && <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-muted)">{now.note}</p>}
@@ -138,7 +138,7 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
 }) {
   const title = planTitle(plan.content) ?? 'Plan'
   return (
-    <section aria-label="Plan" className="flex flex-col gap-1.5" data-goal-plan={status}>
+    <section aria-label="Plan" className="flex flex-col gap-2" data-goal-plan={status}>
       <h3 className="text-xs text-(--color-text-muted)">Plan</h3>
       <div className="flex items-center gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-(--color-text)" title={title}>{title}</span>
@@ -200,7 +200,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       )}
       {title && <h3 className="text-title font-semibold text-(--color-text)">{title}</h3>}
       {now && <NowLine now={now} />}
-      <section aria-label="Done when" className="flex flex-col gap-1.5">
+      <section aria-label="Done when" className="flex flex-col gap-2">
         <h3 className="text-xs text-(--color-text-muted)">Done when</h3>
         <ul className="flex flex-col gap-1 leading-relaxed text-(--color-text) selectable-text">
           {lines.map((line, i) => (
@@ -212,7 +212,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
         </ul>
       </section>
       {evidence.length > 0 && (
-        <section aria-label="Evidence" className="flex flex-col gap-1.5">
+        <section aria-label="Evidence" className="flex flex-col gap-2">
           <h3 className="text-xs text-(--color-text-muted)">Evidence</h3>
           <ul className="list-disc space-y-0.5 pl-5 leading-relaxed text-(--color-text) marker:text-(--color-text-muted) selectable-text">
             {evidence.map((item, i) => <li key={i} className="break-words"><InlineCodeText text={item} /></li>)}
@@ -220,7 +220,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
         </section>
       )}
       {files.length > 0 && (
-        <section aria-label="What changed" className="flex flex-col gap-1.5">
+        <section aria-label="What changed" className="flex flex-col gap-2">
           <h3 className="text-xs text-(--color-text-muted)">What changed</h3>
           <p className="text-(--color-text)">
             {`${files.length} ${files.length === 1 ? 'file' : 'files'}`}
@@ -243,7 +243,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
           onOpenPlan={plan.onOpenPlan}
         />
       )}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <StatRow label="Turns" value={`${turns}${of}${goal.max_turns}`} fraction={turns / goal.max_turns} words={simple} />
         {!simple && <StatRow label="Tokens" value={formatGoalTokens(goal.tokens_used)} words={simple} />}
         <StatRow label="Time" value={simple ? formatDurationWords(goal.active_seconds * 1000) : formatGoalDuration(goal.active_seconds)} words={simple} />

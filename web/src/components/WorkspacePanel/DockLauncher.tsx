@@ -106,9 +106,9 @@ export function DockLauncher({ items, phone = false, computer = 'this computer' 
     const groups = order.map((group) => ({ group, rows: items.filter((row) => row.group === group) })).filter(({ rows }) => rows.length > 0)
     const name = (group: DockOpenItem['group']) => (group === 'view' ? 'Views' : group === 'tool' ? 'Tools' : `On ${computer}`)
     return (
-      <div data-dock-launcher="phone" className="flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-4">
+      <div data-dock-launcher="phone" className="flex h-full flex-col gap-6 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-4">
         {groups.map(({ group, rows }) => (
-          <div key={group} role="group" aria-label={name(group)} className="flex flex-col gap-1.5">
+          <div key={group} role="group" aria-label={name(group)} className="flex flex-col gap-2">
           {group === 'computer' && <p aria-hidden="true" className="px-3 text-xs font-semibold text-(--color-text-muted)">{name(group)}</p>}
           <div className="flex flex-col divide-y divide-(--color-border) overflow-hidden rounded-md bg-(--bg-card)">
             {rows.map((row) => (
@@ -141,10 +141,10 @@ function DockEmpty({ itemCount }: { itemCount: number }) {
   const messageRef = useRef<HTMLDivElement>(null)
   return (
     <div ref={bodyRef} data-dock-empty="" className="relative grid h-full place-items-center overflow-hidden px-4">
-      <div ref={messageRef} className="mt-10 space-y-1 text-center">
+      <div ref={messageRef} className="mt-8 space-y-1 text-center">
         <p className="text-sm font-semibold text-(--color-text)">No tab open</p>
         {itemCount > 0 && (
-          <p className="flex items-center justify-center gap-1.5 text-xs text-(--color-text-muted)">
+          <p className="flex items-center justify-center gap-2 text-xs text-(--color-text-muted)">
             Open one with +
             {/* Hidden on touch, as menu shortcuts are: no keyboard to press it with. */}
             <Kbd className="pointer-coarse:hidden">{shortcut('newTab')}</Kbd>

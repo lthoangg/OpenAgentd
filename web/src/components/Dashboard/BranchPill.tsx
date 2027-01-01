@@ -88,12 +88,12 @@ export function BranchPill({
         aria-label={`${[node.repositoryName, label].filter(Boolean).join(', ')}: ${node.sessions.length} ${node.sessions.length === 1 ? 'session' : 'sessions'}`}
         aria-pressed={selected}
         onClick={() => onSelect?.(selected ? null : node.key)}
-        className={cn('flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-left', touch && 'pr-2.5', PRESS)}
+        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-3 pr-1 text-left', touch && 'pr-3', PRESS)}
       >
         {!node.chat && node.branch && <GitBranch aria-hidden="true" className="size-3 shrink-0" />}
         <span className={cn('min-w-[4.5em] flex-1 truncate', !node.branch && 'text-(--color-text-muted)')}>{label}</span>
         {pillTags(node).map((tag) => (
-          <span key={tag.text} className={cn('shrink-0 rounded-xs px-1.5 font-sans text-meta', tag.warn ? 'bg-(--color-warning-subtle) text-(--accent-orange-text)' : 'bg-(--bg-key) text-(--color-text-muted)')}>{tag.text}</span>
+          <span key={tag.text} className={cn('shrink-0 rounded-xs px-2 font-sans text-meta', tag.warn ? 'bg-(--color-warning-subtle) text-(--accent-orange-text)' : 'bg-(--bg-key) text-(--color-text-muted)')}>{tag.text}</span>
         ))}
         <span className={cn('inline-grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-(--bg-key) px-1 text-meta tabular-nums', working ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{node.sessions.length}</span>
       </button>

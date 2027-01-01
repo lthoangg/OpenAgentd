@@ -234,7 +234,7 @@ export function InputComposerSuggestions({
 
   // A phone: 44pt rows in body size, a name over a two-line description (mockup J3).
   const optionClass = (active: boolean) =>
-    `flex w-full items-center rounded-control px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs'} ${
+    `flex w-full items-center rounded-control px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1 text-xs'} ${
       active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)'
     }`
 
@@ -268,7 +268,7 @@ export function InputComposerSuggestions({
           {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
             if (cmd.isSeparator) {
               return (
-                <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs text-(--color-text-muted)">{cmd.label}</div>
+                <div key={cmd.id} className="px-2 pt-2 pb-1 text-xs text-(--color-text-muted)">{cmd.label}</div>
               )
             }
             const idx = menu.selectable.findIndex((item) => item.id === cmd.id)
@@ -334,7 +334,7 @@ export function InputComposerSuggestions({
                 onMouseDown={(e) => { e.preventDefault(); onSelect(ref) }}
                 // Words only, as Quick Open's file rows and every menu: a folder
                 // ends in "/".
-                className={`${optionClass(active)} gap-2.5`}
+                className={`${optionClass(active)} gap-2`}
               >
                 {isPhone ? (
                   // The name first, its folder under it.
@@ -386,7 +386,7 @@ export function InputComposerSuggestions({
           <div
             aria-hidden="true"
             data-menu-keys=""
-            className="-mx-1 -mb-1 mt-1 shrink-0 border-t border-(--color-border-subtle) px-3 py-1.5 pointer-coarse:hidden"
+            className="-mx-1 -mb-1 mt-1 shrink-0 border-t border-(--color-border-subtle) px-3 py-2 pointer-coarse:hidden"
           >
             <KeyHints
               hints={[

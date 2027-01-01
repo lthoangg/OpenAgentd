@@ -9,7 +9,7 @@ export function TerminalSubPanel({ termId }: TerminalSubPanelProps) {
   // A phone keeps every column: the terminal's own 4px inset is the margin.
   const isMobile = useIsMobile()
   return (
-    <div className={isMobile ? 'h-full' : 'h-full p-1.5'}>
+    <div className={isMobile ? 'h-full' : 'h-full p-2'}>
       <TerminalView key={termId} sessionId={termId} />
     </div>
   )

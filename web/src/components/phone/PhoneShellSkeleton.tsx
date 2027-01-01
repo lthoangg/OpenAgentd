@@ -39,7 +39,7 @@ export function PhoneShellSkeleton({ label, message, back, className }: {
       </header>
       {message && <div className="shrink-0 px-6 pt-2 text-center">{message}</div>}
       <div className="min-h-0 flex-1 overflow-hidden">
-        <TranscriptOutline className="mx-auto max-w-3xl px-3 py-5" />
+        <TranscriptOutline className="mx-auto max-w-3xl px-3 py-6" />
       </div>
       <div aria-hidden="true" className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Skeleton className="h-12 w-full rounded-surface" />

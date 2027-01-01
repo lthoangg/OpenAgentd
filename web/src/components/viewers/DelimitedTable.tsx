@@ -90,7 +90,7 @@ export function DelimitedTable({ name, ext, content, scrollKey, findOpen, onFind
     <span
       key={index}
       role={role}
-      className={cn('box-content shrink-0 whitespace-pre-wrap break-words px-2.5 py-1', column.numeric && 'text-right tabular-nums')}
+      className={cn('box-content shrink-0 whitespace-pre-wrap break-words px-3 py-1', column.numeric && 'text-right tabular-nums')}
       style={{ width: `${column.ch}ch` }}
     >
       {/* The weight is on the text alone: on the cell it would widen ``ch``. */}
@@ -131,7 +131,7 @@ export function DelimitedTable({ name, ext, content, scrollKey, findOpen, onFind
         />
       )}
       {total > shown && (
-        <p className="shrink-0 border-b border-(--color-border-subtle) px-3 py-1.5 text-xs text-(--color-text-muted)">
+        <p className="shrink-0 border-b border-(--color-border-subtle) px-3 py-2 text-xs text-(--color-text-muted)">
           Showing the first {shown} of {total.toLocaleString()} columns. Source has them all.
         </p>
       )}

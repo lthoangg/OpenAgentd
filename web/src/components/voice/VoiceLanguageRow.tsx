@@ -28,7 +28,7 @@ export function VoiceLanguageRow({ language, removable = false, className }: { l
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.floor((model.received / model.total) * 100)}
-              className="mt-1.5 h-1 overflow-hidden rounded-full bg-(--bg-key)"
+              className="mt-2 h-1 overflow-hidden rounded-full bg-(--bg-key)"
             >
               <div className="h-full origin-left bg-(--color-accent)" style={{ transform: `scaleX(${model.received / model.total})` }} />
             </div>

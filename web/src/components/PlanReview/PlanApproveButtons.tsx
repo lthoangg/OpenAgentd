@@ -81,7 +81,7 @@ export function PlanApproveButtons({
                 <Button
                   type="button"
                   variant={keepGoingVariant}
-                  className={cn('shrink-0 rounded-l-none px-1.5', buttonClassName)}
+                  className={cn('shrink-0 rounded-l-none px-2', buttonClassName)}
                   aria-label="Change turns"
                   aria-haspopup="dialog"
                   disabled={decision.submitting}

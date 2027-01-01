@@ -126,18 +126,18 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
           data-run-chip=""
           onClick={() => (open ? close() : ui().openRunPicker('model'))}
           className={cn(
-            'relative touch-hit flex h-8 min-w-0 shrink items-center gap-1.5 rounded-full px-2.5 text-xs text-(--color-text) transition-colors duration-(--motion-instant)',
+            'relative touch-hit flex h-8 min-w-0 shrink items-center gap-2 rounded-full px-3 text-xs text-(--color-text) transition-colors duration-(--motion-instant)',
             'hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text)',
             'disabled:cursor-not-allowed disabled:opacity-50',
             'pointer-coarse:h-9',
             // Stacked: two lines in a 36px chip, capped so Send keeps its room.
-            '@max-[520px]:h-9 @max-[520px]:max-w-[11rem] @max-[520px]:pr-1.5',
+            '@max-[520px]:h-9 @max-[520px]:max-w-[11rem] @max-[520px]:pr-2',
             // A 320px phone (Display Zoom) leaves the chip ~50px: it drops the
             // chevron and some padding so the name keeps a few letters.
-            'phone:text-subhead phone:@max-[300px]:px-1.5',
+            'phone:text-subhead phone:@max-[300px]:px-2',
           )}
         >
-          <span className="flex min-w-0 items-baseline gap-1.5 leading-tight @max-[520px]:flex-col @max-[520px]:items-start @max-[520px]:gap-0">
+          <span className="flex min-w-0 items-baseline gap-2 leading-tight @max-[520px]:flex-col @max-[520px]:items-start @max-[520px]:gap-0">
             {isPhone ? (
               // Sans on a phone: mono is for code, paths and commands (Phone system).
               <span data-run-chip-model="" className="min-w-0 max-w-full truncate">
@@ -150,7 +150,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
             )}
             {meta && (
               <span className="max-w-full shrink-0 truncate whitespace-nowrap text-(--color-text-muted) @max-[520px]:text-meta">
-                <span aria-hidden="true" className="mr-1.5 @max-[520px]:hidden">·</span>
+                <span aria-hidden="true" className="mr-2 @max-[520px]:hidden">·</span>
                 {meta}
               </span>
             )}
@@ -182,7 +182,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
     'hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text)',
     'disabled:cursor-not-allowed disabled:opacity-50',
     // Stacked: each line is a target of its own, two in a 36px chip.
-    '@max-[520px]:h-4.5 @max-[520px]:px-1.5',
+    '@max-[520px]:h-4.5 @max-[520px]:px-2',
   )
   const showThinking = menus.includes('thinking') || level !== null
   const showAccount = account !== null
@@ -207,7 +207,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
         sideOffset={8}
         role="dialog"
         aria-label={MENU_CONTENT[part].label}
-        className={cn(MENU_CONTENT[part].className, 'gap-0 p-1.5')}
+        className={cn(MENU_CONTENT[part].className, 'gap-0 p-2')}
         returnFocus={returnFocus}
       >
         {part === 'model' && <RunPicker settings={settings} onDone={close} onStep={stepFrom('model')} />}

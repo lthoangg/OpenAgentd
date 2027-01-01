@@ -423,7 +423,7 @@ function Dropdown({
           if (next) setHighlight(initialIndex())
         }}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">{displayLabel}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{displayLabel}</span>
         <ChevronDown
           size={12}
           className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')}

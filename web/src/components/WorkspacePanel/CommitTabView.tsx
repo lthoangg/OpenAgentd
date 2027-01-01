@@ -85,7 +85,7 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
 
   return (
     <div ref={scrollRef} className="h-full min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y">
-      <header className="border-b border-(--color-border-subtle) bg-(--bg-page) px-3 py-2.5">
+      <header className="border-b border-(--color-border-subtle) bg-(--bg-page) px-3 py-2">
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1 text-xs break-words text-(--color-text)">{subject}</p>
           <CopyButton label="Copy commit ID" size="toolbar" text={commit.sha} className="-mt-1 -mr-1" />

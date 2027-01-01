@@ -75,7 +75,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
           />
         )}
       </div>
-      <div className="px-3 pt-2 pb-2.5">
+      <div className="px-3 pt-2 pb-2">
         <div className="mb-1 flex items-baseline justify-between text-meta text-(--color-text-muted)">
           <span>
             {peakPoint ? (
@@ -147,7 +147,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
             {points.length > 1 && <span>{dayLabel(points[points.length - 1].day)}</span>}
           </div>
         )}
-        <p className="mt-1.5 flex justify-between gap-2 text-meta text-(--color-text-muted)" aria-live="polite">
+        <p className="mt-2 flex justify-between gap-2 text-meta text-(--color-text-muted)" aria-live="polite">
           <span className="text-(--color-text-muted)">{pickedPoint ? barLabel(pickedPoint) : 'Select a bar for its numbers.'}</span>
           <span>Days in UTC</span>
         </p>

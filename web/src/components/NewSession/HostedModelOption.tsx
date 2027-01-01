@@ -136,7 +136,7 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
       ) : (
         <p className={LINE}>No API key or card. Needs an invited account.</p>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button variant="primary" onClick={signIn} pending={login.isPending} disabled={disabled || login.isPending}>
           Sign in with Google
         </Button>
@@ -144,7 +144,7 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
           Opens your browser. OpenAgentd reads only your email address from Google.
         </span>
       </div>
-      {failed && <p role="alert" className="mt-1.5 text-xs text-(--color-error)">Couldn&apos;t sign in. Check your connection, then try again.</p>}
+      {failed && <p role="alert" className="mt-2 text-xs text-(--color-error)">Couldn&apos;t sign in. Check your connection, then try again.</p>}
     </Offer>,
   )
 }
@@ -187,7 +187,7 @@ function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<Hos
             Use free model
           </Button>
         </div>
-        {failure && <p role="alert" className="mt-1.5 text-xs text-(--color-error)">{failure}</p>}
+        {failure && <p role="alert" className="mt-2 text-xs text-(--color-error)">{failure}</p>}
       </Offer>
     )
   }
@@ -215,7 +215,7 @@ function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<Hos
 
 function Offer({ title = 'OpenAgentd free model', free = false, children }: { title?: string; free?: boolean; children: ReactNode }) {
   return (
-    <div data-testid="hosted-model-option" className="mt-3 rounded-control bg-(--bg-page) p-2.5">
+    <div data-testid="hosted-model-option" className="mt-3 rounded-control bg-(--bg-page) p-3">
       <div className="flex items-center gap-2">
         <h3 className="text-xs font-semibold text-(--color-text)">{title}</h3>
         {free && <Chip tone="success">Free beta</Chip>}

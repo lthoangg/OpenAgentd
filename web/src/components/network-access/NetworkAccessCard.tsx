@@ -69,7 +69,7 @@ export function FirewallHint({ os, port }: { os: OS; port: number }) {
   const hint = firewallHint(os, port)
   if (!hint) return null
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <p>{hint.text}</p>
       {hint.commands.map((command) => (
         <div key={command} className="flex items-center gap-2">
@@ -306,7 +306,7 @@ export function NetworkAccessCard({ extraRows }: {
                   {qrLink ? 'Hide QR' : 'Show QR'}
                 </Button>
                 {qrLink ? (
-                  <div className="flex flex-col items-center gap-3 rounded-control border border-(--color-border-subtle) bg-(--bg-page) p-5">
+                  <div className="flex flex-col items-center gap-3 rounded-control border border-(--color-border-subtle) bg-(--bg-page) p-4">
                     <ConnectQrCode value={qrLink} />
                     <p className={cn('max-w-xs text-center', TEXT.hint)}>
                       Scan with your phone&apos;s camera to open OpenAgentd and connect. The code contains the access key.
@@ -326,7 +326,7 @@ export function NetworkAccessCard({ extraRows }: {
                   <code data-testid="network-access-key" className={CODE_BOX}>
                     {revealedKey ?? '••••••••••••••••'}
                   </code>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <Button type="button" variant="secondary" onClick={() => void toggleReveal()} disabled={pending}>
                       {revealedKey ? 'Hide' : 'Show'}
                     </Button>
@@ -388,4 +388,4 @@ export function NetworkAccessCard({ extraRows }: {
 
 const PORT_RANGE_ERROR = 'Choose a port between 1024 and 65535.'
 
-const CODE_BOX = 'min-w-0 flex-1 truncate rounded-control border border-(--color-border-subtle) bg-(--bg-page) px-2.5 py-2 font-mono text-xs text-(--color-text) select-text'
+const CODE_BOX = 'min-w-0 flex-1 truncate rounded-control border border-(--color-border-subtle) bg-(--bg-page) px-3 py-2 font-mono text-xs text-(--color-text) select-text'

@@ -47,7 +47,7 @@ function Peek({ paste, onChange, onPutBack, onDone, touch }: PeekActions & { pas
         autoCorrect="off"
         autoCapitalize="off"
         className={cn(
-          'block w-full resize-none rounded-control bg-(--bg-page) px-2.5 py-2 font-mono text-meta leading-relaxed text-(--color-text) outline-none',
+          'block w-full resize-none rounded-control bg-(--bg-page) px-3 py-2 font-mono text-meta leading-relaxed text-(--color-text) outline-none',
           touch ? 'h-[50dvh]' : 'h-64',
         )}
       />
@@ -67,7 +67,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
     <button
       type="button"
       aria-label={`${pastedTextSummary(paste)}. Open`}
-      className="flex max-w-72 items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
+      className="flex max-w-72 items-center gap-2 rounded-control bg-(--bg-key) px-3 py-2 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
       onClick={isMobile ? () => setOpen(true) : undefined}
     >
       <ClipboardPaste size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
@@ -98,7 +98,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
       ) : (
         <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
           <PopoverTrigger render={chip} />
-          <PopoverContent side="top" align="start" sideOffset={8} role="dialog" aria-label="Pasted text" className="w-[min(36rem,calc(100vw-1rem))] p-2.5">
+          <PopoverContent side="top" align="start" sideOffset={8} role="dialog" aria-label="Pasted text" className="w-[min(36rem,calc(100vw-1rem))] p-3">
             {peek}
           </PopoverContent>
         </Popover>
@@ -175,7 +175,7 @@ export function PastedTextCard({ paste, openKey }: { paste: PastedText; openKey?
       <Collapsible open={open}>
         <div id={bodyId} className="border-t border-(--color-border-subtle)">
           <pre className="max-h-50 overflow-auto px-3 py-2 font-mono text-meta leading-relaxed whitespace-pre text-(--color-text)">{paste.text}</pre>
-          <div className="flex justify-end border-t border-(--color-border-subtle) px-1.5 py-1">
+          <div className="flex justify-end border-t border-(--color-border-subtle) px-2 py-1">
             <CopyButton label="Copy pasted text" text={paste.text} />
           </div>
         </div>

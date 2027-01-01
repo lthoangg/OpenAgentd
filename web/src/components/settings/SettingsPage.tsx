@@ -115,7 +115,7 @@ export function SettingsPage({
   return (
     <>
       <div data-settings-page="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)">
-        <div className={cn(PAGE_BODY, 'pb-12')}>
+        <div className={cn(PAGE_BODY, 'pb-8')}>
           {header}
           <div className="space-y-6 md:space-y-8">{body}</div>
         </div>
@@ -143,11 +143,11 @@ function SettingsPageHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="flex flex-col gap-3 pt-5 pb-6 sm:flex-row sm:items-start sm:gap-6 md:pt-8 md:pb-7">
+    <header className="flex flex-col gap-3 pt-6 pb-6 sm:flex-row sm:items-start sm:gap-6 md:pt-8 md:pb-8">
       <div className="min-w-0 flex-1">
         <h1 className={cn('max-md:sr-only', TEXT.pageTitle)}>{title}</h1>
         {description && (
-          <div className={cn('max-w-prose md:mt-1.5', TEXT.body)}>{description}</div>
+          <div className={cn('max-w-prose md:mt-2', TEXT.body)}>{description}</div>
         )}
       </div>
       {actions && (
@@ -195,7 +195,7 @@ export function SettingsListSkeletonRows({ label, rows = 3 }: { label: string; r
   return (
     <div role="status" aria-label={label} className="divide-y divide-(--color-border-subtle)">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex min-h-12 flex-col justify-center gap-1.5 px-4 py-3">
+        <div key={i} className="flex min-h-12 flex-col justify-center gap-2 px-4 py-3">
           <Skeleton className="h-3.5 w-40" />
           <Skeleton className="h-3 w-64 max-w-full" />
         </div>
@@ -217,7 +217,7 @@ export function SettingsLoadError({ message, error, onRetry, retrying }: {
 }) {
   const raw = error == null ? null : errorMessage(error)
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {onRetry
         ? <LoadError message={message} retrying={retrying} onRetry={onRetry} />
         : <RefetchAllLoadError message={message} />}

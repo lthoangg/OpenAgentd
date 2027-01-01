@@ -22,7 +22,7 @@ interface ScriptViewProps {
   onCollapse: (control: HTMLElement) => void
 }
 
-const PRE = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)'
+const PRE = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2 font-mono text-xs leading-relaxed text-(--color-text)'
 
 function CallLine({ call }: { call: ScriptCall }) {
   const running = call.status === 'running'
@@ -31,7 +31,7 @@ function CallLine({ call }: { call: ScriptCall }) {
     <li
       data-call-status={call.status}
       className={cn(
-        'grid grid-cols-[0.875rem_auto_minmax(0,1fr)_auto] items-baseline gap-x-1.5',
+        'grid grid-cols-[0.875rem_auto_minmax(0,1fr)_auto] items-baseline gap-x-2',
         call.status === 'cancelled' && 'text-(--color-text-muted) line-through',
       )}
     >
@@ -82,7 +82,7 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
       {code === null && source && (
         <div>
           <SectionHeader label={source.file ? `code · ${source.file}` : 'code'} controls={controls} onCollapse={onCollapse} />
-          <p className="bg-(--bg-page) px-3 py-2.5 font-mono text-xs text-(--color-text)">{source.label}</p>
+          <p className="bg-(--bg-page) px-3 py-2 font-mono text-xs text-(--color-text)">{source.label}</p>
         </div>
       )}
       {!listed && (calls.length > 0 || (done && run)) && (
@@ -112,11 +112,11 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
           )}
           {result === undefined && loading && !loadError ? (
             // The result on its way: its lines, not the words (Rulebook 10).
-            <DockLinesSkeleton label="Loading result" lines={3} className="oa-fade-in-late bg-(--bg-page) px-3 py-2.5" />
+            <DockLinesSkeleton label="Loading result" lines={3} className="oa-fade-in-late bg-(--bg-page) px-3 py-2" />
           ) : result === undefined && loadError ? (
             <LoadFailed what="the result" error={loadError} onRetry={onRetry} />
           ) : result === undefined ? (
-            <p className="bg-(--bg-page) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">No result.</p>
+            <p className="bg-(--bg-page) px-3 py-2 text-xs text-(--color-text-muted)" role="status">No result.</p>
           ) : run ? (
             <pre className={PRE}>
               {run.output || <span className="text-(--color-text-muted)">(nothing logged or returned)</span>}

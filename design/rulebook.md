@@ -71,8 +71,8 @@ and only after the names beside it.
 
 #### Rulebook 4: Icons
 
-4. **Icons.** 12, 13, 14 or 16px (20 in the phone header), one size per role,
-   and one stroke width.
+4. **Icons.** 12px for arrows, checks, spinners and anything beside 12px text,
+   16px for the rest (20 in a phone's bars), and one line weight.
 
 #### Rulebook 5: Buttons
 
@@ -83,7 +83,7 @@ and only after the names beside it.
 
 #### Rulebook 6: Close
 
-6. **Close.** One × per surface, top right: `CloseButton`, a 14px glyph,
+6. **Close.** One × per surface, top right: `CloseButton`, a 16px glyph,
    named "Close", tooltip "Close (Esc)".
 
 #### Rulebook 7: Dialogs
@@ -146,11 +146,11 @@ hand-rolled `<button>`.
 
 | Size Token | Control Height | Padding | Icon Size | Label Font | Radius | Primary Use |
 |---|---|---|---|---|---|---|
-| `xs` | **24px** (`h-6`) | `px-2` | 12px | `11px` (`label-sm`) | `rounded-md` (8px) | Inline table actions, compact badges |
-| `default` | **32px** (`h-8`) | `px-3` | 14px | `12px` (`body-sm`) | `rounded-control` (10px) | Every other button: forms, toolbars, dialogs |
+| `xs` | **24px** (`h-6`) | `px-2` | 16px | `11px` (`label-sm`) | `rounded-md` (8px) | Inline table actions, compact badges |
+| `default` | **32px** (`h-8`) | `px-3` | 16px | `12px` (`body-sm`) | `rounded-control` (10px) | Every other button: forms, toolbars, dialogs |
 | `trigger` | **32px** or more | `px-3 py-1` | 12px | `12px` (`body-sm`) | `rounded-control` (10px) | Dropdown & select trigger, which may hold two lines |
-| `icon-xs` | **24×24px** | `p-0` | 12px | — | `rounded-md` (8px) | `IconButton size="xs"`: inside a row |
-| `icon` | **32×32px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton` (default): headers, toolbars, find bars |
+| `icon-xs` | **24×24px** | `p-0` | 16px | — | `rounded-md` (8px) | `IconButton size="xs"`: inside a row |
+| `icon` | **32×32px** | `p-0` | 16px | — | `rounded-control` (10px) | `IconButton` (default): headers, toolbars, find bars |
 | `inline` | **text** | none | — | the sentence's | none | A `link` inside a sentence; `touch-hit`, no touch floor |
 
 **Four heights under a mouse**: 24px inside a row, 32px for rows, buttons, fields

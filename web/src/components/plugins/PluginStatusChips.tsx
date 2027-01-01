@@ -60,7 +60,7 @@ export function PluginStatusChips({ workspace, sessionId }: PluginStatusChipsPro
             )}
           >
             {dot && <span className={cn('size-1.5 shrink-0 rounded-full', dot)} aria-hidden="true" />}
-            {item.icon && <PluginIcon name={item.icon} className="size-3 shrink-0" />}
+            {item.icon && <PluginIcon name={item.icon} className="size-4 shrink-0" />}
             <span className="max-w-28 truncate">{label}</span>
           </Button>
         )

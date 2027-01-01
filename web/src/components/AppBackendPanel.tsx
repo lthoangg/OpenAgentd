@@ -43,7 +43,7 @@ import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useIsPhone } from '@/hooks/use-is-phone'
-import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
+import { ICON_SIZE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
 import { ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import type { AccountRowParts } from '@/components/DesktopAccountRows'
 import { isDesktopShell } from '@/lib/desktop-shell'
@@ -578,7 +578,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   const inUseAction = (label: string, onDetails: (() => void) | null) => onOpenInUse ? (
     <Button type="button" variant="secondary" aria-label={`Open sessions on ${label}`} onClick={onOpenInUse} data-open-in-use="">
       Sessions
-      <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
+      <ChevronRight size={12} className="size-3" aria-hidden="true" />
     </Button>
   ) : onDetails ? (
     <Button type="button" variant="secondary" aria-label={`Details of ${label}`} onClick={onDetails}>
@@ -696,13 +696,13 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
     <div key="add" className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
       {loaded ? (
         <Button ref={addButtonRef} type="button" variant="quiet" onClick={openAdd} disabled={pending}>
-          <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
+          <Plus size={ICON_SIZE} aria-hidden="true" />
           Add by address
         </Button>
       ) : null}
       {canScanQr() && (
         <Button type="button" variant="quiet" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
-          <QrCode size={ICON_SIZE_INLINE} aria-hidden="true" />
+          <QrCode size={ICON_SIZE} aria-hidden="true" />
           Scan QR code
         </Button>
       )}

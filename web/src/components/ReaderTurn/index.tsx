@@ -121,9 +121,9 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
         >
           {/* The fold chevron leads, as in the step list. */}
           <ChevronRight
-            size={13}
+            size={12}
             aria-hidden
-            className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+            className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
           />
           {live ? (
             <>

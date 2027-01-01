@@ -426,7 +426,7 @@ function Dropdown({
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{displayLabel}</span>
         <ChevronDown
           size={12}
-          className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')}
+          className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')}
           aria-hidden="true"
         />
       </button>

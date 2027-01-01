@@ -53,7 +53,7 @@ export function WebSearchResult({ result }: { result: string }) {
           <li key={i} className="group flex flex-col gap-0.5">
             {/* Title + link */}
             <div className="flex items-start gap-2">
-              <Globe size={12} className="mt-0.5 shrink-0 text-(--color-text-muted)" />
+              <Globe size={16} className="mt-0.5 shrink-0 text-(--color-text-muted)" />
               {link ? (
                 <a
                   href={link}

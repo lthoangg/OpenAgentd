@@ -101,7 +101,7 @@ export function GettingStartedCard() {
             </span>
             {tip.onboard && onboardSent && (
               <span role="status" className="inline-flex shrink-0 items-center gap-1 px-1 text-xs text-(--color-text-muted)">
-                <Check size={14} aria-hidden="true" />
+                <Check size={16} aria-hidden="true" />
                 Saved
               </span>
             )}

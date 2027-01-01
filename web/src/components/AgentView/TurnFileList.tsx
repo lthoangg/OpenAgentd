@@ -26,7 +26,7 @@ export function TurnFileList({ id, files }: { id: string; files: readonly Change
       {files.map((file) => {
         const content = (
           <>
-            <FileTypeIcon name={file.path} size={13} />
+            <FileTypeIcon name={file.path} size={16} />
             <span className="min-w-0 flex-1 truncate font-mono">{file.path}</span>
             <ChangeCounts file={file} />
           </>

@@ -124,10 +124,10 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
               >
                 <ChevronRight
                   size={12}
-                  className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+                  className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
                   aria-hidden="true"
                 />
-                <FileTypeIcon name={file.path} size={13} />
+                <FileTypeIcon name={file.path} size={16} />
                 <span className="min-w-0 flex-1 truncate font-mono">{file.path}</span>
                 <ChangeCounts file={file} />
               </button>

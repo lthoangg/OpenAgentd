@@ -90,7 +90,7 @@ export function BranchPill({
         onClick={() => onSelect?.(selected ? null : node.key)}
         className={cn('flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-3 pr-1 text-left', touch && 'pr-3', PRESS)}
       >
-        {!node.chat && node.branch && <GitBranch aria-hidden="true" className="size-3 shrink-0" />}
+        {!node.chat && node.branch && <GitBranch aria-hidden="true" className="size-4 shrink-0" />}
         <span className={cn('min-w-[4.5em] flex-1 truncate', !node.branch && 'text-(--color-text-muted)')}>{label}</span>
         {pillTags(node).map((tag) => (
           <span key={tag.text} className={cn('shrink-0 rounded-xs px-2 font-sans text-meta', tag.warn ? 'bg-(--color-warning-subtle) text-(--accent-orange-text)' : 'bg-(--bg-key) text-(--color-text-muted)')}>{tag.text}</span>
@@ -106,7 +106,7 @@ export function BranchPill({
         onClick={openMenu}
         className={cn('mr-1 ml-1 grid size-6 shrink-0 place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)', PRESS)}
       >
-        <MoreHorizontal aria-hidden="true" className="size-3.5" />
+        <MoreHorizontal aria-hidden="true" className="size-4" />
       </button>}
       {menuAt && (
         <ContextMenu at={menuAt} label={`${node.repositoryName}, ${label}`} onDismiss={close} className="min-w-44">

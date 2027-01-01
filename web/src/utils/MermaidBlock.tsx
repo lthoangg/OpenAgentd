@@ -173,7 +173,7 @@ export function MermaidBlock({ source }: { source: string }) {
           {!showCode && state.status === 'ready' && (
             // Drawn like the code block's Run: a row control on the header's wash.
             <button type="button" onClick={() => setFullscreen(true)} className={COPY_BUTTON_CLASS} aria-label="Full screen" title="Full screen">
-              <Maximize2 size={12} aria-hidden="true" />
+              <Maximize2 size={16} aria-hidden="true" />
             </button>
           )}
           <CopyButton label="Copy code" text={source} />
@@ -181,7 +181,7 @@ export function MermaidBlock({ source }: { source: string }) {
       </div>
       {failed && (
         <p role="alert" className="flex items-center gap-2 border-b border-(--color-border-subtle) px-3 py-2 text-xs text-(--color-text-muted)">
-          <AlertCircle size={12} aria-hidden="true" className="shrink-0 text-(--color-error)" />
+          <AlertCircle size={16} aria-hidden="true" className="shrink-0 text-(--color-error)" />
           <span className="min-w-0 break-words">Couldn't draw this diagram: {state.reason}</span>
         </p>
       )}

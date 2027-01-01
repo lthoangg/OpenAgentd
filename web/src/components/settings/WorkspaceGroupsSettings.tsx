@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { groupColor, groupColorHex, groupColorText, parseGroupColor, suggestedGroupColor } from '@/components/Sidebar/groupColor'
 import { Field } from '@/components/ui/field'
-import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
+import { ICON_SIZE, TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
 import {
   useCreateWorkspaceGroupMutation,
@@ -279,10 +279,10 @@ export function WorkspaceGroupsSettings() {
                   </div>
                   <div className="-my-2 flex shrink-0 items-center gap-0.5">
                     <Button type="button" size="icon" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Edit group ${group.name}`} onClick={() => startEditing(group.id)}>
-                      <Pencil size={ICON_SIZE_INLINE} aria-hidden="true" />
+                      <Pencil size={ICON_SIZE} aria-hidden="true" />
                     </Button>
                     <Button type="button" size="icon" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Delete group ${group.name}`} onClick={() => setConfirmDelete(group.id)}>
-                      <Trash2 size={ICON_SIZE_INLINE} aria-hidden="true" />
+                      <Trash2 size={ICON_SIZE} aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -299,7 +299,7 @@ export function WorkspaceGroupsSettings() {
                             onClick={() => setMember(group, repo.path, false)}
                             className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) hover:text-(--color-text) disabled:cursor-default disabled:opacity-50 pointer-coarse:size-9"
                           >
-                            <X size={ICON_SIZE_INLINE} aria-hidden="true" />
+                            <X size={ICON_SIZE} aria-hidden="true" />
                           </button>
                         </li>
                       ))}
@@ -307,7 +307,7 @@ export function WorkspaceGroupsSettings() {
                   )}
                   {others.length > 0 && (
                     <Dropdown
-                      trigger={<><Plus size={ICON_SIZE_INLINE} aria-hidden="true" />Add workspace</>}
+                      trigger={<><Plus size={ICON_SIZE} aria-hidden="true" />Add workspace</>}
                       aria-label={`Add a workspace to ${group.name}`}
                       className="border-dashed px-3 text-xs text-(--color-text-muted)"
                     >

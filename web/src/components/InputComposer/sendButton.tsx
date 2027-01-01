@@ -121,7 +121,7 @@ export function SendButton({
       className={cn(sendSlotClass, sendSize, sendPillClass, stopping && 'cursor-progress opacity-70', stopPhase === 'failed' && 'ring-2 ring-(--color-error)')}
     >
       {stopping
-        ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+        ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
         : <Square size={12} fill="currentColor" aria-hidden="true" className={iconIn} />}
     </button>
   ) : splitSend && isPhone ? (
@@ -147,7 +147,7 @@ export function SendButton({
         aria-label="Steer the running turn. Hold for more ways to send"
         className={cn(sendSlotClass, sendSize, sendPillClass, '[-webkit-touch-callout:none]')}
       >
-        <ArrowUp size={14} aria-hidden="true" className={iconIn} />
+        <ArrowUp size={16} aria-hidden="true" className={iconIn} />
       </button>
       <ActionSheet
         open={deliverySheetOpen}
@@ -166,7 +166,7 @@ export function SendButton({
         aria-keyshortcuts="Enter"
         className={cn(sendSlotClass, sendPillClass, 'rounded-r-none')}
       >
-        <ArrowUp size={14} aria-hidden="true" className={iconIn} />
+        <ArrowUp size={16} aria-hidden="true" className={iconIn} />
       </button>
       <DeliveryMenu className={DELIVERY_TRIGGER_CLASS} os={os} showShortcuts={!isMobile} onPick={submit} />
     </div>
@@ -194,9 +194,9 @@ export function SendButton({
       )}
     >
       {disabled ? (
-        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
       ) : (
-        <ArrowUp size={14} aria-hidden="true" className={iconIn} />
+        <ArrowUp size={16} aria-hidden="true" className={iconIn} />
       )}
     </button>
   )

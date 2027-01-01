@@ -194,7 +194,7 @@ function TurnRow({
         <StatusChip status={turn.error ? STATUS.failed : STATUS.done} />
       </td>
       <td className="w-8 px-2 py-2 text-right">
-        <ChevronRight size={14} aria-hidden="true" className="inline text-(--color-text-muted) transition-colors group-hover:text-(--color-text-muted)" />
+        <ChevronRight size={12} aria-hidden="true" className="size-3 inline text-(--color-text-muted) transition-colors group-hover:text-(--color-text-muted)" />
       </td>
     </tr>
   )

@@ -29,7 +29,7 @@ export function DashboardRow({ current = false, onNavigate }: { current?: boolea
         onClick={() => { void navigate({ to: '/dashboard' }); onNavigate?.() }}
         className={listRowClass({ current })}
       >
-        <LayoutDashboard aria-hidden="true" className="size-3.5 shrink-0 text-(--color-text-muted)" />
+        <LayoutDashboard aria-hidden="true" className="size-4 shrink-0 text-(--color-text-muted)" />
         <span className="min-w-0 flex-1 truncate">Dashboard</span>
         <span className="min-w-0 truncate text-meta text-(--color-text-muted)">{summary}</span>
       </button>

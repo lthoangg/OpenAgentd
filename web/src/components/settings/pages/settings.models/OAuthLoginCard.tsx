@@ -273,7 +273,7 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
         {events.length > 0 && (
           <details className="rounded-control border border-(--color-border-subtle) bg-(--bg-page) p-3">
             <summary className="flex cursor-pointer items-center gap-2 text-xs text-(--color-text-muted)">
-              <TerminalSquare size={13} aria-hidden="true" />
+              <TerminalSquare size={16} aria-hidden="true" />
               Technical details
             </summary>
             <div className="mt-3 max-h-40 min-w-0 space-y-2 scroll-y">

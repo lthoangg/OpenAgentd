@@ -382,7 +382,7 @@ export function ModelCombobox({
             disabled={disabled}
             className="absolute top-1/2 right-1 -translate-y-1/2"
           >
-            <X size={12} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </Button>
         )}
       </div>

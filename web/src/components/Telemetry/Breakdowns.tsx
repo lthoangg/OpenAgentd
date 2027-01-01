@@ -198,7 +198,7 @@ function BreakdownRow({
         </span>
         {filterable && (
           <span aria-hidden="true" className="hidden text-(--color-text-muted) @min-[420px]/few:block @min-[560px]/many:block">
-            {onSelect ? <ChevronRight size={12} /> : null}
+            {onSelect ? <ChevronRight size={12} className="size-3" /> : null}
           </span>
         )}
       </span>

@@ -31,7 +31,7 @@ export function RemoveBadge({ label, onRemove, className }: {
         className,
       )}
     >
-      <X size={12} aria-hidden="true" />
+      <X size={16} aria-hidden="true" />
     </button>
   )
 }

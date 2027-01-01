@@ -59,7 +59,7 @@ const FILES_CLASS = 'relative touch-hit inline-flex h-6 shrink-0 items-center ga
 function FooterAction({ icon: Icon, label, hint, onClick, iconClassName }: { icon: LucideIcon; label: string; hint: string; onClick: () => void; iconClassName?: string }) {
   return (
     <TurnActionButton onClick={onClick} aria-label={label} title={hint}>
-      <Icon size={14} aria-hidden="true" className={iconClassName} />
+      <Icon size={16} aria-hidden="true" className={iconClassName} />
     </TurnActionButton>
   )
 }

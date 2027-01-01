@@ -363,7 +363,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       className="flex max-w-full min-w-0 items-center gap-2 rounded-control bg-(--bg-key) px-3 py-2 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover)"
     >
       <span className="shrink-0 text-(--color-text-muted)">
-        <FileTypeIcon name={item.name} size={14} />
+        <FileTypeIcon name={item.name} size={16} />
       </span>
       <MiddleCut text={item.name} />
     </button>
@@ -532,7 +532,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               <ChevronRight
                 size={12}
                 aria-hidden="true"
-                className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', reportExpanded && 'rotate-90')}
+                className={cn('size-3', 'shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', reportExpanded && 'rotate-90')}
               />
             </button>}
             <CopyButton label={linked ? 'Copy reply' : 'Copy report'} text={content} className="ml-0.5" />
@@ -588,7 +588,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                    // On the bubble's own wash, so it lifts a step: a card fill.
                    className="bg-(--bg-card) text-(--color-text) hover:bg-(--color-fill-key-hover)"
                  >
-                   {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                   {expanded ? <ChevronUp size={12} className="size-3" /> : <ChevronDown size={12} className="size-3" />}
                  </Button>
                </div>
              </div>
@@ -661,20 +661,20 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                   aria-label="Edit prompt, available when this turn ends"
                   className={EDIT_HIT_CLASS}
                 >
-                  <Pencil size={14} aria-hidden="true" />
+                  <Pencil size={16} aria-hidden="true" />
                 </TurnActionButton>
               )}
               {onEdit && !editLocked && (
                 // Undo, so later turns come back with Redo.
                 <TurnActionButton onClick={onEdit} title="Edit prompt" aria-label="Edit prompt" className={EDIT_HIT_CLASS}>
-                  <Pencil size={14} aria-hidden="true" />
+                  <Pencil size={16} aria-hidden="true" />
                 </TurnActionButton>
               )}
               <TurnActionButton onClick={handleCopy} title="Copy prompt" aria-label="Copy prompt" className={onEdit ? COPY_HIT_CLASS : undefined}>
                 {copied ? (
-                  <Check size={14} aria-hidden="true" className="text-(--accent-green-text)" />
+                  <Check size={16} aria-hidden="true" className="text-(--accent-green-text)" />
                 ) : (
-                  <Copy size={14} aria-hidden="true" />
+                  <Copy size={16} aria-hidden="true" />
                 )}
               </TurnActionButton>
               {timestamp && (

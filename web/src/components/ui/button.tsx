@@ -27,7 +27,7 @@ const BASE = [
   'transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out)',
   'disabled:cursor-not-allowed disabled:opacity-50',
   '[&_svg]:pointer-events-none [&_svg]:shrink-0',
-  "[&_svg:not([class*='size-'])]:size-3.5",
+  "[&_svg:not([class*='size-'])]:size-4",
 ].join(' ')
 
 // Hover steps half way to a chosen fill (--color-fill-key-hover), so a hovered
@@ -116,7 +116,7 @@ function Button({ className, variant = 'secondary', size = 'default', pending = 
       aria-busy={pending || undefined}
       {...props}
     >
-      {pending && <Loader2 data-button-spinner="" size={13} aria-hidden="true" className="animate-spin" />}
+      {pending && <Loader2 data-button-spinner="" size={12} aria-hidden="true" className="size-3 animate-spin" />}
       {children}
     </button>
   )

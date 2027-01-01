@@ -59,7 +59,7 @@ export function MobileHeaderAction({
             aria-label={label}
           >
             {count}
-            <Icon size={14} aria-hidden="true" className="size-3.5" />
+            <Icon size={20} aria-hidden="true" />
           </Button>
         }
       />

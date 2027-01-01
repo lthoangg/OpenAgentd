@@ -31,7 +31,7 @@ export function RemoteMediaPlaceholder({ kind, src, alt, onLoad }: {
         className="inline-flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)"
         title={alt || undefined}
       >
-        <Icon size={14} />
+        <Icon size={16} />
         <span className="min-w-0 break-all">{`${noun} from ${host ?? 'another site'}${alt ? `: ${alt}` : ''}`}</span>
         <Button type="button" size="xs" variant="secondary" onClick={onLoad}>
           {load}

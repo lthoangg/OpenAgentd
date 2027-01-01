@@ -273,7 +273,7 @@ export function AgentsSettingsPage() {
       return (
         <button key={entry.key} type="button" onClick={() => open(entry.key)} className={cn(PHONE_LIST_ROW, muted && 'text-(--color-text-muted)')}>
           <span className={cn('min-w-0 flex-1', grid)}>{content}</span>
-          <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+          <ChevronRight size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />
         </button>
       )
     }

@@ -37,9 +37,9 @@ export function ChangedFileLine({ file, expanded }: { file: ChangedFileInfo; exp
   return (
     <>
       <span className="grid size-5 shrink-0 place-items-center text-(--color-text-muted)" aria-hidden="true">
-        <ChevronRight size={12} className={cn(FOLD_CHEVRON_CLASS, expanded && 'rotate-90')} />
+        <ChevronRight size={12} className={cn('size-3', FOLD_CHEVRON_CLASS, expanded && 'rotate-90')} />
       </span>
-      <FileTypeIcon name={file.path} size={13} />
+      <FileTypeIcon name={file.path} size={16} />
       <span className="flex min-w-0 flex-1 items-baseline gap-2 font-mono">
         <MiddleCut text={name} className="shrink-0" />
         {folder && <span className="min-w-0 truncate text-meta text-(--color-text-muted)">{folder}</span>}

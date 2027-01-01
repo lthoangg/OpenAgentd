@@ -222,7 +222,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
       {/* Borderless, over a hairline, like the palette and the other pickers.
           In the phone sheet it stays on top while the list scrolls under it. */}
       <div className={cn('flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5', touch && 'sticky top-0 z-10 bg-(--bg-page)')}>
-        <Search size={13} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+        <Search size={16} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
         <input
           ref={searchRef}
           type="search"
@@ -299,7 +299,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
                 </span>
                 {nameProvider && <span className="max-w-[8rem] shrink-0 truncate text-meta font-normal text-(--color-text-muted)">{providerLabel(provider)}</span>}
                 {row.id === settings.agentModel && <span className="text-meta font-normal text-(--color-text-muted)">default</span>}
-                <Check size={13} aria-hidden="true" className={cn('shrink-0', selected ? 'opacity-100' : 'opacity-0')} />
+                <Check size={12} aria-hidden="true" className={cn('shrink-0', selected ? 'opacity-100' : 'opacity-0')} />
               </button>
             )
           })

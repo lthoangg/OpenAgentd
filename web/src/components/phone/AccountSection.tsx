@@ -24,7 +24,7 @@ import { kindNoun } from '@/lib/device-words'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { PanelSection } from '@/components/ui/panel-section'
-import { ICON_SIZE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
+import { ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
 import { cn } from '@/lib/utils'
 import { usePhoneCloudPending, usePhoneCloudStatus } from '@/queries/phone-cloud'
 
@@ -73,7 +73,7 @@ function SheetRow({ title, line, onOpen }: { title: string; line: string; onOpen
         <span className={cn('block truncate', TEXT.label)}>{title}</span>
         <span className={cn('mt-0.5 block truncate', TEXT.hint)}>{line}</span>
       </span>
-      <ChevronRight size={ICON_SIZE} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+      <ChevronRight size={12} className="size-3 shrink-0 text-(--color-text-muted)" aria-hidden="true" />
     </button>
   )
 }

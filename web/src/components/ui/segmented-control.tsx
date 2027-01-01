@@ -40,12 +40,12 @@ const TRACK_SIZE: Record<SegmentedSize, string> = {
 
 const ITEM_SIZE: Record<SegmentedSize, string> = {
   // The corner is the track's minus its padding, so the curves stay concentric.
-  sm: 'before:absolute before:inset-x-0 before:-inset-y-0.5 phone:before:-inset-y-2.5 rounded-md px-2 text-xs pointer-coarse:min-w-9 phone:min-w-11 [&_svg:not([class*=size-])]:size-3',
+  sm: 'before:absolute before:inset-x-0 before:-inset-y-0.5 phone:before:-inset-y-2.5 rounded-md px-2 text-xs pointer-coarse:min-w-9 phone:min-w-11 [&_svg:not([class*=size-])]:size-4',
   // On touch the track is 36px (the phone's control step on a phone): the
   // segment is that less the 3px padding above and below. On a phone its
   // touch area takes the padding back (``before``), so it is the step's full
   // 44px tall.
-  default: 'rounded-[calc(var(--radius-control)-3px)] px-3 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-w-11 phone:min-h-[calc(var(--phone-row)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-3.5',
+  default: 'rounded-[calc(var(--radius-control)-3px)] px-3 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-w-11 phone:min-h-[calc(var(--phone-row)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-4',
 }
 
 /** The room around the thumb: its edge and shadow show in it. */

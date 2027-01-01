@@ -220,7 +220,7 @@ export function OverlayHeader({
                 <TooltipTrigger
                   render={
                     <Button type="button" variant="secondary" size="icon" aria-label={closeLabel} data-close-button="" onClick={onClose}>
-                      <X size={14} aria-hidden="true" />
+                      <X size={16} aria-hidden="true" />
                     </Button>
                   }
                 />
@@ -256,7 +256,7 @@ export function OverlayHeader({
                   aria-label={back.ariaLabel ?? `Back to ${back.label}`}
                   data-overlay-back=""
                 >
-                  <ArrowLeft size={14} aria-hidden="true" />
+                  <ArrowLeft size={16} aria-hidden="true" />
                 </Button>
               }
             />

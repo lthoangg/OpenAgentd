@@ -73,7 +73,7 @@ export function MissingFolderBanner({ workspace, onOpenFolder }: MissingFolderBa
   const name = workspace.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || workspace
   return (
     <div role="status" className="flex min-h-8 shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-card) py-1 pr-2 pl-3 text-xs">
-      <TriangleAlert size={13} aria-hidden="true" className="shrink-0 text-(--accent-orange-text)" />
+      <TriangleAlert size={16} aria-hidden="true" className="shrink-0 text-(--accent-orange-text)" />
       <Tooltip className="min-w-0 flex-1">
         <TooltipTrigger
           className="min-w-0 flex-1"

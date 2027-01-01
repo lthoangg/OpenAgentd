@@ -66,9 +66,6 @@ import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
 import { revealFile, revealFileLabel } from '@/lib/files/reveal-file'
 
-/** The one glyph size of the strip's action buttons (and, in the tabs, of the ×). */
-const STRIP_ICON = 14
-
 /** File, diff and commit tabs name a path or a sha: mono. Views and terminals are words. */
 // A page's address (or its own title) is not a path: only a file's name is set in code type.
 const namesAPath = (tab: DockTab) => !isViewTab(tab) && tab.type !== 'terminal' && !(tab.type === 'preview' && (tab.fromPage || tab.target.kind === 'url'))
@@ -539,7 +536,7 @@ export function DockTabBar({
                   aria-expanded={listMenuAt !== null}
                 >
                   {view.hidden > 0 && <span data-dock-hidden-count="">+{view.hidden}</span>}
-                  <ChevronDown size={STRIP_ICON} aria-hidden="true" />
+                  <ChevronDown size={12} className="size-3" aria-hidden="true" />
                 </Button>
               }
             />
@@ -554,7 +551,7 @@ export function DockTabBar({
             expanded={openMenuAt !== null}
             onClick={(event) => sendMenu({ type: 'openAdd', at: menuPointBelow(event.currentTarget) })}
           >
-            <Plus size={STRIP_ICON} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
           </ActionButton>
         )}
         {!mobile && maximized !== null && (
@@ -564,8 +561,8 @@ export function DockTabBar({
             onClick={onToggleMaximized}
           >
             {maximized
-              ? <Minimize2 size={STRIP_ICON} aria-hidden="true" />
-              : <Maximize2 size={STRIP_ICON} aria-hidden="true" />}
+              ? <Minimize2 size={16} aria-hidden="true" />
+              : <Maximize2 size={16} aria-hidden="true" />}
           </ActionButton>
         )}
         {/* The Canvas button floats over this corner (AgentChatView/CanvasButton). */}

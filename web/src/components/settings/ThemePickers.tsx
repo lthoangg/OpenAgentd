@@ -124,7 +124,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
         className={cn(buttonVariants({ variant: 'secondary', size: 'trigger' }), 'justify-between')}
       >
         <span className="min-w-0 flex-1 truncate text-left">{valueName}</span>
-        <ChevronDown size={12} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')} />
+        <ChevronDown size={12} aria-hidden="true" className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')} />
       </PopoverTrigger>
       <PopoverContent sheet={label} align="end" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
         <div className="border-b border-(--color-border-subtle) px-2 pb-2 pt-1">
@@ -167,7 +167,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
               >
                 <span className="min-w-0 flex-1 truncate">{option.name}</span>
                 <span className="shrink-0 text-(--color-text-muted)">{option.source}</span>
-                {selected && <Check size={13} aria-hidden="true" className="shrink-0" />}
+                {selected && <Check size={12} aria-hidden="true" className="shrink-0" />}
               </div>
             )
           })}

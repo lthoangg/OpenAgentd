@@ -36,7 +36,7 @@ export function ConnectorIcon({ name, icon, size = 'md', className }: ConnectorI
       )}
     >
       {icon ? (
-        <svg viewBox={icon.view_box} className={cn('fill-(--color-text)', size === 'sm' ? 'size-3.5' : 'size-4')} focusable="false">
+        <svg viewBox={icon.view_box} className="size-4 fill-(--color-text)" focusable="false">
           <path d={icon.path} />
         </svg>
       ) : (

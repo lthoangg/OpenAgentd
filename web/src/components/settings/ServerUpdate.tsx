@@ -58,8 +58,8 @@ function Note({ tone, children }: { tone: 'hint' | 'warn' | 'ok'; children: Reac
         tone === 'ok' && 'text-(--accent-green-text)',
       )}
     >
-      {tone === 'warn' && <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />}
-      {tone === 'ok' && <Check size={14} className="mt-0.5 shrink-0" aria-hidden="true" />}
+      {tone === 'warn' && <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
+      {tone === 'ok' && <Check size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
       <span className="min-w-0">{children}</span>
     </p>
   )

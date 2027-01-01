@@ -102,7 +102,7 @@ export function ConfirmDialog({
             onClick={() => { void confirm() }}
             disabled={pending || confirmDisabled}
           >
-            {pending && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
+            {pending && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
             {shown.confirmLabel}
           </Button>
         </DialogFooter>

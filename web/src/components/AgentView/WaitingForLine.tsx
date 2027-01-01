@@ -77,7 +77,7 @@ function TriggerText({ text, counts }: { text: string; counts: WaitingCounts }) 
         {text}
         {needYou > 0 && <span className="text-(--accent-orange-text)"> · {needYou} {needYou === 1 ? 'needs' : 'need'} you</span>}
       </span>
-      <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+      <ChevronDown size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />
     </>
   )
 }

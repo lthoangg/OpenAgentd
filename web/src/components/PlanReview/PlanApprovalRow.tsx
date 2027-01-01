@@ -32,7 +32,7 @@ export function PlanApprovalRow({ revision, keepGoing, timestamp }: { revision: 
         title={timestamp ? `${formatFullDateTime(timestamp)} · Open plan` : 'Open plan'}
         className="inline-flex min-h-8 max-w-full items-center gap-2 rounded-control bg-(--bg-key) px-3 text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) focus-visible:outline-offset-2 pointer-coarse:min-h-10"
       >
-        <Check size={13} aria-hidden="true" className="shrink-0 text-(--accent-green-text)" />
+        <Check size={12} aria-hidden="true" className="shrink-0 text-(--accent-green-text)" />
         <span className="min-w-0 truncate">
           Approved · plan revision <span className="font-mono tabular-nums">{revision}</span>
           {keepGoing && ' · keep going'}

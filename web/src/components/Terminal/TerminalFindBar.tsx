@@ -106,7 +106,7 @@ export function TerminalFindBar({ search, theme, onClose, initialQuery = '', foc
             run(query, !caseSensitive)
           }}
         >
-          <CaseSensitive size={14} aria-hidden="true" />
+          <CaseSensitive size={16} aria-hidden="true" />
         </FindBarButton>
       }
     />

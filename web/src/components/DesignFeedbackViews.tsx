@@ -33,7 +33,7 @@ export function DesignFeedbackStrip({ items, onRemove, below = false }: { items:
                 <TooltipTrigger
                   render={
                     <div className="flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text)">
-                      <MousePointerClick size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+                      <MousePointerClick size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
                       <span>{designFeedbackSummary(feedback)}</span>
                       <span className="max-w-40 truncate font-mono text-meta text-(--color-text-muted)">{shortWhere(feedback.where)}</span>
                     </div>
@@ -67,7 +67,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
       className="w-full min-w-0 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-left text-xs text-(--color-text)"
     >
       <p className="flex min-w-0 items-center gap-2 text-(--color-text-muted)">
-        <MousePointerClick size={12} className="shrink-0" aria-hidden="true" />
+        <MousePointerClick size={16} className="shrink-0" aria-hidden="true" />
         <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
         <span className="min-w-0 truncate font-mono text-meta text-(--color-text-muted)">
           {shortWhere(feedback.where)}

@@ -80,7 +80,7 @@ export function JumpToLatest({ unseen, onJump, side = 'above', fadeOut = true }:
         </>
       ) : (
         <>
-          <ArrowDown size={13} aria-hidden="true" />
+          <ArrowDown size={12} aria-hidden="true" />
           <span className="pr-0.5 tabular-nums">
             {count > 0 ? <RollingNumber text={String(count)} value={count} suffix=" new" /> : 'Jump to latest'}
           </span>

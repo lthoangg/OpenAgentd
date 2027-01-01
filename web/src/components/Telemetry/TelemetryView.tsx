@@ -125,7 +125,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
         )}
         {data.sample_ratio < 1 && (
           <p className="flex items-start gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text)">
-            <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-(--color-accent)" />
+            <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-(--color-accent)" />
             <span>
               Totals are estimates: only {Math.round(data.sample_ratio * 100)}% of activity is recorded. To record all of it, set{' '}
               <code className="rounded-xs bg-(--bg-key) px-1 font-mono text-meta select-all">OTEL_SPAN_SAMPLE_RATIO=1.0</code> and

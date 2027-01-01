@@ -77,16 +77,16 @@ describe("FileLightbox", () => {
     expect(closed).toBe(true)
   })
 
-  // Rulebook: the one ×, the CloseButton, with a 14px glyph; the chevrons
+  // Rulebook: the one ×, the CloseButton, with a 16px glyph; the chevrons
   // are the lightbox's large nav arrows (16px, never the off-scale 22px).
-  it("closes with the shared CloseButton, named for what it closes, with the 14px glyph", () => {
+  it("closes with the shared CloseButton, named for what it closes, with the 16px glyph", () => {
     render(<FileLightbox items={items} index={0} isOpen={true} onClose={() => {}} />)
     const close = screen.getByRole("button", { name: "Close preview" })
     expect(close.hasAttribute("data-close-button")).toBe(true)
-    expect(close.querySelector("svg")?.getAttribute("width")).toBe("14")
+    expect(close.querySelector("svg")?.getAttribute("width")).toBe("16")
     expect(screen.getAllByRole("button").filter((button) => button.hasAttribute("data-close-button"))).toHaveLength(1)
     // Download sits beside it at the same glyph size.
-    expect(screen.getByRole("button", { name: "Download file" }).querySelector("svg")?.getAttribute("width")).toBe("14")
+    expect(screen.getByRole("button", { name: "Download file" }).querySelector("svg")?.getAttribute("width")).toBe("16")
   })
 
   it("draws its previous and next arrows at 16px", () => {

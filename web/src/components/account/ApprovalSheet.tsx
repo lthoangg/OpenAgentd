@@ -150,7 +150,7 @@ export function ApprovalSheet({
             <>
               {begin.isPending && (
                 <p role="status" className="flex items-center gap-2">
-                  <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                  <Loader2 size={12} className="animate-spin" aria-hidden="true" />
                   Waiting for the other device…
                 </p>
               )}

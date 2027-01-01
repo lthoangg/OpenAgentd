@@ -59,7 +59,7 @@ import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ICON_SIZE_INLINE, ROW_PAD } from '@/components/ui/panel-tokens'
+import { ROW_PAD } from '@/components/ui/panel-tokens'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import {
   BUILTIN_STOPPED_COMPUTERS,
@@ -302,7 +302,7 @@ export function AccountComputerRows({
                 openChats ? (
                   <Button type="button" variant="secondary" aria-label={`Open sessions on ${computer.label}`} onClick={onOpenSessions} data-open-in-use="">
                     Sessions
-                    <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
+                    <ChevronRight size={12} className="size-3" aria-hidden="true" />
                   </Button>
                 ) : (
                   <Button type="button" variant="secondary" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>

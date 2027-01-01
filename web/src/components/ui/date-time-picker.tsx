@@ -145,7 +145,7 @@ export function DateTimePicker({
             triggerClassName,
           )}
         >
-          <CalendarIcon className="size-3.5 shrink-0 text-(--color-text-muted)" />
+          <CalendarIcon className="size-4 shrink-0 text-(--color-text-muted)" />
           <span className="truncate">{displayLabel}</span>
         </PopoverTrigger>
 

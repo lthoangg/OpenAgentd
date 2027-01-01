@@ -40,7 +40,7 @@ function Evidence({ items, label, defaultOpen }: { items: string[]; label: strin
         <ChevronRight
           size={12}
           aria-hidden
-          className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+          className={cn('size-3', 'shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
         />
         {`${label} · ${items.length}`}
       </button>
@@ -188,7 +188,7 @@ function PhoneGoalRow({ kind, outcomeLabel, tone, dot, reason, evidence, animate
         <Chip tone={tone} dot={dot} role={kind === 'checking' ? 'status' : undefined}>{outcomeLabel}</Chip>
         <span className="flex-1" />
         {hasBody && (
-          <ChevronRight size={14} aria-hidden className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')} />
+          <ChevronRight size={12} aria-hidden className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')} />
         )}
       </button>
       {hasBody && (

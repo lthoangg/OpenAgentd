@@ -382,7 +382,7 @@ function SessionRowView({
             aria-label={`More actions for ${sessionTitle}`}
             title="More"
           >
-            <MoreHorizontal size={12} aria-hidden="true" />
+            <MoreHorizontal size={16} aria-hidden="true" />
           </button>
         </div>
       </div>

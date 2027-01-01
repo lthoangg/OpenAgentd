@@ -420,7 +420,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
       {onOpen ? (
         <button type="button" data-focus-ring="inset" onClick={onOpen} className={cn(HEADER, ROW_PRESS)}>
           {heading}
-          <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+          <ChevronRight size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />
         </button>
       ) : page ? (
         <div data-provider-heading="" className={cn(HEADER, 'sticky top-0 z-10 rounded-t-surface border-b border-(--color-border-subtle) bg-(--bg-card)')}>

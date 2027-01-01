@@ -208,7 +208,7 @@ function AppMenuButton({ hidden, altKey = true }: {
             aria-haspopup="menu"
             className={HEADER_LEAD_FOCUS}
           >
-            <Menu size={14} aria-hidden="true" />
+            <Menu size={16} aria-hidden="true" />
           </Button>
         }
       />

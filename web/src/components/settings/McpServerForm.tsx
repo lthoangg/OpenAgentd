@@ -409,7 +409,7 @@ function PairListField({
                 disabled={disabled}
                 aria-label={`Remove ${pair.key || 'entry'}`}
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} />
               </Button>
             </div>
           ))}

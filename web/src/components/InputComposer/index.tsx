@@ -603,7 +603,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       aria-label="Cancel and put the text back"
       className={cn(actionBtnClass, 'rounded-full bg-(--bg-key)')}
     >
-      <X size={14} aria-hidden="true" />
+      <X size={16} aria-hidden="true" />
     </button>
   ) : renderPlus ? renderPlus(composerActions) : (
     <button
@@ -613,7 +613,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       aria-label="Attach file"
       className={actionBtnClass}
     >
-      <Paperclip size={14} aria-hidden="true" />
+      <Paperclip size={16} aria-hidden="true" />
     </button>
   )
 

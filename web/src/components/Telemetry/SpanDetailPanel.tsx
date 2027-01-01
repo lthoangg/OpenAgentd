@@ -55,7 +55,7 @@ function AttrRow({ k, v }: { k: string; v: string }) {
 function Group({ title, count, children, collapsible = false }: { title: string; count: number; children: ReactNode; collapsible?: boolean }) {
   const header = (
     <>
-      {collapsible && <ChevronRight size={12} aria-hidden="true" className="transition-transform duration-(--motion-fast) ease-(--ease-out) group-open/grp:rotate-90" />}
+      {collapsible && <ChevronRight size={12} aria-hidden="true" className="size-3 transition-transform duration-(--motion-fast) ease-(--ease-out) group-open/grp:rotate-90" />}
       <span className="truncate">{title}</span>
       <span className="ml-auto font-sans text-(--color-text-muted)">{count}</span>
     </>
@@ -140,7 +140,7 @@ export function SpanDetailPanel({
         {/* On phones the overlay's Back arrow closes the span. */}
         {!fullWidth && (
           <Button variant="quiet" size="icon" onClick={onClose} aria-label="Close span detail">
-            <X size={14} />
+            <X size={16} />
           </Button>
         )}
       </div>

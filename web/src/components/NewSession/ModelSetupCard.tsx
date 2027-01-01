@@ -236,7 +236,7 @@ export function ModelSetupCard({
                 className="flex items-center gap-2 rounded-control bg-(--color-success-subtle) px-3 py-2"
               >
                 {/* Green text (not the solid state hue) on the green wash: AA. */}
-                <CheckCircle2 size={14} className="shrink-0 text-(--accent-green-text)" aria-hidden="true" />
+                <CheckCircle2 size={16} className="shrink-0 text-(--accent-green-text)" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-(--accent-green-text) [overflow-wrap:anywhere]">{text.title}</p>
                   <p className="text-meta text-(--color-text-muted)">{text.detail}</p>

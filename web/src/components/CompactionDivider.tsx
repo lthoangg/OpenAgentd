@@ -94,7 +94,7 @@ export function CompactionDivider({ state, error, summary, sessionId, isStreamin
           aria-controls={bodyId}
           className="mt-1 inline-flex items-center gap-2 py-1 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) pointer-coarse:min-h-9 hover:text-(--color-text)"
         >
-          <ChevronUp size={13} aria-hidden className="shrink-0" />
+          <ChevronUp size={12} aria-hidden className="size-3 shrink-0" />
           <span>Collapse</span>
         </button>
       </Collapsible>

@@ -636,7 +636,7 @@ export function CommandPalette({
       <div onKeyDown={handleKeyDown} className="flex min-h-0 flex-1 flex-col max-md:pt-4">
           {/* Search input */}
           <div className="flex shrink-0 items-center gap-2 border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-2 md:py-3">
-            <Search size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+            <Search size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
             {page && (
               <button
                 type="button"
@@ -644,7 +644,7 @@ export function CommandPalette({
                 aria-label={trail.length > 1 ? `Back to ${trail[trail.length - 2].title}` : 'Back to all commands'}
                 className={cn(BACK_CHIP_CLASS, 'max-w-[60%] text-meta')}
               >
-                <ChevronLeft size={12} className="shrink-0" aria-hidden="true" />
+                <ChevronLeft size={12} className="size-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{trail.map((t) => t.title).join(' › ')}</span>
               </button>
             )}
@@ -658,7 +658,7 @@ export function CommandPalette({
                 className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-2 pr-1 text-meta text-(--color-text) transition-colors"
               >
                 <span>Files</span>
-                <X size={12} className="shrink-0" aria-hidden="true" />
+                <X size={16} className="shrink-0" aria-hidden="true" />
               </button>
             )}
             <input

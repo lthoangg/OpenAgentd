@@ -326,7 +326,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
       </div>
     ) : (invitation.kind === 'unstarted' || invitation.kind === 'starting') && (
       <p role="status" className="flex items-center gap-2">
-        <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+        <Loader2 size={12} className="animate-spin" aria-hidden="true" />
         Preparing an invitation…
       </p>
     )

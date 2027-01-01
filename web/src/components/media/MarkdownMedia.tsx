@@ -22,7 +22,7 @@ function MediaUnavailable({ icon: Icon, label, fileName }: { icon: LucideIcon; l
         className="inline-flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)"
         title={label}
       >
-        <Icon size={14} />
+        <Icon size={16} />
         {label}
       </span>
       <FileCaption name={fileName} />

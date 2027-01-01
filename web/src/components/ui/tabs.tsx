@@ -79,7 +79,7 @@ const TABS_LIST_SIZE: Record<TabsSize, string> = {
 // The corner is the list's minus its padding, so the curves stay concentric.
 const TABS_TRIGGER_SIZE: Record<TabsSize, string> = {
   default: 'rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm [&_svg:not([class*=size-])]:size-4',
-  sm: 'rounded-[calc(var(--radius-md)-2px)] px-2 text-xs before:absolute before:inset-x-0 before:-inset-y-0.5 phone:min-w-11 [&_svg:not([class*=size-])]:size-3',
+  sm: 'rounded-[calc(var(--radius-md)-2px)] px-2 text-xs before:absolute before:inset-x-0 before:-inset-y-0.5 phone:min-w-11 [&_svg:not([class*=size-])]:size-4',
 }
 
 function tabsListVariants({ variant = 'default', size = 'default' }: { variant?: 'default' | 'line' | null; size?: TabsSize } = {}): string {

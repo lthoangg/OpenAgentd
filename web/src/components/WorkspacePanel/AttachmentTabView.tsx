@@ -95,14 +95,14 @@ export function AttachmentTabView({ item }: { item: FileLightboxItem }) {
               <TooltipTrigger
                 render={
                   <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" className={buttonVariants({ variant: 'quiet', size: 'icon' })}>
-                    <ExternalLink size={14} aria-hidden="true" />
+                    <ExternalLink size={16} aria-hidden="true" />
                   </a>
                 }
               />
               <TooltipContent side="bottom">Open in new tab</TooltipContent>
             </Tooltip>
             <IconButton label="Download file" onClick={() => void triggerDownload(item)}>
-              <Download size={14} aria-hidden="true" />
+              <Download size={16} aria-hidden="true" />
             </IconButton>
           </>
         }

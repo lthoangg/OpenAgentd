@@ -226,10 +226,11 @@ dense for long passages. Tool output, diffs and file views stay on `code-md` / `
 
 #### Icons
 
-**Icons** (lucide) use a fixed scale: 12, 13, 14, 16px; 20px only in a
-phone's bars and for empty-state illustration. 14px is the default inside
-buttons (Rulebook 4; the `icon-off-scale` lint holds it). Every icon keeps
-Lucide's own 2px stroke (`icon-stroke`).
+**Icons** (lucide) have two sizes: 12px for arrows, checks and spinners, and
+for anything beside 12px text (a count chip, the note under a step), and 16px
+for the rest. A phone's bars and an empty state use
+20px (Rulebook 4; the `icon-off-scale` lint holds it). `index.css` draws every
+icon with the same 1.35px line, whatever its size (`icon-stroke`).
 
 ## Shapes
 

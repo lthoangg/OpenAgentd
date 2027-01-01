@@ -856,7 +856,7 @@ export function AgentView({
          {loadingOlder && (
            <div data-loading-earlier-slot="" className="pointer-events-none sticky top-0 z-10 flex h-0 justify-center">
              <div role="status" data-loading-earlier="" className="mt-1 flex items-center gap-2 rounded-full bg-(--bg-card) px-3 py-1 text-xs text-(--color-text-muted) shadow-(--shadow-depth) animate-in fade-in-0 animation-duration-(--motion-fast)">
-               <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+               <Loader2 size={12} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
                Loading earlier messages…
              </div>
            </div>

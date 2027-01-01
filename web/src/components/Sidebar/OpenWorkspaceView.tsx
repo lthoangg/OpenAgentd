@@ -129,7 +129,7 @@ export function OpenWorkspaceView({
                     className={cn(LIST_ROW_GEOMETRY, listRowSurface())}
                     onClick={() => browse(dir.path)}
                   >
-                    <Folder size={12} className="shrink-0" aria-hidden="true" />
+                    <Folder size={16} className="shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">{dir.name}</span>
                   </button>
                 ))}

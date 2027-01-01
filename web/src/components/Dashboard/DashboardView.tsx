@@ -143,7 +143,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
           {filterLabel && (
             <Button size="xs" variant="secondary" className="ml-auto max-w-[40%]" onClick={() => setFilter(null)} aria-label={`Show everything (now only ${filterLabel})`}>
               <span className="truncate">Only {filterLabel}</span>
-              <X aria-hidden="true" className="size-3" />
+              <X aria-hidden="true" className="size-4" />
             </Button>
           )}
         </div>

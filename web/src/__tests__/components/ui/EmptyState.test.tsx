@@ -17,7 +17,7 @@ describe('EmptyState', () => {
   })
 
   describe('compact', () => {
-    it('lays out at row scale: a 12px icon beside a text-xs title, left-aligned, with no chip box or padding', () => {
+    it('lays out at row scale: a 16px icon beside a text-xs title, left-aligned, with no chip box or padding', () => {
       const { container } = render(<EmptyState compact icon={FolderPlus} title="No folders here" className="px-2 py-3" />)
 
       const root = container.firstElementChild as HTMLElement
@@ -28,7 +28,7 @@ describe('EmptyState', () => {
       expect(root.className).not.toContain('p-8')
       expect(root.className).not.toContain('h-full')
       expect(container.querySelector('.h-12')).toBeNull()
-      expect(container.querySelector('svg')?.getAttribute('width')).toBe('12')
+      expect(container.querySelector('svg')?.getAttribute('width')).toBe('16')
       const title = screen.getByText('No folders here')
       expect(title.className).toContain('text-xs')
       // Not a heading: a dense list has no outline to put one in.

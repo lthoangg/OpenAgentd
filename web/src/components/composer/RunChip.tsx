@@ -155,7 +155,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
               </span>
             )}
           </span>
-          <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted) phone:@max-[300px]:hidden" />
+          <ChevronDown size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted) phone:@max-[300px]:hidden" />
         </button>
         <RunSheet settings={settings} open={open} onClose={close} />
       </>
@@ -187,7 +187,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
   const showThinking = menus.includes('thinking') || level !== null
   const showAccount = account !== null
   const last: RunPickerFocus = showAccount ? 'account' : showThinking ? 'thinking' : 'model'
-  const chevron = <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+  const chevron = <ChevronDown size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />
   const separator = <span aria-hidden="true" className="px-0.5 text-(--color-text-muted)">·</span>
 
   const menu = (part: RunPickerFocus, trigger: ReactElement, tooltip?: ReactElement) => (

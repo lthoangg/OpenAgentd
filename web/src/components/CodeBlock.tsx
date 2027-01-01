@@ -32,7 +32,7 @@ function RunInTerminalButton({ command }: { command: string }) {
       }}
       className={COPY_BUTTON_CLASS}
     >
-      <TerminalSquare size={12} aria-hidden />
+      <TerminalSquare size={16} aria-hidden />
     </button>
   )
 }

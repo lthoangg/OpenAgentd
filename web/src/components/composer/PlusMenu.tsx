@@ -95,7 +95,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
       // popover trigger a tablet gets carries no button touch floor.
       className="relative touch-hit rounded-full! aria-expanded:bg-(--color-border) aria-expanded:text-(--color-text) pointer-coarse:size-9"
     >
-      <Plus size={14} aria-hidden="true" />
+      <Plus size={16} aria-hidden="true" />
       {attention.summary && (
         <>
           <span
@@ -202,7 +202,7 @@ function PlusMenuItems({
     return (
       <div className="flex flex-col" data-plus-page="tools">
         <button type="button" className={row} onClick={() => setPage('add')}>
-          <ChevronLeft size={14} aria-hidden="true" />
+          <ChevronLeft size={12} className="size-3" aria-hidden="true" />
           Add to message
         </button>
         <div className={MENU_SEPARATOR_CLASS} role="separator" />
@@ -254,7 +254,7 @@ function PlusMenuItems({
             {connectorsHint && (
               <span className="ml-auto min-w-0 truncate text-meta text-(--accent-orange-text)">{connectorsHint}</span>
             )}
-            <ChevronRight size={14} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted)', !connectorsHint && 'ml-auto')} />
+            <ChevronRight size={12} aria-hidden="true" className={cn('size-3', 'shrink-0 text-(--color-text-muted)', !connectorsHint && 'ml-auto')} />
           </button>
         </>
       ) : (

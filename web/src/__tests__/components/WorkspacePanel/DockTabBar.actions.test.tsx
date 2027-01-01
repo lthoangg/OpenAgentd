@@ -71,17 +71,17 @@ describe('tab strip actions', () => {
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
   })
 
-  it('draws every strip action as the shared Icon button, and the tab × at the same 14px', () => {
+  it('draws every strip action as the shared Icon button, and the tab × at the same 16px', () => {
     const { container } = renderStrip({ maximized: true })
     const buttons = within(cluster(container)).getAllByRole('button')
     expect(buttons).toHaveLength(2)
     for (const button of buttons) {
       expect(button.hasAttribute('data-icon-button')).toBe(true)
-      expect(button.querySelector('svg')?.getAttribute('width')).toBe('14')
+      expect(button.querySelector('svg')?.getAttribute('width')).toBe('16')
       expect(button.className).toContain('size-8')
     }
     const close = container.querySelector('[data-dock-tab="a"] [data-dock-tab-close]')!
-    expect(close.querySelector('svg')?.getAttribute('width')).toBe('14')
+    expect(close.querySelector('svg')?.getAttribute('width')).toBe('16')
   })
 
   it('toggles Maximize', () => {

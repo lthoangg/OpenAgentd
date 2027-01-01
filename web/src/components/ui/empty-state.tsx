@@ -53,7 +53,7 @@ function EmptyStateIcon({ icon, tone, compact = false }: { icon: EmptyStateProps
   return (
     <IconComponent
       // 20px illustration in the chip; the compact form's icon is a 12px row glyph.
-      size={compact ? 12 : 20}
+      size={compact ? 16 : 20}
       aria-hidden="true"
       className={cn(compact && 'shrink-0', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-muted)')}
     />

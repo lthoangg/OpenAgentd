@@ -454,7 +454,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       <ChevronRight
         size={12}
         aria-hidden="true"
-        className={cn('shrink-0 text-(--color-text-muted) motion-safe:transition-transform duration-(--motion-fast) ease-(--ease-out)', appendixOpen && 'rotate-90')}
+        className={cn('size-3', 'shrink-0 text-(--color-text-muted) motion-safe:transition-transform duration-(--motion-fast) ease-(--ease-out)', appendixOpen && 'rotate-90')}
       />
       <span className="shrink-0 font-semibold text-(--color-text)">{parts.title}</span>
       {parts.sections.length > 0 && (
@@ -480,7 +480,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // phone's canvas page it sits in the navigation bar, beside the "+".
   const moreMenu = mobile ? (
     <Dropdown
-      trigger={<MoreHorizontal size={barSlot ? 20 : 14} aria-hidden="true" />}
+      trigger={<MoreHorizontal size={barSlot ? 20 : 16} aria-hidden="true" />}
       aria-label="More plan actions"
       align="end"
       // In the phone's bar it is drawn as every bar button (PhoneBarButton).
@@ -675,7 +675,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
                 <ChevronRight
                   size={12}
                   aria-hidden="true"
-                  className={cn('motion-safe:transition-transform duration-(--motion-fast) ease-(--ease-out)', showComments ? '-rotate-90' : 'rotate-90')}
+                  className={cn('size-3', 'motion-safe:transition-transform duration-(--motion-fast) ease-(--ease-out)', showComments ? '-rotate-90' : 'rotate-90')}
                 />
               </button>
             )}

@@ -142,7 +142,7 @@ const ChangedFileRow = memo(function ChangedFileRow({
                 aria-haspopup="menu"
                 aria-label={`More actions for ${file.path}`}
               >
-                <MoreHorizontal size={12} aria-hidden="true" />
+                <MoreHorizontal size={16} aria-hidden="true" />
               </button>
             }
           />

@@ -61,7 +61,7 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
         {actions}
         {onFold ? (
           <Button type="button" variant="quiet" size="icon" aria-label="Fold" title="Fold (Esc)" onClick={onFold}>
-            <Minus size={14} aria-hidden="true" />
+            <Minus size={16} aria-hidden="true" />
           </Button>
         ) : <CloseButton onClick={onClose} />}
       </header>

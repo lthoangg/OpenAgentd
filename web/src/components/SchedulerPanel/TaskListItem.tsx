@@ -146,7 +146,7 @@ export function TaskListItem({
                 >
                   {actionPending
                     ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-                    : <MoreHorizontal size={12} aria-hidden="true" />}
+                    : <MoreHorizontal size={16} aria-hidden="true" />}
                 </button>
               }
             />

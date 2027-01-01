@@ -35,7 +35,7 @@ export function CountChip({
       {expanded !== undefined && (
         <ChevronRight
           size={12}
-          className={cn('shrink-0 transition-transform duration-(--motion-fast)', expanded && 'rotate-90')}
+          className={cn('size-3', 'shrink-0 transition-transform duration-(--motion-fast)', expanded && 'rotate-90')}
           aria-hidden="true"
         />
       )}

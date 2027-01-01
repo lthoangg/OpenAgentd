@@ -192,7 +192,7 @@ export function WorkspacePicker({
                 className={cn(ROW_CLASS, selected && 'text-(--color-text)', (option.kind === 'worktree' || option.kind === 'folder') && 'pl-5')}
               >
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                {selected && <Check size={13} aria-hidden="true" className="shrink-0" />}
+                {selected && <Check size={12} aria-hidden="true" className="shrink-0" />}
               </div>
             )
           })}

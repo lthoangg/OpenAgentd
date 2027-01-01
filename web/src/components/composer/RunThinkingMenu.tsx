@@ -107,7 +107,7 @@ export function RunThinkingMenu({ settings, onDone, onStep, touch = false }: Run
               <span className="min-w-0 flex-1 truncate text-(--color-text)">{name}</span>
               {note && <span className="shrink-0 text-meta text-(--color-text-muted)">{note}</span>}
               {!touch && index < 10 && <Kbd className="shrink-0">{index}</Kbd>}
-              <Check size={13} aria-hidden="true" className={cn('shrink-0', checked ? 'opacity-100' : 'opacity-0')} />
+              <Check size={12} aria-hidden="true" className={cn('shrink-0', checked ? 'opacity-100' : 'opacity-0')} />
             </button>
           )
         })}

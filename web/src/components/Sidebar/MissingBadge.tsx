@@ -14,7 +14,7 @@ export function MissingBadge() {
       aria-label="Folder not found"
       className="flex shrink-0 items-center text-(--accent-orange-text)"
     >
-      <TriangleAlert size={12} aria-hidden="true" />
+      <TriangleAlert size={16} aria-hidden="true" />
     </span>
   )
 }

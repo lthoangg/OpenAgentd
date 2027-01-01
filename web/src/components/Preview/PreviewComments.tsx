@@ -141,7 +141,7 @@ export function PreviewCommentList({
             className="flex min-h-8 phone:min-h-(--phone-row) min-w-0 flex-1 items-center gap-1 text-left text-xs text-(--color-text-muted)"
           >
             <span className="truncate">{count}</span>
-            {opened ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
+            {opened ? <ChevronDown size={12} className="size-3" aria-hidden="true" /> : <ChevronUp size={12} className="size-3" aria-hidden="true" />}
           </button>
         ) : (
           <p className="min-w-0 flex-1 truncate text-xs text-(--color-text-muted)">{count}</p>
@@ -205,7 +205,7 @@ export function PreviewCommentList({
             </div>
             {editing?.id !== comment.id && (
               <Button type="button" variant="quiet" size="icon-xs" className="pointer-coarse:size-9" aria-label={`Edit comment ${comment.n}`} onClick={() => setEditing({ id: comment.id, text: comment.text })}>
-                <Pencil size={12} aria-hidden="true" />
+                <Pencil size={16} aria-hidden="true" />
               </Button>
             )}
             <CloseButton size="icon-xs" className="pointer-coarse:size-9" label={`Remove comment ${comment.n}`} tooltip="Remove comment" onClick={() => onRemove(comment.id)} />

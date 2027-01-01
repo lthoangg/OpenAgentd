@@ -23,11 +23,8 @@
  *   text-meta              - micro badges.
  */
 
-/** Single icon size for every glyph on a panel. */
-export const ICON_SIZE = 14
-
-/** Smaller glyph for inline affordances inside buttons and badges. */
-export const ICON_SIZE_INLINE = 12
+/** Every glyph but an arrow, a check or a spinner, which are 12 (DESIGN.md → Icons). */
+export const ICON_SIZE = 16
 
 export const TEXT = {
   /** Page heading (one per page). */

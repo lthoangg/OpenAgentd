@@ -63,12 +63,12 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             <ChevronRight
               size={12}
               aria-hidden="true"
-              className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+              className={cn('size-3', 'shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
             />
           </button>
           {openCommand && (
             <Button type="button" variant="quiet" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
-              <SquareTerminal size={14} aria-hidden="true" />
+              <SquareTerminal size={16} aria-hidden="true" />
             </Button>
           )}
         </div>

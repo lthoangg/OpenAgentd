@@ -38,7 +38,7 @@ export function CopyButton({ label, text, size = 'row', className, disabled }: C
   }
   const glyph = (
     <IconSwap swapKey={copied ? 'copied' : 'copy'}>
-      {copied ? <Check size={size === 'row' ? 12 : 14} className="text-(--accent-green-text)" aria-hidden /> : <Copy size={size === 'row' ? 12 : 14} aria-hidden />}
+      {copied ? <Check size={16} className="text-(--accent-green-text)" aria-hidden /> : <Copy size={16} aria-hidden />}
     </IconSwap>
   )
   return (

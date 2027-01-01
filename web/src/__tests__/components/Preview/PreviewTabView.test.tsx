@@ -301,7 +301,7 @@ describe('PreviewTabView', () => {
     const remove = screen.getByRole('button', { name: 'Remove comment 1' })
     expect(remove.hasAttribute('data-close-button')).toBe(true)
     expect(remove.className).toContain('size-6')
-    expect(remove.querySelector('svg')?.getAttribute('width')).toBe('14')
+    expect(remove.querySelector('svg')?.getAttribute('width')).toBe('16')
     fireEvent.click(remove)
     expect(screen.queryByText('1 comment')).toBeNull()
   })

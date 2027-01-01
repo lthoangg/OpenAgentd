@@ -125,7 +125,7 @@ function VersionSection({ client, server }: { client?: string; server?: string }
             skew.warn && 'text-(--accent-orange-text)',
           )}
         >
-          {skew.warn && <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />}
+          {skew.warn && <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
           <span>{skew.text}</span>
         </p>
       ) : null}

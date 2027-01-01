@@ -104,7 +104,7 @@ export function CommandRow({ id, cmd, idx, isActive, onRun, onActivate, words = 
         )}
         {/* No ↵ on the lit row: the footer says "↵ run" once, and a glyph that
             comes and goes moved each row's key as the highlight passed. */}
-        {cmd.page && <ChevronRight size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
+        {cmd.page && <ChevronRight size={12} className="size-3 shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
       </div>
     </button>
   )

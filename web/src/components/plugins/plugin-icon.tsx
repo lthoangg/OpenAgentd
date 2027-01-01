@@ -18,7 +18,7 @@ const ICONS: Record<string, LucideIcon> = {
   terminal: Terminal, wrench: Wrench,
 }
 
-export function PluginIcon({ name, size = 12, className = 'shrink-0' }: { name?: string | null; size?: number; className?: string }) {
+export function PluginIcon({ name, size = 16, className = 'shrink-0' }: { name?: string | null; size?: number; className?: string }) {
   const Icon = (name && ICONS[name]) || Puzzle
   return <Icon size={size} className={className} aria-hidden="true" />
 }

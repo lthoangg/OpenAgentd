@@ -1139,6 +1139,15 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   }
 }
 @layer base {
+  /* One line weight on every icon, whatever its size: Lucide scales its 2px
+   * stroke with the drawing, so a 12px arrow had a 1px line beside a 20px
+   * icon's 1.7. */
+  .lucide {
+    stroke-width: 1.35px;
+  }
+  .lucide > * {
+    vector-effect: non-scaling-stroke;
+  }
   /* Holds the button's invisible hit area (``touch-hit`` below); a utility
    * such as ``absolute`` still wins. */
   [data-slot="button"] {

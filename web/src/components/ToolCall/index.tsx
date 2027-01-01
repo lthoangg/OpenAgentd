@@ -491,7 +491,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}
             className={TOOL_CHIP_CLASS}
           >
-            <FileText size={12} aria-hidden="true" />
+            <FileText size={16} aria-hidden="true" />
             {planLink}
           </button>
         )}

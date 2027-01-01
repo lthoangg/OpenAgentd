@@ -316,12 +316,12 @@ describe('SessionRow weight and icons', () => {
     expect(container.innerHTML).not.toContain('font-medium')
   })
 
-  it('draws every glyph at 12px, in the row and in its actions', () => {
+  it('draws row marks at 12px and row actions at 16px', () => {
     const { container } = render(row(() => {}, { ...idle, pinned_at: '2026-09-01T10:00:00Z', running: true }, { isCurrent: false }))
     const sizes = Array.from(container.querySelectorAll('svg')).map((svg) => svg.getAttribute('width'))
     // The running mark and More (Pin is in More, not on the row).
     expect(sizes.length).toBeGreaterThanOrEqual(2)
-    expect(new Set(sizes)).toEqual(new Set(['12']))
+    expect(new Set(sizes)).toEqual(new Set(['12', '16']))
   })
 })
 

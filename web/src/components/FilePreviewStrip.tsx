@@ -151,7 +151,7 @@ function VideoCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
           muted
         />
         <div className="flex items-center gap-2 px-2 py-1">
-          <FileTypeIcon name={file.name} size={12} />
+          <FileTypeIcon name={file.name} size={16} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"
@@ -177,7 +177,7 @@ function AudioCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
           className="flex items-center gap-2 rounded-xs text-left"
           aria-label={`Preview ${file.name}`}
         >
-          <FileTypeIcon name={file.name} size={12} />
+          <FileTypeIcon name={file.name} size={16} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"
@@ -213,7 +213,7 @@ function PdfCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
           className="pointer-events-none flex h-22.5 w-37.5 items-center justify-center bg-(--bg-page)"
         />
         <div className="flex items-center gap-2 border-t border-(--color-border-subtle) px-2 py-1">
-          <FileTypeIcon name={file.name} size={12} />
+          <FileTypeIcon name={file.name} size={16} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"
@@ -256,7 +256,7 @@ function TextCard({ file, onRemove, onOpen }: Omit<CardProps, 'blobUrl'> & { blo
         aria-label={`Preview ${file.name}`}
       >
         <div className="flex items-center gap-2 border-b border-(--color-border-subtle) px-2 py-2">
-          <FileTypeIcon name={file.name} size={12} />
+          <FileTypeIcon name={file.name} size={16} />
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"

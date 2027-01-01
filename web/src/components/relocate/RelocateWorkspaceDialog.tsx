@@ -209,7 +209,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                       className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
                       onClick={() => void browse(dir.path)}
                     >
-                      <Folder size={14} className="shrink-0" />
+                      <Folder size={16} className="shrink-0" />
                       <span className="min-w-0 truncate">{dir.name}</span>
                     </button>
                   ))}

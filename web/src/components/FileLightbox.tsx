@@ -610,7 +610,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
             <TooltipTrigger
               render={
                 <Button variant="quiet" size="icon" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
-                  <Download size={14} aria-hidden="true" />
+                  <Download size={16} aria-hidden="true" />
                 </Button>
               }
             />

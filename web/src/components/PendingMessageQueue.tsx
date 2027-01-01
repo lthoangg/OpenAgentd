@@ -66,7 +66,7 @@ function QueuedMessageContent({ content: raw, attachments }: { content: string; 
                 aria-expanded={expanded}
                 aria-label={expanded ? 'Collapse' : 'Expand'}
               >
-                {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {expanded ? <ChevronUp size={12} className="size-3" /> : <ChevronDown size={12} className="size-3" />}
               </Button>
             }
           />
@@ -158,7 +158,7 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
                     disabled={busy}
                     aria-label="Edit queued message"
                   >
-                    <Pencil size={14} aria-hidden="true" />
+                    <Pencil size={16} aria-hidden="true" />
                   </Button>
                 }
               />

@@ -322,7 +322,7 @@ export function MemorySettingsPage() {
                   </span>
                 )
               })()}
-              {isPhone && <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />}
+              {isPhone && <ChevronRight size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />}
             </button>
           )
         })
@@ -403,7 +403,7 @@ export function MemorySettingsPage() {
             <>
               <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-(--color-border-subtle) pr-2 pl-4 select-none">
                 <div className="flex min-w-0 items-center gap-2 truncate">
-                  <FileText size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+                  <FileText size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
                   <span className="truncate font-mono text-xs text-(--color-text)">
                     {selectedPath}
                   </span>

@@ -26,7 +26,7 @@ export function NoticeLine({ text, detail, busy = false, children, ...rest }: {
       {...rest}
     >
       <span className="flex min-w-0 flex-auto items-center gap-2 py-0.5" title={detail}>
-        {busy && <Loader2 className="size-3.5 shrink-0 animate-spin text-(--color-text-muted)" aria-hidden="true" />}
+        {busy && <Loader2 className="size-4 shrink-0 animate-spin text-(--color-text-muted)" aria-hidden="true" />}
         <span className="min-w-0">{text}</span>
       </span>
       {children && <span className="flex shrink-0 items-center gap-1">{children}</span>}

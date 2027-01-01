@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { pageLabel } from '@/components/settings/sections'
-import { ICON_SIZE, PAGE_BODY, TEXT } from '@/components/settings/tokens'
+import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
 import { cn } from '@/lib/utils'
 
@@ -79,7 +79,7 @@ export function EditorSubHeader({
         // Back: one way up, not a second "‹ Skills" under it.
         <div className={cn(PAGE_BODY, 'pt-4 max-md:hidden')}>
           <Button type="button" variant="quiet" className="-ml-3" aria-label={`Back to ${parent}`} onClick={onBack}>
-            <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
+            <ChevronLeft size={12} className="size-3" aria-hidden="true" />
             {parent}
           </Button>
         </div>

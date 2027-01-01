@@ -29,8 +29,8 @@ import { useShortcutHint, type ShortcutHint } from '@/lib/keyboard/hooks'
 import { cn } from '@/lib/utils'
 
 const SIZE = {
-  xs: { button: 'icon-xs', glyph: "[&_svg:not([class*='size-'])]:size-3" },
-  default: { button: 'icon', glyph: '' },
+  xs: { button: 'icon-xs', glyph: '' },
+  default: { button: 'icon', glyph: "phone:[&_svg:not([class*='size-'])]:size-5" },
 } as const
 
 export interface IconButtonProps extends Omit<ButtonProps, 'size' | 'children' | 'aria-label'> {

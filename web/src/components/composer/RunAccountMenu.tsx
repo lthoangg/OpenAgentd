@@ -124,7 +124,7 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
               <StatusChip status={STATUS.inUse} data-in-use="" />
             )}
             <AccountState account={account} providerId={providerId} usage={usage} keyed={!hosted && account.kind === 'api_key'} />
-            <Check size={13} aria-hidden="true" className={checked === account.id ? 'opacity-100' : 'opacity-0'} />
+            <Check size={12} aria-hidden="true" className={checked === account.id ? 'opacity-100' : 'opacity-0'} />
           </button>
         ))}
       </div>

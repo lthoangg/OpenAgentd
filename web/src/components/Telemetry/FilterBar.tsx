@@ -246,7 +246,7 @@ export function FilterBar({
       <div className="ml-auto flex size-8 shrink-0 items-center justify-center" aria-live="polite">
         {fetching && (
           <>
-            <Loader2 size={13} className="animate-spin text-(--color-text-muted)" aria-hidden="true" />
+            <Loader2 size={12} className="animate-spin text-(--color-text-muted)" aria-hidden="true" />
             <span className="sr-only">Updating</span>
           </>
         )}

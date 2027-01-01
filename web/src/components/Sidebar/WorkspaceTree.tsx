@@ -388,7 +388,7 @@ export function WorkspaceTree({
                       className={`ml-1 ${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('')}`}
                       aria-label={selectedWorktree ? `New session in worktree ${selectedWorktree.name}` : `New session in ${sourceLabel}`}
                     >
-                      <Plus size={12} aria-hidden="true" />
+                      <Plus size={16} aria-hidden="true" />
                     </button>
                   }
                 />
@@ -416,7 +416,7 @@ export function WorkspaceTree({
                         aria-haspopup="menu"
                         aria-label={`Actions for ${sourceLabel}`}
                       >
-                        <MoreHorizontal size={12} aria-hidden="true" />
+                        <MoreHorizontal size={16} aria-hidden="true" />
                       </button>
                     }
                   />
@@ -586,7 +586,7 @@ export function TreeSkeleton({ hold }: { hold: boolean }) {
  * points the new way when data does (the chat's workspace opening on load). */
 function FoldChevron({ open }: { open: boolean }) {
   const moves = useRecentInput()
-  return <ChevronRight size={12} className={cn('shrink-0', moves && 'transition-transform duration-(--motion-fast)', open && 'rotate-90')} aria-hidden="true" />
+  return <ChevronRight size={12} className={cn('size-3', 'shrink-0', moves && 'transition-transform duration-(--motion-fast)', open && 'rotate-90')} aria-hidden="true" />
 }
 
 /**

@@ -56,7 +56,7 @@ export function SideQuestionsMenu({ count, onDelete, size = 'icon' }: {
 }) {
   return (
     <Dropdown
-      trigger={<MoreHorizontal size={14} aria-hidden="true" />}
+      trigger={<MoreHorizontal size={16} aria-hidden="true" />}
       aria-label="More side question actions"
       align="end"
       dense

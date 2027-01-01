@@ -89,7 +89,7 @@ export function VoiceButton({ dictation, disabled, className, keepKeyboard, refo
             }}
             className={`${className} select-none [-webkit-touch-callout:none]`}
           >
-            <Mic size={14} aria-hidden="true" />
+            <Mic size={16} aria-hidden="true" />
           </PopoverTrigger>
           <PopoverContent sheet="Voice input" side="top" align="end" sideOffset={8} className="w-80 p-4">
             <VoiceCard failure={state.kind === 'failed' ? state.reason : null} onStart={start} onClose={dictation.closeChoosing} />

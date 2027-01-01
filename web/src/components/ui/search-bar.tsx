@@ -103,7 +103,7 @@ function SearchBar({
       >
         {/* Search icon — non-interactive, purely decorative */}
         <Search
-          size={filled ? 16 : 12}
+          size={16}
           aria-hidden="true"
           className="ml-3 shrink-0 text-(--color-text-muted)"
         />
@@ -148,7 +148,7 @@ function SearchBar({
               '',
             )}
           >
-            <X size={12} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </button>
         )}
 

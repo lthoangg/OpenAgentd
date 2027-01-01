@@ -42,7 +42,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
             <div className="px-4 pt-2">
               <Button variant="secondary" className="max-w-full" onClick={() => setFilter(null)} aria-label={`Show everything (now only ${only})`}>
                 <span className="truncate">Only {only}</span>
-                <X aria-hidden="true" className="size-3.5" />
+                <X aria-hidden="true" className="size-4" />
               </Button>
             </div>
           )}

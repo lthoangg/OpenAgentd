@@ -70,7 +70,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
       className="flex max-w-72 items-center gap-2 rounded-control bg-(--bg-key) px-3 py-2 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
       onClick={isMobile ? () => setOpen(true) : undefined}
     >
-      <ClipboardPaste size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+      <ClipboardPaste size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate">{pastedTextSummary(paste)}</span>
         <span className="truncate font-mono text-meta text-(--color-text-muted)">{pastedTextFirstLine(paste)}</span>
@@ -167,10 +167,10 @@ export function PastedTextCard({ paste, openKey }: { paste: PastedText; openKey?
         onClick={toggle}
         className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
       >
-        <ClipboardPaste size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+        <ClipboardPaste size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
         <span className="shrink-0">{pastedTextSummary(paste)}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-meta text-(--color-text-muted)">{open ? size(paste) : pastedTextFirstLine(paste)}</span>
-        <ChevronRight size={12} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-90')} />
+        <ChevronRight size={12} aria-hidden="true" className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-90')} />
       </button>
       <Collapsible open={open}>
         <div id={bodyId} className="border-t border-(--color-border-subtle)">

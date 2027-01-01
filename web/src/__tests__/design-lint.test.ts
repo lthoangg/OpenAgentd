@@ -437,9 +437,13 @@ const RULES: Rule[] = [
   },
   {
     name: 'icon-off-scale',
-    why: 'icons are 12, 13, 14 or 16px (20 in the phone header and EmptyState), one size per role (DESIGN.md → Rulebook 4)',
-    pattern: /(?<![\w-])size=\{(?:9|10|11|15|17|18|19|21|22|23|24)\}/g,
-    allow: {},
+    why: 'arrows, checks, spinners and icons beside 12px text are 12px, every other icon 16 (20 in phone bars and EmptyState) (DESIGN.md → Rulebook 4)',
+    pattern: /(?<![\w-])size=\{(?:9|10|11|13|14|15|17|18|19|21|22|23|24)\}/g,
+    allow: {
+      // The menu-bar popup and the island are their own small windows.
+      'tray/TrayPopup.tsx': 1,
+      'island/Island.tsx': 8,
+    },
   },
   {
     name: 'icon-shrink',
@@ -449,7 +453,7 @@ const RULES: Rule[] = [
   },
   {
     name: 'icon-stroke',
-    why: 'icons share one stroke width, Lucide\'s 2 (DESIGN.md → Rulebook 4); a 1.8 header and 2.25 chevrons read as two icon sets',
+    why: 'icons share one line weight, set once in index.css (DESIGN.md → Rulebook 4); a stroke of its own reads as another icon set',
     pattern: /(?<![\w-])strokeWidth=\{/g,
     allow: {
       // The menu-bar popup and the island are their own small windows,
@@ -462,9 +466,9 @@ const RULES: Rule[] = [
   },
   {
     name: 'x-glyph-size',
-    why: 'a close × is CloseButton\'s 14px glyph; a remove × inside a chip, a menu row or a status mark is 12px (DESIGN.md → Rulebook 6)',
-    pattern: /<X\b[^>]*\bsize=\{(?!1[24]\})\d+\}/g,
-    allow: {},
+    why: 'a close × is CloseButton\'s 16px glyph; a remove × inside a chip is 12px (DESIGN.md → Rulebook 6)',
+    pattern: /<X\b[^>]*\bsize=\{(?!1[26]\})\d+\}/g,
+    allow: { 'island/Island.tsx': 2 },
   },
   {
     name: 'dialog-footer-flex',

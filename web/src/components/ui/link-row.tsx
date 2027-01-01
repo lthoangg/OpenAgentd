@@ -55,7 +55,7 @@ export function PanelLinkRow({ label, hint, count, leading, external = false, la
       )}
       {external
         ? <ExternalLink size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
-        : <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />}
+        : <ChevronRight size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />}
     </button>
   )
 }
@@ -64,10 +64,10 @@ export function PanelLinkRow({ label, hint, count, leading, external = false, la
 export function FoldChevron({ open, className }: { open: boolean; className?: string }) {
   return (
     <ChevronRight
-      size={14}
+      size={12}
       aria-hidden="true"
       data-fold-chevron={open ? 'open' : 'closed'}
-      className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90', className)}
+      className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90', className)}
     />
   )
 }

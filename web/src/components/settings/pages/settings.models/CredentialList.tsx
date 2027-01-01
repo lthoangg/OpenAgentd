@@ -304,7 +304,7 @@ function ManageMenu({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
   return (
     <Dropdown
       aria-label={`More actions for ${c.label || c.id}`}
-      trigger={<MoreHorizontal size={14} aria-hidden="true" />}
+      trigger={<MoreHorizontal size={16} aria-hidden="true" />}
       align="end"
       className="min-w-0 gap-1 bg-transparent px-2 text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
     >

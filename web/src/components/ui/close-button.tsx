@@ -38,7 +38,7 @@ export function CloseButton({ size = 'icon', label = 'Close', tooltip = 'Close (
   const tip = hint && typeof tooltip === 'string' ? withShortcut(tooltip, hint.label) : tooltip
   const button = (
     <Button type={type} variant="quiet" size={size} aria-label={label} aria-keyshortcuts={hint?.aria} data-close-button="" {...props}>
-      <X size={14} aria-hidden="true" />
+      <X size={16} aria-hidden="true" />
     </Button>
   )
   if (tip === null) return button

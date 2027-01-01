@@ -111,13 +111,13 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
       )}
     >
       <IconButton className={tool} label="Back" onClick={() => props.onHistory(-1)} disabled={!props.canNavigate} disabledReason={props.navReason('back')}>
-        <ArrowLeft size={14} aria-hidden="true" />
+        <ArrowLeft size={16} aria-hidden="true" />
       </IconButton>
       <IconButton className={tool} label="Forward" onClick={() => props.onHistory(1)} disabled={!props.canNavigate} disabledReason={props.navReason('forward')}>
-        <ArrowRight size={14} aria-hidden="true" />
+        <ArrowRight size={16} aria-hidden="true" />
       </IconButton>
       <IconButton className={tool} label="Refresh" onClick={props.onReload}>
-        <RefreshCw size={14} aria-hidden="true" />
+        <RefreshCw size={16} aria-hidden="true" />
       </IconButton>
       <PreviewAddress
         url={props.url}
@@ -153,7 +153,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
         // The icon always; the size's name once the panel has room for it.
         renderValue={() => (
           <span className="flex items-center gap-1">
-            <Smartphone size={12} aria-hidden="true" />
+            <Smartphone size={16} aria-hidden="true" />
             {/* Never over the page: the size shows here, in the button, while the panel resizes. */}
             {props.resizingCaption ? (
               <span role="status" className="font-mono tabular-nums">{props.resizingCaption}</span>
@@ -171,7 +171,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
       </Dropdown>
       {props.fixedSize && (
         <IconButton className={tool} label={phone && props.rotated ? 'Rotate back' : 'Rotate'} onClick={props.onRotate} pressed={phone ? undefined : props.rotated}>
-          <RotateCw size={14} aria-hidden="true" />
+          <RotateCw size={16} aria-hidden="true" />
         </IconButton>
       )}
       {phone ? (
@@ -186,7 +186,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
             disabled={props.commentDisabled}
             className={cn('h-11! gap-2 rounded-full! px-3 text-meta [&_svg]:size-5!', props.commenting && 'bg-(--bg-key) text-(--color-text)')}
           >
-            <MessageSquare size={14} aria-hidden="true" />
+            <MessageSquare size={16} aria-hidden="true" />
             {/* With Rotate beside it the row has no room for the word. */}
             {!props.fixedSize && 'Comment'}
           </Button>
@@ -195,7 +195,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
             aria-label="More preview actions"
             align="end"
             dense
-            trigger={<MoreHorizontal size={14} aria-hidden="true" />}
+            trigger={<MoreHorizontal size={16} aria-hidden="true" />}
             className={cn(buttonVariants({ variant: 'quiet', size: 'icon' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>svg]:hidden')}
             panelClassName="w-56"
           >
@@ -206,14 +206,14 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
       ) : (
         <>
           <IconButton label={props.consoleLabel} onClick={props.onToggleConsole} pressed={props.consoleOpen}>
-            <SquareTerminal size={14} aria-hidden="true" />
+            <SquareTerminal size={16} aria-hidden="true" />
           </IconButton>
           <IconButton label={props.commentLabel} onClick={props.onComment} disabled={props.commentDisabled} pressed={props.commenting}>
-            <MousePointerClick size={14} aria-hidden="true" />
+            <MousePointerClick size={16} aria-hidden="true" />
           </IconButton>
           {/* A relayed page lives on this app's relay, which another browser cannot use. */}
           <IconButton label={props.openLabel} onClick={props.onOpen} disabled={props.openDisabled} disabledReason={props.openDisabledReason}>
-            <ExternalLink size={14} aria-hidden="true" />
+            <ExternalLink size={16} aria-hidden="true" />
           </IconButton>
         </>
       )}

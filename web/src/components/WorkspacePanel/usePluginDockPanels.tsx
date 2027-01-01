@@ -18,7 +18,7 @@ export function usePluginDockPanels(enabled: boolean, openTab: (tab: DockTab) =>
     (data?.plugins ?? []).flatMap((p) => p.panels.map((panel) => ({
       id: pluginTabId(p.plugin, panel.id),
       label: panel.title,
-      icon: <PluginIcon name={panel.icon} size={14} />,
+      icon: <PluginIcon name={panel.icon} size={16} />,
       run: () => openTab(pluginPanelTab({ plugin: p.plugin, panel: panel.id, title: panel.title, icon: panel.icon })),
     })))
   const view = (tab: DockTabOf<'plugin'>) => (

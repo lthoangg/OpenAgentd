@@ -58,7 +58,7 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "Voice", "About the user"])
+    expect(titles).toEqual(["Commands the human must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "Voice", "About the human"])
   })
 
   it("names the microphone's place as the app has it", () => {
@@ -92,7 +92,7 @@ describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_g
   })
 
   it("names /onboard, which the app's slash menu lists and opens as a form", () => {
-    expect(rule("About the user")).toContain("`/onboard` opens a short form")
+    expect(rule("About the human")).toContain("`/onboard` opens a short form")
     expect(BASE_SLASH_COMMANDS.map((command) => command.id)).toContain("onboard")
     expect(parseBuiltInSlashCommand("/onboard")).toBe("onboard")
   })
@@ -105,7 +105,7 @@ describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_g
   })
 
   it("runs a block in every fence language the guide names for commands", () => {
-    const commands = rule("Commands the user must run")
+    const commands = rule("Commands the human must run")
     expect(commands).toContain("Run in terminal button")
     // `shell` there is the agent's tool; it is a runnable language too.
     const languages = [...commands.matchAll(/`([a-z]+)`/g)].map((m) => m[1])

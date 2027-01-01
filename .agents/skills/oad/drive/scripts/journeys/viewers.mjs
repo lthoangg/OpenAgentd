@@ -33,7 +33,8 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
   })
 
   await step("Find in file reaches a line far below the drawn ones", async () => {
-    await panel.getByRole("button", { name: "Find in file" }).click()
+    if (phone) await panel.getByRole("button", { name: "File actions" }).click()
+    await (phone ? page.locator("[data-bottom-sheet]") : panel).getByRole("button", { name: "Find in file" }).click()
     await panel.getByRole("searchbox", { name: "Find in file" }).fill(`needle-${run}`)
     await expect(panel.getByRole("search", { name: "Find in file" }).getByRole("status")).toHaveText("1 of 1")
     await expect(panel.getByText(`needle-${run}`)).toBeVisible()

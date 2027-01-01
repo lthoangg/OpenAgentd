@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { AppWindow, Download, RefreshCw, Search } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { AppWindow, Download, MoreHorizontal, RefreshCw, Search } from 'lucide-react'
 import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -9,7 +10,8 @@ import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmente
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
 import { LongPressButton } from '@/components/ui/long-press-button'
-import { FilePreviewContent, CopyFileButton, canCopyFileContents } from '../FileViewerPanel'
+import { PhoneBarButton } from '@/components/phone/PhoneNavBar'
+import { FilePreviewContent, CopyFileButton, canCopyFileContents, useCopyFile } from '../FileViewerPanel'
 import { isMarkdownFile, isTableFile, type FileView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { copyText } from '@/lib/copy-text'
@@ -22,6 +24,7 @@ import { documentRefCandidates, resolveDocumentRef } from '@/utils/file-refs'
 import { formatBytes } from '@/utils/format'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { WorkspaceFileInfo } from '@/api/types'
+import { usePhoneBarSlot } from './phone-bar-slot'
 import { statCodingWorkspaceFile } from '@/api/client'
 
 interface FilePreviewSubPanelProps {
@@ -187,7 +190,49 @@ function FilePathLabel({ workspace, path, deleted, mobile }: { workspace: string
   )
 }
 
-/** A file tab: one 32px toolbar (path, size, actions, and on a phone Refresh last) over the preview. */
+/**
+ * A phone's file actions: ⋯ in the navigation bar, and its sheet, titled with
+ * the file's path. The tab names the file, so the page draws no row of its own.
+ */
+function PhoneFileActions({ workspace, file, view, onView, onOpenPreview, onFind, onRefresh }: {
+  workspace: string
+  file: WorkspaceFileInfo
+  /** How it is shown, where there is a choice. */
+  view: FileView | null
+  onView: (view: FileView) => void
+  onOpenPreview?: () => void
+  onFind?: () => void
+  onRefresh?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const copyContents = useCopyFile(workspace, file, copyText)
+  const deleted = file.deleted === true
+  const reveal = deleted ? null : revealFileLabel()
+  const items: ActionSheetItem[] = [
+    ...(view ? FILE_VIEW_OPTIONS.map((option, i): ActionSheetItem => ({
+      id: option.value, label: String(option.label), role: 'radio', checked: view === option.value, section: i === 0 ? 'View as' : undefined, run: () => onView(option.value),
+    })) : []),
+    ...(onOpenPreview ? [{ id: 'preview', label: 'Open in Preview', run: onOpenPreview }] : []),
+    // Once the sheet has gone, so the field keeps the focus it takes.
+    ...(onFind ? [{ id: 'find', label: 'Find in file', afterClose: true, separatorBefore: view !== null, run: onFind }] : []),
+    ...(canCopyFileContents(file) ? [{ id: 'copy', label: 'Copy file contents', detail: copyContents.tooLarge ? 'Too large' : undefined, disabled: copyContents.busy || copyContents.tooLarge, run: copyContents.run }] : []),
+    { id: 'copy-path', label: 'Copy path', run: () => { void copyText(absoluteWorkspacePath(workspace, file.path)) } },
+    { id: 'copy-relative-path', label: 'Copy relative path', run: () => { void copyText(file.path) } },
+    ...(reveal ? [{ id: 'reveal', label: reveal, run: () => { void revealFile(workspace, file.path) } }] : []),
+    { id: 'download', label: 'Download file', disabled: deleted, run: () => { void downloadWorkspaceFile(workspace, file) } },
+    ...(onRefresh ? [{ id: 'refresh', label: 'Refresh file', run: onRefresh }] : []),
+  ]
+  return (
+    <>
+      <PhoneBarButton label="File actions" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <MoreHorizontal aria-hidden="true" />
+      </PhoneBarButton>
+      <ActionSheet open={open} onClose={() => setOpen(false)} title={file.path} items={items} />
+    </>
+  )
+}
+
+/** A file tab: one 32px toolbar (path, size, actions) over the preview; on a phone's page, ⋯ in its bar instead. */
 export function FilePreviewSubPanel({
   workspace,
   file,
@@ -224,9 +269,24 @@ export function FilePreviewSubPanel({
   const findCount = findRequest.path === file.path ? findRequest.count : 0
   const findable = canCopyFileContents(file) && !(markdown && view === 'rendered')
 
+  const find = () => setFindRequest({ path: file.path, count: findCount + 1 })
+  const show = (value: FileView) => setChoice({ path: file.path, value })
+  const barSlot = usePhoneBarSlot()
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <CanvasToolbar
+      {barSlot ? createPortal(
+        <PhoneFileActions
+          workspace={workspace}
+          file={file}
+          view={renderable ? view : null}
+          onView={show}
+          onOpenPreview={page ? () => onOpenPreview(file.path) : undefined}
+          onFind={findable ? find : undefined}
+          onRefresh={onRefresh}
+        />,
+        barSlot,
+      ) : <CanvasToolbar
         actions={
           <>
             {/* A phone's toolbar keeps its room for the file's name: the icon alone there. */}
@@ -245,7 +305,7 @@ export function FilePreviewSubPanel({
                 label="File view"
                 size="sm"
                 value={view}
-                onChange={(value) => setChoice({ path: file.path, value })}
+                onChange={show}
                 options={FILE_VIEW_OPTIONS}
                 className="mr-1"
               />
@@ -255,7 +315,7 @@ export function FilePreviewSubPanel({
             </IconButton>
             {canCopyFileContents(file) && <CopyFileButton workspace={workspace} file={file} />}
             {findable && (
-              <IconButton label="Find in file" shortcut={{ key: 'F', mod: true }} onClick={() => setFindRequest({ path: file.path, count: findCount + 1 })}>
+              <IconButton label="Find in file" shortcut={{ key: 'F', mod: true }} onClick={find}>
                 <Search aria-hidden="true" />
               </IconButton>
             )}
@@ -271,7 +331,7 @@ export function FilePreviewSubPanel({
         {file.size > 0 && (
           <span className="hidden shrink-0 font-mono text-meta text-(--color-text-muted) md:inline">{formatBytes(file.size)}</span>
         )}
-      </CanvasToolbar>
+      </CanvasToolbar>}
       <div className="min-h-0 flex-1 overflow-hidden">
         <FileRefContext.Provider value={fileOpener}>
           <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} view={view} findRequest={findCount} />

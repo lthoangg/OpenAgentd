@@ -6,6 +6,7 @@ import { gitDiffResponse } from '../git-diff-mock'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PhoneBarSlot } from '@/components/WorkspacePanel/phone-bar-slot'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -68,6 +69,27 @@ async function renderViewer(file: WorkspaceFileInfo = readme, onAddComment = moc
   const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
   await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={file} onAddComment={onAddComment} />)
 }
+
+describe('A file on a phone', () => {
+  it("keeps its actions in the page's bar, with no row of its own", async () => {
+    const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
+    const bar = document.createElement('div')
+    document.body.append(bar)
+    await renderWithQueryAct(
+      <PhoneBarSlot.Provider value={bar}>
+        <FilePreviewSubPanel workspace={WORKSPACE} file={readme} onRefresh={() => {}} />
+      </PhoneBarSlot.Provider>,
+    )
+
+    await waitFor(() => expect(screen.getByText('const')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'Refresh file' })).toBeNull()
+
+    await userEvent.click(within(bar).getByRole('button', { name: 'File actions' }))
+    await screen.findByRole('button', { name: 'Find in file' })
+    expect(screen.getByRole('button', { name: 'Refresh file' })).toBeTruthy()
+    bar.remove()
+  })
+})
 
 describe('Coding workspace two-layer file preview', () => {
   it('opens the selected file path as a file tab', async () => {

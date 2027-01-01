@@ -58,8 +58,8 @@ function kindOf(file: WorkspaceFileInfo): FileKind {
  * pressed, so it is busy until it arrives; like every Copy, it turns into a
  * ✓, says "Copied", and says so in a toast when it cannot copy.
  */
-export function CopyFileButton({ workspace, file }: { workspace: string; file: WorkspaceFileInfo }) {
-  const { copied, copy } = useCopyFeedback()
+/** A file's contents to the clipboard, read for it: one read at a time, none for a file too large. */
+export function useCopyFile(workspace: string, file: WorkspaceFileInfo, copy: (text: string) => Promise<boolean>) {
   const tooLarge = file.size > MAX_TEXT_PREVIEW_BYTES
   // Reading the file is the press's one request: busy while it runs.
   const read = useMutation({
@@ -72,6 +72,12 @@ export function CopyFileButton({ workspace, file }: { workspace: string; file: W
     },
   })
   const busy = read.isPending
+  return { busy, tooLarge, run: () => { if (!busy && !tooLarge) read.mutate() } }
+}
+
+export function CopyFileButton({ workspace, file }: { workspace: string; file: WorkspaceFileInfo }) {
+  const { copied, copy } = useCopyFeedback()
+  const { busy, tooLarge, run } = useCopyFile(workspace, file, copy)
 
   return (
     <>
@@ -79,7 +85,7 @@ export function CopyFileButton({ workspace, file }: { workspace: string; file: W
         label="Copy file contents"
         disabled={busy || tooLarge}
         disabledReason={tooLarge ? 'Too large to copy' : undefined}
-        onClick={() => { if (!busy && !tooLarge) read.mutate() }}
+        onClick={run}
       >
         <IconSwap swapKey={copied ? 'copied' : busy ? 'busy' : 'copy'}>
           {copied ? <Check className="text-(--accent-green-text)" aria-hidden="true" /> : busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Copy aria-hidden="true" />}

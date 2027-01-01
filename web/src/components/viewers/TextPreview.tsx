@@ -141,12 +141,13 @@ const FileLine = memo(function FileLine({
       data-index={lineNo - 1}
       ref={measure}
       className={cn(
-        'relative flex w-full items-start gap-3 whitespace-pre-wrap break-words px-3 text-left text-(--color-text)',
+        'relative flex w-full items-start gap-3 whitespace-pre-wrap break-words pr-3 pl-7 text-left text-(--color-text)',
         selected && 'bg-(--bg-key)',
       )}
     >
       {comment ? (
-        <span className="absolute top-0 z-10" style={{ left: `calc(0.75rem + ${gutterCh}ch + 0.25rem)` }}>
+        // In the margin before the number: it covers neither number nor code.
+        <span className="absolute top-0 left-0.5 z-10">
         <IconButton
           size="xs"
           variant="secondary"

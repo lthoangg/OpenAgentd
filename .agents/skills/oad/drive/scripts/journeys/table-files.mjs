@@ -20,6 +20,13 @@ export default async function tableFiles({ page, expect, step, phone, newSession
     return panel.getByRole("table", { name: name.replace(/:\d+$/, "") })
   }
 
+  /** The file's actions: a toolbar row, or on a phone ⋯ in the bar. */
+  const act = async (role, name) => {
+    if (!phone) return panel.getByRole(role, { name }).click()
+    await panel.getByRole("button", { name: "File actions" }).click()
+    await page.locator("[data-bottom-sheet]").getByRole(role, { name }).click()
+  }
+
   await newSessionInDemo()
   await send(`Look at \`${orders}\` and \`${long}\` and \`${wide}\` and \`${orders}:3\``)
 
@@ -28,16 +35,16 @@ export default async function tableFiles({ page, expect, step, phone, newSession
     await expect(table.getByRole("columnheader")).toHaveText(["order", "customer", "city", "total", "note"])
     await expect(table.getByRole("cell", { name: "Nguyễn; An", exact: true })).toBeVisible()
     await expect(table.getByRole("cell", { name: 'Say "hi"', exact: true })).toBeVisible()
-    await expect(panel.getByRole("radio", { name: "Rendered" })).toBeChecked()
+    if (!phone) await expect(panel.getByRole("radio", { name: "Rendered" })).toBeChecked()
     // Every column lines up with its header.
     const left = (role) => table.getByRole(role).evaluateAll((els) => els.slice(0, 5).map((el) => Math.round(el.getBoundingClientRect().x)))
     expect(await left("cell")).toEqual(await left("columnheader"))
   })
 
   await step("Source shows the file's lines", async () => {
-    await panel.getByRole("radio", { name: "Source" }).click()
+    await act("radio", "Source")
     await expect(panel.getByRole("button", { name: "Select line 2" })).toBeVisible()
-    await panel.getByRole("radio", { name: "Rendered" }).click()
+    await act("radio", "Rendered")
     await expect(panel.getByRole("table", { name: orders })).toBeVisible()
   })
 
@@ -53,7 +60,7 @@ export default async function tableFiles({ page, expect, step, phone, newSession
   })
 
   await step("Find reaches a far row and column, and the header stays in view", async () => {
-    await panel.getByRole("button", { name: "Find in file" }).click()
+    await act("button", "Find in file")
     await panel.getByRole("searchbox", { name: "Find in file" }).fill(`needle-${run}`)
     await expect(panel.getByRole("status")).toHaveText("1 of 1")
     const table = panel.getByRole("table", { name: long })

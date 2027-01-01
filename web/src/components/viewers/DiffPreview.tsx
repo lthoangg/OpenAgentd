@@ -94,7 +94,7 @@ export function DiffPreview({ diff, autoScroll = true, wrap = true, layout = 'un
       {/* Sideways only: ``overflow-x: auto`` alone computes ``overflow-y`` to
           ``auto`` too, and the window would take this content-tall box for
           its vertical scroller and draw every row. */}
-      <div ref={rootRef} data-diff-wrap={wrap || split ? 'on' : 'off'} data-diff-layout={layout} className={cn('bg-(--bg-card) font-mono text-meta leading-relaxed', sideways && 'overflow-x-auto overflow-y-hidden touch-pan-x')}>
+      <div ref={rootRef} data-diff-wrap={wrap || split ? 'on' : 'off'} data-diff-layout={layout} className={cn('bg-(--bg-card) font-mono text-meta leading-relaxed phone:text-xs', sideways && 'overflow-x-auto overflow-y-hidden touch-pan-x')}>
         <LineWindow
         count={rows.length}
         estimateSize={ROW_HEIGHT_PX}
@@ -160,7 +160,7 @@ function DiffRowView({ index, row, wrap, measure, gutter }: {
         line.kind === 'del' && 'bg-(--color-diff-del-bg) text-(--color-diff-del-text)',
       )}
     >
-      <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta phone:text-meta text-(--color-text-muted)">
+      <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-muted)">
         <span className="py-0.5 pr-2 whitespace-nowrap" style={{ width: gutter }}>{line.lineNo}</span>
       </div>
       <DiffMark kind={line.kind} />

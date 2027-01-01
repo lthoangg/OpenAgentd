@@ -18,10 +18,10 @@ describe('audio in a reply', () => {
     })
   }
 
-  it('shows the title and file name, with controls, and never starts by itself', () => {
+  it('shows one name under it, with controls, and never starts by itself', () => {
     render(<MarkdownBlock content="![New voice, 3:32](out/guide.m4a)" sessionId="s1" />)
     expect(screen.getByText('New voice, 3:32')).toBeTruthy()
-    expect(screen.getByText('guide.m4a')).toBeTruthy()
+    expect(screen.queryByText('guide.m4a')).toBeNull()
     expect(screen.getByLabelText('New voice, 3:32')).toBe(audio()!)
     expect(audio()?.hasAttribute('controls')).toBe(true)
     expect(audio()?.hasAttribute('autoplay')).toBe(false)

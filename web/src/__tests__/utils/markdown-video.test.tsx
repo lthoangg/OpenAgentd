@@ -102,8 +102,9 @@ describe("MarkdownBlock video rendering", () => {
     expect(video).not.toBeNull();
     expect(video).toHaveAttribute("controls");
 
-    const caption = screen.getByText("clip.mp4");
-    expect(caption).not.toBeNull();
+    // One name, the reply's own; the player holds the same words for browsers without video.
+    const caption = screen.getByText("demo", { selector: "span" });
+    expect(screen.queryByText("clip.mp4")).toBeNull();
     expect(caption.className).toContain("text-center");
   });
 

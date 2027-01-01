@@ -77,7 +77,7 @@ const MarkdownVideo = memo(function MarkdownVideo({
   }
 
   return (
-    <span className="my-2 inline-block max-w-full">
+    <span className="my-2 block w-fit max-w-full">
       <video
         src={src}
         title={title ?? alt}
@@ -102,14 +102,13 @@ const MarkdownVideo = memo(function MarkdownVideo({
         {/* Fallback text for environments without <video> support (rare). */}
         {alt || 'Video content'}
       </video>
-      <FileCaption name={fileName} />
+      <FileCaption name={alt || fileName} />
     </span>
   )
 })
 
 /**
- * Inline audio inside markdown prose: its title, the native player and the
- * file name. Memoized, and quiet about passing errors, for the reasons
+ * Inline audio inside markdown prose: the native player, its name under it. Memoized, and quiet about passing errors, for the reasons
  * ``MarkdownVideo`` gives.
  */
 const MarkdownAudio = memo(function MarkdownAudio({ src, alt, title, rawSrc }: {
@@ -125,7 +124,6 @@ const MarkdownAudio = memo(function MarkdownAudio({ src, alt, title, rawSrc }: {
 
   return (
     <span className="my-2 block max-w-sm">
-      {alt && <span className="mb-1 block break-words">{alt}</span>}
       <audio
         src={src}
         title={title}
@@ -138,7 +136,7 @@ const MarkdownAudio = memo(function MarkdownAudio({ src, alt, title, rawSrc }: {
         }}
         className="block w-full"
       />
-      <FileCaption name={fileName} />
+      <FileCaption name={alt || fileName} />
     </span>
   )
 })

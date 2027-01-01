@@ -91,28 +91,39 @@ afterEach(() => {
 })
 
 describe('ModelSetupCard', () => {
-  it('leads with the subscription sign-ins, then the API keys, each group named once', () => {
+  const rows = () => screen.getAllByRole('listitem').map((row) => row.textContent)
+  const dark = () => screen.getAllByRole('button').filter((b) => b.getAttribute('data-variant') === 'primary').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+
+  it('is one list: the sign-ins, then pasting a key, with one dark button', () => {
     const { onOpenProviders } = renderCard()
-    const names = (group: HTMLElement) => Array.from(group.querySelectorAll('button')).map((b) => b.textContent)
-    // A person with a subscription has no key and need not learn what one is.
-    const groups = screen.getAllByRole('group')
-    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Sign in with a subscription you have', 'Or paste an API key'])
-    expect(names(groups[0])).toEqual(['ChatGPT', 'GitHub Copilot'])
-    expect(names(groups[1])).toEqual(['Anthropic', 'OpenAI', 'Gemini', 'OpenRouter'])
-    // The group's label says it once: no "API key" or "Sign in" tag per tile.
-    expect(screen.getByText('Sign in with a subscription you have')).toBeTruthy()
-    expect(screen.getByText('Or paste an API key')).toBeTruthy()
-    expect(screen.queryByRole('list', { name: 'Ready to use' })).toBeNull()
+    expect(rows()).toEqual(['ChatGPTSign in with your subscriptionSign in', 'GitHub CopilotSign in with your subscriptionSign in'])
+    const keys = within(screen.getByRole('group', { name: 'Paste an API key' }))
+    expect(keys.getAllByRole('button').map((b) => b.textContent)).toEqual(['Anthropic', 'OpenAI', 'Gemini', 'OpenRouter', 'More'])
+    // Nothing works yet, so the first sign-in leads.
+    expect(dark()).toEqual(['Sign in to ChatGPT'])
     screen.getByRole('button', { name: 'More models' }).click()
     expect(onOpenProviders).toHaveBeenCalledTimes(1)
   })
 
+  it('puts what already works first, and only the first of them is dark', () => {
+    renderCard({
+      providers: [
+        ...FRESH.filter((p) => p.id !== 'anthropic' && p.id !== 'local'),
+        provider('anthropic', { is_configured: true, env_pinned: true }),
+        provider('local', { kind: 'local', is_configured: true, cached_models: ['a', 'b'] }),
+      ],
+    })
+    expect(rows().slice(0, 3)).toEqual([
+      'Self-hosted2 models on your own serverUse',
+      'AnthropicKey found in ANTHROPIC_API_KEYUse',
+      'ChatGPTSign in with your subscriptionSign in',
+    ])
+    expect(dark()).toEqual(['Use Self-hosted'])
+  })
+
   it('uses no word a newcomer has not met: no provider, no OAuth', () => {
     renderCard()
-    const card = screen.getByTestId('model-setup-card')
-    expect(card.textContent).not.toMatch(/provider|OAuth|device code/i)
-    expect(card.textContent).toContain('You can add more later.')
-    expect(card.textContent).toContain('A model on a self-hosted server shows up here once its base URL is set.')
+    expect(screen.getByTestId('model-setup-card').textContent).not.toMatch(/provider|OAuth|device code/i)
   })
 
   it('connects a pasted key in one step: checks it, saves it, and refetches the agents', async () => {
@@ -216,8 +227,7 @@ describe('ModelSetupCard', () => {
       provider('local', { kind: 'local', is_configured: true }),
     ]
     renderCard({ providers })
-    expect(screen.getByText('Found OPENAI_API_KEY')).toBeTruthy()
-    expect(screen.getByText(/is reachable$/)).toBeTruthy()
+    expect(screen.getByText('Key found in OPENAI_API_KEY')).toBeTruthy()
     expect(screen.queryByText(/Start the server/)).toBeNull()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Use OpenAI' }))
@@ -236,25 +246,9 @@ describe('ModelSetupCard', () => {
     expect(screen.getByLabelText('anthropic API key')).toBeTruthy()
   })
 
-  it('says what each Use button uses: "Use Self-hosted", "Use OpenAI"', () => {
-    const providers = [
-      ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'local'),
-      provider('openai', { is_configured: true, env_pinned: true }),
-      provider('local', { kind: 'local', is_configured: true }),
-    ]
-    renderCard({ providers })
-    const ready = within(screen.getByRole('list', { name: 'Ready to use' }))
-    expect(ready.getByRole('button', { name: 'Use Self-hosted' }).textContent).toBe('Use Self-hosted')
-    expect(ready.getByRole('button', { name: 'Use OpenAI' }).textContent).toBe('Use OpenAI')
-    expect(ready.queryByRole('button', { name: 'Use' })).toBeNull()
-  })
-
-  it('points to Settings → Model providers when it asks for one missing sign-in or key', () => {
+  it('opens the other models when it asks for one missing sign-in or key', () => {
     const { onOpenProviders } = renderCard({ readiness: { status: 'needs-provider', model: 'anthropic:claude-sonnet-5-5', provider: provider('anthropic') } })
-    const card = screen.getByTestId('model-setup-card')
-    expect(card.textContent).toContain('Or use a different model in Settings → Model providers.')
-    expect(card.textContent).not.toContain('Settings → Agents')
-    screen.getByRole('button', { name: 'More models' }).click()
+    screen.getByRole('button', { name: 'Use another model' }).click()
     expect(onOpenProviders).toHaveBeenCalledTimes(1)
   })
 
@@ -271,37 +265,9 @@ describe('ModelSetupCard', () => {
     expect((await screen.findByRole('status')).textContent).toBe("Can't reach the server yet.")
   })
 
-  it('draws no border around anything inside the card, and keeps green text on the green wash', () => {
-    const providers = [
-      ...FRESH.filter((p) => p.id !== 'local'),
-      provider('local', { kind: 'local', is_configured: true }),
-    ]
-    renderCard({ providers })
-    const card = screen.getByTestId('model-setup-card')
-    const bordered = [...card.querySelectorAll('button, li, form')].filter((el) => /(^|\s)border(-|\s|$)/.test(el.getAttribute('class') ?? ''))
-    expect(bordered).toEqual([])
-    const title = screen.getByText(/is reachable$/)
-    expect(title.className).toContain('text-(--accent-green-text)')
-    expect(title.className).not.toContain('text-(--color-success)')
-    expect(card.querySelector('li svg')?.getAttribute('class')).toContain('text-(--accent-green-text)')
-  })
-
-  it('lets the reason under a ready model wrap on a narrow screen, where "no key needed" was cut off', () => {
-    const providers = [
-      ...FRESH.filter((p) => p.id !== 'local'),
-      provider('local', { kind: 'local', is_configured: true }),
-    ]
-    renderCard({ providers })
-    expect(screen.getByText('Models on your own server, no key needed').className).not.toContain('truncate')
-  })
-
-  it('lets the title of a ready model wrap on a narrow screen instead of cutting the name', () => {
-    const providers = [
-      ...FRESH.filter((p) => p.id !== 'local'),
-      provider('local', { kind: 'local', is_configured: true }),
-    ]
-    renderCard({ providers })
-    const title = screen.getByText(/is reachable$/)
+  it('lets a long name wrap on a narrow screen instead of cutting it', () => {
+    renderCard({ providers: [provider('acme', { is_configured: true, label: 'A provider with a very long name' })] })
+    const title = screen.getByText('A provider with a very long name')
     expect(title.className).not.toContain('truncate')
     expect(title.className).toContain('[overflow-wrap:anywhere]')
   })

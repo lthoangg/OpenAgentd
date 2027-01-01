@@ -82,7 +82,7 @@ export default async function providerSignIn({ page, expect, step, open, phone, 
       await seedSession(`on the default model ${run}`, { model: "" })
       setDefaultModel(null)
       await newSessionInDemo()
-      await page.getByRole("group", { name: "Sign in with a subscription you have" }).getByRole("button", { name: "ChatGPT" }).click()
+      await page.getByRole("button", { name: "Sign in to ChatGPT" }).click()
       await expect(card.getByText("WDJB-3")).toBeVisible()
       if (!phone) {
         await page.getByRole("textbox", { name: "Message input" }).fill("typed while it waits")

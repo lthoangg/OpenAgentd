@@ -21,6 +21,7 @@ import { usePermissionSettingsQuery, useUpdatePermissionSettingsMutation } from 
 import { useAgentSettingsQuery } from '@/queries'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useToastStore } from '@/stores/useToastStore'
+import { SetupCard } from './SetupCard'
 
 const OPTION = cn(
   'flex min-w-0 flex-1 flex-col gap-0.5 rounded-control bg-(--bg-key) px-3 py-2 text-left transition-colors',
@@ -56,12 +57,8 @@ export function UsageProfileCard() {
   const marked = (preset: PermissionPreset) => (again ? data.preset === preset : undefined)
 
   return (
-    <section
-      aria-label="How will you use OpenAgentd?"
-      className="w-full rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left"
-    >
-      <h2 className="text-xs font-semibold text-(--color-text)">How will you use OpenAgentd?</h2>
-      <p className="mt-0.5 text-xs text-(--color-text-muted)">
+    <SetupCard label="How will you use OpenAgentd?" title="How will you use OpenAgentd?">
+      <p className="mt-1 text-xs text-(--color-text-muted)">
         This sets what the agent may do without asking. You can change it in Settings → Permissions.
       </p>
       {model && <p className="mt-2 text-meta text-(--color-text-muted)">Replies use {model}.</p>}
@@ -78,10 +75,10 @@ export function UsageProfileCard() {
         </button>
       </div>
       <div className="mt-3 flex justify-end">
-        <Button type="button" variant="quiet" disabled={update.isPending} onClick={answer} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
+        <Button type="button" variant="quiet" disabled={update.isPending} onClick={answer}>
           Skip
         </Button>
       </div>
-    </section>
+    </SetupCard>
   )
 }

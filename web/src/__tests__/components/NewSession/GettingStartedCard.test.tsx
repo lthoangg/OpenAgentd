@@ -9,14 +9,15 @@ let phone = false
 
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 
+const mutate = mock((_body: unknown) => {})
+
 mock.module('@/queries/usePermissionSettingsQuery', () => ({
   usePermissionSettingsQuery: () => ({ data: preset ? { preset } : undefined }),
+  useUpdatePermissionSettingsMutation: () => ({ mutate, isPending: false }),
 }))
 const { GettingStartedCard } = await import('@/components/NewSession/GettingStartedCard')
 const { useGettingStartedStore } = await import('@/stores/useGettingStartedStore')
 const { useOnboardStore } = await import('@/stores/useOnboardStore')
-
-const realMatchMedia = window.matchMedia
 
 beforeEach(() => {
   preset = 'developer'
@@ -26,59 +27,42 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
-  window.matchMedia = realMatchMedia
 })
 
 describe('GettingStartedCard', () => {
-  it('says what is worth knowing: search, files, commands and plans, with the keys', () => {
+  const rows = () => screen.getAllByRole('listitem').map((row) => row.textContent)
+
+  it('has three rows and no keys: about you, a plan first, and what runs unasked', () => {
     const { container } = render(<GettingStartedCard />)
-    const card = screen.getByRole('region', { name: "You're set" })
-    for (const title of ['Search anything', 'Point at a file', 'Tell it about you', 'Ask for a plan first']) expect(within(card).getByText(title)).toBeTruthy()
-    expect(container.querySelectorAll('kbd').length).toBeGreaterThanOrEqual(3)
-    expect(card.textContent).not.toMatch(/subagent|provider/i)
+    expect(rows()).toEqual([
+      'Tell it about youYour name, your work and how you like replies.Start',
+      'Ask for a plan firstIt writes the steps. You comment, then approve.',
+      'It runs everything without askingChange this if you want it to ask first.Change',
+    ])
+    expect(container.querySelectorAll('kbd')).toHaveLength(0)
   })
 
-  it('says to pick a folder and what runs unasked, reading the preset in use', () => {
+  it('changes what runs unasked right there, either way', () => {
+    mutate.mockClear()
     const { rerender } = render(<GettingStartedCard />)
-    const card = screen.getByRole('region', { name: "You're set" })
-    expect(within(card).getByText('Choose a workspace')).toBeTruthy()
-    expect(within(card).getByText(/Currently runs everything without asking\. Change it in Settings → Permissions\./)).toBeTruthy()
+    const change = () => fireEvent.click(screen.getByRole('button', { name: /^Change what it may do/ }))
+    change()
     preset = 'ask_first'
     rerender(<GettingStartedCard />)
-    expect(within(card).getByText(/Currently asks before running a command\./)).toBeTruthy()
+    expect(rows()[2]).toContain('It asks before running a command')
+    change()
+    expect(mutate.mock.calls.map(([body]) => body)).toEqual([{ preset: 'ask_first' }, { preset: 'developer' }])
+  })
+
+  it('leaves the row out until it knows what runs unasked', () => {
     preset = undefined
-    rerender(<GettingStartedCard />)
-    expect(within(card).getByText('Change it in Settings → Permissions.')).toBeTruthy()
-  })
-
-  it('names no keys on a touch screen, and points at the + menu instead', () => {
-    window.matchMedia = ((query: string) => ({ matches: !query.includes('fine'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
-    const { container } = render(<GettingStartedCard />)
-    expect(container.querySelectorAll('kbd')).toHaveLength(0)
-    expect(screen.getAllByText(/\+ menu/).length).toBeGreaterThan(0)
-  })
-
-  it('has one row for /onboard, in place of Commands and skills: its key, what to type, and Start', () => {
-    const { container } = render(<GettingStartedCard />)
-    const card = screen.getByRole('region', { name: "You're set" })
-    expect(within(card).queryByText('Commands and skills')).toBeNull()
-    const row = within(card).getByText('Tell it about you').closest('li')!
-    expect(row.querySelector('kbd')?.textContent).toBe('/')
-    expect(row.textContent).toContain('Type /onboard: your name, your work, how you like replies. / lists every command and skill.')
-    expect(container.querySelectorAll('li')).toHaveLength(6)
-    expect(useOnboardStore.getState().open).toBe(false)
-    fireEvent.click(within(row).getByRole('button', { name: 'Start' }))
-    expect(useOnboardStore.getState().open).toBe(true)
-  })
-
-  it('has the same row on a touch screen, with no key, and Start opens the form', () => {
-    window.matchMedia = ((query: string) => ({ matches: !query.includes('fine'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     render(<GettingStartedCard />)
-    const row = screen.getByText('Tell it about you').closest('li')!
-    expect(row.querySelector('kbd')).toBeNull()
-    expect(row.textContent).toContain('Name, work, reply style. Commands are in the + menu.')
-    expect(screen.queryByText('Commands and skills')).toBeNull()
-    fireEvent.click(within(row).getByRole('button', { name: 'Start' }))
+    expect(rows()).toHaveLength(2)
+  })
+
+  it('opens the /onboard form from Start', () => {
+    render(<GettingStartedCard />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     expect(useOnboardStore.getState().open).toBe(true)
   })
 

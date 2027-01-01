@@ -1,132 +1,64 @@
 /**
- * GettingStartedCard — the first-run card after a model connects (and
- * whenever Getting started is asked for): a few things that save time, and
- * Done to close it.
- *
- * On a touch screen there are no keys to name, so the tips say where to
- * find the same things instead (the + menu). One row, "Tell it about you",
- * has a Start button that opens the ``/onboard`` form (`components/onboard`);
- * once the form was sent (this app run) it says Saved instead.
+ * GettingStartedCard: the first-run card after a model connects (and
+ * whenever Getting started is asked for). Three things a newcomer would not
+ * find alone: telling the agent about them (the ``/onboard`` form,
+ * `components/onboard`; Saved once it was sent in this app run), asking for a
+ * plan, and what runs without asking, changed right here.
  */
 import { Check } from 'lucide-react'
 
 import type { PermissionPreset } from '@/api/client'
-import { usePermissionSettingsQuery } from '@/queries/usePermissionSettingsQuery'
 import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
-import { hasFinePointer } from '@/lib/pointer'
+import { failureToast } from '@/lib/failure-toast'
+import { usePermissionSettingsQuery, useUpdatePermissionSettingsMutation } from '@/queries/usePermissionSettingsQuery'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useOnboardStore } from '@/stores/useOnboardStore'
-import { cn } from '@/lib/utils'
+import { useToastStore } from '@/stores/useToastStore'
+import { SetupCard, SetupRow } from './SetupCard'
 
-interface Tip {
-  /** The key or word that leads the row; none on a touch screen. */
-  lead?: string
-  key?: boolean
-  title: string
-  detail: string
-  /** The row has a Start button: it opens the ``/onboard`` form. */
-  onboard?: boolean
-}
-
-/** What the agent may do unasked, in the user's words. */
-const PRESET_NOW: Record<PermissionPreset, string> = {
-  developer: 'runs everything without asking',
-  ask_first: 'asks before running a command',
-  restricted: 'the shell is off',
-}
-
-function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | undefined): Tip[] {
-  const plan: Tip = { lead: 'Plan', title: 'Ask for a plan first', detail: 'The agent writes it, and you comment and approve it in the Plan tab.' }
-  const folder: Tip = { lead: 'Folder', title: 'Choose a workspace', detail: 'Pick a folder above the message box so the agent can read and edit its files.' }
-  const rules: Tip = {
-    lead: 'Rules',
-    title: 'You decide what runs',
-    detail: `${preset ? `Currently ${PRESET_NOW[preset]}. ` : ''}Change it in Settings → Permissions.`,
-  }
-  if (!keys) {
-    return [
-      { title: 'Point at a file', detail: 'Mention it from the + menu.' },
-      { title: 'Tell it about you', detail: 'Name, work, reply style. Commands are in the + menu.', onboard: true },
-      plan,
-      folder,
-      rules,
-    ]
-  }
-  return [
-    { lead: searchKeys, key: true, title: 'Search anything', detail: 'Sessions, files and commands, from one box.' },
-    { lead: '@', key: true, title: 'Point at a file', detail: 'Type @ in a message to mention it.' },
-    {
-      lead: '/',
-      key: true,
-      title: 'Tell it about you',
-      detail: 'Type /onboard: your name, your work, how you like replies. / lists every command and skill.',
-      onboard: true,
-    },
-    plan,
-    folder,
-    rules,
-  ]
+/** What the agent may do unasked, and what Change switches it to. */
+const RUNS: Record<PermissionPreset, { title: string; detail: string; change: PermissionPreset }> = {
+  developer: { title: 'It runs everything without asking', detail: 'Change this if you want it to ask first.', change: 'ask_first' },
+  ask_first: { title: 'It asks before running a command', detail: 'Also before deleting files or using the web.', change: 'developer' },
+  restricted: { title: 'It runs no commands', detail: 'Change this if you want it to ask first.', change: 'ask_first' },
 }
 
 export function GettingStartedCard() {
   const offered = useGettingStartedStore((s) => s.offered)
   const close = useGettingStartedStore((s) => s.close)
-  const shortcut = useShortcutLabel()
-  const permissions = usePermissionSettingsQuery()
+  const preset = usePermissionSettingsQuery().data?.preset
+  const update = useUpdatePermissionSettingsMutation()
   const onboardSent = useOnboardStore((s) => s.sent)
   if (!offered) return null
-  const keys = hasFinePointer()
-  const tips = tipsFor(keys, shortcut('commandPalette'), permissions.data?.preset)
+  const runs = preset && RUNS[preset]
+  const change = () => {
+    if (!runs) return
+    update.mutate({ preset: runs.change }, { onError: (err) => useToastStore.getState().push(failureToast("Couldn't save permissions", err)) })
+  }
 
   return (
-    <section
-      aria-label="You're set"
-      className="w-full rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left"
-    >
-      <h2 className="text-xs font-semibold text-(--color-text)">You're set</h2>
-      <p className="mt-0.5 text-xs text-(--color-text-muted)">A few things that save time.</p>
-      <ul className="mt-2 divide-y divide-(--color-border-subtle)">
-        {tips.map((tip) => (
-          <li key={tip.title} className={cn('flex gap-3 py-2', tip.onboard && 'items-center')}>
-            {keys && (
-              <span className="w-14 shrink-0 text-xs text-(--color-text-muted)">
-                {tip.key ? <Kbd>{tip.lead}</Kbd> : tip.lead}
-              </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-(--color-text)">{tip.title}</span>
-              <span className="block text-xs text-(--color-text-muted)">{tip.detail}</span>
+    <SetupCard label="You're set" title="You're set">
+      <ul className="mt-1 divide-y divide-(--color-border-subtle)">
+        <SetupRow title="Tell it about you" detail="Your name, your work and how you like replies.">
+          {onboardSent ? (
+            <span role="status" className="inline-flex items-center gap-1 text-xs text-(--color-text-muted)">
+              <Check size={16} aria-hidden="true" />
+              Saved
             </span>
-            {tip.onboard && onboardSent && (
-              <span role="status" className="inline-flex shrink-0 items-center gap-1 px-1 text-xs text-(--color-text-muted)">
-                <Check size={16} aria-hidden="true" />
-                Saved
-              </span>
-            )}
-            {tip.onboard && !onboardSent && (
-              <Button
-                type="button"
-                size="xs"
-                variant="secondary"
-                onClick={() => useOnboardStore.getState().show()}
-                className="shrink-0 pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
-              >
-                Start
-              </Button>
-            )}
-          </li>
-        ))}
+          ) : (
+            <Button onClick={() => useOnboardStore.getState().show()}>Start</Button>
+          )}
+        </SetupRow>
+        <SetupRow title="Ask for a plan first" detail="It writes the steps. You comment, then approve." />
+        {runs && (
+          <SetupRow title={runs.title} detail={runs.detail}>
+            <Button aria-label="Change what it may do without asking" pending={update.isPending} disabled={update.isPending} onClick={change}>Change</Button>
+          </SetupRow>
+        )}
       </ul>
-      <div className="mt-3 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
-        <span className="min-w-0">
-          {keys ? <>All shortcuts: <Kbd>{shortcut('shortcutsHelp')}</Kbd></> : 'Change the model later in Settings → Model providers.'}
-        </span>
-        <Button type="button" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
-          Done
-        </Button>
+      <div className="mt-2 flex justify-end">
+        <Button variant="primary" onClick={close}>Done</Button>
       </div>
-    </section>
+    </SetupCard>
   )
 }

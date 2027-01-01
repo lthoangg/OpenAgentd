@@ -155,20 +155,19 @@ describe('the hosted model on the model setup card', () => {
   it('offers it, with no key needed, only once the endpoint lists a model', async () => {
     mockApi({ [MODELS]: models('ready', ['any-id-the-endpoint-uses']) })
     renderCard([hostedProvider(), ...OTHER])
-    expect((await screen.findByRole('status')).textContent).toBe('Checking access…')
     await screen.findByRole('button', { name: 'Use free model' })
     expect(option()?.textContent).toContain('No API key needed.')
     // The id is the endpoint's, not something this screen shows or invents.
     expect(option()?.textContent).not.toContain('any-id-the-endpoint-uses')
     // Everyone can still pick another.
-    expect(screen.getByRole('button', { name: 'ChatGPT' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in to ChatGPT' })).toBeTruthy()
   })
 
   it('says free access is not open yet, with the waitlist, and checks again', async () => {
     const answers = [models('unavailable'), models('ready', ['m1'])]
     mockApi({ [MODELS]: () => answers.shift() })
     renderCard([hostedProvider(), ...OTHER])
-    await screen.findByText("You're signed in. Free access isn't open for this account yet")
+    await screen.findByText('Not open for your account yet. Join the waitlist with the same email.')
     expect(screen.getByRole('button', { name: 'Join the waitlist' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'OpenAI' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
@@ -179,7 +178,7 @@ describe('the hosted model on the model setup card', () => {
     mockApi({ [MODELS]: models(state) })
     renderCard([hostedProvider(), ...OTHER])
     await screen.findByText("Couldn't reach the free model. Your account is ready.")
-    expect(option()?.textContent).not.toMatch(/isn't open|waitlist/)
+    expect(option()?.textContent).not.toMatch(/not open|waitlist/)
   })
 
   it('says it could not check, and retries, when the service does not answer: not a denial', async () => {
@@ -187,7 +186,7 @@ describe('the hosted model on the model setup card', () => {
     const calls = mockApi({ [MODELS]: () => answers.shift() })
     renderCard([hostedProvider(), ...OTHER])
     await screen.findByText("Couldn't reach the free model. Your account is ready.")
-    expect(option()?.textContent).not.toMatch(/isn't open|waitlist/i)
+    expect(option()?.textContent).not.toMatch(/not open|waitlist/i)
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await screen.findByRole('button', { name: 'Use free model' })
     expect(calls.length).toBe(2)

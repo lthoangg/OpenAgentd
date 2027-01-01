@@ -26,7 +26,6 @@ import { COMPUTER_ROLES } from '@/components/account/RolesChoice'
 import { setupStep } from '@/components/account/setup-step'
 import { noticeCopy } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { usePlatform } from '@/hooks/use-platform'
 import { isBuiltInServer } from '@/lib/app-backend'
@@ -43,14 +42,16 @@ import {
   useCloudStatusQuery,
 } from '@/queries/cloud'
 import { useHostedModelsQuery } from '@/queries/hosted-model'
+import { SetupRow } from './SetupCard'
 
 const WAITLIST_URL = 'https://openagentd.dev/beta/'
-const LINE = 'mt-0.5 text-xs text-(--color-text-muted)'
 
 interface HostedModelOptionProps {
   provider: ProviderInfo
   /** Making it the default model (a fresh install); an agent that already names it needs nothing more. */
   fillsDefault: boolean
+  /** It is the card's first row: its button is the dark one. */
+  leads: boolean
   /** Another request on the card is running. */
   disabled: boolean
   /** The choice is saved: read the providers again, which replaces this card. */
@@ -61,7 +62,7 @@ interface HostedModelOptionProps {
   children: (offer: ReactNode) => ReactNode
 }
 
-export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, onOpenAccount, children }: HostedModelOptionProps) {
+export function HostedModelOption({ provider, fillsDefault, leads, disabled, onChosen, onOpenAccount, children }: HostedModelOptionProps) {
   const app = useAppStatusWithNames()
   const platform = usePlatform()
   const signedIn = provider.is_configured
@@ -109,7 +110,7 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
   }
 
   if (signedIn) {
-    return children(<Access provider={provider} fillsDefault={fillsDefault} choose={started} disabled={disabled} onChosen={onChosen} />)
+    return children(<Access provider={provider} fillsDefault={fillsDefault} leads={leads} choose={started} disabled={disabled} onChosen={onChosen} />)
   }
 
   const signIn = () => {
@@ -127,30 +128,22 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
   const failed = login.error && !isForbidden(login.error)
   // Signed in just now: the providers list is on its way.
   if (status?.state === 'connected') {
-    return children(<Offer><p role="status" className={LINE}>Checking access…</p></Offer>)
+    return children(<Offer detail="Checking access…" />)
   }
   return children(
-    <Offer free>
-      {notice ? (
-        <p role="status" className={LINE}><strong className="text-(--color-text)">{notice.title}</strong> {notice.body}</p>
-      ) : (
-        <p className={LINE}>No API key or card. Needs an invited account.</p>
-      )}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant="primary" onClick={signIn} pending={login.isPending} disabled={disabled || login.isPending}>
-          Sign in with Google
-        </Button>
-        <span className="min-w-0 flex-1 basis-48 text-meta text-(--color-text-muted)">
-          Opens your browser. OpenAgentd reads only your email address from Google.
-        </span>
-      </div>
-      {failed && <p role="alert" className="mt-2 text-xs text-(--color-error)">Couldn&apos;t sign in. Check your connection, then try again.</p>}
+    <Offer
+      detail={notice ? <><strong className="text-(--color-text)">{notice.title}</strong> {notice.body}</> : 'Free beta, by invitation. We see only your email address.'}
+      error={failed ? "Couldn't sign in. Check your connection, then try again." : null}
+    >
+      <Button variant={leads ? 'primary' : 'secondary'} onClick={signIn} pending={login.isPending} disabled={disabled || login.isPending}>
+        Sign in with Google
+      </Button>
     </Offer>,
   )
 }
 
 /** What the signed-in account may use. */
-function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<HostedModelOptionProps, 'provider' | 'fillsDefault' | 'disabled' | 'onChosen'> & {
+function Access({ provider, fillsDefault, leads, choose, disabled, onChosen }: Pick<HostedModelOptionProps, 'provider' | 'fillsDefault' | 'leads' | 'disabled' | 'onChosen'> & {
   /** Choose the model as soon as it is listed. */
   choose: boolean
 }) {
@@ -177,17 +170,13 @@ function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<Hos
     void use()
   })
 
-  if (models.isPending) return <Offer><p role="status" className={LINE}>Checking access…</p></Offer>
+  if (models.isPending) return <Offer detail="Checking access…" />
   if (listed) {
     return (
-      <Offer free>
-        <p className={LINE}>No API key needed.</p>
-        <div className="mt-2">
-          <Button variant="primary" onClick={() => { void use() }} pending={using} disabled={disabled || using}>
-            Use free model
-          </Button>
-        </div>
-        {failure && <p role="alert" className="mt-2 text-xs text-(--color-error)">{failure}</p>}
+      <Offer detail="Free beta. No API key needed." error={failure}>
+        <Button variant={leads ? 'primary' : 'secondary'} aria-label="Use free model" onClick={() => { void use() }} pending={using} disabled={disabled || using}>
+          Use
+        </Button>
       </Offer>
     )
   }
@@ -196,31 +185,19 @@ function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<Hos
   )
   if (models.data?.state === 'unavailable') {
     return (
-      <Offer title="You're signed in. Free access isn't open for this account yet">
-        <p role="status" className={LINE}>Join the waitlist with the same email. Until then, use any model below.</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => { void openExternalUrl(WAITLIST_URL) }}>Join the waitlist</Button>
-          {again('Check again')}
-        </div>
+      <Offer detail="Not open for your account yet. Join the waitlist with the same email.">
+        {again('Check again')}
+        <Button onClick={() => { void openExternalUrl(WAITLIST_URL) }}>Join the waitlist</Button>
       </Offer>
     )
   }
-  return (
-    <Offer title="You're signed in">
-      <p role="status" className={LINE}>Couldn&apos;t reach the free model. Your account is ready.</p>
-      <div className="mt-2">{again('Retry')}</div>
-    </Offer>
-  )
+  return <Offer detail="Couldn't reach the free model. Your account is ready.">{again('Retry')}</Offer>
 }
 
-function Offer({ title = 'OpenAgentd free model', free = false, children }: { title?: string; free?: boolean; children: ReactNode }) {
+function Offer({ detail, error, children }: { detail: ReactNode; error?: string | null; children?: ReactNode }) {
   return (
-    <div data-testid="hosted-model-option" className="mt-3 rounded-control bg-(--bg-page) p-3">
-      <div className="flex items-center gap-2">
-        <h3 className="text-xs font-semibold text-(--color-text)">{title}</h3>
-        {free && <Chip tone="success">Free beta</Chip>}
-      </div>
+    <SetupRow title="OpenAgentd free model" detail={<span role="status">{detail}</span>} error={error} data-testid="hosted-model-option">
       {children}
-    </div>
+    </SetupRow>
   )
 }

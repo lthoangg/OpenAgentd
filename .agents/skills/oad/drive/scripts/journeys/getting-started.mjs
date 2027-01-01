@@ -46,12 +46,18 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     await expect(card.getByText("Tell it about you")).toBeVisible()
     await expect(card.getByRole("button", { name: "Start" })).toBeVisible()
     await expect(card.getByText("Ask for a plan first")).toBeVisible()
-    await expect(card.getByText("Choose a workspace")).toBeVisible()
-    await expect(card.getByText("You decide what runs")).toBeVisible()
-    await expect(card.getByText(/Currently runs everything without asking\./)).toBeVisible()
-    // Keys are named only where there is a keyboard.
-    if (phone) await expect(card.locator("kbd")).toHaveCount(0)
-    else await expect(card.locator("kbd").first()).toBeVisible()
+    await expect(card.getByText("It runs everything without asking")).toBeVisible()
+  })
+
+  await step("Change makes it ask first right there, and back", async () => {
+    const change = card.getByRole("button", { name: "Change what it may do without asking" })
+    const preset = async () => (await api("GET", "/settings/permissions")).preset
+    await change.click()
+    await expect(card.getByText("It asks before running a command")).toBeVisible()
+    expect(await preset()).toBe("ask_first")
+    await change.click()
+    await expect(card.getByText("It runs everything without asking")).toBeVisible()
+    expect(await preset()).toBe("developer")
   })
 
   const done = card.getByRole("button", { name: "Done" })
@@ -108,7 +114,7 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
   await step("choosing Other work saves Ask first and the tips follow", async () => {
     await question.getByRole("button", { name: /^Other work/ }).click()
     await expect(card).toBeVisible()
-    await expect(card.getByText(/Currently asks before running a command\./)).toBeVisible()
+    await expect(card.getByText("It asks before running a command")).toBeVisible()
     expect((await api("GET", "/settings/permissions")).preset).toBe("ask_first")
     await card.getByRole("button", { name: "Done" }).click()
   })

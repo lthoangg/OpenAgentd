@@ -59,7 +59,7 @@ export type DetectedProvider = {
 /**
  * Providers that already work and only need choosing: a reachable local
  * daemon, a key exported in the server's environment, or a credential saved
- * before agents had a model. Order: saved, env, local.
+ * before agents had a model. Order: saved, local, env.
  */
 export function detectedProviders(providers: readonly ProviderInfo[] | undefined): DetectedProvider[] {
   if (!providers) return []
@@ -80,7 +80,7 @@ export function detectedProviders(providers: readonly ProviderInfo[] | undefined
       out.push({ provider, source: 'saved' })
     }
   }
-  const rank = { saved: 0, env: 1, local: 2 } as const
+  const rank = { saved: 0, local: 1, env: 2 } as const
   return out.sort((a, b) => rank[a.source] - rank[b.source])
 }
 

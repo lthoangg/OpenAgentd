@@ -1,21 +1,18 @@
 /**
- * ModelSetupCard — connect a model without leaving the new-session screen.
+ * ModelSetupCard: connect a model without leaving the new-session screen.
  *
- * Shown while no message could run (see `lib/model-readiness.ts`). Three
- * ways in: **Use <provider>** for one that already works (a saved key, a key
- * exported in the environment, a reachable local server), sign in with a
- * subscription, or paste a key for one of the quick picks and **Connect**
- * (check → save; the server then gives agents with no model the provider's
- * suggested one). The sign-ins lead: someone with a ChatGPT or Copilot
- * subscription has no key. Every other one stays a click away in Settings →
- * Models.
+ * Shown while no message could run (see `lib/model-readiness.ts`). One list:
+ * what already works on this computer first (a saved key, a local server, a
+ * key exported in the environment), then the subscription sign-ins, then the
+ * free model, then pasting a key (check, save; the server then gives agents
+ * with no model the provider's suggested one). Only the first row's button is
+ * dark. Every other provider stays a click away in Settings → Models.
  *
  * The card is the first thing a newcomer reads, so it says "model", never
- * "provider"; each group is named once instead of a tag on every tile.
+ * "provider".
  */
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2 } from 'lucide-react'
 
 import { configureDefaultModel, listProviderModels, saveProvider, type ProviderInfo, type ProviderModelsResponse } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -31,9 +28,9 @@ import {
   type ModelReadiness,
 } from '@/lib/model-readiness'
 import { invalidateModelSetup } from '@/queries/model-setup'
-import { cn } from '@/lib/utils'
 import { inlineFailure } from '@/lib/inline-failure'
 import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
+import { SetupCard, SetupRow } from './SetupCard'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useTaskCardStore } from '@/stores/useTaskCardStore'
@@ -45,15 +42,13 @@ function shortLabel(provider: ProviderInfo): string {
   return QUICK_PICK_LABELS[provider.id] ?? provider.label
 }
 
-function detectedText({ provider, source }: DetectedProvider): { title: string; detail: string } {
-  const name = shortLabel(provider)
-  if (source === 'local') return { title: `${name} is reachable`, detail: 'Models on your own server, no key needed' }
-  if (source === 'env') {
-    return provider.env_var
-      ? { title: `Found ${provider.env_var}`, detail: `${name} key exported in your environment` }
-      : { title: `Found ${name} credentials`, detail: 'Exported in your environment' }
+function detectedDetail({ provider, source }: DetectedProvider): string {
+  if (source === 'local') {
+    const count = provider.cached_models.length
+    return count > 0 ? `${count} ${count === 1 ? 'model' : 'models'} on your own server` : 'On your own server'
   }
-  return { title: `${name} is connected`, detail: 'Saved earlier on this machine' }
+  if (source === 'env') return provider.env_var ? `Key found in ${provider.env_var}` : 'Found in your environment'
+  return 'Connected earlier'
 }
 
 /**
@@ -111,7 +106,6 @@ export function ModelSetupCard({
     [providers],
   )
   const selected = providers.find((provider) => provider.id === selectedId) ?? null
-  const localRunning = detected.some((item) => item.source === 'local')
 
   // Before the refetch that replaces this card: the next card follows it and
   // names the model, so no toast (it would sit over that card's title).
@@ -176,90 +170,73 @@ export function ModelSetupCard({
     setSelectedId((current) => (current === provider.id ? null : provider.id))
   }
 
-  const title = needsProvider ? `Connect ${shortLabel(needsProvider)} to start` : 'Connect a model to start'
-  const subtitle = needsProvider
-    ? `Your agent uses ${currentModel ?? 'a model'}, but ${needsProvider.label} is not connected.`
-    : detected.length > 0
-      ? 'You can use one of these right away, or connect another.'
-      : 'You can add more later.'
   const signIns = picks.filter((provider) => provider.kind === 'oauth')
   const keys = picks.filter((provider) => provider.kind !== 'oauth')
-  const tile = (provider: ProviderInfo) => {
-    const active = selectedId === provider.id
-    return (
-      <button
-        key={provider.id}
-        type="button"
-        aria-pressed={provider.kind === 'oauth' ? undefined : active}
-        onClick={() => handlePick(provider)}
-        disabled={pending !== null}
-        className={cn(
-          'flex h-8 min-w-0 items-center rounded-control px-3 text-left text-xs transition-colors phone:h-auto phone:min-h-(--phone-row)',
-          'disabled:opacity-50',
-          active
-            ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
-            : 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)',
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate">{shortLabel(provider)}</span>
-      </button>
-    )
-  }
-  /** One named group of tiles; one column under 360px, so a long name is not clipped. */
-  const group = (label: string, items: ProviderInfo[]) => items.length > 0 && (
-    <div className="mt-3">
-      <p className="mb-2 text-meta text-(--color-text-muted)">{label}</p>
-      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2" role="group" aria-label={label}>
-        {items.map(tile)}
-      </div>
-    </div>
-  )
+  const hostedLeads = detected.length === 0 && hosted?.is_configured === true
+  const signInsLead = detected.length === 0 && !hostedLeads
 
   const card = (offer: ReactNode) => (
-    <section
-      aria-label="Connect a model"
-      data-testid="model-setup-card"
-      className="w-full rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left"
-    >
-      <h2 className="text-xs font-semibold text-(--color-text)">{title}</h2>
-      <p className="mt-0.5 text-xs text-(--color-text-muted)">{subtitle}</p>
-
-      {offer}
-
-      {detected.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-2" aria-label="Ready to use">
-          {detected.map((item) => {
-            const text = detectedText(item)
-            return (
-              <li
-                key={item.provider.id}
-                className="flex items-center gap-2 rounded-control bg-(--color-success-subtle) px-3 py-2"
-              >
-                {/* Green text (not the solid state hue) on the green wash: AA. */}
-                <CheckCircle2 size={16} className="shrink-0 text-(--accent-green-text)" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-(--accent-green-text) [overflow-wrap:anywhere]">{text.title}</p>
-                  <p className="text-meta text-(--color-text-muted)">{text.detail}</p>
-                </div>
+    <SetupCard label="Connect a model" title={needsProvider ? `Connect ${shortLabel(needsProvider)} to start` : 'Connect a model to start'} data-testid="model-setup-card">
+      {needsProvider
+        ? (
+          <>
+            <p className="mt-1 text-xs text-(--color-text-muted)">
+              {`Your agent uses ${currentModel ?? 'a model'}, but ${needsProvider.label} is not connected.`}
+            </p>
+            {offer && <ul className="mt-1">{offer}</ul>}
+          </>
+        )
+        : (
+          <>
+            <ul className="mt-1 divide-y divide-(--color-border-subtle)">
+              {detected.map((item, index) => (
+                <SetupRow key={item.provider.id} title={shortLabel(item.provider)} detail={detectedDetail(item)}>
+                  <Button
+                    variant={index === 0 ? 'primary' : 'secondary'}
+                    aria-label={`Use ${shortLabel(item.provider)}`}
+                    pending={pending === item.provider.id}
+                    disabled={pending !== null}
+                    onClick={() => { void handleUse(item.provider) }}
+                  >
+                    Use
+                  </Button>
+                </SetupRow>
+              ))}
+              {hostedLeads && offer}
+              {signIns.map((provider, index) => (
+                <SetupRow key={provider.id} title={shortLabel(provider)} detail="Sign in with your subscription">
+                  <Button
+                    variant={signInsLead && index === 0 ? 'primary' : 'secondary'}
+                    aria-label={`Sign in to ${shortLabel(provider)}`}
+                    disabled={pending !== null}
+                    onClick={() => handlePick(provider)}
+                  >
+                    Sign in
+                  </Button>
+                </SetupRow>
+              ))}
+              {!hostedLeads && offer}
+            </ul>
+            <div role="group" aria-label="Paste an API key" className="flex flex-wrap items-center gap-2 border-t border-(--color-border-subtle) pt-3">
+              <span className="mr-2 text-sm text-(--color-text) phone:basis-full">Paste an API key</span>
+              {keys.map((provider) => (
                 <Button
-                  variant="primary"
-                  pending={pending === item.provider.id}
+                  key={provider.id}
+                  aria-pressed={selectedId === provider.id}
+                  className="aria-pressed:bg-(--color-fill-selected)! aria-pressed:text-(--color-text-on-selected)!"
                   disabled={pending !== null}
-                  onClick={() => { void handleUse(item.provider) }}
+                  onClick={() => handlePick(provider)}
                 >
-                  {`Use ${shortLabel(item.provider)}`}
+                  {shortLabel(provider)}
                 </Button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      {!needsProvider && group('Sign in with a subscription you have', signIns)}
-      {!needsProvider && group(signIns.length > 0 ? 'Or paste an API key' : 'Paste an API key', keys)}
+              ))}
+              <Button variant="quiet" aria-label="More models" onClick={onOpenProviders}>More</Button>
+            </div>
+          </>
+        )}
 
       {selected && selected.kind === 'api_key' && (
-        <form onSubmit={(event) => { void handleConnect(event) }} className="mt-2 rounded-control bg-(--bg-page) p-3">
+        <form onSubmit={(event) => { void handleConnect(event) }} className="mt-3">
           <label htmlFor="model-setup-key" className="mb-1 block text-xs text-(--color-text)">
             {selected.credentials[0]?.label ?? `${shortLabel(selected)} API key`}
           </label>
@@ -328,25 +305,17 @@ export function ModelSetupCard({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-meta text-(--color-text-muted)">
-        <span>
-          {needsProvider
-            ? 'Or use a different model in Settings → Model providers.'
-            : localRunning
-              ? 'The rest are in Settings → Model providers.'
-              : 'A model on a self-hosted server shows up here once its base URL is set.'}
-        </span>
-        <Button type="button" variant="link" size="xs" onClick={onOpenProviders}>
-          More models
-        </Button>
-      </div>
-    </section>
+      {needsProvider && (
+        <Button variant="quiet" className="-mx-3 mt-2" onClick={onOpenProviders}>Use another model</Button>
+      )}
+    </SetupCard>
   )
   if (!hosted || (needsProvider && needsProvider.id !== hosted.id)) return card(null)
   return (
     <HostedModelOption
       provider={hosted}
       fillsDefault={!needsProvider}
+      leads={hostedLeads || needsProvider !== null}
       disabled={pending !== null}
       onChosen={() => {
         announce()

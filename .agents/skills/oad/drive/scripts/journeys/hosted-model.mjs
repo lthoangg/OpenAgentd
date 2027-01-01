@@ -91,8 +91,8 @@ export default async function hostedModel(ctx) {
     await step("signed out, the card offers the free model with one sign-in, and every other way in is still there", async () => {
       setDefaultModel(null)
       await newSessionInDemo()
-      await expect(option.getByRole("heading", { name: "OpenAgentd free model" })).toBeVisible()
-      await expect(option.getByText("No API key or card. Needs an invited account.")).toBeVisible()
+      await expect(option.getByText("OpenAgentd free model")).toBeVisible()
+      await expect(option.getByText("Free beta, by invitation. We see only your email address.")).toBeVisible()
       await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toBeVisible()
       expect(state.calls.some((c) => c.endsWith("/models"))).toBe(false)
     })
@@ -130,7 +130,7 @@ export default async function hostedModel(ctx) {
     await step("signed in without access: says it is not open yet, with the waitlist and Check again", async () => {
       state.answer = "unavailable"
       await option.getByRole("button", { name: "Retry" }).click()
-      await expect(option.getByText("You're signed in. Free access isn't open for this account yet")).toBeVisible()
+      await expect(option.getByText("Not open for your account yet. Join the waitlist with the same email.")).toBeVisible()
       await expect(option.getByRole("button", { name: "Join the waitlist" })).toBeVisible()
       await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toBeVisible()
     })
@@ -139,7 +139,7 @@ export default async function hostedModel(ctx) {
       state.answer = "ready"
       const before = defaults()
       await option.getByRole("button", { name: "Check again" }).click()
-      await expect(option.getByText("No API key needed.")).toBeVisible()
+      await expect(option.getByText("Free beta. No API key needed.")).toBeVisible()
       await option.getByRole("button", { name: "Use free model" }).click()
       await expect.poll(defaults).toBe(before + 1)
     })

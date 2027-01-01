@@ -323,9 +323,7 @@ export function ChatComposer({
       sendBlockedReason={sendBlockedReason}
       placeholder={
         // While a turn runs the composer shows its own queue/stop hint.
-        isDraft && needsModelSetup
-          ? 'Connect a model to start'
-          : isDraft ? 'What should we work on?' : 'Ask anything'
+        isDraft ? 'What should we work on?' : 'Ask anything'
       }
       capabilities={capabilities}
       revertedCount={revertedCount}

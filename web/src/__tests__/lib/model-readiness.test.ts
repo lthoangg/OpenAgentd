@@ -96,7 +96,7 @@ describe('detectedProviders', () => {
     expect(detectedProviders(list)).toEqual([])
   })
 
-  it('lists providers that already work, saved first, then exported keys, then local daemons', () => {
+  it('lists providers that already work, saved first, then local servers, then exported keys', () => {
     const list = [
       provider('local', { kind: 'local', is_configured: true }),
       provider('openai', { is_configured: true, env_pinned: true }),
@@ -106,8 +106,8 @@ describe('detectedProviders', () => {
     ]
     expect(detectedProviders(list).map(({ provider: p, source }) => `${p.id}:${source}`)).toEqual([
       'anthropic:saved',
-      'openai:env',
       'local:local',
+      'openai:env',
     ])
   })
 

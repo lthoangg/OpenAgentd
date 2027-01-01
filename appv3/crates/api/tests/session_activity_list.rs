@@ -107,7 +107,10 @@ async fn the_active_list_says_what_each_session_does_now() {
 
     let (_, list) = local_app::call(&app, "GET", &format!("/api/agent/sessions?active=true&workspaces={ws}"), None).await;
     let now_of = |id: &str| list["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).map(|r| r["now"].clone()).unwrap_or(Value::Null);
-    assert_eq!(now_of(&busy_id), json!({"kind": "tool", "label": "shell · make verify-backend", "tail": "test a ... ok"}), "{list}");
+    let mut busy_now = now_of(&busy_id);
+    let since = busy_now.as_object_mut().and_then(|n| n.remove("since"));
+    assert!(since.is_some_and(|s| s.is_u64()), "when the call started: {list}");
+    assert_eq!(busy_now, json!({"kind": "tool", "label": "shell make verify-backend", "tail": "test a ... ok"}), "{list}");
     assert_eq!(now_of(&asking_id), json!({"kind": "question", "label": "Asks: Which dates work for you?"}), "{list}");
 
     // An agent with no call running is thinking.
@@ -227,8 +230,8 @@ async fn a_lead_waits_on_its_agents_only_while_one_works() {
         let (_, list) = local_app::call(&app, "GET", &format!("/api/agent/sessions?active=true&workspaces={ws}"), None).await;
         list["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(lead_id)).map(|r| r["now"]["label"].clone())
     };
-    assert_eq!(label().await, Some(json!("Waits for a report")), "the agent does nothing");
+    assert_eq!(label().await, Some(json!("Waiting for a report")), "the agent does nothing");
     appv3_agent::store().init_turn(&agent_id, false);
-    assert_eq!(label().await, Some(json!("Waits on its agents")));
+    assert_eq!(label().await, Some(json!("Waiting for its agents")));
     appv3_agent::store().mark_done(&agent_id);
 }

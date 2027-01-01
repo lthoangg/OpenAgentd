@@ -78,6 +78,8 @@ interface ToolCall {
 export interface SessionNow {
   kind: 'tool' | 'question' | 'waiting'
   label: string
+  /** When the running call, or the command it waits for, started (epoch milliseconds). */
+  since?: number
   tail?: string
   edits?: boolean
 }

@@ -158,7 +158,7 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
 /// leaves the agent's turn stopped (continued once already, a mark that says
 /// the turn ended, or no mark at all) used to leave the link working for
 /// good: the lead waited on a report nothing would send, and the Dashboard
-/// showed it as "Waits on its agents" with no agent working.
+/// showed it as "Waiting for its agents" with no agent working.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lead_stops_waiting_on_an_agent_the_restart_left_stopped() {
     let tmp = tempfile::tempdir().unwrap();

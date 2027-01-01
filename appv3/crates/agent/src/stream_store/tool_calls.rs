@@ -77,7 +77,7 @@ impl ToolCallReplay {
     }
 
     /// How long the call has run, or ran.
-    fn elapsed(&self) -> Option<Duration> {
+    pub(super) fn elapsed(&self) -> Option<Duration> {
         Some(self.ended_at.unwrap_or_else(Instant::now).saturating_duration_since(self.started_at?))
     }
 

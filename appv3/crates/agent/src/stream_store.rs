@@ -144,6 +144,8 @@ struct TurnState {
 pub struct LiveTurn {
     /// The running tool call: its name and arguments.
     pub tool: Option<(String, Value)>,
+    /// How long that call has run.
+    pub elapsed: Option<std::time::Duration>,
     /// Its last output lines, when it printed any.
     pub tail: Option<String>,
     /// A `patch` call started in this turn.
@@ -669,6 +671,7 @@ impl StreamStore {
                 };
                 (tc.name().to_string(), args)
             }),
+            elapsed: running.and_then(|tc| tc.elapsed()),
             tail,
             edited: state.tool_calls.iter().any(|tc| tc.name() == "patch" && tc.has_started()),
         })

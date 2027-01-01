@@ -50,7 +50,8 @@ describe('Sessions settings: History', () => {
     // Longer than the saved window, so nothing is deleted and no confirmation is asked.
     fireEvent.change(input, { target: { value: '120' } })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
-    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Usage history setting saved'))
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeTruthy()
+    expect(useToastStore.getState().toasts).toEqual([])
   })
 
   it('shows the stored retention and saves a new number of days', async () => {

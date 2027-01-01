@@ -206,7 +206,7 @@ describe('Sessions settings: Summaries', () => {
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeNull())
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
 
-    await toasted('success')
+    await screen.findByRole('button', { name: 'Saved' })
     expect(bodies).toEqual([{ prompt_token_threshold: 50_000, idle_compaction: true, idle_compaction_percent: null }])
   })
 
@@ -235,7 +235,7 @@ describe('Sessions settings: Summaries', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
-    await toasted('success')
+    await screen.findByRole('button', { name: 'Saved' })
   })
 
   it('discards edits after confirming Discard', async () => {

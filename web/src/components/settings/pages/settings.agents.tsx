@@ -169,7 +169,6 @@ export function AgentsSettingsPage() {
     if (!selected || !fileData || readOnly) return
     try {
       await saveMut.mutateAsync({ ref: selected.ref, content: draftContent, ifMatch: fileData.etag })
-      push({ tone: 'success', title: `Saved ${selected.ref.file}` })
     } catch (err) {
       if (err instanceof ApiValidationError && err.status === 412 && memoryDialogMachine.can(agentDialog.current, { type: 'conflict' })) {
         move({ type: 'conflict' })
@@ -223,7 +222,6 @@ export function AgentsSettingsPage() {
     move({ type: 'create' })
     try {
       const made = await createMut.mutateAsync({ name, place, workspace: projectWorkspace })
-      push({ tone: 'success', title: `Created ${made.file}` })
       move({ type: 'created' })
       setNewName('')
       select(keyOf(refOf(place, made.file, null, workspace)))

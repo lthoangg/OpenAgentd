@@ -61,7 +61,6 @@ export function useSummariesPart(): SettingsPart {
     normalize: normalizeSummarization,
     hydrate: hydrateSummarization,
     onSave: (value) => updateSummarization.mutateAsync(value),
-    successTitle: 'Summary settings saved',
   })
 
   const threshold = draft.value.prompt_token_threshold

@@ -49,7 +49,6 @@ export function useGoalsPart(): SettingsPart {
     normalize: normalizeGoals,
     hydrate: hydrateGoals,
     onSave: (value) => updateGoals.mutateAsync(value),
-    successTitle: 'Goal settings saved',
   })
   const maxTurns = draft.value.max_turns
   const maxTurnsError = !Number.isFinite(maxTurns) || maxTurns < 1 || maxTurns > MAX_TURNS_LIMIT

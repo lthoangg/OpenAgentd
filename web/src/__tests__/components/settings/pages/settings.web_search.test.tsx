@@ -144,7 +144,7 @@ describe('WebSearchSettingsPage', () => {
 
     fireEvent.change(input, { target: { value: 'exa-good-key-9f3a' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Exa key saved')).toBeTruthy()
+    await waitFor(() => expect(sent.at(-1)?.method).toBe('PUT'))
     expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/exa', body: { api_key: 'exa-good-key-9f3a' } })
     await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
     expect(await screen.findByText(/Saved key …9f3a/)).toBeTruthy()
@@ -157,7 +157,7 @@ describe('WebSearchSettingsPage', () => {
     const form = input.closest('form') as HTMLElement
     fireEvent.change(input, { target: { value: 'treg-key-7f2c' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('treg key saved')).toBeTruthy()
+    await waitFor(() => expect(sent.at(-1)?.method).toBe('PUT'))
     expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/treg', body: { api_key: 'treg-key-7f2c' } })
     await waitFor(() => expect(orderShown()).toEqual(['treg', 'free']))
     expect(await screen.findByText(/Saved key …7f2c/)).toBeTruthy()

@@ -16,7 +16,6 @@
  *     initial: DEFAULT_FORM,
  *     normalize,
  *     onSave: (value) => updateMut.mutateAsync(value),
- *     successTitle: 'Settings saved',
  *   })
  *   draft.patch({ enabled: true })
  *   <SettingsPage draft={draft}>…</SettingsPage>
@@ -42,8 +41,6 @@ interface UseSettingsDraftOptions<T> {
   normalize?: (value: T) => T
   /** Maps a raw server snapshot into draft shape, e.g. merging defaults. */
   hydrate?: (data: T) => T
-  /** Toast title shown after a successful save. */
-  successTitle: string
 }
 
 /**
@@ -58,7 +55,7 @@ export interface DraftControls {
   canSave: boolean
   /** True while the save request is in flight. */
   isSaving: boolean
-  /** Persists the draft; surfaces success/failure as a toast. */
+  /** Persists the draft; a failure is a toast, a success the save bar's word. */
   save: () => Promise<void>
   /** Discards edits and returns to the last saved snapshot. */
   reset: () => void
@@ -79,7 +76,6 @@ export function useSettingsDraft<T>({
   onSave,
   normalize,
   hydrate,
-  successTitle,
 }: UseSettingsDraftOptions<T>): SettingsDraft<T> {
   const push = useToastStore((s) => s.push)
   // Save on its way (draft-save-state). A ref, so ⌘S twice in one frame saves
@@ -167,13 +163,12 @@ export function useSettingsDraft<T>({
         sourceKey: current.sourceKey,
         value: current.value === state.value ? hydrate ? hydrate(saved) : saved : current.value,
       }))
-      push({ tone: 'success', title: successTitle })
       moveSave({ type: 'saved' })
     } catch (err) {
       push(failureToast("Couldn't save", err))
       moveSave({ type: 'failed' })
     }
-  }, [onSave, canon, state.value, hydrate, push, successTitle, moveSave])
+  }, [onSave, canon, state.value, hydrate, push, moveSave])
 
   return {
     value: state.value,

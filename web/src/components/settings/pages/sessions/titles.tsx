@@ -53,7 +53,6 @@ export function useTitlesPart(): SettingsPart {
     normalize: normalizeTitles,
     hydrate: hydrateTitles,
     onSave: (value) => updateTitles.mutateAsync(value),
-    successTitle: 'Session title settings saved',
   })
   const modelError = validateModel(draft.value.model, { validValues: textModels.map((m) => m.id) })
 

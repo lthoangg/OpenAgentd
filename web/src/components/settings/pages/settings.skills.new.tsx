@@ -51,7 +51,6 @@ export function NewSkillPage({ onBack, onCreated }: NewSkillPageProps) {
     if (invalid) { setSaveError(firstDraftError ?? 'Form has validation errors.'); return }
     try {
       await createMut.mutateAsync({ name, content })
-      push({ tone: 'success', title: `Created skill "${name}"`, description: 'Applies to your next message.' })
       onCreated(name)
     } catch (err) {
       const msg = errorMessage(err)

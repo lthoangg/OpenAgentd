@@ -40,7 +40,7 @@ export default async function plugins({ page, expect, step, phone, open, newSess
     await form.getByLabel("Repository").fill(repo)
     await form.getByLabel("GitHub token").fill(`secret-${run}`)
     await form.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText("Saved the settings of release-notes")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible()
     await expect(form.getByLabel("GitHub token")).toHaveAttribute("placeholder", "Saved, type to replace")
     const saved = await api("GET", "/plugins/bundles/release-notes/settings")
     expect(saved.values.repo).toBe(repo)

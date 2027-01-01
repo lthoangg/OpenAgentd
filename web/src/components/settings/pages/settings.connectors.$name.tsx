@@ -17,6 +17,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { EditorDeleteRow } from '@/components/settings/EditorDeleteRow'
 import { EditorSubHeader } from '@/components/settings/EditorSubHeader'
 import { ConnectorIcon } from '@/components/ConnectorIcon'
+import { useJustDone } from '@/components/settings/useJustDone'
 import { SaveBar } from '@/components/settings/SaveBar'
 import { McpServerForm } from '@/components/settings/McpServerForm'
 import { McpSignInWaiting } from '@/components/settings/McpSignInWaiting'
@@ -89,7 +90,6 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
     if (!result.ok) { setSaveError(result.error); return }
     try {
       await updateMut.mutateAsync({ name, server: result.body })
-      push({ tone: 'success', title: `Saved "${name}"`, description: 'Applies to your next message.' })
     } catch (err) {
       const msg = errorMessage(err)
       setSaveError(msg)
@@ -107,10 +107,11 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
     }
   }
 
+  const [restarted, markRestarted] = useJustDone()
   const handleRestart = async () => {
     try {
       await restartMut.mutateAsync(name)
-      push({ tone: 'success', title: `Restarted "${name}"` })
+      markRestarted()
     } catch (err) {
       push(failureToast(`Couldn't restart "${name}"`, err, 'Check its command and settings, then restart it.'))
     }
@@ -119,7 +120,6 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
   const handleSignOut = async () => {
     try {
       await signOutMut.mutateAsync(name)
-      push({ tone: 'success', title: `Signed out of "${name}"` })
     } catch (err) {
       push(failureToast(`Couldn't sign out of "${name}"`, err, 'Retry in a moment.'))
     }
@@ -128,7 +128,6 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
   const handleConnectOAuth = async () => {
     try {
       await connectOAuthMut.mutateAsync(name)
-      push({ tone: 'success', title: `Signed in to "${name}"` })
     } catch (err) {
       push(failureToast(`Couldn't sign in to "${name}"`, err, 'Check its address, then sign in again.'))
     }
@@ -148,7 +147,6 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
   const handleApproval = async (allow: boolean) => {
     try {
       await (allow ? approveMut : revokeMut).mutateAsync(name)
-      push({ tone: 'success', title: allow ? `Allowed "${label}"` : `Revoked "${label}"` })
     } catch (err) {
       push(failureToast(allow ? `Couldn't allow "${label}"` : `Couldn't revoke "${label}"`, err, 'Retry in a moment.'))
     }
@@ -244,6 +242,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
                 // A failed one has Retry where it says what failed.
                 onRestart={failed ? null : handleRestart}
                 pending={restartMut.isPending}
+                done={restarted}
                 enabled={server.enabled && server.state !== 'needs_approval'}
                 dirty={dirty}
                 plugin={plugin}
@@ -265,6 +264,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
 
       {!owned && (
         <SaveBar
+          savedNote="Applies to your next message."
           draft={{
             dirty,
             canSave: dirty && !invalid && !updateMut.isPending,
@@ -422,11 +422,13 @@ function signsInWithOAuth(server: ServerStatus): boolean {
 }
 
 function RestartCard({
-  onRestart, pending, enabled, dirty, plugin, project = false, signOut,
+  onRestart, pending, done, enabled, dirty, plugin, project = false, signOut,
 }: {
   /** Null where Restart has no place: the connector failed. */
   onRestart: (() => void) | null
   pending: boolean
+  /** It just restarted: the button says so. */
+  done: boolean
   enabled: boolean
   dirty: boolean
   /** The bundle that owns the server, if any. */
@@ -453,9 +455,9 @@ function RestartCard({
           <Button
             variant="secondary"
             onClick={onRestart} disabled={!enabled} pending={pending}
-            aria-label={pending ? 'Restarting' : 'Restart connector'}
+            aria-label={pending ? 'Restarting' : done ? 'Restarted' : 'Restart connector'}
           >
-            {pending ? 'Restarting…' : 'Restart'}
+            {pending ? 'Restarting…' : done ? 'Restarted' : 'Restart'}
           </Button>
         </PanelRow>
       )}

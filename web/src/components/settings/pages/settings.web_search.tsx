@@ -57,7 +57,6 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
     try {
       await save.mutateAsync({ service, apiKey: value })
       setDraft('')
-      push({ tone: 'success', title: `${meta.label} key saved`, description: key.saved ? undefined : `${meta.label} is now in the search order.` })
     } catch (err) {
       push(failureToast(`Couldn't save the ${meta.label} key`, err))
     }
@@ -66,7 +65,6 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
     try {
       await save.mutateAsync({ service, apiKey: '' })
       test.reset()
-      push({ tone: 'success', title: `${meta.label} key removed` })
     } catch (err) {
       push(failureToast(`Couldn't remove the ${meta.label} key`, err))
     }

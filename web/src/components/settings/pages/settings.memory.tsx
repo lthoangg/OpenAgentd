@@ -184,7 +184,6 @@ export function MemorySettingsPage() {
         content: draftContent,
         ifMatch: fileData.etag,
       })
-      push({ tone: 'success', title: `Saved "${selectedPath}"` })
       refetchTree()
       refetchFile()
     } catch (err) {
@@ -244,7 +243,6 @@ export function MemorySettingsPage() {
         path: filename,
         content: `# ${filename.replace('.md', '')}\n\n`,
       })
-      push({ tone: 'success', title: `Created "${filename}"` })
       move({ type: 'created' })
       setNewFileName('')
       selectPage(filename)
@@ -577,7 +575,6 @@ export function MemorySettingsPage() {
                 const reloaded = await refetchFile()
                 if (reloaded.data) setEdit(null)
                 if (conflictShown(memoryDialog.current)) move({ type: 'close' })
-                push({ tone: 'info', title: 'Reloaded file from disk' })
               }}
             >
               Reload and discard edits

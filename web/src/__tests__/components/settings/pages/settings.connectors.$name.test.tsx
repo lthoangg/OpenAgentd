@@ -249,7 +249,7 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
     expect(screen.queryByText('Error')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Restart connector' })).toBeNull()
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByText('Restarted "changelog-tools/github"')).toBeTruthy()
+    await waitFor(() => expect(requests.some((r) => r.method === 'POST' && r.path.endsWith('/restart'))).toBe(true))
   })
 
   it('offers Sign in for a plugin server that needs it', async () => {
@@ -281,7 +281,7 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
 
     await waitFor(() => expect(requests.some((r) => r.method === 'POST')).toBe(true))
     expect(requests.find((r) => r.method === 'POST')?.path).toBe('/api/mcp/servers/changelog-tools%2Fgithub/restart')
-    expect(await screen.findByText('Restarted "changelog-tools/github"')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Restarted' })).toBeTruthy()
   })
 
   it('says a restart failed and what to do, with the server text behind Copy details', async () => {

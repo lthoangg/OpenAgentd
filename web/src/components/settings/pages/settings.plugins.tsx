@@ -28,6 +28,7 @@ import {
 import { usePluginInstallSupported } from '@/queries/usePluginUpdatesQuery'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore, type Toast } from '@/stores/useToastStore'
+import { useJustDone } from '@/components/settings/useJustDone'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelSection } from '@/components/ui/panel-section'
@@ -358,10 +359,11 @@ export function PluginsSettingsPage() {
 
   const bundles = data?.bundles ?? []
 
+  const [reloaded, markReloaded] = useJustDone()
   const handleReload = async () => {
     try {
       await reload.mutateAsync()
-      push({ tone: 'success', title: 'Plugins reloaded' })
+      markReloaded()
     } catch (err) {
       push(failureToast("Couldn't reload plugins", err))
     }
@@ -403,8 +405,8 @@ export function PluginsSettingsPage() {
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="secondary" onClick={() => void handleReload()} pending={reload.isPending}>
-                {reload.isPending ? 'Reloading…' : 'Reload'}
+              <Button variant="secondary" onClick={() => void handleReload()} pending={reload.isPending} aria-live="polite">
+                {reload.isPending ? 'Reloading…' : reloaded ? 'Reloaded' : 'Reload'}
               </Button>
             }
           />

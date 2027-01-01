@@ -57,7 +57,6 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
     if (invalid) { setSaveError(firstDraftError ?? 'Form has validation errors.'); return }
     try {
       const res = await updateMut.mutateAsync({ name, content: draft })
-      push({ tone: 'success', title: `Saved "${name}"`, description: 'Applies to your next message.' })
       setDraft(res.content)
       refetch()
     } catch (err) {
@@ -140,6 +139,7 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
       </div>
 
       <SaveBar
+        savedNote="Applies to your next message."
         draft={{
           dirty,
           canSave: dirty && !invalid && !readOnly && !updateMut.isPending,

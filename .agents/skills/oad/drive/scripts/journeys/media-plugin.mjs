@@ -55,7 +55,7 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
     await form.getByLabel("Image model").fill("openai:gpt-image-1")
     await form.getByLabel("OpenAI API base URL").fill(modelUrl)
     await form.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText("Saved the settings of media-generation")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible()
     const saved = await api("GET", "/plugins/bundles/media-generation/settings")
     expect(saved.values.image_model).toBe("openai:gpt-image-1")
     await page.keyboard.press("Escape")

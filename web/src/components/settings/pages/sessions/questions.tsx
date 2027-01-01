@@ -42,7 +42,6 @@ export function useQuestionsPart(): SettingsPart {
     normalize: (form) => form,
     hydrate: hydrateQuestions,
     onSave: (value) => updateQuestions.mutateAsync(value),
-    successTitle: 'Question settings saved',
   })
   const minutes = Math.round((questionsQ.data?.reply_window_seconds ?? 240) / 60)
 

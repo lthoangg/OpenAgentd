@@ -443,8 +443,9 @@ describe('PluginsSettingsPage — Reload', () => {
 
     expect(await screen.findByRole('listitem', { name: 'notes-sync' })).toBeInTheDocument()
     expect(calls).toEqual([{ method: 'POST', path: '/api/plugins/reload', headers: undefined, body: undefined }])
-    expect(useToastStore.getState().toasts).toHaveLength(1)
-    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'success', title: 'Plugins reloaded' })
+    // The button says it, over the list that changed: no toast.
+    expect(screen.getByRole('button', { name: 'Reloaded' })).toBeEnabled()
+    expect(useToastStore.getState().toasts).toEqual([])
   })
 
   it('drops a bundle the server no longer finds', async () => {
@@ -470,7 +471,7 @@ describe('PluginsSettingsPage — Reload', () => {
     expect(within(bundleRow('changelog-tools')).getByRole('switch')).toBeDisabled()
 
     answer(json({ ...DATA, bundles: [CHANGELOG] }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reloaded' })).toBeEnabled())
     expect(within(bundleRow('changelog-tools')).getByRole('switch')).toBeEnabled()
   })
 

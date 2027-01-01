@@ -99,6 +99,6 @@ describe('PluginsSettingsPage — what plugins add to the app', () => {
     fireEvent.change(repo, { target: { value: 'acme/web' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts).toEqual([{ values: { repo: 'acme/web' } }]))
-    await waitFor(() => expect(useToastStore.getState().toasts[0]?.title).toBe('Saved the settings of release-notes'))
+    await screen.findByRole('button', { name: 'Saved' })
   })
 })

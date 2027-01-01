@@ -15,6 +15,7 @@ import {
 } from '@/api/client'
 import { queryKeys } from '@/queries/keys'
 import { useToastStore } from '@/stores/useToastStore'
+import { useJustDone } from '@/components/settings/useJustDone'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
@@ -84,6 +85,7 @@ function SettingControl({ id, name, prop, value, secretSet, onChange }: {
 export function PluginSettingsForm({ plugin }: { plugin: string }) {
   const client = useQueryClient()
   const push = useToastStore((s) => s.push)
+  const [saved, markSaved] = useJustDone()
   const { data, isLoading, isError, error } = useQuery({
     queryKey: queryKeys.pluginSettings(plugin),
     queryFn: () => getPluginSettings(plugin),
@@ -95,7 +97,7 @@ export function PluginSettingsForm({ plugin }: { plugin: string }) {
     onSuccess: (next) => {
       client.setQueryData(queryKeys.pluginSettings(plugin), next)
       setChanges({})
-      push({ tone: 'success', title: `Saved the settings of ${plugin}` })
+      markSaved()
     },
     onError: (err) => push(failureToast(`Couldn't save the settings of ${plugin}`, err)),
   })
@@ -145,7 +147,7 @@ export function PluginSettingsForm({ plugin }: { plugin: string }) {
         )
       })}
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={!dirty} pending={save.isPending}>Save</Button>
+        <Button type="submit" disabled={!dirty} pending={save.isPending} aria-live="polite">{saved && !dirty ? 'Saved' : 'Save'}</Button>
         {dirty && <Button type="button" variant="quiet" onClick={() => setChanges({})}>Discard changes</Button>}
       </div>
     </form>

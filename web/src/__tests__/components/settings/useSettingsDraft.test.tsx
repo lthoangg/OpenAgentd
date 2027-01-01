@@ -8,7 +8,7 @@ afterEach(cleanup)
 describe('settings draft preservation', () => {
   it('keeps unsaved edits when a remote snapshot changes', () => {
     const { result, rerender } = renderHook(({ data }) => useSettingsDraft({
-      data, initial: { name: '' }, onSave: async (value) => value, successTitle: 'Saved',
+      data, initial: { name: '' }, onSave: async (value) => value,
     }), { initialProps: { data: { name: 'initial' } } })
     act(() => result.current.patch({ name: 'local edit' }))
     rerender({ data: { name: 'remote edit' } })
@@ -23,7 +23,6 @@ describe('settings draft preservation', () => {
     const { result } = renderHook(() => useSettingsDraft({
       data: { name: 'initial' }, initial: { name: '' },
       onSave: () => new Promise<{ name: string }>((resolve) => { finish = resolve }),
-      successTitle: 'Saved',
     }))
     act(() => result.current.patch({ name: 'first edit' }))
     let saving!: Promise<void>
@@ -38,7 +37,7 @@ describe('settings draft preservation', () => {
     let finish!: (value: { name: string }) => void
     const onSave = mock(() => new Promise<{ name: string }>((resolve) => { finish = resolve }))
     const { result } = renderHook(() => useSettingsDraft({
-      data: { name: 'initial' }, initial: { name: '' }, onSave, successTitle: 'Saved',
+      data: { name: 'initial' }, initial: { name: '' }, onSave,
     }))
     act(() => result.current.patch({ name: 'edit' }))
     let saving!: Promise<void>

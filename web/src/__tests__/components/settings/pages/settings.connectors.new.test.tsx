@@ -88,7 +88,6 @@ describe('NewConnectorPage', () => {
         enabled: true,
       },
     })
-    expect(await screen.findByText('Created "notion"')).toBeTruthy()
   })
 
   it('shows the program fields, and only those, for a program on this computer', async () => {

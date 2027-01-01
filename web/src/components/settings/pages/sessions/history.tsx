@@ -39,7 +39,6 @@ export function useHistoryPart(): SettingsPart {
     normalize: normalizeTelemetry,
     hydrate: hydrateTelemetry,
     onSave: (value) => updateTelemetry.mutateAsync(value),
-    successTitle: 'Usage history setting saved',
   })
   const maxDays = telemetryQ.data?.max_retention_days ?? FALLBACK_MAX_DAYS
   const defaultDays = telemetryQ.data?.default_retention_days ?? TELEMETRY_DEFAULT.retention_days

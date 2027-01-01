@@ -55,7 +55,6 @@ export function NewConnectorPage({ onBack, onCreated }: NewMcpServerPageProps) {
     if (!result.ok) { setSaveError(result.error); return }
     try {
       await createMut.mutateAsync({ name: draft.name, server: result.body })
-      push({ tone: 'success', title: `Created "${draft.name}"`, description: 'Applies to your next message.' })
       onCreated(draft.name)
     } catch (err) {
       const msg = errorMessage(err)

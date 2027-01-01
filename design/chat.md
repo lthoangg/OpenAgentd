@@ -67,6 +67,8 @@ part of the app people look at most, so it is set as a page, not as UI.
 - **What runs off the right edge fades** (`useClippedEnd`), and takes a tab
   stop so the arrow keys can reach it.
 - **Thinking** is the same font, a step smaller and muted.
+- **While it is written** (`utils/markdown-tail.ts`) bold and code look right
+  from their first letter, and a table grows by whole rows.
 
 ## Turn footer
 

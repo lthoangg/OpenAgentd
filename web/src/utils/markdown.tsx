@@ -27,6 +27,7 @@ import { RemoteHtmlImage } from '@/components/media/RemoteMedia'
 import { useSmoothStream } from '@/hooks/useSmoothStream'
 import { useClippedEnd } from '@/hooks/use-clipped-end'
 import { createMarkdownChunker } from '@/utils/markdown-chunks'
+import { settleTail } from '@/utils/markdown-tail'
 import {
   MathBlock,
   MathSpan,
@@ -336,7 +337,8 @@ const MarkdownTable = memo(function MarkdownTable(
  * images enlarge into a full-screen lightbox.
  *
  * While ``isStreaming``, the text is eased in with ``useSmoothStream`` so a
- * chunky stream reads as steady typing.
+ * chunky stream reads as steady typing, and its unfinished end is drawn as it
+ * will look (``markdown-tail.ts``).
  *
  * A message that streams renders as settled chunks plus a live tail
  * (``markdown-chunks.ts``), so each update parses and reconciles only the
@@ -387,7 +389,7 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   // string on scroll-triggered parent re-renders either.
   const fixedContent = useMemo(
     () => {
-      const fixed = fixNestedFences(normalizeProposedPlanTags(displayContent))
+      const fixed = fixNestedFences(normalizeProposedPlanTags(live ? settleTail(displayContent) : displayContent))
       return live ? markClosedStreamingMermaidFences(fixed) : fixed
     },
     [displayContent, live],

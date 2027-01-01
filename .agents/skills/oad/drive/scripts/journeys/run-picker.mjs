@@ -47,6 +47,7 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
       await search.fill("anthropic:stub")
       await page.keyboard.press("Tab")
       await expect(levels.getByRole("radio")).toHaveText([/^Auto/, /^Low/, /^Medium/, /^High/])
+      await expect(level("Auto")).toBeFocused()
       // Auto is 0, so High is 3.
       await page.keyboard.press("3")
     }

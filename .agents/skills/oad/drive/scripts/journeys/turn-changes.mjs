@@ -63,7 +63,7 @@ export default async function turnChanges({ page, expect, step, phone, newSessio
     // fold whenever it is there.
     const fold = transcript.getByRole("button", { name: "1 edit", exact: true })
     const row = transcript.getByRole("button", { name: "Expand patch details" })
-    const order = new RegExp(`${shellFile.replace(/\./g, "\\.")}\\s*\\+1\\s*−1.*\\d+(\\.\\d)? m?s$`)
+    const order = new RegExp(`${shellFile.replace(/\./g, "\\.")}\\s*\\+1\\s*−1.*\\d+(\\.\\d)?s$`)
     await expect(async () => {
       if (await fold.isVisible()) await fold.click()
       await expect(row).toHaveText(order, { timeout: 1000 })

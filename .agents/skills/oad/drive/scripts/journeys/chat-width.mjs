@@ -4,9 +4,9 @@
 // Feature notes: ../../features/chat-width.md
 import { seedChat } from "../seed-chat.mjs"
 
-// One turn each, and a header row that is wide on its own: the stub model
-// echoes only the first 200 characters.
-const TABLE = "|Option considered|Monthly cost in USD|Longest request run|What you operate|Main risk to know of|Teams it is best for|\n|-|-|-|-|-|-|\n|A|24|60|C|D|E|"
+// One turn each, and a header row that is wide on its own, in names that do
+// not wrap: the stub model echoes only the first 200 characters.
+const TABLE = "|option_considered|monthly_cost_in_usd|longest_request_run|what_you_operate|main_risk_to_know|team_it_is_best_for|\n|-|-|-|-|-|-|\n|A|24|60|C|D|E|"
 const TEXT = "All three options can run the service. ".repeat(9)
 const CODE = "```bash\ngcloud run deploy sync --image registry.example.com/sync:1.4.0 --region asia-southeast1 --min-instances 1 --max-instances 8 --memory 512Mi\n```"
 const DIAGRAM = "```mermaid\nflowchart LR\n A[Client] --> B[Gateway] --> C[Queue] --> D[Worker]\n```"

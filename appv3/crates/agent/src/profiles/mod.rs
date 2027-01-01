@@ -232,7 +232,11 @@ fn resolve(found: Vec<Profile>) -> (Vec<Profile>, Vec<Profile>) {
             w.overrides = Some(p.source);
         }
         if w.source == Source::Plugin && p.source == Source::Plugin {
-            w.warnings.push(format!("Plugin `{}` has an agent of the same name. The one from plugin `{}` is used.", p.plugin.as_deref().unwrap_or("?"), w.plugin.as_deref().unwrap_or("?")));
+            w.warnings.push(format!(
+                "Plugin `{}` has an agent of the same name. The one from plugin `{}` is used.",
+                p.plugin.as_deref().unwrap_or("?"),
+                w.plugin.as_deref().unwrap_or("?")
+            ));
         }
         hidden.push(p);
     }

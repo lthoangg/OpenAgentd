@@ -151,7 +151,10 @@ fn user_invocable_false_takes_only_team_away() {
 #[test]
 fn fields_this_app_does_not_take_are_ignored_with_a_warning() {
     let p = one("---\nname: media\ndescription: d\nmodel: p:big\ncolor: blue\nhooks:\n  PreToolUse: []\npermissionMode: plan\n---\n").unwrap();
-    assert_eq!(p.warnings, ["`color` is not supported here, so it is ignored.", "`hooks` is not supported here, so it is ignored.", "`permissionMode` is not supported here, so it is ignored."]);
+    assert_eq!(
+        p.warnings,
+        ["`color` is not supported here, so it is ignored.", "`hooks` is not supported here, so it is ignored.", "`permissionMode` is not supported here, so it is ignored."]
+    );
 }
 
 #[test]

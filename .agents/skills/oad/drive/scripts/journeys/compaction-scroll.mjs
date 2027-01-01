@@ -13,14 +13,21 @@ export default async function compactionScroll({ page, expect, step, run, sandbo
   const jumpToLatest = page.getByRole("button", { name: /^Jump to latest/ }).first()
   const prompt = `Read back ${run} drive:slow-summary 3\ndrive:shell sleep 40`
 
-  /** The number of the first seeded prompt ("Turn N") on screen. */
+  /** The number of the first seeded prompt ("Turn N") on screen; the very first one ("First turn …") is 0. */
   const topTurn = () => page.evaluate(() => {
     const view = document.querySelector('[aria-label="Transcript"]').getBoundingClientRect()
     const inView = [...document.querySelectorAll("[data-prompt-id]")].filter((el) => {
       const box = el.getBoundingClientRect()
       return box.bottom > view.top && box.top < view.bottom
     })
-    return Number(inView[0]?.textContent?.match(/Turn (\d+)/)?.[1] ?? NaN)
+    const text = inView[0]?.textContent ?? ""
+    return text.includes("First turn") ? 0 : Number(text.match(/Turn (\d+)/)?.[1] ?? NaN)
+  })
+
+  /** Where the first prompt in the page stands, to tell a gliding view from one at rest. */
+  const place = () => page.evaluate(() => {
+    const first = document.querySelector("[data-prompt-id]")
+    return `${first?.textContent} ${first?.getBoundingClientRect().top}`
   })
 
   /** Scroll up as the reader does (wheel, or swipes on a phone) until `done()` holds. */
@@ -41,7 +48,11 @@ export default async function compactionScroll({ page, expect, step, run, sandbo
       }
     }
     await cdp?.detach()
-    await page.waitForTimeout(600)
+    // A fast swipe glides for a second or more, and the earlier page lands after it.
+    for (let was = "", now = await place(); was !== now; now = await place()) {
+      was = now
+      await page.waitForTimeout(600)
+    }
   }
 
   // Summarize before every model call after the first: the stub reports 10 prompt tokens.

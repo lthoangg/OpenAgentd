@@ -310,20 +310,19 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(within(card).getByText('Older chat')).toBeTruthy()
     const heading = screen.getByRole('button', { name: 'Actions for project' })
     expect(heading.querySelector('[data-workspace-status]')).toBeNull()
-    // A plain number after the name, as in every other section: no chip, no second word for it.
-    expect(within(needsYou).getByRole('heading', { name: 'Needs you 1' })).toBeTruthy()
+    // The rows are the count: no number, no chip.
+    expect(within(needsYou).getByRole('heading', { name: 'Needs you' })).toBeTruthy()
     expect(needsYou.querySelector('[data-slot="chip"]')).toBeNull()
   })
 
-  it('says "needs you" once: the Dashboard row counts only what works, and the waiting rows sit in a card', async () => {
+  it('says "needs you" once, over its rows in a card, with no Dashboard row above them', async () => {
     const waiting = session('w-1', 'Asks a question', { needs_input: true, updated_at: '2026-05-20T00:00:00Z' })
     const working = session('r-1', 'Refactor auth', { running: true, updated_at: '2026-05-20T00:00:00Z' })
     workspaceSessionsData = [waiting, working]
     activeSessionsData = [waiting, working]
     const { view } = await renderPage()
 
-    const dashboard = view.container.querySelector('[data-sessions-dashboard]') as HTMLElement
-    expect(within(dashboard).getByRole('button', { name: 'Dashboard. 1 working' })).toBeTruthy()
+    expect(within(view.container).queryByText('Dashboard')).toBeNull()
     const list = within(screen.getByRole('region', { name: 'Needs you' })).getByRole('list')
     expect(list.className).toContain('rounded-surface')
   })
@@ -647,15 +646,6 @@ describe('Sidebar page mode: Settings top right, Automations and Usage at the en
     expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(false)
     fireEvent.click(within(end).getByRole('button', { name: /^Usage\./ }))
     expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
-  })
-
-  it('leads the list with the Dashboard row, which pushes the Dashboard', async () => {
-    const { view } = await renderPage()
-    const row = view.container.querySelector('[data-sessions-dashboard]') as HTMLElement
-    expect(scrollerEl(view.container).contains(row)).toBe(true)
-    expect(row.compareDocumentPosition(screen.getByText('Fix login redirect loop')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(within(row).getByRole('button', { name: /^Dashboard\. / }))
-    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard' })
   })
 
   it('steps aside while searching', async () => {

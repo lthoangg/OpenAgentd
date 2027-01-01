@@ -42,9 +42,6 @@ type ChatViewProps = {
     onBack: () => void
     onBackToServers?: () => void
     onOpenSessions?: () => void
-    dashboardShown?: boolean
-    onLeaveDashboard?: () => void
-    backLabel?: string
   }
 }
 const chatViewProps: ChatViewProps[] = []
@@ -211,39 +208,10 @@ describe('the phone stack in the app layout', () => {
     expect(useLayoutStore.getState().sidebarCollapsed).toBe(true)
   })
 
-  it('pushes the Dashboard over Sessions, keeping the chat it popped from under them', () => {
-    params = { sessionId: 'open-chat' }
-    pathname = '/open-chat'
-    const { rerender } = renderLayout()
-    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ dashboardShown: false, backLabel: 'Sessions' })
-
-    params = {}
+  it('sends an old link to the Dashboard to Sessions, where the same sessions are listed', () => {
     pathname = '/dashboard'
-    rerender()
-
-    expect(chatViewProps.at(-1)).toMatchObject({ sessionId: 'open-chat', phoneStack: { atSessions: true, dashboardShown: true } })
-    // Not sent back to Sessions any more.
-    expect(navigate).not.toHaveBeenCalledWith({ to: '/sessions', replace: true })
-    chatViewProps.at(-1)?.phoneStack?.onLeaveDashboard?.()
-    expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions', replace: true })
-  })
-
-  it('sends a chat opened from the Dashboard back to it, and Sessions drops it', () => {
-    pathname = '/dashboard'
-    const { rerender } = renderLayout()
-
-    // The pending render of the push: the location is at the chat, the route not yet.
-    pathname = '/from-dashboard'
-    rerender()
-    params = { sessionId: 'from-dashboard' }
-    rerender()
-    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ atSessions: false, dashboardShown: true, backLabel: 'Dashboard' })
-    chatViewProps.at(-1)?.phoneStack?.onBack()
-    expect(navigate).toHaveBeenLastCalledWith({ to: '/dashboard', replace: true })
-
-    params = {}
-    pathname = '/sessions'
-    rerender()
-    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ dashboardShown: false, backLabel: 'Sessions' })
+    renderLayout()
+    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ atSessions: true })
+    expect(navigate).toHaveBeenCalledWith({ to: '/sessions', replace: true })
   })
 })

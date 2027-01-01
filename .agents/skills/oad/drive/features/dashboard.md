@@ -4,7 +4,8 @@ A map of what runs, in the main area: every running session as a card
 with a status ring and what it does now (the server's `now` on active
 session rows and `session_activity` events), grouped under the branch pill
 of the checkout it works in, inside its repository's cluster. Desktop and
-a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
+a narrow window's drawer; a phone has none (`/dashboard` there goes to
+Sessions).
 
 ## Sub-features
 

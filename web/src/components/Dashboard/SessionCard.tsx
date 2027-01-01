@@ -10,19 +10,12 @@
  * keyboard focus on it for 300 ms, opens a peek under it: the now line in
  * full, the running call's last output lines and the same actions. Escape
  * closes the peek. A press sinks it to 98% (not under Reduce motion).
- *
- * `touch` (the phone): a tap does the same; a long press opens an action
- * sheet with Open, Changes and Stop. No
- * peek and no hover buttons.
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { ContextMenu } from '@/components/ui/menu/context-menu'
 import { MenuAction } from '@/components/ui/menu/menu-action'
 import { useLiveNow } from '@/components/ToolCall/useElapsedClock'
-import { useLongPress } from '@/hooks/use-long-press'
-import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { formatDuration } from '@/utils/format'
 import { useUnreadStore } from '@/stores/useUnreadStore'
@@ -44,7 +37,6 @@ export function SessionCard({
   marked = false,
   onHover,
   actions,
-  touch = false,
   className,
   style,
 }: {
@@ -61,19 +53,12 @@ export function SessionCard({
   marked?: boolean
   onHover?: (id: string | null) => void
   actions: DashboardActions
-  /** A phone: tap and long press instead of hover, peek and right-click. */
-  touch?: boolean
   className?: string
   style?: CSSProperties
 }) {
   const timer = useRef<number | undefined>(undefined)
   const cardRef = useRef<HTMLButtonElement>(null)
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const hold = useLongPress(touch, () => {
-    mediumHapticFeedback()
-    setSheetOpen(true)
-  })
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const schedule = (open: boolean, ms: number) => {
     window.clearTimeout(timer.current)
@@ -126,16 +111,12 @@ export function SessionCard({
       className={cn(className ?? 'relative')}
       style={style}
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') onHover?.(session.id) }}
-      onPointerLeave={(event) => { hold.onPointerLeave(event); onHover?.(null) }}
-      onPointerDown={hold.onPointerDown}
-      onPointerMove={hold.onPointerMove}
-      onPointerUp={hold.onPointerUp}
-      onPointerCancel={hold.onPointerCancel}
+      onPointerLeave={() => onHover?.(null)}
       // Keyboard focus rests into the peek; a click's focus does not.
-      onFocus={(event) => { if (!touch && event.target === (cardRef.current as EventTarget | null) && (event.target as Element).matches(':focus-visible')) schedule(true, PEEK_DELAY_MS) }}
+      onFocus={(event) => { if (event.target === (cardRef.current as EventTarget | null) && (event.target as Element).matches(':focus-visible')) schedule(true, PEEK_DELAY_MS) }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) schedule(false, 0) }}
-      onKeyDown={touch ? undefined : onKeyDown}
-      onContextMenu={touch ? hold.onContextMenu : (event) => {
+      onKeyDown={onKeyDown}
+      onContextMenu={(event) => {
         event.preventDefault()
         window.clearTimeout(timer.current)
         onPeek(null)
@@ -161,21 +142,20 @@ export function SessionCard({
         data-state={session.state}
         aria-label={`${session.title}${session.handle ? `, ${session.handle}${elsewhere ? ` on ${elsewhere}` : ''}` : ''}. ${stateLabel}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
-        aria-haspopup={touch ? 'dialog' : undefined}
         onClick={act}
         onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
-        className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl pr-2 pl-3 text-left phone:h-14 [-webkit-touch-callout:none]"
+        className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl pr-2 pl-3 text-left"
       >
         <StatusRing state={session.state} failed={failed} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
-            {time && <span className="shrink-0 font-mono phone:font-sans text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
+            {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
           <span className="flex min-w-0 items-baseline gap-2 text-meta text-(--color-text-muted)">
             {session.handle && <span className={cn(elsewhere ? 'max-w-[55%] truncate' : 'shrink-0')}>{elsewhere ? `${session.handle} on ${elsewhere}` : session.handle}</span>}
-            <span data-dashboard-now="" className={cn('min-w-0 flex-1 truncate', code && 'font-mono phone:font-sans', needsYou && 'text-(--accent-orange-text)')}>{nowLine}</span>
-            {ran && <span data-dashboard-ran="" className="shrink-0 font-mono phone:font-sans tabular-nums">{ran}</span>}
+            <span data-dashboard-now="" className={cn('min-w-0 flex-1 truncate', code && 'font-mono', needsYou && 'text-(--accent-orange-text)')}>{nowLine}</span>
+            {ran && <span data-dashboard-ran="" className="shrink-0 font-mono tabular-nums">{ran}</span>}
           </span>
         </span>
       </button>
@@ -196,7 +176,7 @@ export function SessionCard({
             <span className="min-w-0 flex-1 truncate text-xs font-semibold text-(--color-text)">{session.title}</span>
             {session.handle && <span className="shrink-0 text-meta text-(--color-text-muted)">{session.handle}</span>}
           </div>
-          <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 text-meta', code && 'font-mono phone:font-sans', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
+          <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 text-meta', code && 'font-mono', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
           {session.now?.tail && (
             <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-2 font-mono text-meta text-(--color-text)">{session.now.tail}</pre>
           )}
@@ -215,18 +195,6 @@ export function SessionCard({
           {canStop && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.stop(session)}>Stop</MenuAction>}
           {git && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.showChanges(session.id)}>Changes</MenuAction>}
         </ContextMenu>
-      )}
-      {touch && (
-        <ActionSheet
-          open={sheetOpen}
-          onClose={() => setSheetOpen(false)}
-          title={session.title}
-          items={[
-            { id: 'open', label: 'Open', run: () => actions.open(session.id) },
-            ...(git ? [{ id: 'changes', label: 'Changes', run: () => actions.showChanges(session.id) }] : []),
-            ...(canStop ? [{ id: 'stop', label: 'Stop', danger: true, run: () => actions.stop(session) }] : []),
-          ]}
-        />
       )}
     </div>
   )

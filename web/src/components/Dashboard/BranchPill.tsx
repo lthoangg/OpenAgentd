@@ -6,8 +6,7 @@
  * sessions and curves stay lit and the rest dim, until it is clicked again,
  * empty space is clicked or Escape is pressed (DashboardView). Its menu, on
  * the muted ⋯ at the row's end (or Shift+F10), shows the changes, opens a
- * terminal there, or narrows the Dashboard to it; a phone (`touch`) has no
- * menu.
+ * terminal there, or narrows the Dashboard to it.
  */
 import { useRef, useState } from 'react'
 import { GitBranch, MoreHorizontal } from 'lucide-react'
@@ -32,7 +31,6 @@ export function BranchPill({
   dimmed,
   onHover,
   actions,
-  touch = false,
   plain = false,
 }: {
   node: DashboardNode
@@ -46,8 +44,6 @@ export function BranchPill({
   dimmed?: boolean
   onHover?: (key: string | null) => void
   actions: DashboardActions
-  /** A phone: no ⋯ menu. */
-  touch?: boolean
   /** Heads the sessions under it (DashboardCards): no frame of its own. */
   plain?: boolean
 }) {
@@ -67,7 +63,7 @@ export function BranchPill({
       data-dashboard-node={node.key}
       data-selected={selected || undefined}
       className={cn(
-        'flex min-w-0 items-center rounded-md border font-mono text-xs text-(--color-text) transition-[opacity,border-color] duration-(--motion-fast) phone:h-10 phone:text-subhead',
+        'flex min-w-0 items-center rounded-md border font-mono text-xs text-(--color-text) transition-[opacity,border-color] duration-(--motion-fast)',
         plain ? 'h-8 bg-transparent' : 'h-9 bg-(--bg-card)',
         selected ? 'border-(--color-text)' : plain ? 'border-transparent' : needsYou ? 'border-(--accent-orange-text)/55' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle)',
         dimmed && 'opacity-55',
@@ -87,7 +83,7 @@ export function BranchPill({
         aria-label={`${[node.repositoryName, label].filter(Boolean).join(', ')}: ${node.sessions.length} ${node.sessions.length === 1 ? 'session' : 'sessions'}`}
         aria-pressed={selected}
         onClick={() => onSelect?.(selected ? null : node.key)}
-        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-3 pr-1 text-left', touch && 'pr-3', PRESS)}
+        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-3 pr-1 text-left', PRESS)}
       >
         {!node.chat && node.branch && <GitBranch aria-hidden="true" className="size-4 shrink-0" />}
         <MiddleCut text={label} className={cn('min-w-[4.5em] flex-1', !node.branch && 'text-(--color-text-muted)')} />
@@ -96,7 +92,7 @@ export function BranchPill({
         ))}
         <span className={cn('inline-grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-(--bg-key) px-1 text-meta tabular-nums', working ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{node.sessions.length}</span>
       </button>
-      {!touch && <button
+      <button
         ref={moreRef}
         type="button"
         aria-label={`More for ${node.repositoryName}, ${label}`}
@@ -106,7 +102,7 @@ export function BranchPill({
         className={cn('mr-1 ml-1 grid size-6 shrink-0 place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)', PRESS)}
       >
         <MoreHorizontal aria-hidden="true" className="size-4" />
-      </button>}
+      </button>
       {menuAt && (
         <ContextMenu at={menuAt} label={`${node.repositoryName}, ${label}`} onDismiss={close} className="min-w-44">
           {!node.chat && node.branch !== null && first && <MenuAction onDismiss={close} onSelect={() => actions.showChanges(first)}>Show changes</MenuAction>}

@@ -43,9 +43,8 @@ dismissed by drag.
 
 **A phone is a navigation stack** (`useIsPhone`: `useIsMobile` on a
 touch-first device; a narrow mouse window and a tablet keep the drawer
-layout): Computers › Sessions › (Dashboard ›) Chat › Canvas, all mounted.
-`components/phone/PhoneStack` holds Sessions with a chat (or the
-Dashboard) pushed over it, and that stack is the page of a second
+layout): Computers › Sessions › Chat › Canvas, all mounted.
+`components/phone/PhoneStack` holds Sessions with a chat pushed over it, and that stack is the page of a second
 `PhoneStack` over Computers; the canvas is a third, over the chat. Only
 the top stack takes the edge swipe and Back. A gesture that starts inside
 a sheet, an alert or an action sheet belongs to it and never reaches a
@@ -214,8 +213,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   ring, lint `stray-blue`), needs-you is orange (a question, a plan to
   approve, a sign-in), error is red, done-and-unread is the accent dot,
   idle is hollow. Sessions puts Needs you and Running above the
-  workspaces, and says "Needs you" once: the section names it, its rows
-  sit in a card, and the Dashboard row counts only what is working. The
+  workspaces, and says "Needs you" once: the section names it and its rows
+  sit in a card. There is no Dashboard on a phone: those two sections are
+  the same list. The
   connection dot is never green while the server does not answer.
 - **One thumb.** Rows and fields are 44px (48px in the Android app), and
   every button answers at 44px, however small it is drawn (Phone scale); the primary

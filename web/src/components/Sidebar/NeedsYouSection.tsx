@@ -16,7 +16,7 @@ type SectionProps = SessionHandlers & {
   currentSessionId?: string
   editingSessionId?: string | null
   mobileLongPressActions?: boolean
-  /** The phone's Sessions screen: rows in a card like its other lists, under a count. */
+  /** The phone's Sessions screen: rows in a card like its other lists. */
   page?: boolean
   workspaceName: (path: string) => string
 }
@@ -39,9 +39,9 @@ function ActiveSection({ label, sessions, currentSessionId, editingSessionId = n
   if (sessions.length === 0) return null
   return (
     <section aria-label={label} data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
-      {/* In the sidebar the rows are the count; a page's sections all have one. */}
-      <SidebarHeading label={label} count={page ? sessions.length : undefined} />
-      <ul className={page ? 'mx-2 space-y-px overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'space-y-px px-2'}>
+      {/* The rows are the count. */}
+      <SidebarHeading label={label} />
+      <ul className={page ? 'mx-2 space-y-px overflow-hidden rounded-surface bg-(--bg-card)' : 'space-y-px px-2'}>
         {sessions.map((session) => (
           <li key={session.id}>
             <LeadSessionRow

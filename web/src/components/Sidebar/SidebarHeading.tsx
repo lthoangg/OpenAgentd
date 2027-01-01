@@ -44,7 +44,7 @@ export function SidebarHeading({
           onClick={onToggle}
           aria-expanded={!collapsed}
           aria-controls={controls}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-control pl-3 pr-2 text-left text-xs font-semibold text-(--color-text-muted) transition-colors hover:text-(--color-text)"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-control pl-3 phone:pl-4 pr-2 text-left text-xs font-semibold text-(--color-text-muted) transition-colors hover:text-(--color-text)"
         >
           {title}
           <span className="flex-1" />
@@ -60,7 +60,7 @@ export function SidebarHeading({
           {lead}
         </div>
       ) : (
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 pl-3 text-xs font-semibold text-(--color-text-muted)">{title}</h2>
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 pl-3 phone:pl-4 text-xs font-semibold text-(--color-text-muted)">{title}</h2>
       )}
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
     </div>

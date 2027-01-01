@@ -239,7 +239,7 @@ export function WorkspaceTree({
                     onClick={openActions}
                     aria-haspopup="dialog"
                     aria-label={`Actions for ${sourceLabel}`}
-                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-control pl-3 text-left text-xs font-semibold text-(--color-text-muted) transition-colors active:text-(--color-text)"
+                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-control pl-4 text-left text-xs font-semibold text-(--color-text-muted) transition-colors active:text-(--color-text)"
                   >
                     <span className="truncate">{sourceLabel}</span>
                     {sourceMissing && <MissingBadge />}
@@ -250,7 +250,7 @@ export function WorkspaceTree({
                 {worktreeChip}
               </div>
               {/* The card shares the list end's inset (``mx-2``). */}
-              <div data-workspace-card="" className="mx-2 overflow-hidden rounded-surface bg-(--bg-card) p-0.5">
+              <div data-workspace-card="" className="mx-2 overflow-hidden rounded-surface bg-(--bg-card)">
                 {checkouts.selected && (
                   <FilterStrip
                     name={selectedWorktree?.name ?? 'Main workspace'}
@@ -700,7 +700,7 @@ function FoldedWorkspaces({ id, label, open, onToggle, page, divider, children, 
   return (
     <div className={page ? 'mt-3' : 'mt-1'} {...data}>
       {!page && divider && <div aria-hidden="true" className="mx-3 mb-1 border-t border-(--color-border-subtle)" />}
-      <div className={page ? 'mx-2 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-2'}>
+      <div className={page ? 'mx-2 overflow-hidden rounded-surface bg-(--bg-card)' : 'mx-2'}>
         <button
           type="button"
           onClick={onToggle}

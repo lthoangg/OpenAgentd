@@ -4,7 +4,7 @@
  * one box per repository with its branches as headings, the ones that need
  * you first (the model already orders them so). An agent stands under the
  * session that started it and says the branch it works on when that is
- * another one. Also the phone's Dashboard (`touch`).
+ * another one.
  */
 import type { DashboardActions } from './actions'
 import { BranchPill } from './BranchPill'
@@ -23,7 +23,6 @@ export function DashboardCards({
   canvasSessionId,
   selected,
   onSelect,
-  touch = false,
 }: {
   repositories: DashboardRepository[]
   peekId: string | null
@@ -36,8 +35,6 @@ export function DashboardCards({
   canvasSessionId: string | null
   selected: string | null
   onSelect: (key: string | null) => void
-  /** A phone: tap and long press, no menus or peek (SessionCard, BranchPill). */
-  touch?: boolean
 }) {
   const families = familiesOf(repositories)
   const nodeOf = new Map(repositories.flatMap((r) => r.nodes.map((n) => [n.key, n] as const)))
@@ -49,7 +46,7 @@ export function DashboardCards({
         if (nodes.length === 0) return null
         return (
           <section key={repo.path} aria-label={repo.name} data-dashboard-repository={repo.name} className="rounded-panel border border-(--color-border-subtle) bg-(--bg-key) p-2">
-            <button type="button" className="relative touch-hit rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover) phone:text-subhead" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
+            <button type="button" className="relative touch-hit rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover)" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
               {repo.name}
             </button>
             {nodes.map((node, i) => {
@@ -60,7 +57,7 @@ export function DashboardCards({
                 // branch once the checkout's status answers, and a new key would draw
                 // the cards again under a finger or a focused card.
                 <div key={node.checkout} className={cn('flex flex-col gap-2', i > 0 && 'mt-3')}>
-                  <BranchPill node={node} plain filtered={filter === node.key} onFilter={onFilter} selected={selected === node.key} onSelect={onSelect} dimmed={selected !== null && selected !== node.key} actions={actions} touch={touch} />
+                  <BranchPill node={node} plain filtered={filter === node.key} onFilter={onFilter} selected={selected === node.key} onSelect={onSelect} dimmed={selected !== null && selected !== node.key} actions={actions} />
                   {family.map((session) => {
                     const own = nodeOf.get(session.nodeKey)!
                     return (
@@ -74,7 +71,7 @@ export function DashboardCards({
                         dimmed={selected !== null && selected !== session.nodeKey}
                         onPeek={onPeek}
                         actions={actions}
-                        touch={touch}
+
                         className={peekId === session.id ? 'relative z-30' : 'relative'}
                         style={{ marginLeft: depths.get(session.id)! * 24 }}
                       />

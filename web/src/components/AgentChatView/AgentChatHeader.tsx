@@ -67,8 +67,6 @@ interface AgentChatHeaderProps {
    * the bar takes iOS's layout (see PhoneNavBar).
    */
   onBack?: () => void
-  /** Where ‹ goes: "Sessions" (default) or "Dashboard". */
-  backLabel?: string
   sessionId: string | null
   workspacePanel: null | 'changed' | 'files'
   onWorkspaceFiles: () => void
@@ -238,7 +236,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   titlePending = false,
   onSidebarToggle,
   onBack,
-  backLabel = 'Sessions',
   sessionId,
   workspacePanel,
   onWorkspaceFiles,
@@ -353,7 +350,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
     return (
       <PhoneChatNavBar
         onBack={onBack}
-        backLabel={backLabel}
         workspace={workspace}
         workspaceName={workspaceName}
         sessionId={sessionId}
@@ -426,9 +422,8 @@ function TitlePlaceholder() {
  * opens the session's info, with its branch), then its actions as direct
  * buttons.
  */
-function PhoneChatNavBar({ onBack, backLabel, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
+function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
   onBack: () => void
-  backLabel: string
   workspace: string | null
   workspaceName: string
   sessionId: string | null | undefined
@@ -454,7 +449,7 @@ function PhoneChatNavBar({ onBack, backLabel, workspace, workspaceName, sessionI
         data-chat-header=""
         separator="scrolled"
         titleAlign="start"
-        back={{ label: backLabel, onBack }}
+        back={{ label: 'Sessions', onBack }}
         title={sessionId ? (
           <span className="flex min-w-0 items-baseline gap-2">
           <Button

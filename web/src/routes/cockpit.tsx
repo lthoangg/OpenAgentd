@@ -26,9 +26,8 @@ import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
 
 /**
  * The app layout for / (new session), /<session id> and, on a phone,
- * /sessions (the session list, with the chat pushed over it), /dashboard
- * (the Dashboard pushed over Sessions) and /servers (the saved servers,
- * with Sessions pushed over them).
+ * /sessions (the session list, with the chat pushed over it) and /servers
+ * (the saved servers, with Sessions pushed over them).
  * Stays mounted across URL changes — handles navigation when a new
  * agent session_id arrives from POST /agent/chat.
  */
@@ -54,15 +53,8 @@ function AgentLayoutBase() {
   const atServers = atSessions && pathname === '/servers'
   // /dashboard takes the chat's place on desktop and tablet; the chat that
   // was open stays mounted under it, as on a phone's Sessions screen. A
-  // phone pushes it over Sessions instead.
+  // phone has none: Sessions lists the same under Needs you and Running.
   const atDashboard = !isPhone && pathname === '/dashboard'
-  // The phone's Dashboard stays pushed while a chat opened from it is on
-  // top, so that chat's Back returns to it; Sessions (or Servers) drops it.
-  // Only those two: while a push to a chat is pending, the location is at
-  // the chat before the route has its id, which reads as no chat at all.
-  const [phoneDashboard, setPhoneDashboard] = useState(false)
-  if (isPhone && pathname === '/dashboard' && !phoneDashboard) setPhoneDashboard(true)
-  if (phoneDashboard && (!isPhone || pathname === '/sessions' || pathname === '/servers')) setPhoneDashboard(false)
   const holding = atSessions || atDashboard
   const [kept, setKept] = useState({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
   if (!holding && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
@@ -115,27 +107,23 @@ function AgentLayoutBase() {
   const backToSessions = useCallback(() => { void navigate({ to: '/sessions', replace: true }) }, [navigate])
   // And from Sessions down to Servers; Servers' "Sessions ›" comes back up.
   const backToServers = useCallback(() => { void navigate({ to: '/servers', replace: true }) }, [navigate])
-  const backToDashboard = useCallback(() => { void navigate({ to: '/dashboard', replace: true }) }, [navigate])
   const phoneStack = useMemo(
     () => (isPhone
       ? {
           atSessions,
           atServers,
-          onBack: phoneDashboard ? backToDashboard : backToSessions,
-          backLabel: phoneDashboard ? 'Dashboard' : 'Sessions',
+          onBack: backToSessions,
           onBackToServers: backToServers,
           onOpenSessions: backToSessions,
-          dashboardShown: phoneDashboard,
-          onLeaveDashboard: backToSessions,
         }
       : undefined),
-    [atSessions, atServers, backToDashboard, backToSessions, backToServers, isPhone, phoneDashboard],
+    [atSessions, atServers, backToSessions, backToServers, isPhone],
   )
-  // A bare / on a phone is the Sessions screen: name it in the URL. Only a
-  // bare one: a push from Sessions to a chat or a draft passes through a
+  // A bare / on a phone is the Sessions screen: name it in the URL, and send
+  // an old link to the Dashboard there. Only a bare one: a push from Sessions to a chat or a draft passes through a
   // render where the location is already there but the route is not.
   useEffect(() => {
-    const bare = pathname === '/' || pathname === '/index.html'
+    const bare = pathname === '/' || pathname === '/index.html' || pathname === '/dashboard'
     if (atSessions && bare && !locationHasDraft) navigate({ to: '/sessions', replace: true })
   }, [atSessions, locationHasDraft, navigate, pathname])
   // Desktop and tablets list sessions in the sidebar: /sessions shows it.

@@ -1,7 +1,7 @@
 // The Dashboard maps what runs: each running session as a card that says
 // what it does now, under the branch pill of the checkout it works in, and
 // two sessions on one branch share one pill. Desktop and a tablet's drawer
-// have it; a phone's is the `phone-dashboard` journey.
+// have it; on a phone its address goes to Sessions, which lists the same.
 // Feature notes: ../../features/dashboard.md
 export default async function dashboard({ page, expect, step, api, seedSession, open, phone, width, run, demo }) {
   if (phone) return

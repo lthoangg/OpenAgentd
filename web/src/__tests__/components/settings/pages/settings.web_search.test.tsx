@@ -193,7 +193,7 @@ describe('WebSearchSettingsPage', () => {
 
   it('a test that works says what it found, with no dash', () => {
     render(<TestOutcome result={{ ok: true, count: 3, latency_ms: 420, error: null, results: [] }} />)
-    expect(screen.getByRole('status').textContent).toBe('✓ Works: 3 results in 0.4 s')
+    expect(screen.getByRole('status').textContent).toBe('✓ Works: 3 results in 0.4s')
   })
 
   it('reorders by dragging a row with the pointer', async () => {

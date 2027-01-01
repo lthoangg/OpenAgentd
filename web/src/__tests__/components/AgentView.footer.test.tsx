@@ -7,7 +7,7 @@ import { useAgentStore } from "@/stores/useAgentStore"
 import { useDisplayPrefsStore } from "@/stores/useDisplayPrefsStore"
 import type { ContentBlock } from "@/api/types"
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
-import { formatFullDateTime, formatTime } from '@/utils/format'
+import { formatFullDateTime, formatMessageTime } from '@/utils/format'
 
 afterEach(() => {
   cleanup()
@@ -494,7 +494,7 @@ describe("AgentView — AssistantFooter", () => {
         /\d+:\d+/.test(el.textContent ?? ""),
       )
       expect(timeEl).toBeUndefined()
-      expect(screen.getByRole("button", { name: /Turn details/ }).getAttribute("aria-label")).toContain(formatTime(date))
+      expect(screen.getByRole("button", { name: /Turn details/ }).getAttribute("aria-label")).toContain(formatMessageTime(date))
     })
 
     it("details the time of the last non-user block even if earlier blocks have timestamps", () => {
@@ -568,7 +568,7 @@ describe("AgentView — AssistantFooter", () => {
       // The footer renders for its duration; the time is in its details.
       const footer = container.querySelector(".mt-1.flex.items-center.gap-2")
       expect(footer).toBeTruthy()
-      expect(screen.getByRole("button", { name: /Turn details/ }).getAttribute("aria-label")).toContain(formatTime(date))
+      expect(screen.getByRole("button", { name: /Turn details/ }).getAttribute("aria-label")).toContain(formatMessageTime(date))
     })
   })
 
@@ -595,7 +595,7 @@ describe("AgentView — AssistantFooter", () => {
       // Both stay in the details.
       const label = screen.getByRole("button", { name: /Turn details/ }).getAttribute("aria-label") ?? ""
       expect(label).toContain("claude-sonnet-4.5")
-      expect(label).toContain(formatTime(date))
+      expect(label).toContain(formatMessageTime(date))
       // The model is on the prompt's row, once.
       expect(container.querySelectorAll("[data-prompt-model]")).toHaveLength(1)
     })
@@ -864,10 +864,10 @@ describe("AgentView — a turn shows its model, time and Edit once", () => {
     expect(container.querySelectorAll("[data-turn-model]")).toHaveLength(0)
     expect((container.textContent ?? "").split("openai:gpt-5")).toHaveLength(3)
     // Time: the prompt's, once; the answer's finish time is in its details only.
-    expect(screen.getAllByText(formatTime(at(10, 0)))).toHaveLength(1)
-    expect(screen.getAllByText(formatTime(at(11, 0)))).toHaveLength(1)
-    expect(screen.queryByText(formatTime(at(10, 5)))).toBeNull()
-    expect(screen.queryByText(formatTime(at(11, 5)))).toBeNull()
+    expect(screen.getAllByText(formatMessageTime(at(10, 0)))).toHaveLength(1)
+    expect(screen.getAllByText(formatMessageTime(at(11, 0)))).toHaveLength(1)
+    expect(screen.queryByText(formatMessageTime(at(10, 5)))).toBeNull()
+    expect(screen.queryByText(formatMessageTime(at(11, 5)))).toBeNull()
     // Edit: one per turn, on the prompt, with one name.
     expect(screen.getAllByRole("button", { name: /Edit prompt/ })).toHaveLength(2)
     for (const group of screen.getAllByRole("group", { name: "Turn actions" })) {

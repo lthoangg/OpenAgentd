@@ -1,4 +1,5 @@
 import type { ScriptRunSummary } from '@/api/types'
+import { formatDuration } from '@/utils/format'
 
 /**
  * The `script` tool's two text formats (see `appv3/crates/agent/src/tools/script.rs`):
@@ -26,7 +27,7 @@ export interface ScriptCall {
   name: string
   target: string
   status: ScriptCallStatus
-  /** `41 ms · 11 lines`, the error text, or empty. */
+  /** `0.4s, 11 lines`, the error text, or empty. */
   detail: string
 }
 
@@ -43,6 +44,9 @@ export interface ScriptRun {
   saved: string | null
 }
 
+/** The server's `410 ms · 11 lines`, in the app's words. */
+const okDetail = (text: string) => text.replace(/^(\d+) ms · /, (_, ms) => `${formatDuration(Number(ms))}, `)
+
 const CALL_LINE = /^→ (\S+)(?: (.*?))? · (cancelled|error: [\s\S]*|\d+ ms · .*)$/
 
 function parseCallLine(line: string): ScriptCall | null {
@@ -51,7 +55,7 @@ function parseCallLine(line: string): ScriptCall | null {
   const [, name, target = '', tail] = m
   if (tail === 'cancelled') return { name, target, status: 'cancelled', detail: '' }
   if (tail.startsWith('error: ')) return { name, target, status: 'error', detail: tail.slice('error: '.length) }
-  return { name, target, status: 'ok', detail: tail }
+  return { name, target, status: 'ok', detail: okDetail(tail) }
 }
 
 /** The finished run, or `null` when `text` is not a script result (an argument error, say). */
@@ -119,7 +123,7 @@ export function parseScriptLive(text: string | undefined): ScriptCall[] {
     const call = ended ? calls.get(Number(ended[2])) : undefined
     if (ended && call) {
       const failed = ended[1] === '✗'
-      calls.set(Number(ended[2]), { ...call, status: failed ? 'error' : 'ok', detail: failed ? ended[3].replace(/^error: /, '') : ended[3] })
+      calls.set(Number(ended[2]), { ...call, status: failed ? 'error' : 'ok', detail: failed ? ended[3].replace(/^error: /, '') : okDetail(ended[3]) })
     }
   }
   return [...calls.entries()].sort(([a], [b]) => a - b).map(([, c]) => c)

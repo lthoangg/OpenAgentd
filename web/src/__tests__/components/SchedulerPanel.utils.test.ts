@@ -45,10 +45,10 @@ describe('splitInterval', () => {
 
 describe('formatInterval', () => {
   it('writes a short unit', () => {
-    expect(formatInterval(180)).toBe('3 min')
-    expect(formatInterval(3600)).toBe('1 h')
-    expect(formatInterval(172_800)).toBe('2 d')
-    expect(formatInterval(90)).toBe('90 s')
+    expect(formatInterval(180)).toBe('3m')
+    expect(formatInterval(3600)).toBe('1h')
+    expect(formatInterval(172_800)).toBe('2d')
+    expect(formatInterval(90)).toBe('90s')
   })
 })
 
@@ -56,8 +56,8 @@ describe('formatScheduleLabel', () => {
   const base = { schedule_type: 'every', at_datetime: null, every_seconds: null, cron_expression: null, timezone: 'UTC' } as const
 
   it('says "every …" for a repeating interval', () => {
-    expect(formatScheduleLabel({ ...base, every_seconds: 180 })).toBe('every 3 min')
-    expect(formatScheduleLabel({ ...base, every_seconds: 3600 })).toBe('every 1 h')
+    expect(formatScheduleLabel({ ...base, every_seconds: 180 })).toBe('every 3m')
+    expect(formatScheduleLabel({ ...base, every_seconds: 3600 })).toBe('every 1h')
   })
 
   it('says a cron schedule in words when it has a short description', () => {

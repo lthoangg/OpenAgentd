@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords, formatDuration, formatInt } from "@/utils/format";
+import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatMessageTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords, formatDuration, formatInt } from "@/utils/format";
 import { formatCommitTime } from "@/components/WorkspacePanel/diff-helpers";
 
 
@@ -377,5 +377,18 @@ describe('formatInt', () => {
   it('separates thousands the same way on every computer', () => {
     expect(formatInt(0)).toBe('0')
     expect(formatInt(1_000_000)).toBe('1,000,000')
+  })
+})
+
+describe('formatMessageTime', () => {
+  const now = new Date(2026, 10, 22, 9, 0)
+
+  it('shows the time alone for today', () => {
+    expect(formatMessageTime(new Date(2026, 10, 22, 7, 3), now)).toBe('07:03')
+  })
+
+  it('adds the date to an older message, and the year to another year', () => {
+    expect(formatMessageTime(new Date(2026, 10, 21, 19, 40), now)).toBe('Nov 21, 19:40')
+    expect(formatMessageTime(new Date(2025, 10, 21, 19, 40), now)).toBe('Nov 21, 2025, 19:40')
   })
 })

@@ -188,7 +188,7 @@ describe('TaskListItem', () => {
   it('reads as one line in words: when, project, and how it stands', () => {
     renderItem()
     const line = document.querySelector('[data-schedule-label]')!
-    expect(line.textContent).toBe('Every 1 h · app · not run yet')
+    expect(line.textContent).toBe('Every 1h · app · not run yet')
     expect(line.className).not.toContain('font-mono')
     expect(screen.queryByText('Scheduled')).toBeNull()
   })
@@ -201,7 +201,7 @@ describe('TaskListItem', () => {
       last_run_at: new Date(Date.now() - 2 * 60_000).toISOString(),
       next_fire_at: new Date(Date.now() + 3_600_000).toISOString(),
     })
-    expect(document.querySelector('[data-schedule-label]')!.textContent).toBe('Every 1 h · app · failed 2m ago')
+    expect(document.querySelector('[data-schedule-label]')!.textContent).toBe('Every 1h · app · failed 2m ago')
     expect(screen.getByText('Model unavailable').className).toContain('text-(--color-error)')
   })
 

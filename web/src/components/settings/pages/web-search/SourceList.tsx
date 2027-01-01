@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useRegistryQuery } from '@/queries'
 import { errorMessage } from '@/utils/errors'
+import { formatDuration } from '@/utils/format'
 import { searchTestMachine, TEST_IDLE, type SearchTestEvent } from './search-test-state'
 import { useDragOrder } from './useDragOrder'
 
@@ -32,11 +33,10 @@ export function TestOutcome({ result }: { result: WebSearchTestResult | null }) 
       </div>
     )
   }
-  const seconds = (result.latency_ms / 1000).toFixed(1)
   const found = result.count === 0 && result.answer ? 'an answer, no sources' : `${result.count} ${result.count === 1 ? 'result' : 'results'}`
   return (
     <p role="status" className="text-meta text-(--accent-green-text)">
-      ✓ Works: {found} in {seconds} s
+      ✓ Works: {found} in {formatDuration(result.latency_ms)}
     </p>
   )
 }

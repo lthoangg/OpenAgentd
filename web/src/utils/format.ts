@@ -3,6 +3,11 @@ export function formatTime(date: Date): string {
   return format(date, 'HH:mm')
 }
 
+/** When a message was sent: its time, with the date once that is not today ("Nov 21, 19:40"). */
+export function formatMessageTime(date: Date, now: Date = new Date()): string {
+  return isSameDay(date, now) ? formatTime(date) : `${formatCompactDate(date, now)}, ${formatTime(date)}`
+}
+
 /**
  * A precise timestamp for tooltips and detail rows: ``formatRelativeDate``
  * to the second ("Today 14:32:05", "Oct 29, 14:32:05").

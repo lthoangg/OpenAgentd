@@ -17,7 +17,7 @@ import { Collapsible } from '@/components/ui/collapsible'
 import { Term } from '@/components/ui/term'
 import { cn } from '@/lib/utils'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/transcript-scroll/useStickyFold'
-import { formatDuration, formatInt, formatTime, formatFullDateTime, lastTurnText } from '@/utils/format'
+import { formatDuration, formatInt, formatMessageTime, formatFullDateTime, lastTurnText } from '@/utils/format'
 import { formatCompact, formatSpend } from '@/utils/telemetryFormat'
 import { turnAccount, turnModel } from '@/utils/turns'
 import type { ContentBlock } from '@/api/types'
@@ -163,7 +163,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
     )
   }
   const summary = [
-    timestamp && formatTime(timestamp),
+    timestamp && formatMessageTime(timestamp),
     model && (thinkingLevel ? `${model} (thinking ${thinkingLevel})` : model),
     account && `account ${account}`,
     responseDurationMs !== undefined && formatDuration(responseDurationMs),

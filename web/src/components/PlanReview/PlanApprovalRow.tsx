@@ -6,7 +6,7 @@
  */
 import { Check } from 'lucide-react'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
-import { formatFullDateTime, formatTime } from '@/utils/format'
+import { formatFullDateTime, formatMessageTime } from '@/utils/format'
 
 export interface PlanDecision {
   decision: 'approve' | 'changes'
@@ -37,7 +37,7 @@ export function PlanApprovalRow({ revision, keepGoing, timestamp }: { revision: 
           Approved · plan revision <span className="font-mono tabular-nums">{revision}</span>
           {keepGoing && ' · keep going'}
         </span>
-        {timestamp && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{formatTime(timestamp)}</span>}
+        {timestamp && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{formatMessageTime(timestamp)}</span>}
       </button>
     </div>
   )

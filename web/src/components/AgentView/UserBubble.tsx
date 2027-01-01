@@ -17,7 +17,7 @@ import { splitPlanComments } from '../PlanReview/plan-comments-block'
 import { splitDesignFeedback } from '@/lib/design-feedback'
 import { splitPastedText } from '@/lib/composer/pasted-text'
 import { resolveApiUrl } from '@/api/client'
-import { formatTime, formatFullDateTime } from '@/utils/format'
+import { formatMessageTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -494,7 +494,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     const meta = (
       <>
         {reply && <span className="shrink-0 text-meta text-(--color-text-muted)">{replyLabel(reply)}</span>}
-        {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatTime(timestamp)}</span>}
+        {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatMessageTime(timestamp)}</span>}
       </>
     )
     return (
@@ -681,7 +681,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 <span
                   title={formatFullDateTime(timestamp)}
                 >
-                  {formatTime(timestamp)}
+                  {formatMessageTime(timestamp)}
                 </span>
               )}
             </div>

@@ -22,7 +22,7 @@ import { formatGoalDuration } from '@/lib/goal'
 import { Chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { commandOutcome, commandOutput, type CommandExit } from '@/utils/command-report'
-import { formatInt, formatTime } from '@/utils/format'
+import { formatInt, formatMessageTime } from '@/utils/format'
 import { useOpenCommand } from './open-command-context'
 
 const TONE = {
@@ -59,7 +59,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
               <span className={`shrink-0 font-mono text-meta ${TONE[outcome.tone]}`}>{outcome.text}</span>
               <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatGoalDuration(exit.ranSeconds)}</span>
             </span>
-            {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatTime(timestamp)}</span>}
+            {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatMessageTime(timestamp)}</span>}
             <ChevronRight
               size={12}
               aria-hidden="true"

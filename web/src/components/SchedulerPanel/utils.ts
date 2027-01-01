@@ -29,15 +29,15 @@ export function splitInterval(seconds: number): { amount: number; unit: Interval
   return { amount: Math.max(0, Math.round(seconds)), unit: 'seconds' }
 }
 
-/** "3 min", "1 h", "2 d", "90 s". */
+/** "3m", "1h", "2d", "90s". */
 export function formatInterval(seconds: number): string {
   const { amount, unit } = splitInterval(seconds)
-  const short = { days: 'd', hours: 'h', minutes: 'min', seconds: 's' }[unit]
-  return `${amount} ${short}`
+  const short = { days: 'd', hours: 'h', minutes: 'm', seconds: 's' }[unit]
+  return `${amount}${short}`
 }
 
 /**
- * The schedule in one short line: "every 3 min", "every day at 09:00",
+ * The schedule in one short line: "every 3m", "every day at 09:00",
  * "once at Oct 24, 09:00". A cron expression with no short description stays
  * the expression ("cron 0 9 1 6 *", see ``isCronLabel``).
  */

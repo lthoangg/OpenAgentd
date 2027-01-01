@@ -71,7 +71,7 @@ describe('TaskDetailView header', () => {
     renderDetail({ name: 'daily-standup' })
     expect(screen.getByRole('heading', { name: 'daily-standup' })).toBeInTheDocument()
     expect(document.querySelectorAll('[data-slot="chip"][title^="Slug"]')).toHaveLength(0)
-    expect(screen.getAllByText('Every 3 min')[0].className).not.toContain('font-mono')
+    expect(screen.getAllByText('Every 3m')[0].className).not.toContain('font-mono')
   })
 
   it('shows the slug as a chip only when it differs from the name', () => {
@@ -214,7 +214,7 @@ describe('TaskDetailView tiles', () => {
 describe('TaskDetailView schedule', () => {
   it('says a repeating task in one line, without a type or a number of seconds', () => {
     renderDetail()
-    expect(row('When').textContent).toBe('WhenEvery 3 min')
+    expect(row('When').textContent).toBe('WhenEvery 3m')
     expect(screen.queryByText('Type')).toBeNull()
     expect(screen.queryByText(/180 s/)).toBeNull()
     // An interval has no time zone to show.

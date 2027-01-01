@@ -300,7 +300,7 @@ describe("AgentView — UserBubble collapse feature", () => {
     expect(region).toBeTruthy()
 
     // The latest (here the only) prompt hides its row at rest too.
-    const timeSpan = screen.getByText("12:00")
+    const timeSpan = screen.getByText(/^Apr 29, .*12:00$/)
     expect(timeSpan.closest("div")?.className).toContain("opacity-0")
 
     // Hover over the prompt
@@ -332,7 +332,7 @@ describe("AgentView — UserBubble collapse feature", () => {
     await user.hover(container.querySelector("[data-user-bubble] > div")!)
 
     expect(screen.queryByText("gpt-4")).toBeNull()
-    expect(screen.getByText("12:00")).toBeTruthy()
+    expect(screen.getByText(/^Apr 29, .*12:00$/)).toBeTruthy()
   })
 
   it("hides timestamp on mouse leave", async () => {
@@ -344,7 +344,7 @@ describe("AgentView — UserBubble collapse feature", () => {
     const { container } = renderView(blocks)
 
     const region = container.querySelector("[data-user-bubble] > div")
-    const timeSpan = screen.getByText("12:00")
+    const timeSpan = screen.getByText(/^Apr 29, .*12:00$/)
 
     // Hover in
     await user.hover(region!)
@@ -363,7 +363,7 @@ describe("AgentView — UserBubble collapse feature", () => {
 
     renderView(blocks)
 
-    for (const time of ["12:00", "12:30"]) {
+    for (const time of [/12:00$/, /12:30$/]) {
       const row = screen.getByText(time).closest("div") as HTMLElement
       const classes = row.className.split(/\s+/)
       expect(classes).toContain("opacity-0")

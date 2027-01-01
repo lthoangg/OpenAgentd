@@ -53,8 +53,8 @@ describe("script results", () => {
     expect(run.total).toBe(3)
     expect(run.seconds).toBe(1.8)
     expect(run.calls.map((c) => [c.name, c.target, c.status, c.detail])).toEqual([
-      ["glob", "src/*.txt", "ok", "8 ms · 14 lines"],
-      ["grep", '"TODO" in crates/agent', "ok", "41 ms · 11 lines"],
+      ["glob", "src/*.txt", "ok", "0.1s, 14 lines"],
+      ["grep", '"TODO" in crates/agent', "ok", "0.1s, 11 lines"],
       ["grep", '"TODO" in crates/vendor', "error", "path does not exist"],
     ])
     expect(run.output).toBe('[ ["agent", 11] ]')
@@ -74,8 +74,8 @@ describe("script results", () => {
       "calls (2, 0.4 s):\n→ read shot.png · 5 ms · 17 chars, 1 image\n→ mcp call browser/screenshot · 120 ms · 24 chars, 1 image\noutput:\n[2 images attached]",
     )!
     expect(imaged.calls.map((c) => [c.name, c.status, c.detail])).toEqual([
-      ["read", "ok", "5 ms · 17 chars, 1 image"],
-      ["mcp", "ok", "120 ms · 24 chars, 1 image"],
+      ["read", "ok", "0.1s, 17 chars, 1 image"],
+      ["mcp", "ok", "0.1s, 24 chars, 1 image"],
     ])
     expect(imaged.output).toBe("[2 images attached]")
 
@@ -89,7 +89,7 @@ describe("script results", () => {
   it("parse live events into running and finished calls", () => {
     const calls = parseScriptLive('▸ 1 glob src/*.txt\n▸ 2 grep "TODO"\n✓ 1 8 ms · 14 lines\n▸ 3 read\n✗ 3 error: File not found: x\n')
     expect(calls.map((c) => [c.name, c.status, c.detail])).toEqual([
-      ["glob", "ok", "8 ms · 14 lines"],
+      ["glob", "ok", "0.1s, 14 lines"],
       ["grep", "running", ""],
       ["read", "error", "File not found: x"],
     ])

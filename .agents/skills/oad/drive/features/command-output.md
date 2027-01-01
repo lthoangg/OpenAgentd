@@ -30,7 +30,7 @@ is doing without asking the agent.
 - The list row is the button `Show output of command <n>: <title>`; the call's
   row is the button `Open output of command <n>` (with `[data-tool-running]`
   inside while the command runs); the report's is `Open full output of
-  command <n>`.
+  command <n>`, shown once the report is open.
 - The tab's body is `[data-command-tab]` and its output `[data-command-output]`
   (a log has no role of its own); the `$ ` line inside it is
   `[data-command-line]`, so the output's text starts with `$ <command>`. Its

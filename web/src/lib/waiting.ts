@@ -41,6 +41,17 @@ export function awaitedText(counts: WaitingCounts): string | null {
   return parts.length > 0 ? parts.join(' and ') : null
 }
 
+/** What a waiting session is called: its own title, or for a team agent, titled by its handle alone, its task. */
+export function waitingSessionName(item: WaitingItem): string {
+  return (item.title !== item.label && item.title) || item.task || 'Untitled session'
+}
+
+/** The one thing the session waits for, when it waits for one: a line names it instead of counting. */
+export function onlyAwaited(items: readonly WaitingItem[], counts: WaitingCounts): WaitingItem | null {
+  if (counts.sessions + counts.commands !== 1) return null
+  return items.find((item) => (item.kind === 'command' ? item.waited : item.state !== 'idle')) ?? null
+}
+
 /** `Waiting for 2 sessions and 1 command`, `1 command running` for servers alone, `null` for nothing. */
 export function waitingText(counts: WaitingCounts): string | null {
   const awaited = awaitedText(counts)

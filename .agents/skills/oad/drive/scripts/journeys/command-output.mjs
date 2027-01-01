@@ -106,7 +106,8 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
     // The command ended: its call's row settles.
     await expect(page.getByRole("button", { name: "Open output of command 1" }).locator("[data-tool-running]")).toHaveCount(0)
     const report = page.locator("[data-command-report]")
-    await expect(report.getByText("stopped", { exact: true })).toBeVisible()
+    await expect(report.getByText(/^was stopped after/)).toBeVisible()
+    await report.getByRole("button", { expanded: false }).click()
     await report.getByRole("button", { name: "Open full output of command 1" }).click()
     await expect(panel).toBeVisible()
     await expect(tab).toHaveCount(1)

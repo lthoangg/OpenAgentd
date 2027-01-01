@@ -1,35 +1,21 @@
 /**
- * CommandReport — a background shell command's end report in the
- * transcript. It sits where a subagent's report does (left, a muted header
- * over a card), and reads as a terminal does: the command (or what the
- * agent called it), its exit code coloured by outcome, how long it ran,
- * then the end of its output in mono. The row's own text is written for the
- * agent; this draws the same facts from `extra.command_exit`. A check-in on
- * a command that still runs (`extra.command_running`) draws the same card,
- * marked as still running, with its output so far.
- *
- * It starts closed, as a tool row does: only the header shows, and clicking
- * it opens the output card. Open full output works either way.
+ * CommandReport: a background shell command's end report in the transcript,
+ * one line that reads as a sentence ("Build failed with exit code 3 after
+ * 8s") and opens the end of its output. The row's own text is written for
+ * the agent; this draws the same facts from `extra.command_exit`. A check-in
+ * on a command that still runs (`extra.command_running`) reads the same way.
  */
 import { useId } from 'react'
-import { ChevronRight, SquareTerminal } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import { LinkifiedText } from '@/components/FileRefLink'
 import { Button } from '@/components/ui/button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { useStickyFold } from '@/hooks/transcript-scroll/useStickyFold'
-import { formatGoalDuration } from '@/lib/goal'
-import { Chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { commandOutcome, commandOutput, type CommandExit } from '@/utils/command-report'
 import { formatInt, formatMessageTime } from '@/utils/format'
 import { useOpenCommand } from './open-command-context'
-
-const TONE = {
-  ok: 'text-(--accent-green-text)',
-  error: 'text-(--color-error)',
-  neutral: 'text-(--color-text-muted)',
-} as const
 
 export function CommandReport({ exit, content, timestamp }: { exit: CommandExit; content: string; timestamp?: Date }) {
   const openCommand = useOpenCommand()
@@ -37,41 +23,31 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
   const { open, setOpen, close, anchorRef } = useStickyFold()
   const bodyId = useId()
   const outcome = commandOutcome(exit)
+  const name = exit.description || exit.command
   const output = commandOutput(content)
   const cut = exit.shownLines > 0 && exit.shownLines < exit.lines
   return (
     <div data-command-report="" className="group mb-3 flex justify-start">
       <div className="flex min-w-0 max-w-full flex-col items-start gap-2 md:max-w-[85%]">
-        <div className="flex max-w-full items-center gap-2 px-0.5 text-xs text-(--color-text-muted)">
-          <button
-            ref={anchorRef}
-            type="button"
-            onClick={(event) => (open ? close(event.currentTarget) : setOpen(true))}
-            aria-expanded={open}
-            aria-controls={open ? bodyId : undefined}
-            aria-label={`${open ? 'Collapse' : 'Expand'} output of command ${exit.number}`}
-            className="-mx-1 flex min-w-0 items-center gap-2 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
-          >
-            <span data-command-report-head="" className="flex min-w-0 items-center gap-2">
-              <span className="text-meta text-(--color-text-muted)">Command</span>
-              {/* `shrink!`: the chip's own `shrink-0` would keep a long name from truncating on a phone. */}
-              <Chip mono className="min-w-0 shrink!">{exit.description || exit.command}</Chip>
-              <span className={`shrink-0 font-mono text-meta ${TONE[outcome.tone]}`}>{outcome.text}</span>
-              <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatGoalDuration(exit.ranSeconds)}</span>
-            </span>
-            {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatMessageTime(timestamp)}</span>}
-            <ChevronRight
-              size={12}
-              aria-hidden="true"
-              className={cn('size-3', 'shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
-            />
-          </button>
-          {openCommand && (
-            <Button type="button" variant="quiet" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
-              <SquareTerminal size={16} aria-hidden="true" />
-            </Button>
-          )}
-        </div>
+        <button
+          ref={anchorRef}
+          type="button"
+          onClick={(event) => (open ? close(event.currentTarget) : setOpen(true))}
+          aria-expanded={open}
+          aria-controls={open ? bodyId : undefined}
+          className="-mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] items-center gap-2 rounded-xs px-1 text-left text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
+        >
+          <span data-command-report-head="" className="flex min-w-0 flex-wrap items-center gap-x-1">
+            <span className={cn('min-w-0 truncate text-(--color-text)', !exit.description && 'font-mono')}>{name}</span>
+            {' '}
+            <span className={cn(outcome.failed && 'text-(--color-error)')}>{outcome.text}</span>
+          </span>
+          <ChevronRight
+            size={12}
+            aria-hidden="true"
+            className={cn('size-3', 'shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+          />
+        </button>
         <Collapsible open={open} id={bodyId} className="max-w-full" innerClassName="flex flex-col items-start gap-2">
           <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-4 py-2">
             {output ? (
@@ -82,11 +58,15 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
               <span className="text-xs text-(--color-text-muted)">{exit.end === 'running' ? 'No output yet' : 'No output'}</span>
             )}
           </div>
-          {cut && (
-            <span className="px-0.5 text-meta text-(--color-text-muted)">
-              Last {exit.shownLines} of {formatInt(exit.lines)} lines{exit.end === 'running' ? ' so far' : ''}
-            </span>
-          )}
+          <div className="flex max-w-full flex-wrap items-center gap-x-2 text-meta text-(--color-text-muted)">
+            {cut && <span>Last {exit.shownLines} of {formatInt(exit.lines)} lines{exit.end === 'running' ? ' so far' : ''}</span>}
+            {timestamp && <span>{formatMessageTime(timestamp)}</span>}
+            {openCommand && (
+              <Button type="button" variant="quiet" size="xs" onClick={() => openCommand(exit.number, name)} aria-label={`Open full output of command ${exit.number}`}>
+                Open full output
+              </Button>
+            )}
+          </div>
         </Collapsible>
       </div>
     </div>

@@ -22,23 +22,23 @@ describe('commandExit', () => {
   it('reads a check-in on a command that still runs as one with no end yet', () => {
     const checkIn = { from_agent: 'shell', command_running: { number: 4, command: 'make build', description: '', ran_seconds: 1800, lines: 9, shown_lines: 2, log_path: '/a/commands/4.log' } }
     expect(commandExit(checkIn)).toEqual({ number: 4, command: 'make build', description: '', end: 'running', succeeded: false, exitCode: null, ranSeconds: 1800, lines: 9, shownLines: 2, logPath: '/a/commands/4.log' })
-    expect(commandOutcome(commandExit(checkIn)!)).toEqual({ text: 'still running', tone: 'neutral' })
+    expect(commandOutcome(commandExit(checkIn)!)).toEqual({ text: 'is still running after 30m', failed: false })
   })
 })
 
 describe('commandOutcome', () => {
   const outcome = (over: Record<string, unknown>) => commandOutcome(commandExit(extra(over))!)
 
-  it('shows the exit code as a terminal does, coloured by outcome', () => {
-    expect(outcome({})).toEqual({ text: 'exit 101', tone: 'error' })
-    expect(outcome({ succeeded: true, exit_code: 0 })).toEqual({ text: 'exit 0', tone: 'ok' })
+  it('says how it ended and how long it ran, with the exit code only when it failed', () => {
+    expect(outcome({})).toEqual({ text: 'failed with exit code 101 after 6m 12s', failed: true })
+    expect(outcome({ succeeded: true, exit_code: 0 })).toEqual({ text: 'finished in 6m 12s', failed: false })
   })
 
   it('says so when the command did not end by itself', () => {
-    expect(outcome({ end: 'timed_out', exit_code: null })).toEqual({ text: 'timed out', tone: 'error' })
-    expect(outcome({ end: 'stopped_by_user', exit_code: null })).toEqual({ text: 'stopped', tone: 'neutral' })
+    expect(outcome({ end: 'timed_out', exit_code: null })).toEqual({ text: 'timed out after 6m 12s', failed: true })
+    expect(outcome({ end: 'stopped_by_user', exit_code: null })).toEqual({ text: 'was stopped after 6m 12s', failed: false })
     // Ended by a signal: no exit code to show.
-    expect(outcome({ exit_code: null, signal: 9 })).toEqual({ text: 'failed', tone: 'error' })
+    expect(outcome({ exit_code: null, signal: 9 })).toEqual({ text: 'failed after 6m 12s', failed: true })
   })
 })
 

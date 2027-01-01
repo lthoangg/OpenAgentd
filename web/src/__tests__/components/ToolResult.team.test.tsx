@@ -21,7 +21,7 @@ const { ToolResult } = await import('@/components/ToolResult')
 const { useAgentStore } = await import('@/stores/useAgentStore')
 const { queryKeys } = await import('@/queries/keys')
 const { OPEN_SESSION_EVENT } = await import('@/utils/workspace-messages')
-const { formatClock, teamStatusView, parseStartedAt } = await import('@/components/ToolCall/teamStatus')
+const { teamStatusView, parseStartedAt } = await import('@/components/ToolCall/teamStatus')
 
 const SUB = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
 const opened: unknown[] = []
@@ -100,13 +100,7 @@ describe('status words and clock', () => {
     expect(teamStatusView(null, { running: true })?.label).toBe('Running')
   })
 
-  it('formats mm:ss, with hours past the hour, and never negative', () => {
-    expect(formatClock(0)).toBe('00:00')
-    expect(formatClock(7_400)).toBe('00:07')
-    expect(formatClock(65_000)).toBe('01:05')
-    expect(formatClock(12 * 60_000 + 3_000)).toBe('12:03')
-    expect(formatClock(3_600_000 + 2 * 60_000 + 9_000)).toBe('1:02:09')
-    expect(formatClock(-5_000)).toBe('00:00')
+  it('reads an ISO time as epoch ms, and nothing else', () => {
     expect(parseStartedAt('2026-07-01T00:00:00+00:00')).toBe(Date.parse('2026-07-01T00:00:00Z'))
     expect(parseStartedAt('nope')).toBeNull()
     expect(parseStartedAt(undefined)).toBeNull()
@@ -122,7 +116,7 @@ describe('agent rows with the live roster', () => {
     withClient(qc, <ToolResult toolName="team" result="agent#1 stopped. It sends no report." />)
 
     const row = screen.getByRole('button', { name: 'Open agent#1 session, Running' })
-    expect(row.querySelector('[data-subagent-elapsed]')?.textContent).toBe('00:30')
+    expect(row.querySelector('[data-subagent-elapsed]')?.textContent).toBe('30s')
     fireEvent.click(row)
     // Its own workspace, which may not be the open session's.
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
@@ -134,7 +128,7 @@ describe('agent rows with the live roster', () => {
     roster(qc, 'lead-1', [member()])
     withClient(qc, <ToolResult toolName="team" result="Message delivered to agent#1; it is working on it." />)
     tick(5)
-    expect(document.querySelector('[data-subagent-elapsed]')?.textContent).toBe('00:35')
+    expect(document.querySelector('[data-subagent-elapsed]')?.textContent).toBe('35s')
     cleanup()
 
     const done = newClient()

@@ -5,7 +5,7 @@
 export default async function commandCheckIn({ page, expect, step, newSessionInDemo, send, run, history, sessionId, api }) {
   const marker = `ticking-${run}`
   const build = { command: `echo ${marker}; sleep 600`, background: true, wait: true, description: `Slow build ${run}` }
-  const waitingLine = page.getByRole("button", { name: /^Waiting for 1 command/ })
+  const waitingLine = page.getByRole("button", { name: /^Waiting for Slow build/ })
   const card = page.locator("[data-command-report]")
 
   await step("start a new session in demo", async () => {
@@ -26,11 +26,11 @@ export default async function commandCheckIn({ page, expect, step, newSessionInD
     const fold = page.getByRole("button", { name: "1 command, 1 report", exact: true })
     await card.or(fold).first().waitFor()
     if ((await fold.count()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click()
-    await expect(card.getByText("still running", { exact: true })).toBeVisible()
+    await expect(card.getByText(/^is still running after/)).toBeVisible()
     await expect(card.getByText(`Slow build ${run}`)).toBeVisible()
     // The card starts closed: its header opens the output so far.
     await expect(card.locator("pre")).toHaveCount(0)
-    await card.getByRole("button", { name: "Expand output of command 1", exact: true }).click()
+    await card.getByRole("button", { expanded: false }).click()
     await expect(card.locator("pre")).toHaveText(marker)
     // Nothing ended it: the session still waits for it.
     await expect(waitingLine).toBeVisible()
@@ -49,7 +49,7 @@ export default async function commandCheckIn({ page, expect, step, newSessionInD
     await waitingLine.click()
     await page.getByRole("dialog", { name: "Waiting for" }).getByRole("button", { name: "Stop command 1" }).click()
     await expect(waitingLine).toHaveCount(0)
-    await expect(card.getByText("stopped", { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(card.getByText(/^was stopped after/)).toBeVisible({ timeout: 15_000 })
     expect((await api("GET", `/agent/sessions/${sessionId()}/waiting`)).items).toEqual([])
   })
 }

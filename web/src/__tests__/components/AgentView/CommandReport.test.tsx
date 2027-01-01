@@ -34,29 +34,29 @@ function renderReport(block: ContentBlock, fileRefOpener?: FileRefOpener) {
 /** Renders the report and opens it, as a user does to read the output. */
 function renderOpenReport(block: ContentBlock) {
   const el = renderReport(block)
-  fireEvent.click(screen.getByRole('button', { name: 'Expand output of command 3' }))
+  fireEvent.click(screen.getByRole('button', { name: /after|finished/ }))
   return el
 }
 
 describe('a background command report', () => {
   it('starts closed: the header shows, the output does not until the header is clicked', () => {
     const el = renderReport(report())
-    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake verify-backendexit 101· 6m 12s')
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('make verify-backend failed with exit code 101 after 6m 12s')
     expect(el.querySelector('pre')).toBeNull()
     expect(el.textContent).not.toContain('Last 2 of 1,203 lines')
-    const toggle = screen.getByRole('button', { name: 'Expand output of command 3' })
+    const toggle = screen.getByRole('button', { name: /after|finished/ })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
 
     fireEvent.click(toggle)
     expect(el.querySelector('pre')?.textContent).toBe('test a ... FAILED\n1 failed')
-    const close = screen.getByRole('button', { name: 'Collapse output of command 3' })
+    const close = screen.getByRole('button', { name: /after|finished/ })
     expect(close.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('names the command, its exit code and how long it ran, then the end of its output', () => {
     const el = renderOpenReport(report())
-    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake verify-backendexit 101· 6m 12s')
-    expect(screen.getByText('exit 101').className).toContain('text-(--color-error)')
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('make verify-backend failed with exit code 101 after 6m 12s')
+    expect(screen.getByText(/^failed with/).className).toContain('text-(--color-error)')
     expect(el.querySelector('pre')?.textContent).toBe('test a ... FAILED\n1 failed')
     expect(el.textContent).toContain('Last 2 of 1,203 lines')
     // What the agent reads first is not repeated to the person.
@@ -64,10 +64,10 @@ describe('a background command report', () => {
     expect(screen.queryByText('Report from')).toBeNull()
   })
 
-  it('shows a passing command in the success tone, by its description when it has one', () => {
+  it('shows a passing command with no colour, by its description when it has one', () => {
     const el = renderOpenReport(report({ succeeded: true, exit_code: 0, description: 'Run the backend check', lines: 2 }))
-    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('CommandRun the backend checkexit 0· 6m 12s')
-    expect(screen.getByText('exit 0').className).toContain('text-(--accent-green-text)')
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Run the backend check finished in 6m 12s')
+    expect(screen.getByText(/^finished in/).className).toBe('')
     // Everything it printed is shown: no "last N of M" caption.
     expect(el.textContent).not.toContain('Last 2 of')
   })
@@ -90,22 +90,22 @@ describe('a background command report', () => {
     const el = renderReport(block)
     // A check-in starts closed too.
     expect(el.querySelector('pre')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Expand output of command 3' }))
-    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake buildstill running· 30m')
-    expect(screen.getByText('still running').className).toContain('text-(--color-text-muted)')
+    fireEvent.click(screen.getByRole('button', { name: /after|finished/ }))
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('make build is still running after 30m')
+    expect(screen.getByText(/^is still running/).className).toBe('')
     expect(el.querySelector('pre')?.textContent).toBe('step 8\nstep 9')
     expect(el.textContent).toContain('Last 2 of 9 lines so far')
     expect(el.textContent).not.toContain('[Background command 3')
   })
 
-  it('opens the full output of its command in the dock of a workspace session, while the report is closed', () => {
+  it('opens the full output of its command in the dock of a workspace session', () => {
     useAgentStore.setState({ sessionId: 'sess-1' })
     useCommandTabStore.setState({ request: null })
-    renderReport(report({ description: 'Run the backend check' }), { workspace: '/w', canOpen: () => true, open: () => {} })
+    const closed = renderReport(report({ description: 'Run the backend check' }), { workspace: '/w', canOpen: () => true, open: () => {} })
+    expect(closed.querySelectorAll('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /after|finished/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Open full output of command 3' }))
     expect(useCommandTabStore.getState().request).toEqual({ sessionId: 'sess-1', number: 3, title: 'Run the backend check', key: 1 })
-    // Opening the dock does not open the report.
-    expect(screen.getByRole('button', { name: 'Expand output of command 3' }).getAttribute('aria-expanded')).toBe('false')
   })
 
   it('offers no copy button on the report', () => {
@@ -115,7 +115,7 @@ describe('a background command report', () => {
 
   it('offers nothing to open where there is no workspace dock', () => {
     useAgentStore.setState({ sessionId: 'sess-1' })
-    renderReport(report())
+    renderOpenReport(report())
     expect(screen.queryByRole('button', { name: /^Open full output/ })).toBeNull()
   })
 })

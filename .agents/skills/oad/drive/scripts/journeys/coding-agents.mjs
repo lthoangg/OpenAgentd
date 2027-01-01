@@ -68,15 +68,15 @@ export default async function codingAgents({ page, expect, step, open, send, new
   const script = (folder, file) => `${sandbox}/config/plugins/${folder}/skills/${folder}/scripts/${file}`
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const report = page.locator("[data-command-report]")
-  const waitingLine = page.getByRole("button", { name: /^Waiting for 1 command/ })
+  const waitingLine = page.getByRole("button", { name: /^Waiting for / })
   const background = (command, description) => `drive:shell ${JSON.stringify({ command, background: true, wait: true, description })}`
   /** The end report of the command described `description`, opened. */
-  const reportOf = async (n, description) => {
+  const reportOf = async (description) => {
     // A finished turn's work can sit folded behind one line (Simple detail).
     const folds = page.getByRole("button", { name: /^\d+ commands?(, \d+ reports?)?$/ })
     await report.filter({ hasText: description }).or(folds).first().waitFor()
     for (const fold of await folds.all()) if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click()
-    const toggle = page.getByRole("button", { name: `Expand output of command ${n}`, exact: true })
+    const toggle = report.filter({ hasText: description }).getByRole("button", { expanded: false })
     if (await toggle.count()) await toggle.click()
     return report.filter({ hasText: description })
   }
@@ -129,7 +129,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
     await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").last()).toBeVisible()
     await expect(waitingLine).toBeVisible()
     await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 1 succeeded/)).toBeVisible({ timeout: 20_000 })
-    const card = await reportOf(1, `codex: pagination ${run}`)
+    const card = await reportOf(`codex: pagination ${run}`)
     await expect(card.locator("pre")).toContainText(`Paginated /users (${run}).`)
     await expect(card.locator("pre")).toContainText(`resume: thread-${run}`)
     await expect(card.locator("pre")).toContainText(`changed: users-${run}.rs`)
@@ -148,7 +148,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
     await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 succeeded/)).toBeVisible({ timeout: 20_000 })
     const args = readFileSync(`${bin}/codex.args`, "utf8").trim().split("\n")
     expect(args.slice(-3)).toEqual(["resume", `thread-${run}`, "-"])
-    const card = await reportOf(2, `codex: test ${run}`)
+    const card = await reportOf(`codex: test ${run}`)
     await expect(card.locator("pre")).toContainText(`Added the test (${run}).`)
     await expect(card.locator("pre")).toContainText(`changed: users-test-${run}.rs`)
   })
@@ -159,7 +159,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
     const args = readFileSync(`${bin}/claude.args`, "utf8").trim().split("\n")
     expect(args).toEqual(["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan"])
     expect(realpathSync(readFileSync(`${bin}/claude.cwd`, "utf8").trim())).toBe(realpathSync(demo))
-    const card = await reportOf(3, `claude: review ${run}`)
+    const card = await reportOf(`claude: review ${run}`)
     await expect(card.locator("pre")).toContainText(`Reviewed: looks fine (${run}).`)
     await expect(card.locator("pre")).toContainText(`$0.01 · resume: claude-${run}`)
   })

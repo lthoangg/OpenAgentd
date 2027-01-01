@@ -36,12 +36,20 @@ const list = () => screen.queryByRole('dialog', { name: 'Waiting for' })
 describe('WaitingForLine', () => {
   it('counts every session it handed work to, in any workspace, and says how many need you', () => {
     renderLine([WORKER, EXPLORER, CLOUD])
-    expect(line()?.textContent).toBe('Waiting for 3 sessions · 1 needs you')
+    expect(line()?.textContent).toBe('Waiting for 3 sessions, 1 needs you')
   })
 
-  it('reads in the singular for one session', () => {
+  it('names the one session it waits for, and says when it needs you', () => {
     renderLine([WORKER])
-    expect(line()?.textContent).toBe('Waiting for 1 session')
+    expect(line()?.textContent).toBe('Waiting for Port the settings tests')
+    cleanup()
+    renderLine([CLOUD])
+    expect(line()?.textContent).toBe('Waiting for Add the offer route, needs you')
+  })
+
+  it('names the one command it waits for, with its running time, and not the server beside it', () => {
+    renderLine([BUILD, SERVER])
+    expect(line()?.textContent).toMatch(/^Waiting for Run the backend check, 2m 1\ds$/)
   })
 
   it('shows nothing when the session waits for nothing', () => {
@@ -86,7 +94,7 @@ describe('WaitingForLine', () => {
 
   it('leaves idle sessions out of the count and the list', () => {
     renderLine([WORKER, IDLE, CLOUD])
-    expect(line()?.textContent).toBe('Waiting for 2 sessions · 1 needs you')
+    expect(line()?.textContent).toBe('Waiting for 2 sessions, 1 needs you')
     fireEvent.click(line()!)
     expect(list()?.textContent).not.toContain('Finished the audit')
   })
@@ -100,7 +108,7 @@ describe('WaitingForLine', () => {
     const { client } = renderLine([WORKER, EXPLORER])
     fireEvent.click(line()!)
     act(() => client.setQueryData(queryKeys.session.waiting('lead-1'), { items: [WORKER, { ...EXPLORER, state: 'idle' }] }))
-    await waitFor(() => expect(line()?.textContent).toBe('Waiting for 1 session'))
+    await waitFor(() => expect(line()?.textContent).toBe('Waiting for Port the settings tests'))
     expect(within(list()!).getAllByRole('button').map((row) => row.textContent)).toEqual(['Port the settings testsworker#1Running'])
   })
 
@@ -139,8 +147,9 @@ describe('WaitingForLine', () => {
 
   it('names a session that has no title yet', () => {
     renderLine([{ ...CLOUD, title: null, state: 'working' }])
+    expect(line()?.textContent).toBe('Waiting for Untitled session')
     fireEvent.click(line()!)
-    expect(screen.getByRole('button', { name: /Untitled session/ }).textContent).toBe('Untitled sessioncode#1Running')
+    expect(within(list()!).getByRole('button', { name: /Untitled session/ }).textContent).toBe('Untitled sessioncode#1Running')
   })
 
   it('counts a background command the session waits for beside its sessions', () => {
@@ -157,15 +166,15 @@ describe('WaitingForLine', () => {
     // No live mark: nothing is coming back.
     expect(running.querySelector('[data-live-mark]')).toBeNull()
     fireEvent.click(running)
-    expect(screen.getByRole('dialog', { name: 'Running commands' }).textContent).toMatch(/^make devCommand 2 · \d\d:\d\d · keeps runningStop$/)
+    expect(screen.getByRole('dialog', { name: 'Running commands' }).textContent).toMatch(/^make devCommand 2, 12m \ds, keeps runningStop$/)
   })
 
   it('lists a command by what the agent called it, with how long it has run', () => {
     renderLine([BUILD, SERVER])
     fireEvent.click(line()!)
     const rows = Array.from(list()!.querySelectorAll('li')).map((row) => row.textContent)
-    expect(rows[0]).toMatch(/^Run the backend checkCommand 3 · 02:1\dRunningStop$/)
-    expect(rows[1]).toMatch(/^make devCommand 2 · 12:0\d · keeps runningStop$/)
+    expect(rows[0]).toMatch(/^Run the backend checkCommand 3, 2m 1\dsRunningStop$/)
+    expect(rows[1]).toMatch(/^make devCommand 2, 12m \ds, keeps runningStop$/)
     const [awaited, server] = Array.from(list()!.querySelectorAll('li'))
     expect(awaited.querySelector('[data-live-mark]')).not.toBeNull()
     expect(server.querySelector('[data-live-mark]')).toBeNull()

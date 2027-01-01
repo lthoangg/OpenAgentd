@@ -44,7 +44,7 @@ afterEach(cleanup)
 describe('AgentView: what a finished answer waits for', () => {
   it('shows the line under the last answer once its turn has closed', () => {
     renderView()
-    expect(line()?.textContent).toBe('Waiting for 1 session')
+    expect(line()?.textContent).toBe('Waiting for Port the tests')
     // After the footer's own row, inside the same turn.
     const copy = document.querySelector('[aria-label="Copy response"]')
     expect(copy && line() && copy.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -52,7 +52,7 @@ describe('AgentView: what a finished answer waits for', () => {
 
   it('shows it while the turn is still running', () => {
     renderView({ isWorking: true })
-    expect(line()?.textContent).toBe('Waiting for 1 session')
+    expect(line()?.textContent).toBe('Waiting for Port the tests')
     // No footer yet: the turn has not closed.
     expect(document.querySelector('[aria-label="Copy response"]')).toBeNull()
   })
@@ -85,12 +85,12 @@ describe('AgentView: what a finished answer waits for', () => {
   it("shows it in a delegated session too: it may hand work on and wait for it", () => {
     useAgentStore.setState({ parentSessionId: 'lead-1' })
     renderView()
-    expect(line()?.textContent).toBe('Waiting for 1 session')
+    expect(line()?.textContent).toBe('Waiting for Port the tests')
   })
 
   it('keeps it when the transcript ends on a report instead of an answer', () => {
     const report: ContentBlock = { id: 'u2', type: 'user', content: 'Build finished.', extra: { from_agent: 'worker#1' } }
     renderView({ blocks: [...BLOCKS, report] })
-    expect(line()?.textContent).toBe('Waiting for 1 session')
+    expect(line()?.textContent).toBe('Waiting for Port the tests')
   })
 })

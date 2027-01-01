@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 
+import { formatDuration } from '@/utils/format'
 import { subscribeLiveClock } from './liveClock'
-import { formatClock } from './teamStatus'
 
 /**
- * ``mm:ss`` since ``startedAt``, ticking once a second on the shared clock
- * while ``running``; ``null`` otherwise. The subscription ends when the row
- * stops running or unmounts, so a finished row costs no timer.
+ * The time since ``startedAt``, in the app's one style (``2m 13s``), ticking
+ * once a second on the shared clock while ``running``; ``null`` otherwise.
+ * The subscription ends when the row stops running or unmounts, so a finished
+ * row costs no timer.
  */
 export function useElapsedClock(startedAt: number | null, running: boolean): string | null {
   const [now, setNow] = useState(() => Date.now())
@@ -16,5 +17,5 @@ export function useElapsedClock(startedAt: number | null, running: boolean): str
     setNow(Date.now())
     return subscribeLiveClock(setNow)
   }, [ticking])
-  return ticking ? formatClock(now - startedAt) : null
+  return ticking ? formatDuration(Math.max(0, now - startedAt), { whole: true }) : null
 }

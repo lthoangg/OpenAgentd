@@ -25,7 +25,7 @@ keeps a close-up of each beside the full-page shot, for the eye.
 ## How to get to it (user POV)
 
 - Send anything that runs a tool; a background command the agent waits for
-  shows "Waiting for 1 command" under the transcript.
+  shows "Waiting for …" under the transcript.
 - Type "@" in the message box; "+" and the model chip sit under it.
 - The canvas button in the chat header.
 

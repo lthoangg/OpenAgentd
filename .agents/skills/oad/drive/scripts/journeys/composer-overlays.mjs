@@ -44,7 +44,7 @@ export default async function composerOverlays({ page, expect, step, newSessionI
 
   await step("the waiting line opens its list", async () => {
     await send(`drive:shell ${JSON.stringify({ command: "sleep 30", background: true, wait: true, description: `Build ${run}` })}`)
-    const line = page.getByRole("button", { name: /^Waiting for 1 command/ })
+    const line = page.getByRole("button", { name: /^Waiting for / })
     await expect(line).toBeVisible()
     await closeUp("waiting-line", line)
     await line.click()

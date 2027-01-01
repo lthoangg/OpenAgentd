@@ -6,6 +6,7 @@
  * A check-in on a command the session waits for (`extra.command_running`)
  * is laid out the same way and drawn as one that is still running.
  */
+import { formatGoalDuration } from '@/lib/goal'
 
 export interface CommandExit {
   number: number
@@ -64,13 +65,15 @@ export function commandExit(extra: unknown): CommandExit | null {
   }
 }
 
-/** The outcome as a terminal shows it: `exit 0`, `exit 101`, or why it has no exit code. */
-export function commandOutcome(exit: CommandExit): { text: string; tone: 'ok' | 'error' | 'neutral' } {
-  if (exit.end === 'running') return { text: 'still running', tone: 'neutral' }
-  if (exit.end === 'stopped_by_user') return { text: 'stopped', tone: 'neutral' }
-  if (exit.end === 'timed_out') return { text: 'timed out', tone: 'error' }
-  if (exit.exitCode === null) return { text: 'failed', tone: 'error' }
-  return { text: `exit ${exit.exitCode}`, tone: exit.succeeded ? 'ok' : 'error' }
+/** The end of a sentence that starts with the command's name: "failed with exit code 3 after 8s". */
+export function commandOutcome(exit: CommandExit): { text: string; failed: boolean } {
+  const ran = formatGoalDuration(exit.ranSeconds)
+  const code = exit.exitCode === null || exit.exitCode === 0 ? '' : ` with exit code ${exit.exitCode}`
+  if (exit.end === 'running') return { text: `is still running after ${ran}`, failed: false }
+  if (exit.end === 'stopped_by_user') return { text: `was stopped after ${ran}`, failed: false }
+  if (exit.end === 'timed_out') return { text: `timed out after ${ran}`, failed: true }
+  if (exit.succeeded) return { text: `finished${code} in ${ran}`, failed: false }
+  return { text: `failed${code} after ${ran}`, failed: true }
 }
 
 /** The quoted output: the report after its outcome, command and caption lines. */

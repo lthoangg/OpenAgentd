@@ -6,12 +6,12 @@ export default async function backgroundCommands({ page, expect, step, newSessio
   const built = `built-${run}`
   const server = { command: "sleep 600", background: true, description: `Dev server ${run}` }
   const build = { command: `sleep 8; echo ${built}; exit 3`, background: true, wait: true, description: `Build ${run}` }
-  const waitingLine = page.getByRole("button", { name: /^Waiting for 1 command/ })
+  const waitingLine = page.getByRole("button", { name: new RegExp(`^Waiting for Build ${run} ?,`) })
   const runningLine = page.getByRole("button", { name: /^1 command running/ })
   const report = page.locator("[data-command-report]")
   // A report starts closed: its header is a toggle that opens the output.
-  const openReport = async (number) => {
-    const toggle = page.getByRole("button", { name: `Expand output of command ${number}`, exact: true })
+  const openReport = async () => {
+    const toggle = report.filter({ hasText: `Build ${run}` }).getByRole("button", { expanded: false })
     if (await toggle.count()) await toggle.click()
   }
   // Simple detail (what an instance with no sessions starts in) folds a
@@ -40,7 +40,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     const list = page.getByRole("dialog", { name: "Waiting for" })
     await expect(list.getByText(`Build ${run}`)).toBeVisible()
     await expect(list.getByText(`Dev server ${run}`)).toBeVisible()
-    await expect(list.getByText(/Command 1 · \d\d:\d\d · keeps running/)).toBeVisible()
+    await expect(list.getByText(/Command 1, \d+s, keeps running/)).toBeVisible()
     await expect(list.getByRole("button", { name: "Stop command 1" })).toBeVisible()
     await expect(list.getByRole("button", { name: "Stop command 2" })).toBeVisible()
   })
@@ -52,13 +52,13 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     // The agent answered the report, so in Simple detail it is work behind that answer.
     await report.or(page.getByRole("button", { name: "1 command, 1 report", exact: true })).first().waitFor()
     await openFolds()
-    await expect(report.getByText("exit 3", { exact: true })).toBeVisible()
+    await expect(report.getByText(/^failed with exit code 3 after \d+s$/)).toBeVisible()
     await expect(report.getByText(`Build ${run}`)).toBeVisible()
     // The report has no copy button: its output is read open, or in the tab.
     await expect(report.getByRole("button", { name: "Copy output" })).toHaveCount(0)
     // Closed, the report shows its header only.
     await expect(report.locator("pre")).toHaveCount(0)
-    await openReport(2)
+    await openReport()
     await expect(report.locator("pre")).toHaveText(built)
     // Only the server is left.
     await expect(runningLine).toBeVisible()
@@ -86,7 +86,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     await expect(runningLine).toHaveCount(0)
     // No turn follows this end, so it shows after the answer in both styles,
     // and the answer stays where it was.
-    await expect(report.getByText("stopped", { exact: true })).toBeVisible()
+    await expect(report.getByText(/^was stopped after/)).toBeVisible()
     await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 failed/)).toBeVisible()
     expect((await api("GET", `/agent/sessions/${sessionId()}/waiting`)).items).toEqual([])
     // Nobody waited for it, so its end started no turn.
@@ -96,11 +96,11 @@ export default async function backgroundCommands({ page, expect, step, newSessio
 
   await step("after a reload both reports are still there", async () => {
     await page.reload({ waitUntil: "load" })
-    await expect(report.getByText("stopped", { exact: true })).toBeVisible()
+    await expect(report.getByText(/^was stopped after/)).toBeVisible()
     await openFolds()
     await expect(report).toHaveCount(2)
-    await expect(report.getByText("exit 3", { exact: true })).toBeVisible()
-    await openReport(2)
+    await expect(report.getByText(/^failed with exit code 3 after \d+s$/)).toBeVisible()
+    await openReport()
     await expect(report.locator("pre").first()).toHaveText(built)
     // Each call's closed row says what it started, without being opened.
     await expect(page.getByText("started · command 1", { exact: true })).toBeVisible()

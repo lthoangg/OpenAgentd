@@ -58,17 +58,6 @@ export function teamStatusView(status: string | null | undefined, opts: { runnin
   return BY_STATE[state] ?? { label: state, tone: 'neutral', running: false, waiting: false }
 }
 
-/** ``mm:ss`` (``h:mm:ss`` past the hour) for a live elapsed timer. */
-export function formatClock(ms: number): string {
-  const total = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000))
-  const seconds = total % 60
-  const minutes = Math.floor(total / 60) % 60
-  const hours = Math.floor(total / 3600)
-  const ss = String(seconds).padStart(2, '0')
-  if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${ss}`
-  return `${String(minutes).padStart(2, '0')}:${ss}`
-}
-
 /** An ISO timestamp from the API as epoch ms, or ``null`` when it is not one. */
 export function parseStartedAt(value: unknown): number | null {
   if (typeof value !== 'string' || !value) return null

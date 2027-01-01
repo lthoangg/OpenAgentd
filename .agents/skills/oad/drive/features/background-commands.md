@@ -7,8 +7,8 @@ server).
 
 ## Sub-features
 
-- The line under the transcript: "Waiting for 1 command" while a waited
-  command runs, "1 command running" when only servers are left, nothing when
+- The line under the transcript: "Waiting for Release build, 12s" while one
+  waited command runs, a count from two on, "1 command running" when only servers are left, nothing when
   nothing runs.
 - Its list (a popover on desktop, a sheet on a phone): each command by its
   description (else the command), its number and a clock, "keeps running"
@@ -34,12 +34,12 @@ server).
 - `drive:shell {"command": "…", "background": true, "wait": true,
   "description": "…"}` makes the stub start one. Give it a description with
   `ctx.run`, so rows can be found by name.
-- The line is a button named `Waiting for 1 command` or `1 command running`.
+- The line is a button named `Waiting for <description>, <clock>` or `1 command running`.
   The list is the dialog "Waiting for", or "Running commands" when only
   servers are left. A row's Stop is the button `Stop command <n>`.
 - A report is `[data-command-report]` (the one place a journey needs an
   attribute: the report has no role of its own); its output is the `pre` in it,
-  shown once its header, the button `Expand output of command <n>`, is clicked.
+  shown once its one line ("Build failed with exit code 3 after 8s") is clicked.
 - The stub answers a report by quoting it (`Stub reply (chat): [shell]:
   [Background command 2 failed: …`), which shows the agent came back.
 - Cross-check: the history row with `extra.command_exit`, `GET

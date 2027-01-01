@@ -3,7 +3,7 @@
  * work coming back to it: agents it handed work to (in this workspace or
  * another) that owe it a reply, and background commands it waits for. It
  * shows while the turn runs and stays after it closes, so the reader sees
- * what is still out: "Waiting for 3 sessions and 1 command", with a list
+ * what is still out: "Waiting for Release build, 12s", or a count from two on, with a list
  * that opens each session and stops each command: a popover on desktop, a
  * sheet on a phone.
  *
@@ -28,7 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { STATUS } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import { countWaiting, waitingText, type WaitingCounts } from '@/lib/waiting'
+import { countWaiting, onlyAwaited, waitingSessionName, waitingText, type WaitingCounts } from '@/lib/waiting'
 import { activeWaiting, sessionWaitingQuery, useStopCommand } from '@/queries/useSessionsQuery'
 import { requestOpenSession } from '@/utils/workspace-messages'
 import { useOpenCommand } from './open-command-context'
@@ -63,20 +63,35 @@ function RunningState() {
 }
 
 /**
- * `Waiting for 3 sessions and 1 command`, and `· 1 needs you` when a session
- * is stopped on the person. The live mark shows while something is coming
- * back; servers alone (`1 command running`) get a still dot.
+ * `Waiting for Release build, 12s`: what it waits for, by name while that is
+ * one thing, else counted (`3 sessions and 1 command, 1 needs you`). The live
+ * mark shows while something is coming back; servers alone (`1 command
+ * running`) get a still dot.
  */
-function TriggerText({ text, counts }: { text: string; counts: WaitingCounts }) {
+function TriggerText({ text, items, counts }: { text: string; items: readonly WaitingItem[]; counts: WaitingCounts }) {
   const awaiting = counts.sessions + counts.commands > 0
+  const only = onlyAwaited(items, counts)
+  const startedAt = only?.kind === 'command' && typeof only.started_at === 'number' ? only.started_at * 1000 : null
+  const clock = useElapsedClock(startedAt, startedAt !== null)
   const needYou = counts.needYou
   return (
     <>
       {awaiting ? <LiveMark /> : <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--color-text-muted)" />}
-      <span className="truncate">
-        {text}
-        {needYou > 0 && <span className="text-(--accent-orange-text)"> · {needYou} {needYou === 1 ? 'needs' : 'need'} you</span>}
-      </span>
+      {only
+        ? (
+          <span className="flex min-w-0">
+            <span className="shrink-0 whitespace-pre">{'Waiting for '}</span>
+            <span className={cn('truncate', only.kind === 'command' && !only.title && 'font-mono')}>{only.kind === 'command' ? only.title || only.label : waitingSessionName(only)}</span>
+            {clock && <span className="shrink-0 whitespace-pre tabular-nums">{`, ${clock}`}</span>}
+            {needYou > 0 && <span className="shrink-0 whitespace-pre text-(--accent-orange-text)">{', needs you'}</span>}
+          </span>
+        )
+        : (
+          <span className="truncate">
+            {text}
+            {needYou > 0 && <span className="text-(--accent-orange-text)">{`, ${needYou} ${needYou === 1 ? 'needs' : 'need'} you`}</span>}
+          </span>
+        )}
       <ChevronDown size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />
     </>
   )
@@ -95,7 +110,7 @@ function CommandRow({ item, onOpen, onStop, stopping }: { item: WaitingItem; onO
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate text-xs text-(--color-text)', !item.title && 'font-mono')}>{item.title || item.label}</span>
         <span className="block truncate text-meta text-(--color-text-muted)">
-          Command {number}{clock ? ` · ${clock}` : ''}{item.waited ? '' : ' · keeps running'}
+          Command {number}{clock ? `, ${clock}` : ''}{item.waited ? '' : ', keeps running'}
         </span>
       </span>
       {item.waited && <RunningState />}
@@ -120,13 +135,11 @@ function WaitingRows({ items, onOpen, onOpenCommand, onStop, stopping }: { items
     <ul className="flex flex-col">
       {items.map((item) => {
         if (item.kind === 'command') return <CommandRow key={`command-${item.number}`} item={item} onOpen={onOpenCommand} onStop={onStop} stopping={stopping === item.number} />
-        // A team agent is titled by its handle alone; its task says what it does.
-        const ownTitle = item.title && item.title !== item.label ? item.title : null
         return (
           <li key={item.session_id} className={ROW_CLASS}>
             <button type="button" onClick={() => onOpen(item)} className={cn(ROW_BODY_CLASS, 'pr-1')}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs text-(--color-text)">{ownTitle || item.task || 'Untitled session'}</span>
+                <span className="block truncate text-xs text-(--color-text)">{waitingSessionName(item)}</span>
                 <span className="block truncate text-meta text-(--color-text-muted)">{item.label}</span>
               </span>
               {/* Running wears the live mark; a chat stopped on the person keeps its chip, the one thing here to act on. */}
@@ -172,7 +185,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
     return (
       <div data-waiting-for="" className="flex min-w-0">
         <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={TRIGGER_CLASS}>
-          <TriggerText text={text} counts={counts} />
+          <TriggerText text={text} items={items} counts={counts} />
         </button>
         <BottomSheet open={open} onClose={() => setOpen(false)} label={listLabel} title={listLabel}>
           <div data-waiting-sheet="" className="flex flex-col gap-2 px-2 pb-4">
@@ -188,7 +201,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
     <div data-waiting-for="" className="flex min-w-0">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger aria-haspopup="dialog" className={TRIGGER_CLASS}>
-          <TriggerText text={text} counts={counts} />
+          <TriggerText text={text} items={items} counts={counts} />
         </PopoverTrigger>
         <PopoverContent align="start" side="top" role="dialog" aria-label={listLabel} className="w-[min(22rem,calc(100vw-1rem))] gap-0 p-1">
           {rows}

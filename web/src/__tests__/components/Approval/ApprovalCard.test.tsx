@@ -14,7 +14,7 @@ let phone = false
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 
 const { ApprovalCard } = await import('@/components/Approval/ApprovalCard')
-const { approvalTitle } = await import('@/components/Approval/approval-title')
+const { approvalTitle } = await import('@/components/Approval/approval-content')
 const { approvalAnswerMachine, CHOOSING } = await import('@/components/Approval/approval-answer-state')
 import type { ApprovalCard as Card } from '@/stores/useApprovalStore'
 
@@ -68,7 +68,7 @@ describe('ApprovalCard', () => {
   it('says what waits, why, and what Always allow adds', () => {
     render(<ApprovalCard card={card({ waiting: 2 })} onReply={() => {}} />)
     expect(screen.getByText('Allow shell command?')).toBeTruthy()
-    expect(screen.getByText('Approval needed · 2 more waiting')).toBeTruthy()
+    expect(screen.getByText('2 more waiting')).toBeTruthy()
     expect(document.querySelector('[data-approval-subject]')?.textContent).toBe('git push origin main --tags')
     expect(screen.getByText('Why: your rule shell: git push *: ask')).toBeTruthy()
     expect(screen.getByText('allow shell: git push *')).toBeTruthy()
@@ -143,15 +143,36 @@ describe('ApprovalCard', () => {
     expect(screen.getByRole('alert').textContent).toBe('Already answered on another device.')
   })
 
-  it('folds a long subject and shows MCP arguments', () => {
-    const subject = Array.from({ length: 10 }, (_, i) => `line ${i}`).join('\n')
-    render(<ApprovalCard card={card({ tool: 'mcp', subject: 'gmail / send_email', arguments: { action: 'call', server: 'gmail' } })} onReply={() => {}} />)
-    expect(screen.getByText('Allow gmail / send_email?')).toBeTruthy()
-    expect(screen.getByText('Arguments')).toBeTruthy()
-    cleanup()
-    render(<ApprovalCard card={card({ tool: 'patch', subject })} onReply={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 10 lines' }))
-    expect(document.querySelector('[data-approval-subject]')?.textContent).toBe(subject)
+  it('shows what a connector would be sent, at once, and names the tool once', () => {
+    render(<ApprovalCard card={card({ tool: 'mcp', subject: 'gmail / send_email', arguments: { action: 'call', server: 'gmail', tool: 'send_email', arguments: { to: 'team@example.com', cc: '', tags: ['a', 'b'] } } })} onReply={() => {}} />)
+    expect(screen.getAllByText(/gmail \/ send_email/)).toHaveLength(1)
+    const terms = screen.getAllByRole('term').map((term) => term.textContent)
+    const values = screen.getAllByRole('definition').map((value) => value.textContent)
+    expect(terms).toEqual(['to', 'cc', 'tags'])
+    expect(values).toEqual(['team@example.com', 'empty', JSON.stringify(['a', 'b'], null, 2)])
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull()
+  })
+
+  it('shows a patch itself under its files', () => {
+    const patch_text = '*** Begin Patch\n*** Delete File: a.rs\n*** End Patch'
+    render(<ApprovalCard card={card({ tool: 'patch', subject: 'delete a.rs', arguments: { patch_text } })} onReply={() => {}} />)
+    expect(document.querySelector('[data-approval-subject]')?.textContent).toBe('delete a.rs')
+    expect(screen.getByRole('definition').textContent).toBe(patch_text)
+  })
+
+  it('folds a long value, says it goes on, and opens it whole', () => {
+    const body = Array.from({ length: 10 }, (_, i) => `line ${i}`).join('\n')
+    render(<ApprovalCard card={card({ tool: 'mcp', subject: 'gmail / send_email', arguments: { arguments: { body } } })} onReply={() => {}} />)
+    expect(screen.getByRole('definition').textContent).toBe(`${body.split('\n').slice(0, 6).join('\n')} …`)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('definition').textContent).toBe(body)
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull()
+  })
+
+  it('makes allowing the one strong button, and no answer red', () => {
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    const variants = screen.getAllByRole('button').map((button) => button.getAttribute('data-variant'))
+    expect(variants).toEqual(['quiet', 'secondary', 'secondary', 'primary'])
   })
 
   it('highlights a shell command as the shell row does, and keeps its text whole', () => {
@@ -166,9 +187,9 @@ describe('ApprovalCard', () => {
     const command = Array.from({ length: 10 }, (_, i) => `echo ${i}`).join('\n')
     render(<ApprovalCard card={card({ subject: command, arguments: { command } })} onReply={() => {}} />)
     const subject = () => document.querySelector('[data-approval-subject]') as HTMLElement
-    expect(subject().textContent).toBe(command.split('\n').slice(0, 6).join('\n'))
+    expect(subject().textContent).toBe(`${command.split('\n').slice(0, 6).join('\n')} …`)
     expect(subject().querySelector('code .th-token')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 10 lines' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
     expect(subject().textContent).toBe(command)
   })
 
@@ -177,15 +198,6 @@ describe('ApprovalCard', () => {
     const subject = document.querySelector('[data-approval-subject]') as HTMLElement
     expect(subject.querySelector('code')).toBeNull()
     expect(subject.textContent).toBe('update src/a.rs\nmove to src/b.rs')
-  })
-
-  it('highlights the JSON arguments, whose text stays the JSON', () => {
-    const args = { action: 'call', server: 'gmail', limit: 3 }
-    render(<ApprovalCard card={card({ tool: 'mcp', subject: 'gmail / send_email', arguments: args })} onReply={() => {}} />)
-    const pre = screen.getByText('Arguments').closest('details')!.querySelector('pre') as HTMLElement
-    expect(pre.querySelector('code .th-string')).toBeTruthy()
-    expect(pre.querySelector('code .th-number')?.textContent).toBe('3')
-    expect(pre.textContent).toBe(JSON.stringify(args, null, 2))
   })
 
   it('titles each kind of call', () => {

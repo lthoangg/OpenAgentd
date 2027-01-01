@@ -93,6 +93,9 @@ export default {
       // The card takes the composer's place once the swap ends.
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeHidden()
       await expect(card.getByText(`Allow ${plugin} / send_email?`)).toBeVisible()
+      // What would be sent is on the card, with nothing to open first.
+      await expect(card.getByText(`hello-${run}`)).toBeVisible()
+      await expect(card.getByText("team@example.com")).toBeVisible()
       // Why and the rule Always allow adds sit in one closed Details row.
       await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeHidden()
       await expect(card.getByRole("button", { name: "Always allow" })).toBeVisible()

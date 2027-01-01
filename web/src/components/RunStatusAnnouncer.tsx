@@ -6,7 +6,7 @@
  * session are news.
  */
 import { useEffect, useRef, useState } from 'react'
-import { approvalTitle } from '@/components/Approval/approval-title'
+import { approvalTitle } from '@/components/Approval/approval-content'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useOpenApproval } from '@/stores/useApprovalStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'

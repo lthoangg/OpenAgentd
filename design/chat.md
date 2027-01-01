@@ -70,6 +70,19 @@ part of the app people look at most, so it is set as a page, not as UI.
 - **While it is written** (`utils/markdown-tail.ts`) bold and code look right
   from their first letter, and a table grows by whole rows.
 
+## Approval
+
+**Approval** (`Approval/ApprovalCard.tsx`): a call that waits for a yes. The
+title names the exact tool once. Everything it would send is on the card, at
+once: the command or the files, then each argument by name (the folder a
+command runs in, an email's words, a patch's text). What is long folds after
+six lines and ends in "…" with **Show all**; nothing else is ever left out
+(`approval-content.ts`, and its test holds it). Why it asked, what the agent
+says it is for and the rule **Always allow** adds sit in Details.
+
+**Allow once** is the one dark button; no answer is red, since Deny loses
+nothing. On a phone it takes the width, and the other three share a row.
+
 ## Turn footer
 
 **Turn footer** (`AssistantTurnFooter.tsx`): under the last finished answer

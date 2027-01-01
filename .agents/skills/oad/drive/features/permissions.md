@@ -13,6 +13,8 @@ Command rules match text: the page says they are not a sandbox.
   search, and every connector or plugin tool call ask) and Restricted (the
   same, with the shell off). Switching keeps all lists; Reset to defaults
   puts the list in use back to its start.
+- The card shows everything the call would send: a command, the files and text
+  of a patch, each argument of a connector call by name.
 - The card takes the composer's place on every width, with "Why" and the
   rule Always allow adds in one closed Details row, and a phone's run line
   reads "Waiting for you"; the call's row says

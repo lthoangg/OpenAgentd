@@ -4,7 +4,8 @@
  * place, in the composer's shape. One line says what it needs, the choices
  * follow, and the keys are shown. Plan's amber marks a plan, Error's red a
  * stopped run; a question keeps the composer's own edge on a wide screen and
- * is orange on a phone, where needs-you is orange (design/phone.md).
+ * is orange on a phone, where needs-you is orange (design/phone.md). An
+ * approval keeps the plain edge everywhere: its question is its title.
  *
  * ⌘↵ says the plain yes (``onYes``: answer, approve, retry) and ⌘⇧↵ the
  * stronger one (``onKeepGoing``: approve and keep going). They are bound
@@ -15,10 +16,11 @@ import type { ReactNode } from 'react'
 import { useShortcut } from '@/lib/keyboard/hooks'
 import { cn } from '@/lib/utils'
 
-export type NeedTone = 'ask' | 'plan' | 'error'
+export type NeedTone = 'ask' | 'approval' | 'plan' | 'error'
 
 const EDGE: Record<NeedTone, string> = {
   ask: 'border-(--color-border) phone:border-(--accent-orange-text)',
+  approval: 'border-(--color-border)',
   plan: 'border-(--accent-orange-text)',
   error: 'border-(--color-error)',
 }

@@ -5,20 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Finish connecting · OpenAgentd</title>
+<title>Finish connecting - OpenAgentd</title>
 <style>
-  :root { color-scheme: dark light; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #15110D; color: #F5EBD8;
+  /* The app's paper and ink (web/src/styles/tokens.css), inlined: this page stands alone. */
+  :root { color-scheme: light dark; --page: #FBF9F5; --ink: #1C1712; --muted: #6B5F51; --key: #F0ECE4; --button: #2A231C; --on-button: #FFFEFB; }
+  @media (prefers-color-scheme: dark) { :root { --page: #15110D; --ink: #F5EBD8; --muted: #AF9F85; --key: #2A2219; --button: #F5EBD8; --on-button: #15110D; } }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--page); color: var(--ink);
     font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif; }
-  @media (prefers-color-scheme: light) { body { background: #FFFDF7; color: #2A2219; } .muted { color: #6A5640 !important; } }
-  main { max-width: 440px; padding: 24px; }
-  h1 { font-size: 19px; margin: 0 0 10px; }
-  p { margin: 0 0 14px; }
-  .muted { color: #AF9F85; font-size: 13px; }
-  .where { font-family: ui-monospace, "SF Mono", monospace; word-break: break-all; }
-  button { font: inherit; border-radius: 8px; padding: 9px 16px; cursor: pointer; border: 1px solid #3A2F23; background: #221C16; color: inherit; }
-  button.primary { background: #F5EBD8; color: #15110D; border-color: #F5EBD8; font-weight: 600; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 18px; }
+  main { box-sizing: border-box; width: 100%; max-width: 440px; padding: 24px; }
+  h1 { font-size: 20px; line-height: 1.3; font-weight: 600; margin: 0 0 12px; text-wrap: balance; }
+  p { margin: 0 0 12px; text-wrap: pretty; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .where { font: 13px/1.5 ui-monospace, "SF Mono", monospace; overflow-wrap: anywhere; background: var(--key); border-radius: 8px; padding: 12px; }
+  button { font: inherit; font-weight: 500; min-height: 44px; border: 0; border-radius: 8px; padding: 0 16px; cursor: pointer; background: var(--key); color: inherit; }
+  button.primary { background: var(--button); color: var(--on-button); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; margin: 24px 0; }
+  .row button { flex: 1; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -28,8 +31,8 @@
     <h1>Finish connecting <span id="server"></span></h1>
     <p>Send this sign-in to the OpenAgentd at</p>
     <p class="where" id="where"></p>
-    <div class="row"><button class="primary" id="go">Continue</button></div>
     <p class="muted">If you didn't start this from your own OpenAgentd, close this page. Whoever runs that address would get access to your account.</p>
+    <div class="row"><button class="primary" id="go">Continue</button></div>
   </section>
   <section id="opening" hidden>
     <h1>Opening OpenAgentd…</h1>

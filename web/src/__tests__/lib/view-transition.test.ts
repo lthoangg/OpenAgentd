@@ -39,6 +39,20 @@ describe('withViewTransition', () => {
     expect(applied).toBe(true)
   })
 
+  it('holds every colour transition while it repaints, so only the window fades', async () => {
+    const root = document.documentElement
+    let during = false
+    withViewTransition(() => { during = root.hasAttribute('data-repainting') })
+    expect(during).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // A plugin theme sets its colours from a class observer, a microtask later.
+    let later = false
+    withViewTransition(() => { queueMicrotask(() => { later = root.hasAttribute('data-repainting') }) })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(later).toBe(true)
+    expect(root.hasAttribute('data-repainting')).toBe(false)
+  })
+
   it('applies at once under reduced motion', () => {
     stubReduced(true)
     let applied = false

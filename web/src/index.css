@@ -1750,10 +1750,17 @@ html[data-app-hidden="true"] *::after {
   background-size: 100% 1px;
 }
 /* Light ↔ dark and text size crossfade the window (lib/view-transition.ts). */
+/* The group too: the browser's 250ms there would hold clicks past the fade. */
+::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: var(--motion-base);
+  animation-duration: var(--motion-fast);
   animation-timing-function: var(--ease-in-out);
+}
+[data-repainting] *,
+[data-repainting] *::before,
+[data-repainting] *::after {
+  transition: none !important;
 }
 /* A live dot, mark or skeleton breathing (never words): Tailwind's pulse
  * on the app's own timing and curve. Reduced motion holds it still. */

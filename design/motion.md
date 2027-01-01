@@ -147,8 +147,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   (`lib/voice/splice`), so a new guess never replays the line. Nothing waits
   for the motion; the text is in the box already.
 - **Whole-window changes crossfade.** Light ↔ dark and a text-size change run
-  through the View Transitions API at `base` (`lib/view-transition`); an
-  engine without it changes at once.
+  through the View Transitions API at `fast` (`lib/view-transition`); an
+  engine without it changes at once. Nothing else moves meanwhile: the
+  controls' own colour transitions are off while the page repaints.
 - **Images appear decoded.** An image fades in at `fast` once decoded
   (`hooks/useImageReveal`) into the box it already reserved, never painting
   in from the top.

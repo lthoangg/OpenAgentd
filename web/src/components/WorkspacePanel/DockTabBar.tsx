@@ -94,6 +94,17 @@ function clippedEnds(start: boolean, end: boolean): Clipped {
   return end ? 'end' : 'none'
 }
 
+/** Scrolls the strip until the tab is whole. `onlyIfCut` leaves one the user scrolled out of view where it is. */
+function showTabWhole(strip: HTMLElement, tabId: string, { onlyIfCut = false } = {}) {
+  const tab = strip.querySelector<HTMLElement>(`[${DOCK_TAB_ATTR}="${CSS.escape(tabId)}"]`)
+  if (!tab) return
+  const box = strip.getBoundingClientRect()
+  const rect = tab.getBoundingClientRect()
+  if (onlyIfCut && (rect.left >= box.right || rect.right <= box.left)) return
+  if (rect.right > box.right) strip.scrollLeft += rect.right - box.right
+  else if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left
+}
+
 /** Measures the scroller: a tab counts as hidden when any of it is cut off. */
 function measureStrip(scroller: HTMLElement): StripView {
   const overflowing = scroller.scrollWidth > scroller.clientWidth + 1
@@ -345,19 +356,13 @@ export function DockTabBar({
     skip: () => drag.draggingId !== null || drag.reorderedByDrag(),
   })
   const [view, setView] = useState<StripView>(ALL_SHOWN)
+  const overflowing = view.clipped !== 'none'
   // The active tab is shown whole, its × included: a phone's strip fits
   // about two tabs, and a third opened at the end was cut off at the edge.
-  // Again once the tab list's button shows: it takes its room from the strip.
-  const overflowing = view.clipped !== 'none'
   useEffect(() => {
     const node = scrollerRef.current
-    const active = node?.querySelector<HTMLElement>(`[${DOCK_TAB_ATTR}="${CSS.escape(activeTabId)}"]`)
-    if (!node || !active) return
-    const box = node.getBoundingClientRect()
-    const rect = active.getBoundingClientRect()
-    if (rect.right > box.right) node.scrollLeft += rect.right - box.right
-    else if (rect.left < box.left) node.scrollLeft -= box.left - rect.left
-  }, [tabs.length, activeTabId, overflowing])
+    if (node) showTabWhole(node, activeTabId)
+  }, [tabs.length, activeTabId])
   useEffect(() => {
     const node = scrollerRef.current
     if (!node || typeof ResizeObserver === 'undefined') return
@@ -366,7 +371,11 @@ export function DockTabBar({
       setView((prev) => (prev.clipped === next.clipped && prev.hidden === next.hidden ? prev : next))
     }
     measure()
-    const observer = new ResizeObserver(measure)
+    const observer = new ResizeObserver(() => {
+      // The tab list's button, and its "+1", take their room from the strip.
+      showTabWhole(node, activeTabId, { onlyIfCut: true })
+      measure()
+    })
     observer.observe(node)
     node.addEventListener('scroll', measure, { passive: true })
     return () => {

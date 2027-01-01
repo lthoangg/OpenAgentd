@@ -62,10 +62,13 @@ export default async function canvasEmpty({ page, expect, step, seedSession, ope
       const scroller = canvas.locator("[data-dock-tab-scroller]")
       const active = scroller.locator("[data-dock-tab]:has([aria-current=true])")
       await expect(active).toHaveCount(1)
-      const box = await scroller.boundingBox()
-      const tab = await active.boundingBox()
-      expect(tab.x).toBeGreaterThanOrEqual(box.x - 1)
-      expect(tab.x + tab.width).toBeLessThanOrEqual(box.x + box.width + 1)
+      // The strip narrows twice as its tab list button and count show, and scrolls after each.
+      await expect(async () => {
+        const box = await scroller.boundingBox()
+        const tab = await active.boundingBox()
+        expect(tab.x).toBeGreaterThanOrEqual(box.x - 1)
+        expect(tab.x + tab.width).toBeLessThanOrEqual(box.x + box.width + 1)
+      }).toPass({ timeout: 2000 })
       // Terminals belong to the workspace: close them, so the next width starts empty.
       const close = canvas.getByRole("button", { name: /^Close (Terminal|Changes)/ })
       for (let i = 0; i < 5 && (await close.count()) > 0; i++) await close.first().click()
@@ -112,7 +115,11 @@ export default async function canvasEmpty({ page, expect, step, seedSession, ope
     await page.keyboard.press("ControlOrMeta+t")
     const menu = page.getByRole("menu", { name: "Open in canvas" })
     await expect(menu.getByRole("menuitem", { name: "Changes" })).toBeVisible()
-    await page.keyboard.press("Escape")
-    await expect(menu).toHaveCount(0)
+    await menu.getByRole("menuitem", { name: "Changes" }).click()
+  })
+
+  await step("closing the last tab closes the canvas", async () => {
+    await canvas.getByRole("button", { name: "Close Changes" }).click()
+    await expect(canvas).toBeHidden()
   })
 }

@@ -310,18 +310,35 @@ describe('the "All tabs" list', () => {
     }
   })
 
-  it('keeps the active tab whole when the tab list button takes room from the strip', () => {
-    // A 200px strip shows t1 and t2; the list button leaves it 150px.
+  it('keeps the active tab whole as the tab list button, then its count, take room from the strip', () => {
+    let resized = () => {}
+    globalThis.ResizeObserver = class {
+      constructor(notify: () => void) { resized = notify }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    // The strip shows t1 and t2 whole, until it narrows.
+    let strip = 200
     const rect = HTMLElement.prototype.getBoundingClientRect
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
       const id = this.getAttribute('data-dock-tab')
       const left = id ? (Number(id.slice(1)) - 1) * 100 - (this.closest('[data-dock-tab-scroller]') as HTMLElement).scrollLeft : 0
-      const width = id ? 100 : screen.queryByRole('button', { name: 'All tabs (10)' }) ? 150 : 200
+      const width = id ? 100 : strip
       return { left, right: left + width, top: 0, bottom: 28, width, height: 28, x: left, y: 0, toJSON: () => ({}) } as DOMRect
     }
     try {
       const { container } = renderStrip({ tabs: ten, activeTabId: 't2' })
-      expect(container.querySelector<HTMLElement>('[data-dock-tab-scroller]')!.scrollLeft).toBe(50)
+      const scroller = container.querySelector<HTMLElement>('[data-dock-tab-scroller]')!
+      const narrow = (to: number) => act(() => { strip = to; resized() })
+      narrow(150)
+      expect(scroller.scrollLeft).toBe(50)
+      narrow(130)
+      expect(scroller.scrollLeft).toBe(70)
+      // Scrolled away by hand, it stays where the user put it.
+      scroller.scrollLeft = 500
+      narrow(120)
+      expect(scroller.scrollLeft).toBe(500)
     } finally {
       HTMLElement.prototype.getBoundingClientRect = rect
     }

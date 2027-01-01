@@ -162,7 +162,9 @@ interface DropdownProps {
   /** Keep the trigger's own height on touch instead of growing it to 36px,
    *  for triggers inside a 32px toolbar (they size themselves). */
   dense?: boolean
-  /** Draw the trigger with ``className`` alone (a phone bar button), not as a select. */
+  /** Draw the trigger with ``className`` alone, not as a select: an icon
+   *  button, whose 32px has no room for a select's side padding, or a phone
+   *  bar button. */
   bare?: boolean
 }
 
@@ -423,7 +425,7 @@ function Dropdown({
           if (next) setHighlight(initialIndex())
         }}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{displayLabel}</span>
+        <span className={cn('flex min-w-0 flex-1 items-center gap-2 truncate', bare && 'justify-center')}>{displayLabel}</span>
         <ChevronDown
           size={12}
           className={cn('size-3', 'shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')}

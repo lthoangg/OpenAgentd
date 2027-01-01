@@ -194,9 +194,9 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
           <Dropdown
             aria-label="More preview actions"
             align="end"
-            dense
+            bare
             trigger={<MoreHorizontal size={16} aria-hidden="true" />}
-            className={cn(buttonVariants({ variant: 'quiet', size: 'icon' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>svg]:hidden')}
+            className={cn(buttonVariants({ variant: 'quiet', size: 'icon' }), PHONE_TOOL_CLASS, '[&>svg]:hidden')}
             panelClassName="w-56"
           >
             <DropdownItem onSelect={props.onToggleConsole}>{props.consoleOpen ? 'Hide console' : props.consoleLabel}</DropdownItem>

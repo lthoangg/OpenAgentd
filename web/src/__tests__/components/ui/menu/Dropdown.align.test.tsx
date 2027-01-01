@@ -36,6 +36,17 @@ describe('Dropdown — alignment', () => {
     expect(screen.getByRole('menu').style.left).toBe('328px')
   })
 
+  it('gives an icon button no side padding, which cut a dot off its ⋯', () => {
+    render(
+      <Dropdown bare trigger="⋯" aria-label="More" className="size-8">
+        <DropdownItem>One</DropdownItem>
+      </Dropdown>,
+    )
+    const trigger = screen.getByRole('button', { name: 'More' })
+    expect(trigger.className).toBe('size-8')
+    expect(screen.getByText('⋯').className).toContain('justify-center')
+  })
+
   it('caps height to the larger side of the viewport and scrolls long option lists', async () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 1200 })
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 1200 })

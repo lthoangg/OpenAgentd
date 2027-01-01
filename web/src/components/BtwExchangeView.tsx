@@ -59,7 +59,7 @@ export function SideQuestionsMenu({ count, onDelete, size = 'icon' }: {
       trigger={<MoreHorizontal size={16} aria-hidden="true" />}
       aria-label="More side question actions"
       align="end"
-      dense
+      bare
       className={cn(buttonVariants({ variant: 'quiet', size }), '[&>svg]:hidden')}
       panelClassName="w-52"
     >

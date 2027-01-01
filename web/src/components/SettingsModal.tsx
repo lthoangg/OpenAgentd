@@ -9,31 +9,26 @@
  * `settings/sections.ts`. Only the content switch is here, because each
  * section takes different props.
  *
- * Desktop shows the sidebar beside the section. Phones show either the
- * grouped section list or one section full-screen (`mobileView`), with Back
- * in the header. On a phone the two are a navigation stack (PhoneStack): a
- * section slides in over the list, ‹ Settings, an edge swipe or Android Back
- * slide it away again.
+ * Desktop shows the sidebar beside the section. Phones, and a window too
+ * narrow for both, show either the grouped section list or one section over
+ * it (`mobileView`), with Back in the header. On a phone the two are a
+ * navigation stack (PhoneStack): a section slides in over the list, ‹
+ * Settings, an edge swipe or Android Back slide it away again.
  *
- * The sidebar is a labelled list from 900px up and an icon rail below it
- * (names in tooltips), so the form keeps its width on a narrow window. A
- * touch screen has no tooltip, so it keeps the labelled list at every width.
- * Search finds single settings as well as sections (`settings-index.ts`),
- * on the sidebar, in a dialog from the rail, and on the phone section list.
+ * Choosing a page moves focus into it, so its first control is one Tab away
+ * and not behind the rest of the list. Search finds single settings as well
+ * as sections (`settings-index.ts`), on the sidebar and on the section list.
  *
  * The frame is the shared `AppOverlay` (wide, app-level): the same card, gap
  * above the status bar, border and motion as every other overlay.
  */
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
-import { Search } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { listRowSurface } from '@/components/ui/list-row'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import {
   SETTINGS_GROUPS,
@@ -43,12 +38,13 @@ import {
   type SettingsSectionDef,
   type TopLevelSection,
 } from '@/components/settings/sections'
-import { useSettingsSectionCounts, useVisibleSettingsSections } from '@/components/settings/useVisibleSections'
+import { useSettingsSectionNotes, useVisibleSettingsSections } from '@/components/settings/useVisibleSections'
 import { PhoneStack } from '@/components/phone/PhoneStack'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useTauriDrag } from '@/hooks/use-tauri-drag'
-import { ICON_SIZE } from '@/components/settings/tokens'
+import { SETTINGS_ALONE } from '@/components/settings/tokens'
 import { SettingsMobileIndex } from '@/components/settings/SettingsMobileIndex'
 import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from '@/components/settings/SettingsSearch'
 import { revealSetting, type SettingsHit } from '@/components/settings/settings-index'
@@ -77,101 +73,41 @@ import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugin
 
 // ── Sidebar ───────────────────────────────────────────────────────────────
 
-// Below 900px with a mouse the sidebar is an icon rail: `settings-rail:` /
-// `settings-list:` (index.css).
 function SidebarRow({
   item,
-  count,
+  note,
   active,
   onClick,
 }: {
   item: SettingsSectionDef
-  /** What the section holds, in words ("4 skills"). */
-  count?: string | null
+  /** What needs you there ("1 needs sign-in"). */
+  note?: string | null
   active: boolean
   onClick: () => void
 }) {
-  const Icon = item.icon
   return (
-    <Tooltip className="w-full">
-      <TooltipTrigger
-        className="w-full"
-        render={
-          <button
-            type="button"
-            onClick={onClick}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'group flex h-8 w-full items-center gap-2 rounded-control px-3 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
-              'settings-rail:justify-center settings-rail:px-0',
-              'focus-visible:-outline-offset-2',
-              // The open page reads at a glance: the selected fill, in bold.
-              active
-                ? 'bg-(--color-fill-selected) font-semibold text-(--color-text-on-selected)'
-                : 'text-(--color-text) hover:bg-(--color-fill-hover)',
-            )}
-          >
-            <Icon size={ICON_SIZE} aria-hidden="true" className="shrink-0 settings-list:hidden" />
-            {/* The name stays for screen readers when the rail shows only the icon. */}
-            <span className="min-w-0 flex-1 truncate settings-rail:sr-only">{item.label}</span>
-            {count && (
-              <span className="shrink-0 text-meta tabular-nums text-(--color-text-muted) settings-rail:hidden">
-                {count}
-              </span>
-            )}
-          </button>
-        }
-      />
-      <TooltipContent side="right">
-        <span className="block">{item.label}</span>
-        <span className="block">{item.description}</span>
-      </TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex h-8 w-full items-center gap-2 rounded-control px-3 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) pointer-coarse:h-9',
+        'focus-visible:-outline-offset-2',
+        listRowSurface(active),
+      )}
+    >
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {note && <span className="shrink-0 text-meta text-(--color-text-muted)">{note}</span>}
+    </button>
   )
 }
 
 function GroupLabel({ children, first = false }: { children: string; first?: boolean }) {
   return (
     // A small muted label over its rows, not a bold row of its own.
-    <p className={cn('px-3 pb-1 text-meta text-(--color-text-muted) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
+    <p className={cn('px-3 pb-1 text-meta text-(--color-text-muted) select-none', first ? 'pt-1' : 'pt-4')}>
       {children}
     </p>
-  )
-}
-
-/** The rail's search: an icon that opens the same search in a dialog. */
-function RailSearch({ onOpen }: { onOpen: (hit: SettingsHit) => void }) {
-  const sections = useVisibleSettingsSections()
-  const search = useSettingsSearch(sections)
-  const [open, setOpen] = useState(false)
-  const choose = (hit: SettingsHit) => {
-    setOpen(false)
-    search.setQuery('')
-    onOpen(hit)
-  }
-  return (
-    <div className="flex justify-center settings-list:hidden">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button type="button" variant="quiet" size="icon" aria-label="Search settings" onClick={() => setOpen(true)}>
-              <Search size={ICON_SIZE} aria-hidden="true" />
-            </Button>
-          }
-        />
-        <TooltipContent side="right">Search settings</TooltipContent>
-      </Tooltip>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="md">
-          <DialogTitle>Search settings</DialogTitle>
-          <DialogDescription className="sr-only">Find a section or a single setting.</DialogDescription>
-          <div className="mt-3 max-h-[60vh] scroll-y">
-            <SettingsSearchField search={search} onOpen={choose} autoFocus />
-            <SettingsSearchResults search={search} onOpen={choose} />
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
   )
 }
 
@@ -191,7 +127,7 @@ function ModalSidebar({
   dragHandlers?: HTMLAttributes<HTMLElement>
 }) {
   const sections = useVisibleSettingsSections()
-  const counts = useSettingsSectionCounts()
+  const notes = useSettingsSectionNotes()
   const active = parentSection(section)
   const search = useSettingsSearch(sections)
 
@@ -199,31 +135,27 @@ function ModalSidebar({
     <nav
       data-settings-nav=""
       aria-label="Settings categories"
-      className={cn(
-        'hidden h-full w-12 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-2 pt-2 pb-4 select-none md:flex',
-        'settings-list:w-60 settings-list:px-2',
-      )}
+      className="flex h-full w-60 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-2 pt-2 pb-4 select-none settings-alone:hidden"
     >
       {titled && (
-        <h2 {...dragHandlers} className="px-3 pt-2 pb-3 text-title font-semibold text-(--color-text) settings-rail:sr-only">Settings</h2>
+        <h2 {...dragHandlers} className="px-3 pt-2 pb-3 text-title font-semibold text-(--color-text)">Settings</h2>
       )}
       {/* The search field's own gap sits over the first heading (General). */}
-      <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="mb-3 settings-rail:hidden" />
-      <RailSearch onOpen={onOpenHit} />
-      {search.searching && <SettingsSearchResults search={search} onOpen={onOpenHit} className="pt-0 settings-rail:hidden" />}
-      <div className={cn('flex flex-1 flex-col', search.searching && 'settings-list:hidden')}>
+      <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="mb-3" />
+      {search.searching && <SettingsSearchResults search={search} onOpen={onOpenHit} className="pt-0" />}
+      <div className={cn('flex flex-1 flex-col', search.searching && 'hidden')}>
         {SETTINGS_GROUPS.map((group, index) => {
           const items = sections.filter((s) => s.group === group.id)
           if (items.length === 0) return null
           // The footer group (About) sits apart at the bottom.
           if (group.id === 'footer') {
             return (
-              <div key={group.id} className="mt-auto flex flex-col gap-0.5 border-t border-(--color-border-subtle) pt-2 settings-list:pt-2">
+              <div key={group.id} className="mt-auto flex flex-col gap-0.5 border-t border-(--color-border-subtle) pt-2">
                 {items.map((item) => (
                   <SidebarRow
                     key={item.id}
                     item={item}
-                    count={counts[item.id]}
+                    note={notes[item.id]}
                     active={active === item.id}
                     onClick={() => onSelect(item.id)}
                   />
@@ -236,7 +168,6 @@ function ModalSidebar({
               key={group.id}
               role="group"
               aria-label={group.label ?? 'Pages'}
-              className="settings-rail:mt-2 settings-rail:border-t settings-rail:border-(--color-border-subtle) settings-rail:pt-2 settings-rail:first:mt-0 settings-rail:first:border-t-0 settings-rail:first:pt-0"
             >
               {group.label && <GroupLabel first={index === 0}>{group.label}</GroupLabel>}
               <div className="flex flex-col gap-0.5">
@@ -244,7 +175,7 @@ function ModalSidebar({
                   <SidebarRow
                     key={item.id}
                     item={item}
-                    count={counts[item.id]}
+                    note={notes[item.id]}
                     active={active === item.id}
                     onClick={() => onSelect(item.id)}
                   />
@@ -351,14 +282,25 @@ export function SettingsModal() {
   const pendingNavigation = useSettingsStore((s) => s.pendingNavigation)
   const resolveNavigation = useSettingsStore((s) => s.resolvePendingNavigation)
   const discards = useSettingsStore((s) => s.discards)
+  // A phone's Settings is a stack: the list, a section pushed over it. Back
+  // (Android's included, which reaches the overlay as Escape) climbs a level
+  // before it closes the sheet.
+  const phone = useIsPhone()
 
   // A search result for one setting opens its section, then scrolls to the
   // setting and focuses its control once the page has rendered it.
   const mainRef = useRef<HTMLElement>(null)
   const clearSearch = useRef<(() => boolean) | null>(null)
   const [reveal, setReveal] = useState<{ anchor: string; nonce: number } | null>(null)
+  // A page chosen from a list takes the focus; one that an unsaved draft
+  // holds back leaves it with the question.
+  const openPage = (next: SettingsSection) => {
+    setSection(next)
+    if (phone || useSettingsStore.getState().pendingNavigation) return
+    requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }))
+  }
   const openHit = (hit: SettingsHit) => {
-    setSection(hit.section)
+    openPage(hit.section)
     setReveal(hit.kind === 'setting' ? { anchor: hit.anchor, nonce: Date.now() } : null)
   }
   useEffect(() => {
@@ -373,17 +315,16 @@ export function SettingsModal() {
     return () => window.clearTimeout(timer)
   }, [open, reveal])
 
-  // Focus starts where a Settings window's does: in the search field, or,
-  // where the icon rail hides the field behind an icon, in the page itself.
-  // On Close (or a rail icon) it drew a ring and opened a tooltip the moment
-  // ⌘, opened Settings.
+  // Focus starts where a Settings window's does: in the search field that is
+  // on screen, or in the page when it stands alone. A phone's field would
+  // raise the keyboard, so a phone starts on the page.
   const initialFocus = useMemo(() => ({
     get current(): HTMLElement | null {
       const modal = document.querySelector<HTMLElement>('[data-settings-modal]')
-      const shown = (el: HTMLElement | null | undefined) => (el && el.getClientRects().length > 0 ? el : null)
-      return shown(modal?.querySelector<HTMLElement>('nav[aria-label="Settings categories"] input[type="search"]')) ?? shown(modal?.querySelector<HTMLElement>('main'))
+      const fields = phone ? [] : [...modal?.querySelectorAll<HTMLElement>('nav input[type="search"]') ?? []]
+      return [...fields, mainRef.current].find((el) => el && el.getClientRects().length > 0) ?? null
     },
-  }), [])
+  }), [phone])
   const atIndex = mobileView === 'index'
   // A page under a list is named for itself (Remote control under Account devices); an editor keeps its list's name, with its own as the page's title.
   const sectionLabel = section === 'account_devices-account' ? FEATURE_NAME : pageLabel(section)
@@ -392,25 +333,24 @@ export function SettingsModal() {
     if (backTarget === 'index') showIndex()
     else setSection(backTarget)
   }
-  // A phone's Settings is a stack: the list, a section pushed over it. Back
-  // (Android's included, which reaches the overlay as Escape) climbs a level
-  // before it closes the sheet.
-  const phone = useIsPhone()
   // A desktop window has no title band (mockup 7, option 1): "Settings" heads
   // the sidebar and Close sits in the page's corner. A phone, and a narrow or
   // short window where the page list stands alone, keep the band and its Back.
-  const banded = useIsMobile() || phone
+  const alone = useMediaQuery(SETTINGS_ALONE)
+  const short = useIsMobile()
+  const banded = alone || short || phone
   // The desktop app: the header's bare strip moves the window, as the chat header does.
   const dragHandlers = useTauriDrag()
 
   const page = (
-    <main
+    <section
       ref={mainRef}
+      aria-label={sectionLabel}
       // Focusable, so Settings can open with focus in the page.
       tabIndex={-1}
       className={cn(
         'relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page) outline-none',
-        atIndex && !phone && 'max-md:hidden',
+        atIndex && !phone && 'settings-alone:hidden',
         phone && 'h-full',
       )}
     >
@@ -426,7 +366,7 @@ export function SettingsModal() {
           setSection={setSection}
         />
       </div>
-    </main>
+    </section>
   )
 
   return (
@@ -452,8 +392,8 @@ export function SettingsModal() {
             // A phone's index carries a large title of its own.
             atIndex ? (phone ? '' : 'Settings') : phone ? sectionLabel : (
               <>
-                <span className="md:hidden">{sectionLabel}</span>
-                <span className="max-md:hidden">Settings</span>
+                <span className="settings-beside:hidden">{sectionLabel}</span>
+                <span className="settings-alone:hidden">Settings</span>
               </>
             )
           }
@@ -464,7 +404,7 @@ export function SettingsModal() {
             label: backTarget === 'index' ? 'Settings' : pageLabel(backTarget),
             onBack: goBack,
             // An editor shows its own "‹ Skills" where this one is hidden (EditorSubHeader).
-            className: 'md:hidden',
+            className: 'settings-beside:hidden',
           }}
         />}
 
@@ -474,7 +414,7 @@ export function SettingsModal() {
             <PhoneStack
               root={(
                 <div className="flex h-full min-w-0 flex-col overflow-hidden">
-                  <SettingsMobileIndex phone onSelect={(s) => setSection(s)} onOpenHit={openHit} clearSearchRef={clearSearch} />
+                  <SettingsMobileIndex phone onSelect={openPage} onOpenHit={openHit} clearSearchRef={clearSearch} />
                 </div>
               )}
               page={page}
@@ -486,11 +426,11 @@ export function SettingsModal() {
           </div>
         ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <ModalSidebar section={section} onSelect={(s) => setSection(s)} onOpenHit={openHit} titled={!banded} dragHandlers={dragHandlers} />
+          <ModalSidebar section={section} onSelect={openPage} onOpenHit={openHit} titled={!banded} dragHandlers={dragHandlers} />
 
           {atIndex && (
-            <div className="flex min-w-0 flex-1 flex-col overflow-hidden md:hidden">
-              <SettingsMobileIndex onSelect={(s) => setSection(s)} onOpenHit={openHit} />
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden settings-beside:hidden">
+              <SettingsMobileIndex onSelect={openPage} onOpenHit={openHit} />
             </div>
           )}
 

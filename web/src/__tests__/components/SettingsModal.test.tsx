@@ -12,10 +12,13 @@
  * shell (backdrop + panel), not section content.
  */
 import { describe, it, expect, afterEach, mock } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import React from 'react'
 import { act, fireEvent, render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@testing-library/jest-dom'
+
+import { SETTINGS_ALONE } from '@/components/settings/tokens'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -81,6 +84,9 @@ afterEach(() => {
   reduceMotion = false
   phone = false
 })
+
+/** The open page, beside the list. */
+const pane = () => document.querySelector('[data-settings-modal] section[aria-label]') as HTMLElement
 
 function renderModal() {
   const queryClient = new QueryClient({
@@ -201,7 +207,7 @@ describe('SettingsModal — one overlay frame', () => {
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
     expect(within(nav).getByRole('heading', { name: 'Settings' })).toBeTruthy()
     const close = screen.getByRole('button', { name: 'Close settings' })
-    expect(within(dialog).getByRole('main').contains(close)).toBe(true)
+    expect(pane().contains(close)).toBe(true)
   })
 
   it('keeps the bar with Done on a phone', () => {
@@ -310,11 +316,10 @@ describe('SettingsModal — nav search and groups', () => {
     expect(screen.getByText('tools')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
     expect(within(nav).getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-current', 'page')
-    // The open page reads at a glance: the selected fill, in bold.
-    expect(within(nav).getByRole('button', { name: 'Tools' }).className).toContain('bg-(--color-fill-selected)')
-    expect(within(nav).getByRole('button', { name: 'Tools' }).className).toContain('font-semibold')
-    expect(within(nav).getByRole('button', { name: 'Memory' }).className).not.toContain('font-semibold')
-    expect(within(screen.getByRole('main')).queryByRole('button', { name: /^Back to/ })).toBeNull()
+    // The open page has the same fill as the open session in the sidebar.
+    expect(within(nav).getByRole('button', { name: 'Tools' }).className.split(' ')).toContain('bg-(--bg-key)')
+    expect(within(nav).getByRole('button', { name: 'Memory' }).className.split(' ')).not.toContain('bg-(--bg-key)')
+    expect(within(pane()).queryByRole('button', { name: /^Back to/ })).toBeNull()
   })
 
   it('marks a skill editor under Skills, with its own Back and no second one', () => {
@@ -324,7 +329,7 @@ describe('SettingsModal — nav search and groups', () => {
     expect(screen.getByText('skill-edit')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
     expect(within(nav).getByRole('button', { name: 'Skills' })).toHaveAttribute('aria-current', 'page')
-    expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Back to Skills' })).toBeNull()
+    expect(within(pane()).queryByRole('button', { name: 'Back to Skills' })).toBeNull()
   })
 
   /** The sidebar's own search: the phone section list has one too, hidden by CSS from 768px up. */
@@ -377,18 +382,15 @@ describe('SettingsModal — nav search and groups', () => {
     expect(document.activeElement).toBe(sidebar().getByRole('searchbox', { name: 'Search settings' }))
   })
 
-  it('opens with focus in the page where the icon rail hides the search field', async () => {
-    const original = HTMLInputElement.prototype.getClientRects
-    // Hidden below 900px: no boxes.
-    HTMLInputElement.prototype.getClientRects = function () { return this.type === 'search' ? ([] as unknown as DOMRectList) : original.call(this) }
-    try {
-      useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
-      renderModal()
-      await frame()
-      expect(document.activeElement?.tagName).toBe('MAIN')
-    } finally {
-      HTMLInputElement.prototype.getClientRects = original
-    }
+  it('moves focus into the page it opened, so its first control is one Tab away', async () => {
+    useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
+    renderModal()
+    await frame()
+
+    act(() => { fireEvent.click(sidebar().getByRole('button', { name: 'Memory' })) })
+    await frame()
+    expect(document.activeElement === pane()).toBe(true)
+    expect(pane().getAttribute('aria-label')).toBe('Memory')
   })
 
   it('says when nothing matches', () => {
@@ -400,44 +402,25 @@ describe('SettingsModal — nav search and groups', () => {
   })
 })
 
-describe('SettingsModal — icon rail below 900px with a mouse', () => {
-  const sidebar = () => screen.getByRole('navigation', { name: 'Settings categories' })
-
-  it('collapses the sidebar to icons in a narrow mouse window and keeps each name for screen readers', () => {
-    useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
-    renderModal()
-
-    expect(sidebar().className).toContain('w-12')
-    expect(sidebar().className).toContain('settings-list:w-60')
-    const providers = within(sidebar()).getByRole('button', { name: 'Model providers' })
-    expect(providers.querySelector('span.settings-rail\\:sr-only')?.textContent).toBe('Model providers')
+describe('SettingsModal: a window too narrow for the list and a page', () => {
+  it('has the bar with Back to the list, as a phone does, and no second Close', () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: query === SETTINGS_ALONE, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      useSettingsStore.setState({ open: true, section: 'about', selectedName: null, mobileView: 'section' })
+      renderModal()
+      act(() => { fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' })) })
+      expect(useSettingsStore.getState().mobileView).toBe('index')
+      expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeTruthy()
+      expect(screen.getAllByRole('button', { name: 'Close settings' })).toHaveLength(1)
+    } finally {
+      window.matchMedia = original
+    }
   })
 
-  it('names a section in an app tooltip, with what it holds', async () => {
-    useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
-    renderModal()
-
-    const row = within(sidebar()).getByRole('button', { name: 'Model providers' })
-    expect(row.getAttribute('title')).toBeNull()
-    fireEvent.mouseEnter(row.parentElement as HTMLElement)
-    // The close button's own hint may be open too (it holds focus first).
-    await waitFor(() => {
-      const tips = [...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent ?? '')
-      expect(tips.some((t) => t.includes('Model providers') && t.includes('Providers, keys and accounts'))).toBe(true)
-    }, { timeout: 1500 })
-  })
-
-  it('keeps search reachable on the rail: an icon that opens it in a dialog', async () => {
-    useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
-    renderModal()
-
-    act(() => { fireEvent.click(within(sidebar()).getByRole('button', { name: 'Search settings' })) })
-    const dialog = await screen.findByRole('dialog', { name: 'Search settings' })
-    act(() => { fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'dark' } }) })
-    act(() => { fireEvent.click(within(dialog).getByRole('button', { name: 'Theme, in Appearance' })) })
-    expect(useSettingsStore.getState().section).toBe('appearance')
-    // A boolean, not the element: a failing `toBeNull` pretty-prints the whole DOM node.
-    await waitFor(() => expect(document.querySelector('[data-slot="dialog-content"]') === null).toBe(true))
+  it('asks the same question in the script as in the styles', () => {
+    const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
+    expect(css).toContain(`@custom-variant settings-alone {\n  @media ${SETTINGS_ALONE} {`)
   })
 })
 

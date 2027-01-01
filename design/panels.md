@@ -140,11 +140,11 @@ primitives in `components/ui/`:
 Settings adds its own shell on top:
 
 - **Layout.** From `md:` up a 240px sidebar of inset 32px rows sits beside
-  the page. The open page's row has the selected fill and bold text; the
-  headings over the rows are small muted labels (`text-meta`, subtle), not
+  the page. The open page's row has the fill of the open session in the
+  sidebar; the headings over the rows are small muted labels (`text-meta`, subtle), not
   titles. Each page has an `h1` header (`TEXT.pageTitle`, `text-page-title`,
   a description, and right-aligned actions) and a body column that starts
-  36px from the sidebar and takes the pane's full width, never centred
+  32px from the sidebar and takes the pane's full width, never centred
   (`SettingsPage`, `PAGE_BODY`); the overlay's own width cap bounds it, and
   a page description keeps the prose measure.
   The save bar spans the pane, with its words and buttons in that same
@@ -197,7 +197,8 @@ Settings adds its own shell on top:
 ### Counts, saving, loading, deleting and search
 
 - **Counts.** A group says its size after its name, "Connected
-  2", "Skills 3"; nothing for none. One helper (`lib/plural`) writes "1 key"
+  2", "Skills 3"; nothing for none, and nothing beside a page's name in the
+  list, which speaks only when a page needs you ("1 needs sign-in"). One helper (`lib/plural`) writes "1 key"
   and "3 keys".
 - **One save rule.** A page of fields keeps a draft and saves from the save
   bar (`SaveBar`: Save, ⌘S, "Discard…" asks "Discard changes?"); when Save
@@ -221,8 +222,9 @@ Settings adds its own shell on top:
   name is its label for screen readers. "Search settings" finds single settings (`settings-index.ts`),
   not only pages; a hit opens the page, scrolls to the setting and focuses
   it. The phone page list has the same field. In a mouse window below
-  900px the nav is an icon rail whose search opens in a dialog; a touch
-  screen keeps the labelled list at every width.
+  900px, and any under 768px, the list stands alone with its names and a page
+  opens over it, as on a phone (`settings-alone:`).
+- **Focus.** Choosing a page moves focus into it.
 
 ### Models, Agents and Local servers
 

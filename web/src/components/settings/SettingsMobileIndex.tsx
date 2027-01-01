@@ -19,7 +19,7 @@ import type { SettingsSection } from '@/stores/useSettingsStore'
 import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from '@/components/settings/SettingsSearch'
 import type { SettingsHit } from '@/components/settings/settings-index'
 import { PAGE_BODY } from '@/components/settings/tokens'
-import { useSettingsSectionCounts, useVisibleSettingsSections } from '@/components/settings/useVisibleSections'
+import { useSettingsSectionNotes, useVisibleSettingsSections } from '@/components/settings/useVisibleSections'
 import { cn } from '@/lib/utils'
 
 export function SettingsMobileIndex({
@@ -37,7 +37,7 @@ export function SettingsMobileIndex({
   clearSearchRef?: RefObject<(() => boolean) | null>
 }) {
   const sections = useVisibleSettingsSections()
-  const counts = useSettingsSectionCounts()
+  const notes = useSettingsSectionNotes()
   const search = useSettingsSearch(sections)
   const openHit = onOpenHit ?? ((hit: SettingsHit) => onSelect(hit.section))
   const { searching, setQuery } = search
@@ -67,7 +67,7 @@ export function SettingsMobileIndex({
               key={item.id}
               label={item.label}
               hint={phone ? undefined : item.description}
-              count={counts[item.id]}
+              count={notes[item.id]}
               leading={phone ? (
                 <span
                   data-settings-tile=""

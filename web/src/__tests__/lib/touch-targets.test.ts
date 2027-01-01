@@ -185,9 +185,8 @@ describe('controls that measured under the size rule', () => {
   })
 
   it('names the Settings sections on every touch screen, which has no tooltip to show them', () => {
-    // The icon rail needs a mouse (or no pointer at all); the labelled list takes every touch screen.
-    expect(css).toMatch(/@custom-variant settings-rail \{\s*@media \(max-width: 899px\) and \(pointer: fine\), \(max-width: 899px\) and \(pointer: none\) \{/)
-    expect(css).toMatch(/@custom-variant settings-list \{\s*@media \(min-width: 900px\), \(pointer: coarse\) \{/)
+    // The list keeps its names at every width: beside the page, or alone.
+    expect(css).toMatch(/@custom-variant settings-beside \{\s*@media \(min-width: 900px\), \(min-width: 768px\) and \(pointer: coarse\) \{/)
     expect(src('SettingsModal.tsx')).not.toMatch(/max-\[899px\]|min-\[900px\]/)
   })
 

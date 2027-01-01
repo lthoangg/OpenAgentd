@@ -145,7 +145,7 @@ function SettingsPageHeader({
   return (
     <header className="flex flex-col gap-3 pt-6 pb-6 sm:flex-row sm:items-start sm:gap-6 md:pt-8 md:pb-8">
       <div className="min-w-0 flex-1">
-        <h1 className={cn('max-md:sr-only', TEXT.pageTitle)}>{title}</h1>
+        <h1 className={cn('settings-alone:sr-only', TEXT.pageTitle)}>{title}</h1>
         {description && (
           <div className={cn('max-w-prose md:mt-2', TEXT.body)}>{description}</div>
         )}

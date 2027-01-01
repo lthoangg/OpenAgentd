@@ -64,17 +64,18 @@
     @slot;
   }
 }
-/* Settings' sidebar (SettingsModal). An icon rail in a narrow mouse window,
- * where a tooltip names each icon; a labelled list from 900px, and on every
- * touch screen, which has no tooltip (an upright iPad is 820px wide). The
- * three pointer values are exhaustive, so exactly one of the two applies. */
-@custom-variant settings-rail {
-  @media (max-width: 899px) and (pointer: fine), (max-width: 899px) and (pointer: none) {
+/* Settings (SettingsModal) stands its page list alone, and a page over it,
+ * where the two do not fit side by side: under 768px, and under 900px with a
+ * mouse. An upright iPad (820px) keeps them beside each other. The pointer
+ * values are exhaustive, so exactly one of the two applies; the first is also
+ * SETTINGS_ALONE in `settings/tokens.ts`. */
+@custom-variant settings-alone {
+  @media (max-width: 767px), (max-width: 899px) and (pointer: fine), (max-width: 899px) and (pointer: none) {
     @slot;
   }
 }
-@custom-variant settings-list {
-  @media (min-width: 900px), (pointer: coarse) {
+@custom-variant settings-beside {
+  @media (min-width: 900px), (min-width: 768px) and (pointer: coarse) {
     @slot;
   }
 }

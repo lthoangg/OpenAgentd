@@ -47,7 +47,7 @@ export default async function settings({ page, expect, step, open, phone, api })
     await step("a desktop Settings has no title band: Settings heads the sidebar, Close sits in the page", async () => {
       const nav = dialog.getByRole("navigation", { name: "Settings categories" })
       await expect(nav.getByRole("heading", { name: "Settings" })).toBeVisible()
-      await expect(dialog.getByRole("main").getByRole("button", { name: "Close settings" })).toBeVisible()
+      await expect(dialog.getByRole("button", { name: "Close settings" })).toBeVisible()
       // The open page reads at a glance in the sidebar.
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
     })

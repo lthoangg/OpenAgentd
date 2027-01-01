@@ -78,7 +78,7 @@ export function EditorSubHeader({
       {onBack && (
         // Where Settings has its bar (a phone, a narrow window) its ‹ is this
         // Back: one way up, not a second "‹ Skills" under it.
-        <div className={cn(PAGE_BODY, 'pt-4 max-md:hidden')}>
+        <div className={cn(PAGE_BODY, 'pt-4 settings-alone:hidden')}>
           <Button type="button" variant="quiet" className="-ml-3" aria-label={`Back to ${parent}`} onClick={onBack}>
             <ChevronLeft size={12} className="size-3" aria-hidden="true" />
             {parent}

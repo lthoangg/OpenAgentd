@@ -724,10 +724,10 @@ async fn undo_ends_a_goal_only_when_it_takes_back_the_approval() {
 }
 
 /// Compaction summarizes the goal's rules note like any message, so the
-/// summary request matches the turn's prompt cache. The summarizer reads the
-/// note and is told to carry an active goal forward verbatim.
+/// summary request matches the turn's prompt cache, and restates the rules
+/// from the goal's row after the summary.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn compaction_hands_the_goal_rules_to_the_summary() {
+async fn compaction_restates_the_goal_rules_after_the_summary() {
     let mut turns = vec![];
     for (id, said) in [("a", "One."), ("b", "Two."), ("c", "Three.")] {
         turns.extend([MockProvider::tool_call(id, "work", "{}"), MockProvider::text(said)]);
@@ -746,11 +746,12 @@ async fn compaction_hands_the_goal_rules_to_the_summary() {
     let calls = h.mock.calls.lock().unwrap().clone();
     let summary_request: Vec<String> = calls[6].0.iter().filter_map(|m| m.content().map(String::from)).collect();
     assert!(summary_request.iter().any(|c| c.contains("<objective>\nmake it work\n</objective>")), "the summarizer reads the goal rules");
-    assert!(summary_request.last().unwrap().contains("`<session_goal>` note appears above"), "the summarizer is told to carry the goal forward");
     let read: Vec<String> = calls[7].0.iter().filter_map(|m| m.content().map(String::from)).collect();
     let read = read.join("\n\n");
     assert!(read.contains("Summary: three steps of work are done."), "the turn reads the summary: {read}");
-    assert!(h.notes(goal::GOAL_NOTE_KEY).await.is_empty(), "the summary replaces the rules note in the window");
+    let (summary, rules) = (read.find("Summary: three steps").unwrap(), read.find("<objective>\nmake it work\n</objective>").expect("the rules are restated"));
+    assert!(summary < rules && read.matches("<objective>").count() == 1, "once, after the summary: {read}");
+    assert!(h.notes(goal::GOAL_NOTE_KEY).await.is_empty(), "the first note left the window");
 }
 
 /// A summary takes the calls it covers out of the model's view, not out of

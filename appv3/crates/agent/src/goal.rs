@@ -6,9 +6,9 @@
 //!   review route stores the goal with the plan's Done when as its objective
 //!   ([`AgentSession::start_goal_from_plan`]) and saves the rules in a pinned
 //!   note ([`note_text`]); the goal's work is what follows that note.
-//!   Compaction summarises a live goal's note like any message: the summary
-//!   prompts tell the summariser to copy it verbatim under `## Goal`, and
-//!   that is how the rules outlive it. The note is released (unpinned) once
+//!   Compaction summarises the note like any message and, while the goal is
+//!   live, restates its rules after the summary from the goal's row
+//!   ([`carry_note`]). The note is released (unpinned) once
 //!   the goal is no longer live, and a short `<goal_ended>` note follows it
 //!   ([`release_ended_notes`]).
 //! - **Turns:** a lead turn that starts while the goal is active is a goal
@@ -24,8 +24,8 @@
 //! - **Done:** the agent calls `update_goal`. A `complete` claim is checked
 //!   by one extra model request over the session's own history and request
 //!   frame (system prompt and tools), so the provider's prompt cache covers
-//!   it, plus a hidden `<goal_check>` message that also carries the task
-//!   board. Nothing of the check is saved to the transcript; the verdict goes
+//!   it, plus a hidden `<goal_check>` message with the record of what ran
+//!   ([`check::runtime_log`]). Nothing of the check is saved to the transcript; the verdict goes
 //!   on the goal row.
 //! - **Telemetry:** a goal turn's `agent_run` span names its goal and turn
 //!   ([`run_span_attrs`]), and each check request gets a `goal_check` span
@@ -114,6 +114,25 @@ pub fn publish(session_id: &str, goal: Option<&SessionGoal>) {
 pub fn note_text(objective: &str, allow_questions: bool) -> String {
     let questions = crate::prompts::s(if allow_questions { "goal_questions_on" } else { "goal_questions_off" });
     crate::prompts::s("goal_note").replace("{questions}", questions).replace("{objective}", &fence(objective.trim(), &NOTE_TAGS))
+}
+
+/// `extra` key of the note compaction writes from [`carry_note`]. Not
+/// [`GOAL_NOTE_KEY`]: that marks where the goal's work starts, and each note
+/// with it gets an end note of its own.
+pub const GOAL_CARRY_KEY: &str = "goal_carried";
+
+/// The rules of the session's live goal, for the note after a summary: as
+/// the goal's row has them now, and whether it is paused.
+pub async fn carry_note(pool: &DbPool, session_id: &str) -> Option<String> {
+    let goal = match db::live_session_goal(pool, session_id).await {
+        Ok(goal) => goal?,
+        Err(e) => {
+            tracing::warn!("goal_load_failed session_id={} error={}", session_id, e);
+            return None;
+        }
+    };
+    let rules = note_text(&goal.objective, rs::goal_settings().allow_questions);
+    Some(if goal.is_active() { rules } else { format!("{rules}\n{}", crate::prompts::s("goal_paused_note")) })
 }
 
 /// Where the plan a goal runs stands: what its reminders point at and what

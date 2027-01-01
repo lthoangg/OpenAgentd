@@ -246,6 +246,8 @@ pub struct SummarizationHook {
     pending: Mutex<bool>,
     /// Session artifacts directory holding `plan.md`; see [`crate::plan`].
     plan_dir: Option<PathBuf>,
+    /// Where the session's goal is read, for a session that can have one.
+    goals: Option<appv3_db::DbPool>,
     on_summary: Option<OnSummary>,
     /// A delegated session keeps its task brief verbatim.
     keep_brief: bool,
@@ -286,6 +288,7 @@ pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, mode
         at_last_summary: Mutex::new(0),
         pending: Mutex::new(false),
         plan_dir: None,
+        goals: None,
         on_summary: None,
         keep_brief: false,
         guard: None,
@@ -480,7 +483,7 @@ fn carry_plan(state: &mut AgentState, summary_at: usize, note: Option<String>) -
 pub const BACKGROUND_COMMANDS_KEY: &str = "background_commands";
 
 /// Place `note` (what only the runtime knows is still under way: background
-/// commands, delegated work) right after the newest summary, marked with
+/// commands, delegated work, a live goal) right after the newest summary, marked with
 /// `key`. It is not pinned: the next compaction summarises it and writes a
 /// fresh one for what is still under way then.
 fn carry_after_summary(state: &mut AgentState, note: Option<String>, key: &str) -> bool {
@@ -503,6 +506,12 @@ impl SummarizationHook {
 
     pub fn with_plan_dir(mut self, dir: PathBuf) -> Self {
         self.plan_dir = Some(dir);
+        self
+    }
+
+    /// Restate the rules of the session's live goal after each summary.
+    pub fn with_goals(mut self, pool: appv3_db::DbPool) -> Self {
+        self.goals = Some(pool);
         self
     }
 
@@ -728,6 +737,11 @@ impl SummarizationHook {
         };
         carry_after_summary(state, delegated, crate::delegation::carry::KEY);
         carry_after_summary(state, ctx.session_id.as_deref().and_then(crate::background_commands::carry_note), BACKGROUND_COMMANDS_KEY);
+        let goal = match (&self.goals, ctx.session_id.as_deref()) {
+            (Some(pool), Some(sid)) => crate::goal::carry_note(pool, sid).await,
+            _ => None,
+        };
+        carry_after_summary(state, goal, crate::goal::GOAL_CARRY_KEY);
         *self.at_last_summary.lock().unwrap() = state.messages.len();
         span.set_attr("summarization.summary_length", text.chars().count());
         span.set_attr("summarization.plan_carried", plan_carried);

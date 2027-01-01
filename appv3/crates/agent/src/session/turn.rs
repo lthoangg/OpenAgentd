@@ -520,7 +520,7 @@ impl AgentSession {
         if let Some(h) = build_summarization_hook(provider_for_hooks.clone(), agent_mode, effective_model.as_deref(), provider_for_hooks.support_interrupt()) {
             let h = h.with_guard(self.compaction.clone());
             let h = if is_lead {
-                let mut h = h.with_plan_dir(appv3_tools::paths::session_artifacts_dir(Some(&sid)));
+                let mut h = h.with_plan_dir(appv3_tools::paths::session_artifacts_dir(Some(&sid))).with_goals(self.pool.clone());
                 if let Some(retitle) = build_summary_retitle(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
                     h = h.with_on_summary(retitle);
                 }

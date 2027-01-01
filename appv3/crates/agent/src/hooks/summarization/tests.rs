@@ -56,6 +56,7 @@ fn hook_with(provider: Arc<MockProvider>) -> SummarizationHook {
         at_last_summary: Mutex::new(0),
         pending: Mutex::new(false),
         plan_dir: None,
+        goals: None,
         on_summary: None,
         keep_brief: false,
         guard: None,
@@ -536,14 +537,54 @@ async fn live_goal_note_is_summarised_like_any_message() {
     assert!(!find(&state, &note_text).1.meta().pinned);
 }
 
-/// The goal note is compacted like any message, so the summary carries
-/// an active goal's rules forward.
+/// The goal's rules come back from its row ([`crate::goal::carry_note`]), so
+/// a summary that copied them too would leave two versions of them.
 #[test]
-fn summary_prompts_carry_an_active_goal_note_forward() {
+fn summary_prompts_leave_the_goal_note_to_the_runtime() {
     for key in ["summary_coding", "summary_chat"] {
-        assert!(prompts::s(key).contains("`<session_goal>`"), "{key} does not carry the goal note");
+        assert!(prompts::s(key).contains("Do not copy a `<session_goal>` note"), "{key}");
+        assert!(!prompts::s(key).contains("copied verbatim, tags included") && !prompts::s(key).contains("copy that note verbatim"), "{key}");
     }
     assert!(prompts::s("runtime_notes").contains("`<session_goal>`"));
+}
+
+/// Each summary is followed by the rules of the goal the session has then,
+/// from the goal's row: what the summariser wrote does not decide them.
+#[tokio::test]
+async fn compaction_restates_only_a_live_goal() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = appv3_db::create_pool(dir.path().join("t.db")).await.unwrap();
+    let sid = uuid::Uuid::now_v7().to_string();
+    let ctx = RunContext { session_id: Some(sid.clone()), ..ctx() };
+    let hook = hook_with(Arc::new(MockProvider::new((1..=5).map(|n| MockProvider::text(&format!("Summary {n}."))).collect()))).with_goals(pool.clone());
+    let mut state = AgentState::new(vec![ChatMessage::user("Go."), ChatMessage::assistant("Working.")], String::new());
+    // The visible goal notes after one more summary, which must be read after it.
+    let restated = async |state: &mut AgentState| -> Vec<String> {
+        state.messages.push(ChatMessage::assistant("More work."));
+        assert!(hook.summarise(&ctx, state, "sys").await);
+        let shown = state.messages_for_llm();
+        let summary = shown.iter().rposition(|m| m.meta().is_summary()).unwrap();
+        let notes: Vec<usize> = (0..shown.len()).filter(|&i| shown[i].content().is_some_and(|c| c.contains("<session_goal>"))).collect();
+        assert!(notes.iter().all(|&i| i > summary), "read after the summary");
+        notes.into_iter().map(|i| shown[i].content().unwrap().to_string()).collect()
+    };
+    assert!(restated(&mut state).await.is_empty(), "no goal, no note");
+
+    let mut goal = appv3_db::insert_session_goal(&pool, &sid, "tests pass", 50).await.unwrap();
+    for _ in 0..2 {
+        let notes = restated(&mut state).await;
+        assert_eq!(notes.len(), 1, "one current copy, however many summaries");
+        assert!(notes[0].contains("<objective>\ntests pass\n</objective>") && !notes[0].contains("<goal_paused>"), "{}", notes[0]);
+    }
+
+    (goal.status, goal.pause_reason) = ("paused".into(), Some("user".into()));
+    let mut goal = appv3_db::save_session_goal(&pool, &goal).await.unwrap().unwrap();
+    let paused = restated(&mut state).await;
+    assert!(paused.len() == 1 && paused[0].contains("<goal_paused>"), "{paused:?}");
+
+    (goal.status, goal.pause_reason, goal.ended_at) = ("achieved".into(), None, Some(goal.updated_at.clone()));
+    appv3_db::save_session_goal(&pool, &goal).await.unwrap().unwrap();
+    assert!(restated(&mut state).await.is_empty(), "an ended goal is not restated");
 }
 
 #[tokio::test]

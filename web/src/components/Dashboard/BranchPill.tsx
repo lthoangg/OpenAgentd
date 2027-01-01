@@ -11,6 +11,7 @@
  */
 import { useRef, useState, type CSSProperties } from 'react'
 import { GitBranch, MoreHorizontal } from 'lucide-react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { ContextMenu } from '@/components/ui/menu/context-menu'
 import { MenuAction } from '@/components/ui/menu/menu-action'
 import { cn } from '@/lib/utils'
@@ -91,7 +92,7 @@ export function BranchPill({
         className={cn('flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-3 pr-1 text-left', touch && 'pr-3', PRESS)}
       >
         {!node.chat && node.branch && <GitBranch aria-hidden="true" className="size-4 shrink-0" />}
-        <span className={cn('min-w-[4.5em] flex-1 truncate', !node.branch && 'text-(--color-text-muted)')}>{label}</span>
+        <MiddleCut text={label} className={cn('min-w-[4.5em] flex-1', !node.branch && 'text-(--color-text-muted)')} />
         {pillTags(node).map((tag) => (
           <span key={tag.text} className={cn('shrink-0 rounded-xs px-2 font-sans text-meta', tag.warn ? 'bg-(--color-warning-subtle) text-(--accent-orange-text)' : 'bg-(--bg-key) text-(--color-text-muted)')}>{tag.text}</span>
         ))}

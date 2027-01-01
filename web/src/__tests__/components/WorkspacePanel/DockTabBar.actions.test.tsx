@@ -132,7 +132,7 @@ describe('tab titles', () => {
   it('sets file names in mono and terminals in the words font, as views', () => {
     const terminal = { id: 'terminal:1', type: 'terminal', title: 'Terminal 1', termId: '1' } as DockTab
     const { container } = renderStrip({ tabs: [tab('a.ts'), terminal], activeTabId: 'a.ts' })
-    expect(container.querySelector('[data-dock-tab="a.ts"] span.truncate')!.className).toContain('font-mono')
+    expect(container.querySelector('[data-dock-tab="a.ts"] [data-middle-cut]')!.className).toContain('font-mono')
     const termTitle = Array.from(container.querySelectorAll('[data-dock-tab="terminal:1"] span.truncate'))
     expect(termTitle.length).toBeGreaterThan(0)
     for (const span of termTitle) expect(span.className).not.toContain('font-mono')

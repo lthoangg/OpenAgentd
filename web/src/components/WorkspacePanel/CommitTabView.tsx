@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { CopyButton } from '@/components/ui/copy-button'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { DiffPreview } from '../viewers/DiffPreview'
@@ -128,7 +129,7 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
                   aria-hidden="true"
                 />
                 <FileTypeIcon name={file.path} size={16} />
-                <span className="min-w-0 flex-1 truncate font-mono">{file.path}</span>
+                <MiddleCut text={file.path} className="flex-1 font-mono" />
                 <ChangeCounts file={file} />
               </button>
               {open && (body

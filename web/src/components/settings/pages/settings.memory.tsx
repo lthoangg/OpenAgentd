@@ -22,6 +22,7 @@ import {
 } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Input } from '@/components/ui/input'
@@ -314,7 +315,7 @@ export function MemorySettingsPage() {
                   : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               )}
             >
-              <span className={cn('min-w-0 flex-1 truncate font-mono', isPhone ? 'text-xs' : 'text-meta')}>{p.path}</span>
+              <MiddleCut text={p.path} className={cn('flex-1 font-mono', isPhone ? 'text-xs' : 'text-meta')} />
               {(() => {
                 const room = pageRoom(p)
                 return room && (

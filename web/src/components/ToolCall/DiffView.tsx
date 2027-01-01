@@ -1,5 +1,6 @@
 import { formatInt } from '@/utils/format'
 import { useMemo, useState } from 'react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { DiffMark } from '@/components/viewers/DiffMark'
 import { parseDiffMeta, parsePatchText, type DiffLine, type FileDiff } from './diffUtils'
@@ -162,11 +163,11 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
         aria-expanded={expanded}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} diff for ${path}`}
       >
-        <span className="min-w-0 truncate" title={path}>{path}</span>
+        <span className="min-w-0" title={path}><MiddleCut text={path} /></span>
         {moveTo && (
           <>
             <span className="shrink-0 font-sans text-(--color-text-muted)">to</span>
-            <span className="min-w-0 truncate" title={moveTo}>{moveTo}</span>
+            <span className="min-w-0" title={moveTo}><MiddleCut text={moveTo} /></span>
           </>
         )}
         {(additions > 0 || deletions > 0) && (

@@ -5,6 +5,7 @@
  */
 import { useContext } from 'react'
 
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { cn } from '@/lib/utils'
 import { FileRefContext } from '../FileRefLink'
 import { FileTypeIcon } from '../FileTypeIcon'
@@ -27,7 +28,7 @@ export function TurnFileList({ id, files }: { id: string; files: readonly Change
         const content = (
           <>
             <FileTypeIcon name={file.path} size={16} />
-            <span className="min-w-0 flex-1 truncate font-mono">{file.path}</span>
+            <MiddleCut text={file.path} className="flex-1 font-mono" />
             <ChangeCounts file={file} />
           </>
         )

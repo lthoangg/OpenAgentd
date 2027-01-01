@@ -51,6 +51,7 @@ import { ImageViewChip } from './ImageViewChip'
 import { parseImageRead } from './imageRead'
 import { TOOL_CHIP_CLASS } from './chipStyles'
 import { CopyButton } from '@/components/ui/copy-button'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { SectionHeader } from './SectionHeader'
 import { ToolRow } from './ToolRow'
 import { subscribeLiveClock } from './liveClock'
@@ -212,7 +213,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // (`now`, below) doesn't re-run a full JSON.parse and, for edit/patch/
   // write, an O(oldLines*newLines) diff on every tick for the entire
   // lifetime of a running tool call just to redraw the duration label.
-  const { header, headerTitle, fullTarget, language, suppressResult } =
+  const { header, headerTitle, fileName, fullTarget, language, suppressResult } =
     useMemo(() => getToolDisplay(name, args), [name, args])
   // `web` shows its result as a search's hits or a fetched page, by its arguments.
   const resultTool = name === 'web' ? webHalf(args) : name
@@ -439,16 +440,16 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             // Running: a light sweeps over the name and its target, as one
             // run of words so the sweep crosses both at once; the meta
             // column's timer counts. The target sits where it will rest.
-            <span className="min-w-0 truncate font-mono oa-shimmer" data-tool-running="">
+            <span className={cn('min-w-0 font-mono oa-shimmer', fileName ? 'flex' : 'truncate')} data-tool-running="">
               {displayName}
-              {visibleHeader && <span className="ml-2">{visibleHeader}</span>}
+              {fileName ? <MiddleCut text={fileName} className="ml-2" /> : visibleHeader && <span className="ml-2">{visibleHeader}</span>}
               <span className="sr-only"> running</span>
             </span>
           ) : (
             <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           )}
           {!looksRunning && visibleHeader && (
-            <span className="min-w-0 truncate font-mono text-(--color-text)">{visibleHeader}</span>
+            <span className="min-w-0 truncate font-mono text-(--color-text)">{fileName ? <MiddleCut text={fileName} /> : visibleHeader}</span>
           )}
           {/* A file edit's lines added and removed sit right after what it
               changed; the time stays at the right edge. */}

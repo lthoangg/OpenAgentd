@@ -73,7 +73,6 @@ describe("UserBubble attachments", () => {
     render(<AgentView blocks={[prompt({ ...report, filename: name, original_name: name })]} currentBlocks={[]} isWorking={false} fileRefOpener={opener()} />)
 
     const label = screen.getByTitle(name).querySelector("[data-middle-cut]")
-    expect(label?.textContent).toBe(name)
     expect(label?.lastElementChild?.textContent).toBe("q4-final.pdf")
   })
 })

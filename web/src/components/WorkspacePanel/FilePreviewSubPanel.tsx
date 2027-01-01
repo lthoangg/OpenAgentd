@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AppWindow, Download, RefreshCw, Search } from 'lucide-react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -159,7 +160,7 @@ function FilePathLabel({ workspace, path, deleted, mobile }: { workspace: string
               className="flex min-w-0 cursor-default items-baseline gap-2 rounded-control text-left font-mono text-xs outline-none focus-key:bg-(--color-fill-hover)"
               aria-label={`File path ${path}`}
             >
-              <span className="min-w-0 truncate text-(--color-text)">{fileBaseName(path)}</span>
+              <MiddleCut text={fileBaseName(path)} className="text-(--color-text)" />
               {dir && <span className="min-w-0 shrink-[4] truncate text-meta text-(--color-text-muted)">{dir}</span>}
             </LongPressButton>
           }

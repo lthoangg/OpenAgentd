@@ -55,10 +55,11 @@ describe('HeaderCrumb', () => {
     // Next to the others' shrink its own is nothing: it is the last to lose a letter.
     expect(title.className).toMatch(/\bshrink\b/)
     const parts = Array.from(crumb.querySelectorAll('[data-header-crumb-part]'))
-    expect(parts.map((part) => part.textContent)).toEqual(['a-folder-with-a-very-long-name', 'feature/PAY-1234-round-the-checkout-total'])
+    expect(parts.map((part) => part.querySelector('.sr-only')?.textContent)).toEqual(['a-folder-with-a-very-long-name', 'feature/PAY-1234-round-the-checkout-total'])
     for (const part of parts) {
       expect(part.closest('.shrink-99999')).not.toBeNull()
-      expect(part.querySelector('[data-middle-cut]')!.children).toHaveLength(2)
+      // Cut in the middle: what is left at the end is the part that differs.
+      expect(part.querySelector('[data-middle-cut]')!.lastElementChild!.className).toContain('shrink-0')
     }
   })
 

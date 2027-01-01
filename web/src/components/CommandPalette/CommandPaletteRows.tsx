@@ -2,6 +2,7 @@
 import { ChevronRight } from 'lucide-react'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { SessionStatusMark } from '@/components/Sidebar/SessionStatusMark'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Kbd } from '@/components/ui/kbd'
 import { MatchMarks } from '@/components/ui/text/match-marks'
 import { hoverIntent } from '@/hooks/use-hover-intent'
@@ -41,15 +42,13 @@ export function FileRow({ id, file, idx, isActive, onRun, onActivate }: FileRowP
       className={PALETTE_ROW_CLASS}
     >
       <div className="min-w-0 flex-1 overflow-hidden">
-        <span className={`block truncate font-mono text-xs ${file.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>
-          {file.name}
-        </span>
+        <MiddleCut text={file.name} className={`font-mono text-xs ${file.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`} />
         {file.path !== file.name && (
           <span
-            className="block truncate font-mono text-xs md:text-meta text-(--color-text-muted)"
+            className="block font-mono text-xs md:text-meta text-(--color-text-muted)"
             title={file.path}
           >
-            {file.path}
+            <MiddleCut text={file.path} />
           </span>
         )}
       </div>

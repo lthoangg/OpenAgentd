@@ -17,6 +17,7 @@
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -90,7 +91,7 @@ export function EditorSubHeader({
         {leading}
         <div className="min-w-0 flex-1">
           <h1 className={cn('truncate', TEXT.pageTitle)}>{name}</h1>
-          {path && <p className={cn('truncate font-mono', TEXT.hint)}>{path}</p>}
+          {path && <p className={cn('font-mono', TEXT.hint)}><MiddleCut text={path} /></p>}
         </div>
 
         {showToggle && (

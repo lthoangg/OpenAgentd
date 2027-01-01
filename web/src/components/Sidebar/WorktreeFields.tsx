@@ -5,6 +5,7 @@
  * line; "Change" opens a field for the case where it should differ.
  */
 import { useId, useState } from 'react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -13,8 +14,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 const INPUT_CLASS = 'font-mono'
 /** The label column: every label the same size, tone and width, so the values line up. */
 const LABEL_CLASS = 'text-xs text-(--color-text-muted)'
-/** A value shown as text: the path or branch, cut at the end with the full one in its tooltip. */
-const VALUE_CLASS = 'block min-w-0 truncate font-mono text-xs text-(--color-text)'
+/** A value shown as text: the path or branch. */
+const VALUE_CLASS = 'block min-w-0 font-mono text-xs text-(--color-text)'
 
 /** The branch the server gives a worktree named ``name`` when none is sent (``worktrees.rs``: slug, then ``openagentd/``). */
 export function defaultWorktreeBranch(name: string): string {
@@ -45,7 +46,7 @@ export function WorktreeFields({ source, name, branch, onNameChange, onBranchCha
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"
-              render={<span data-worktree-source="" className={VALUE_CLASS}>{source}</span>}
+              render={<span data-worktree-source="" className={VALUE_CLASS}><MiddleCut text={source} /></span>}
             />
             <TooltipContent>{source}</TooltipContent>
           </Tooltip>
@@ -79,7 +80,7 @@ export function WorktreeFields({ source, name, branch, onNameChange, onBranchCha
         <>
           <span className={LABEL_CLASS}>Branch</span>
           <span className="flex min-w-0 items-center gap-2">
-            <span className={VALUE_CLASS}>{derived}</span>
+            <span className={VALUE_CLASS}><MiddleCut text={derived} /></span>
             <Button
               type="button"
               variant="link"

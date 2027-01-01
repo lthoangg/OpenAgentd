@@ -23,6 +23,7 @@ import { ApiValidationError, type AgentFileRef, type AgentPlace, type AgentProfi
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useChatWorkspace } from '@/queries/useChatWorkspace'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Chip } from '@/components/ui/chip'
@@ -410,7 +411,7 @@ export function AgentsSettingsPage() {
               <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-(--color-border-subtle) pr-2 pl-4 select-none">
                 <div className="flex min-w-0 items-baseline gap-2">
                   <span className="shrink-0 font-mono text-xs text-(--color-text)">{selected.ref.file}</span>
-                  <span className="hidden min-w-0 truncate font-mono text-meta text-(--color-text-muted) md:block">{fileData?.path}</span>
+                  <span className="hidden min-w-0 font-mono text-meta text-(--color-text-muted) md:block"><MiddleCut text={fileData?.path ?? ''} /></span>
                   {readOnly && fileData && <Chip>Read-only</Chip>}
                   {isDirty && <span className="text-meta text-(--color-text-muted)">Unsaved</span>}
                 </div>

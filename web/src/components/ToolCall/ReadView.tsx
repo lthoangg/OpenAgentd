@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Collapsible } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -67,7 +68,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
           aria-expanded={expanded}
           aria-label="Collapse read result"
         >
-          <span className="truncate">{path}</span>
+          <MiddleCut text={path} />
         </button>
         <span className="shrink-0 px-1 font-sans text-meta font-normal tabular-nums text-(--color-text-muted)">
           {loading ? <Skeleton role="status" aria-label="Loading lines" tone="filled" className="inline-block h-3 w-16 align-middle" /> : label}

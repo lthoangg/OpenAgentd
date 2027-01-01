@@ -66,7 +66,8 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
    the page or sidebar background.
 
 A file, folder or branch name that does not fit is cut in its middle
-(`ui/text/middle-cut`), because its end tells it apart. A title is cut at its end,
+(`ui/text/middle-cut`), because its end tells it apart. A path gives up its
+folders first. A title is cut at its end,
 and only after the names beside it.
 
 #### Rulebook 4: Icons
@@ -283,7 +284,8 @@ roles, Done). A list row's Done state stays quiet. Words are sentence case. Add 
 **Dates** (`utils/format.ts`): one rule set, in English like the rest of the
 UI, whatever the system locale. Lists count `now · 5m · 3h · 3d`, then name
 the date (`Oct 29`). Details and tooltips read `Today 14:32`,
-`Yesterday 09:01`, `Oct 29, 14:32`. The year shows only when it is not this
+`Yesterday 09:01`, `Oct 29, 14:32`. A message shows its time, and its date too
+once that is not today (`Oct 29, 14:32`). The year shows only when it is not this
 one (`Oct 29, 2024`). Never `dd/MM`: day-first and month-first readers both
 misread it.
 

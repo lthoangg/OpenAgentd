@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type HTMLAttributes, ty
 import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/queries/keys'
 import { getCodingWorkspaceStatus } from '@/api/client'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { AnimatedTitle } from '@/components/ui/animated-title'
 import { cn } from '@/lib/utils'
 import { Menu, PanelLeft, PanelRight } from 'lucide-react'
@@ -499,7 +500,7 @@ function PhoneChatNavBar({ onBack, backLabel, workspace, workspaceName, sessionI
           {branch && (
             <div className="flex min-h-11 items-center justify-between gap-4 border-b border-(--color-border) last:border-b-0">
               <dt className="text-(--color-text-muted)">Branch</dt>
-              <dd data-session-branch="" className="min-w-0 truncate font-mono text-(--color-text)" title={branch}>{branch}</dd>
+              <dd data-session-branch="" className="min-w-0 font-mono text-(--color-text)" title={branch}><MiddleCut text={branch} /></dd>
             </div>
           )}
         </dl>

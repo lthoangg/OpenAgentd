@@ -12,6 +12,8 @@ export interface ToolDisplay {
   header: ReactNode | null
   /** Plain-text version of the header, uncut (the row's ``data-tool-label``). */
   headerTitle: string | null
+  /** Set when the target is one file's name: the row cuts it in its middle. */
+  fileName?: string | null
   /**
    * The target uncut, set only when the header had to cut it (a long URL,
    * query or pattern) and the details would not show it otherwise. Rows have

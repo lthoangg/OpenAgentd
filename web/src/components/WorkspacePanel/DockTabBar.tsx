@@ -32,6 +32,7 @@
  */
 import { Fragment, useEffect, useReducer, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Check, ChevronDown, Maximize2, Minimize2, Plus } from 'lucide-react'
+import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { CanvasButtonRoom } from '@/components/stage/CanvasButtonRoom'
 import { IconButton } from '@/components/ui/icon-button'
@@ -69,6 +70,13 @@ import { revealFile, revealFileLabel } from '@/lib/files/reveal-file'
 /** File, diff and commit tabs name a path or a sha: mono. Views and terminals are words. */
 // A page's address (or its own title) is not a path: only a file's name is set in code type.
 const namesAPath = (tab: DockTab) => !isViewTab(tab) && tab.type !== 'terminal' && !(tab.type === 'preview' && (tab.fromPage || tab.target.kind === 'url'))
+
+/** A file's name is cut in its middle, in the code font; any other title at its end. */
+function TabTitle({ tab, className }: { tab: DockTab; className?: string }) {
+  return namesAPath(tab)
+    ? <MiddleCut text={tab.title} className={cn('font-mono', className)} />
+    : <span className={cn('truncate', className)}>{tab.title}</span>
+}
 
 /** Which ends of the strip cut tabs off. */
 type Clipped = 'none' | 'start' | 'end' | 'both'
@@ -483,7 +491,7 @@ export function DockTabBar({
               }}
               className={cn(dockTabButtonClass(true), 'flex-1')}
             >
-              <span className={cn('truncate', namesAPath(tab) && 'font-mono', preview && 'italic')}>{tab.title}</span>
+              <TabTitle tab={tab} className={cn(preview && 'italic')} />
               {counted && (
                 <span data-dock-tab-count="" aria-hidden="true" className="shrink-0 font-mono phone:font-sans text-meta tabular-nums text-(--color-text-muted)">{count}</span>
               )}
@@ -581,7 +589,7 @@ export function DockTabBar({
                 className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
                 onClick={() => { sendMenu({ type: 'close', menu: 'list' }); onActivate(tab.id) }}
               >
-                <span className={cn('min-w-0 flex-1 truncate', namesAPath(tab) && 'font-mono', tab.id === previewTabId && 'italic')}>{tab.title}</span>
+                <TabTitle tab={tab} className={cn('min-w-0 flex-1', tab.id === previewTabId && 'italic')} />
                 {keys && <MenuShortcut>{keys}</MenuShortcut>}
                 {tab.id === activeTabId && <Check size={12} className="shrink-0" aria-hidden="true" />}
               </button>

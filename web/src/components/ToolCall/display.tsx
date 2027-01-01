@@ -203,6 +203,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     const fileName = path ? pathBasename(path) : null
     return {
       header: fileName ? <Arg>{fileName}</Arg> : 'file',
+      fileName,
       headerTitle: path ?? 'file',
       formattedArgs: null,
       suppressResult: true,
@@ -220,6 +221,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     const summary = names.length > 0 ? trunc(names.join(', ')) : null
     return {
       header: summary ? <Arg>{summary}</Arg> : 'patch',
+      fileName: names.length === 1 ? names[0] : null,
       headerTitle: summary ?? 'patch',
       formattedArgs: patchText,
     }

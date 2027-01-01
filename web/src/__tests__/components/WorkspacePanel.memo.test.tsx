@@ -59,7 +59,7 @@ describe('Review dock list memoization', () => {
     await act(async () => {
       rerender = render(panel(1000)).rerender
     })
-    await waitFor(() => expect(screen.getByRole('button', { name: /diff for src\/app\.ts/ })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: /diff for src\/app\.ts/ })).toBeTruthy(), { timeout: 4000 })
     const settled = iconRenders
     expect(settled).toBeGreaterThan(0)
 

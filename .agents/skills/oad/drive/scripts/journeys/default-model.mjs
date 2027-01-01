@@ -44,7 +44,9 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
       await expect(tools.getByRole("heading", { name: group })).toBeVisible()
     }
     await expect(dialog.getByText("read", { exact: true })).toBeVisible()
-    await expect(dialog.getByRole("switch")).toHaveCount(0)
+    // The one switch is the code check that runs after an edit, not a tool's.
+    await expect(tools.getByRole("switch")).toHaveCount(1)
+    await expect(tools.getByRole("switch", { name: "Check code after edits" })).toBeVisible()
     await expect(dialog.getByRole("button", { name: "Save", exact: true })).toHaveCount(0)
   })
 

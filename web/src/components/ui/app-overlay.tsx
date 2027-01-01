@@ -185,7 +185,8 @@ export function OverlayHeader({
           {leading}
         </div>
         <div className={cn('min-w-0', android ? 'flex-1' : 'shrink text-center')}>
-          <h2 className="truncate text-title font-semibold text-(--color-text)">{title}</h2>
+          {/* None on a root page: its large title is the heading. */}
+          {title !== '' && <h2 className="truncate text-title font-semibold text-(--color-text)">{title}</h2>}
           {subtitle != null && <div className="truncate text-meta text-(--color-text-muted)">{subtitle}</div>}
         </div>
         <div className={cn('flex items-center justify-end gap-1', android ? 'shrink-0' : 'flex-1')}>

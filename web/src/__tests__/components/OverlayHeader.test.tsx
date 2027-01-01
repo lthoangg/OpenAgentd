@@ -22,6 +22,12 @@ describe('OverlayHeader', () => {
     expect(screen.getByText('Applies from your next message.')).toBeTruthy()
   })
 
+  test('a phone page with a large title of its own gets no empty heading', () => {
+    phone = true
+    render(<OverlayHeader title="" onClose={() => {}} />)
+    expect(screen.queryByRole('heading')).toBeNull()
+  })
+
   test('renders a named close button only when onClose is set', () => {
     const { rerender } = render(<OverlayHeader title="Shortcuts" />)
     expect(screen.queryByRole('button')).toBeNull()

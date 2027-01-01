@@ -247,7 +247,7 @@ describe('TelemetryView overview', () => {
 
     const card = (title: string) => screen.getByText(title, { selector: 'span.sr-only' }).closest('div[class*="rounded-surface"]') as HTMLElement
     const headers = (title: string) =>
-      Array.from(card(title).querySelectorAll('[aria-hidden="true"].hidden > span')).map((node) => node.textContent)
+      Array.from(card(title).querySelectorAll('.hidden.border-b > span')).map((node) => node.textContent)
 
     expect(headers('Workspaces')).toEqual(['Workspace', 'Turns', 'Failed', 'Spend', ''])
     await showBreakdown('Sessions')

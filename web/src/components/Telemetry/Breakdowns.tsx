@@ -72,12 +72,12 @@ function BreakdownTable({
   const template = `minmax(0,1fr) ${columns.map((c) => c.width).join(' ')}${filterable ? ' 0.75rem' : ''}`
   return (
     <div className={columns.length > 4 ? '@container/many' : '@container/few'} style={{ '--breakdown-cols': template } as React.CSSProperties}>
+      {/* The rows name their own numbers, so only a header with a definition to open is read out. */}
       <div
-        aria-hidden="true"
         className="hidden gap-x-3 border-b border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-muted) @min-[420px]/few:grid @min-[560px]/many:grid @min-[420px]/few:[grid-template-columns:var(--breakdown-cols)] @min-[560px]/many:[grid-template-columns:var(--breakdown-cols)]"
       >
-        <span>{nameHeader}</span>
-        {columns.map((c) => <span key={c.label} className="text-right whitespace-nowrap">{c.header}</span>)}
+        <span aria-hidden="true">{nameHeader}</span>
+        {columns.map((c) => <span key={c.label} aria-hidden={typeof c.header === 'string' || undefined} className="text-right whitespace-nowrap">{c.header}</span>)}
         {filterable && <span />}
       </div>
       <SectionCardRows>{children}</SectionCardRows>

@@ -18,7 +18,7 @@ import { useToastStore } from '@/stores/useToastStore'
 
 /** The row size's look, for a caller that must draw its own button. */
 export const COPY_BUTTON_CLASS =
-  'flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:size-9'
+  'relative touch-hit flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:size-9'
 
 interface CopyButtonProps {
   /** What it copies, as an action and a noun: "Copy code", "Copy output". */

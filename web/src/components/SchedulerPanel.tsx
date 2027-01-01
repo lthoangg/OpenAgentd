@@ -101,17 +101,11 @@ export function SchedulerPanel({
     >
       {provide(<>
       <OverlayHeader
-        title={
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">
-              {isMobile && view.kind === 'create'
-                ? 'New automation'
-                : isMobile && view.kind === 'detail'
-                  ? (selectedTask?.name ?? 'Automation')
-                  : largeTitle ? '' : 'Automations'}
-            </span>
-          </span>
-        }
+        title={isMobile && view.kind === 'create'
+          ? 'New automation'
+          : isMobile && view.kind === 'detail'
+            ? (selectedTask?.name ?? 'Automation')
+            : largeTitle ? '' : 'Automations'}
         subtitle={
           !largeTitle && (!isMobile || view.kind === 'list') ? computerLine : undefined
         }

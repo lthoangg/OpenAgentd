@@ -141,9 +141,9 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, gutter,
           </button>
         ) : gutter && <span aria-hidden className="-ml-2 size-9 shrink-0 md:size-8" />}
         <RankBadge rank={rank} />
-        <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-(--color-text)">{source.label}</span>
+            <span className={cn('text-xs', on ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{source.label}</span>
             {source.cooling && on && <span className="text-meta text-(--color-error)">{coolingText(source.cooling)}</span>}
           </div>
           {/* Wraps in full: cut short, a description had no way to be read. */}

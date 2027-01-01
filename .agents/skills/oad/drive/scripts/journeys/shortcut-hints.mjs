@@ -31,7 +31,9 @@ export default async function shortcutHints({ page, expect, step, phone, run, ne
   }
 
   await step("the canvas toggle and Send name their keys", async () => {
-    expect(await hintOf(page.getByRole("button", { name: "Canvas", exact: true }))).toBe(`Show canvas (${key("⌘D", "Ctrl+D")})`)
+    // Journeys before this one may have left files uncommitted in demo: the hint then counts them.
+    const canvasHint = await hintOf(page.getByRole("button", { name: "Canvas", exact: true }))
+    expect(canvasHint?.replace(/ · \d+ changed files?$/, "")).toBe(`Show canvas (${key("⌘D", "Ctrl+D")})`)
     await page.getByRole("textbox", { name: "Message input" }).fill(`hint ${run}`)
     const sendButton = page.getByRole("button", { name: "Send message" })
     await expect(sendButton).toHaveAttribute("aria-keyshortcuts", "Enter")

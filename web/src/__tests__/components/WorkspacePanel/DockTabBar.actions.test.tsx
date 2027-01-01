@@ -310,6 +310,23 @@ describe('the "All tabs" list', () => {
     }
   })
 
+  it('keeps the active tab whole when the tab list button takes room from the strip', () => {
+    // A 200px strip shows t1 and t2; the list button leaves it 150px.
+    const rect = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const id = this.getAttribute('data-dock-tab')
+      const left = id ? (Number(id.slice(1)) - 1) * 100 - (this.closest('[data-dock-tab-scroller]') as HTMLElement).scrollLeft : 0
+      const width = id ? 100 : screen.queryByRole('button', { name: 'All tabs (10)' }) ? 150 : 200
+      return { left, right: left + width, top: 0, bottom: 28, width, height: 28, x: left, y: 0, toJSON: () => ({}) } as DOMRect
+    }
+    try {
+      const { container } = renderStrip({ tabs: ten, activeTabId: 't2' })
+      expect(container.querySelector<HTMLElement>('[data-dock-tab-scroller]')!.scrollLeft).toBe(50)
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = rect
+    }
+  })
+
   it('spells ⌘1–⌘8 by position and ⌘9 on the last tab, as the keys pick them', async () => {
     const { container } = renderStrip({ tabs: ten, activeTabId: 't1', numberKeys: true })
     await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'All tabs (10)' }))

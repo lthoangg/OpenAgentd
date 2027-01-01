@@ -344,8 +344,11 @@ export function DockTabBar({
     enter: 'rise',
     skip: () => drag.draggingId !== null || drag.reorderedByDrag(),
   })
+  const [view, setView] = useState<StripView>(ALL_SHOWN)
   // The active tab is shown whole, its × included: a phone's strip fits
   // about two tabs, and a third opened at the end was cut off at the edge.
+  // Again once the tab list's button shows: it takes its room from the strip.
+  const overflowing = view.clipped !== 'none'
   useEffect(() => {
     const node = scrollerRef.current
     const active = node?.querySelector<HTMLElement>(`[${DOCK_TAB_ATTR}="${CSS.escape(activeTabId)}"]`)
@@ -354,8 +357,7 @@ export function DockTabBar({
     const rect = active.getBoundingClientRect()
     if (rect.right > box.right) node.scrollLeft += rect.right - box.right
     else if (rect.left < box.left) node.scrollLeft -= box.left - rect.left
-  }, [tabs.length, activeTabId])
-  const [view, setView] = useState<StripView>(ALL_SHOWN)
+  }, [tabs.length, activeTabId, overflowing])
   useEffect(() => {
     const node = scrollerRef.current
     if (!node || typeof ResizeObserver === 'undefined') return
@@ -372,7 +374,6 @@ export function DockTabBar({
       node.removeEventListener('scroll', measure)
     }
   }, [tabs.length, activeTabId])
-  const overflowing = view.clipped !== 'none'
   const viewCount = tabs.filter(isViewTab).length
   // ⌥⇧←/→ moves the focused tab one place; focus stays on it.
   const handleStripKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

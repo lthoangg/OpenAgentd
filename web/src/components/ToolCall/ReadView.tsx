@@ -60,7 +60,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
 
   return (
     <div className="flex flex-col overflow-hidden">
-      <div className="flex w-full items-center border-b border-(--color-border) pr-2 font-mono text-xs text-(--color-text)">
+      <div className="flex w-full items-center pr-1 font-mono text-xs text-(--color-text)">
         <button
           type="button"
           onClick={handleCollapse}
@@ -81,7 +81,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
          * grid grows to its content, so a cap on the card only clipped the
          * body and its scrollbar never engaged. 48/72 = the card's former
          * 56/80 minus the header bar. */}
-        <div className="max-h-48 sm:max-h-72 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y bg-(--bg-page) font-mono text-xs leading-relaxed">
+        <div className="max-h-48 sm:max-h-72 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y font-mono text-xs leading-relaxed">
           <div className="min-w-0">
             {loading && !result ? (
               // DESIGN.md → Rulebook 10: the lines on their way show as a skeleton, not an empty line 1.
@@ -90,7 +90,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
               </div>
             ) : lines.map((line, idx) => (
               <div key={idx} className="flex items-stretch text-(--color-text)">
-                <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-(--bg-page) text-right text-xs md:text-meta text-(--color-text-muted)">
+                <div className="sticky left-0 z-1 flex shrink-0 select-none bg-(--bg-key) text-right text-xs md:text-meta text-(--color-text-muted)">
                   <span className="w-9 py-0.5 pr-2">{startLine + idx}</span>
                 </div>
                 <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words px-2 py-0.5 [overflow-wrap:anywhere]">{line || ' '}</pre>

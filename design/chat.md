@@ -40,6 +40,8 @@ visually hidden button beside the row serves keyboard and screen readers,
 its focus ringing the chip. A tool section
 header (arguments, command, output) is a `button` with `aria-expanded`; its
 Copy is a sibling, always visible, and says "Copied" for a moment.
+An opened row's body is one block on the keycap wash, as code in a reply is:
+no frame, no strips, a line only between two sections.
 A tool row has no tooltip: what its title cuts short (a long URL, query or
 pattern) is the first line of the open row. Its menu (right-click, long
 press) only opens files: **Open** `path` for each file a `patch` left in

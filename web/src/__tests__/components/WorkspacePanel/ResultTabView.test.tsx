@@ -279,9 +279,8 @@ describe('ResultTabView once the check is done', () => {
     renderTab(makeGoal())
     expect(document.querySelector('[data-goal-ring]')).toBeNull()
     expect(now()?.querySelector('.oa-breathe')).toBeNull()
-    // No subtitle row; section labels are sentence case, not caps kickers.
+    // No subtitle row.
     expect(document.querySelector('[data-goal-tab]')?.textContent).not.toContain("How the plan's goal came out")
-    expect(document.querySelectorAll('[data-goal-tab] .label-caps')).toHaveLength(0)
     // Working says itself in the Now line: no chip above it.
     expect(screen.queryByRole('region', { name: 'Outcome' })).toBeNull()
   })

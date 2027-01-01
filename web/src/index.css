@@ -1102,15 +1102,6 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   }
 }
 
-/* label-caps (redesign → Stage type): the captions inside an opened tool step,
- * the only upper-case style (design-lint → upper-case-label). Type only. */
-@utility label-caps {
-  font-size: var(--oa-text-meta);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
 /* ─────────────────────────────────────────────────────────────
  * Chat transcript scroller
  * ─────────────────────────────────────────────────────────────

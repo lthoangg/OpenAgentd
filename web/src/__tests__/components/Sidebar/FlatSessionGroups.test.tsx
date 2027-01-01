@@ -211,8 +211,7 @@ describe('FlatSessionGroups', () => {
       expect(button.className).toContain('text-(--color-text-muted)')
       expect(button.querySelector('svg')).not.toBeNull()
     }
-    // No caps strip, and no 24px header left.
-    expect(document.querySelector('.label-caps')).toBeNull()
+    // No 24px header left.
     expect(document.querySelector('[aria-expanded]')?.className).not.toContain('h-6')
   })
 

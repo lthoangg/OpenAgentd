@@ -25,9 +25,8 @@ export function SectionHeader({ label, controls, onCollapse, action, divided = f
   return (
     <div
       className={cn(
-        // No filled strip: the caption sits above a hairline, so the content leads.
-        'flex items-center justify-between gap-3 border-b border-(--color-border) py-0.5 pr-2 pl-3',
-        divided && 'border-t',
+        'flex items-center justify-between gap-3 pt-0.5 pr-1 pl-3',
+        divided && 'border-t border-(--color-border)',
       )}
     >
       <button
@@ -38,7 +37,7 @@ export function SectionHeader({ label, controls, onCollapse, action, divided = f
         onClick={(event) => onCollapse(event.currentTarget)}
         className="flex min-h-6 min-w-0 flex-1 items-center self-stretch text-left text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:text-(--color-text) pointer-coarse:min-h-9"
       >
-        <span className="label-caps">{label}</span>
+        <span className="text-meta">{label}</span>
       </button>
       {action}
     </div>

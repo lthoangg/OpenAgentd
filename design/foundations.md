@@ -213,12 +213,10 @@ step included. `design-lint` (`text-floor`) fails on a smaller size written
 as a class, a font size or a text-size variable; only the connector monogram,
 a mark drawn in letters, sits under it.
 
-`label-caps` (11px, 600, +0.05em, uppercase) marks one thing, the captions
-inside an opened tool step (redesign → Stage type); `design-lint`
-(`upper-case-label`) holds it there. Every other label is sentence case:
-section titles use `text-xs` semibold (13px, `TEXT.title` in
-`ui/panel-tokens.ts`), and dense card headers, code-block languages and
-table heads use `text-meta` or `text-xs` in the muted colour.
+Every label is sentence case, and none is set in upper case (`design-lint`,
+`upper-case-label`): section titles use `text-xs` semibold (13px, `TEXT.title`
+in `ui/panel-tokens.ts`), and dense card headers, the captions inside an opened
+tool step and table heads use `text-meta` or `text-xs` in the muted colour.
 
 `text-code` (`code-lg`, 14px mono at Default, `leading-relaxed`) is the step of
 code-editing textareas, where `code-md` is too dense for long passages. Code in

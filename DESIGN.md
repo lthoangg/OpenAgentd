@@ -131,12 +131,6 @@ typography:
     fontSize: 12px
     fontWeight: 400
     lineHeight: 1.35
-  label-caps:
-    fontFamily: System UI
-    fontSize: 11px
-    fontWeight: 600
-    lineHeight: 1
-    letterSpacing: 0.05em
   meta:                       # 12px at Default/Large, 11px at Compact
     fontFamily: System UI
     fontSize: 12px

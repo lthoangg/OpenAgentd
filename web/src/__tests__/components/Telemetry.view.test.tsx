@@ -905,11 +905,4 @@ describe('TelemetryView as the Usage tab', () => {
     expect(screen.queryAllByRole('button', { name: /show only this workspace/ })).toHaveLength(0)
     expect(screen.getByText('tool_0').closest('[data-breakdown]')?.className).toContain('oa-fade-in-fast')
   })
-
-  it('labels its cards in sentence case, never in caps', async () => {
-    useHandlers()
-    const { container } = renderView()
-    await screen.findByLabelText('Overview')
-    expect(container.querySelector('.label-caps')).toBeNull()
-  })
 })

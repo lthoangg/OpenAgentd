@@ -13,7 +13,7 @@ interface MemoryViewProps {
   onCollapse: (control: HTMLElement) => void
 }
 
-const BOX = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y bg-(--bg-page) py-1 font-mono text-xs leading-relaxed'
+const BOX = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y py-1 font-mono text-xs leading-relaxed'
 
 function Line({ sign, text }: { sign: '+' | '−'; text: string }) {
   const added = sign === '+'
@@ -65,7 +65,7 @@ export function MemoryView({ args, result, controls, onCollapse }: MemoryViewPro
       {detail && (
         <div>
           <SectionHeader label="result" controls={controls} onCollapse={onCollapse} divided={Boolean(change)} action={<CopyButton label="Copy result" text={result ?? ''} />} />
-          <p className="whitespace-pre-wrap break-words bg-(--bg-page) px-3 py-2 text-xs leading-relaxed text-(--color-text)">{detail}</p>
+          <p className="whitespace-pre-wrap break-words px-3 py-2 text-xs leading-relaxed text-(--color-text)">{detail}</p>
         </div>
       )}
     </>

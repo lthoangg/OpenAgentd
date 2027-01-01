@@ -87,7 +87,7 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
           ? 'bg-(--color-diff-add-bg)'
           : isRemoved
             ? 'bg-(--color-diff-del-bg)'
-            : 'bg-(--bg-page)'
+            : ''
 
         const lineText = isAdded
           ? 'text-(--color-diff-add-text)'
@@ -98,7 +98,7 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
         return (
           <div key={idx} className={`flex min-w-0 items-stretch ${lineBg} ${lineText}`}>
             {/* Line Numbers */}
-            <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-muted)">
+            <div className="sticky left-0 z-1 flex shrink-0 select-none bg-inherit text-right text-xs md:text-meta text-(--color-text-muted)">
               <span className="w-9 py-0.5 pr-2">{line.num}</span>
             </div>
             {/* Code Line */}
@@ -159,7 +159,7 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
           setExpanded(!expanded)
         }}
         // A file header is text only: path, then +/- and the status word.
-        className="flex w-full shrink-0 items-center gap-2 border-b border-(--color-border) px-3 py-1 pointer-coarse:min-h-9 text-left font-mono text-xs text-(--color-text-muted) transition-colors hover:text-(--color-text)"
+        className="flex w-full shrink-0 items-center gap-2 px-3 py-1 pointer-coarse:min-h-9 text-left font-mono text-xs text-(--color-text-muted) transition-colors hover:text-(--color-text)"
         aria-expanded={expanded}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} diff for ${path}`}
       >
@@ -189,7 +189,7 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="h-full touch-pan-y overflow-x-hidden overflow-y-auto bg-(--bg-page) font-mono text-xs leading-relaxed">
+          <div className="h-full touch-pan-y overflow-x-hidden overflow-y-auto font-mono text-xs leading-relaxed">
             <FileDiffBody kind={kind} moveTo={moveTo} lines={lines} oldStart={oldStart} newStart={newStart} />
           </div>
         </div>

@@ -388,12 +388,9 @@ const RULES: Rule[] = [
   },
   {
     name: 'upper-case-label',
-    why: 'upper case appears in one place, the captions inside an opened step (redesign → Stage type); every other label is sentence case at the meta step',
-    pattern: /(?<![\w-])(?:[\w-]+:)*(?:label-caps|uppercase)(?![\w-])/g,
-    allow: {
-      // The captions inside an opened tool step.
-      'components/ToolCall/SectionHeader.tsx': 1,
-    },
+    why: 'every label is sentence case; none is set in upper case',
+    pattern: /(?<![\w-])(?:[\w-]+:)*uppercase(?![\w-])/g,
+    allow: {},
   },
   {
     name: 'hand-copy',

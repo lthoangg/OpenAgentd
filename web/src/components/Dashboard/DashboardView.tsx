@@ -24,7 +24,7 @@ import { DashboardGraph } from './DashboardGraph'
 import { applyFilter, filterLabel as labelOf, type DashboardFilter } from './model'
 import { useDashboardData } from './useDashboardData'
 import type { ChatTarget } from './useDashboardToggle'
-import { usePan } from './usePan'
+import { useGlide, usePan } from './usePan'
 
 /** Under this main-area width the diagram gives way to cards. */
 export const DIAGRAM_MIN_WIDTH = 720
@@ -46,7 +46,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
   onCloseCanvas?: () => void
 }) {
   const [peekId, setPeekId] = useState<string | null>(null)
-  const { model, loading, now } = useDashboardData({ pollTail: peekId !== null })
+  const { model, loading } = useDashboardData({ pollTail: peekId !== null })
   const actions = useDashboardActions()
   const newSession = useDashboardNewSession()
   const [filter, setFilter] = useState<DashboardFilter>(null)
@@ -105,7 +105,8 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
   const empty = !loading && model.repositories.length === 0
   const narrow = width > 0 && width < DIAGRAM_MIN_WIDTH
   const diagram = !loading && !empty && width > 0 && !narrow
-  const pan = usePan(scrollRef, planeRef, diagram)
+  const gliding = useGlide(width)
+  const pan = usePan(scrollRef, planeRef, diagram, gliding)
   // The selected branch pill (BranchPill); one filtered out is no selection.
   const [selected, setSelected] = useState<string | null>(null)
   const selectedKey = selected && shown.some((r) => r.nodes.some((n) => n.key === selected)) ? selected : null
@@ -113,7 +114,6 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
   const panned = useRef(false)
   const graphProps = {
     repositories: shown,
-    now,
     peekId,
     onPeek: setPeekId,
     filter: filter?.kind === 'node' ? filter.key : null,
@@ -152,7 +152,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         ref={scrollRef}
         data-dashboard-ground={diagram ? '' : undefined}
         className={cn(
-          'relative min-h-0 flex-1',
+          'relative min-h-0 flex-1 duration-(--motion-base) ease-(--ease-out) motion-safe:data-glide:transition-[background-position]',
           // The ground moves the diagram: a hand over it, a closed hand while it drags.
           diagram ? 'cursor-grab touch-none overflow-hidden select-none data-panning:cursor-grabbing' : 'overflow-y-auto overflow-x-hidden',
         )}
@@ -170,7 +170,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         }}
         onPointerCancel={pan.end}
       >
-        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4', narrow ? 'px-4' : 'px-6', empty ? 'h-full' : !narrow && 'w-max')}>
+        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4 duration-(--motion-base) ease-(--ease-out) motion-safe:data-glide:transition-transform', narrow ? 'px-4' : 'px-6', empty ? 'h-full' : !narrow && 'w-max')}>
           {loading ? (
             <div className="flex flex-col gap-2" aria-label="Loading the Dashboard">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-72 rounded-xl" />)}
@@ -183,7 +183,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
           ) : narrow ? (
             <DashboardCards {...graphProps} />
           ) : width > 0 ? (
-            <DashboardGraph {...graphProps} width={Math.max(DIAGRAM_MIN_WIDTH, width) - PAD_X} />
+            <DashboardGraph {...graphProps} gliding={gliding} width={Math.max(DIAGRAM_MIN_WIDTH, width) - PAD_X} />
           ) : null}
         </div>
       </div>

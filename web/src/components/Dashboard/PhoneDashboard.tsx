@@ -23,7 +23,7 @@ import { useDashboardData } from './useDashboardData'
 
 export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: () => void }) {
   const { barRef, titleRef, onScroll } = useLargeTitleCollapse(false)
-  const { model, loading, now } = useDashboardData({ pollTail: false, clock: active })
+  const { model, loading } = useDashboardData({ pollTail: false, clock: active })
   const actions = useDashboardActions({ phone: true })
   const newSession = useDashboardNewSession()
   const [filter, setFilter] = useState<DashboardFilter>(null)
@@ -60,7 +60,6 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
           ) : (
             <DashboardCards
               repositories={shown}
-              now={now}
               peekId={null}
               onPeek={() => {}}
               filter={filter?.kind === 'node' ? filter.key : null}

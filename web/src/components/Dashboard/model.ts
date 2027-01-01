@@ -32,7 +32,6 @@ export interface DashboardSession {
   depth: number
   /** The session that started it, when that one is listed too (on any branch). */
   parent: string | null
-  parentTitle: string | null
   /** Its place in the order of the listed sessions, each under its lead. */
   order: number
   nodeKey: string
@@ -83,7 +82,7 @@ export function filterLabel(repositories: DashboardRepository[], filter: Dashboa
   if (filter?.kind === 'repository') return repositories.find((r) => r.path === filter.path)?.name
   if (filter?.kind !== 'node') return undefined
   const node = repositories.flatMap((r) => r.nodes).find((n) => n.key === filter.key)
-  return node ? [node.repositoryName, nodeLabel(node)].filter(Boolean).join(' · ') : undefined
+  return node ? [node.repositoryName, nodeLabel(node)].filter(Boolean).join(', ') : undefined
 }
 
 interface Tree {
@@ -121,6 +120,11 @@ export function askOf(session: Pick<SessionResponse, 'now' | 'plan_review'>): Da
   if (label.startsWith('Asks:')) return 'answer'
   if (session.plan_review || label === 'Plan waits for your review') return 'review'
   return 'approve'
+}
+
+/** Its second line is a tool call, so it reads as code; a question, a wait and Thinking are words. */
+export function isCommand(now: SessionNow | null): boolean {
+  return now?.kind === 'tool' && now.label !== 'Thinking'
 }
 
 /** An agent's title starts with its handle (`agent#2: Map the flow`): the task leads instead. */
@@ -175,6 +179,30 @@ export function indentWithin(sessions: Array<Pick<DashboardSession, 'id' | 'pare
     depth.set(s.id, above === undefined ? 0 : Math.min(above + 1, 2))
   }
   return depth
+}
+
+/**
+ * The cards under each branch, by node key: the sessions on it that nobody
+ * listed started, each followed by its agents (and theirs), whichever branch
+ * those work on. A branch with only agents of leads elsewhere has no entry.
+ */
+export function familiesOf(repositories: DashboardRepository[]): Map<string, DashboardSession[]> {
+  const shown = new Map(repositories.flatMap((r) => r.nodes.flatMap((n) => n.sessions)).map((s) => [s.id, s]))
+  const sorted = [...shown.values()].sort((a, b) => a.order - b.order)
+  const childrenOf = new Map<string, DashboardSession[]>()
+  for (const s of sorted) if (s.parent !== null && shown.has(s.parent)) childrenOf.set(s.parent, [...(childrenOf.get(s.parent) ?? []), s])
+  const families = new Map<string, DashboardSession[]>()
+  const walk = (s: DashboardSession, into: DashboardSession[]) => {
+    into.push(s)
+    for (const child of childrenOf.get(s.id) ?? []) walk(child, into)
+  }
+  for (const s of sorted) {
+    if (s.parent !== null && shown.has(s.parent)) continue
+    const family = families.get(s.nodeKey) ?? []
+    families.set(s.nodeKey, family)
+    walk(s, family)
+  }
+  return families
 }
 
 const RANK: Record<DashboardState, number> = { needs_input: 0, working: 1, waiting: 2, done: 3 }
@@ -240,7 +268,6 @@ export function buildDashboard(
       workspace,
       depth,
       parent: parent?.id ?? null,
-      parentTitle: parent ? titleOf(parent) : null,
       order,
       nodeKey: key,
     })

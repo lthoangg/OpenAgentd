@@ -1,11 +1,12 @@
 /**
  * One session on the Dashboard: its state mark, title and how long it has
- * been at it, and a second line with an agent's handle and what it does now. One
+ * been at it, and a second line with an agent's handle, what it does now and
+ * how long that has run. Only a command is in the code font. One
  * that needs you shows its one action at rest: Review plan, Answer or
  * Approve. A click (or Enter) does that action, or opens the session when it
  * needs nothing (`cardAction`); Review plan and Changes open beside the
  * Dashboard, and the card whose canvas is open stays marked. Right-click (or
- * Shift+F10) offers Open, Stop and Changes as a menu. Space, or resting
+ * Shift+F10) offers Show output, Open, Stop and Changes as a menu. Space, or resting
  * keyboard focus on it for 300 ms, opens a peek under it: the now line in
  * full, the running call's last output lines and the same actions. Escape
  * closes the peek. A press sinks it to 98% (not under Reduce motion).
@@ -19,22 +20,23 @@ import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { ContextMenu } from '@/components/ui/menu/context-menu'
 import { MenuAction } from '@/components/ui/menu/menu-action'
+import { useLiveNow } from '@/components/ToolCall/useElapsedClock'
 import { useLongPress } from '@/hooks/use-long-press'
 import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
+import { formatDuration } from '@/utils/format'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { ASK_LABEL, cardAction, type DashboardActions } from './actions'
 import { PRESS } from './BranchPill'
-import { elapsed, type DashboardSession } from './model'
+import { elapsed, isCommand, type DashboardSession } from './model'
 import { STATE_LABEL, StatusRing } from './StatusRing'
 
 export const PEEK_DELAY_MS = 300
 
 export function SessionCard({
   session,
-  now,
   git,
-  leadTitle = null,
+  elsewhere = null,
   peekOpen,
   onPeek,
   highlighted,
@@ -47,11 +49,10 @@ export function SessionCard({
   style,
 }: {
   session: DashboardSession
-  now: number
   /** Its checkout is a Git repository (Changes applies). */
   git: boolean
-  /** The lead of an agent whose lead is listed on another branch. */
-  leadTitle?: string | null
+  /** The branch an agent works on, where no curve shows that it is not its lead's. */
+  elsewhere?: string | null
   peekOpen: boolean
   onPeek: (id: string | null) => void
   highlighted?: boolean
@@ -86,7 +87,18 @@ export function SessionCard({
   const act = cardAction(session, actions)
   const canStop = session.state === 'working' || session.state === 'waiting'
   const nowLine = done ? stateLabel : session.now?.label ?? stateLabel
+  // One clock for both times, so a command never reads longer than its turn.
+  const now = useLiveNow(!done)
   const time = done ? '' : elapsed(session.since, now)
+  const code = isCommand(session.now)
+  // How long the command on the second line has run; the time above it is the whole turn's.
+  const ran = !done && session.now?.since ? formatDuration(Math.max(0, now - session.now.since), { whole: true }) : null
+  // Focus first: the peek closes when focus leaves the card.
+  const showOutput = () => {
+    cardRef.current?.focus()
+    window.clearTimeout(timer.current)
+    onPeek(session.id)
+  }
   const onKeyDown = (event: KeyboardEvent) => {
     if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') {
       event.preventDefault()
@@ -147,7 +159,7 @@ export function SessionCard({
         type="button"
         data-dashboard-card=""
         data-state={session.state}
-        aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${stateLabel}${session.now ? `: ${session.now.label}` : ''}`}
+        aria-label={`${session.title}${session.handle ? `, ${session.handle}${elsewhere ? ` on ${elsewhere}` : ''}` : ''}. ${stateLabel}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
         aria-haspopup={touch ? 'dialog' : undefined}
         onClick={act}
@@ -160,9 +172,10 @@ export function SessionCard({
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
             {time && <span className="shrink-0 font-mono phone:font-sans text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
-          <span className="flex min-w-0 items-baseline gap-2 font-mono phone:font-sans text-meta">
-            {session.handle && <span className={cn('text-(--color-text-muted)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
-            <span className={cn('min-w-0 truncate', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
+          <span className="flex min-w-0 items-baseline gap-2 text-meta text-(--color-text-muted)">
+            {session.handle && <span className={cn(elsewhere ? 'max-w-[55%] truncate' : 'shrink-0')}>{elsewhere ? `${session.handle} on ${elsewhere}` : session.handle}</span>}
+            <span data-dashboard-now="" className={cn('min-w-0 flex-1 truncate', code && 'font-mono phone:font-sans', needsYou && 'text-(--accent-orange-text)')}>{nowLine}</span>
+            {ran && <span data-dashboard-ran="" className="shrink-0 font-mono phone:font-sans tabular-nums">{ran}</span>}
           </span>
         </span>
       </button>
@@ -181,9 +194,9 @@ export function SessionCard({
           <div className="flex min-w-0 items-center gap-2">
             <StatusRing state={session.state} size="sm" />
             <span className="min-w-0 flex-1 truncate text-xs font-semibold text-(--color-text)">{session.title}</span>
-            {session.handle && <span className="shrink-0 font-mono phone:font-sans text-meta text-(--color-text-muted)">{session.handle}</span>}
+            {session.handle && <span className="shrink-0 text-meta text-(--color-text-muted)">{session.handle}</span>}
           </div>
-          <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 font-mono phone:font-sans text-meta', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
+          <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 text-meta', code && 'font-mono phone:font-sans', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
           {session.now?.tail && (
             <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-2 font-mono text-meta text-(--color-text)">{session.now.tail}</pre>
           )}
@@ -197,6 +210,7 @@ export function SessionCard({
       )}
       {menuAt && (
         <ContextMenu at={menuAt} label={`Actions for ${session.title}`} onDismiss={() => setMenuAt(null)} className="min-w-36">
+          {session.now?.tail && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={showOutput}>Show output</MenuAction>}
           <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.open(session.id)}>Open</MenuAction>
           {canStop && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.stop(session)}>Stop</MenuAction>}
           {git && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.showChanges(session.id)}>Changes</MenuAction>}

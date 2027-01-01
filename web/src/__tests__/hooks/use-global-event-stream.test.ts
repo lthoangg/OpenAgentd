@@ -922,7 +922,7 @@ describe('handleGlobalEvent', () => {
     const client = new QueryClient()
     const row = { id: 'busy', title: 'Busy', agent_name: null, created_at: null, updated_at: null, workspace: '/w', activity: 'working' } as SessionResponse
     client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: [row], has_more: false, next_cursor: null }], pageParams: [null] })
-    const now = { kind: 'tool', label: 'shell · bun test' }
+    const now = { kind: 'tool', label: 'shell bun test' }
     expect(await handleGlobalEvent(client, 'session_activity', { session_id: 'busy', now }, 1, () => 1)).toBe(true)
     const data = client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(queryKeys.session.sessions.active())
     expect(data?.pages[0]?.data[0]?.now).toEqual(now)

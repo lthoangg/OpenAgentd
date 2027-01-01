@@ -7,10 +7,11 @@ Desktop and tablet: [dashboard.md](dashboard.md).
 ## Sub-features
 
 - A **Dashboard** row leads the Sessions list, with what runs in a few
-  words ("2 working · 1 needs you") and a ›.
+  words ("2 working") and a ›.
 - The screen: ‹ Sessions, a large "Dashboard" title that hands over to the
-  bar's as it scrolls away, the counts line, then one card per repository
-  and branch with its sessions inside, the ones that need you first. No
+  bar's as it scrolls away, the counts line, then one box per repository
+  with its branches as headings and their sessions inside, the ones that need
+  you first; an agent sits under its lead and names its branch. No
   diagram, no panning, no peek, no ⋯ menu on a branch.
 - Session cards are 56px tall, branch rows 40px.
 - A tap does what a session needs from you: Review plan opens its plan

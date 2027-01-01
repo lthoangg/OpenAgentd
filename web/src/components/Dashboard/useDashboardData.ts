@@ -21,7 +21,7 @@ const TREE_STALE_MS = 60_000
 const STATUS_STALE_MS = 15_000
 
 /** `clock: false` stops the elapsed-time clock (the phone's Dashboard while a chat covers it). */
-export function useDashboardData(options: { pollTail: boolean; clock?: boolean }): { model: DashboardModel; loading: boolean; now: number } {
+export function useDashboardData(options: { pollTail: boolean; clock?: boolean }): { model: DashboardModel; loading: boolean } {
   const clock = options.clock ?? true
   const queryClient = useQueryClient()
   const activeQuery = useActiveSessionsQuery()
@@ -87,7 +87,7 @@ export function useDashboardData(options: { pollTail: boolean; clock?: boolean }
   }).data
   const statusByCheckout = useMemo(() => new Map(statuses), [statuses])
 
-  // The clock for elapsed times, and for dropping Done rows.
+  // The clock that drops Done rows; a card's times tick on their own (SessionCard).
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!clock) return
@@ -115,5 +115,5 @@ export function useDashboardData(options: { pollTail: boolean; clock?: boolean }
     () => buildDashboard(active, tree.data, (c) => statusByCheckout.get(c), doneSessions),
     [active, tree.data, statusByCheckout, doneSessions],
   )
-  return { model, loading: activeQuery.isLoading, now }
+  return { model, loading: activeQuery.isLoading }
 }

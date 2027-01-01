@@ -15,7 +15,7 @@
  * the Dashboard and coming back (⌘E, the sidebar row) finds it where it was
  * left.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 
 export interface Pan { x: number; y: number }
 export interface Size { width: number; height: number }
@@ -53,13 +53,27 @@ export function panToShow(pan: Pan, rect: { left: number; top: number; right: nu
   return { x: pan.x + shift(rect.left, rect.right, view.width), y: pan.y + shift(rect.top, rect.bottom, view.height) }
 }
 
-export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObject<HTMLElement | null>, enabled: boolean) {
+/** How long after opening or a resize the diagram holds still before changes glide. */
+const SETTLE_MS = 400
+
+/** Whether a change glides: not on opening, nor while `width` is changing. */
+export function useGlide(width: number): boolean {
+  const [settled, setSettled] = useState<number | null>(null)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(width), SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [width])
+  return settled === width
+}
+
+export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObject<HTMLElement | null>, enabled: boolean, gliding: boolean) {
   /** Where the user moved the diagram; null while it rests centred. */
   const pan = useRef<Pan | null>(remembered)
   /** Where it is drawn now. */
   const at = useRef<Pan>({ x: 0, y: 0 })
   const drag = useRef<{ id: number; x: number; y: number; from: Pan; moved: boolean } | null>(null)
-  const apply = useCallback((next: Pan | null) => {
+  // `glide`: the diagram itself changed, so it moves with its cards. A drag or the wheel moves it at once.
+  const apply = useCallback((next: Pan | null, glide = false) => {
     const view = viewRef.current
     const plane = planeRef.current
     if (!view || !plane) return
@@ -69,13 +83,14 @@ export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObje
     pan.current = next && clamped
     remembered = pan.current
     at.current = clamped
+    for (const el of [view, plane]) el.toggleAttribute('data-glide', glide)
     plane.style.transform = `translate(${clamped.x}px, ${clamped.y}px)`
     view.style.backgroundPosition = `${clamped.x}px ${clamped.y}px`
   }, [viewRef, planeRef])
   // Every render may change the diagram's size: keep the offset in bounds
   // (and a resting diagram centred).
   useLayoutEffect(() => {
-    if (enabled) apply(pan.current)
+    if (enabled) apply(pan.current, gliding)
     else if (planeRef.current) planeRef.current.style.transform = ''
   })
   useEffect(() => {

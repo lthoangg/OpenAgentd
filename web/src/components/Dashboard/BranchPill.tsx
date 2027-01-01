@@ -9,7 +9,7 @@
  * terminal there, or narrows the Dashboard to it; a phone (`touch`) has no
  * menu.
  */
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState } from 'react'
 import { GitBranch, MoreHorizontal } from 'lucide-react'
 import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { ContextMenu } from '@/components/ui/menu/context-menu'
@@ -33,8 +33,7 @@ export function BranchPill({
   onHover,
   actions,
   touch = false,
-  className,
-  style,
+  plain = false,
 }: {
   node: DashboardNode
   /** The Dashboard shows only this node now. */
@@ -49,8 +48,8 @@ export function BranchPill({
   actions: DashboardActions
   /** A phone: no ⋯ menu. */
   touch?: boolean
-  className?: string
-  style?: CSSProperties
+  /** Heads the sessions under it (DashboardCards): no frame of its own. */
+  plain?: boolean
 }) {
   const first = node.sessions[0]?.id
   const needsYou = node.sessions.some((s) => s.state === 'needs_input')
@@ -68,12 +67,11 @@ export function BranchPill({
       data-dashboard-node={node.key}
       data-selected={selected || undefined}
       className={cn(
-        'flex h-9 min-w-0 items-center rounded-md border bg-(--bg-card) font-mono text-xs text-(--color-text) transition-[opacity,border-color] duration-(--motion-fast) phone:h-10 phone:text-subhead',
-        selected ? 'border-(--color-text)' : needsYou ? 'border-(--accent-orange-text)/55' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle)',
+        'flex min-w-0 items-center rounded-md border font-mono text-xs text-(--color-text) transition-[opacity,border-color] duration-(--motion-fast) phone:h-10 phone:text-subhead',
+        plain ? 'h-8 bg-transparent' : 'h-9 bg-(--bg-card)',
+        selected ? 'border-(--color-text)' : plain ? 'border-transparent' : needsYou ? 'border-(--accent-orange-text)/55' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle)',
         dimmed && 'opacity-55',
-        className,
       )}
-      style={style}
       // A mouse lights its sessions; a tap selects instead.
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') onHover?.(node.key) }}
       onPointerLeave={() => onHover?.(null)}

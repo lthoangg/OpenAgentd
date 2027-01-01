@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { askOf, buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout, nodeLabel } from '@/components/Dashboard/model'
+import { askOf, buildDashboard, checkoutsToRead, elapsed, familiesOf, filterLabel, indentWithin, locateCheckout, nodeLabel } from '@/components/Dashboard/model'
 import { clusterHeightOf, layoutDiagram, CARD_H, CLUSTER_MAX_W, CLUSTER_MIN_W, PILL_GAP, PILL_H } from '@/components/Dashboard/layout'
 import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
@@ -89,8 +89,8 @@ describe('Dashboard model', () => {
     const model = buildDashboard([
       row('plan', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Plan waits for your review' } }),
       row('ask', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Asks: Which?' } }),
-      row('lead', '/r/oad', 'waiting', { now: { kind: 'waiting', label: 'Waits on its agents' } }),
-      row('ag', '/r/oad', 'waiting', { parent_session_id: 'lead', agent_name: 'agent#1', now: { kind: 'waiting', label: 'Waits on: bun test' } }),
+      row('lead', '/r/oad', 'waiting', { now: { kind: 'waiting', label: 'Waiting for its agents' } }),
+      row('ag', '/r/oad', 'waiting', { parent_session_id: 'lead', agent_name: 'agent#1', now: { kind: 'waiting', label: 'Waiting for bun test' } }),
       row('idle', '/r/oad', 'idle'),
     ], tree, statusOf)
     const sessions = model.repositories.flatMap((r) => r.nodes.flatMap((n) => n.sessions))
@@ -98,7 +98,7 @@ describe('Dashboard model', () => {
     expect(model.counts).toEqual({ working: 0, needs_input: 2, waiting: 2 })
   })
 
-  it('names the lead of each agent whose lead is shown, wherever the lead works', () => {
+  it('knows the lead of each agent whose lead is shown, wherever the lead works', () => {
     const model = buildDashboard([
       row('lead', '/r/oad', 'waiting', { title: 'Ship the switch' }),
       row('ag', '/wt/lsp', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
@@ -106,7 +106,10 @@ describe('Dashboard model', () => {
     ], tree, statusOf)
     const all = model.repositories.flatMap((r) => r.nodes.flatMap((n) => n.sessions))
     const by = (id: string) => all.find((s) => s.id === id)!
-    expect([by('lead').parent, by('ag').parent, by('ag').parentTitle, by('orphan').parent]).toEqual([null, 'lead', 'Ship the switch', null])
+    expect([by('lead').parent, by('ag').parent, by('orphan').parent]).toEqual([null, 'lead', null])
+    // Its card stands under that lead, and its own branch has no family.
+    expect([...familiesOf(model.repositories).values()].map((f) => f.map((s) => s.id))).toEqual([['lead', 'ag', 'orphan']])
+    expect(filterLabel(model.repositories, { kind: 'node', key: by('ag').nodeKey })).toBe('openagentd, oad/lsp-switch')
   })
 
   it('indents an agent only under a lead that is in the same list, at most two levels', () => {
@@ -125,7 +128,7 @@ describe('Dashboard model', () => {
   })
 
   it('says two sessions edit one checkout, and shows a finished one as done', () => {
-    const edits = { kind: 'tool' as const, label: 'patch · a.ts', edits: true }
+    const edits = { kind: 'tool' as const, label: 'patch a.ts', edits: true }
     const model = buildDashboard([row('a', '/r/oad', 'working', { now: edits }), row('b', '/r/oad', 'working', { now: edits })], tree, statusOf, [row('gone', '/r/oad', 'working')])
     const node = model.repositories[0]!.nodes[0]!
     expect(node.editing).toBe(2)
@@ -144,7 +147,7 @@ describe('Dashboard model', () => {
     expect(askOf({ now: { kind: 'question', label: 'Asks: Which?' }, plan_review: true })).toBe('answer')
     expect(askOf({ now: { kind: 'question', label: 'Plan waits for your review' } })).toBe('review')
     expect(askOf({ now: null, plan_review: true })).toBe('review')
-    expect(askOf({ now: { kind: 'question', label: 'Waits for your approval' } })).toBe('approve')
+    expect(askOf({ now: { kind: 'question', label: 'Waiting for your approval' } })).toBe('approve')
     const model = buildDashboard([row('q', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Asks: Why?' } }), row('w', '/r/oad', 'working')], tree, statusOf)
     expect(model.repositories[0]!.nodes[0]!.sessions.map((s) => [s.id, s.ask])).toEqual([['q', 'answer'], ['w', null]])
   })
@@ -266,8 +269,9 @@ describe('Dashboard layout', () => {
     for (const t of layout.tree) {
       const agent = rowOf(t.key)
       const [from, to] = [/^M(\S+) (\S+) V/.exec(t.d)!, /H(\S+)$/.exec(t.d)!]
-      expect(Number(from[2])).toBe(lead.y + CARD_H / 2 + 12)
-      expect(Number(from[1])).toBe(20)
+      // From under the lead's card, in the gutter left of the agent's, so no card hides it.
+      expect(Number(from[2])).toBe(lead.y + CARD_H)
+      expect(Number(from[1])).toBe(agent.x / 2)
       expect(t.d).toContain(` ${agent.y + CARD_H / 2} `)
       expect(Number(to[1])).toBe(agent.x)
     }
@@ -284,13 +288,13 @@ describe('Dashboard layout', () => {
     expect(onlyAgent.tree).toHaveLength(0)
   })
 
-  it('sizes a repository box to its longest branch row, from 240 to 420px, whatever the window', () => {
+  it('sizes a repository box to its longest branch row, from 240 to 560px, whatever the window', () => {
     const short = buildDashboard([row('a', '/r/tf', 'working')], tree, (c) => (c === '/r/tf' ? status('main') : undefined))
     const wide = layoutDiagram(short.repositories, 1600)
     expect(wide.clusters[0]!.width).toBe(CLUSTER_MIN_W)
     expect(wide.width).toBe(wide.clusters[0]!.x + CLUSTER_MIN_W)
     // A long branch with tags widens its box, up to the cap.
-    const long = buildDashboard([row('a', '/r/oad', 'working'), row('b', '/wt/lsp', 'working')], tree, (c) => (c === '/wt/lsp' ? status('oad/a-branch-name-that-goes-on-and-on-forever', { commits_ahead: 3 }) : statuses[c]))
+    const long = buildDashboard([row('a', '/r/oad', 'working'), row('b', '/wt/lsp', 'working')], tree, (c) => (c === '/wt/lsp' ? status('oad/a-branch-name-that-goes-on-and-on-and-on-and-on-forever', { commits_ahead: 3 }) : statuses[c]))
     expect(layoutDiagram(long.repositories, 1600).clusters[0]!.width).toBe(CLUSTER_MAX_W)
     const mid = buildDashboard([row('a', '/r/oad', 'working'), row('b', '/wt/lsp', 'working')], tree, statusOf)
     const midWidth = layoutDiagram(mid.repositories, 1600).clusters[0]!.width
@@ -299,5 +303,45 @@ describe('Dashboard layout', () => {
     // Session cards keep their width; the box no longer follows the window.
     expect(layoutDiagram(mid.repositories, 1200).clusters[0]!.width).toBe(midWidth)
     for (const pill of layoutDiagram(mid.repositories, 1600).pills) expect(pill.width).toBe(midWidth - 24)
+  })
+
+  /** How often two curves cross, read off the drawing. */
+  const crossed = (ends: Array<[number, number]>) => ends.reduce((sum, [a, b], i) => sum + ends.slice(i + 1).filter(([c, d]) => (a - c) * (b - d) < 0).length, 0)
+  const endsOf = (layout: ReturnType<typeof layoutDiagram>) => layout.edges.map((e): [number, number] => [Number(/^M\S+ (\S+)/.exec(e.d)![1]), Number(e.d.split(' ').pop())])
+
+  it('stacks the branches in the order of their cards, so an agent elsewhere does not cross the rest', () => {
+    const model = buildDashboard([
+      row('lead', '/r/oad', 'working'),
+      row('ag', '/wt/c', 'needs_input', { parent_session_id: 'lead', agent_name: 'agent#1' }),
+      row('b', '/wt/lsp', 'working'),
+    ], tree, (c) => (c === '/wt/c' ? status('zz') : statuses[c]))
+    // All three in one repository: the agent's branch needs you, so the model lists it first.
+    const repo = { ...model.repositories.find((r) => r.name === 'openagentd')!, nodes: model.repositories.flatMap((r) => r.nodes) }
+    const layout = layoutDiagram([repo], 1200)
+    expect(crossed(endsOf(layout))).toBe(0)
+    expect(layout.pills.map((p) => p.key.split('\u0000')[1])).toEqual(['main', 'zz', 'oad/lsp-switch'])
+  })
+
+  it('never crosses more curves than the model\'s own order, with 30 sessions on seven branches', () => {
+    let seed = 7
+    const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n }
+    let fewer = 0
+    for (let round = 0; round < 60; round += 1) {
+      const places = Array.from({ length: 7 }, (_, i) => `/b/${i}`)
+      const big = { chat: null, repositories: [{ path: '/b/0', name: 'big', worktrees: places.slice(1).map((path) => ({ path, name: path, managed: true, kind: 'worktree' as const })) }] }
+      const states = ['working', 'waiting', 'needs_input'] as const
+      const rows = Array.from({ length: 30 }, (_, i) => row(`s${i}`, places[random(7)]!, states[random(3)]!, i > 5 && random(2) ? { parent_session_id: `s${random(6)}`, agent_name: `agent#${i}` } : {}))
+      const model = buildDashboard(rows, big, (c) => status(c))
+      const layout = layoutDiagram(model.repositories, 1200)
+      const slots = layout.pills.map((p) => p.y + PILL_H / 2).sort((a, b) => a - b)
+      const slotOf = new Map(model.repositories[0]!.nodes.map((n, i) => [n.key, slots[i]!]))
+      const now = crossed(endsOf(layout))
+      const before = crossed(layout.sessions.map((p): [number, number] => [p.y, slotOf.get(p.session.nodeKey)!]))
+      expect(layout.sessions).toHaveLength(30)
+      expect(now).toBeLessThanOrEqual(before)
+      if (now < before) fewer += 1
+    }
+    // Usually fewer, not only never more.
+    expect(fewer).toBeGreaterThan(30)
   })
 })

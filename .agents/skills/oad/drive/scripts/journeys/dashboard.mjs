@@ -58,8 +58,8 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   })
 
   await step("each card says what its session does now; four on main share a pill", async () => {
-    await expect(card(working)).toHaveAccessibleName(/Working: shell · sleep 20/)
-    await expect(card(waiting)).toHaveAccessibleName(/Waits on: sleep 25/)
+    await expect(card(working)).toHaveAccessibleName(/Working: shell sleep 20/)
+    await expect(card(waiting)).toHaveAccessibleName(new RegExp(`Waiting for Build ${run}`))
     await expect(card(elsewhere)).toBeVisible()
     await expect(page.getByRole("button", { name: "demo, main: 5 sessions" })).toBeVisible()
     // The worktree is its own checkout, so its own pill.
@@ -67,7 +67,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   })
 
   await step("the diagram rests in the middle of the Dashboard, not in its top-left corner", async () => {
-    const area = await page.getByRole("region", { name: "Dashboard" }).boundingBox()
+    const area = await page.getByRole("main", { name: "Dashboard" }).boundingBox()
     const cards = await Promise.all([working, waiting, elsewhere].map((t) => card(t).boundingBox()))
     const left = Math.min(...cards.map((b) => b.x))
     // The repository box's "3 branches" sits 12px inside its right edge.
@@ -82,7 +82,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   })
 
   await step("an agent on another branch stands right under its lead, and its curve goes to its own branch", async () => {
-    await expect(card(lead)).toHaveAccessibleName(/Waits on its agents/)
+    await expect(card(lead)).toHaveAccessibleName(/Waiting for its agents/)
     const leadBox = await card(lead).boundingBox()
     const agentBox = await card(agent).boundingBox()
     expect(agentBox.y).toBeGreaterThan(leadBox.y)
@@ -121,7 +121,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   })
 
   await step("a drag on empty space moves the whole diagram together, and Fit centres it again", async () => {
-    const area = await page.getByRole("region", { name: "Dashboard" }).boundingBox()
+    const area = await page.getByRole("main", { name: "Dashboard" }).boundingBox()
     const before = [await card(working).boundingBox(), await card(elsewhere).boundingBox()]
     // An empty spot: the right end of the area, above the counts.
     const from = { x: area.x + area.width - 30, y: area.y + area.height - 70 }

@@ -40,7 +40,7 @@ export default async function phoneDashboard({ page, expect, step, api, seedSess
     await expect(heading).toBeVisible()
     await expect(page.getByRole("button", { name: "Back to Sessions" })).toBeVisible()
     await expect(page.locator("[data-dashboard-counts]")).toContainText("working")
-    await expect(card(working)).toHaveAccessibleName(/Working: shell · sleep 40/)
+    await expect(card(working)).toHaveAccessibleName(/Working: shell sleep 40/)
     await expect(page.getByRole("button", { name: "Review plan", exact: true })).toBeVisible()
     // A card is 56px tall on a phone: room for its title and a finger.
     await expect.poll(async () => Math.round(await card(working).evaluate((el) => el.getBoundingClientRect().height))).toBe(56)

@@ -55,7 +55,7 @@ function setup(active: SessionResponse[], props: Parameters<typeof DashboardView
 }
 
 const busy = [
-  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell · make verify-backend', tail: 'test ok' } }),
+  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell make verify-backend', since: Date.now() - 133_000, tail: 'test ok' } }),
   row('b', '/r/oad', 'needs_input', { parent_session_id: 'a', agent_name: 'explorer#5', now: { kind: 'question', label: 'Asks: Which dates?' } }),
   row('c', '/wt/lsp', 'working'),
 ]
@@ -69,11 +69,30 @@ describe('Dashboard', () => {
     expect(pills).toHaveLength(2)
     expect(within(pills[0] as HTMLElement).getByText('main')).toBeTruthy()
     expect(within(pills[1] as HTMLElement).getByText('worktree')).toBeTruthy()
-    expect(screen.getByText('shell · make verify-backend')).toBeTruthy()
+    expect(screen.getByText('shell make verify-backend')).toBeTruthy()
     expect(screen.getByText('explorer#5')).toBeTruthy()
     expect(document.querySelectorAll('[data-edge-state]')).toHaveLength(3)
     expect(document.querySelector('[data-edge-state="needs_input"]')).toBeTruthy()
     expect(document.querySelector('[data-dashboard-counts]')?.textContent).toContain('2 working')
+  })
+
+  it('times the command on the second line, and keeps the code font to commands', async () => {
+    width = 1000
+    setup(busy)
+    const frame = (await screen.findByText('Task a')).closest('[data-dashboard-session]')!
+    expect(frame.querySelector('[data-dashboard-ran]')?.textContent).toMatch(/^2m 1[345]s$/)
+    expect(screen.getByText('shell make verify-backend').className).toContain('font-mono')
+    expect(screen.getByText('Asks: Which dates?').className).not.toContain('font-mono')
+    expect(screen.getByText('Task b').closest('[data-dashboard-session]')!.querySelector('[data-dashboard-ran]')).toBeNull()
+  })
+
+  it('shows one box per repository when narrow, with an agent under its lead and the branch it works on', async () => {
+    width = 600
+    setup([busy[0]!, row('ag', '/wt/lsp', 'working', { parent_session_id: 'a', agent_name: 'agent#1' })])
+    await screen.findByText('agent#1 on oad/lsp-switch')
+    expect(screen.getAllByText('openagentd')).toHaveLength(1)
+    const titles = [...document.querySelectorAll('[data-dashboard-session]')].map((el) => el.getAttribute('data-dashboard-session'))
+    expect(titles).toEqual(['a', 'ag'])
   })
 
   it('shows cards, without curves, when the main area is narrow', async () => {
@@ -158,12 +177,20 @@ describe('Dashboard', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/c'))
   })
 
-  it('right-click on a card offers Open, Stop and Changes; Open leaves for the session', async () => {
+  it('shows a running command\'s last output from the card\'s menu', async () => {
+    width = 1000
+    setup(busy)
+    fireEvent.contextMenu((await screen.findByText('Task a')).closest('button')!, { clientX: 50, clientY: 50 })
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Show output' }))
+    expect(document.querySelector('[data-dashboard-tail]')?.textContent).toBe('test ok')
+  })
+
+  it('right-click on a card offers Show output, Open, Stop and Changes; Open leaves for the session', async () => {
     width = 1000
     const { router } = setup(busy)
     fireEvent.contextMenu((await screen.findByText('Task a')).closest('button')!, { clientX: 50, clientY: 50 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Show output', 'Open', 'Stop', 'Changes'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/a'))
   })
@@ -173,7 +200,7 @@ describe('Dashboard', () => {
     setup(busy)
     fireEvent.keyDown((await screen.findByText('Task a')).closest('button')!, { key: 'F10', shiftKey: true })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Show output', 'Open', 'Stop', 'Changes'])
   })
 
   it('marks the card whose canvas is open, and Escape closes the canvas', async () => {

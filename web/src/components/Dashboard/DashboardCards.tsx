@@ -1,18 +1,19 @@
 /**
  * The Dashboard where the main area is narrower than 720px (an iPad held
- * upright beside its sidebar, a narrow window): no curves, one card per
- * repository + branch with its sessions inside, the ones that need you
- * first (the model already orders them so). Also the phone's Dashboard
- * (`touch`).
+ * upright beside its sidebar, a narrow window, a plan beside it): no curves,
+ * one box per repository with its branches as headings, the ones that need
+ * you first (the model already orders them so). An agent stands under the
+ * session that started it and says the branch it works on when that is
+ * another one. Also the phone's Dashboard (`touch`).
  */
 import type { DashboardActions } from './actions'
 import { BranchPill } from './BranchPill'
-import { indentWithin, type DashboardRepository } from './model'
+import { cn } from '@/lib/utils'
+import { familiesOf, indentWithin, nodeLabel, type DashboardRepository } from './model'
 import { SessionCard } from './SessionCard'
 
 export function DashboardCards({
   repositories,
-  now,
   peekId,
   onPeek,
   filter,
@@ -25,7 +26,6 @@ export function DashboardCards({
   touch = false,
 }: {
   repositories: DashboardRepository[]
-  now: number
   peekId: string | null
   onPeek: (id: string | null) => void
   filter: string | null
@@ -39,40 +39,53 @@ export function DashboardCards({
   /** A phone: tap and long press, no menus or peek (SessionCard, BranchPill). */
   touch?: boolean
 }) {
-  const nodes = repositories.flatMap((repo) => repo.nodes.map((node) => ({ repo, node, depths: indentWithin(node.sessions) })))
+  const families = familiesOf(repositories)
+  const nodeOf = new Map(repositories.flatMap((r) => r.nodes.map((n) => [n.key, n] as const)))
   return (
     <div data-dashboard-cards="" className="flex flex-col gap-2">
-      {nodes.map(({ repo, node, depths }) => (
-        // Keyed by its checkout, known from the start: `node.key` names the
-        // branch once the checkout's status answers, and a new key would draw
-        // the cards again under a finger or a focused card.
-        <section key={node.checkout} aria-label={`${repo.name}, ${node.branch ?? repo.name}`} className="rounded-panel border border-(--color-border-subtle) bg-(--bg-key) p-2">
-          <button type="button" className="relative touch-hit mb-2 rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover) phone:text-subhead" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
-            {repo.name}
-          </button>
-          <BranchPill node={node} filtered={filter === node.key} onFilter={onFilter} selected={selected === node.key} onSelect={onSelect} dimmed={selected !== null && selected !== node.key} actions={actions} touch={touch} />
-          <div className="mt-2 flex flex-col gap-2">
-            {node.sessions.map((session) => (
-              <SessionCard
-                key={session.id}
-                session={session}
-                now={now}
-                git={node.branch !== null && !node.chat}
-                // No lines tie an agent to a lead on another branch: it names its lead.
-                leadTitle={session.parent !== null && depths.get(session.id) === 0 ? session.parentTitle : null}
-                peekOpen={peekId === session.id}
-                marked={canvasSessionId === session.id}
-                dimmed={selected !== null && selected !== node.key}
-                onPeek={onPeek}
-                actions={actions}
-                touch={touch}
-                className={peekId === session.id ? 'relative z-30' : 'relative'}
-                style={{ marginLeft: depths.get(session.id)! * 16 }}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
+      {repositories.map((repo) => {
+        // A branch with only agents of sessions elsewhere is named on those agents' cards.
+        const nodes = repo.nodes.filter((node) => families.has(node.key))
+        if (nodes.length === 0) return null
+        return (
+          <section key={repo.path} aria-label={repo.name} data-dashboard-repository={repo.name} className="rounded-panel border border-(--color-border-subtle) bg-(--bg-key) p-2">
+            <button type="button" className="relative touch-hit rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover) phone:text-subhead" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
+              {repo.name}
+            </button>
+            {nodes.map((node, i) => {
+              const family = families.get(node.key)!
+              const depths = indentWithin(family)
+              return (
+                // Keyed by its checkout, known from the start: `node.key` names the
+                // branch once the checkout's status answers, and a new key would draw
+                // the cards again under a finger or a focused card.
+                <div key={node.checkout} className={cn('flex flex-col gap-2', i > 0 && 'mt-3')}>
+                  <BranchPill node={node} plain filtered={filter === node.key} onFilter={onFilter} selected={selected === node.key} onSelect={onSelect} dimmed={selected !== null && selected !== node.key} actions={actions} touch={touch} />
+                  {family.map((session) => {
+                    const own = nodeOf.get(session.nodeKey)!
+                    return (
+                      <SessionCard
+                        key={session.id}
+                        session={session}
+                        git={own.branch !== null && !own.chat}
+                        elsewhere={own === node ? null : [own.repository !== repo.path && own.repositoryName, nodeLabel(own)].filter(Boolean).join(' ')}
+                        peekOpen={peekId === session.id}
+                        marked={canvasSessionId === session.id}
+                        dimmed={selected !== null && selected !== session.nodeKey}
+                        onPeek={onPeek}
+                        actions={actions}
+                        touch={touch}
+                        className={peekId === session.id ? 'relative z-30' : 'relative'}
+                        style={{ marginLeft: depths.get(session.id)! * 24 }}
+                      />
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </section>
+        )
+      })}
     </div>
   )
 }

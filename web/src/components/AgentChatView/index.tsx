@@ -627,7 +627,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         <ViewErrorBoundary resetKey={sessionIdState}>
         <div ref={centerRef} data-workbench-center="" className="relative flex min-w-0 flex-1 overflow-hidden">
         {dashboard && (
-          <section id="main" aria-label="Dashboard" className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page)', stage && stagePanelClass)} data-stage-panel={stage ? '' : undefined} inert={chatCoveredByDock}>
+          <main id="main" aria-label="Dashboard" className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page)', stage && stagePanelClass)} data-stage-panel={stage ? '' : undefined} inert={chatCoveredByDock}>
             <DashboardView
               dragHandlers={dragHandlers}
               selectable={isMacOverlay}
@@ -648,7 +648,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
                 />
               ) : null}
             />
-          </section>
+          </main>
         )}
         <main
           id={dashboard ? undefined : 'main'}

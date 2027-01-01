@@ -22,11 +22,16 @@ a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
   The card stays marked; Escape or ✕ closes the
   canvas; Reply in chat opens the session. Answer and Approve open the
   session.
-- Right-click on a card: Open (leaves the Dashboard), Stop, Changes.
+- Right-click on a card: Show output (the running command's last lines,
+  when it printed any), Open (leaves the Dashboard), Stop, Changes.
   Hovering a card adds no buttons. The peek (Space, or keyboard focus
   resting on a card): what it does, its output tail, Open, Stop, Changes.
 - A card's first line is its title and time; the second its agent's handle
-  and what it does now.
+  and what it does now, with that command's own time.
+- The sidebar row counts as the Dashboard does: working, and who needs you;
+  what only waits shows there when nothing works.
+- When sessions come and go, the map and its cards glide to their new place
+  (not on opening, while resizing, or under Reduce motion).
 - A click on a branch pill selects it: its sessions and curves stay lit,
   the rest dim, until it is clicked again, empty space is clicked or Escape
   is pressed. Its ⋯ menu: Show changes, Open a terminal here, Only this
@@ -36,8 +41,10 @@ a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
 - A session that finishes shows Done for a minute, then fades out; one still
   unread stays, with a tick (a cross if it failed), until it is read;
   reading it removes it at once.
-- Below 720px of main area the diagram becomes a list of cards.
-- Each repository box is as wide as its longest branch row (240–420px).
+- Below 720px of main area the diagram becomes a list: one box per
+  repository, agents under their lead with the branch they work on.
+- Each repository box is as wide as its longest branch row (240 to 560px),
+  its branches in the order of their cards.
 - Drag empty space or scroll to move the whole diagram; Fit brings it back.
 - ⌘E (Ctrl+E; desktop and tablet) flips between the Dashboard and the chat
   under it: the last session opened, or a new-session draft; with neither
@@ -52,8 +59,8 @@ The **Dashboard** row atop the sidebar (the drawer on a narrow window), or
 ## Driving it with Playwright
 
 - `drive:shell {"command": "sleep 20; …"}` sent without waiting keeps a
-  session working (`shell · sleep 20`); a waited background command keeps
-  one waiting (`Waits on: …`). `drive:ask_human` posted without waiting
+  session working (`shell sleep 20`, with its own time at the right); a waited background command keeps
+  one waiting (`Waiting for <its description>`). `drive:ask_human` posted without waiting
   keeps a session asking; `drive:team {"worktree": "…", "fork": false,
   "message": "drive:shell …"}` gives a lead an agent on another branch.
   Start them with a plain `POST /agent/chat`: `seedSession` waits for the

@@ -38,7 +38,7 @@ function setup(active: SessionResponse[], { branchRead = true } = {}) {
 }
 
 const busy = [
-  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell · bun test' } }),
+  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell bun test' } }),
   row('p', '/r/oad', 'needs_input', { plan_review: true, now: { kind: 'question', label: 'Plan waits for your review' } }),
   row('c', '/chat', 'working'),
 ]

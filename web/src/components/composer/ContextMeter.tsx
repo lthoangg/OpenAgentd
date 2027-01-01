@@ -71,7 +71,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-meta">
           <dt className="text-(--color-text-muted)">Context</dt>
-          <dd className="text-right font-mono tabular-nums">{formatCompact(input)} / {formatCompact(limit)} · {percent}%</dd>
+          <dd className="text-right font-mono tabular-nums">{formatCompact(input)} / {formatCompact(limit)}, {percent}%</dd>
           <dt className="text-(--color-text-muted)">Output</dt>
           <dd className="text-right font-mono tabular-nums">{formatCompact(output)}</dd>
           {cachedPercent !== undefined && cachedPercent > 0 && (

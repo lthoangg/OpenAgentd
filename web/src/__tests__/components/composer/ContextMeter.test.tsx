@@ -63,7 +63,7 @@ describe('ContextMeter', () => {
   it('gives the context in one row, its limit included, with no second row repeating the limit', () => {
     render(<ContextMeter input={1000} output={10} trigger={50000} canSummarize />)
     fireEvent.click(screen.getByRole('button', { name: /^Context 2% full/ }))
-    expect(screen.getByText('1K / 50K · 2%')).toBeTruthy()
+    expect(screen.getByText('1K / 50K, 2%')).toBeTruthy()
     expect(screen.queryByText('Summarizes at')).toBeNull()
     expect(screen.queryByText(/Older messages/)).toBeNull()
   })

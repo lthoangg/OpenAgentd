@@ -256,7 +256,7 @@ export function SessionsNewChatButton({
         items={newSessionChoices.map((choice) => ({
           id: choice.path,
           label: choice.label,
-          detail: choice.current ? 'current' : undefined,
+          checked: choice.current,
           run: () => onNewSessionIn?.(choice.path),
         }))}
       />

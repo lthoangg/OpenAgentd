@@ -129,7 +129,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
     return (
       <>
         {trigger}
-        <BottomSheet open={open} onClose={() => setOpen(false)} label="Add to message" detents={SHEET_DETENTS}>
+        <BottomSheet open={open} onClose={() => setOpen(false)} label="Add to message" title="Add to message" detents={SHEET_DETENTS}>
           <div className="px-2 pb-3">{content}</div>
         </BottomSheet>
       </>
@@ -203,7 +203,7 @@ function PlusMenuItems({
       <div className="flex flex-col" data-plus-page="tools">
         <button type="button" className={row} onClick={() => setPage('add')}>
           <ChevronLeft size={12} className="size-3" aria-hidden="true" />
-          Add to message
+          Back
         </button>
         <div className={MENU_SEPARATOR_CLASS} role="separator" />
         {mcp}

@@ -116,7 +116,7 @@ describe('PlusMenu on a phone', () => {
     const opened = sheet('Add to message')!
     fireEvent.click(within(opened).getByRole('button', { name: 'Connectors' }))
     expect(opened.querySelector('[data-plus-page="tools"]')).not.toBeNull()
-    fireEvent.click(within(opened).getByRole('button', { name: 'Add to message' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Back' }))
     expect(within(opened).getByRole('button', { name: 'Photos' })).toBeTruthy()
     expect(within(opened).getByRole('button', { name: 'Files' })).toBeTruthy()
   })

@@ -1071,7 +1071,7 @@ describe('Sidebar page mode: ✎ and its hold sheet', () => {
     await holdNew()
 
     expect((sheet() as HTMLElement).closest('[data-bottom-sheet]')?.querySelector('[data-sheet-title]')?.textContent).toBe('New session in…')
-    expect(rowLabels()).toEqual(['Chat', 'api', 'web', 'projectcurrent'])
+    expect(rowLabels()).toEqual(['Chat', 'api', 'web', 'project (open)'])
     expect(within(sheet() as HTMLElement).queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(newButton().getAttribute('aria-expanded')).toBe('true')
     // The release that ended the hold started nothing.

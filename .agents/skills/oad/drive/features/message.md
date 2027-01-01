@@ -7,8 +7,8 @@ streams.
 
 - Opening a folder as a workspace, with the "Let agents work in …?" consent.
 - The composer: message input, Send, the model chip. The empty box opens
-  four lines tall in a new chat and one in a session on a computer; three
-  and two on a phone.
+  four lines tall in a new chat on a computer and three on a phone; in a
+  session it is one line on both.
 - The slash menu: Return from a phone keyboard picks the highlighted command.
 - A failed action's toast: an undo the server refuses says "Couldn't undo",
   then the server's reason.

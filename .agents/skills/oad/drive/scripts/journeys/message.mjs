@@ -24,8 +24,8 @@ export default async function message({ page, expect, step, phone, newSessionInD
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible() // the turn ended: Stop is gone
   })
 
-  await step("in the session the empty box stands one line on a computer, two on a phone", async () => {
-    expect(await lines()).toBe(phone ? 2 : 1)
+  await step("in the session the empty box stands one line", async () => {
+    expect(await lines()).toBe(1)
   })
 
   await step("the server stored the turn and the model was asked once", async () => {

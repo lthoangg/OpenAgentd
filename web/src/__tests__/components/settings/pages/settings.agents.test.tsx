@@ -16,7 +16,7 @@ mock.module('@/queries/useChatWorkspace', () => ({ useChatWorkspace: () => ({ pa
 const LIST: AgentProfilesResponse = {
   profiles: [
     { name: 'openagentd', description: 'The default.', place: 'global', plugin: null, file: 'openagentd.md', path: '~/.config/openagentd/agents/openagentd.md', model: 'openai:gpt-5', thinking_level: 'high', is_default: true, user_invocable: true, model_invocable: true, warnings: [], in_use: true },
-    { name: 'reviewer', description: 'Reviews.', place: 'global', plugin: null, file: 'reviewer.md', path: '~/.config/openagentd/agents/reviewer.md', model: 'openai:gpt-5', thinking_level: null, is_default: false, user_invocable: false, model_invocable: true, warnings: ['tools: ignored; every agent has every tool, skill, plugin and connector'], in_use: true },
+    { name: 'reviewer', description: 'Reviews.', place: 'global', plugin: null, file: 'reviewer.md', path: '~/.config/openagentd/agents/reviewer.md', model: 'openai:gpt-5', thinking_level: null, is_default: false, user_invocable: false, model_invocable: true, warnings: ['`tools` is ignored: every agent has every tool, skill, plugin and connector.'], in_use: true },
     { name: 'media', description: 'Media.', place: 'plugin', plugin: 'kit', file: 'media.md', path: '~/plugins/kit/agents/media.md', model: 'openai:gpt-5', thinking_level: null, is_default: false, user_invocable: true, model_invocable: true, warnings: [], in_use: true },
   ],
   skipped: [{ place: 'global', plugin: null, file: 'draft.md', path: '~/.config/openagentd/agents/draft.md', reason: 'no model: every agent names its own' }],
@@ -66,7 +66,7 @@ describe('AgentsSettingsPage', () => {
     render(<AgentsSettingsPage />)
     expect(screen.getByText('Agents', { selector: 'span' }).textContent).toBe('Agents 3')
     expect(screen.getByText('Default')).toBeDefined()
-    expect(screen.getByText('openai:gpt-5 · high')).toBeDefined()
+    expect(screen.getByText('openai:gpt-5, high')).toBeDefined()
     expect(screen.getByText('Plugin kit')).toBeDefined()
     expect(screen.getByText('1 note')).toBeDefined()
     expect(screen.getByText('Not loaded')).toBeDefined()
@@ -97,8 +97,11 @@ describe('AgentsSettingsPage', () => {
     render(<AgentsSettingsPage />)
     openRow('reviewer')
     expect(editor('reviewer.md').value).toContain('tools: [read]')
-    expect(screen.getByText(/tools: ignored; every agent has every tool/)).toBeDefined()
-    expect(screen.getByText(/this agent has no team tool/)).toBeDefined()
+    const notes = [...document.querySelectorAll('[role="status"] li')].map((li) => li.textContent)
+    expect(notes).toEqual([
+      'tools is ignored: every agent has every tool, skill, plugin and connector.',
+      'user-invocable is off, so this agent starts no other agent.',
+    ])
   })
 
   it("opens a plugin's file read-only, with nothing to delete", () => {

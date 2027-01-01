@@ -70,7 +70,7 @@ export default async function settings({ page, expect, step, open, phone, api })
     await expect(dialog.getByRole("button", { name: /^Blocked files\b/ })).toHaveCount(0)
   })
 
-  await step("Tools → Code checks lists each checked language with its server and status", async () => {
+  await step("Tools → Code checks lists each checked language with its server", async () => {
     const { languages } = await api("GET", "/settings/lsp")
     expect(languages.map((l) => l.id)).toEqual(["python", "typescript", "go", "c"])
     const rows = dialog.getByRole("list", { name: "Languages checked" }).getByRole("listitem")
@@ -80,7 +80,6 @@ export default async function settings({ page, expect, step, open, phone, api })
       await expect(row).toContainText(lang.name)
       await expect(row).toContainText(lang.extensions.join(" "))
       for (const server of lang.servers) await expect(row).toContainText(server.name)
-      await expect(row).toContainText(/Running · \d+ folders?|Ready|Not found/)
       // A missing server shows the platform's install command beside a Copy button.
       const install = lang.servers.find((s) => s.source === "missing" && s.install)?.install
       if (install) {
@@ -92,13 +91,13 @@ export default async function settings({ page, expect, step, open, phone, api })
     await shot("tools")
   })
 
-  await step("with Check code after edits off, the rows stay and read Off", async () => {
+  await step("with Check code after edits off, the rows stay", async () => {
     const sw = dialog.getByRole("switch", { name: "Check code after edits" })
     const rows = dialog.getByRole("list", { name: "Languages checked" }).getByRole("listitem")
     try {
       await sw.click()
       await expect(sw).not.toBeChecked()
-      for (let i = 0; i < 4; i++) await expect(rows.nth(i)).toContainText("Off")
+      await expect(rows).toHaveCount(4)
       expect((await api("GET", "/settings/lsp")).enabled).toBe(false)
       await shot("tools-off")
     } finally {
@@ -186,7 +185,7 @@ export default async function settings({ page, expect, step, open, phone, api })
     await expect(dialog.getByRole("heading", { name: "Sessions", level: 1 })).toBeVisible()
     const keepGoing = dialog.getByRole("switch", { name: "Keep going after approval" })
     await keepGoing.scrollIntoViewIfNeeded()
-    await expect(dialog.getByText("Each plan's Approve keeps going until its Done when is met or the turns run out.")).toBeVisible()
+    await expect(dialog.getByText("After you approve a plan, the agent works until its “Done when” is met or the turns run out.")).toBeVisible()
     await expect(keepGoing).not.toBeChecked()
     await keepGoing.click()
     await expect(keepGoing).toBeChecked()

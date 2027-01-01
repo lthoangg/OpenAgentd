@@ -112,7 +112,7 @@ describe('WebSearchSettingsPage', () => {
     backend()
     useSettingsStore.setState({ open: true, section: 'web_search', selectedName: null, dirtyDrafts: {}, pendingNavigation: null })
     renderPage()
-    const row = await screen.findByText(/to search with its built-in search/)
+    const row = await screen.findByText(/to use its own search/)
     const link = within(row).getByRole('button', { name: 'Model providers' })
     fireEvent.click(link)
     expect(useSettingsStore.getState().section).toBe('models')
@@ -290,7 +290,7 @@ describe('WebSearchSettingsPage', () => {
     fireEvent.change(combo, { target: { value: 'codex:gpt-5.4-mini' } })
     await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { models: { codex: 'gpt-5.4-mini' }, order: ['free', 'codex'] } }))
     await waitFor(() => expect(orderShown()).toEqual(['free', 'codex']))
-    expect(screen.getByText(/gpt-5\.4-mini · uses your ChatGPT plan's limits/)).toBeTruthy()
+    expect(screen.getByText(/gpt-5\.4-mini\. Uses your ChatGPT plan's limits/)).toBeTruthy()
   })
 
   it('shows a source that is cooling down and lists models that are not connected', async () => {

@@ -26,12 +26,11 @@ import { useChatWorkspace } from '@/queries/useChatWorkspace'
 import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
-import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
-import { InlineCode } from '@/components/ui/inline-code'
+import { InlineCode, withInlineCode } from '@/components/ui/inline-code'
 import { Input } from '@/components/ui/input'
 import { LoadError } from '@/components/ui/load-error'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -86,10 +85,10 @@ function FileNotes({ entry }: { entry: Entry | undefined }) {
   const { warnings, user_invocable: userInvocable } = entry.profile
   if (warnings.length === 0 && userInvocable) return null
   return (
-    <Callout tone="warning" role="status" className="rounded-none border-x-0 border-t-0">
+    <Callout role="status" className="rounded-none border-x-0 border-t-0">
       <ul className="space-y-0.5">
-        {warnings.map((w) => <li key={w} className="font-mono">{w}</li>)}
-        {!userInvocable && <li><InlineCode>user-invocable: false</InlineCode>: this agent has no team tool, so it starts no other agent.</li>}
+        {warnings.map((w) => <li key={w}>{withInlineCode(w)}</li>)}
+        {!userInvocable && <li><InlineCode>user-invocable</InlineCode> is off, so this agent starts no other agent.</li>}
       </ul>
     </Callout>
   )
@@ -247,17 +246,17 @@ export function AgentsSettingsPage() {
       <>
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{entry.profile.name}</span>
-          {entry.profile.is_default && <Chip>Default</Chip>}
+          {entry.profile.is_default && <span className="shrink-0 text-meta text-(--color-text-muted)">Default</span>}
         </span>
         <span className="text-meta text-(--color-text-muted)">{placeLabel(entry.profile.place, entry.profile.plugin)}</span>
         <span className="truncate text-meta text-(--color-text-muted)">
-          {entry.profile.model}{entry.profile.thinking_level ? ` · ${entry.profile.thinking_level}` : ''}
+          {entry.profile.model}{entry.profile.thinking_level ? `, ${entry.profile.thinking_level}` : ''}
         </span>
         <span className="text-meta">
           {!entry.profile.in_use ? (
             <span className="text-(--color-text-muted)">Hidden by a nearer file</span>
           ) : entry.profile.warnings.length > 0 ? (
-            <span className="text-(--accent-orange-text)">{plural(entry.profile.warnings.length, 'note')}</span>
+            <span className="text-(--color-text-muted)">{plural(entry.profile.warnings.length, 'note')}</span>
           ) : null}
         </span>
       </>
@@ -383,7 +382,7 @@ export function AgentsSettingsPage() {
       title="Agents"
       // A phone's editor opens over the page, so the list scrolls with the page.
       layout={isPhone ? 'scroll' : 'fill'}
-      description="Each agent is a Markdown file: a header with its model, then its instructions. New sessions run openagentd; an agent can hand work to the others."
+      description="Each is a Markdown file: its model, then its instructions. New sessions use openagentd, which can hand work to the others."
       draft={draft}
     >
       {isPhone ? (
@@ -412,7 +411,7 @@ export function AgentsSettingsPage() {
                 <div className="flex min-w-0 items-baseline gap-2">
                   <span className="shrink-0 font-mono text-xs text-(--color-text)">{selected.ref.file}</span>
                   <span className="hidden min-w-0 font-mono text-meta text-(--color-text-muted) md:block"><MiddleCut text={fileData?.path ?? ''} /></span>
-                  {readOnly && fileData && <Chip>Read-only</Chip>}
+                  {readOnly && fileData && <span className="shrink-0 text-meta text-(--color-text-muted)">Read-only</span>}
                   {isDirty && <span className="text-meta text-(--color-text-muted)">Unsaved</span>}
                 </div>
                 {moreMenu}

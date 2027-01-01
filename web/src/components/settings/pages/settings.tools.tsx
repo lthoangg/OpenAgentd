@@ -5,14 +5,15 @@
  * add more on their own pages. Each row opens to the full description the
  * model gets.
  */
-import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState } from 'react'
 
 import { useRegistryQuery } from '@/queries'
 import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { Collapsible } from '@/components/ui/collapsible'
-import { InlineCode } from '@/components/ui/inline-code'
+import { withInlineCode } from '@/components/ui/inline-code'
 import { DisclosureButton } from '@/components/ui/link-row'
+import { SettingsPageLink } from '@/components/settings/SettingsPageLink'
 import { SettingsLoadError, SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
 import { cn } from '@/lib/utils'
@@ -52,17 +53,6 @@ export function groupTools(tools: ToolCatalogEntry[]): { title: string; tools: T
   return [...groups, { title: 'Other', tools: other }].filter((g) => g.tools.length > 0)
 }
 
-/** Text with `backtick` spans shown as code. */
-function withCode(text: string): ReactNode {
-  return text.split(/(`[^`\n]+`)/).map((part, i) =>
-    part.length > 2 && part.startsWith('`') && part.endsWith('`') ? (
-      <InlineCode key={i}>{part.slice(1, -1)}</InlineCode>
-    ) : (
-      <Fragment key={i}>{part}</Fragment>
-    ),
-  )
-}
-
 function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
@@ -71,7 +61,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
     <span className="min-w-0 flex-1">
       <code className={cn('block font-mono text-code', TEXT.label)}>{tool.name}</code>
       <span className={cn('mt-0.5 block', TEXT.hint)}>
-        {withCode(tool.description)}
+        {withInlineCode(tool.description)}
         {where && <span className="text-(--color-text-muted)"> Set up in {pagePath(where)}.</span>}
       </span>
     </span>
@@ -85,7 +75,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
       </DisclosureButton>
       <Collapsible open={open} id={detailsId}>
         <div className="px-4 pb-3 pl-9.5">
-          <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-muted)')}>{withCode(tool.details)}</p>
+          <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-muted)')}>{withInlineCode(tool.details)}</p>
         </div>
       </Collapsible>
     </div>
@@ -120,7 +110,7 @@ export function ToolsSettingsPage() {
               ))}
             </PanelSection>
           ))}
-          <p className="text-meta text-(--color-text-muted)">Open a tool to see everything the agent is told about it. More tools come from connectors and plugins, which you manage on their own pages.</p>
+          <p className="text-meta text-(--color-text-muted)"><SettingsPageLink to="connectors" /> and <SettingsPageLink to="plugins" /> add more tools.</p>
         </>
       )}
     </SettingsPage>

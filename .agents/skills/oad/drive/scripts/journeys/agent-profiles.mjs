@@ -34,11 +34,11 @@ export default async function agentProfiles({ page, expect, step, open, phone, r
       await expect(row(`${draft}.md`)).toContainText("no model")
     })
 
-    await step("the reviewer's file opens as its text, with what the app ignores and no team tool", async () => {
+    await step("the reviewer's file opens as its text, with what the app ignores and that it starts no other agent", async () => {
       await row(reviewer).click()
       await expect(editor(`${reviewer}.md`)).toHaveValue(/tools: \[read, shell\]/)
-      await expect(page.getByText(/tools: ignored; every agent has every tool/)).toBeVisible()
-      await expect(page.getByText(/this agent has no team tool/)).toBeVisible()
+      await expect(page.getByRole("listitem").filter({ hasText: "tools is ignored: every agent has every tool" })).toBeVisible()
+      await expect(page.getByText(/this agent starts no other agent/)).toBeVisible()
     })
 
     await step("an edit saves to the file on disk", async () => {

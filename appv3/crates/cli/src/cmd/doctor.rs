@@ -443,7 +443,7 @@ mod tests {
 
         assert_eq!(lines[0], (Mark::Ok, "openagentd  p:big  global  (default)".to_string()));
         assert_eq!(lines[1], (Mark::Ok, "media       p:small  global".to_string()));
-        assert_eq!(lines[2], (Mark::Warn, "media: color: not supported here; ignored".to_string()));
+        assert_eq!(lines[2], (Mark::Warn, "media: `color` is not supported here, so it is ignored.".to_string()));
         assert_eq!(lines[3].0, Mark::Warn);
         assert!(lines[3].1.starts_with("Skipped ") && lines[3].1.contains("draft.md: no model"), "{:?}", lines[3]);
         assert_eq!(lines.len(), 4);

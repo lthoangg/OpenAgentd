@@ -6,7 +6,9 @@ import { existsSync } from "node:fs"
 
 // By its path: an older agentd installed on this machine comes first on PATH.
 const ROOT = new URL("../../../../../../", import.meta.url).pathname
-const AGENTD = [`${ROOT}appv3/target/debug/agentd`, `${ROOT}appv3/target/release/agentd`].find(existsSync)
+// Where drive.sh built it.
+const TARGET = process.env.CARGO_TARGET_DIR || `${ROOT}appv3/target`
+const AGENTD = [`${TARGET}/debug/agentd`, `${TARGET}/release/agentd`].find(existsSync)
 
 export default async function sessionCommands({ page, expect, step, newSessionInDemo, seedSession, send, api, run, phone, sessionId, sandbox }) {
   // The agent's shell drops OPENAGENTD_*, and this install's folders are not the default ones.

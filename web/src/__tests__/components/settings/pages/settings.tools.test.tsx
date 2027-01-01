@@ -106,12 +106,13 @@ describe('ToolsSettingsPage', () => {
     const row = (id: string) => container.querySelector(`[data-language="${id}"]`) as HTMLElement
     expect(row('python').textContent).toContain('.py')
     expect(row('python').textContent).toContain('Bundled with OpenAgentd')
-    expect(row('python').textContent).toContain('Running · 2 folders')
+    expect(row('python').textContent).toContain('Running in 2 folders')
     expect([...row('python').querySelectorAll('code')].map((c) => c.textContent)).toEqual(['ty', 'ruff'])
     expect(row('typescript').textContent).toContain("Uses the workspace's TypeScript, or one OpenAgentd downloads")
     expect(row('typescript').dataset.status).toBe('ready')
     expect(row('go').textContent).toContain('Found on this computer')
-    expect(row('go').textContent).toContain('Ready')
+    // One that works says nothing more.
+    expect(row('go').textContent).not.toContain('Ready')
     expect(screen.getByText('Other languages are not checked.')).toBeTruthy()
   })
 
@@ -121,7 +122,6 @@ describe('ToolsSettingsPage', () => {
     const { container } = render(<ToolsSettingsPage />)
     const c = container.querySelector('[data-language="c"]') as HTMLElement
     expect(c.dataset.status).toBe('missing')
-    expect(c.textContent).toContain('Not found')
     expect(c.textContent).toContain('Not installed. Install it with')
     expect(screen.getByText('xcode-select --install').tagName).toBe('CODE')
     expect(screen.getAllByRole('button', { name: 'Copy install command' })).toHaveLength(1)
@@ -136,7 +136,7 @@ describe('ToolsSettingsPage', () => {
     expect(row.textContent).toContain('OpenAgentd offers to download it when the agent edits one, or install it with')
   })
 
-  it('keeps the rows dimmed and reading Off while the switch is off', () => {
+  it('keeps the rows, dimmed, while the switch is off', () => {
     registry = LOADED
     lsp = { data: { enabled: false, languages: LANGUAGES } }
     const { container } = render(<ToolsSettingsPage />)
@@ -144,7 +144,6 @@ describe('ToolsSettingsPage', () => {
     expect(rows).toHaveLength(4)
     for (const r of rows) {
       expect(r.dataset.status).toBe('off')
-      expect(r.textContent).toContain('Off')
       expect(r.className).toContain('opacity-60')
     }
     expect(screen.queryByText(/Running/)).toBeNull()

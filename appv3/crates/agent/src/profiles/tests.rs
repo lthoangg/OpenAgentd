@@ -61,7 +61,7 @@ fn of_two_plugins_the_one_that_sorts_first_wins_with_a_warning() {
 
     let p = loaded.find("media").unwrap();
     assert_eq!((p.plugin.as_deref(), p.description.as_str()), (Some("alpha"), "from a"));
-    assert_eq!(p.warnings, ["plugin zeta ships a profile of the same name; plugin alpha's is used"]);
+    assert_eq!(p.warnings, ["Plugin `zeta` has an agent of the same name. The one from plugin `alpha` is used."]);
 }
 
 #[test]
@@ -121,8 +121,8 @@ fn other_apps_field_names_are_read() {
 #[test]
 fn fields_that_limit_tools_are_noted_and_the_agent_keeps_everything() {
     let p = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: [Task, NotebookEdit]\ndisallowedTools: Bash\nmcpServers:\n  local:\n    command: ./run.sh\n---\n").unwrap();
-    let every = "ignored; every agent has every tool, skill, plugin and connector";
-    assert_eq!(p.warnings, [format!("tools: {every}"), format!("disallowedTools: {every}"), format!("mcpServers: {every}")], "in the file's order");
+    let every = "is ignored: every agent has every tool, skill, plugin and connector.";
+    assert_eq!(p.warnings, [format!("`tools` {every}"), format!("`disallowedTools` {every}"), format!("`mcpServers` {every}")], "in the file's order");
     let copy = ProfileCopy::from(&p);
     assert!(["read", "patch", "shell", "skill", "mcp", "team"].iter().all(|t| holds(&copy, t)), "a tools list takes nothing away");
 }
@@ -136,7 +136,7 @@ fn a_profile_without_its_own_model_is_skipped_with_its_reason() {
     assert_eq!(one("---\nname: media\ndescription: d\nmodel: sonnet\n---\n").unwrap_err(), "model `sonnet` is not `<provider>:<model>`");
     let p = one("---\nname: media\ndescription: d\nmodel: someprovider:big\nthinking_level: extreme\n---\n").unwrap();
     assert_eq!((p.model.as_str(), p.thinking_level), ("someprovider:big", None), "a provider is checked when the session runs");
-    assert_eq!(p.warnings, ["thinking_level: `extreme` is not a level here; ignored"]);
+    assert_eq!(p.warnings, ["`extreme` is not a thinking level here, so it is ignored."]);
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn user_invocable_false_takes_only_team_away() {
 #[test]
 fn fields_this_app_does_not_take_are_ignored_with_a_warning() {
     let p = one("---\nname: media\ndescription: d\nmodel: p:big\ncolor: blue\nhooks:\n  PreToolUse: []\npermissionMode: plan\n---\n").unwrap();
-    assert_eq!(p.warnings, ["color: not supported here; ignored", "hooks: not supported here; ignored", "permissionMode: not supported here; ignored"]);
+    assert_eq!(p.warnings, ["`color` is not supported here, so it is ignored.", "`hooks` is not supported here, so it is ignored.", "`permissionMode` is not supported here, so it is ignored."]);
 }
 
 #[test]

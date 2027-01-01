@@ -95,26 +95,32 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
             spellCheck={false}
             className="min-w-0 flex-1 basis-48 font-mono text-xs"
           />
-          <Button type="submit" variant="primary" disabled={save.isPending || !draft.trim()}>
-            Save
-          </Button>
-          <Button
-            type="button"
-            disabled={test.running || !canTest}
-            onClick={() => void test.run({ source: service, api_key: draft.trim() || undefined })}
-          >
-            {test.running ? 'Testing…' : 'Test'}
-          </Button>
+          {draft.trim() && (
+            <Button type="submit" variant="primary" disabled={save.isPending}>
+              Save
+            </Button>
+          )}
+          {canTest && (
+            <Button
+              type="button"
+              disabled={test.running}
+              onClick={() => void test.run({ source: service, api_key: draft.trim() || undefined })}
+            >
+              {test.running ? 'Testing…' : 'Test'}
+            </Button>
+          )}
         </div>
       </Field>
       <TestOutcome result={test.result} />
-      <p className="text-meta text-(--color-text-muted)">
-        Get a key at{' '}
-        <a href={meta.url} target="_blank" rel="noreferrer" className="touch-hit relative underline underline-offset-2">
-          {meta.site}
-        </a>
-        . Kept with your other keys on this computer.
-      </p>
+      {!key.saved && !key.env_pinned && (
+        <p className="text-meta text-(--color-text-muted)">
+          Get a key at{' '}
+          <a href={meta.url} target="_blank" rel="noreferrer" className="touch-hit relative underline underline-offset-2">
+            {meta.site}
+          </a>
+          .
+        </p>
+      )}
       {meta.note && <p className="text-meta text-(--color-text-muted)">{meta.note}</p>}
       {key.saved && !key.env_pinned && (
         <div>
@@ -162,7 +168,7 @@ export function WebSearchSettingsPage() {
       title="Web search"
       loading={isLoading}
       error={error}
-      description="Where web search gets its results, for every agent."
+      description="For every agent."
     >
       {data && (
         <>
@@ -179,12 +185,12 @@ export function WebSearchSettingsPage() {
             {onlyFree && (
               <PanelRow
                 label="Only the free search is set up"
-                description="Add an Exa, Firecrawl or treg key below, or connect a model with built-in search, for a more reliable source and a fallback."
+                description="Add a key below, or connect a model with built-in search, for a second source."
               />
             )}
           </PanelSection>
 
-          <PanelSection title="Search API keys" flush>
+          <PanelSection title="Search API keys" description="Kept on this computer with your other keys." flush>
             {KEY_SERVICES.filter((service) => service in data.keys).map((service) => (
               <KeyRow key={service} service={service} settings={data} />
             ))}
@@ -195,7 +201,7 @@ export function WebSearchSettingsPage() {
               {unconnected.length > 0 && (
                 <PanelRow
                   label={names(unconnected)}
-                  description={<>Connect one in <SettingsPageLink to="models" /> to search with its built-in search, through your own key or sign-in.</>}
+                  description={<>Connect one in <SettingsPageLink to="models" /> to use its own search.</>}
                 />
               )}
               {data.no_search_providers.length > 0 && (

@@ -14,7 +14,7 @@ as its text, like Memory; there are no fields.
   YAML), with the reason; they open too, so they can be fixed.
 - The editor: the file's text, header highlighted as YAML and the body as
   Markdown. Notes above it repeat the ignored fields, and that
-  `user-invocable: false` takes the team tool away. Save is the save bar
+  `user-invocable: false` stops it from starting other agents. Save is the save bar
   (a phone: Save in the editor's bar). A file changed meanwhile asks to
   reload. A plugin's file is read-only.
 - New agent: a name (and, in a workspace with a folder, Global or This

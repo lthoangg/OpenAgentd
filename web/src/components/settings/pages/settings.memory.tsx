@@ -7,7 +7,7 @@
  */
 import { formatInt } from '@/utils/format'
 import { useState, useEffect, useReducer, useRef } from 'react'
-import { ChevronRight, FileText } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import {
   useMemoryTreeQuery,
@@ -405,18 +405,11 @@ export function MemorySettingsPage() {
             <>
               <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-(--color-border-subtle) pr-2 pl-4 select-none">
                 <div className="flex min-w-0 items-center gap-2 truncate">
-                  <FileText size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
                   <span className="truncate font-mono text-xs text-(--color-text)">
                     {selectedPath}
                   </span>
                   {isDirty && (
-                    <span className="hidden items-center gap-1 font-mono text-xs md:text-meta text-(--color-text-muted) sm:inline-flex">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-(--color-text)"
-                        aria-hidden="true"
-                      />
-                      Unsaved
-                    </span>
+                    <span className="text-meta text-(--color-text-muted)">Unsaved</span>
                   )}
                   {limit !== null && (
                     <span className={cn('hidden font-mono text-meta tabular-nums sm:inline', shown > limit ? 'text-(--color-error)' : 'text-(--color-text-muted)')} data-memory-room="">

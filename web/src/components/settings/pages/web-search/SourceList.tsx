@@ -13,7 +13,6 @@ import { ModelCombobox } from '@/components/settings/ModelCombobox'
 import { SettingsPageLink } from '@/components/settings/SettingsPageLink'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
-import { Chip } from '@/components/ui/chip'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useRegistryQuery } from '@/queries'
@@ -73,18 +72,18 @@ export function useTest() {
 const PLAN_NAMES: Record<string, string> = { codex: 'ChatGPT', grok: 'Grok' }
 
 function describe(s: WebSearchSource): string {
-  if (s.kind === 'free') return "DuckDuckGo, then Exa's free tier · shared limits, can be slowed or blocked"
+  if (s.kind === 'free') return "DuckDuckGo, then Exa's free tier. Shared limits, so it can be slow or blocked."
   if (s.kind === 'key') {
     const what = s.id === 'exa' ? 'search built for AI agents' : s.id === 'treg' ? 'one key routed across search providers' : 'web search with page descriptions'
-    return `Key ${s.key?.hint ?? ''} · ${what}`
+    return `Key ${s.key?.hint ?? ''}, ${what}`
   }
   const plan = PLAN_NAMES[s.id]
-  const billing = plan ? `uses your ${plan} plan's limits` : `billed by ${s.provider_label ?? 'the provider'}`
-  return s.model ? `${s.model} · ${billing}` : `Choose the model that searches · ${billing}`
+  const billing = plan ? `Uses your ${plan} plan's limits.` : `Billed by ${s.provider_label ?? 'the provider'}.`
+  return `${s.model ?? 'No model chosen'}. ${billing}`
 }
 
 function coolingText(c: NonNullable<WebSearchSource['cooling']>): string {
-  if (c.retry_in_s == null) return 'Key rejected · skipped until it changes'
+  if (c.retry_in_s == null) return 'Key rejected, skipped until it changes'
   return `Skipped for ${Math.max(1, Math.ceil(c.retry_in_s / 60))} min`
 }
 
@@ -95,6 +94,8 @@ type RowProps = {
   saving: boolean
   dragging: boolean
   rowRef?: (el: HTMLElement | null) => void
+  /** Some row has a handle, so every row keeps its width. */
+  gutter: boolean
   handle?: ReturnType<ReturnType<typeof useDragOrder>['handleProps']>
   onToggle: (on: boolean) => void
   onModel: (model: string) => void
@@ -102,7 +103,7 @@ type RowProps = {
   setModelOpen: (open: boolean) => void
 }
 
-function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle, onToggle, onModel, modelOpen, setModelOpen }: RowProps) {
+function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, gutter, handle, onToggle, onModel, modelOpen, setModelOpen }: RowProps) {
   const test = useTest()
   const registry = useRegistryQuery()
   const options = useMemo(
@@ -111,6 +112,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
   )
   const [model, setModel] = useState(source.model ? `${source.id}:${source.model}` : '')
   const on = source.enabled
+  const indent = gutter ? INDENT.handle : INDENT.bare
 
   return (
     <li
@@ -137,14 +139,12 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
           >
             <GripVertical aria-hidden className="size-4" />
           </button>
-        ) : (
-          <span aria-hidden className="-ml-2 size-9 shrink-0 md:size-8" />
-        )}
+        ) : gutter && <span aria-hidden className="-ml-2 size-9 shrink-0 md:size-8" />}
         <RankBadge rank={rank} />
         <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-(--color-text)">{source.label}</span>
-            {source.cooling && on && <Chip tone="warning">{coolingText(source.cooling)}</Chip>}
+            {source.cooling && on && <span className="text-meta text-(--color-error)">{coolingText(source.cooling)}</span>}
           </div>
           {/* Wraps in full: cut short, a description had no way to be read. */}
           <p className="mt-0.5 text-meta leading-snug text-pretty text-(--color-text-muted)">{describe(source)}</p>
@@ -168,7 +168,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         </div>
       </div>
       {source.kind === 'provider' && (modelOpen || (on && !source.model)) && (
-        <div className={cn('flex flex-col gap-1', INDENT)}>
+        <div className={cn('flex flex-col gap-1', indent)}>
           <ModelCombobox
             value={model}
             onChange={(value) => {
@@ -187,13 +187,13 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         </div>
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
-        <div className={cn('-mt-1', INDENT)}>
+        <div className={cn('-mt-1', indent)}>
           <Button type="button" variant="quiet" className="-ml-3" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>
       )}
-      <div className={cn('empty:hidden', INDENT)}>
+      <div className={cn('empty:hidden', indent)}>
         <TestOutcome result={test.result} />
       </div>
     </li>
@@ -201,10 +201,10 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
 }
 
 /**
- * Lines extra content up with the label: the handle (36px, 28px from md,
- * pulled 6px left), the badge (20px) and the gaps between them.
+ * Lines extra content up with the label: the badge (20px) and its gap, and
+ * the handle before them where the order can change.
  */
-const INDENT = 'pl-[4.125rem]'
+const INDENT = { handle: 'pl-16 md:pl-17', bare: 'pl-7 md:pl-8' }
 
 /** The row's place in the order; the first is marked as the one tried first. */
 function RankBadge({ rank }: { rank: number | null }) {
@@ -215,9 +215,7 @@ function RankBadge({ rank }: { rank: number | null }) {
         'flex size-5 shrink-0 items-center justify-center rounded-full text-meta tabular-nums transition-colors',
         rank === 1
           ? 'bg-(--color-fill-selected) text-(--color-text)'
-          : rank
-            ? 'bg-(--bg-key) text-(--color-text-muted)'
-            : 'border border-dashed border-(--color-border) text-transparent',
+          : rank !== null && 'bg-(--bg-key) text-(--color-text-muted)',
       )}
     >
       {rank ?? ''}
@@ -267,6 +265,7 @@ export function SourceList({
       saving={saving}
       dragging={drag.dragging === s.id}
       rowRef={draggable ? drag.rowRef(s.id) : undefined}
+      gutter={enabledIds.length > 1}
       handle={draggable && enabledIds.length > 1 ? drag.handleProps(s.id) : undefined}
       onToggle={(on) => toggle(s, on)}
       onModel={(m) => void chooseModel(s, m)}
@@ -285,7 +284,7 @@ export function SourceList({
       </ul>
       {off.length > 0 && (
         <div>
-          <p aria-hidden className="bg-(--bg-key) px-3 py-2 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
+          <p aria-hidden className="bg-(--bg-key) px-3 py-2 text-meta text-(--color-text-muted) md:px-4">Off</p>
           <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
             {off.map((s) => rowFor(s, null, false))}
           </ul>

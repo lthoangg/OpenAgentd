@@ -1,9 +1,8 @@
 /**
  * Settings → Tools → Code checks: the switch for language servers
  * (`appv3_tools::lsp`), then one row per language the app checks: its file
- * types, the servers an edit would start, where they come from, and whether
- * they run now, are ready, or are missing (with the platform's usual install
- * command). The server reads the rows when the page opens; nothing polls.
+ * types, the servers an edit would start, and where they come from or how to
+ * install a missing one. Only one that runs now has a status. The server reads the rows when the page opens; nothing polls.
  * Hidden for a server that predates the switch.
  */
 import { PanelSection } from '@/components/ui/panel-section'
@@ -28,22 +27,10 @@ const SOURCE: Record<Exclude<LspServerSource, 'missing'>, string> = {
 
 type RowStatus = 'running' | 'ready' | 'missing' | 'off'
 
-const DOT: Record<RowStatus, string> = {
-  running: 'bg-(--accent-green-text)',
-  ready: 'border border-(--color-text-muted)',
-  missing: 'border border-dashed border-(--color-text-muted)',
-  off: 'border border-(--color-text-muted)',
-}
-
 function rowStatus(lang: LspLanguage, enabled: boolean): RowStatus {
   if (!enabled) return 'off'
   if (lang.running > 0) return 'running'
   return lang.servers.every((s) => s.source === 'missing') ? 'missing' : 'ready'
-}
-
-function statusWord(status: RowStatus, running: number): string {
-  if (status === 'running') return `Running · ${plural(running, 'folder')}`
-  return { ready: 'Ready', missing: 'Not found', off: 'Off' }[status]
 }
 
 /** Where the servers come from, in words; the managed TypeScript server uses the workspace's own TypeScript when it has one. */
@@ -53,7 +40,7 @@ function sourceWords(lang: LspLanguage): string {
     lang.id === 'typescript' && source === 'managed' ? "Uses the workspace's TypeScript, or one OpenAgentd downloads" : SOURCE[source]
   const sources = [...new Set(found.map((s) => s.source as Exclude<LspServerSource, 'missing'>))]
   if (sources.length === 1) return words(sources[0]!)
-  return found.map((s) => `${s.name}: ${words(s.source as Exclude<LspServerSource, 'missing'>)}`).join(' · ')
+  return found.map((s) => `${s.name}: ${words(s.source as Exclude<LspServerSource, 'missing'>)}`).join(', ')
 }
 
 function MissingLine({ lang, downloads }: { lang: LspLanguage; downloads: boolean }) {
@@ -98,19 +85,18 @@ function LanguageRow({ lang, enabled, downloads }: { lang: LspLanguage; enabled:
         <p className={cn('font-mono text-code', 'text-(--color-text)')}>
           {lang.servers.map((s, i) => (
             <span key={s.name}>
-              {i > 0 && <span className="text-(--color-text-muted)"> · </span>}
+              {i > 0 && ', '}
               <code>{s.name}</code>
             </span>
           ))}
         </p>
         {missing ? <MissingLine lang={lang} downloads={downloads} /> : <p className={cn('mt-0.5', TEXT.hint)}>{sourceWords(lang)}</p>}
       </div>
-      <p
-        className="col-start-2 row-start-1 flex items-center gap-2 self-start pt-0.5 text-meta whitespace-nowrap text-(--color-text-muted) md:col-start-3"
-      >
-        <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', DOT[status])} />
-        {statusWord(status, lang.running)}
-      </p>
+      {status === 'running' && (
+        <p className={cn('col-start-2 row-start-1 self-start pt-0.5 whitespace-nowrap md:col-start-3', TEXT.hint)}>
+          {`Running in ${plural(lang.running, 'folder')}`}
+        </p>
+      )}
     </div>
   )
 }
@@ -127,7 +113,7 @@ export function CodeChecksSection() {
       <PanelRow
         label="Check code after edits"
         htmlFor="code-checks"
-        description="After the agent edits a file, the language server for it reports errors and the agent sees them. A server starts when an edit needs it and stops when idle."
+        description="After each edit, the file's language server tells the agent about errors. It runs only while it is needed."
       >
         <Switch
           id="code-checks"

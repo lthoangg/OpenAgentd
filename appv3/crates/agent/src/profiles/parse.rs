@@ -101,7 +101,7 @@ pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, pl
     let thinking_level = pick(&meta, THINKING).and_then(scalar).map(|t| t.to_ascii_lowercase()).filter(|t| !t.is_empty());
     let thinking_level = match thinking_level {
         Some(t) if !THINKING_LEVELS.contains(&t.as_str()) => {
-            warnings.push(format!("thinking_level: `{t}` is not a level here; ignored"));
+            warnings.push(format!("`{t}` is not a thinking level here, so it is ignored."));
             None
         }
         other => other,
@@ -111,9 +111,9 @@ pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, pl
 
     for key in meta.keys() {
         if LIMITS.contains(&key.as_str()) {
-            warnings.push(format!("{key}: ignored; every agent has every tool, skill, plugin and connector"));
+            warnings.push(format!("`{key}` is ignored: every agent has every tool, skill, plugin and connector."));
         } else if !KNOWN_KEYS.iter().any(|aliases| aliases.contains(&key.as_str())) {
-            warnings.push(format!("{key}: not supported here; ignored"));
+            warnings.push(format!("`{key}` is not supported here, so it is ignored."));
         }
     }
 

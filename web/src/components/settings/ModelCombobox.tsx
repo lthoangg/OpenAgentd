@@ -356,7 +356,7 @@ export function ModelCombobox({
             if (!listRef.current?.contains(e.relatedTarget as Node | null)) setOpen(false)
           }}
           disabled={disabled}
-          placeholder={placeholder ?? 'Type to search models…'}
+          placeholder={placeholder ?? 'Choose a model'}
           aria-invalid={invalid || undefined}
           autoComplete="off"
           spellCheck={false}

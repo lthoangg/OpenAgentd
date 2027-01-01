@@ -236,7 +236,6 @@ export function WorkspaceGroupsSettings() {
           <EmptyState
             inline
             title="No groups yet"
-            body="Group related repositories so their agents can message each other."
           />
         </div>
       )}

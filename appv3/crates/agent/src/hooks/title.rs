@@ -30,6 +30,13 @@ const LATEST_PROMPT_CHARS: usize = 500;
 /// Room for a 50-character title in any script: Vietnamese or CJK titles
 /// take one token or more per character, so 20 tokens cut them mid-word.
 const TITLE_MAX_TOKENS: u32 = 64;
+/// Room for a second try when the first reply was empty: a model whose
+/// thinking could not be turned off (it has no such level, or the model list
+/// has not loaded yet, as in a fresh install's first session) spends the
+/// small cap on thinking and never writes the title.
+const TITLE_THINKING_MAX_TOKENS: u32 = 2048;
+/// Longest first title cut from the message itself.
+const PROVISIONAL_TITLE_CHARS: usize = 100;
 const TITLE_TIMEOUT: Duration = Duration::from_secs(15);
 /// Longest reply taken as a title. The prompt asks for 50 characters; a
 /// longer reply is the model answering or explaining the message.
@@ -151,6 +158,20 @@ pub fn typed_prompt(text: &str) -> &str {
     }
     let paste = text[at..].split_once('\n').map_or("", |(_, rest)| rest);
     paste.split("\n</pasted-text>").next().unwrap_or(paste)
+}
+
+/// The title a session carries until one is generated: the start of its first
+/// prompt, cut between words. `None` for a message without text.
+pub fn provisional_title(prompt: &str) -> Option<String> {
+    let typed = typed_prompt(prompt);
+    let head = crate::util::head_chars(typed, PROVISIONAL_TITLE_CHARS);
+    if head.len() == typed.len() {
+        return (!typed.is_empty()).then(|| typed.to_string());
+    }
+    // A text with no spaces (a URL, Chinese) is cut where it must be.
+    let words = head.rfind(char::is_whitespace).map_or(head, |at| &head[..at]).trim_end();
+    let kept = if words.is_empty() { head } else { words };
+    Some(format!("{}…", kept.trim_end_matches([',', '.', ':', ';'])))
 }
 
 /// Cleaned-up generated title.
@@ -360,6 +381,12 @@ async fn generate_inner(span: &Span, source: TitleSource, session_id: String, us
             attempt = call(kw.clone()).await;
         }
     }
+    if matches!(&attempt, Ok(Ok(r)) if clean_title(r.content.as_deref().unwrap_or("")).is_empty()) {
+        tracing::info!("title_generation_retry_empty session_id={}", session_id);
+        span.set_attr("title_generation.retried", true);
+        kw.insert("max_tokens".into(), json!(TITLE_THINKING_MAX_TOKENS));
+        attempt = call(kw).await;
+    }
     let result = match attempt {
         Err(_) => {
             timeout();
@@ -566,6 +593,29 @@ mod tests {
         let provider = Arc::new(MockProvider::new(vec![MockProvider::text(answer)]));
         generate_and_save_title(id.clone(), "install the printer driver on my laptop".into(), provider, pool.clone()).await;
         assert_eq!(title_of(&pool, &id).await.as_deref(), Some("install the printer driver on my laptop"));
+    }
+
+    /// The first session of a fresh install kept its message as its title:
+    /// the model thought until the small cap and wrote nothing.
+    #[tokio::test]
+    async fn an_empty_reply_is_asked_again_with_room_to_think() {
+        use appv3_providers::mock::MockProvider;
+        let dir = tempfile::tempdir().unwrap();
+        let pool = appv3_db::create_pool(dir.path().join("oad.db")).await.unwrap();
+        let id = session(&pool, "add a rate limit to the shorten route", Default::default()).await;
+        let provider = Arc::new(MockProvider::new(vec![MockProvider::text(""), MockProvider::text("Rate limit for the shorten route")]));
+        assert!(generate_and_save_title(id.clone(), "add a rate limit to the shorten route".into(), provider, pool.clone()).await);
+        assert_eq!(title_of(&pool, &id).await.as_deref(), Some("Rate limit for the shorten route"));
+    }
+
+    #[test]
+    fn a_long_first_message_is_cut_between_words() {
+        assert_eq!(provisional_title("why does CI fail").as_deref(), Some("why does CI fail"));
+        assert_eq!(provisional_title(""), None);
+        let long = "Add per-IP rate limiting to POST /api/shorten: at most 10 requests per minute per client, then respond 429";
+        assert_eq!(provisional_title(long).as_deref(), Some("Add per-IP rate limiting to POST /api/shorten: at most 10 requests per minute per client, then…"));
+        let unbroken = "é".repeat(150);
+        assert_eq!(provisional_title(&unbroken), Some(format!("{}…", "é".repeat(100))));
     }
 
     /// A short prompt is its own provisional title, which no event carries:

@@ -129,11 +129,10 @@ impl axum::extract::connect_info::Connected<axum::serve::IncomingStream<'_, Netw
 
 // ── Port selection ──────────────────────────────────────────────────────────
 
-/// Ports to try, in order: the preferred one, the one currently bound (so a
-/// reapply keeps connected devices' URL), the fallback range, then `0`.
-pub fn candidate_ports(preferred: u16, previous: Option<u16>, private_port: u16) -> Vec<u16> {
+/// Ports to try, in order: the preferred one, the fallback range, then `0`.
+fn candidate_ports(preferred: u16, private_port: u16) -> Vec<u16> {
     let mut out: Vec<u16> = vec![];
-    for p in std::iter::once(preferred).chain(previous).chain(FALLBACK_PORTS) {
+    for p in std::iter::once(preferred).chain(FALLBACK_PORTS) {
         if p != 0 && p != private_port && !out.contains(&p) {
             out.push(p);
         }
@@ -178,6 +177,10 @@ pub struct Status {
 
 struct Active {
     port: u16,
+    /// The listening socket; the accept loop has a second handle to it. A
+    /// reapply passes it on, so the port is never free for another process
+    /// to take and no device is refused while the key changes.
+    socket: std::net::TcpListener,
     cancel: CancellationToken,
     task: JoinHandle<()>,
 }
@@ -219,13 +222,14 @@ impl Controller {
         self.private_port
     }
 
-    /// Close the current listener, then open one on `preferred` (or a
-    /// fallback) when `enabled`. Any change restarts the listener, so
-    /// sessions authenticated with an old key are cut off.
+    /// Stop serving, then serve on `preferred` (or a fallback) when
+    /// `enabled`. Any change cuts every connection, so sessions authenticated
+    /// with an old key end; a port that stays the same keeps its socket.
     pub async fn apply(&self, enabled: bool, preferred: u16, key: Option<String>) -> Status {
         let mut inner = self.inner.lock().await;
         let previous = self.stop_locked(&mut inner).await;
         if !enabled {
+            drop(previous);
             tracing::info!("network_access_disabled");
             return snapshot(&inner);
         }
@@ -233,20 +237,14 @@ impl Controller {
             *inner = Net::Failed { requested: preferred, error: "An access key is required.".into() };
             return snapshot(&inner);
         };
-        match bind_with_fallback(&self.host, &candidate_ports(preferred, previous, self.private_port)).await {
-            Ok((listener, port)) => {
-                self.policy.set_network_key(Some(key));
-                appv3_preview::block_port(port);
-                let cancel = CancellationToken::new();
-                let listener = NetworkListener { inner: listener, cancel: cancel.clone() };
-                let app = self.router.clone();
-                let task = tokio::spawn(async move {
-                    if let Err(e) = axum::serve(listener, app.into_make_service_with_connect_info::<ConnInfo>()).await {
-                        tracing::warn!("network_access_serve_failed error={}", e);
-                    }
-                });
-                tracing::info!("network_access_enabled host={} port={} requested_port={}", self.host, port, preferred);
-                *inner = Net::Listening { requested: preferred, active: Active { port, cancel, task } };
+        let opened = match self.open(preferred, previous).await {
+            Ok((socket, port)) => self.serve(socket, port, key).map_err(|e| format!("Could not listen on {}:{port}: {e}", self.host)),
+            Err(e) => Err(e),
+        };
+        match opened {
+            Ok(active) => {
+                tracing::info!("network_access_enabled host={} port={} requested_port={}", self.host, active.port, preferred);
+                *inner = Net::Listening { requested: preferred, active };
             }
             Err(e) => {
                 tracing::warn!("network_access_bind_failed requested_port={} error={}", preferred, e);
@@ -254,6 +252,38 @@ impl Controller {
             }
         }
         snapshot(&inner)
+    }
+
+    /// The socket to serve on: the one already open when it is on the
+    /// preferred port or the preferred port is taken, else a new one.
+    async fn open(&self, preferred: u16, previous: Option<(std::net::TcpListener, u16)>) -> Result<(std::net::TcpListener, u16), String> {
+        let bound = match previous {
+            Some(open) if [0, self.private_port, open.1].contains(&preferred) => return Ok(open),
+            Some(open) => match bind_with_fallback(&self.host, &[preferred]).await {
+                Ok(bound) => bound,
+                Err(_) => return Ok(open),
+            },
+            None => bind_with_fallback(&self.host, &candidate_ports(preferred, self.private_port)).await?,
+        };
+        let socket = bound.0.into_std().map_err(|e| format!("Could not open a network port: {e}"))?;
+        Ok((socket, bound.1))
+    }
+
+    /// Accept devices on `socket` with `key`.
+    fn serve(&self, socket: std::net::TcpListener, port: u16, key: String) -> io::Result<Active> {
+        let accepting = socket.try_clone()?;
+        accepting.set_nonblocking(true)?;
+        let cancel = CancellationToken::new();
+        let listener = NetworkListener { inner: TcpListener::from_std(accepting)?, cancel: cancel.clone() };
+        self.policy.set_network_key(Some(key));
+        appv3_preview::block_port(port);
+        let app = self.router.clone();
+        let task = tokio::spawn(async move {
+            if let Err(e) = axum::serve(listener, app.into_make_service_with_connect_info::<ConnInfo>()).await {
+                tracing::warn!("network_access_serve_failed error={}", e);
+            }
+        });
+        Ok(Active { port, socket, cancel, task })
     }
 
     pub async fn status(&self) -> Status {
@@ -276,16 +306,16 @@ impl Controller {
         self.stop_locked(&mut inner).await;
     }
 
-    /// Revoke the key, kill every connection, and wait until the listening
-    /// socket is closed so the port can be bound again at once. Leaves it
-    /// [`Net::Off`] and returns the port it was listening on.
-    async fn stop_locked(&self, inner: &mut Net) -> Option<u16> {
+    /// Revoke the key, kill every connection, and wait until the accept loop
+    /// has ended. Leaves it [`Net::Off`] and returns the socket it was
+    /// listening on with its port; dropping that closes the port.
+    async fn stop_locked(&self, inner: &mut Net) -> Option<(std::net::TcpListener, u16)> {
         self.policy.set_network_key(None);
         let Net::Listening { active, .. } = std::mem::take(inner) else { return None };
         active.cancel.cancel();
         active.task.abort();
         let _ = active.task.await;
-        Some(active.port)
+        Some((active.socket, active.port))
     }
 }
 
@@ -338,17 +368,16 @@ mod tests {
     }
 
     #[test]
-    fn candidates_prefer_the_requested_then_the_current_port() {
-        let c = candidate_ports(4082, None, 51000);
+    fn candidates_prefer_the_requested_port() {
+        let c = candidate_ports(4082, 51000);
         assert_eq!(&c[..3], &[4082, 4083, 4084]);
         assert_eq!(c.last(), Some(&0));
         assert_eq!(c.len(), 1 + 17 + 1);
 
-        let c = candidate_ports(4082, Some(4090), 51000);
-        assert_eq!(&c[..3], &[4082, 4090, 4083]);
+        let c = candidate_ports(4090, 51000);
         assert_eq!(c.iter().filter(|&&p| p == 4090).count(), 1, "no duplicates");
 
-        let c = candidate_ports(4082, None, 4083);
+        let c = candidate_ports(4082, 4083);
         assert!(!c.contains(&4083), "never the private port");
     }
 
@@ -392,6 +421,33 @@ mod tests {
         let s = c.apply(false, free, None).await;
         assert!(!s.listening && !s.enabled);
         assert!(p.authenticate(&"j".repeat(20)).is_none());
+        assert!(TcpStream::connect(("127.0.0.1", free)).await.is_err(), "the port is closed");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_new_key_never_closes_the_port() {
+        let c = controller(policy());
+        let free = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+        c.apply(true, free, Some("k".repeat(20))).await;
+        let done = CancellationToken::new();
+        let stop = done.clone();
+        let device = tokio::spawn(async move {
+            let mut refused = 0;
+            while !stop.is_cancelled() {
+                match TcpStream::connect(("127.0.0.1", free)).await {
+                    Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => refused += 1,
+                    _ => {}
+                }
+            }
+            refused
+        });
+        for i in 0..200 {
+            let s = c.apply(true, free, Some(format!("{i:020}"))).await;
+            assert_eq!(s.port, Some(free), "{s:?}");
+        }
+        done.cancel();
+        assert_eq!(device.await.unwrap(), 0, "a device was refused while the key changed");
+        c.shutdown().await;
         assert!(TcpStream::connect(("127.0.0.1", free)).await.is_err(), "the port is closed");
     }
 

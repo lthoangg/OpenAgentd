@@ -282,7 +282,9 @@ fn the_desktop_opens_a_key_protected_lan_listener_and_closes_it() {
 
     // A new key revokes the old one.
     let new_key = "another-lan-key-0123456789";
-    assert_eq!(http(port, "PUT", "/api/desktop/network-access", Some("desk-tok"), Some(&enable_body(lan, new_key))).0, 200);
+    let (st, body) = http(port, "PUT", "/api/desktop/network-access", Some("desk-tok"), Some(&enable_body(lan, new_key)));
+    assert_eq!(st, 200, "{body}");
+    assert!(body.contains(&format!(r#""port":{lan}"#)), "devices keep their address: {body}");
     assert_eq!(http(lan, "GET", "/api/agent/settings", Some(LAN_KEY), None).0, 401);
     assert_eq!(http(lan, "GET", "/api/agent/settings", Some(new_key), None).0, 200);
 

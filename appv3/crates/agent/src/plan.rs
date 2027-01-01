@@ -611,7 +611,19 @@ pub fn carry_note(dir: &Path) -> Option<String> {
     let doc = sync(dir)?;
     let path = doc.display_path();
     let stamp = doc.updated_at.to_rfc3339_opts(SecondsFormat::Secs, true);
-    Some(format!("<session_plan path=\"{path}\" updated_at=\"{stamp}\">\n{}\n</session_plan>\n\n{CARRY_GUIDANCE}", doc.content))
+    let text = crate::goal::fence(&doc.content, &["session_plan"]);
+    Some(format!("<session_plan path=\"{path}\" revision=\"{}\" updated_at=\"{stamp}\">\n{text}\n</session_plan>\n\n{} {CARRY_GUIDANCE}", doc.revision, standing(&doc)))
+}
+
+/// What the human decided about the plan as it is now.
+fn standing(doc: &PlanDoc) -> String {
+    match &doc.review {
+        ReviewState::Drafting => "The human has not approved this plan.".into(),
+        ReviewState::InReview { revision } => format!("Revision {revision} waits for the human's decision: it is not approved."),
+        ReviewState::ChangesRequested { revision } => format!("The human asked for changes to revision {revision}: it is not approved."),
+        ReviewState::Approved { revision, .. } if *revision == doc.revision => "The human approved this revision.".into(),
+        ReviewState::Approved { revision, .. } => format!("The human approved revision {revision}. What changed since then is not approved."),
+    }
 }
 
 /// The plan's finish line: the `**Done when:**` paragraph, or the body of a

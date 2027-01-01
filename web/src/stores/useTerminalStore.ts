@@ -82,7 +82,7 @@ export function terminalClosedMessage(reason: TerminalClosedReason | undefined):
     case 'idle':
       return 'Session ended: closed after 15 min idle'
     case 'lost':
-      return 'Session ended: the shell is no longer running on the server'
+      return 'Session ended: the shell is no longer running'
     case 'elsewhere':
       return 'Opened in another window'
     default:

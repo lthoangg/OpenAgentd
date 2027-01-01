@@ -114,7 +114,7 @@ describe('General: Appearance and Session view', () => {
   it('sets the chat width, except on a phone, where the chat already fills the screen', async () => {
     const user = userEvent.setup()
     render(<ChatSettingsPage />)
-    const width = screen.getByRole('radiogroup', { name: 'Chat width' })
+    const width = screen.getByRole('radiogroup', { name: 'Session width' })
     expect(within(width).getByRole('radio', { name: 'Standard' })).toHaveAttribute('aria-checked', 'true')
     await user.click(within(width).getByRole('radio', { name: 'Full' }))
     expect(useDisplayPrefsStore.getState().chatWidth).toBe('full')
@@ -122,6 +122,6 @@ describe('General: Appearance and Session view', () => {
     cleanup()
     phone = true
     render(<ChatSettingsPage />)
-    expect(screen.queryByRole('radiogroup', { name: 'Chat width' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Session width' })).toBeNull()
   })
 })

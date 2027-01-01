@@ -259,7 +259,7 @@ function UpdateRow() {
         tone="default"
         title={mobile ? 'Install the update?' : 'Restart OpenAgentd to update?'}
         description={mobile
-          ? 'Android asks you to confirm. OpenAgentd closes while it updates; agents keep running on the server.'
+          ? 'Android asks you to confirm. OpenAgentd closes while it updates; agents keep running on your computer.'
           : `${asksForPassword() ? 'Linux asks for your password first. ' : ''}OpenAgentd restarts to finish the update. Running agents stop for the restart and resume when it is back.`}
         confirmLabel={mobile ? 'Install update' : 'Restart to update'}
         onConfirm={() => { void onInstall() }}

@@ -117,7 +117,7 @@ describe('Review panel on a phone — a page over the chat', () => {
     const panel = await renderPanel({ onRequestClose })
     const bar = panel.querySelector<HTMLElement>('[data-phone-nav-bar]')!
 
-    const back = within(bar).getByRole('button', { name: 'Back to Chat' })
+    const back = within(bar).getByRole('button', { name: 'Back to Session' })
     expect(back.textContent).toBe('')
     await userEvent.setup().click(back)
     expect(onRequestClose).toHaveBeenCalledTimes(1)

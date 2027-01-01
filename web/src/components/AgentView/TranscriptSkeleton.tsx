@@ -26,7 +26,7 @@ export function TranscriptOutline({ className }: { className?: string }) {
  * placeholder was. It fades in only after a beat (`oa-fade-in-late`), so a
  * fast load goes straight from blank to the transcript without a flash.
  */
-export function TranscriptSkeleton({ label = 'Loading conversation' }: { label?: string }) {
+export function TranscriptSkeleton({ label = 'Loading session' }: { label?: string }) {
   return (
     <div role="status" aria-label={label} aria-busy="true" className="oa-fade-in-late">
       <TranscriptOutline />

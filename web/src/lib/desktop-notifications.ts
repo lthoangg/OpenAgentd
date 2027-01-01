@@ -59,7 +59,7 @@ export async function askNotificationsOnFirstSend(): Promise<void> {
     const { isPermissionGranted, requestPermission } = await import('@tauri-apps/plugin-notification')
     if (await isPermissionGranted()) return
     const { useToastStore } = await import('@/stores/useToastStore')
-    useToastStore.getState().push({ tone: 'info', title: 'Get a notification when a chat finishes or needs you' })
+    useToastStore.getState().push({ tone: 'info', title: 'Get a notification when a session finishes or needs you' })
     announceAllowed((await requestPermission()) === 'granted')
   } catch (err) {
     console.warn('notification permission request failed', err)

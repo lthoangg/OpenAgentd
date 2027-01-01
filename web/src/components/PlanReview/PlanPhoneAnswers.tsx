@@ -78,7 +78,7 @@ export function PlanPhoneAnswers({
             type="button"
             variant="secondary"
             className={cn(ANSWER, 'min-w-0 flex-1')}
-            title="Write what should change in the chat box"
+            title="Write what should change in the message box"
             disabled={busy || !onReplyInChat}
             onClick={onReplyInChat}
           >

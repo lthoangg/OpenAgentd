@@ -31,8 +31,8 @@ export default async function ignoredFiles({ page, expect, step, newSessionInDem
   await step("a markdown link to it opens it too", async () => {
     const notes = `notes-${run}.md`
     writeFileSync(`${demo}/${notes}`, `# Notes ${run}\n\nSee [the mockup](${cited}).\n`)
-    if (await page.getByRole("button", { name: "Back to Chat", exact: true }).isVisible()) {
-      await page.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    if (await page.getByRole("button", { name: "Back to Session", exact: true }).isVisible()) {
+      await page.getByRole("button", { name: "Back to Session", exact: true }).click()
     }
     await send(`Read \`${notes}\``)
     await page.getByLabel("Transcript").getByRole("link", { name: notes, exact: true }).click()

@@ -54,7 +54,7 @@ interface UseAgentCommandsArgs {
 
   /** Attached workspace only — shows the last terminal tab, or starts a shell. */
   handleOpenTerminal: () => void
-  /** Opens the review dock if needed and toggles it over the chat column. */
+  /** Opens the review dock if needed and toggles it over the session. */
   handleToggleDockMaximized?: () => void
   /** Desktop with a workspace: split the Review panel's focused pane right (⌘\) or down (⌘⇧\). */
   /** Desktop: find in this session's transcript (⌘F). */
@@ -75,7 +75,7 @@ interface UseAgentCommandsArgs {
 
 /**
  * The palette's one goal entry: it opens the Result tab, where the goal's
- * check, its evidence and what changed are. Only while the chat has a goal:
+ * check, its evidence and what changed are. Only while the session has a goal:
  * the canvas lists no Result tab before then either.
  */
 function goalCommands(goal: UseAgentCommandsArgs['goal']): Command[] {
@@ -122,7 +122,7 @@ export function useAgentCommands({
   // A phone has no Dashboard (its Sessions screen lists what runs).
   const isPhone = useIsPhone()
   return useMemo<Command[]>(() => [
-    { id: 'new-chat', group: 'Session', label: 'New session', description: 'Start a fresh conversation', shortcut: shortcut('newSession'), action: handleNewSession },
+    { id: 'new-chat', group: 'Session', label: 'New session', description: 'Start a fresh session', shortcut: shortcut('newSession'), action: handleNewSession },
     ...goalCommands(goal),
     { id: 'agent-info',       group: 'Session',    label: 'Model and thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcut('sessionSettings'), action: toggleRunPicker },
     // Only what applies here (DESIGN.md, "Where you are decides"): no Open
@@ -160,7 +160,7 @@ export function useAgentCommands({
       ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize the canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcut('maximizeDock'), action: handleToggleDockMaximized }]
       : []),
     ...(handleFindInSession
-      ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcut('findInSession'), action: handleFindInSession }]
+      ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in session', description: 'Search this session', keywords: 'search text transcript', shortcut: shortcut('findInSession'), action: handleFindInSession }]
       : []),
     { id: 'collapse-sidebar', group: 'View', label: 'Toggle sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcut('sidebar'), action: handleSidebarToggle },
     { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', action: toggleScheduler },
@@ -174,7 +174,7 @@ export function useAgentCommands({
           action: handleOpenPreview,
         }]
       : []),
-    { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: 'The last terminal, or a new shell in the workspace (runs on the connected server)', keywords: 'shell console', action: handleOpenTerminal },
+    { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: "The last terminal, or a new shell in the workspace (runs on the agent's computer)", keywords: 'shell console', action: handleOpenTerminal },
     { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcut('settings'), action: () => openSettings('models') },
     { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcut('openWorkspace'), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
     { id: 'next-needs-you', group: 'Navigation', label: 'Next session that needs you', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcut('nextNeedsYou'), action: () => openNextNeedsYou(router) },
@@ -222,7 +222,7 @@ export function useAgentCommands({
           id: 'chat-width',
           group: 'View' as const,
           label: fullWidth ? 'Standard-width chat' : 'Full-width chat',
-          description: fullWidth ? 'Back to the reading width' : 'Let the chat fill its panel',
+          description: fullWidth ? 'Back to the reading width' : 'Let the session fill its panel',
           keywords: 'chat width full wide standard narrow column table',
           action: () => setChatWidth(fullWidth ? 'standard' : 'full'),
         }]),

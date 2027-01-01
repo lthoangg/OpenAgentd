@@ -248,7 +248,7 @@ describe('PlanTabView on a phone', () => {
     expect(screen.queryByText(UNSENT_COMMENTS_HINT)).toBeNull()
   })
 
-  it('hands the comments to the chat box with Reply in chat from ⋯, answering nothing', () => {
+  it('hands the comments to the message box with Reply in chat from ⋯, answering nothing', () => {
     const { container } = renderTab()
     addComment(container)
     fireEvent.click(screen.getByRole('button', { name: 'More plan actions' }))
@@ -275,7 +275,7 @@ describe('PlanTabView on a phone', () => {
     })
     expect(sendPlanComments).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Comments on the plan' })).toBeNull())
-    expect(screen.getByRole('status').textContent).toBe('Sent. The agent answers in the chat and revises the plan here.')
+    expect(screen.getByRole('status').textContent).toBe('Sent. The agent answers in the session and revises the plan here.')
     expect(screen.getByRole('heading', { name: 'Ship it' })).toBeTruthy()
     expect(answers).toHaveLength(0)
   })
@@ -325,7 +325,7 @@ describe('PlanTabView on a phone', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
     const deck = screen.getByRole('button', { name: 'Approve' }).closest('[data-plan-answers]') as HTMLElement
     expect(deck.contains(screen.getByRole('button', { name: 'Reply in chat' }))).toBe(true)
-    // With no comments it only takes the user to the chat box.
+    // With no comments it only takes the user to the message box.
     expect((screen.getByRole('button', { name: 'Reply in chat' }) as HTMLButtonElement).disabled).toBe(false)
     // Keep going waits behind Approve's ⌄; the turns and the hint are not in the bar.
     await screen.findByRole('button', { name: 'More ways to approve' })

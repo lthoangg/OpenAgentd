@@ -1,6 +1,6 @@
 // A plan review: submitting holds the session on the plan (its turn ends for
 // the user, and only the user moves it on); comments on the plan go
-// to the chat box with Reply in chat and are sent as a normal message with a
+// to the message box with Reply in chat and are sent as a normal message with a
 // Plan comments card, which sends the plan back; the resubmitted plan's row
 // opens what changed since the first revision; it is approved with Keep
 // going, the approval shows as a one-line message, and it tells the model
@@ -115,7 +115,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await approvesDisabled()
   })
 
-  await step("Reply in chat moves the comment into the chat box", async () => {
+  await step("Reply in chat moves the comment into the message box", async () => {
     if (phone) {
       await page.getByRole("button", { name: "More plan actions" }).click()
       await page.getByRole("menuitem", { name: "Reply in chat (1)" }).click()
@@ -211,7 +211,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     }
     await expect(canvas.getByText(passage, { exact: true })).toBeVisible()
     // A phone goes back to the chat, where the next step opens the plan again.
-    if (phone) await canvas.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    if (phone) await canvas.getByRole("button", { name: "Back to Session", exact: true }).click()
     const kept = await api("GET", `/agent/sessions/${sessionId()}/plan/revisions`)
     expect(kept.revisions.map((r) => [r.revision, r.submitted])).toEqual([[1, true], [2, true]])
   })
@@ -240,7 +240,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     if (phone) {
       // A phone shows the plan over the chat: back to the chat to see it.
       const canvas = page.getByRole("complementary", { name: "Canvas" })
-      if (await canvas.isVisible()) await canvas.getByRole("button", { name: "Back to Chat", exact: true }).click()
+      if (await canvas.isVisible()) await canvas.getByRole("button", { name: "Back to Session", exact: true }).click()
     }
     await expect(page.getByLabel("Transcript").getByRole("button", { name: /^Approved plan revision \d+, keep going/ })).toBeVisible()
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)

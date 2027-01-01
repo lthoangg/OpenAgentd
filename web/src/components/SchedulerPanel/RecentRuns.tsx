@@ -41,7 +41,7 @@ export function RecentRuns({ task, onOpenSession }: { task: ScheduledTaskRespons
   if (!runs.isLoading && all.length === 0) return null
 
   return (
-    <PanelSection title="Recent runs" description="Each opens in the chat." flush>
+    <PanelSection title="Recent runs" description="Each opens its session." flush>
       {runs.isLoading ? (
         <div role="status" aria-label="Loading runs" className="space-y-2 px-4 py-3">
           <Skeleton className="h-3 w-1/3" />

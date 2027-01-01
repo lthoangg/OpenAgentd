@@ -160,7 +160,7 @@ export default async function previewAddress({ page, expect, step, newSessionInD
 
   await step("out of sight, the waiting page is unloaded, so it stops retrying the dead server", async () => {
     const waiting = page.locator("iframe[title^='Preview page of http://localhost:9']")
-    if (phone) await page.getByRole("button", { name: "Back to Chat" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Session" }).click()
     else await page.getByRole("button", { name: "Canvas", exact: true }).click()
     await expect(waiting).toHaveCount(0)
   })

@@ -63,7 +63,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
       ],
     },
     {
-      title: 'Chat',
+      title: 'Session',
       entries: [
         keys('Send', { key: 'Enter' }),
         keys('New line', { key: 'Enter', shift: true }),
@@ -130,7 +130,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         // The terminal's own chords (components/Terminal/terminal-keys.ts).
         // Off macOS plain Ctrl+F, Ctrl+C and Ctrl+V stay with the shell.
         keys('Find in the terminal', mac ? { key: 'F', mod: true } : { key: 'F', mod: true, shift: true }),
-        keys('Add the selected text to the chat', { key: 'L', mod: true }),
+        keys('Add the selected text to the message box', { key: 'L', mod: true }),
         ...(mac ? [] : [keys('Copy and paste', { key: 'C', mod: true, shift: true }, { key: 'V', mod: true, shift: true })]),
         // A focused shell keeps Ctrl+W off macOS; the key works from the tab.
         keys(mac ? 'Close the terminal (asks while its shell runs)' : 'Close the terminal from its tab (asks while its shell runs)', { key: 'W', mod: true }),

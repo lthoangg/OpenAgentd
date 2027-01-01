@@ -85,8 +85,8 @@ export function ChatSettingsPage() {
           <SegmentedChoice label="Detail" options={TRANSCRIPT_STYLES} value={transcriptStyle} onChange={setTranscriptStyle} />
         </PanelRow>
         {!phone && (
-          <PanelRow label="Chat width" description="Full gives wide tables and code more room.">
-            <SegmentedChoice label="Chat width" options={CHAT_WIDTHS} value={chatWidth} onChange={setChatWidth} />
+          <PanelRow label="Session width" description="Full gives wide tables and code more room.">
+            <SegmentedChoice label="Session width" options={CHAT_WIDTHS} value={chatWidth} onChange={setChatWidth} />
           </PanelRow>
         )}
         <PanelRow label="Open the Preview tab" description="When the agent shows a page.">

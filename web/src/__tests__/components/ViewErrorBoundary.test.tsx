@@ -82,7 +82,7 @@ describe('ViewErrorBoundary', () => {
     render(
       <ViewErrorBoundary
         title="Couldn't show Settings"
-        description="Your chats are still running."
+        description="Your sessions are still running."
         onClose={() => { closed += 1 }}
       >
         <Transcript />
@@ -91,7 +91,7 @@ describe('ViewErrorBoundary', () => {
 
     // The card loads when the overlay fails, not before.
     await screen.findByText("Couldn't show Settings")
-    expect(screen.getByRole('alert').textContent).toContain('Your chats are still running.')
+    expect(screen.getByRole('alert').textContent).toContain('Your sessions are still running.')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(closed).toBe(1)
     fireEvent.keyDown(window, { key: 'Escape' })

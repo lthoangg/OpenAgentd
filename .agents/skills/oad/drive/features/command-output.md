@@ -42,6 +42,6 @@ is doing without asking the agent.
 
 - The tab reads once a second, so "the output grows" waits a few seconds.
 - On a phone the panel covers the chat: the journey closes it with the
-  panel's `Back to Chat` button before clicking in the transcript.
+  panel's `Back to Session` button before clicking in the transcript.
 - A fresh sandbox's first width (the phone) is in Simple detail: the call's
   row is folded behind the button `1 command`, which the journey opens.

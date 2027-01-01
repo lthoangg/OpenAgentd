@@ -34,13 +34,13 @@ export function ExchangeView({ exchange, sessionId, workspace }: { exchange: Btw
 /** The words both side-question surfaces use (the panel over the composer and the canvas tab), so they cannot drift. */
 export const SIDE_QUESTIONS_COPY = {
   title: 'Side questions',
-  note: 'Not added to the chat',
+  note: 'Not added to the session',
   emptyTitle: 'No side questions yet',
-  emptyBody: 'Type /btw and a question to ask one without adding it to the chat.',
+  emptyBody: 'Type /btw and a question to ask one without adding it to the session.',
   /** "…": it opens a confirmation. */
   clearLabel: 'Delete side questions…',
   confirmTitle: 'Delete all side questions?',
-  confirmBody: "Every side question and answer of this session is deleted. They were never part of the chat, and this can't be undone.",
+  confirmBody: "Every side question and answer of this session is deleted. This can't be undone.",
   confirmLabel: 'Delete side questions',
 } as const
 

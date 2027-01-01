@@ -203,7 +203,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     const about = new RegExp(`/agent/(sessions/)?${id}`)
     await page.route(about, late(6000))
     await open(`/${id}`)
-    await expect(page.getByRole("status", { name: /^(Opening session…|Loading conversation)$/ }).first()).toBeVisible()
+    await expect(page.getByRole("status", { name: /^(Opening session…|Loading session)$/ }).first()).toBeVisible()
     // Placeholders wait a beat before they fade in: let them, so the photo shows them.
     await settled()
     // Named for screen readers only: no sentence, no spinner word.
@@ -217,7 +217,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   await step("then the conversation lands where the outline was", async () => {
     // In the transcript: a phone's Chats, under the pushed chat, lists the row by that name too.
     await expect(page.getByLabel("Transcript").getByText(`Outline for ${run}`).first()).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByRole("status", { name: /^(Opening session…|Loading conversation)$/ })).toHaveCount(0)
+    await expect(page.getByRole("status", { name: /^(Opening session…|Loading session)$/ })).toHaveCount(0)
     // Released only now: unroute waits for the held requests, and the photo
     // of the step before must show the screen while they are held.
     await page.unrouteAll({ behavior: "ignoreErrors" })

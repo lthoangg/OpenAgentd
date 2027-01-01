@@ -408,7 +408,7 @@ describe('desktop notification worker', () => {
 
     await askNotificationsOnFirstSend()
     expect(mockRequestPermission).toHaveBeenCalledTimes(1)
-    expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['Get a notification when a chat finishes or needs you'])
+    expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['Get a notification when a session finishes or needs you'])
 
     // Asked once, ever: later sends and launches leave the choice alone.
     await askNotificationsOnFirstSend()

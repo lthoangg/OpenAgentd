@@ -6,7 +6,7 @@ and plan comments answered without leaving the plan.
 ## Sub-features
 
 - The header: ‹ Chats, the title over the project, and one canvas button,
-  named "Canvas"; inside, "Open in canvas" and ‹ "Back to Chat".
+  named "Canvas"; inside, "Open in canvas" and ‹ "Back to Session".
 - Tapping the model chip opens one sheet: Model and Thinking. There is no
   Build / Plan switch on the deck or in the sheet.
 - In the plan, comments carry a Send that posts them as the next message;

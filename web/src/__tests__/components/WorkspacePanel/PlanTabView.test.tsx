@@ -248,7 +248,7 @@ describe('PlanTabView', () => {
       await waitFor(() => expect(answerCalls()).toHaveLength(1))
     })
 
-    it('leaves ⌘↵ to the chat box: typing a reply there never approves', async () => {
+    it('leaves ⌘↵ to the message box: typing a reply there never approves', async () => {
       usePlanSurface.setState({ tabShown: true })
       renderTab()
       const box = document.body.appendChild(document.createElement('textarea'))
@@ -293,7 +293,7 @@ describe('PlanTabView', () => {
     await waitFor(() => expect(markTurnResuming).toHaveBeenCalledTimes(1))
   })
 
-  it('with no comments, Reply in chat only takes the user to the chat box and answers nothing', async () => {
+  it('with no comments, Reply in chat only takes the user to the message box and answers nothing', async () => {
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
 
@@ -306,7 +306,7 @@ describe('PlanTabView', () => {
     expect((screen.getByRole('button', { name: 'Reply in chat' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('disables Approve while plan comments wait unsent in the chat box', () => {
+  it('disables Approve while plan comments wait unsent in the message box', () => {
     renderTab()
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false)
     act(() => {
@@ -336,7 +336,7 @@ describe('PlanTabView', () => {
     expect(list.textContent).toContain('Make it reversible.')
   })
 
-  it('moves every comment, a half-written one too, to the chat box and empties the draft', () => {
+  it('moves every comment, a half-written one too, to the message box and empties the draft', () => {
     const { container } = renderTab()
     comment(container, 'Write the migration', 'Make it reversible.')
     selectText(planItem(container, 'Wire the endpoint'))
@@ -697,7 +697,7 @@ describe('PlanTabView — no Comment action per block', () => {
 })
 
 describe('PlanTabView — one review draft for the tab and the card', () => {
-  it('carries feedback left in a draft from the former feedback box into the chat box', () => {
+  it('carries feedback left in a draft from the former feedback box into the message box', () => {
     renderTab()
 
     act(() => {

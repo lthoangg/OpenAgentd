@@ -46,7 +46,7 @@ export function PhoneReviewBar({
       {phone && (
         <PhoneNavBar
           className={phoneStripShown ? 'border-transparent!' : undefined}
-          back={onRequestClose ? { label: 'Chat', onBack: onRequestClose } : undefined}
+          back={onRequestClose ? { label: 'Session', onBack: onRequestClose } : undefined}
           title={chatTitle || 'Canvas'}
           subtitle={chatTitle ? ['Canvas', tabStatus].filter(Boolean).join(', ') : undefined}
           trailing={(

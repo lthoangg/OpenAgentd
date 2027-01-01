@@ -109,7 +109,7 @@ describe('PlanWaitingStrip', () => {
     await waitFor(() => expect(approvals).toEqual([{ revision: 2, keep_going: {} }]))
   })
 
-  it('waits for comments in the chat box to be sent before approving', () => {
+  it('waits for comments in the message box to be sent before approving', () => {
     usePlanCommentsInChat.setState({ block: { path: null, revision: 2, comments: [{ quote: 'Model', text: 'Add a table.' }] } })
     renderStrip()
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true)

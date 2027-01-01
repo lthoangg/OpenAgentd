@@ -98,7 +98,7 @@ function sessionPage(
     {
       id: `new-session:${path}`,
       label: 'New session',
-      description: `Start a fresh conversation in ${label}`,
+      description: `Start a fresh session in ${label}`,
       browseOnly: true,
       // Not a session: an empty mark slot, so its title lines up with theirs.
       status: 'idle',

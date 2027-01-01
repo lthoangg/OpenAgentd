@@ -108,7 +108,7 @@ const FAILED_STATES = new Set(['Session failed'])
 const SERVER_TEXT = new Set(['Not submitted for review: a scheduled task', 'Scheduled tasks ('])
 
 /** Palette search words: the old name still finds the command, and is never shown. */
-const SEARCH_WORDS = new Set(['folder project repo add'])
+const SEARCH_WORDS = new Set(['folder project repo add', 'chat width full wide standard narrow column table'])
 
 /** Wording with one spelling: each rule names what to write instead. */
 const ONE_SPELLING: { name: string; use: string; matches: (text: string) => boolean }[] = [
@@ -133,6 +133,11 @@ const ONE_SPELLING: { name: string; use: string; matches: (text: string) => bool
   // Three dots after a word are one character, the one menus and buttons use
   // ("Open workspace…"); a marker in tool output (" ... ") is not a word's end.
   { name: 'ellipsis', use: '"…"', matches: (text) => /(?<!\\)[a-z)]\.\.\.(?![./])/.test(bare(text)) },
+  // One name per thing (PRODUCT.md): what you have with the agent is
+  // a session, and you type in the message box. "Chat" alone names the
+  // workspace with no folder.
+  { name: 'session-name', use: '"session"', matches: (text) => /\b(?:your chats|this conversation|a (?:fresh )?conversation|the chat|a chat|[Cc]hat width)\b/.test(text) && /\s/.test(bare(text)) && !SEARCH_WORDS.has(bare(text)) },
+  { name: 'message-box', use: '"message box"', matches: (text) => /\bchat box\b/i.test(text) },
   { name: 'copy-details', use: '"Copy details"', matches: (text) => /^Copy error(?: details)?$/.test(bare(text)) },
   // A list is searched, never filtered: "Filter models" and "Search models" were one box under two names.
   { name: 'search-box', use: '"Search …"', matches: (text) => /^Filter [a-z$]/.test(bare(text)) },

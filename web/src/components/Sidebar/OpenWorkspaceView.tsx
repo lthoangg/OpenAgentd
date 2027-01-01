@@ -57,7 +57,7 @@ export function OpenWorkspaceView({
               <DialogTitle>Let agents work in {workspaceLabel(trustWorkspace)}?</DialogTitle>
               {/* The Undo limit is the snapshot's: edited files up to 2 MB, not what a command moved or deleted. */}
               <DialogDescription>
-                They can read, change and delete files in this folder, and run commands there. Undo in the chat
+                They can read, change and delete files in this folder, and run commands there. Undo in the session
                 brings back files they edited, up to 2 MB each.
               </DialogDescription>
             </DialogHeader>
@@ -94,7 +94,7 @@ export function OpenWorkspaceView({
           <>
             <DialogHeader>
               <DialogTitle>Open workspace</DialogTitle>
-              <DialogDescription>Choose a workspace folder on the server.</DialogDescription>
+              <DialogDescription>Choose a folder on the computer where the agent runs.</DialogDescription>
             </DialogHeader>
             <div className="min-w-0 space-y-2">
               {/* The folder on screen, then its folders as list rows between

@@ -1,4 +1,4 @@
-// Full-width chat: Settings → Session view → Chat width: Full lets the
+// Full-width chat: Settings → Session view → Session width: Full lets the
 // transcript (text, tables, code, diagrams) fill the chat panel, keeps the
 // message box, and holds the reader's place; ⌘K switches it back.
 // Feature notes: ../../features/chat-width.md
@@ -24,7 +24,7 @@ export default async function chatWidth({ page, expect, step, phone, open, seedS
   await expect(table).toBeVisible()
 
   if (phone) {
-    await step("a phone has no Chat width: the chat already fills the screen", async () => {
+    await step("a phone has no Session width: the chat already fills the screen", async () => {
       const panel = (await transcript.boundingBox()).width
       expect(await width(table)).toBeGreaterThan(panel - 40)
     })
@@ -42,7 +42,7 @@ export default async function chatWidth({ page, expect, step, phone, open, seedS
     await page.keyboard.press("ControlOrMeta+,")
     const settings = page.getByRole("dialog", { name: "Settings" })
     await settings.getByRole("link", { name: "Session view" }).or(settings.getByRole("button", { name: "Session view" })).first().click()
-    await settings.getByRole("radiogroup", { name: "Chat width" }).getByRole("radio", { name: "Full" }).click()
+    await settings.getByRole("radiogroup", { name: "Session width" }).getByRole("radio", { name: "Full" }).click()
     await page.keyboard.press("Escape")
     await expect(settings).toHaveCount(0)
     const panel = (await transcript.boundingBox()).width

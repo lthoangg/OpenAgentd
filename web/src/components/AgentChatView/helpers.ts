@@ -23,7 +23,7 @@ export const BASE_SLASH_COMMANDS: SlashCommand[] = [
   {
     id: 'btw',
     label: 'Side question',
-    description: 'Ask a side question without adding it to the chat',
+    description: 'Ask a side question without adding it to the session',
     keepInputOpen: true,
     insertText: 'btw',
   },

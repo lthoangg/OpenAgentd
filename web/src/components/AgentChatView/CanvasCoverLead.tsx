@@ -62,7 +62,7 @@ export function CanvasCoverLead({
           type="button"
           variant="quiet"
           className="max-w-48 min-w-0 gap-0.5 pr-2 pl-1 text-(--color-text)"
-          aria-label={`Back to the chat: ${chatTitle}`}
+          aria-label={`Back to the session: ${chatTitle}`}
           onClick={onBackToChat}
         >
           <ChevronLeft aria-hidden="true" />

@@ -12,7 +12,7 @@ See what the agent changed: the files it touched and each file's diff.
 ## How to get to it (user POV)
 
 - "canvas" in the header opens the panel: docked on the right on
-  desktop, a full screen with "Back to Chat" on a phone.
+  desktop, a full screen with "Back to Session" on a phone.
 - An empty panel says "No tab open" and points at "+" (a phone lists
   Changes, History, Terminal, Preview, … instead). "Open in canvas" ("+")
   lists what it can open: a menu on desktop, a sheet on a phone.

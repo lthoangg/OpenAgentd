@@ -38,7 +38,7 @@ export function usePlanCommentsPost(reviewId: string | null, onPost: ((block: Pl
 export function PlanCommentsSentLine() {
   return (
     <p role="status" className="shrink-0 border-t border-(--color-border-subtle) px-4 py-2 text-meta text-(--color-text-muted) motion-safe:animate-in motion-safe:fade-in-0 animation-duration-(--motion-fast)">
-      Sent. The agent answers in the chat and revises the plan here.
+      Sent. The agent answers in the session and revises the plan here.
     </p>
   )
 }

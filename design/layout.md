@@ -57,7 +57,7 @@ desktop-first and walk styles back down.
   clears the macOS traffic lights (they end 74px in, plus an 8px gap).
 - `content-max` (680px, `max-w-reading`) — reading measure for transcripts and
   prose: about 80 characters of a reply. The message box takes the same width.
-  Settings → Session view → Chat width: Full lifts it for the transcript only,
+  Settings → Session view → Session width: Full lifts it for the transcript only,
   which then fills the chat panel, text included; a prompt stays within 38rem,
   a tool row (not its open output) within the measure, and the composer and its cards keep the measure.
   The Plan tab's review footer (comments, Approve and Reply in chat) keeps

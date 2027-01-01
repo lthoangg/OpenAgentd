@@ -13,7 +13,7 @@ export default async function scriptEffects({ page, expect, step, phone, newSess
   // A phone shows the Review panel over the chat: go back to send, then
   // return to the panel, which stays open behind the chat.
   const sendFromChat = async (text) => {
-    if (phone) await page.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Session", exact: true }).click()
     await send(text)
   }
   const backToPanel = async () => {
@@ -37,7 +37,7 @@ export default async function scriptEffects({ page, expect, step, phone, newSess
   })
 
   await step("the turn shows one script row and no patch row", async () => {
-    if (phone) await page.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Session", exact: true }).click()
     await scriptRows.or(folded).first().waitFor()
     if (await folded.isVisible()) await folded.click()
     await expect(scriptRows).toHaveCount(1)

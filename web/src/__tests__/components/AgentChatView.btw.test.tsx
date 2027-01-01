@@ -98,7 +98,7 @@ describe('AgentChatView /btw from the composer', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     submit('/btw anything?')
     await waitFor(() => expect(setValueMock).toHaveBeenCalledWith('/btw anything?'))
-    expect(toasts.map((t) => t.title)).toEqual(['Start a conversation first'])
+    expect(toasts.map((t) => t.title)).toEqual(['Start a session first'])
     expect(asked).toEqual([])
     expect(sentMessages).toEqual([])
   })

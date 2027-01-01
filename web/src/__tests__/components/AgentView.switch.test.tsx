@@ -41,7 +41,7 @@ describe("AgentView — switching sessions", () => {
     const { container } = switchFromA("b")
 
     expect(screen.getByText("Question in A")).toBeTruthy()
-    expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
+    expect(screen.queryByRole("status", { name: "Loading session" })).toBeNull()
     expect(hold(container)?.getAttribute("data-session-hold")).toBe("outgoing")
     expect(hold(container)?.hasAttribute("inert")).toBe(true)
   })
@@ -51,7 +51,7 @@ describe("AgentView — switching sessions", () => {
 
     await act(() => new Promise((resolve) => setTimeout(resolve, SWITCH_HOLD_MS + 20)))
     expect(screen.queryByText("Question in A")).toBeNull()
-    expect(screen.getByRole("status", { name: "Loading conversation" })).toBeTruthy()
+    expect(screen.getByRole("status", { name: "Loading session" })).toBeTruthy()
   })
 
   it("swaps straight to the next session when its history lands", () => {

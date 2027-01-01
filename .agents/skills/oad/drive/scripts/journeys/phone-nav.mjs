@@ -77,16 +77,16 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
   await step("the canvas goes back to the chat by the same left-edge swipe; a drag from the middle leaves it open", async () => {
     await page.getByRole("banner").getByRole("button", { name: "Canvas", exact: true }).tap()
     const canvas = page.getByRole("complementary", { name: "Canvas" })
-    await expect(canvas.getByRole("button", { name: "Back to Chat" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Back to Session" })).toBeVisible()
     // A terminal an earlier journey left open keeps its own touch gestures.
     await openInReviewPanel("Changes", (panel) => panel.getByRole("region", { name: "Changes" }))
     await page.waitForTimeout(600)
     await swipe({ x: 140, y: 400 }, { x: 380, y: 404 })
     await page.waitForTimeout(600)
-    await expect(canvas.getByRole("button", { name: "Back to Chat" })).toBeInViewport()
+    await expect(canvas.getByRole("button", { name: "Back to Session" })).toBeInViewport()
     await swipe({ x: 6, y: 400 }, { x: 330, y: 404 })
     await page.waitForTimeout(800)
-    await expect(canvas.getByRole("button", { name: "Back to Chat" })).not.toBeInViewport()
+    await expect(canvas.getByRole("button", { name: "Back to Session" })).not.toBeInViewport()
     await expect(page.getByRole("button", { name: "Back to Sessions" })).toBeVisible()
   })
 

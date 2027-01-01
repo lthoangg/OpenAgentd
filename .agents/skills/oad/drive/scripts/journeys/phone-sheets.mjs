@@ -68,7 +68,7 @@ export default async function phoneSheets({ page, expect, step, phone, open, new
     if (phone) {
       await page.getByRole("button", { name: "Canvas", exact: true }).click()
       const canvas = page.getByRole("complementary", { name: "Canvas" })
-      await expect(canvas.getByRole("button", { name: "Back to Chat" })).toBeVisible()
+      await expect(canvas.getByRole("button", { name: "Back to Session" })).toBeVisible()
       // A terminal an earlier journey left in demo opens in the list's place: "+" lists the same.
       if (await canvas.getByRole("button", { name: "Close Terminal 1" }).isVisible()) {
         await canvas.getByRole("button", { name: "Open in canvas" }).click()

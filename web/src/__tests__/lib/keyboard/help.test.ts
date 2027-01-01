@@ -25,9 +25,9 @@ describe('shortcutHelp', () => {
   it('groups the app table and the keys that live in one area', () => {
     const groups = shortcutHelp('macos').map((group) => group.title)
     // Redesign 6.2 (gallery page 7): App, Chat, Canvas, Moving around, Terminal.
-    expect(groups).toEqual(['App', 'Chat', 'Canvas', 'Moving around', 'Terminal', 'Dialogs and viewers'])
+    expect(groups).toEqual(['App', 'Session', 'Canvas', 'Moving around', 'Terminal', 'Dialogs and viewers'])
     expect(shortcutHelp('macos', { desktopApp: true }).map((group) => group.title))
-      .toEqual(['App', 'Chat', 'Canvas', 'Moving around', 'Terminal', 'Dialogs and viewers', 'Desktop app', 'From any app (when Global Shortcuts is on)'])
+      .toEqual(['App', 'Session', 'Canvas', 'Moving around', 'Terminal', 'Dialogs and viewers', 'Desktop app', 'From any app (when Global Shortcuts is on)'])
     expect(find('macos', 'Close tab')?.keys).toEqual(['⌘W'])
     expect(find('macos', 'Open workspace')?.keys).toEqual(['⌘O'])
     // The file finder is "Find file", not "Quick Open"
@@ -72,7 +72,7 @@ describe('shortcutHelp', () => {
     expect(group('Next session that needs you')).toBe('Moving around')
     expect(find('macos', 'Approve or answer')?.keys).toEqual(['⌘↵'])
     expect(find('macos', 'Approve and keep going')?.keys).toEqual(['⌘⇧↵'])
-    expect(group('Approve or answer')).toBe('Chat')
+    expect(group('Approve or answer')).toBe('Session')
     expect(group('Comment on an element (toggle)')).toBe('Canvas')
   })
 
@@ -120,7 +120,7 @@ describe('shortcutHelp', () => {
     expect(find('macos', 'Clear the terminal')).toBeUndefined()
     expect(find('macos', 'Find in the terminal')?.keys).toEqual(['⌘F'])
     expect(find('windows', 'Find in the terminal')?.keys).toEqual(['Ctrl+Shift+F'])
-    expect(find('windows', 'Add the selected text to the chat')?.keys).toEqual(['Ctrl+L'])
+    expect(find('windows', 'Add the selected text to the message box')?.keys).toEqual(['Ctrl+L'])
     expect(find('windows', 'Copy and paste')?.keys).toEqual(['Ctrl+Shift+C', 'Ctrl+Shift+V'])
     expect(find('macos', 'Copy and paste')).toBeUndefined()
   })

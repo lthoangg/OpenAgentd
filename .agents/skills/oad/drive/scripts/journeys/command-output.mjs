@@ -20,7 +20,7 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
   // A phone shows the panel over the chat: back to the chat before the next click there.
   const backToChat = async () => {
     if (!phone || !(await panel.isVisible())) return
-    await panel.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    await panel.getByRole("button", { name: "Back to Session", exact: true }).click()
     await expect(panel).toBeHidden()
   }
   // Simple detail (a fresh sandbox's first width) folds a finished turn's work behind "1 command".

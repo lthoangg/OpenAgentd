@@ -86,7 +86,7 @@ function OverlaySurface({ open, close, title, children }: {
   children: ReactNode
 }) {
   return (
-    <ViewErrorBoundary resetKey={open} title={title} description="Your chats are still running." onClose={close}>
+    <ViewErrorBoundary resetKey={open} title={title} description="Your sessions are still running." onClose={close}>
       {open ? children : null}
     </ViewErrorBoundary>
   )

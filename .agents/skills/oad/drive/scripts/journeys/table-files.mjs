@@ -15,7 +15,7 @@ export default async function tableFiles({ page, expect, step, phone, newSession
 
   /** Open a file from the chat; a phone goes back to the chat first. */
   const openFile = async (name) => {
-    if (phone && (await panel.isVisible())) await page.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    if (phone && (await panel.isVisible())) await page.getByRole("button", { name: "Back to Session", exact: true }).click()
     await page.getByRole("button", { name, exact: true }).first().click()
     return panel.getByRole("table", { name: name.replace(/:\d+$/, "") })
   }

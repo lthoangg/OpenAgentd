@@ -57,7 +57,7 @@ describe('Sidebar Open workspace dialog and trust prompt', () => {
 
     expect(await screen.findByRole('heading', { name: 'Let agents work in project?' })).toBeTruthy()
     // What they can do there, and what Undo does and does not cover.
-    expect(screen.getByText('They can read, change and delete files in this folder, and run commands there. Undo in the chat brings back files they edited, up to 2 MB each.')).toBeTruthy()
+    expect(screen.getByText('They can read, change and delete files in this folder, and run commands there. Undo in the session brings back files they edited, up to 2 MB each.')).toBeTruthy()
     expect(screen.getByText('/repo/project')).toBeTruthy()
     expect(navigate).not.toHaveBeenCalled()
     expect(loadLastWorkspace()).toBeNull()

@@ -133,7 +133,7 @@ export function UpdateCard() {
     if (next.status === 'downloaded') askedDownloadRef.current = false
     // The strip that offers the restart is in the chat; Settings covers it.
     if (next.status === 'downloaded' && asked && !mobileApp) {
-      pushToast({ tone: 'info', title: `OpenAgentd ${next.version ?? ''} is ready`, description: 'Restart from the notice at the top of the chat.' })
+      pushToast({ tone: 'info', title: `OpenAgentd ${next.version ?? ''} is ready`, description: 'Restart from the notice at the top of the session.' })
     }
     if (next.status === 'up_to_date' && asked) {
       pushToast({

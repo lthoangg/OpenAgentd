@@ -26,7 +26,7 @@ describe("AgentView — opening a saved session", () => {
     useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "loading" as const } })
     renderTranscript()
 
-    const loading = screen.getByRole("status", { name: "Loading conversation" })
+    const loading = screen.getByRole("status", { name: "Loading session" })
     expect(loading.getAttribute("aria-busy")).toBe("true")
   })
 
@@ -35,7 +35,7 @@ describe("AgentView — opening a saved session", () => {
     renderTranscript()
 
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
-    expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
+    expect(screen.queryByRole("status", { name: "Loading session" })).toBeNull()
   })
 
   it("shows content that is already here instead of the placeholder", () => {
@@ -43,7 +43,7 @@ describe("AgentView — opening a saved session", () => {
     renderTranscript([{ id: "u1", type: "user", content: "Hello" }])
 
     expect(screen.getByText("Hello")).toBeTruthy()
-    expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
+    expect(screen.queryByRole("status", { name: "Loading session" })).toBeNull()
   })
 
   it("says the server cannot be reached, not a blank page, when its history did not come", () => {

@@ -697,7 +697,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
                     type="button"
                     variant="quiet"
                     className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
-                    title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
+                    title={unsentHere > 0 ? 'Move your comments to the message box, then send them from there' : 'Write what should change in the message box'}
                     disabled={decision.submitting || !onSendPlanComments}
                     onClick={replyInChat}
                   >

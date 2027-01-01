@@ -23,7 +23,7 @@ anything else, which withdraws it (a draft again, with no Approve).
   neither shows it.
 - Selecting plan text offers **Comment on selection**; the comment is listed
   in the footer and Approve waits until it is sent or removed.
-- **Reply in chat (N)** moves the comments into the chat box as one
+- **Reply in chat (N)** moves the comments into the message box as one
   "Plan comments" chip and focuses the box. A phone closes the plan sheet.
   With no comments, **Reply in chat** focuses the message box.
 - Sending it is a normal message: the bubble shows the typed text and a

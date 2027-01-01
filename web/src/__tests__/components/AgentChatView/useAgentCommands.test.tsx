@@ -365,7 +365,7 @@ describe("useAgentCommands — layout", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const width = () => byId(result.current, "chat-width")
     expect(width().label).toBe("Full-width chat")
-    expect(width().description).toBe("Let the chat fill its panel")
+    expect(width().description).toBe("Let the session fill its panel")
 
     act(() => width().action())
     expect(useDisplayPrefsStore.getState().chatWidth).toBe("full")

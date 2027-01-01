@@ -32,7 +32,7 @@ describe('CanvasCoverLead', () => {
   it('names the covered session and gives it back', () => {
     const back = mock(() => {})
     renderLead(back)
-    const button = screen.getByRole('button', { name: 'Back to the chat: Fix the login loop' })
+    const button = screen.getByRole('button', { name: 'Back to the session: Fix the login loop' })
     expect(button.textContent).toBe('Fix the login loop')
     fireEvent.click(button)
     expect(back).toHaveBeenCalledTimes(1)

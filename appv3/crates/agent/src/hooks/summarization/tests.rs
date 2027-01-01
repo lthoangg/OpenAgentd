@@ -4,6 +4,7 @@ use appv3_providers::mock::MockProvider;
 
 mod folded_results;
 mod overflow;
+mod unfinished;
 
 fn hook() -> SummarizationHook {
     hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")])))
@@ -872,7 +873,7 @@ async fn on_summary_runs_only_after_a_successful_summary() {
     assert_eq!(*seen.lock().unwrap(), vec![("s-retitle".to_string(), "Summary.".to_string(), Some("Fix the login page.".to_string()))]);
 
     // An empty summary writes nothing and calls nothing.
-    let hook = hook_with(Arc::new(MockProvider::new(vec![MockProvider::text("")]))).with_on_summary(record(&seen));
+    let hook = hook_with(Arc::new(MockProvider::new(vec![MockProvider::text(""), MockProvider::text("")]))).with_on_summary(record(&seen));
     let mut state = AgentState::new(history(), String::new());
     assert!(!hook.summarise(&ctx, &mut state, "sys").await);
     assert_eq!(seen.lock().unwrap().len(), 1);
@@ -882,7 +883,7 @@ async fn on_summary_runs_only_after_a_successful_summary() {
 /// model step of the turn, each one a full request of the whole history.
 #[tokio::test]
 async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
-    let provider = Arc::new(MockProvider::new(vec![MockProvider::text(""), MockProvider::text("Summary.")]));
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text(""), MockProvider::text(""), MockProvider::text("Summary.")]));
     let hook = hook_with(provider.clone());
     let mut state =
         AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed."), ChatMessage::user("More."), ChatMessage::assistant("Done.")], String::new());
@@ -892,7 +893,7 @@ async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
         hook.before_model(&ctx(), &mut state, &req).await;
         assert!(!hook.before_model_call(&ctx(), &mut state, "sys").await);
     }
-    assert_eq!(provider.calls.lock().unwrap().len(), 1, "the summary was asked for again after it failed");
+    assert_eq!(provider.calls.lock().unwrap().len(), 2, "the summary was asked for again after both tries failed");
 }
 
 fn tool_turn(id: &str, name: &str, args: Value, out: &str) -> [ChatMessage; 2] {

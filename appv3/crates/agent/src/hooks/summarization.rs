@@ -37,6 +37,9 @@ pub const MIN_SUMMARY_TOKENS: i64 = 1_024;
 pub const DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY: usize = 4;
 /// Ends the summary request when nothing was asked after the earlier note.
 const NO_NEW_PROMPT_RULE: &str = "No new request has arrived since the earlier handoff note: keep its latest request, and who it came from, unchanged and update only its status.";
+/// Ends a summary that was cut off twice and had to be used all the same.
+const CUT_OFF_NOTE: &str =
+    "\n\n[This note was cut off here by the output limit, so its later sections are missing. Check the files and the notes around this one before relying on what it leaves out.]";
 /// Follows the `runtime_notes` prompt, which names the user-role messages
 /// the user did not write. The summariser otherwise quoted a Code-mode note
 /// or a goal reminder as the user's latest request.
@@ -515,9 +518,15 @@ fn carry_after_summary(state: &mut AgentState, note: Option<String>, key: &str) 
 }
 
 impl SummarizationHook {
-    /// Effective trigger for the next model call.
-    fn threshold(&self) -> i64 {
-        resolve_prompt_token_threshold(self.model_id.as_deref(), (self.custom_threshold)())
+    /// The prompt size that starts a summary before the next model call, and
+    /// the longest prompt that call takes. A steer may have switched the
+    /// turn's model, so they are those of the model it is on.
+    fn trigger(&self, state: &AgentState) -> (i64, Option<i64>) {
+        let custom = (self.custom_threshold)();
+        match state.meta_str("effective_model") {
+            Some(m) if Some(&m) != self.model_id.as_ref() => (resolve_prompt_token_threshold(Some(&m), custom), longest_prompt(&get_model_limits(Some(&m)))),
+            _ => (resolve_prompt_token_threshold(self.model_id.as_deref(), custom), self.longest_prompt),
+        }
     }
 
     pub fn with_plan_dir(mut self, dir: PathBuf) -> Self {
@@ -591,7 +600,7 @@ impl SummarizationHook {
         tracing::info!("summarization_started session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
         let mut attrs = span_identity(ctx);
         attrs.push(("summarization.prompt_tokens", json!(state.last_prompt_tokens)));
-        attrs.push(("summarization.threshold", json!(self.threshold())));
+        attrs.push(("summarization.threshold", json!(self.trigger(state).0)));
         let span = Span::start("summarization", SpanKind::Internal, attrs);
         let (done, cancelled) = otel::scope(Some(span.ctx()), self.summarise_inner(ctx, state, system_prompt, &span)).await;
         if cancelled {
@@ -683,7 +692,9 @@ impl SummarizationHook {
         }
         let tools = if state.tool_defs.is_empty() { None } else { Some(state.tool_defs.as_slice()) };
         let tools_chars = tools.map_or(0, |t| serde_json::to_string(t).map_or(0, |s| s.len()));
-        let mut estimated_prompt = estimate_request_tokens(&state.messages_for_llm(), system_prompt, tools_chars, &msgs);
+        let visible = state.messages_for_llm();
+        let history_fits = tokens_over(state.last_prompt_tokens, &visible, self.trigger(state).1) == 0;
+        let mut estimated_prompt = estimate_request_tokens(&visible, system_prompt, tools_chars, &msgs);
         if self.longest_prompt.is_some_and(|l| estimated_prompt > l) || self.context_window.is_some_and(|w| estimated_prompt + MIN_SUMMARY_TOKENS > w) {
             let cut = llm::cut_newest_results(&mut msgs);
             tracing::info!("summarization_results_cut session_id={:?} estimated_prompt={} chars={}", ctx.session_id, estimated_prompt, cut);
@@ -691,7 +702,7 @@ impl SummarizationHook {
         }
         let max_tokens = summary_max_tokens(self.max_token_length, self.context_window, estimated_prompt);
         span.set_attr("summarization.estimated_prompt_tokens", estimated_prompt);
-        let (text, usage) = match self.call_llm(ctx, msgs, tools, max_tokens).await {
+        let llm::Summary { mut text, usage, fault } = match self.call_llm(ctx, msgs, tools, max_tokens).await {
             Ok(r) => r,
             Err(e) if e.cancelled => return (false, true),
             Err(e) => {
@@ -703,13 +714,20 @@ impl SummarizationHook {
                 return (false, false);
             }
         };
-        if text.is_empty() {
-            tracing::warn!("summarization_skipped_empty_response session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
-            span.set_attr("summarization.skipped", "empty_llm_response");
-            span.set_ok();
-            self.note_failure(forced);
-            self.emit_end(ctx, "", true, forced);
-            return (false, false);
+        if let Some(fault) = fault {
+            // A history that no longer fits cannot be sent as it is, so most
+            // of a summary is better than a session that cannot go on. The
+            // goal, the plan and the session log are restated apart from it.
+            if fault != llm::Fault::CutOff || history_fits || text.is_empty() {
+                tracing::warn!("summarization_not_installed session_id={:?} agent={} reason={}", ctx.session_id, ctx.agent_name, fault.as_str());
+                span.set_attr("summarization.skipped", fault.as_str());
+                span.set_ok();
+                self.note_failure(forced);
+                self.emit_end(ctx, "", true, forced);
+                return (false, false);
+            }
+            tracing::warn!("summarization_cut_off_kept session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
+            text.push_str(CUT_OFF_NOTE);
         }
         for &i in &to_summarise {
             let keep = retained.contains(&i);
@@ -804,11 +822,7 @@ impl SummarizationHook {
 impl Hook for SummarizationHook {
     async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, req: &ModelRequest) -> Option<ModelRequest> {
         let force = state.mode == RunMode::Compaction;
-        // A steer may have switched the turn's model; its window sets the trigger.
-        let (threshold, longest) = match state.meta_str("effective_model") {
-            Some(m) if Some(&m) != self.model_id.as_ref() => (resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()), longest_prompt(&get_model_limits(Some(&m)))),
-            _ => (self.threshold(), self.longest_prompt),
-        };
+        let (threshold, longest) = self.trigger(state);
         if threshold <= 0 && !force {
             return None;
         }

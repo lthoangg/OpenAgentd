@@ -88,14 +88,14 @@ async fn turn(root: &Path, ws: &Path, on: Arc<MockProvider>, others: HashMap<&'s
 async fn a_failed_needed_summary_sends_a_shorter_request() {
     let root = tempfile::tempdir().unwrap();
     let ws = workspace(root.path());
-    let model = Arc::new(MockProvider::new(vec![read_big(30_000), MockProvider::text(""), MockProvider::text("It crashed at boot.")]));
+    let model = Arc::new(MockProvider::new(vec![read_big(30_000), MockProvider::text(""), MockProvider::text(""), MockProvider::text("It crashed at boot.")]));
 
     let ran = turn(root.path(), &ws, model.clone(), HashMap::new()).await;
 
     assert_eq!(ran.error, None);
     let calls = model.calls.lock().unwrap().clone();
-    assert_eq!(calls.len(), 3, "the read, the summary that failed, the answer");
-    let sent = result_of(&calls[2], "r1");
+    assert_eq!(calls.len(), 4, "the read, the summary that failed twice, the answer");
+    let sent = result_of(&calls[3], "r1");
     assert!(sent.len() < 10_000 && sent.contains("left out"), "sent {} characters", sent.len());
     let rows = appv3_db::llm_window_rows(&ran.pool, &ran.sid, false).await.unwrap();
     let saved = rows.iter().find(|r| r.tool_call_id.as_deref() == Some("r1")).unwrap();
@@ -107,11 +107,48 @@ async fn a_failed_needed_summary_sends_a_shorter_request() {
 async fn a_failed_needed_summary_sends_a_shorter_request_once_and_then_says_why() {
     let root = tempfile::tempdir().unwrap();
     let ws = workspace(root.path());
-    let model = Arc::new(MockProvider::new(vec![read_big(30_000), MockProvider::text(""), too_long()]));
+    let model = Arc::new(MockProvider::new(vec![read_big(30_000), MockProvider::text(""), MockProvider::text(""), too_long()]));
 
     let ran = turn(root.path(), &ws, model.clone(), HashMap::new()).await;
 
-    assert_eq!(model.calls.lock().unwrap().len(), 3, "not sent again");
+    assert_eq!(model.calls.lock().unwrap().len(), 4, "not sent again");
     let error = ran.error.expect("the turn says why it ended");
     assert!(error.contains("too long for mock:small") && error.contains("larger context window") && error.contains("prompt is too long"), "{error}");
+}
+
+/// `turn`, ended with `reason`.
+fn ending(turn: MockTurn, reason: &str) -> MockTurn {
+    let MockTurn::Chunks(mut chunks) = turn else { panic!("a reply") };
+    chunks.last_mut().unwrap().choices[0].finish_reason = Some(reason.into());
+    MockTurn::Chunks(chunks)
+}
+
+/// The saved messages a later turn would load, after both tries at a summary
+/// ended with `reason`.
+async fn saved_after_two_summaries_ending(reason: &str) -> Vec<appv3_db::models::SessionMessage> {
+    let root = tempfile::tempdir().unwrap();
+    let ws = workspace(root.path());
+    let part = || ending(MockProvider::text("## Goal\nFind the"), reason);
+    let model = Arc::new(MockProvider::new(vec![read_big(30_000), part(), part(), MockProvider::text("It crashed at boot.")]));
+    let ran = turn(root.path(), &ws, model, HashMap::new()).await;
+    assert_eq!(ran.error, None);
+    appv3_db::llm_window_rows(&ran.pool, &ran.sid, false).await.unwrap()
+}
+
+/// What a reloaded session reads after a summary that never finished.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unfinished_summary_is_not_installed_in_the_saved_history() {
+    let rows = saved_after_two_summaries_ending("refusal").await;
+    assert!(rows.iter().all(|r| r.kind != "summary"), "a refused summary was saved");
+    assert!(rows.iter().any(|r| r.tool_call_id.as_deref() == Some("r1")), "the history is still read");
+}
+
+/// The one exception: the history does not fit the model any more, so part of
+/// a summary, marked as such, is all that lets the session go on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unfinished_summary_is_not_installed_unless_the_history_cannot_be_sent() {
+    let rows = saved_after_two_summaries_ending("length").await;
+    let summary = rows.iter().find(|r| r.kind == "summary").expect("the cut-off summary is kept");
+    let text = summary.content.as_deref().unwrap();
+    assert!(text.starts_with("## Goal\nFind the") && text.contains("cut off here"), "{text}");
 }

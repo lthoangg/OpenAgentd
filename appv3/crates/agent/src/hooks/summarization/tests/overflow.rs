@@ -90,3 +90,22 @@ async fn a_call_that_would_not_fit_the_window_is_summarised_first() {
     assert!(summarises_before_the_next_call(70_000, 200_000).await, "the next call would be refused");
     assert!(!summarises_before_the_next_call(70_000, 20_000).await, "it still fits, and is under the trigger");
 }
+
+/// A nearly full context leaves the summary little room. When that was not
+/// enough, the second try cuts the newest results to give it more.
+#[tokio::test]
+async fn a_summary_cut_off_for_lack_of_room_gets_more_on_the_second_try() {
+    let MockTurn::Chunks(mut half) = MockProvider::text("Half a") else { unreachable!() };
+    half.last_mut().unwrap().choices[0].finish_reason = Some("length".into());
+    let provider = Arc::new(MockProvider::new(vec![MockTurn::Chunks(half), MockProvider::text("Summary.")]));
+    let mut hook = hook_with(provider.clone());
+    hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
+    hook.context_window = Some(WINDOW);
+
+    compact_with(&hook, history(70_000, 80_000)).await;
+
+    let (first, second) = (sent_max_tokens(&provider, 0).unwrap(), sent_max_tokens(&provider, 1).unwrap());
+    assert!(first < 3_000 && second > 10_000, "asked for {first}, then {second}");
+    assert_eq!(result_len(&summariser_request(&provider, 0), "r1"), 80_000);
+    assert!(result_len(&summariser_request(&provider, 1), "r1") < 10_000);
+}

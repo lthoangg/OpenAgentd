@@ -19,15 +19,40 @@ pub(super) struct LlmFailure {
     pub(super) cancelled: bool,
 }
 
+/// What the summariser wrote, and its usage.
+pub(super) struct Summary {
+    pub(super) text: String,
+    pub(super) usage: Option<Value>,
+    /// Why it may not replace the history, when a second try did not help.
+    pub(super) fault: Option<Fault>,
+}
+
+/// Why a reply is not a whole summary.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Fault {
+    /// It called a tool. What text it has is the lead-in to that call.
+    Tool,
+    /// It hit the output limit, so its last sections are missing.
+    CutOff,
+    /// The model or a filter in front of it declined to go on.
+    Refused,
+    Blank,
+}
+
+impl Fault {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Tool => "tool_call",
+            Self::CutOff => "cut_off",
+            Self::Refused => "refused",
+            Self::Blank => "empty_llm_response",
+        }
+    }
+}
+
 impl SummarizationHook {
     /// The LLM call inside the `summarization_llm_call` CLIENT span.
-    pub(super) async fn call_llm(
-        &self,
-        ctx: &RunContext,
-        messages: Vec<ChatMessage>,
-        tools: Option<&[Value]>,
-        max_tokens: Option<i64>,
-    ) -> Result<(String, Option<Value>), LlmFailure> {
+    pub(super) async fn call_llm(&self, ctx: &RunContext, messages: Vec<ChatMessage>, tools: Option<&[Value]>, max_tokens: Option<i64>) -> Result<Summary, LlmFailure> {
         let span = Span::start("summarization_llm_call", SpanKind::Client, span_identity(ctx));
         let t0 = std::time::Instant::now();
         let model_id = self.model_id.clone().or_else(|| self.provider.cost_model_id()).filter(|m| !m.is_empty());
@@ -68,7 +93,9 @@ impl SummarizationHook {
                 }
                 Err(f)
             }
-            Ok((text, last_usage)) => {
+            Ok(reply) => {
+                let fault = reply.fault();
+                let SummaryReply { text, usage: last_usage, .. } = reply;
                 span.set_attr("summarization.llm_duration_s", json!(appv3_core::pymath::py_round(t0.elapsed().as_secs_f64(), 3)));
                 span.set_attr("summarization.response_length", text.chars().count());
                 let usage = last_usage.map(|u| usage_to_dict(&u, model_id.as_deref()));
@@ -84,7 +111,7 @@ impl SummarizationHook {
                 }
                 span.set_ok();
                 span.end();
-                Ok((text.trim().to_string(), usage))
+                Ok(Summary { text: text.trim().to_string(), usage, fault })
             }
         }
     }
@@ -97,7 +124,7 @@ impl SummarizationHook {
         max_tokens: Option<i64>,
         model_id: Option<String>,
         send_session_id: bool,
-    ) -> Result<(String, Option<appv3_providers::Usage>), LlmFailure> {
+    ) -> Result<SummaryReply, LlmFailure> {
         let mut kw = Kwargs::new();
         if let Some(m) = max_tokens {
             kw.insert("max_tokens".into(), json!(m));
@@ -125,21 +152,39 @@ impl SummarizationHook {
             tracing::warn!("summarization_length_refused model={label}: retrying once with the newest results cut");
             result = self.stream_summary(ctx, &messages, tools, kw.clone(), &label).await;
         }
-        // The tools stay in the request so it matches the cached turn, but a
-        // provider may not enforce `tool_choice: none` (Gemini: its NONE mode
-        // drops the declarations and the cache with them). A summary that
-        // called a tool instead of writing text is asked once more with no
-        // tools to call. The call itself is never run.
-        if tools.is_some() && matches!(&result, Ok(s) if s.called_tool && s.text.trim().is_empty()) {
-            tracing::warn!("summarization_tool_call model={label}: retrying once without tools");
-            result = self.stream_summary(ctx, &messages, None, kw, &label).await;
+        // Only a whole summary may replace the history, so any other reply is
+        // asked for once more.
+        if let Some(fault) = result.as_ref().ok().and_then(SummaryReply::fault) {
+            tracing::warn!("summarization_unfinished model={label} reason={}: retrying once", fault.as_str());
+            // The tools stay in the request so it matches the cached turn,
+            // but a provider may not enforce `tool_choice: none` (Gemini: its
+            // NONE mode drops the declarations and the cache with them). The
+            // call itself is never run.
+            let tools = tools.filter(|_| fault != Fault::Tool);
+            if fault == Fault::CutOff {
+                let room = max_tokens.map(|max| self.make_room(&mut messages, max));
+                if let Some(room) = room {
+                    kw.insert("max_tokens".into(), json!(room));
+                }
+                ask_for_shorter(&mut messages, room);
+            }
+            result = self.stream_summary(ctx, &messages, tools, kw, &label).await;
         }
-        result.map(|s| (s.text, s.usage)).map_err(|e| match e {
+        result.map_err(|e| match e {
             crate::streaming::ModelError::Agent(a) => {
                 LlmFailure { name: crate::errors::error_type(&a).into(), message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
             }
             crate::streaming::ModelError::Transient { error_type, message } => LlmFailure { name: error_type, message, cancelled: false },
         })
+    }
+
+    /// The output budget for a second try after `max` was not enough. A budget
+    /// the full context left small grows by what cutting the newest results saves.
+    fn make_room(&self, messages: &mut [ChatMessage], max: i64) -> i64 {
+        if max >= self.max_token_length {
+            return max;
+        }
+        (max + (cut_newest_results(messages) / SAVED_CHARS_PER_TOKEN) as i64).min(self.max_token_length)
     }
 
     async fn stream_summary(
@@ -162,6 +207,9 @@ impl SummarizationHook {
                     if c.choices.first().is_some_and(|ch| ch.delta.tool_calls.as_ref().is_some_and(|t| !t.is_empty())) {
                         reply.called_tool = true;
                     }
+                    if let Some(finish) = c.choices.first().and_then(|ch| ch.finish_reason.clone()).filter(|f| !f.is_empty()) {
+                        reply.finish = Some(finish);
+                    }
                     if let Some(content) = c.choices.first().and_then(|ch| ch.delta.content.clone()).filter(|s| !s.is_empty()) {
                         reply.text.push_str(&content);
                         if let Some(sid) = &ctx.session_id {
@@ -176,12 +224,38 @@ impl SummarizationHook {
     }
 }
 
-/// One summary attempt: its text, last usage, and whether it called a tool.
+/// One summary attempt: its text, last usage, whether it called a tool, and
+/// the finish reason the provider gave, if any.
 #[derive(Default)]
 struct SummaryReply {
     text: String,
     usage: Option<appv3_providers::Usage>,
     called_tool: bool,
+    finish: Option<String>,
+}
+
+impl SummaryReply {
+    /// Why this is not a whole summary. A provider that gives no finish reason
+    /// is taken at its word: its text counts unless there is none.
+    fn fault(&self) -> Option<Fault> {
+        match self.finish.as_deref() {
+            Some("refusal" | "content_filter" | "SAFETY" | "RECITATION" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII") => Some(Fault::Refused),
+            _ if self.called_tool => Some(Fault::Tool),
+            Some("MALFORMED_FUNCTION_CALL" | "UNEXPECTED_TOOL_CALL") => Some(Fault::Tool),
+            Some("length" | "max_tokens" | "model_context_window_exceeded") => Some(Fault::CutOff),
+            _ if self.text.trim().is_empty() => Some(Fault::Blank),
+            _ => None,
+        }
+    }
+}
+
+/// Ends the request, its last message, with how short the summary must be to
+/// fit `room` output tokens. The rest stays the same, for the prompt cache.
+fn ask_for_shorter(messages: &mut [ChatMessage], room: Option<i64>) {
+    let words = room.map_or(600, |r| (r / 3).clamp(300, 1_200));
+    if let Some(ChatMessage::User { content: Some(text), .. }) = messages.last_mut() {
+        text.push_str(&format!("\n\nAn earlier attempt at this note was cut off at the output limit. Write at most {words} words in total, and keep every section, each shorter."));
+    }
 }
 
 /// The provider rejected the request itself (malformed, too long, or a 500

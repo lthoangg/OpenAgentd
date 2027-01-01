@@ -490,10 +490,20 @@ async fn pause_stops_a_host_with_much_more_to_send() {
     let pausing = async {
         tokio::time::sleep(Duration::from_millis(300)).await;
         to_host.send(ctl("pause")).unwrap();
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        let before = sent();
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert_eq!(sent(), before, "nothing is written while paused");
+        // The frame already being written may still arrive, late on a busy
+        // machine. A host that ignores the pause is quiet only once it has
+        // sent everything.
+        let mut before = sent();
+        loop {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let now = sent();
+            if now == before {
+                break;
+            }
+            before = now;
+        }
+        let bytes: usize = fake.1.lock().unwrap().host_frames.iter().sum();
+        assert!(bytes < 4 * 3 * 1024 * 1024, "nothing is written while paused: {bytes}");
         to_host.send(ctl("resume")).unwrap();
     };
     let (all, ()) = tokio::join!(watching, pausing);

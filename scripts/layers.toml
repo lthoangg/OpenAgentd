@@ -86,4 +86,3 @@ oauth-done = 5
 # (over 40 warns). These were already wider; the number may only go down.
 [folders]
 "web/src/lib" = 98
-"web/src/components" = 62

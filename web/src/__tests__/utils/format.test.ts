@@ -1,11 +1,20 @@
 import { describe, it, expect } from "bun:test";
-import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatMessageTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords, formatDuration, formatInt } from "@/utils/format";
+import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatMessageTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords, formatDuration, formatWholeSeconds, formatInt } from "@/utils/format";
 import { formatCommitTime } from "@/components/WorkspacePanel/diff-helpers";
 
 
 // ---------------------------------------------------------------------------
 // IANA timezone helpers (formatters are cached per zone; results must not mix)
 // ---------------------------------------------------------------------------
+
+describe("formatWholeSeconds", () => {
+  it("shows no tenths under ten seconds, and the app's one style from there", () => {
+    expect(formatWholeSeconds(9)).toBe("9s");
+    expect(formatWholeSeconds(45)).toBe("45s");
+    expect(formatWholeSeconds(600)).toBe("10m");
+    expect(formatWholeSeconds(3_900)).toBe("1h 5m");
+  });
+});
 
 describe("timezone helpers", () => {
   const instant = new Date("2024-07-01T12:00:00Z");

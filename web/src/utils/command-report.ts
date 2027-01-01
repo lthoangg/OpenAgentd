@@ -6,7 +6,7 @@
  * A check-in on a command the session waits for (`extra.command_running`)
  * is laid out the same way and drawn as one that is still running.
  */
-import { formatGoalDuration } from '@/lib/goal'
+import { formatWholeSeconds } from '@/utils/format'
 
 export interface CommandExit {
   number: number
@@ -67,7 +67,7 @@ export function commandExit(extra: unknown): CommandExit | null {
 
 /** The end of a sentence that starts with the command's name: "failed with exit code 3 after 8s". */
 export function commandOutcome(exit: CommandExit): { text: string; failed: boolean } {
-  const ran = formatGoalDuration(exit.ranSeconds)
+  const ran = formatWholeSeconds(exit.ranSeconds)
   const code = exit.exitCode === null || exit.exitCode === 0 ? '' : ` with exit code ${exit.exitCode}`
   if (exit.end === 'running') return { text: `is still running after ${ran}`, failed: false }
   if (exit.end === 'stopped_by_user') return { text: `was stopped after ${ran}`, failed: false }

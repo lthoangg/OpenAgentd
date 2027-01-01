@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'bun:test'
 import type { ContentBlock, SessionGoal } from '@/api/types'
 import {
-  formatGoalDuration,
   formatGoalTokens,
   goalNow,
   goalTurnInfo,
@@ -57,15 +56,12 @@ describe('goalNow', () => {
 })
 
 describe('formatting', () => {
-  it('shortens token counts and durations', () => {
+  it('shortens token counts', () => {
     expect(formatGoalTokens(950)).toBe('950')
     expect(formatGoalTokens(412_300)).toBe('412k')
     expect(formatGoalTokens(999_600)).toBe('1M')
     expect(formatGoalTokens(1_200_000)).toBe('1.2M')
     expect(formatGoalTokens(2_000_000)).toBe('2M')
-    expect(formatGoalDuration(45)).toBe('45s')
-    expect(formatGoalDuration(600)).toBe('10m')
-    expect(formatGoalDuration(3_900)).toBe('1h 5m')
   })
 })
 

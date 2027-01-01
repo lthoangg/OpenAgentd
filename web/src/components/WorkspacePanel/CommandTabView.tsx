@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { CopyButton } from '@/components/ui/copy-button'
 import { CanvasToolbar } from '@/components/ui/toolbar'
-import { formatGoalDuration } from '@/lib/goal'
+import { formatWholeSeconds } from '@/utils/format'
 import { requestOpenWorkspaceFile } from '@/lib/files/open-file-request'
 import { STATUS } from '@/lib/status'
 import { useStopCommand } from '@/queries/useSessionsQuery'
@@ -51,7 +51,7 @@ export function commandEndView(outcome: NonNullable<CommandInfo['outcome']>): { 
 function Meta({ info }: { info: CommandInfo }) {
   const clock = useElapsedClock(typeof info.started_at === 'number' ? info.started_at * 1000 : null, info.running)
   const ran = info.outcome?.ran_seconds
-  const time = info.running ? clock : typeof ran === 'number' ? `ran ${formatGoalDuration(ran)}` : null
+  const time = info.running ? clock : typeof ran === 'number' ? `ran ${formatWholeSeconds(ran)}` : null
   return (
     <span className="shrink-0 text-meta text-(--color-text-muted)">
       {/* A phone keeps the time: the tab already names the command. */}

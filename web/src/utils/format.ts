@@ -49,6 +49,12 @@ export function formatDuration(ms: number, { whole = false }: { whole?: boolean 
   return `${seconds}s`
 }
 
+/** A duration the server counts in whole seconds: "9s", then the app's one style. */
+export function formatWholeSeconds(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds))
+  return s < 10 ? `${s}s` : formatDuration(s * 1000)
+}
+
 const INTEGER = new Intl.NumberFormat('en-US')
 
 /** "1,500": in English like the rest of the UI, so one screen never mixes "1,500" and "1.500". */

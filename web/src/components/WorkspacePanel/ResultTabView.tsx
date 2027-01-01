@@ -24,7 +24,6 @@ import { Chip, type ChipTone } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  formatGoalDuration,
   formatGoalTokens,
   goalNow,
   goalTurnNumber,
@@ -41,7 +40,7 @@ import {
 import { planStatus, planStatusTone, planTitle, type PlanStatus } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
-import { formatDurationWords, formatRelativeDate } from '@/utils/format'
+import { formatDurationWords, formatRelativeDate, formatWholeSeconds } from '@/utils/format'
 import { useGoalActionMutation, useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useGoalSessionState } from '@/hooks/useGoalSessionState'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -245,7 +244,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       <div className="flex flex-col gap-2">
         <StatRow label="Turns" value={`${turns}${of}${goal.max_turns}`} fraction={turns / goal.max_turns} words={simple} />
         {!simple && <StatRow label="Tokens" value={formatGoalTokens(goal.tokens_used)} words={simple} />}
-        <StatRow label="Time" value={simple ? formatDurationWords(goal.active_seconds * 1000) : formatGoalDuration(goal.active_seconds)} words={simple} />
+        <StatRow label="Time" value={simple ? formatDurationWords(goal.active_seconds * 1000) : formatWholeSeconds(goal.active_seconds)} words={simple} />
       </div>
       {note && (
         <section aria-label={note.title} className="border-t border-(--color-border-subtle) pt-3 leading-relaxed text-(--color-text)">

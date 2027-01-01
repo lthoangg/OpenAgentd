@@ -204,7 +204,7 @@ function ServerRow({ server, hit, onRetry, onFixKey, onLater }: {
         aria-label={rejected ? `Can't reach ${server.name}: ${reason}. Fix in Settings` : `Can't reach ${server.name}. Retry`}
         onClick={rejected ? onFixKey : onRetry}
       >
-        <WifiOff size={13} className="island-mark island-mark--paused" aria-hidden="true" />
+        <StateMark mode="offline" finish="done" />
         <span className="island-row-title">{server.name}</span>
         <span className="island-row-meta">{reason}</span>
       </button>

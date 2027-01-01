@@ -1,4 +1,4 @@
-import { meterTone, windowGone } from '@/tray/usage'
+import { meterTone, windowGone } from '@/utils/usage-pace'
 import { useState } from 'react'
 import { RollingNumber } from '@/components/ui/swap'
 import type { ProviderUsageLimit } from '@/api/client'

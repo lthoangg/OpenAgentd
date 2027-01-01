@@ -8,17 +8,15 @@
  * name says more than the provider's.
  */
 import {
-  type MeterTone,
   type TrayUsageItem,
   type TrayUsageLimit,
   type TrayUsageResult,
   type TrayUsageWindow,
-  windowGone,
   formatAmount,
   formatAgo,
   formatRetry,
-  meterTone,
 } from './usage'
+import { meterTone, windowGone, type MeterTone } from '@/utils/usage-pace'
 import { formatEndsIn, formatResetIn } from '@/lib/usage/time-left'
 import { allowanceEndText, tokensLeftText } from '@/lib/usage/allowance-text'
 

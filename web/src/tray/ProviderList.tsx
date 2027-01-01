@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { ChevronRight, Clock } from 'lucide-react'
-import { clampPercent } from './usage'
+import { clampPercent } from '@/utils/usage-pace'
 import { shortReset, tightestRow, type ProviderGroup } from './providerGroups'
 import type { MeterRow, ProviderView, Row } from './providerView'
 

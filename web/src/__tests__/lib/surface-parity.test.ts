@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, EAR_WIDTH, WING_WIDTH } from '@/island/status'
 import { DURATIONS_S } from '@/lib/motion'
-import { meterTone } from '@/tray/usage'
+import { meterTone } from '@/utils/usage-pace'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(`../../../../${path}`, import.meta.url)), 'utf8')
 

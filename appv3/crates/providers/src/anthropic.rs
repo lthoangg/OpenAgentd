@@ -202,7 +202,7 @@ pub fn split_messages(messages: &[ChatMessage]) -> (Option<Vec<Value>>, Vec<Valu
                 }
                 out.push(json!({"role": "assistant", "content": [{"type": "text", "text": content}]}));
             }
-            ChatMessage::Tool { content, tool_call_id, parts, .. } => {
+            ChatMessage::Tool { content, tool_call_id, parts, meta, .. } => {
                 let text = content.clone().unwrap_or_default();
                 let mut tool_content = json!(text);
                 if let Some(parts) = parts.as_ref().filter(|p| !p.is_empty()) {
@@ -215,7 +215,7 @@ pub fn split_messages(messages: &[ChatMessage]) -> (Option<Vec<Value>>, Vec<Valu
                 rb.insert("type".into(), json!("tool_result"));
                 rb.insert("tool_use_id".into(), json!(tool_call_id));
                 rb.insert("content".into(), tool_content);
-                if text.starts_with("Error:") {
+                if text.starts_with("Error:") && meta.tool_failed() != Some(false) {
                     rb.insert("is_error".into(), json!(true));
                 }
                 let merge = out.last().map(|l| l["role"] == "user" && l["content"].as_array().map(|c| !c.is_empty() && c[0]["type"] == "tool_result").unwrap_or(false));

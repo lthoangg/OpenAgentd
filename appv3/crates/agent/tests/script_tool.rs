@@ -576,3 +576,30 @@ async fn tool_rows_record_failure() {
     }
     assert_eq!(run.result("exited"), "[Failed — exit code 3]\n\nno\n", "the text the model reads stays as it was");
 }
+
+/// A file is not an error because it is empty or its text looks like one: the
+/// script reads it, and only a call that failed throws.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_read_is_not_judged_by_its_text() {
+    let ws = workspace("read-text");
+    for (file, text) in [("empty.txt", ""), ("error.txt", "Error: in the file\n"), ("exit.sh", "exit 1\n")] {
+        std::fs::write(ws.join(file), text).unwrap();
+    }
+    let code = r#"
+const out = [];
+for (const path of ["empty.txt", "error.txt", "exit.sh", "missing.txt"]) {
+  try { out.push(JSON.stringify(await tools.read({ path }))); } catch (e) { out.push(`threw ${e.message}`); }
+}
+try { await tools.shell({ command: "echo boom && exit 3" }); out.push("no throw"); } catch (e) { out.push(`threw ${e.message}`); }
+return out.join("\n");
+"#;
+    let list: Vec<ToolRef> = tools().into_iter().chain([Arc::new(appv3_tools::shell::ShellTool) as ToolRef]).collect();
+
+    let run = turn_with_tools("read-text", &ws, list, &[("s1", "script", &script(code))]).await;
+
+    let text = run.result("s1");
+    let lines: Vec<&str> = text.split("output:\n").nth(1).unwrap_or_else(|| panic!("{text}")).lines().collect();
+    assert_eq!(lines[..3], [r#""""#, r#""Error: in the file\n""#, r#""exit 1\n""#], "{text}");
+    assert!(lines[3].starts_with("threw ") && lines[3].contains("missing.txt"), "{text}");
+    assert_eq!(lines[4], "threw [Failed — exit code 3]", "{text}");
+}

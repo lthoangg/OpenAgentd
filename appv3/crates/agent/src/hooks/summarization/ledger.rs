@@ -130,7 +130,7 @@ pub fn build(prior: Option<Record>, messages: &[ChatMessage]) -> Record {
             }
             ChatMessage::Tool { content: Some(text), tool_call_id, name, .. } => {
                 let (tool, raw) = calls.get(tool_call_id.as_str()).copied().unwrap_or((name.as_deref().unwrap_or(""), ""));
-                let failed = crate::hooks::lsp::is_failed_result(text);
+                let failed = crate::hooks::lsp::is_failed_row(m);
                 let key = call_key(tool, raw);
                 r.failing.retain(|f| !(f.tool == tool && f.key == key));
                 if failed {
@@ -291,6 +291,20 @@ mod tests {
         let r = build(None, &shell("1", "cargo test", FAIL));
         assert_eq!(r.failing, vec![Failure { tool: "shell".into(), key: "cargo test".into() }]);
         assert!(render(&r).unwrap().contains("Failing\n- shell: cargo test\n"));
+    }
+
+    #[test]
+    fn a_read_is_not_judged_by_its_text_in_the_log() {
+        let recorded = |failed: bool, text: &str| {
+            let mut row = result("1", text);
+            row.meta_mut().extra = json!({ appv3_providers::TOOL_FAILED_KEY: failed }).as_object().cloned();
+            build(None, &[call("1", "read", json!({"path": "a"})), row]).failing.len()
+        };
+        assert_eq!(recorded(false, ""), 0, "an empty file was read");
+        assert_eq!(recorded(false, "Error: in the file"), 0);
+        assert_eq!(recorded(true, "no such file"), 1, "the record says it failed, whatever its text");
+        let old = [call("1", "read", json!({"path": "a"})), result("1", "Error: no such file")];
+        assert_eq!(build(None, &old).failing.len(), 1, "a row from before the record is read by its text");
     }
 
     #[test]

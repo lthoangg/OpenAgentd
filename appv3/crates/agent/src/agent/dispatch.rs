@@ -75,7 +75,7 @@ pub(super) fn push_result(state: &mut AgentState, tc: &ToolCall, mut r: ToolRunR
     let coding = !crate::workspace_note::is_chat(&base.paths.workspace_root.display().to_string());
     let mut appended: Vec<String> = Vec::new();
     let mut appended_bytes = 0usize;
-    if coding && !crate::hooks::lsp::is_failed_result(&r.text) {
+    if coding && !r.failed {
         let (rules, rels) = nested_rules(state, tc, base);
         if !rules.is_empty() {
             let suffix = format!("\n\n{rules}");
@@ -256,7 +256,7 @@ fn shown_rules(state: &AgentState, base: &ToolContext) -> HashSet<String> {
             continue;
         }
         let Some(result) = content else { continue };
-        if crate::hooks::lsp::is_failed_result(result) || cancelled_result(result) {
+        if crate::hooks::lsp::is_failed_row(m) || cancelled_result(result) {
             continue;
         }
         let Some((_, path)) = agents_reads.iter().find(|(id, _)| id == tool_call_id) else { continue };
@@ -569,7 +569,7 @@ impl Agent {
                     }
                 }
                 match r {
-                    Ok(r) if crate::hooks::lsp::is_failed_result(&r.text) => Err(r.text.trim_start().strip_prefix("Error:").unwrap_or(&r.text).trim().to_string()),
+                    Ok(r) if r.failed => Err(r.text.trim_start().strip_prefix("Error:").unwrap_or(&r.text).trim().to_string()),
                     // The script's own code parses a nested shell's output
                     // (the `script` description's example counts its lines),
                     // so the success status line is not part of what it sees.

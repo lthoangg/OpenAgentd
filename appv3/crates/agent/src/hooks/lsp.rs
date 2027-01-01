@@ -2,7 +2,7 @@
 //! results in coding workspaces.
 
 use super::{Hook, RunContext, SharedMeta, ToolCallScope};
-use appv3_providers::ToolCall;
+use appv3_providers::{ChatMessage, ToolCall};
 use appv3_tools::patch::{parse_patch, Kind};
 use appv3_tools::paths::WorkspacePaths;
 use async_trait::async_trait;
@@ -14,7 +14,14 @@ fn py_strip(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
-/// Whether a tool result reads as a failure.
+/// Whether the call of tool row `m` failed: what the run recorded, or for a
+/// row from before it did, what its text reads like.
+pub fn is_failed_row(m: &ChatMessage) -> bool {
+    m.meta().tool_failed().unwrap_or_else(|| is_failed_result(m.content().unwrap_or_default()))
+}
+
+/// Whether a tool result reads as a failure: a guess, since a file can start
+/// with the same words. Use [`is_failed_row`] where there is a row.
 pub fn is_failed_result(result: &str) -> bool {
     if result.is_empty() {
         return true;

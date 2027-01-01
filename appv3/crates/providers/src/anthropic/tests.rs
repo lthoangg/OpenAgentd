@@ -315,3 +315,13 @@ fn refusal_message_delta_carries_stop_details() {
     assert_eq!(stop_details(&nulls).unwrap()["type"], "refusal");
     assert_eq!(stop_details(&json!({"delta": {"stop_reason": "end_turn", "stop_details": null}})), None);
 }
+
+/// A file whose text starts with "Error:" was read fine, and the row says so.
+#[test]
+fn a_read_is_not_judged_by_its_text_on_the_wire() {
+    let mut row = ChatMessage::tool("t1", None, "Error: in the file");
+    row.meta_mut().extra = json!({ crate::TOOL_FAILED_KEY: false }).as_object().cloned();
+    let call = ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![ToolCall::new("t1", "read", "{}")]), ..Default::default() });
+    let (_, out) = split_messages(&[ChatMessage::user("hi"), call, row]);
+    assert!(out[2]["content"][0].get("is_error").is_none(), "{}", out[2]);
+}

@@ -34,7 +34,7 @@ const MAX_LIMIT: usize = 20;
 /// Longest tool description a search result carries (characters).
 const RESULT_DESCRIPTION_MAX: usize = 800;
 
-const DESCRIPTION: &str = "Use tools from the user's MCP servers. action='search' finds tools by keywords (or, with an empty query and a server, lists that server's tools) and returns each tool's input_schema. action='call' runs one tool: server, tool (its name as search returned it) and arguments matching its input_schema. Search before calling a tool whose schema you have not seen. action='servers' shows the added servers' state, errors and config (status=['available'] lists the ready-made connectors the user can turn on); action='save' (server, config) adds or replaces one and action='remove' deletes one, after the user applies it on a card.";
+const DESCRIPTION: &str = "Use tools from the human's MCP servers. action='search' finds tools by keywords (or, with an empty query and a server, lists that server's tools) and returns each tool's input_schema. action='call' runs one tool: server, tool (its name as search returned it) and arguments matching its input_schema. Search before calling a tool whose schema you have not seen. action='servers' shows the added servers' state, errors and config (status=['available'] lists the ready-made connectors the human can turn on); action='save' (server, config) adds or replaces one and action='remove' deletes one, after the human applies it on a card.";
 /// Freezes the description for a session (see [`crate::McpHubTool::definition_for`]).
 const FROZEN_KEY: &str = "mcp_tool_description";
 
@@ -144,7 +144,7 @@ fn state_note(st: &ServerStatus) -> String {
         ServerState::Stopped if !st.enabled => "disabled".into(),
         ServerState::AuthRequired => appv3_core::MCP_SIGN_IN_NOTE.into(),
         ServerState::Error => "failed to start".into(),
-        ServerState::NeedsApproval => "from this project, not approved yet: search or call it to ask the user".into(),
+        ServerState::NeedsApproval => "from this project, not approved yet: search or call it to ask the human".into(),
         s => s.as_str().into(),
     }
 }
@@ -244,7 +244,7 @@ fn plugin_names(tools: &[Arc<ExtraTool>]) -> Vec<String> {
 
 /// What `servers` adds for the plugins' tools.
 fn plugin_tools_text(tools: &[Arc<ExtraTool>]) -> String {
-    let mut out = "Tools from plugins (call them with the plugin's name as server; the user manages them in Settings → Plugins):".to_string();
+    let mut out = "Tools from plugins (call them with the plugin's name as server; the human manages them in Settings → Plugins):".to_string();
     for p in plugin_names(tools) {
         let names: Vec<&str> = tools.iter().filter(|t| t.plugin == p).map(|t| t.name.as_str()).collect();
         out.push_str(&format!("\n- {p} — {} tool{}: {}", names.len(), plural(names.len()), names.join(", ")));
@@ -333,7 +333,7 @@ impl McpHubTool {
         let unattended = ctx.metadata.lock().unwrap().get(appv3_agent::agent::UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false);
         if unattended {
             return Some(Err(ToolError::Execution(format!(
-                "MCP server '{server}' comes from this project's .agents/mcp.json and the user has not approved it, so it does not run. Nobody is there to approve it in this turn: carry on without it and say so in your final reply."
+                "MCP server '{server}' comes from this project's .agents/mcp.json and the human has not approved it, so it does not run. Nobody is there to approve it in this turn: carry on without it and say so in your final reply."
             ))));
         }
         tracing::info!("mcp_project_server_approval_asked workspace={} server={}", p.workspace, p.name);
@@ -517,12 +517,12 @@ impl Tool for McpHubTool {
                 let Some(server) = server else { return Err(ToolError::Argument(format!("action='{action}' needs server (the server's name)."))) };
                 if self.manager.runner_in(&server, ctx.workspace.as_deref()).is_some_and(|r| r.project.is_some()) {
                     return Err(ToolError::Execution(format!(
-                        "MCP server '{server}' comes from this project's .agents/mcp.json, so save and remove do not apply to it: edit that file instead (the user approves a changed entry again)."
+                        "MCP server '{server}' comes from this project's .agents/mcp.json, so save and remove do not apply to it: edit that file instead (the human approves a changed entry again)."
                     )));
                 }
                 if let Some(plugin) = self.manager.plugin_of(&server) {
                     return Err(ToolError::Execution(format!(
-                        "MCP server '{server}' comes from plugin {plugin}, so it cannot be saved or removed from chat: the user manages it in Settings → Plugins."
+                        "MCP server '{server}' comes from plugin {plugin}, so it cannot be saved or removed from chat: the human manages it in Settings → Plugins."
                     )));
                 }
                 let proposal = if action == "save" {

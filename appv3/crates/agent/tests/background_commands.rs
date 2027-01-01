@@ -429,7 +429,7 @@ async fn a_waited_command_the_user_stops_tells_the_lead() {
     l.send("run the build").await;
     l.turn_ends().await;
     assert!(background_commands::stop(&l.sid, 1).await);
-    wait_until("the lead to read that its command was stopped", || l.read("[Background command 1 was stopped by the user after")).await;
+    wait_until("the lead to read that its command was stopped", || l.read("[Background command 1 was stopped by the human after")).await;
     l.turn_ends().await;
     assert_eq!(l.calls(), 3);
 }

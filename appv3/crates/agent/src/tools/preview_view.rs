@@ -230,7 +230,7 @@ mod tests {
         }
         let out = text(run_with(&c, json!({"action": "open", "path": "shop.html", "device": "phone"}), Duration::from_secs(5)).await);
         drop(window);
-        assert!(out.starts_with("Opening shop.html at phone size (390×844) in the user's Preview tab"), "{out}");
+        assert!(out.starts_with("Opening shop.html at phone size (390×844) in the human's Preview tab"), "{out}");
         assert!(out.contains(&format!("\n\n{UNTRUSTED_NOTE}\nPage: /shop.html\n[e1] button \"Save\"")), "{out}");
         assert_eq!(entry.agent_page(), Some(json!({"kind": "file", "path": "shop.html", "device": "phone"})));
         // The page was elsewhere: it is sent to the file, then read once it is there.
@@ -258,7 +258,7 @@ mod tests {
         }
         let out = text(run_with(&c, json!({"action": "open", "path": "wide.html", "device": "phone", "orientation": "landscape"}), Duration::from_secs(5)).await);
         drop(window);
-        assert!(out.starts_with("Opening wide.html at phone size, landscape (844×390) in the user's Preview tab"), "{out}");
+        assert!(out.starts_with("Opening wide.html at phone size, landscape (844×390) in the human's Preview tab"), "{out}");
         assert_eq!(entry.agent_page(), Some(json!({"kind": "file", "path": "wide.html", "device": "phone", "orientation": "landscape"})));
         // The page is read as laid out on its side.
         assert_eq!(seen.lock().unwrap()[0]["width"], json!(844));
@@ -283,7 +283,7 @@ mod tests {
         let start = std::time::Instant::now();
         let out = text(run_with(&ctx(dir.path()), json!({"action": "open", "path": "a.html"}), Duration::from_secs(5)).await);
         assert!(start.elapsed() < Duration::from_secs(2), "no window, no wait");
-        assert!(out.starts_with("Opening a.html in the user's Preview tab") && !out.contains("Page:"), "{out}");
+        assert!(out.starts_with("Opening a.html in the human's Preview tab") && !out.contains("Page:"), "{out}");
         global().close(&global().list(Some(&workspace_of(dir.path()))).pop().unwrap().id);
     }
 

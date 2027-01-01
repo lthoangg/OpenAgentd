@@ -339,7 +339,7 @@ async fn export(pool: &DbPool, a: &SessionExportArgs) -> Result<ExitCode> {
 async fn rm(a: &SessionRmArgs) -> Result<ExitCode> {
     let Some(client) = Client::running().await else {
         let hint = if appv3_core::auth::is_agent_process() {
-            "ask the user to delete it from the app's sidebar"
+            "ask the human to delete it from the app's sidebar"
         } else {
             "delete it from the app's sidebar, or start the server with `agentd server start`"
         };

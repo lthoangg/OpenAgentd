@@ -84,7 +84,7 @@ pub(super) async fn invoke_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], 
             return None;
         }
         let filled = fill_arguments(&found.text, arguments, &argument_names(&meta));
-        let text = format!("The user ran `/{}`, which loads the `{}` skill below. Follow its instructions for this request.\n\n{filled}", name.replacen('/', ":", 1), found.name);
+        let text = format!("The human ran `/{}`, which loads the `{}` skill below. Follow its instructions for this request.\n\n{filled}", name.replacen('/', ":", 1), found.name);
         return Some(SkillInvocation { name: found.name, arguments: arguments.to_string(), text });
     }
     None
@@ -108,7 +108,7 @@ pub fn repeat_invocation(skill: SkillInvocation, earlier: Option<&str>) -> Skill
     if !same {
         return skill;
     }
-    let mut text = format!("The user ran `/{}` again. The `{}` skill is loaded above: follow its instructions for this request.", skill.name.replacen('/', ":", 1), skill.name);
+    let mut text = format!("The human ran `/{}` again. The `{}` skill is loaded above: follow its instructions for this request.", skill.name.replacen('/', ":", 1), skill.name);
     if !skill.arguments.is_empty() {
         text.push_str(&suffix);
     }
@@ -196,7 +196,7 @@ mod tests {
         let run = |args: &str, text: &str| SkillInvocation { name: "impeccable".into(), arguments: args.into(), text: text.into() };
         let first = "HEAD\n\nBODY\n\nARGUMENTS: polish";
         let again = repeat_invocation(run("audit nav", "HEAD\n\nBODY\n\nARGUMENTS: audit nav"), Some(first));
-        assert_eq!(again.text, "The user ran `/impeccable` again. The `impeccable` skill is loaded above: follow its instructions for this request.\n\nARGUMENTS: audit nav");
+        assert_eq!(again.text, "The human ran `/impeccable` again. The `impeccable` skill is loaded above: follow its instructions for this request.\n\nARGUMENTS: audit nav");
         assert_eq!(again.arguments, "audit nav");
         assert!(!repeat_invocation(run("", "HEAD\n\nBODY"), Some(first)).text.contains("ARGUMENTS"));
         // A placeholder filled in differently, a changed skill, or a first run: the whole text.
@@ -251,7 +251,7 @@ mod tests {
         assert_eq!(hit.arguments, "polish the header");
         assert!(hit.text.contains(&format!("Skill directory: {}", resolve(&root.join("impeccable")).display())), "{}", hit.text);
         assert!(hit.text.ends_with("No argument: show the menu.\n\nARGUMENTS: polish the header"), "{}", hit.text);
-        assert!(hit.text.starts_with("The user ran `/impeccable`"), "{}", hit.text);
+        assert!(hit.text.starts_with("The human ran `/impeccable`"), "{}", hit.text);
         let info = discover_in(std::slice::from_ref(&root), &[], None);
         assert_eq!(info[0].argument_hint.as_deref(), Some("[command] [target]"));
     }

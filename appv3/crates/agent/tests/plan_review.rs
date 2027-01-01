@@ -268,7 +268,7 @@ async fn a_plain_reply_withdraws_the_review() {
     assert_eq!(h.review(), ReviewState::Drafting);
     assert_eq!((h.calls(), h.session.state().as_str()), (2, "idle"));
     let result = h.stored_result("c1").await;
-    assert!(result.starts_with("Plan saved as revision 1 ") && result.contains("Not approved: the user wrote a message instead of deciding"), "{result}");
+    assert!(result.starts_with("Plan saved as revision 1 ") && result.contains("Not approved: the human wrote a message instead of deciding"), "{result}");
     let refused = h.session.approve_plan(&h.sid, 1, None).await.unwrap_err();
     assert!(matches!(refused, plan::decision::ApproveError::NotInReview(1)), "{refused:?}");
 }
@@ -303,7 +303,7 @@ async fn stop_withdraws_the_review() {
     h.send("Plan it.").await;
     appv3_agent::service::interrupt_agent(&h.session, Some(&h.sid)).await;
     assert_eq!((h.session.state().as_str(), h.review()), ("idle", ReviewState::Drafting));
-    assert!(h.stored_result("c1").await.contains("Not approved: the user stopped the review"));
+    assert!(h.stored_result("c1").await.contains("Not approved: the human stopped the review"));
 }
 
 /// After an approved plan, different work gets its own plan: a `write` over
@@ -418,7 +418,7 @@ async fn comments_from_the_chat_send_the_plan_back() {
     h.request_changes("Drop step 2.").await;
     assert!(h.last_user_text(1).contains("Drop step 2."));
     assert_eq!(h.review(), ReviewState::ChangesRequested { revision: 1 });
-    assert!(h.stored_result("c2").await.contains("Not approved: the user sent comments on plan revision 1"));
+    assert!(h.stored_result("c2").await.contains("Not approved: the human sent comments on plan revision 1"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -465,7 +465,7 @@ async fn a_refused_write_submits_nothing() {
     .await;
     h.send("Plan.").await;
 
-    assert!(h.last_tool_result(3).starts_with("Error: The user edited the plan since you last saw it"), "{}", h.last_tool_result(3));
+    assert!(h.last_tool_result(3).starts_with("Error: The human edited the plan since you last saw it"), "{}", h.last_tool_result(3));
     assert_eq!((h.calls(), h.session.state().as_str()), (4, "idle"));
     assert_eq!(h.review(), ReviewState::Drafting);
 }
@@ -570,7 +570,7 @@ async fn write_refuses_once_over_unseen_edits() {
     let rel = format!(".agents/plans/p-{}.md", h.id8());
     assert_eq!(
         h.last_tool_result(3),
-        format!("Error: The user edited the plan since you last saw it (revision 2). Read {rel} and apply your change with action \"edit\", or call write again to replace their version.")
+        format!("Error: The human edited the plan since you last saw it (revision 2). Read {rel} and apply your change with action \"edit\", or call write again to replace their version.")
     );
     assert_eq!(h.last_tool_result(4), format!("Plan saved as revision 3 (2 lines) at {rel}."));
     assert_eq!(std::fs::read_to_string(h.ws.join(&rel)).unwrap(), "# P\n1. mine\n");

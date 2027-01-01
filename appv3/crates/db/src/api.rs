@@ -112,7 +112,7 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
     let first = text.lines().next().unwrap_or_default();
     // A confirmation card's row while its question waits (`useShowsConfirmationCard`);
     // once settled the call is an ordinary row.
-    let awaits_answer = text.starts_with(crate::queries::questions::PLACEHOLDER_RESULT);
+    let awaits_answer = crate::queries::questions::is_placeholder(text);
     match tool {
         // Cards that are the answer: `AskUser`, `PlanReviewCard` (and a plan's
         // "Started a new plan"), `GoalClaimCard`. `ask_user` is the question

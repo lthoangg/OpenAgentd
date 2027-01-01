@@ -97,7 +97,7 @@ pub fn can_reach(targets: &[Target], from: &str, to: &Target) -> bool {
 
 fn out_of_scope(t: &Target) -> String {
     format!(
-        "'{}' does not share a group with this workspace, so you cannot message it. If the user wants them to work together, propose a shared group with team(action='set_groups') (they confirm it).",
+        "'{}' does not share a group with this workspace, so you cannot message it. If the human wants them to work together, propose a shared group with team(action='set_groups') (they confirm it).",
         t.name
     )
 }
@@ -118,7 +118,7 @@ pub fn resolve_in(targets: &[Target], from: &str, query: &str) -> Result<Target,
         let resolved = db::resolve_path(q);
         let t = targets.iter().find(|t| t.path == resolved || db::resolve_path(&t.path) == resolved).ok_or_else(|| {
             format!(
-                "Workspace '{resolved}' is not registered in OpenAgentd. Ask the user to open it in the app first, or call team(action='list') to see the workspaces you can message."
+                "Workspace '{resolved}' is not registered in OpenAgentd. Ask the human to open it in the app first, or call team(action='list') to see the workspaces you can message."
             )
         })?;
         return if can_reach(targets, from, t) { Ok(t.clone()) } else { Err(out_of_scope(t)) };
@@ -390,7 +390,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     // `v: 3`: the request's header says to ask this agent, not the user,
     // and that the reply waits for what the session waits for
     // (`history::workspace_message_header`).
-    sent_from.insert("v".into(), json!(3));
+    sent_from.insert("v".into(), json!(4));
     // A busy session's queued request gets a new `created_at` when it is taken
     // up; the Dashboard's clock needs the real one (`db::prompted_at`).
     sent_from.insert("sent_at".into(), json!(codec::now_db()));

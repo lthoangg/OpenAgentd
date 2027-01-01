@@ -523,7 +523,7 @@ mod tests {
         let (name, args) = invocation::parse_slash_invocation("/changelog-tools:release-notes v2").unwrap();
         let hit = invocation::invoke_in(&[], std::slice::from_ref(&plugin), &name, &args, None).await.unwrap();
         assert_eq!(hit.name, "changelog-tools/release-notes");
-        assert!(hit.text.starts_with("The user ran `/changelog-tools:release-notes`") && hit.text.ends_with("ARGUMENTS: v2"), "{}", hit.text);
+        assert!(hit.text.starts_with("The human ran `/changelog-tools:release-notes`") && hit.text.ends_with("ARGUMENTS: v2"), "{}", hit.text);
     }
 
     /// A plugin root holding `skills/release-notes/SKILL.md`.

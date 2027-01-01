@@ -238,7 +238,7 @@ impl AskHumanTool {
 fn agent_only_text(sender: Option<&Value>) -> String {
     let name = sender.and_then(|s| s.get("workspace_name")).and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("another workspace");
     let reply = sender.and_then(|s| s.get("reply")).is_some_and(|v| lax_bool(v).unwrap_or(false));
-    let head = format!("Not asked. The user is not following this session: the agent in workspace '{name}' sent this request and is the one to ask.");
+    let head = format!("Not asked. The human is not following this session: the agent in workspace '{name}' sent this request and is the one to ask.");
     if reply {
         format!("{head} End your turn with your question as your final answer; it goes back to that agent, which answers with a follow-up in this session.")
     } else {

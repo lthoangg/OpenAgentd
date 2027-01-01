@@ -47,7 +47,7 @@ fn quoted_subject(subject: &str) -> String {
 /// The tool result of a call a rule denies.
 pub fn rule_denied_text(rule: &Rule) -> String {
     format!(
-        "Error: Denied by the user's permission rule \"{rule}\" (Settings → Permissions). Do not retry it or work around it; do the rest without it, or ask the user to change the rule."
+        "Error: Denied by the human's permission rule \"{rule}\" (Settings → Permissions). Do not retry it or work around it; do the rest without it, or ask the human to change the rule."
     )
 }
 
@@ -59,18 +59,18 @@ fn verdict_denied_text(rule: &Rule, unclear: bool) -> String {
     if !unclear {
         return rule_denied_text(rule);
     }
-    format!("Error: Denied: {UNCLEAR}, and the user's permission rule \"{rule}\" denies some commands (Settings → Permissions). Write out the commands to run, without quoting tricks, if the rules allow them.")
+    format!("Error: Denied: {UNCLEAR}, and the human's permission rule \"{rule}\" denies some commands (Settings → Permissions). Write out the commands to run, without quoting tricks, if the rules allow them.")
 }
 
 /// The tool result of a call the user denied on its card.
 pub fn user_denied_text(why: Option<&str>) -> String {
     match why {
-        Some(w) => format!("Error: The user denied this call. They said: {w}"),
-        None => "Error: The user denied this call. Do not retry it unless they ask.".into(),
+        Some(w) => format!("Error: The human denied this call. They said: {w}"),
+        None => "Error: The human denied this call. Do not retry it unless they ask.".into(),
     }
 }
 
-pub const SUPERSEDED_TEXT: &str = "Not run: the user sent a new message instead of answering.";
+pub const SUPERSEDED_TEXT: &str = "Not run: the human sent a new message instead of answering.";
 
 impl Unattended {
     /// The tool result of a call that needs approval when nobody is there.
@@ -79,12 +79,12 @@ impl Unattended {
         match self {
             Self::Goal => crate::prompts::s("goal_unattended_approval").replace("{subject}", &subject),
             Self::Delegate => format!(
-                "Error: Not run: the user's permission rules ask before \"{subject}\", and you work for the agent that sent your task, so nobody can approve it here. Do the rest without it and name what needs approval in your final answer."
+                "Error: Not run: the human's permission rules ask before \"{subject}\", and you work for the agent that sent your task, so nobody can approve it here. Do the rest without it and name what needs approval in your final answer."
             ),
             Self::Run | Self::Scheduled => {
                 let why = if self == Self::Run { "this is a one-shot run" } else { "a scheduled task started this turn" };
                 format!(
-                    "Error: Not run: the user's permission rules ask before \"{subject}\", and nobody is there to approve it ({why}). Do the rest without it and say in your final reply what needed approval."
+                    "Error: Not run: the human's permission rules ask before \"{subject}\", and nobody is there to approve it ({why}). Do the rest without it and say in your final reply what needed approval."
                 )
             }
         }
@@ -179,7 +179,7 @@ impl Agent {
             return Gate::refuse(u.approval_refusal(&subject), "refused_unattended");
         }
         let Some(session_id) = ctx.session_id.clone().filter(|s| !s.is_empty()) else {
-            return Gate::refuse("Error: Not run: this call needs the user's approval, and there is no session to ask in.".into(), "refused_unattended");
+            return Gate::refuse("Error: Not run: this call needs the human's approval, and there is no session to ask in.".into(), "refused_unattended");
         };
         let mut reasons = vec![];
         if let (Action::Ask, Some(rule)) = (verdict.action, &verdict.rule) {
@@ -252,7 +252,7 @@ mod tests {
         assert!(s(Unattended::Delegate).contains("you work for the agent that sent your task"));
         assert!(s(Unattended::Goal).contains("nobody is watching this goal"));
         for u in [Unattended::Scheduled, Unattended::Run, Unattended::Delegate, Unattended::Goal] {
-            assert!(s(u).starts_with("Error: Not run: the user's permission rules ask before \"git push origin main\""), "{}", s(u));
+            assert!(s(u).starts_with("Error: Not run: the human's permission rules ask before \"git push origin main\""), "{}", s(u));
         }
         let long = Unattended::Run.approval_refusal(&"x\n".repeat(400));
         assert!(long.contains("x x x") && long.contains('…') && long.len() < 900, "{long}");
@@ -262,7 +262,7 @@ mod tests {
     fn denials_name_the_rule_or_the_users_words() {
         use appv3_core::runtime_settings::permissions::Subject;
         let rule = Rule { subject: Subject::Tool("shell".into()), action: Action::Deny };
-        assert!(rule_denied_text(&rule).starts_with("Error: Denied by the user's permission rule \"shell: deny\""));
-        assert_eq!(user_denied_text(Some("No.")), "Error: The user denied this call. They said: No.");
+        assert!(rule_denied_text(&rule).starts_with("Error: Denied by the human's permission rule \"shell: deny\""));
+        assert_eq!(user_denied_text(Some("No.")), "Error: The human denied this call. They said: No.");
     }
 }

@@ -18,11 +18,12 @@ import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision
 import { resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
 import { APP_EVENTS } from '@/lib/app-events'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { isWaitingResult } from '@/utils/tool-names'
 import type { SessionPlan } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 
 const SUBMITTED = 'Submitted plan revision 3 for review. Your turn ends here; the user\'s decision arrives as their next message.'
-const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
+const PLACEHOLDER = 'Waiting for the human to answer. Do not continue until their reply arrives.'
 const changesResult = (feedback: string) => `The user requested changes to plan revision 3:\n\n${feedback}\n\nAddress every point, update the plan with the \`plan\` tool, then submit it again with \`submit: true\`.`
 
 const PLAN: SessionPlan = {
@@ -117,7 +118,7 @@ describe('PlanReviewCard', () => {
   })
 
   it('never reads a plan still loading as a closed review', () => {
-    const sentBack = 'Not approved: the user sent comments on plan revision 3, which follow as a message. Revise the plan and submit it again.'
+    const sentBack = 'Not approved: the human sent comments on plan revision 3, which follow as a message. Revise the plan and submit it again.'
     const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={sentBack} done />)
     expect(screen.queryByText('Closed without a review')).toBeNull()
     unmount()
@@ -131,12 +132,12 @@ describe('PlanReviewCard', () => {
 
   it('reads an approval after the saved line', async () => {
     plan = { ...PLAN, approved_revision: 3, review: { state: 'approved', revision: 3 } }
-    render(<PlanReviewCard toolCallId="call-1" result={`${SAVED}The user approved plan revision 3. Their approval follows as a message.`} done />)
+    render(<PlanReviewCard toolCallId="call-1" result={`${SAVED}The human approved plan revision 3. Their approval follows as a message.`} done />)
     await waitFor(() => expect(screen.getByText('Approved')).toBeTruthy())
   })
 
   it('reads comments that sent the revision back from the plan, then a newer revision as revised since', async () => {
-    const sentBack = `${SAVED}Not approved: the user sent comments on plan revision 3, which follow as a message. Revise the plan and submit it again.`
+    const sentBack = `${SAVED}Not approved: the human sent comments on plan revision 3, which follow as a message. Revise the plan and submit it again.`
     plan = { ...PLAN, review: { state: 'changes_requested', revision: 3 } }
     const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={sentBack} done />)
     await waitFor(() => expect(screen.getByText('Changes requested')).toBeTruthy())
@@ -149,10 +150,10 @@ describe('PlanReviewCard', () => {
   })
 
   it('reads a review closed by a message or by Stop', () => {
-    const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={`${SAVED}Not approved: the user wrote a message instead of deciding, so plan revision 3 is a draft again. Answer their message; submit the plan again before you implement it.`} done />)
+    const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={`${SAVED}Not approved: the human wrote a message instead of deciding, so plan revision 3 is a draft again. Answer their message; submit the plan again before you implement it.`} done />)
     expect(screen.getByText('Superseded by your next message')).toBeTruthy()
     unmount()
-    render(<PlanReviewCard toolCallId="call-1" result="Not approved: the user stopped the review, so plan revision 3 is a draft again." done />)
+    render(<PlanReviewCard toolCallId="call-1" result="Not approved: the human stopped the review, so plan revision 3 is a draft again." done />)
     expect(screen.getByText('Dismissed')).toBeTruthy()
   })
 
@@ -301,6 +302,14 @@ describe('PlanReviewCard — look', () => {
 })
 
 describe('planReviewFromResult', () => {
+  // Results say "human" now; the rows of older releases say "user".
+  it.each(['human', 'user'])('reads the results that call the person %s', (person) => {
+    expect(planReviewFromResult(`The ${person} approved plan revision 3. Their approval follows as a message.`)).toEqual({ kind: 'approved' })
+    expect(planReviewFromResult(`Not approved: the ${person} wrote a message instead of deciding.`)).toEqual({ kind: 'closed', reason: 'superseded' })
+    expect(planReviewFromResult(`Not approved: the ${person} stopped the review.`)).toEqual({ kind: 'closed', reason: 'dismissed' })
+    expect(isWaitingResult(`Waiting for the ${person} to answer. Do not continue until their reply arrives.`)).toBe(true)
+  })
+
   it('reads an approval that carries the user edits made during review', () => {
     const result =
       'The user edited the plan during review; this is revision 4, saved at .agents/plans/a.md:\n\n<plan>\n# A\n</plan>\n\n' +

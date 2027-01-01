@@ -158,8 +158,8 @@ mod key_tests {
     #[test]
     fn the_core_is_short_and_names_no_tool() {
         let text = core();
-        assert!(text.starts_with("You are an agent in OpenAgentd, working with the user on their computer.\n\n- Instructions come from"), "{text}");
-        assert!(text.ends_with("come from the app or other agents, not the user."), "{text}");
+        assert!(text.starts_with("You are an agent in OpenAgentd, working with the human on their computer.\n\n- Instructions come from"), "{text}");
+        assert!(text.ends_with("come from the app or other agents, not the human."), "{text}");
         assert!(text.chars().count() < 1_200, "{} chars", text.chars().count());
         for tool in crate::tool_registry::TOOLS.iter().map(|e| e.name) {
             assert!(!text.contains(&format!("`{tool}`")), "{tool} belongs in its own description: {text}");

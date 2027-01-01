@@ -611,7 +611,7 @@ async fn the_model_sees_the_summary_framed_as_a_handoff() {
     let summary = sent.iter().find(|m| m.meta().is_summary()).expect("summary sent");
     let text = summary.content().unwrap();
     assert!(text.starts_with("<conversation_summary>\nSummary.\n</conversation_summary>\n"), "{text}");
-    assert!(text.contains("not a new message from the user"), "{text}");
+    assert!(text.contains("not a new message from the human"), "{text}");
 }
 
 /// The summariser shares the main turn's prompt-cache prefix, so a prior
@@ -640,7 +640,7 @@ fn coding_summary_template_keeps_sections_in_order() {
     let prompt = prompts::s("summary_coding");
     let headings = [
         "## Goal",
-        "## Latest User Request",
+        "## Latest Human Request",
         "## Constraints & Preferences",
         "## Progress",
         "### Done",
@@ -648,7 +648,7 @@ fn coding_summary_template_keeps_sections_in_order() {
         "### Blocked",
         "## Key Decisions",
         "## Next Steps",
-        "## Open Work From the User",
+        "## Open Work From the Human",
         "## Critical Context",
         "## Relevant Files",
     ];
@@ -670,7 +670,7 @@ fn chat_summary_quotes_a_draft_the_user_may_still_refer_to() {
 
 #[test]
 fn plan_rule_keeps_plan_steps_out_of_open_work() {
-    assert!(plan::PLAN_SUMMARY_RULE.contains("Open Work From the User"));
+    assert!(plan::PLAN_SUMMARY_RULE.contains("Open Work From the Human"));
 }
 
 /// The summariser's final instruction: the only message the hint may change.
@@ -692,12 +692,12 @@ async fn the_summariser_is_told_which_message_the_user_wrote() {
     .await;
 
     let instruction = summary_instruction(&provider, 0);
-    assert!(instruction.contains("<latest_user_message>\nPlan the login fix.\n</latest_user_message>"), "{instruction}");
+    assert!(instruction.contains("<latest_human_message>\nPlan the login fix.\n</latest_human_message>"), "{instruction}");
     assert!(instruction.contains("`<session_goal>`"), "the runtime notes are named: {instruction}");
     // The hint rides on the final instruction only, so the conversation
     // before it still matches the main turn's prompt-cache prefix.
     let request = summariser_request(&provider, 0);
-    assert!(!request[..request.len() - 1].iter().any(|m| m.content().is_some_and(|c| c.contains("latest_user_message"))));
+    assert!(!request[..request.len() - 1].iter().any(|m| m.content().is_some_and(|c| c.contains("latest_human_message"))));
 }
 
 #[tokio::test]
@@ -714,7 +714,7 @@ async fn a_goal_reminder_is_not_the_latest_request() {
     .await;
 
     let instruction = summary_instruction(&provider, 0);
-    assert!(instruction.contains("<latest_user_message>\nMake the tests pass.\n</latest_user_message>"), "{instruction}");
+    assert!(instruction.contains("<latest_human_message>\nMake the tests pass.\n</latest_human_message>"), "{instruction}");
 }
 
 /// With no new message since the earlier note, the newest user-role
@@ -746,7 +746,7 @@ async fn a_workspace_request_is_quoted_without_its_routing_header() {
     compact_with(&hook_with(provider.clone()), vec![sent, ChatMessage::assistant("Updating.")]).await;
 
     let instruction = summary_instruction(&provider, 0);
-    assert!(instruction.contains("<latest_user_message>\nUpdate the site for v3.30.\n</latest_user_message>"), "{instruction}");
+    assert!(instruction.contains("<latest_human_message>\nUpdate the site for v3.30.\n</latest_human_message>"), "{instruction}");
 }
 
 /// An assistant reply carrying the usage its model call reported.

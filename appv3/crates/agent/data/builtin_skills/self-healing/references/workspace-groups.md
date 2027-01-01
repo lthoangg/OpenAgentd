@@ -11,7 +11,7 @@ changes one repo's groups. A name in `join` that no group has creates the
 group. The repo's other groups stay as they are. A worktree is grouped through
 its repository. To connect two repos, put both in the same group: one call per repo.
 
-The call does not apply the change: the user sees a card naming the repos that
+The call does not apply the change: the human sees a card naming the repos that
 will be able to reach each other and chooses **Apply** or **Cancel**. Each
 card covers one repo, so a response opens one card; propose the next one after
 they answer.

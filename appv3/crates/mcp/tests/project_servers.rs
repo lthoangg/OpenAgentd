@@ -128,9 +128,9 @@ async fn a_projects_server_runs_after_approval_in_its_workspace_only() {
     assert!(q.starts_with("Allow MCP server **echoes** from this project's `") && q.contains(".agents/mcp.json") && q.contains("runs `"), "{q}");
     assert!(q.contains("`OAD_PROJECT_TEST_TOKEN`") && !q.contains("s3cret"), "{q}");
     let text = confirm::answer(&pool, &sid, &appv3_db::codec::api_uuid(&row.id), &[vec!["Apply".into()]]).await.unwrap().unwrap();
-    assert!(text.starts_with("The user applied the change. MCP server 'echoes' is ready with 1 tool"), "{text}");
+    assert!(text.starts_with("The human applied the change. MCP server 'echoes' is ready with 1 tool"), "{text}");
     let approvals = std::fs::read_to_string(root.join("config").join("mcp-project-approvals.json")).unwrap();
-    assert!(approvals.contains(&app_ws), "kept in the user's config: {approvals}");
+    assert!(approvals.contains(&app_ws), "kept in the human's config: {approvals}");
     assert_eq!(std::fs::read_dir(app.join(".agents")).unwrap().count(), 1, "nothing written to the repository");
 
     // ── it works there, by its plain name, in the workspace ──────────────

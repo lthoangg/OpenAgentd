@@ -122,7 +122,7 @@ async fn servers_are_added_changed_and_removed_only_on_apply() {
     assert!(q.starts_with("Add MCP server **echoes**: runs `") && q.contains("with environment variables `PATH`, `TOKEN`") && q.contains("It starts now"), "{q}");
     assert!(!q.contains("s3cret"), "{q}");
     let text = answer(row, "Apply").await;
-    assert_eq!(text, "The user applied the change. MCP server 'echoes' is ready with 1 tool: echoes_echo. Find them with mcp(action='search', server='echoes').");
+    assert_eq!(text, "The human applied the change. MCP server 'echoes' is ready with 1 tool: echoes_echo. Find them with mcp(action='search', server='echoes').");
     assert!(mcp_json(root).contains("\"echoes\"") && !mcp_json(root).contains("s3cret-token"), "{}", mcp_json(root));
     assert!(mcp_json(root).contains("${ECHOES_MCP_ENV_TOKEN}") && mcp_json(root).contains("${ECHOES_MCP_ENV_PATH}"), "{}", mcp_json(root));
     assert_eq!(stored_secret("ECHOES_MCP_ENV_TOKEN").as_deref(), Some("s3cret-token"));
@@ -156,10 +156,10 @@ async fn servers_are_added_changed_and_removed_only_on_apply() {
     assert!(text.contains("not applied: MCP server 'echoes' changed since this was proposed."), "{text}");
     assert!(mcp_json(root).contains("echoes"));
     run(&hub, &ctx(&sid, "c7"), json!({"action": "remove", "server": "echoes"})).await.unwrap();
-    assert!(answer(card("c7").await, "Cancel").await.starts_with("The user cancelled the change"));
+    assert!(answer(card("c7").await, "Cancel").await.starts_with("The human cancelled the change"));
     assert!(mcp_json(root).contains("echoes"));
     run(&hub, &ctx(&sid, "c8"), json!({"action": "remove", "server": "echoes"})).await.unwrap();
-    assert_eq!(answer(card("c8").await, "Apply").await, "The user applied the change. MCP server 'echoes' is removed and stopped.");
+    assert_eq!(answer(card("c8").await, "Apply").await, "The human applied the change. MCP server 'echoes' is removed and stopped.");
     assert!(!mcp_json(root).contains("echoes"));
     assert!(mcp_manager().get_status("echoes").is_none());
     assert_eq!(stored_secret("ECHOES_MCP_ENV_TOKEN"), None, "removing the server deletes its secrets");

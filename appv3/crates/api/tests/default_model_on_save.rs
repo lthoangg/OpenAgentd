@@ -97,7 +97,7 @@ async fn saving_the_first_key_sets_the_suggested_model_when_none_is_chosen() {
     let (st, v) = c.json("PUT", "/api/settings/providers/keyonly", json!({"api_key": FIRST_KEY})).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["default_model"], json!("keyonly:model-a"), "{v}");
-    assert!(std::fs::read_to_string(&profile).unwrap().contains("Work on the user's code"), "written from the template");
+    assert!(std::fs::read_to_string(&profile).unwrap().contains("Work on the human's code"), "written from the template");
     assert_eq!(model_of(&profile).as_deref(), Some("keyonly:model-a"));
     let (st, v) = c.json("GET", "/api/agent/settings", Value::Null).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"model": "keyonly:model-a", "thinking_level": null})));

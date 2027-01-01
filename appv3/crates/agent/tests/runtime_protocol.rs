@@ -274,7 +274,7 @@ fn app_guide_keeps_the_agent_running_its_own_commands() {
     assert!(guide.starts_with("## The OpenAgentd app\n\n"), "{guide}");
     let commands = guide.lines().find(|l| l.contains("Run in terminal")).expect("the commands rule");
     assert!(commands.contains("Run commands yourself with `shell` whenever you can."), "{commands}");
-    assert!(commands.contains("never by telling the user to open a terminal or to copy and paste."), "{commands}");
+    assert!(commands.contains("never by telling the human to open a terminal or to copy and paste."), "{commands}");
 }
 
 /// The guide is the one place that says what the app does with a reply. A

@@ -99,7 +99,7 @@ fn the_check_keeps_the_claims_words_and_asks_in_a_message_of_its_own() {
     assert_eq!(texts[0], ("system", "SYS"));
     assert_eq!(texts[1], ("user", "make tests pass"));
     assert_eq!(texts[2], ("assistant", "Ran tests: 3 failures."));
-    assert_eq!(texts[3], ("user", "keep going"), "the user's words stay apart from the check");
+    assert_eq!(texts[3], ("user", "keep going"), "the human's words stay apart from the check");
     // The claim's words, without its call or thinking, so the check is a
     // new request rather than more of the user's message.
     assert_eq!(texts[4], ("assistant", "All green."));
@@ -135,8 +135,8 @@ fn the_check_knows_the_update_goal_call_is_the_claim() {
 #[test]
 fn the_check_knows_runtime_notes_are_neither_the_users_words_nor_evidence() {
     let text = check_text("tests pass", "bun test: 0 failures", "Nothing ran.");
-    assert!(text.contains("Tagged messages (`<workspace>`, `<session_goal>`") && text.contains("not the user"), "{text}");
-    assert!(text.contains("neither the user's words nor evidence"), "{text}");
+    assert!(text.contains("Tagged messages (`<workspace>`, `<session_goal>`") && text.contains("not the human"), "{text}");
+    assert!(text.contains("neither the human's words nor evidence"), "{text}");
     assert!(!text.contains("{runtime_notes}"), "{text}");
 }
 
@@ -473,7 +473,7 @@ fn the_runtime_log_shows_how_a_background_command_ended() {
     assert!(timed_out.contains("5. background command 2 (`make 'verify'`) ended: timed out at its limit\n"), "{timed_out}");
     // A command the user stopped did not run to its end.
     let stopped = ends("stopped_by_user", None);
-    assert!(stopped.contains("5. background command 2 (`make 'verify'`) ended: stopped by the user\nPatched after the last finished command: a.rs."), "{stopped}");
+    assert!(stopped.contains("5. background command 2 (`make 'verify'`) ended: stopped by the human\nPatched after the last finished command: a.rs."), "{stopped}");
 }
 
 #[test]

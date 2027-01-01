@@ -461,8 +461,8 @@ async fn stop_during_an_ordered_call_cancels_the_calls_after_it() {
     let results = tool_results(&out.messages);
     assert_eq!(results.len(), 3, "{results:?}");
     assert_eq!(results[0], "p1 done");
-    assert!(results[1].starts_with("Cancelled by user after"), "{results:?}");
-    assert_eq!(results[2], "Cancelled by user.");
+    assert!(results[1].starts_with("Cancelled by the human after"), "{results:?}");
+    assert_eq!(results[2], "Cancelled by the human.");
     assert!(!log.lock().unwrap().iter().any(|(id, _)| id == "p2"), "{log:?}");
 }
 
@@ -759,6 +759,6 @@ async fn runs_in_one_process_keep_their_own_final_check() {
 fn a_question_nobody_can_answer_is_no_leave_for_something_public() {
     for unattended in [Unattended::Scheduled, Unattended::Run, Unattended::Goal] {
         let text = unattended.refusal(ASK_HUMAN);
-        assert!(text.contains("Leave out anything destructive or public that the user didn't ask for"), "{unattended:?}: {text}");
+        assert!(text.contains("Leave out anything destructive or public that the human didn't ask for"), "{unattended:?}: {text}");
     }
 }

@@ -115,7 +115,7 @@ async fn scheduled_runs_keep_every_tool_and_refuse_the_ones_that_wait_on_a_perso
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(user_id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
     let t = scheduler::scheduler().create(task("check-in-my-session", &ws, &user_sid)).await.unwrap();
     fire_and_wait(&ws, &t.slug, &user_sid).await;
-    assert_eq!(scheduled_task_name(&pool, &user_sid).await, None, "the user's own session was marked as scheduled");
+    assert_eq!(scheduled_task_name(&pool, &user_sid).await, None, "the human's own session was marked as scheduled");
     user_turn(&ws, &user_sid, "my next message").await;
     let scheduled = tool_names(&calls_with(&mock, "prompt for check-in-my-session")[0]);
     let mine = tool_names(&calls_with(&mock, "my next message")[0]);

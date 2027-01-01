@@ -147,7 +147,7 @@ pub fn command_invocation(name: &str, arguments: &str, workspace: Option<&Path>)
         }
     };
     let shown = name.replacen('/', ":", 1);
-    let text = format!("The user ran `/{shown}`, a prompt of theirs below. Follow it for this request.\n\n{}", render_command(&file.body, arguments));
+    let text = format!("The human ran `/{shown}`, a prompt of theirs below. Follow it for this request.\n\n{}", render_command(&file.body, arguments));
     Some(SkillInvocation { name: name.to_string(), arguments: arguments.to_string(), text })
 }
 
@@ -197,9 +197,9 @@ mod tests {
         let ws = Some(d.path());
         let hit = command_invocation("review", "auth", ws).unwrap();
         assert_eq!((hit.name.as_str(), hit.arguments.as_str()), ("review", "auth"));
-        assert_eq!(hit.text, "The user ran `/review`, a prompt of theirs below. Follow it for this request.\n\nReview, focusing on auth.");
+        assert_eq!(hit.text, "The human ran `/review`, a prompt of theirs below. Follow it for this request.\n\nReview, focusing on auth.");
         let nested = command_invocation("git/commit", "", ws).unwrap();
-        assert!(nested.text.starts_with("The user ran `/git:commit`") && nested.text.ends_with("Commit the staged files."), "{}", nested.text);
+        assert!(nested.text.starts_with("The human ran `/git:commit`") && nested.text.ends_with("Commit the staged files."), "{}", nested.text);
         assert!(command_invocation("broken", "", ws).is_none(), "a file that does not parse leaves the name to a skill");
         assert!(command_invocation("missing", "", ws).is_none());
     }

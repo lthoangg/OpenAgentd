@@ -151,7 +151,7 @@ async fn handoff_ignores_cancelled_messages_and_follows_delivery_order() {
     appv3_db::release_queued_user_messages_with(&h.pool, &h.sid, None, false).await.unwrap();
     appv3_db::release_queued_user_messages(&h.pool, &h.sid, None).await.unwrap();
     let messages = appv3_agent::history::get_messages_for_llm(&h.pool, &h.sid).await.unwrap();
-    let notes: Vec<_> = messages.iter().filter_map(|m| m.content()).filter(|c| c.starts_with("The user switched")).collect();
+    let notes: Vec<_> = messages.iter().filter_map(|m| m.content()).filter(|c| c.starts_with("The human switched")).collect();
     assert_eq!(notes.len(), 2);
     assert!(notes[0].contains("desktop app to the mobile app"));
     assert!(notes[1].contains("mobile app to the desktop app"));

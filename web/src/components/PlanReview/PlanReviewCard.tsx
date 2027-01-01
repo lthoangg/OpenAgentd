@@ -26,18 +26,17 @@ import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-import { submittedPlanRevision } from '@/utils/tool-names'
+import { isWaitingResult, submittedPlanRevision } from '@/utils/tool-names'
 import { parsePlanReview } from './plan-comments'
 import { planShownPlace, usePlanSurface } from './plan-surface'
 import { PlanRevisionDelta } from './PlanRevisionDelta'
 
-/** Mirrors ``PLACEHOLDER_RESULT``: a submission's stored result while its review waits. */
-const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
-const EDITED_PREFIX = 'The user edited the plan during review'
+// The results below say "human"; rows from older servers say "user".
+const EDITED = /^The (?:human|user) edited the plan during review/
 /** What a call that also wrote the plan reports before its decision (``decision::call_result``). */
 const SAVED_LINE = /^(?:Plan saved as revision|Started a new plan as revision|Plan unchanged)[^\n]*\n/
 /** ``decision::close_text`` when the user's comments sent the revision back. */
-const SENT_BACK = /^Not approved: the user sent comments on plan revision (\d+)/
+const SENT_BACK = /^Not approved: the (?:human|user) sent comments on plan revision (\d+)/
 /** Comments shown on the card; the rest are counted. */
 const SHOWN_COMMENTS = 3
 
@@ -57,7 +56,9 @@ export type PlanReviewState =
 
 const CLOSED_PREFIXES: readonly (readonly [string, PlanReviewState])[] = [
   // ``decision::close_text``: a message instead of a decision, or Stop.
+  ['Not approved: the human wrote a message instead', { kind: 'closed', reason: 'superseded' }],
   ['Not approved: the user wrote a message instead', { kind: 'closed', reason: 'superseded' }],
+  ['Not approved: the human stopped the review', { kind: 'closed', reason: 'dismissed' }],
   ['Not approved: the user stopped the review', { kind: 'closed', reason: 'dismissed' }],
   ['Superseded', { kind: 'closed', reason: 'superseded' }],
   ['Question(s) being dismissed', { kind: 'closed', reason: 'dismissed' }],
@@ -80,15 +81,15 @@ const CLOSED_LABEL: Record<string, string> = {
 /** The review outcome a persisted plan submission result records. */
 export function planReviewFromResult(result: string): PlanReviewState {
   let text = result.trim()
-  if (text.startsWith(EDITED_PREFIX)) {
+  if (EDITED.test(text)) {
     // The user's edited plan comes first; the decision follows it.
     const end = text.lastIndexOf('</plan>')
     text = end >= 0 ? text.slice(end + '</plan>'.length).trim() : ''
   }
-  if (text.startsWith('The user approved')) return { kind: 'approved' }
-  const feedback = text.match(/^The user requested changes to plan revision \d+:\n\n([\s\S]*?)\n\n(?:You are still in Plan mode\.\s*)?Address every point/)
+  if (/^The (?:human|user) approved/.test(text)) return { kind: 'approved' }
+  const feedback = text.match(/^The (?:human|user) requested changes to plan revision \d+:\n\n([\s\S]*?)\n\n(?:You are still in Plan mode\.\s*)?Address every point/)
   if (feedback) return { kind: 'changes', feedback: feedback[1]?.trim() || null }
-  if (text.startsWith('The user requested changes')) return { kind: 'changes', feedback: null }
+  if (/^The (?:human|user) requested changes/.test(text)) return { kind: 'changes', feedback: null }
   if (text.startsWith('Error:')) return { kind: 'failed', message: text.slice('Error:'.length).trim() || null }
   return CLOSED_PREFIXES.find(([prefix]) => text.startsWith(prefix))?.[1] ?? { kind: 'closed', reason: null }
 }
@@ -129,7 +130,7 @@ function planReviewState({
   // The placeholder names no revision: the plan's review does, whatever its
   // state (comments may have been sent since). None, once the plan loaded:
   // an older version's review closed and left the placeholder in the row.
-  if (text.startsWith(PLACEHOLDER_PREFIX)) {
+  if (isWaitingResult(text)) {
     if (plan === undefined) return { kind: 'submitted' }
     const reviewed = plan?.review?.revision ?? null
     return reviewed !== null ? submittedState(reviewed, plan, agentWorking) : { kind: 'closed', reason: null }

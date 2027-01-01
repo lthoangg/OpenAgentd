@@ -32,7 +32,7 @@ impl Tool for NeverEnds {
 fn assert_cancelled_result(text: &str) {
     let (output, note) = text.rsplit_once("\n\n").unwrap_or_else(|| panic!("no captured output in {text:?}"));
     assert_eq!(output, "compiling crate a\ncompiling crate b");
-    let secs = note.strip_prefix("Cancelled by user after ").and_then(|s| s.strip_suffix(" seconds.")).unwrap_or_else(|| panic!("unexpected note {note:?}"));
+    let secs = note.strip_prefix("Cancelled by the human after ").and_then(|s| s.strip_suffix(" seconds.")).unwrap_or_else(|| panic!("unexpected note {note:?}"));
     let secs: f64 = secs.parse().unwrap();
     assert!((0.0..10.0).contains(&secs), "ran {secs}s");
 }

@@ -243,7 +243,7 @@ async fn a_users_server_named_like_a_plugin_hides_the_plugins_tools() {
 fn servers_lists_each_plugins_tools() {
     assert_eq!(
         plugin_tools_text(&test_kit()),
-        "Tools from plugins (call them with the plugin's name as server; the user manages them in Settings → Plugins):\n- test-kit — 2 tools: draft_notes, publish"
+        "Tools from plugins (call them with the plugin's name as server; the human manages them in Settings → Plugins):\n- test-kit — 2 tools: draft_notes, publish"
     );
 }
 

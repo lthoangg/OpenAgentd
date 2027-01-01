@@ -25,7 +25,7 @@ pub const MAX_ANSWER_CHARS: usize = 2000;
 /// The tool result of a confirming call that was not run because another
 /// call in the same response already waits on the user.
 pub const CONFIRM_DEFERRED: &str =
-    "Not run: this response already waits on the user (a question or another change to confirm), and they confirm one change at a time. Call it again after they answer.";
+    "Not run: this response already waits on the human (a question or another change to confirm), and they confirm one change at a time. Call it again after they answer.";
 
 /// A change ready for the card: what the user reads, and what applies.
 pub struct Proposal {
@@ -97,13 +97,13 @@ pub fn payload(p: &Proposal) -> Value {
 pub async fn ask(ctx: &ToolContext, pool: Option<&DbPool>, tool_name: &str, proposal: Proposal) -> ToolResult {
     let pool = match pool.cloned().or_else(crate::manager::try_pool) {
         Some(p) => p,
-        None => return Err(ToolError::Execution("This change needs the user's confirmation, and there is no session to ask in.".into())),
+        None => return Err(ToolError::Execution("This change needs the human's confirmation, and there is no session to ask in.".into())),
     };
     let Some(session_id) = ctx.session_id.clone().filter(|s| !s.is_empty()) else {
-        return Err(ToolError::Execution("This change needs the user's confirmation, and there is no session to ask in.".into()));
+        return Err(ToolError::Execution("This change needs the human's confirmation, and there is no session to ask in.".into()));
     };
     if ctx.tool_call_id.is_empty() {
-        return Ok(ToolOutput::text("The change could not be shown to the user (no tool call id). Nothing changed."));
+        return Ok(ToolOutput::text("The change could not be shown to the human (no tool call id). Nothing changed."));
     }
     let payload = payload(&proposal);
     let row = db::create_pending_question_with(&pool, &session_id, &ctx.tool_call_id, tool_name, &payload).await.map_err(ToolError::exec)?;
@@ -137,11 +137,11 @@ pub fn decision(answers: &[Vec<String>]) -> Decision {
 /// The tool result the agent reads after the user answered.
 pub fn result_text(decision: &Decision, applied: Option<&Result<String, String>>) -> String {
     match (decision, applied) {
-        (Decision::Apply, Some(Ok(outcome))) => format!("The user applied the change. {outcome}"),
-        (Decision::Apply, Some(Err(why))) => format!("The user chose Apply, but the change was not applied: {why} Nothing changed."),
-        (Decision::Apply, None) => "The user chose Apply, but the change was not applied. Nothing changed.".into(),
-        (Decision::Cancel(None), _) => "The user cancelled the change; nothing changed. Don't propose it again unless they ask.".into(),
-        (Decision::Cancel(Some(said)), _) => format!("The user did not apply the change; nothing changed. They said:\n\n{said}"),
+        (Decision::Apply, Some(Ok(outcome))) => format!("The human applied the change. {outcome}"),
+        (Decision::Apply, Some(Err(why))) => format!("The human chose Apply, but the change was not applied: {why} Nothing changed."),
+        (Decision::Apply, None) => "The human chose Apply, but the change was not applied. Nothing changed.".into(),
+        (Decision::Cancel(None), _) => "The human cancelled the change; nothing changed. Don't propose it again unless they ask.".into(),
+        (Decision::Cancel(Some(said)), _) => format!("The human did not apply the change; nothing changed. They said:\n\n{said}"),
     }
 }
 
@@ -228,9 +228,9 @@ mod tests {
 
     #[test]
     fn the_result_says_whether_anything_changed() {
-        assert_eq!(result_text(&Decision::Apply, Some(&Ok("Server 'x' is ready.".into()))), "The user applied the change. Server 'x' is ready.");
+        assert_eq!(result_text(&Decision::Apply, Some(&Ok("Server 'x' is ready.".into()))), "The human applied the change. Server 'x' is ready.");
         assert!(result_text(&Decision::Apply, Some(&Err("it changed since.".into()))).ends_with("not applied: it changed since. Nothing changed."));
-        assert!(result_text(&Decision::Cancel(None), None).starts_with("The user cancelled the change; nothing changed."));
+        assert!(result_text(&Decision::Cancel(None), None).starts_with("The human cancelled the change; nothing changed."));
         assert!(result_text(&Decision::Cancel(Some("Not now".into())), None).ends_with("They said:\n\nNot now"));
     }
 

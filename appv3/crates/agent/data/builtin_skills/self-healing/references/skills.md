@@ -1,7 +1,7 @@
 # Skills
 
 Use this for adding a **new skill body** — from a URL or from scratch — and for a
-prompt the user runs as `/name` ("make a /review command"): that is a skill too.
+prompt the human runs as `/name` ("make a /review command"): that is a skill too.
 
 ## Discovery order
 
@@ -20,7 +20,7 @@ The project root (1) is scanned only in project (coding) sessions. In a chat
 session with no attached project, install globally.
 
 `<workspace>/.openagentd/skills`, `<workspace>/.opencode/skills` and
-`~/.config/opencode/skills` are **not** read. If the user has skills there,
+`~/.config/opencode/skills` are **not** read. If the human has skills there,
 offer to move them to `.agents/skills/`.
 
 ## Choosing the root
@@ -69,7 +69,7 @@ Full instructions the agent reads when it calls skill("skill-name").
   `Description` column (and optionally `Category`): the `/` menu offers
   them after `/<skill> `.
 - `disable-model-invocation: true` leaves the skill out of the model's skill
-  list, and the `skill` tool refuses it: only the user runs it, from the `/`
+  list, and the `skill` tool refuses it: only the human runs it, from the `/`
   menu. `user-invocable: false` does the opposite: the skill stays out of the
   `/` menu and only the model loads it. `argument-hint` is shown after the
   skill's name in the `/` menu.
@@ -87,14 +87,14 @@ Full instructions the agent reads when it calls skill("skill-name").
 - `$ARGUMENTS` in the body is replaced by the text typed after `/name`
   (`$0`, `$1`… by its words); without a placeholder that text follows as
   `ARGUMENTS: …`.
-- A prompt the user runs as `/name` is a skill with
+- A prompt the human runs as `/name` is a skill with
   `disable-model-invocation: true`, written as an instruction to the agent.
 - Never overwrite an existing skill without reading it first and confirming
-  with the user.
+  with the human.
 
 ## Forms
 
-A skill the user runs from the `/` menu can ask its arguments in a form:
+A skill the human runs from the `/` menu can ask its arguments in a form:
 picking it, or sending a bare `/name`, opens the form, and Send posts
 `/name` with one `- Label: answer` line per answer as `ARGUMENTS`.
 
@@ -132,7 +132,7 @@ does not run from the `/` menu. Pick another name.
 
 ## From a URL
 
-If the user names a `skills` CLI source (`owner/repo`, a skills.sh link, or an
+If the human names a `skills` CLI source (`owner/repo`, a skills.sh link, or an
 `npx skills add …` / `bunx skills add …` command), running that CLI also works:
 a project install writes `.agents/skills/`, and `-g -a universal` writes root 4.
 Otherwise follow the steps below.

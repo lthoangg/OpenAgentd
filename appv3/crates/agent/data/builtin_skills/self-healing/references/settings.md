@@ -17,7 +17,7 @@ summarization:
   idle_compaction_percent: 70     # only when this full (1-100)
 goals:
   max_turns: 50                   # 1-1000
-  allow_questions: false          # may ask the user during a goal
+  allow_questions: false          # may ask the human during a goal
   keep_going_default: true        # "Approve and keep going" is the main button on a plan
 questions:
   on_no_reply: stop               # or `recommend`: go on with the recommended option
@@ -33,18 +33,18 @@ usage_count: false                # no daily anonymous usage count
 ```
 
 - **Never change `permissions` or `tools`**, even when asked: they limit what
-  you may do. Point the user to Settings → Permissions.
+  you may do. Point the human to Settings → Permissions.
 - Leave `providers`, `agent` and the language server keys alone. Keys and
   models are in Settings → Model providers, code checks in Settings → Tools,
   and the default model in agent-profiles.md.
 - Theme, text size and session view are kept on each device: Settings →
   Appearance and Settings → Session view.
-- Turning on a search source that needs a key (`exa`, `firecrawl`, `treg`): the user adds
+- Turning on a search source that needs a key (`exa`, `firecrawl`, `treg`): the human adds
   the key in Settings → Web search.
 
 ## Keyboard shortcuts
 
-`<CONFIG_DIR>/keybindings.json` holds only what the user changed:
+`<CONFIG_DIR>/keybindings.json` holds only what the human changed:
 
 ```json
 {
@@ -86,7 +86,7 @@ App commands and their defaults (all with `Mod`):
 
 ## Snippets
 
-Text the user inserts in the message box by typing `#name`. One Markdown file
+Text the human inserts in the message box by typing `#name`. One Markdown file
 each, the body is the text:
 
 ```markdown
@@ -108,5 +108,5 @@ Review this for bugs first, then style.
   not used, and doctor names the mistake), and when something in the setup
   does not work. It does not notice a misspelled key.
 - `agentd cleanup` lists sessions older than 14 days (`--older-than-days <n>`)
-  and their files, and deletes nothing. Show the user the result. Add
+  and their files, and deletes nothing. Show the human the result. Add
   `--apply` only after they agree: it deletes those sessions for good.

@@ -1,7 +1,7 @@
 # Workspaces
 
 The workspaces in the sidebar. Each call opens a card; the change applies only
-when the user taps **Apply**. One card per response.
+when the human taps **Apply**. One card per response.
 
 | Request | Call |
 |---|---|
@@ -24,6 +24,6 @@ Renaming or moving a repository on disk:
 
 - A worktree follows its repository: relocate the repository.
 - A session cannot relocate its own workspace. Do it from Chat, or tell the
-  user to use **Change folder…** on the workspace in the sidebar.
-- Refused while a session there is running: ask the user to stop it.
+  human to use **Change folder…** on the workspace in the sidebar.
+- Refused while a session there is running: ask the human to stop it.
 - From a terminal: `agentd workspace relocate <old> <new>`.

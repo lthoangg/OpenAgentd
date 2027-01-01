@@ -1378,7 +1378,7 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     let at = window.iter().position(|m| m.content() == Some("/shadowed go")).unwrap_or_else(|| panic!("the message as typed: {window:?}"));
     assert_eq!(window[at].meta().extra.as_ref().and_then(|e| e.get("skill")).cloned(), Some(json!({"name": "shadowed", "arguments": "go"})));
     let note = window[at + 1].content().unwrap_or_default();
-    assert!(note.starts_with("The user ran `/shadowed`") && note.ends_with("Command body for go."), "{note}");
+    assert!(note.starts_with("The human ran `/shadowed`") && note.ends_with("Command body for go."), "{note}");
 
     // An old client expands a command itself, as before.
     let (st, v) = c.json("POST", &format!("/api/commands/shadowed/render?workspace={}", urlencode(&wss)), Some(json!({"arguments": "go"}))).await;
@@ -1450,7 +1450,7 @@ async fn client_handoff_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::pa
         wait_idle(&sid).await;
     }
     let messages = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
-    let notes: Vec<_> = messages.iter().filter_map(|m| m.content()).filter(|c| c.starts_with("The user switched")).collect();
+    let notes: Vec<_> = messages.iter().filter_map(|m| m.content()).filter(|c| c.starts_with("The human switched")).collect();
     assert_eq!(notes.len(), 2);
     assert!(notes[0].contains("desktop app to the mobile app"));
     assert!(notes[1].contains("mobile app to the desktop app"));
@@ -2457,7 +2457,7 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Cancel"]]}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(!in_duo().await, "Cancel changed the groups");
-    assert!(tool_result(pool, &csid, "call-confirm-1").await.starts_with("The user cancelled the change"));
+    assert!(tool_result(pool, &csid, "call-confirm-1").await.starts_with("The human cancelled the change"));
     wait_idle(&csid).await;
 
     let qid = open("call-confirm-2").await;
@@ -2468,7 +2468,7 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     let result = tool_result(pool, &csid, "call-confirm-2").await;
     assert_eq!(
         result,
-        "The user applied the change. 'front' is now in groups: duo. It shares a group with no other repository: to put another repository in it, call team(action='set_groups') again with that repository as workspace."
+        "The human applied the change. 'front' is now in groups: duo. It shares a group with no other repository: to put another repository in it, call team(action='set_groups') again with that repository as workspace."
     );
     let (st, _) = c.json("POST", &answer_uri, Some(json!({"answers": [["Apply"]]}))).await;
     assert_eq!(st, StatusCode::CONFLICT);

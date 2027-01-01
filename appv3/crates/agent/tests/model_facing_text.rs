@@ -408,6 +408,8 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
         ("code#", "handles are `agent#n`: every agent `team` starts is a copy of its sender"),
         ("its lead", "an agent `team` starts is a copy of its sender: it works for the agent that started it"),
         ("Your lead", "an agent `team` starts is a copy of its sender: it works for the agent that started it"),
+        ("the user", "the person is \"the human\": messages in the user role also come from the app and other agents"),
+        ("The user", "the person is \"the human\": messages in the user role also come from the app and other agents"),
         ("subagent", "agents `team` starts are copies of their sender, not subagent profiles"),
     ];
     for (needle, why) in stale {

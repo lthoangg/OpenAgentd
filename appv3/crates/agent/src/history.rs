@@ -255,14 +255,16 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
     let reply = f.get("reply").is_some_and(crate::util::truthy);
     // Requests saved since v3.50.0 (`v: 2`) also say how to get a decision,
     // and since `v: 3` when the reply goes out; older rows keep their text,
-    // so their sessions keep their prompt cache.
+    // so their sessions keep their prompt cache. Since `v: 4` the text says
+    // "the human", as all model-facing text does.
     let v = f.get("v").and_then(Value::as_i64).unwrap_or(1);
+    let person = if v >= 4 { "human" } else { "user" };
     let tail = match (reply, v) {
-        (true, ..=1) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.",
-        (true, 2) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply.",
-        (true, _) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply. It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started): you may end a turn while one runs, and the turn its result starts answers.",
-        (false, ..=1) => "No reply is expected.",
-        (false, _) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
+        (true, ..=1) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.".to_string(),
+        (true, 2) => format!("The {person} is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply."),
+        (true, _) => format!("The {person} is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply. It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started): you may end a turn while one runs, and the turn its result starts answers."),
+        (false, ..=1) => "No reply is expected.".to_string(),
+        (false, _) => format!("No reply is expected. The {person} is not following this session: decide on reasonable assumptions and state them in your answer."),
     };
     // The request that started a copy of its sender (`team`) says what the
     // copy is; the copy's prompt is its sender's, so this is the only place.
@@ -659,6 +661,17 @@ mod tests {
         assert!(c.contains("end with the question as your final answer"), "{c}");
         assert!(c.contains("It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started)"), "{c}");
         assert_eq!(with(false, 3), with(false, 2));
+    }
+
+    /// `v: 4` only changes the word for the person; the rows before it keep
+    /// theirs.
+    #[test]
+    fn a_v4_request_calls_the_person_human() {
+        let with = |reply: bool, v: i64| user_with(json!({"sent_from": {"session_id": "s1", "workspace": "/r/app", "workspace_name": "app", "reply": reply, "v": v}}));
+        for reply in [true, false] {
+            assert!(with(reply, 4).contains("The human is not following this session"), "{}", with(reply, 4));
+            assert_eq!(with(reply, 4).replace("The human is", "The user is"), with(reply, 3));
+        }
     }
 
     /// A request's header is fixed when it is saved: fields stamped later

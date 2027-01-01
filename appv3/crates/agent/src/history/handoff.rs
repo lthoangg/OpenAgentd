@@ -75,7 +75,7 @@ impl Handoff {
         let previous = self.0;
         machine::apply::<Self>(&mut self.0, &client).ok()?;
         let from = previous.filter(|from| *from != client)?;
-        let mut note = ChatMessage::user(format!("The user switched from the {} to the {}. The agent is still running on the same host.", from.label(), client.label()));
+        let mut note = ChatMessage::user(format!("The human switched from the {} to the {}. The agent is still running on the same host.", from.label(), client.label()));
         note.meta_mut().kind = appv3_db::kind::NOTE.into();
         note.meta_mut().extra = json!({"hidden_from_user":true,"hidden_from_summary":true,"client_handoff":true}).as_object().cloned();
         Some(note)

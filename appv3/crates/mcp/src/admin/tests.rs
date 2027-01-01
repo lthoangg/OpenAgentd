@@ -99,11 +99,11 @@ fn the_agent_sees_the_gallery_connectors_not_added_yet_and_how_to_add_each() {
     assert!(!text.contains("(docs)"), "already added: {text}");
     assert!(
         text.contains(
-            r#"- NOTES (notes) — signs in with the user's account: add it with action='save', server='notes', config={"url": "https://notes.example/mcp"}, then the user signs in"#
+            r#"- NOTES (notes) — signs in with the human's account: add it with action='save', server='notes', config={"url": "https://notes.example/mcp"}, then the human signs in"#
         ),
         "{text}"
     );
-    assert!(text.contains("- GH (gh) — needs the user's key: the user turns it on in Settings → Connectors"), "{text}");
+    assert!(text.contains("- GH (gh) — needs the human's key: the human turns it on in Settings → Connectors"), "{text}");
     assert_eq!(gallery_text_from(&hints[..1], Some(&cfg), true).as_deref(), Some("Every ready-made connector is already added."));
     assert_eq!(gallery_text_from(&[], Some(&cfg), true).as_deref(), Some("No ready-made connectors are available."));
 

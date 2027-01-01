@@ -374,7 +374,7 @@ describe('AssistantTurn — reader mode, closing a long fold', () => {
 })
 
 describe('AssistantTurn — reader mode, ask_human', () => {
-  const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
+  const PLACEHOLDER = 'Waiting for the human to answer. Do not continue until their reply arrives.'
   const ask = (toolResult: string): ContentBlock => ({
     id: 'ask', type: 'tool', content: '', toolName: 'ask_human', toolCallId: 'call-q', toolArgs: '{"questions":[]}', toolDone: true, toolResult,
   })
@@ -383,7 +383,7 @@ describe('AssistantTurn — reader mode, ask_human', () => {
   const answer = finished[4]
 
   it('folds an answered question with the rest of the work', () => {
-    renderTurn([read, ask('User has answered your questions: "Which?"="A". Continue with the user\'s answers in mind.'), shell, answer])
+    renderTurn([read, ask('The human has answered your questions: "Which?"="A". Continue with the human\'s answers in mind.'), shell, answer])
 
     expect(rendered('ask')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /1 read/ }))
@@ -432,7 +432,7 @@ describe('AssistantTurn — reader mode, plan submission', () => {
     expect(rendered('submit')).not.toBeNull()
   })
 
-  const WAITING = 'Waiting for the user to answer. Do not continue until their reply arrives.'
+  const WAITING = 'Waiting for the human to answer. Do not continue until their reply arrives.'
 
   it('keeps a plan that waits for review out of the fold, with no question open', () => {
     useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {} })

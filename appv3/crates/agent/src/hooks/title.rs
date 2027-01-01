@@ -21,7 +21,8 @@ const MAX_CONTENT_CHARS: usize = 500;
 const MAX_SUMMARY_CHARS: usize = 1500;
 /// The coding-summary sections a title is made from. The rest (constraints,
 /// progress, files) is detail that pulls a title away from the goal.
-const TITLE_SECTIONS: [&str; 2] = ["Goal", "Latest User Request"];
+/// "Latest User Request" is how summaries named it before they said "human".
+const TITLE_SECTIONS: [&str; 3] = ["Goal", "Latest Human Request", "Latest User Request"];
 /// Cap on the head of a prose (chat) summary sent next to the user's own
 /// latest request, so the request still fits in [`MAX_SUMMARY_CHARS`].
 const PROSE_GOAL_CHARS: usize = 800;
@@ -117,7 +118,7 @@ fn summary_title_input(summary: &str, latest_prompt: Option<&str>) -> String {
     };
     let goal = summary_sections(summary, &["Goal"]).unwrap_or_else(|| crate::util::head_chars(summary.trim(), PROSE_GOAL_CHARS).to_string());
     let quoted = crate::util::head_chars(prompt, LATEST_PROMPT_CHARS).lines().map(|l| format!("> {l}")).collect::<Vec<_>>().join("\n");
-    format!("{goal}\n\n## Latest User Request\n{quoted}")
+    format!("{goal}\n\n## Latest Human Request\n{quoted}")
 }
 
 /// Why automatic titling must leave `session` alone, if it must. A title the
@@ -820,11 +821,11 @@ mod tests {
     /// request, and sessions were retitled after it ("… Session Plan r9").
     #[test]
     fn a_summary_retitle_uses_what_the_user_wrote_not_the_summary_quote() {
-        let summary = "## Goal\n- Ship the billing export\n\n## Latest User Request\n> (Plan approved) Implement the plan in `.agents/plans/x.md`\n- Status: in progress\n\n## Progress\n- started";
+        let summary = "## Goal\n- Ship the billing export\n\n## Latest Human Request\n> (Plan approved) Implement the plan in `.agents/plans/x.md`\n- Status: in progress\n\n## Progress\n- started";
         let input = summary_title_input(summary, Some("add a CSV export\nand test it"));
-        assert_eq!(input, "## Goal\n- Ship the billing export\n\n## Latest User Request\n> add a CSV export\n> and test it");
+        assert_eq!(input, "## Goal\n- Ship the billing export\n\n## Latest Human Request\n> add a CSV export\n> and test it");
         // A prose (chat) summary keeps its head as the goal.
-        assert_eq!(summary_title_input("The user plans a trip to Hue.", Some("book the train")), "The user plans a trip to Hue.\n\n## Latest User Request\n> book the train");
+        assert_eq!(summary_title_input("The human plans a trip to Hue.", Some("book the train")), "The human plans a trip to Hue.\n\n## Latest Human Request\n> book the train");
         // Without a message from the user the summary's sections are used.
         assert_eq!(summary_title_input(summary, None), summary_title_sections(summary).unwrap());
     }

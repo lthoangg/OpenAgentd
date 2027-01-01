@@ -31,11 +31,11 @@ use serde_json::{json, Map, Value};
 pub const PLAN_DECISION_EXTRA: &str = "plan_decision";
 
 /// Appended to an approval that started a goal.
-pub(super) const KEEP_GOING_NOTE: &str = " The user chose to keep going until done: a session goal now runs this plan (see `<session_goal>`), so turns continue on their own. When output in this conversation proves the plan's Done when, call `update_goal` with status \"complete\".";
+pub(super) const KEEP_GOING_NOTE: &str = " The human chose to keep going until done: a session goal now runs this plan (see `<session_goal>`), so turns continue on their own. When output in this conversation proves the plan's Done when, call `update_goal` with status \"complete\".";
 
 /// What the held `plan` call returns when the user approves `revision`.
 pub fn approved_text(revision: u64) -> String {
-    format!("The user approved plan revision {revision}. Their approval follows as a message.")
+    format!("The human approved plan revision {revision}. Their approval follows as a message.")
 }
 
 /// Whether `q` is the question a submitted plan holds its turn on.
@@ -63,9 +63,9 @@ pub fn close_text(q: &PendingQuestion, why: Closed) -> String {
     // since is this message's (on the revision the user saw, maybe edited).
     let sent_back = sync(&dir).is_some_and(|d| matches!(d.review, super::ReviewState::ChangesRequested { .. }));
     let decision = match why {
-        _ if sent_back => format!("Not approved: the user sent comments on plan revision {revision}, which follow as a message. Revise the plan and submit it again."),
-        Closed::Superseded => format!("Not approved: the user wrote a message instead of deciding, so plan revision {revision} is a draft again. Answer their message; submit the plan again before you implement it."),
-        Closed::Dismissed | Closed::Expired => format!("Not approved: the user stopped the review, so plan revision {revision} is a draft again."),
+        _ if sent_back => format!("Not approved: the human sent comments on plan revision {revision}, which follow as a message. Revise the plan and submit it again."),
+        Closed::Superseded => format!("Not approved: the human wrote a message instead of deciding, so plan revision {revision} is a draft again. Answer their message; submit the plan again before you implement it."),
+        Closed::Dismissed | Closed::Expired => format!("Not approved: the human stopped the review, so plan revision {revision} is a draft again."),
     };
     call_result(q, &decision)
 }

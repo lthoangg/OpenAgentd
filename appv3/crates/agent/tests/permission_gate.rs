@@ -198,7 +198,7 @@ async fn a_deny_rule_refuses_with_its_rule() {
     let run = start("deny", &[("r1", "read", &read("a.txt"))], None).await;
     run.finish().await;
     let text = run.result("r1");
-    assert!(text.starts_with("Error: Denied by the user's permission rule \"read: deny\" (Settings → Permissions)."), "{text}");
+    assert!(text.starts_with("Error: Denied by the human's permission rule \"read: deny\" (Settings → Permissions)."), "{text}");
     assert!(!text.contains("alpha"));
     assert_eq!(run.mark("r1").await.as_deref(), Some("denied_rule"));
     let rows = appv3_db::llm_window_rows(&run.pool, &run.sid, false).await.unwrap();
@@ -278,7 +278,7 @@ async fn a_denial_reaches_the_model_with_the_reason() {
     let (card, _) = run.card().await;
     approvals::answer_saving_rule(&run.sid, &card.id, Choice::Deny(Some("Not that file.".into()))).unwrap();
     run.finish().await;
-    assert_eq!(run.result("r1"), "Error: The user denied this call. They said: Not that file.");
+    assert_eq!(run.result("r1"), "Error: The human denied this call. They said: Not that file.");
     assert_eq!(run.mark("r1").await.as_deref(), Some("denied_user"));
 }
 
@@ -353,7 +353,7 @@ async fn a_sub_agent_cannot_be_asked_so_it_is_refused() {
     let run = start("delegate", &[("r1", "read", &read("a.txt"))], Some(uuid::Uuid::now_v7().to_string())).await;
     run.finish().await;
     let text = run.result("r1");
-    assert!(text.starts_with("Error: Not run: the user's permission rules ask before \"a.txt\""), "{text}");
+    assert!(text.starts_with("Error: Not run: the human's permission rules ask before \"a.txt\""), "{text}");
     assert!(text.contains("nobody can approve it here"), "{text}");
     assert!(!run.event_names().contains(&"approval_requested".to_string()));
     assert_eq!(run.mark("r1").await.as_deref(), Some("refused_unattended"));
@@ -390,7 +390,7 @@ async fn stop_takes_the_card_away() {
     // The wait is not run time: the call never started.
     let rows = appv3_db::llm_window_rows(&run.pool, &run.sid, false).await.unwrap();
     let stored = rows.iter().find(|r| r.tool_call_id.as_deref() == Some("r1")).and_then(|r| r.content.clone());
-    assert_eq!(stored.as_deref(), Some("Cancelled by user."));
+    assert_eq!(stored.as_deref(), Some("Cancelled by the human."));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -401,7 +401,7 @@ async fn a_message_from_the_user_closes_the_cards() {
     run.card().await;
     run.session.supersede_for_user_message(&run.sid).await;
     run.finish().await;
-    assert_eq!(run.result("r1"), "Not run: the user sent a new message instead of answering.");
+    assert_eq!(run.result("r1"), "Not run: the human sent a new message instead of answering.");
     assert_eq!(run.mark("r1").await.as_deref(), Some("superseded"));
 }
 
@@ -438,7 +438,7 @@ async fn a_broken_settings_file_keeps_denying() {
     std::fs::write(root().join("config/settings.yaml"), "permissions: [unclosed\n").unwrap();
     let run = start("after-break", &[("r1", "read", &read("a.txt"))], None).await;
     run.finish().await;
-    assert!(run.result("r1").starts_with("Error: Denied by the user's permission rule \"read: deny\""), "{}", run.result("r1"));
+    assert!(run.result("r1").starts_with("Error: Denied by the human's permission rule \"read: deny\""), "{}", run.result("r1"));
 }
 
 /// A rule for one MCP tool holds for a call that puts the server's name in

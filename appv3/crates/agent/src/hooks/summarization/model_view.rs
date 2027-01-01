@@ -9,7 +9,7 @@ use std::collections::HashSet;
 /// mid-turn, where the agent resumes from the summary alone; without this a
 /// bare `## Goal…` user message reads like a new request.
 const SUMMARY_HANDOFF_NOTE: &str =
-    "This summary replaces the earlier conversation; it is not a new message from the user. If the latest request is unfinished, continue from its next steps.";
+    "This summary replaces the earlier conversation; it is not a new message from the human. If the latest request is unfinished, continue from its next steps.";
 
 /// Stands in for a tool result the summary covers.
 pub(super) const FOLDED_RESULT: &str = "[This result is no longer in context; the conversation summary covers it. Run the call again if you need it.]";

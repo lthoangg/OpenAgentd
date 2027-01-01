@@ -61,9 +61,9 @@ pub const PLAN_EDIT_NOTE_KEY: &str = "plan_edit_note";
 
 /// Appended to the summariser's request while a plan exists, so the summary
 /// records progress against the plan instead of a second, lossy copy.
-pub const PLAN_SUMMARY_RULE: &str = "A `<session_plan>` note keeps this session's plan file verbatim next to this summary. Do not restate its steps: refer to them by number or title when recording progress, and record any user-requested changes to the plan. Under Open Work From the User, list only items the plan does not cover.";
+pub const PLAN_SUMMARY_RULE: &str = "A `<session_plan>` note keeps this session's plan file verbatim next to this summary. Do not restate its steps: refer to them by number or title when recording progress, and record any changes to the plan the human asked for. Under Open Work From the Human, list only items the plan does not cover.";
 
-const CARRY_GUIDANCE: &str = "This is the session's latest plan, restated verbatim after context compaction; the summary records progress. The plan outranks the summary on scope and step order. If the user has since redirected the work, follow the user; for different work, start a fresh plan with `action: \"new\"`. Change the plan with the `plan` tool only when the user changes its scope.";
+const CARRY_GUIDANCE: &str = "This is the session's latest plan, restated verbatim after context compaction; the summary records progress. The plan outranks the summary on scope and step order. If the human has since redirected the work, follow the human; for different work, start a fresh plan with `action: \"new\"`. Change the plan with the `plan` tool only when the human changes its scope.";
 
 /// Every read-modify-write of a plan and its state holds this, so parallel
 /// `plan` calls and the HTTP routes never lose an update. Held only for the
@@ -148,9 +148,9 @@ pub enum PlanError {
     EditNotFound(usize),
     #[error("edits -> {0}: old text matches {1} places; include more surrounding text.")]
     EditAmbiguous(usize, usize),
-    #[error("The user edited the plan since you last saw it (revision {revision}). Read {path} and apply your change with action \"edit\", or call write again to replace their version.")]
+    #[error("The human edited the plan since you last saw it (revision {revision}). Read {path} and apply your change with action \"edit\", or call write again to replace their version.")]
     UnseenEdits { revision: u64, path: String },
-    #[error("The user approved this plan (revision {revision}, {path}). To revise it, use action \"edit\" or call write again. For different work, use action \"new\": it keeps this plan in its file and starts a fresh one.")]
+    #[error("The human approved this plan (revision {revision}, {path}). To revise it, use action \"edit\" or call write again. For different work, use action \"new\": it keeps this plan in its file and starts a fresh one.")]
     ApprovedPlan { revision: u64, path: String },
     #[error("The plan folder resolves outside the workspace.")]
     Escapes,
@@ -663,7 +663,7 @@ pub fn done_when(content: &str) -> Option<String> {
 /// The note that shows the agent the user's edits to the plan.
 fn edit_note(doc: &PlanDoc) -> String {
     format!(
-        "<plan_updated path=\"{}\" revision=\"{}\">\n{}\n</plan_updated>\nThe user edited the session plan since you last saw it. Follow this version.",
+        "<plan_updated path=\"{}\" revision=\"{}\">\n{}\n</plan_updated>\nThe human edited the session plan since you last saw it. Follow this version.",
         doc.display_path(),
         doc.revision,
         doc.content

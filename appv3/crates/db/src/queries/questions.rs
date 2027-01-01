@@ -11,12 +11,18 @@ use serde_json::{Map, Value};
 pub const ASK_HUMAN_TOOL: &str = "ask_human";
 
 /// Stand-in tool result held while the user has not replied.
-pub const PLACEHOLDER_RESULT: &str = "Waiting for the user to answer. Do not continue until their reply arrives.";
+pub const PLACEHOLDER_RESULT: &str = "Waiting for the human to answer. Do not continue until their reply arrives.";
+
+/// Whether a tool row still holds [`PLACEHOLDER_RESULT`], in the wording of
+/// any release: a question can stay open across an upgrade.
+pub fn is_placeholder(result: &str) -> bool {
+    result.starts_with(PLACEHOLDER_RESULT) || result.starts_with("Waiting for the user to answer.")
+}
 
 fn resolution_text(status: &str) -> &'static str {
     match status {
         "dismissed" => "Question(s) being dismissed.",
-        "superseded" => "Superseded — the user sent a new instruction instead of answering.",
+        "superseded" => "Superseded — the human sent a new instruction instead of answering.",
         _ => "This question is no longer relevant and was discarded.",
     }
 }
@@ -33,7 +39,7 @@ pub fn format_answers_for_model(questions: &[Value], answers: Option<&Value>) ->
             format!("\"{}\"=\"{}\"", q.get("question").and_then(|s| s.as_str()).unwrap_or(""), rendered)
         })
         .collect();
-    format!("User has answered your questions: {}. Continue with the user's answers in mind.", parts.join(", "))
+    format!("The human has answered your questions: {}. Continue with the human's answers in mind.", parts.join(", "))
 }
 
 /// Record a suspension and its placeholder tool result.

@@ -34,8 +34,8 @@ pub const MAX_CONCURRENT_TOOLS: usize = 25;
 pub const ASK_HUMAN: &str = "ask_human";
 pub const PLAN: &str = crate::tools::plan::PLAN_TOOL;
 pub const SCRIPT: &str = crate::tools::script::SCRIPT_TOOL;
-pub const ASK_MERGED_INTO_PRIMARY: &str = "Merged into your other ask_human call — the user sees a single card with every question.";
-pub const SUBMIT_DEFERRED: &str = "Not submitted: this response also asks the user a question. Call plan with submit: true after they answer.";
+pub const ASK_MERGED_INTO_PRIMARY: &str = "Merged into your other ask_human call — the human sees a single card with every question.";
+pub const SUBMIT_DEFERRED: &str = "Not submitted: this response also asks the human a question. Call plan with submit: true after they answer.";
 pub const SUBMIT_MERGED: &str = "Merged into your later plan submission in this response.";
 /// Turn metadata key: a scheduled task started this turn, so nobody is there
 /// to answer `ask_human` or review a plan. Both tools stay listed (the tool
@@ -97,11 +97,11 @@ impl Unattended {
         match self {
             Self::Goal => crate::prompts::s("goal_unattended_refusal").replace("{tool}", tool),
             Self::Delegate => format!(
-                "Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."
+                "Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the human is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."
             ),
             Self::Run | Self::Scheduled => {
                 let why = if self == Self::Run { "this is a one-shot run" } else { "a scheduled task started this turn" };
-                format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply. Leave out anything destructive or public that the user didn't ask for, and say there what needs their yes.")
+                format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply. Leave out anything destructive or public that the human didn't ask for, and say there what needs their yes.")
             }
         }
     }
@@ -800,7 +800,7 @@ impl Agent {
                     } else if after_note {
                         "after being asked to continue"
                     } else {
-                        "after the user's message"
+                        "after the human's message"
                     };
                     if empty_retries.take() {
                         let n = empty_retries.used;
@@ -961,7 +961,7 @@ impl Agent {
 
             if interrupted() {
                 for tc in &tc_list {
-                    state.messages.push(tool_msg(tc, "Cancelled by user."));
+                    state.messages.push(tool_msg(tc, "Cancelled by the human."));
                 }
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
                 break;

@@ -530,8 +530,8 @@ mod tests {
     fn the_question_names_the_runtime_notes() {
         let msgs = build_messages("SYS", vec![ChatMessage::user("fix the build"), ChatMessage::assistant("Fixed.")], &[], "what did I ask?");
         let last = msgs.last().unwrap().content().unwrap();
-        assert!(last.contains("`<session_goal>`") && last.contains("come from the app or other agents, not the user"), "{last}");
-        assert!(last.contains("Do not present them as something the user said."), "{last}");
+        assert!(last.contains("`<session_goal>`") && last.contains("come from the app or other agents, not the human"), "{last}");
+        assert!(last.contains("Do not present them as something the human said."), "{last}");
         assert!(!last.contains("{runtime_notes}"), "{last}");
     }
 }

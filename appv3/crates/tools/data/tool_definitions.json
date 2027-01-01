@@ -141,7 +141,7 @@
     "type": "function",
     "function": {
       "name": "shell",
-      "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. Only wait=true wakes you after your turn ends: use it to wait for anything to finish, even what you did not start (`while kill -0 PID; do sleep 5; done`, `until test -f out.json; do sleep 30; done`); never schedule a check instead. Search with `rg -n PATTERN DIR` and list files with `rg --files -g 'GLOB'` (fall back to grep -rn and find). To read or change a file, use read and patch rather than cat, sed -n or scripted edits: their output is exact and costs less context. Environment: Darwin arm64, shell=zsh.",
+      "description": "Run a command through the human's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. Only wait=true wakes you after your turn ends: use it to wait for anything to finish, even what you did not start (`while kill -0 PID; do sleep 5; done`, `until test -f out.json; do sleep 30; done`); never schedule a check instead. Search with `rg -n PATTERN DIR` and list files with `rg --files -g 'GLOB'` (fall back to grep -rn and find). To read or change a file, use read and patch rather than cat, sed -n or scripted edits: their output is exact and costs less context. Environment: Darwin arm64, shell=zsh.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -272,7 +272,7 @@
     "type": "function",
     "function": {
       "name": "ask_human",
-      "description": "Ask the user 1-4 questions and pause the turn until they answer. Use only when blocked on a decision the repository cannot answer, or to get a yes for something destructive or public; never for progress. Batch related questions into one call. Unanswered after 4 minutes, it expires and its result says how to go on, so recommend an option when you have one.",
+      "description": "Ask the human 1-4 questions and pause the turn until they answer. Use only when blocked on a decision the repository cannot answer, or to get a yes for something destructive or public; never for progress. Batch related questions into one call. Unanswered after 4 minutes, it expires and its result says how to go on, so recommend an option when you have one.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -293,7 +293,7 @@
                   "type": "string"
                 },
                 "options": {
-                  "description": "2-5 choices; omit for a free-text answer. The user can always type their own answer, so never add a catch-all option.",
+                  "description": "2-5 choices; omit for a free-text answer. The human can always type their own answer, so never add a catch-all option.",
                   "items": {
                     "properties": {
                       "label": {
@@ -325,7 +325,7 @@
                 },
                 "multiple": {
                   "default": false,
-                  "description": "Let the user pick more than one.",
+                  "description": "Let the human pick more than one.",
                   "type": "boolean"
                 }
               },
@@ -350,7 +350,7 @@
     "type": "function",
     "function": {
       "name": "plan",
-      "description": "Write, edit, or submit this session's plan: a Markdown file the user reads and comments on in the Plan panel (in project workspaces, under `.agents/plans/`). Submit it with `submit: true`, alone or on the final write or edit: your turn waits there until the user decides, and the call returns the decision (approved: implement it; comments: revise and submit again; any other message: the plan is a draft again, so submit it again before implementing it). Never submit in the same response as a question to the user. For work the current plan does not cover, start a fresh plan with `new`. The user may edit it too; you are shown their changes.",
+      "description": "Write, edit, or submit this session's plan: a Markdown file the human reads and comments on in the Plan panel (in project workspaces, under `.agents/plans/`). Submit it with `submit: true`, alone or on the final write or edit: your turn waits there until the human decides, and the call returns the decision (approved: implement it; comments: revise and submit again; any other message: the plan is a draft again, so submit it again before implementing it). Never submit in the same response as a question to the human. For work the current plan does not cover, start a fresh plan with `new`. The human may edit it too; you are shown their changes.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -414,7 +414,7 @@
     "type": "function",
     "function": {
       "name": "update_goal",
-      "description": "Report on the session goal, only while a `<session_goal>` note is in this conversation (the user chose \"Approve and keep going\"). A plain plan approval starts no goal: finish with a reply instead. 'complete': output in this conversation proves every requirement; list it. A separate check reviews the claim; if it rejects it, keep working on what it names. 'blocked': the same blocker stopped you for 3 turns in a row and you need the user.",
+      "description": "Report on the session goal, only while a `<session_goal>` note is in this conversation (the human chose \"Approve and keep going\"). A plain plan approval starts no goal: finish with a reply instead. 'complete': output in this conversation proves every requirement; list it. A separate check reviews the claim; if it rejects it, keep working on what it names. 'blocked': the same blocker stopped you for 3 turns in a row and you need the human.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -466,7 +466,7 @@
               "relocate_workspace"
             ],
             "default": "send",
-            "description": "'send' (default): start an agent, or message one with target. 'interrupt' replaces its current step with message. 'stop' ends its work without a report; a later message resumes it. 'list' shows yours with their status and the workspaces you can reach (with workspace, that workspace's recent sessions). 'set_groups', when the user asks to group repositories, proposes one repository's groups. When the user asks, 'add_workspace' and 'hide_workspace' propose showing or hiding a workspace in the sidebar, and 'relocate_workspace' proposes pointing one at another folder (after a rename or move), keeping its sessions. The user applies each on a card."
+            "description": "'send' (default): start an agent, or message one with target. 'interrupt' replaces its current step with message. 'stop' ends its work without a report; a later message resumes it. 'list' shows yours with their status and the workspaces you can reach (with workspace, that workspace's recent sessions). 'set_groups', when the human asks to group repositories, proposes one repository's groups. When the human asks, 'add_workspace' and 'hide_workspace' propose showing or hiding a workspace in the sidebar, and 'relocate_workspace' proposes pointing one at another folder (after a rename or move), keeping its sessions. The human applies each on a card."
           },
           "message": {
             "type": "string",
@@ -593,7 +593,7 @@
             "type": "string"
           },
           "page": {
-            "description": "The page under the memory root: 'preferences.md' (the user's standing directives), 'user.md' (facts about the user), or a topic page such as 'projects/<name>.md'.",
+            "description": "The page under the memory root: 'preferences.md' (the human's standing directives), 'user.md' (facts about the human), or a topic page such as 'projects/<name>.md'.",
             "type": "string"
           },
           "text": {

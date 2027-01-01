@@ -204,7 +204,7 @@ pub fn report_text(e: &Ended) -> String {
     let ran = crate::retry::format_duration(e.ran.as_secs_f64());
     let head = match e.end {
         End::TimedOut => format!("[Background command {n} timed out: it was ended after {ran}, the limit for a command the session waits for]"),
-        End::StoppedByUser => format!("[Background command {n} was stopped by the user after {ran}]"),
+        End::StoppedByUser => format!("[Background command {n} was stopped by the human after {ran}]"),
         _ if e.succeeded() => format!("[Background command {n} succeeded after {ran}]"),
         _ => format!("[Background command {n} failed: exit code {} after {ran}]", appv3_tools::shell::format_exit_code(e.code, e.signal)),
     };
@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(passed, "[Background command 3 succeeded after 6m 12s]\nmake verify-backend --all\nOutput (1 line, also in /a/commands/3.log):\nok");
         assert!(report_text(&ended(End::Exited, Some(0), "", 0)).ends_with("\nNo output."));
         assert!(report_text(&ended(End::TimedOut, None, "", 0)).starts_with("[Background command 3 timed out: it was ended after 6m 12s, the limit"));
-        assert!(report_text(&ended(End::StoppedByUser, None, "", 0)).starts_with("[Background command 3 was stopped by the user after 6m 12s]"));
+        assert!(report_text(&ended(End::StoppedByUser, None, "", 0)).starts_with("[Background command 3 was stopped by the human after 6m 12s]"));
     }
 
     #[test]

@@ -156,7 +156,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     crate::broadcaster::publish(AGENT_PAGES_EVENT, json!({"workspace": ws, "preview_id": info.id}));
     let errors = entry.map(|e| e.console_error_count()).unwrap_or(0);
     let text = format!(
-        "Opening {shown}{} in the user's Preview tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call preview with action 'logs' after it loads.",
+        "Opening {shown}{} in the human's Preview tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call preview with action 'logs' after it loads.",
         size_phrase(device, orientation),
         info.origin
     );
@@ -178,7 +178,7 @@ fn logs(ws: &str, target: Option<Target>, errors_only: bool, limit: usize, clear
     }
     if entries.is_empty() {
         return Ok(ToolOutput::text(
-            "No page is open in the Preview tab for this workspace. call preview with action 'open' first; the console is recorded only while the user has the page open in the Preview tab.",
+            "No page is open in the Preview tab for this workspace. call preview with action 'open' first; the console is recorded only while the human has the page open in the Preview tab.",
         ));
     }
     let path_filter = match &target {
@@ -236,7 +236,7 @@ impl Tool for PreviewTool {
             "type": "function",
             "function": {
                 "name": PREVIEW_TOOL,
-                "description": "Use a page on this computer in the user's Preview tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use the web tool.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call preview from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+                "description": "Use a page on this computer in the human's Preview tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use the web tool.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call preview from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
                 "parameters": {
                     "type": "object",
                     "properties": properties,
@@ -382,11 +382,11 @@ fn why_not_connected(entries: &[Arc<Entry>], waited: Duration, desktop: bool, fo
     let secs = waited.as_secs_f32().ceil();
     match (desktop, followed) {
         (false, false) => {
-            return "This server runs without the OpenAgentd desktop app, so no hidden window can load the page. Ask the user to open the Preview tab in an OpenAgentd window, or to run the desktop app on this computer, then retry.".to_string();
+            return "This server runs without the OpenAgentd desktop app, so no hidden window can load the page. Ask the human to open the Preview tab in an OpenAgentd window, or to run the desktop app on this computer, then retry.".to_string();
         }
         // The desktop app follows the server it started, windows open or not.
         (true, false) => {
-            return "The OpenAgentd desktop app is not connected to this server yet, so nothing loads the page. Retry in a few seconds; if it keeps failing, ask the user to reopen the desktop app.".to_string();
+            return "The OpenAgentd desktop app is not connected to this server yet, so nothing loads the page. Retry in a few seconds; if it keeps failing, ask the human to reopen the desktop app.".to_string();
         }
         _ => {}
     }
@@ -496,7 +496,7 @@ pub(super) mod tests {
         let wait = Duration::from_secs(8);
 
         let standalone = why_not_connected(&entries, wait, false, false);
-        assert_eq!(standalone, "This server runs without the OpenAgentd desktop app, so no hidden window can load the page. Ask the user to open the Preview tab in an OpenAgentd window, or to run the desktop app on this computer, then retry.");
+        assert_eq!(standalone, "This server runs without the OpenAgentd desktop app, so no hidden window can load the page. Ask the human to open the Preview tab in an OpenAgentd window, or to run the desktop app on this computer, then retry.");
         let standalone_followed = why_not_connected(&entries, wait, false, true);
         assert!(
             standalone_followed.starts_with(
@@ -800,7 +800,7 @@ pub(super) mod tests {
         }
         assert!(global().list(Some(&ws)).is_empty(), "a refused address opens nothing");
         let opened = text(PreviewTool.run(&c, json!({"action": "open", "url": "http://127.0.0.1:5173"})).await);
-        assert!(opened.starts_with("Opening http://127.0.0.1:5173/ in the user's Preview tab"), "{opened}");
+        assert!(opened.starts_with("Opening http://127.0.0.1:5173/ in the human's Preview tab"), "{opened}");
         for e in global().list(Some(&ws)) {
             global().close(&e.id);
         }
@@ -814,7 +814,7 @@ pub(super) mod tests {
         let t = PreviewTool;
         assert!(text(t.run(&c, json!({"action": "logs"})).await).starts_with("No page is open"));
         let opened = text(t.run(&c, json!({"action": "open", "path": "landing.html"})).await);
-        assert!(opened.contains("Opening landing.html in the user's Preview tab"), "{opened}");
+        assert!(opened.contains("Opening landing.html in the human's Preview tab"), "{opened}");
         assert!(t.run(&c, json!({"action": "open", "url": "http://example.com"})).await.is_err());
         assert!(t.run(&c, json!({"action": "open", "path": "../x.html"})).await.is_err());
 

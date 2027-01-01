@@ -45,10 +45,7 @@ import { Button } from '@/components/ui/button'
 import { NeedFrame } from '@/components/composer/NeedFrame'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { cn } from '@/lib/utils'
-import { isPlanSubmission, isUserGated, submittedPlanRevision } from '@/utils/tool-names'
-
-/** Mirrors ``question_service.PLACEHOLDER_RESULT``. */
-const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
+import { isPlanSubmission, isUserGated, isWaitingResult, submittedPlanRevision } from '@/utils/tool-names'
 
 /**
  * Registers a mounted ``PinnedQuestion`` host with the question surface
@@ -77,7 +74,7 @@ function selectOpenQuestionCallId(state: AgentStoreState): string | null {
 /** A persisted result that closes nothing yet: none, or the server's placeholder. */
 function isUnsettledResult(result: string | undefined): boolean {
   const text = (result ?? '').trim()
-  return !text || text.startsWith(PLACEHOLDER_PREFIX)
+  return !text || isWaitingResult(text)
 }
 
 /**

@@ -181,7 +181,7 @@ fn state_line(st: &ServerStatus) -> String {
         line.push_str(&format!(" — error: {e}"));
     }
     if st.state == ServerState::AuthRequired {
-        line.push_str(" — needs sign-in: the user connects it in Settings → Connectors");
+        line.push_str(" — needs sign-in: the human connects it in Settings → Connectors");
     }
     if !st.tool_names.is_empty() {
         let shown: Vec<&str> = st.tool_names.iter().take(MAX_TOOL_NAMES).map(String::as_str).collect();
@@ -327,14 +327,14 @@ fn gallery_text_from(hints: &[GalleryHint], cfg: Option<&cfgmod::McpConfig>, ful
             let how = match h.auth {
                 GalleryAuth::None => format!("free, no account: add it with action='save', server='{}', config={{\"url\": \"{}\"}}", h.id, h.url),
                 GalleryAuth::OAuth => {
-                    format!("signs in with the user's account: add it with action='save', server='{}', config={{\"url\": \"{}\"}}, then the user signs in", h.id, h.url)
+                    format!("signs in with the human's account: add it with action='save', server='{}', config={{\"url\": \"{}\"}}, then the human signs in", h.id, h.url)
                 }
-                GalleryAuth::Key => "needs the user's key: the user turns it on in Settings → Connectors".to_string(),
+                GalleryAuth::Key => "needs the human's key: the human turns it on in Settings → Connectors".to_string(),
             };
             format!("- {} ({}) — {how}", h.name, h.id)
         })
         .collect();
-    Some(format!("Ready-made connectors the user can turn on (Settings → Connectors shows them too):\n{}", lines.join("\n")))
+    Some(format!("Ready-made connectors the human can turn on (Settings → Connectors shows them too):\n{}", lines.join("\n")))
 }
 
 fn plural(n: usize) -> &'static str {
@@ -380,7 +380,7 @@ fn servers_list_text(m: &McpManager, cfg: Result<cfgmod::McpConfig, String>, vie
         }
     };
     if !plugin_servers.is_empty() {
-        lines.push("Servers from plugins (read-only: save and remove do not apply to them; the user manages them in Settings → Plugins):".to_string());
+        lines.push("Servers from plugins (read-only: save and remove do not apply to them; the human manages them in Settings → Plugins):".to_string());
         for (st, sc) in plugin_servers {
             lines.push(state_line(st));
             lines.push(format!("  config: {}", agent_view(sc)));
@@ -410,7 +410,8 @@ pub fn project_servers_text(m: &McpManager, workspace: &str, view: ServersView) 
     let servers: Vec<_> = m.project_servers(workspace).into_iter().filter(|(st, _)| view.shows(st)).collect();
     if !servers.is_empty() {
         lines.push(
-            "Servers from this project's .agents/mcp.json (this workspace only; each runs once the user approves it, and save and remove do not apply: edit the file):".to_string(),
+            "Servers from this project's .agents/mcp.json (this workspace only; each runs once the human approves it, and save and remove do not apply: edit the file):"
+                .to_string(),
         );
         for (mut st, sc) in servers {
             if let Some(p) = &st.project {
@@ -448,7 +449,7 @@ pub fn propose_save(name: &str, entry: &Value) -> Result<Proposal, String> {
     let cfg = cfgmod::load_config().map_err(|e| format!("mcp.json is invalid, so it cannot be changed from chat: {e}"))?;
     let existing = cfg.servers.get(name);
     if existing.is_none() && has_mask(&sc) {
-        return Err(format!("'{MASK}' stands for a stored value, and '{name}' has none. Leave the value out; the user enters secrets in Settings → Connectors."));
+        return Err(format!("'{MASK}' stands for a stored value, and '{name}' has none. Leave the value out; the human enters secrets in Settings → Connectors."));
     }
     let merged = merge_masked(sc.clone(), existing);
     if has_mask(&merged) {
@@ -493,7 +494,7 @@ pub fn status_sentence(st: &ServerStatus) -> String {
             )
         }
         ServerState::AuthRequired => {
-            format!("MCP server '{n}' is saved but needs sign-in: ask the user to open Settings → Connectors and click Sign in on '{n}'. Its tools appear once they have.")
+            format!("MCP server '{n}' is saved but needs sign-in: ask the human to open Settings → Connectors and click Sign in on '{n}'. Its tools appear once they have.")
         }
         ServerState::Error => format!(
             "MCP server '{n}' is saved but failed to start: {}. Fix it with action='save', or remove it.",

@@ -217,7 +217,7 @@ async fn a_group_change_waits_for_apply_and_applies_once() {
     assert!(groups_of(&h.pool, &h.repos.api).await.is_empty(), "nothing changes before Apply");
 
     let text = h.answer(&row, "Apply").await.expect("the card was open");
-    assert_eq!(text, "The user applied the change. 'api' is now in groups: acme. It can message (and be messaged by): web.");
+    assert_eq!(text, "The human applied the change. 'api' is now in groups: acme. It can message (and be messaged by): web.");
     assert_eq!(groups_of(&h.pool, &h.repos.api).await, vec!["acme"]);
     assert_eq!(h.answer(&row, "Apply").await, None, "a second answer applies nothing");
 
@@ -235,12 +235,12 @@ async fn cancel_or_a_typed_answer_changes_nothing() {
     .await;
     h.send("Group api with web.").await;
     let text = h.answer(&h.card().await, "Cancel").await.unwrap();
-    assert!(text.starts_with("The user cancelled the change; nothing changed."), "{text}");
+    assert!(text.starts_with("The human cancelled the change; nothing changed."), "{text}");
     h.session.resume_after_question_answer().await;
     h.settle().await;
 
     let text = h.answer(&h.card().await, "Put it in a new group 'backend' instead").await.unwrap();
-    assert_eq!(text, "The user did not apply the change; nothing changed. They said:\n\nPut it in a new group 'backend' instead");
+    assert_eq!(text, "The human did not apply the change; nothing changed. They said:\n\nPut it in a new group 'backend' instead");
     assert!(groups_of(&h.pool, &h.repos.api).await.is_empty());
     h.session.resume_after_question_answer().await;
     h.settle().await;

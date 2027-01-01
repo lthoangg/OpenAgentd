@@ -61,7 +61,7 @@ pub fn mcp(cmd: &McpCmd) -> Result<ExitCode> {
     // An agent proposes a new MCP server on a card the user applies; it
     // does not get to add one through the CLI behind that card's back.
     if matches!(cmd, McpCmd::Add(_)) && appv3_core::auth::is_agent_process() {
-        return Err(coded(1, "an agent cannot add MCP servers from the command line", Some("ask the user to add it, or propose it in the app so they can apply it")));
+        return Err(coded(1, "an agent cannot add MCP servers from the command line", Some("ask the human to add it, or propose it in the app so they can apply it")));
     }
     block_on(async {
         let client = Client::require("use your `mcp` tool: it lists, adds and removes the app's MCP servers").await?;

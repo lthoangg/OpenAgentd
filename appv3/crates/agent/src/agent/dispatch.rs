@@ -274,9 +274,10 @@ fn shown_rules(state: &AgentState, base: &ToolContext) -> HashSet<String> {
     shown
 }
 
-/// A stop left this row's result: the note [`ToolProgress::cancelled`] writes.
+/// A stop left this row's result: the note [`ToolProgress::cancelled`] writes,
+/// which said "user" in older rows.
 fn cancelled_result(content: &str) -> bool {
-    content.lines().last().is_some_and(|l| l.starts_with("Cancelled by user"))
+    content.lines().last().is_some_and(|l| l.starts_with("Cancelled by the human") || l.starts_with("Cancelled by user"))
 }
 
 /// The path a `read` call's arguments name, whichever key it used.
@@ -347,13 +348,13 @@ impl ToolProgress {
 
     /// `(duration_ms, tool message)` for a call dropped by a stop: the
     /// output it streamed, then how long it ran. A call that never started
-    /// (still queued for a slot) is just "Cancelled by user."
+    /// (still queued for a slot) is just "Cancelled by the human."
     pub(super) fn cancelled(&self) -> (Option<f64>, String) {
         let Some(started) = *self.started.lock().unwrap() else {
-            return (None, "Cancelled by user.".into());
+            return (None, "Cancelled by the human.".into());
         };
         let elapsed = started.elapsed().as_secs_f64();
-        let note = format!("Cancelled by user after {elapsed:.1} seconds.");
+        let note = format!("Cancelled by the human after {elapsed:.1} seconds.");
         let out = self.output.lock().unwrap();
         let cut = tail_start(&out.0, CANCELLED_OUTPUT_MAX_BYTES);
         let tail = out.0[cut..].trim_end();
@@ -920,7 +921,7 @@ mod tests {
         let base = ctx(dir.path());
         let mut state = AgentState::new(vec![ChatMessage::user("go")], String::new());
         state.messages.push(ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![read_call("t0", "crates/AGENTS.md")]), ..Default::default() }));
-        state.messages.push(ChatMessage::tool("t0", Some("read".into()), "Cancelled by user."));
+        state.messages.push(ChatMessage::tool("t0", Some("read".into()), "Cancelled by the human."));
         let r = ToolRunResult { text: "hello".into(), parts: None, mcp_app: None, duration_ms: None, permission: None, failed: false, ran: vec![] };
         push_result(&mut state, &read_call("t1", "crates/one/x.txt"), r, &base);
         let ChatMessage::Tool { content, .. } = &state.messages[3] else { panic!("a tool row") };

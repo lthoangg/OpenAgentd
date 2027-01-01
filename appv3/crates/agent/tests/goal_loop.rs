@@ -669,7 +669,7 @@ async fn resume_grants_more_turns_and_says_so() {
     let g = h.goal().await;
     assert_eq!((g.status.as_str(), g.pause_reason.as_deref(), g.turns_used), ("paused", Some(goal::reason::NO_PROGRESS), 3));
     let users = h.user_rows().await;
-    assert!(users[1].0.contains("The user resumed this goal."), "{}", users[1].0);
+    assert!(users[1].0.contains("The human resumed this goal."), "{}", users[1].0);
     assert!(!users[2].0.contains("resumed"));
 }
 
@@ -683,7 +683,7 @@ async fn clearing_an_idle_goal_releases_its_rules() {
     assert!(appv3_db::live_session_goal(&h.pool, &h.sid).await.unwrap().is_none());
     assert!(!h.notes(goal::GOAL_NOTE_KEY).await[0].pinned);
     let ended = h.notes(goal::GOAL_ENDED_KEY).await;
-    assert!(ended[0].content.as_deref().unwrap().contains("cleared by the user"));
+    assert!(ended[0].content.as_deref().unwrap().contains("cleared by the human"));
     // `update_goal` now fails.
     assert!(h.session.clear_goal(&h.sid).await.unwrap().is_none());
 }

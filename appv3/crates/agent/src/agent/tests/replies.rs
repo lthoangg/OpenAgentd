@@ -186,7 +186,7 @@ async fn empty_answers_to_the_users_message_end_the_turn_with_an_error() {
 
     let err = agent.run(vec![ChatMessage::user("what is 2+2")], run_opts(root.path(), None)).await.unwrap_err();
 
-    assert!(err.to_string().contains("empty response 4 times in a row, after the user's message"), "{err}");
+    assert!(err.to_string().contains("empty response 4 times in a row, after the human's message"), "{err}");
     assert_eq!(provider.calls.lock().unwrap().len(), 4);
 }
 
@@ -288,7 +288,7 @@ async fn thinking_only_replies_end_the_turn_after_the_retry_budget() {
 
     assert_eq!(provider.calls.lock().unwrap().len(), 4, "the first call and three retries");
     assert_eq!(thinking_notes_sent(&provider, 3), 3);
-    assert!(err.to_string().contains("empty response 4 times in a row, after the user's message"), "{err}");
+    assert!(err.to_string().contains("empty response 4 times in a row, after the human's message"), "{err}");
 }
 
 /// The give-up error still says what the model was answering.

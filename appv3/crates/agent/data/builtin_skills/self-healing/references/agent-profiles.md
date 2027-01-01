@@ -49,9 +49,9 @@ Instructions for this agent, in the second person.
 - **"Switch your model to X":** set `model:` (and `thinking_level:`) in
   `<CONFIG_DIR>/agents/openagentd.md`, or in the project's own
   `openagentd.md` when it has one. The current chat keeps its model: tell
-  the user to switch it in the composer's model picker.
+  the human to switch it in the composer's model picker.
 - **"Make me a <kind> agent":** ask only for what you cannot infer
-  (the model, if the user has no preference, is the default agent's),
+  (the model, if the human has no preference, is the default agent's),
   write the file with `patch`, and say where it is and that any agent can
   hand it work.
 - **A file from another agent app:** copy it in, then make sure it has

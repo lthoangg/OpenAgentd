@@ -84,7 +84,7 @@ export default {
       await expect(finished).toHaveCount(1)
       await label("Denied by your rule")
       const result = await toolResult(sessionId())
-      expect(result.startsWith('Error: Denied by the user\'s permission rule "shell: deny"'), result).toBe(true)
+      expect(result.startsWith('Error: Denied by the human\'s permission rule "shell: deny"'), result).toBe(true)
     })
 
     await step("an email-style connector call waits on a card, with the rule and Always allow's rule", async () => {
@@ -124,7 +124,7 @@ export default {
       await card.getByRole("button", { name: "Deny", exact: true }).click()
       await expect(finished).toHaveCount(3)
       await label("Denied by you")
-      expect(await toolResult(sessionId())).toBe(`Error: The user denied this call. They said: Send it to me first ${run}`)
+      expect(await toolResult(sessionId())).toBe(`Error: The human denied this call. They said: Send it to me first ${run}`)
     })
 
     await step("a plugin's ask opens a card that names the plugin, with no Always allow", async () => {

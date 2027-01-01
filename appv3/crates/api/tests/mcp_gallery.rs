@@ -161,7 +161,7 @@ async fn the_gallery_comes_from_the_marketplace_list() {
     assert!(!default.contains("- Notes (notes)"), "the gallery is not listed unasked: {default}");
     assert!(default.trim_end().ends_with("ready-made connectors are not added yet (Settings → Connectors shows them too): list them with status=['available']."), "{default}");
     let available = servers(json!("available")).await.unwrap();
-    assert!(available.starts_with("Ready-made connectors the user can turn on") && available.contains("- Notes (notes) — signs in"), "{available}");
+    assert!(available.starts_with("Ready-made connectors the human can turn on") && available.contains("- Notes (notes) — signs in"), "{available}");
     assert!(!available.contains("- docs (http"), "{available}");
     assert_eq!(servers(json!(["disabled"])).await.unwrap().lines().next(), Some("No disabled MCP servers in mcp.json."));
     let both = servers(json!(["active", "available"])).await.unwrap();

@@ -61,3 +61,11 @@ export function submittedPlanRevision(result: string | undefined): number | null
 export function isUserGated(block: { toolName?: string; toolArgs?: string }): boolean {
   return isAskHuman(block.toolName) || isPlanSubmission(block.toolName, block.toolArgs) || opensConfirmation(block.toolName, block.toolArgs)
 }
+
+/**
+ * A call's stored result while its question waits for an answer
+ * (``questions::PLACEHOLDER_RESULT``); older rows say "user".
+ */
+export function isWaitingResult(result: string): boolean {
+  return /^Waiting for the (?:human|user) to answer/.test(result)
+}

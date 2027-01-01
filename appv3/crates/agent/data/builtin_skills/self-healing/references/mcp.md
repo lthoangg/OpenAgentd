@@ -1,13 +1,13 @@
 # MCP servers
 
-MCP servers are global: the agent the user chats with has one `mcp` tool for all of them.
+MCP servers are global: the agent the human chats with has one `mcp` tool for all of them.
 `action='search'` finds a server's tools and returns their input schemas;
 `action='call'` runs one by `server`, `tool` and `arguments`; search results
 mark the tools the server declares `readOnlyHint: true`. Agents started with
 `team` have the same `mcp` tool.
 
-The app calls an MCP server a connector: the user sees them under Settings →
-Connectors and in the message box's "+" menu. Use that word with the user.
+The app calls an MCP server a connector: the human sees them under Settings →
+Connectors and in the message box's "+" menu. Use that word with the human.
 
 ## See what is configured
 
@@ -20,7 +20,7 @@ of reading `mcp.json` or calling the API: only it knows each server's state.
 `['disabled']`, or `['available']`: the ready-made connectors from the gallery
 not added yet, each with how to add it. Combine them, e.g.
 `['active', 'available']`. Without `status` it lists active and disabled
-servers, and the gallery is one line with a count. When the user asks for a
+servers, and the gallery is one line with a count. When the human asks for a
 known service ("connect Notion"), check `status=['available']` first.
 
 ## Add, change or remove a server
@@ -37,7 +37,7 @@ saving its servers here.
 - `mcp(action='remove', server='<name>')` deletes one.
 - To disable or enable, `save` the same entry with `"enabled": false` / `true`.
 
-The call does not apply the change: it shows the user a card with what will run
+The call does not apply the change: it shows the human a card with what will run
 or connect, and pauses until they choose **Apply** or **Cancel**. The result
 says what happened, and the server's state. Don't call it again unless they ask.
 In a scheduled or goal turn nobody is there to confirm, so it is refused.
@@ -61,8 +61,8 @@ In a scheduled or goal turn nobody is there to confirm, so it is refused.
 
 ## Secrets and sign-in
 
-Never ask the user to paste a token into the chat, and never put one in
-`config`. Save the entry without it, then tell the user where to enter it:
+Never ask the human to paste a token into the chat, and never put one in
+`config`. Save the entry without it, then tell the human where to enter it:
 
 - A token in `env` or `headers` → Settings → Connectors → the server → edit. A
   `${NAME}` reference (for example `"Authorization": "Bearer ${GITHUB_TOKEN}"`)
@@ -71,10 +71,10 @@ Never ask the user to paste a token into the chat, and never put one in
   the entry is saved, and `mcp.json` keeps a `${NAME}` reference to it; both
   show as `********` in `servers`.
 - OAuth needs nothing in `config`: an http or sse server that asks for sign-in
-  goes to `auth_required`, and the user clicks **Sign in** in Settings → Connectors
+  goes to `auth_required`, and the human clicks **Sign in** in Settings → Connectors
   (OpenAgentd registers itself with the server). Its tools appear once they
   have. Add `"oauth": {"client_id": …, "client_secret": …}` only when the
-  server's provider requires an app the user registered. A server with an
+  server's provider requires an app the human registered. A server with an
   `Authorization` header uses that header instead.
 
 If a server fails to start, `servers` shows the error; fix the entry with `save`.
@@ -85,14 +85,14 @@ A repository can ship servers for everyone who opens it in
 `<project>/.agents/mcp.json`: the same entries as above, under `servers` (or
 `mcpServers`, so another client's `.mcp.json` can be copied in as it is). A
 stdio server runs in the project folder. Write or edit that file with `patch`
-when the user wants servers for this project only, or shared with their team;
+when the human wants servers for this project only, or shared with their team;
 `save` and `remove` do not apply to it. The file is committed, so never write
-a secret in it: use a `${NAME}` the user sets in their environment (a model
+a secret in it: use a `${NAME}` the human sets in their environment (a model
 provider's stored key is not read for these servers).
 
-They run only in that workspace, and only once the user approves each one as
+They run only in that workspace, and only once the human approves each one as
 its entry is: searching or calling one that waits (`needs_approval` in
-`servers`) shows the user a card with what it runs or connects to and the
+`servers`) shows the human a card with what it runs or connects to and the
 `${NAME}` variables it reads. A changed entry asks again. In a scheduled or
 goal turn nobody is there to approve, so it is refused. Inside the project a
 server there takes the place of a global one with the same name.

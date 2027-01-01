@@ -182,7 +182,7 @@ fn save_plan(dir: &Path, target: PlanTarget, parsed: &PlanArgs) -> Result<String
         _ => format!("Plan saved as revision {} ({lines} line{plural}) at {}.", doc.revision, doc.display_path()),
     };
     if out.included_user_edits {
-        text.push_str(" This revision includes the user's edits.");
+        text.push_str(" This revision includes the human's edits.");
     }
     tracing::info!("plan_saved dir={} revision={} path={}", dir.display(), doc.revision, doc.path.display());
     Ok(text)
@@ -261,11 +261,11 @@ impl PlanTool {
 fn agent_only_submit_text(sender: Option<&Value>, path: &str) -> String {
     let name = sender.and_then(|s| s.get("workspace_name")).and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("another workspace");
     let reply = sender.and_then(|s| s.get("reply")).is_some_and(|v| lax_bool(v).unwrap_or(false));
-    let head = format!("Not submitted for review: the agent in workspace '{name}' sent this request, and the user is not following this session.");
+    let head = format!("Not submitted for review: the agent in workspace '{name}' sent this request, and the human is not following this session.");
     if reply {
         format!("{head} End your turn with the plan (or its path, {path}) as your final answer; it goes back to that agent, which replies with a follow-up in this session.")
     } else {
-        format!("{head} No reply was asked for, so nothing goes back to it: the plan stays saved at {path} for the user. Say so in your final answer.")
+        format!("{head} No reply was asked for, so nothing goes back to it: the plan stays saved at {path} for the human. Say so in your final answer.")
     }
 }
 
@@ -363,7 +363,7 @@ mod tests {
         assert_eq!(
             refused.to_string(),
             format!(
-                "The user edited the plan since you last saw it (revision 2). Read {} and apply your change with action \"edit\", or call write again to replace their version.",
+                "The human edited the plan since you last saw it (revision 2). Read {} and apply your change with action \"edit\", or call write again to replace their version.",
                 path.display()
             )
         );
@@ -372,7 +372,7 @@ mod tests {
 
         std::fs::write(&path, "# P\n1. mine\n2. theirs").unwrap();
         let merged = save_plan(d.path(), PlanTarget::DataDir, &args(json!({"action": "edit", "edits": [{"old": "mine", "new": "ours"}]}))).unwrap();
-        assert!(merged.ends_with(" This revision includes the user's edits."), "{merged}");
+        assert!(merged.ends_with(" This revision includes the human's edits."), "{merged}");
     }
 
     #[test]

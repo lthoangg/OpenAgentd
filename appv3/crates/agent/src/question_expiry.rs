@@ -79,10 +79,10 @@ pub fn expired_text(action: NoReplyAction, window: Duration) -> String {
     let head = format!("No reply in {minutes} minute{}; the question expired.", if minutes == 1 { "" } else { "s" });
     match action {
         NoReplyAction::Stop => format!(
-            "{head} Do only the remaining work that does not depend on the answer, then end your turn: say what you finished and ask the question again in your reply. The user will answer in a message."
+            "{head} Do only the remaining work that does not depend on the answer, then end your turn: say what you finished and ask the question again in your reply. The human will answer in a message."
         ),
         NoReplyAction::Recommend => format!(
-            "{head} Go on with the options you recommended (or your best judgment where you recommended none), and state the assumptions you made so the user can correct them. Don't do anything destructive or public without an answer."
+            "{head} Go on with the options you recommended (or your best judgment where you recommended none), and state the assumptions you made so the human can correct them. Don't do anything destructive or public without an answer."
         ),
     }
 }

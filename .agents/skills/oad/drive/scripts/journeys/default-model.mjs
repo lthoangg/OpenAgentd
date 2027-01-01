@@ -18,7 +18,7 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
 
   await step("the first model choice wrote the default agent's profile", async () => {
     expect(profile()).toContain("model: local:stub")
-    expect(profile()).toContain("Work on the user's code")
+    expect(profile()).toContain("Work on the human's code")
     expect(await api("GET", "/agent/settings")).toEqual({ model: "local:stub", thinking_level: null })
   })
 

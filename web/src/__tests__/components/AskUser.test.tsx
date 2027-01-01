@@ -38,7 +38,7 @@ import { questionCardOf, openQuestion } from '@/stores/useAgentStore/question-st
 import { linkOf } from '@/stores/useAgentStore/link-state'
 
 const PLACEHOLDER =
-  'Waiting for the user to answer. Do not continue until their reply arrives.'
+  'Waiting for the human to answer. Do not continue until their reply arrives.'
 
 const QUESTION: PendingQuestion = {
   id: 'q-1',
@@ -213,7 +213,7 @@ describe('AskUser — resolved state', () => {
 
     expect(screen.getByText('Which package manager?')).toBeInTheDocument()
     expect(screen.getByText('bun')).toBeInTheDocument()
-    expect(container.textContent).not.toContain('Waiting for the user')
+    expect(container.textContent).not.toContain('Waiting for the human')
   })
 
   it('reports a dismissal', () => {
@@ -254,8 +254,8 @@ describe('AskUser — resolved state', () => {
       <AskUser
         toolCallId="call-1"
         result={
-          'User has answered your questions: "Which package manager?"="pnpm". ' +
-          "Continue with the user's answers in mind."
+          'The human has answered your questions: "Which package manager?"="pnpm". ' +
+          "Continue with the human's answers in mind."
         }
       />,
     )
@@ -274,7 +274,7 @@ describe('AskUser — resolved state', () => {
         name="ask_user"
         toolCallId="call-1"
         done
-        result={'User has answered your questions: "Which package manager?"="pnpm". ' + "Continue with the user's answers in mind."}
+        result={'The human has answered your questions: "Which package manager?"="pnpm". ' + "Continue with the human's answers in mind."}
       />,
     )
 
@@ -426,7 +426,7 @@ describe('AskUser — closed without an answer', () => {
   })
 
   it('reads a superseded resolution back from the persisted sentence', () => {
-    renderFromRow('Superseded — the user sent a new instruction instead of answering.')
+    renderFromRow('Superseded — the human sent a new instruction instead of answering.')
 
     expect(screen.getByText(/superseded/i)).toBeInTheDocument()
     expect(screen.getByText('Which package manager?')).toBeInTheDocument()

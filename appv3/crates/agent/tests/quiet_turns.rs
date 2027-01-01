@@ -82,13 +82,13 @@ async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
     session.wait_turn_finished().await;
     let (completed, notified) = turn_end(&mut global, &sid).await;
     assert!(completed.get("quiet").is_none(), "{completed}");
-    assert!(notified, "the user's turn notifies");
+    assert!(notified, "the human's turn notifies");
 
     // An agent-only turn: the question goes back as guidance, not to the user.
     session.handle_user_message(request("Add a dead-letter queue.")).await.unwrap();
     session.wait_turn_finished().await;
     let (_, notified) = turn_end(&mut global, &sid).await;
-    assert!(!notified, "no question reaches the user");
+    assert!(!notified, "no question reaches the human");
     assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_none());
     let results: Vec<(Option<String>,)> = sqlx::query_as("SELECT content FROM session_messages WHERE session_id = ? AND role = 'tool' ORDER BY seq")
         .bind(appv3_db::codec::db_id(&sid))
@@ -96,7 +96,7 @@ async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
         .await
         .unwrap();
     let guidance = results.last().and_then(|r| r.0.clone()).unwrap_or_default();
-    assert!(guidance.contains("The user is not following this session") && guidance.contains("'app'"), "{guidance}");
+    assert!(guidance.contains("The human is not following this session") && guidance.contains("'app'"), "{guidance}");
     assert!(guidance.contains("No reply was asked for"), "reply=false: decide and state assumptions: {guidance}");
 
     // The user writes in: their turn's question reaches them.

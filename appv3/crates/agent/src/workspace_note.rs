@@ -215,7 +215,7 @@ pub(crate) fn is_chat(path: &str) -> bool {
 }
 
 /// Said in Chat, which runs the coding prompt too.
-const CHAT_LINE: &str = "This is a Chat session, not a project: help with whatever the user asks. The root is the user's Chat folder (by default their home directory), not a repository to explore, test, or follow conventions for, unless the user points you at files in it.";
+const CHAT_LINE: &str = "This is a Chat session, not a project: help with whatever the human asks. The root is the human's Chat folder (by default their home directory), not a repository to explore, test, or follow conventions for, unless the human points you at files in it.";
 
 /// The first note a session gets.
 pub fn first_note(workspace: &str, chat: bool) -> String {

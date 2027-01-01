@@ -192,7 +192,7 @@ fn ended_text(status: &str, replaced: bool) -> String {
     if replaced {
         return crate::prompts::s("goal_replaced").replace("{status}", status);
     }
-    let why = if status == GOAL_ACHIEVED { "achieved" } else { "cleared by the user" };
+    let why = if status == GOAL_ACHIEVED { "achieved" } else { "cleared by the human" };
     crate::prompts::s("goal_ended").replace("{status}", status).replace("{why}", why)
 }
 

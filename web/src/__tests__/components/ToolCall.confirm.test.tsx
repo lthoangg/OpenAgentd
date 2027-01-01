@@ -20,7 +20,7 @@ import type { PendingQuestion } from '@/api/question-types'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
 
-const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
+const PLACEHOLDER = 'Waiting for the human to answer. Do not continue until their reply arrives.'
 const SAVE_ARGS = JSON.stringify({ action: 'save', server: 'excalidraw', config: { transport: 'http', url: 'https://mcp.excalidraw.com', enabled: true } })
 
 const CONFIRM: PendingQuestion = {

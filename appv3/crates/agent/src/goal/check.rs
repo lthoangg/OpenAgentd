@@ -258,7 +258,7 @@ fn command_exit_step(exit: &Value) -> Step {
     let code = |k: &str| exit.get(k).and_then(Value::as_i64).map(|c| c as i32);
     let (outcome, finished) = match exit.get("end").and_then(Value::as_str).unwrap_or("") {
         "timed_out" => ("timed out at its limit".to_string(), true),
-        "stopped_by_user" => ("stopped by the user".to_string(), false),
+        "stopped_by_user" => ("stopped by the human".to_string(), false),
         _ if exit.get("succeeded").and_then(Value::as_bool).unwrap_or(false) => ("succeeded".to_string(), true),
         _ => (format!("failed, exit code {}", appv3_tools::shell::format_exit_code(code("exit_code"), code("signal"))), true),
     };
@@ -558,7 +558,7 @@ impl AgentSession {
                     local.check.try_apply(CheckEvent::Reset);
                     pause(&mut goal, reason::CHECK_FAILED, Some(why.clone()));
                     format!(
-                        "{CHECK_FAILED_PREFIX} {why}\nThe check failed {MAX_CHECK_FAILURES} times in a row, so the goal is paused until the user resumes it. Summarize what is done and what remains."
+                        "{CHECK_FAILED_PREFIX} {why}\nThe check failed {MAX_CHECK_FAILURES} times in a row, so the goal is paused until the human resumes it. Summarize what is done and what remains."
                     )
                 } else {
                     format!("{CHECK_FAILED_PREFIX} {why}\nThe claim was neither accepted nor rejected, and the goal stays active. Make sure the evidence shows in this conversation, then claim completion again.")
@@ -573,7 +573,7 @@ impl AgentSession {
         let text = if verdict.met {
             end(&mut goal, GoalEvent::Achieve);
             format!(
-                "The check confirmed the goal is met: {}\nThe goal is achieved. Stop goal work and give the user a short summary of what was done and how it was verified.",
+                "The check confirmed the goal is met: {}\nThe goal is achieved. Stop goal work and give the human a short summary of what was done and how it was verified.",
                 verdict.reason
             )
         } else {
@@ -604,7 +604,7 @@ impl AgentSession {
         let goal = save(&self.pool, &goal).await.map_err(err)?;
         tracing::info!("goal_blocked session_id={} goal_id={}", sid, goal.id);
         publish(&sid, Some(&goal));
-        Ok("The goal is paused as blocked until the user resumes it. Tell the user what blocks you and what you need.".into())
+        Ok("The goal is paused as blocked until the human resumes it. Tell the human what blocks you and what you need.".into())
     }
 
     /// One check request; returns the verdict (`None` when the reply had
@@ -699,9 +699,9 @@ impl AgentSession {
     }
 }
 
-const NO_GOAL: &str = "There is no goal. update_goal only works while a goal runs a plan the user approved with \"Approve and keep going\".";
-const PAUSED_GOAL: &str = "The goal is paused, so no completion check runs until the user resumes it. Stop goal work and summarize what is done and what remains.";
-const PAUSED_DURING_CHECK: &str = "The user paused the goal while the check ran, so it stays paused. Stop goal work and summarize what is done and what remains.";
+const NO_GOAL: &str = "There is no goal. update_goal only works while a goal runs a plan the human approved with \"Approve and keep going\".";
+const PAUSED_GOAL: &str = "The goal is paused, so no completion check runs until the human resumes it. Stop goal work and summarize what is done and what remains.";
+const PAUSED_DURING_CHECK: &str = "The human paused the goal while the check ran, so it stays paused. Stop goal work and summarize what is done and what remains.";
 const CHECK_RUNNING: &str = "A completion check is already running for this goal. Wait for its verdict instead of claiming again.";
 const GOAL_GONE: &str = "The goal was cleared while the check ran. Stop goal work.";
 
@@ -712,7 +712,7 @@ fn reject(goal: &mut SessionGoal, why: &str) -> String {
     if goal.rejected_claims >= MAX_REJECTED_CLAIMS {
         pause(goal, reason::UNVERIFIED, None);
         format!(
-            "{REJECTED_PREFIX} {why}\nIt rejected {} claims in a row, so the goal is paused until the user resumes it. Summarize what is done and what remains.",
+            "{REJECTED_PREFIX} {why}\nIt rejected {} claims in a row, so the goal is paused until the human resumes it. Summarize what is done and what remains.",
             goal.rejected_claims
         )
     } else {

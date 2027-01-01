@@ -36,11 +36,11 @@ pub const DEFAULT_MAX_TOKEN_LENGTH: i64 = 16_000;
 pub const MIN_SUMMARY_TOKENS: i64 = 1_024;
 pub const DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY: usize = 4;
 /// Ends the summary request when the user wrote nothing after the earlier note.
-const NO_NEW_PROMPT_RULE: &str = "The user has sent no new message since the earlier handoff note: keep its latest user request unchanged and update only its status.";
+const NO_NEW_PROMPT_RULE: &str = "The human has sent no new message since the earlier handoff note: keep its latest human request unchanged and update only its status.";
 /// Follows the `runtime_notes` prompt, which names the user-role messages
 /// the user did not write. The summariser otherwise quoted a Code-mode note
 /// or a goal reminder as the user's latest request.
-const RUNTIME_NOTES_RULE: &str = "Never quote or record them as the user's words.";
+const RUNTIME_NOTES_RULE: &str = "Never quote or record them as the human's words.";
 /// Longest latest request repeated in the summary request; the full text is
 /// in the conversation above it.
 const MAX_LATEST_PROMPT_CHARS: usize = 4_000;
@@ -87,8 +87,8 @@ fn latest_prompt_hint(latest: &LatestPrompt) -> String {
         LatestPrompt::Wrote(text) => {
             let head = crate::util::head_chars(text, MAX_LATEST_PROMPT_CHARS);
             let cut = if head.len() < text.len() { "\n[…cut; the full message is in the conversation above]" } else { "" };
-            let quoted = crate::goal::fence(head, &["latest_user_message"]);
-            format!("{notes}\nThe user's most recent message, which is their latest request:\n<latest_user_message>\n{quoted}{cut}\n</latest_user_message>")
+            let quoted = crate::goal::fence(head, &["latest_human_message"]);
+            format!("{notes}\nThe human's most recent message, which is their latest request:\n<latest_human_message>\n{quoted}{cut}\n</latest_human_message>")
         }
         LatestPrompt::NoneSinceSummary => format!("{notes}\n{NO_NEW_PROMPT_RULE}"),
         LatestPrompt::Unknown => notes,

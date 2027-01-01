@@ -33,11 +33,11 @@ folder as `dev.openagentd/plugin.ts` and move its exports into `export default`.
 - Plugin tools are not in the tool list. Agents reach them through the `mcp`
   tool with the plugin's name as the server: `action: "search"` finds them and
   returns their schemas, `action: "call"` runs one; search results mark the
-  tools declared `readOnly`. An MCP server in the user's `mcp.json` with the
+  tools declared `readOnly`. An MCP server in the human's `mcp.json` with the
   plugin's name hides its tools; pick plugin names that do not clash.
 - Plugin MCP servers are managed by their plugin: the `mcp` tool cannot change
   or remove them, and they go on and off with the plugin. One that asks for
-  sign-in shows **Sign in** in Settings → Connectors, like the user's own servers.
+  sign-in shows **Sign in** in Settings → Connectors, like the human's own servers.
 
 ### Manifest and permissions
 
@@ -82,16 +82,16 @@ it needs: `net` (hosts, or `true`), `listen`, `fs` (absolute folders),
 `subprocess` (program names), `env` (variable names), `workspace` (`"read"`
 or `"write"`: a tool's `ctx.files.read/write/exists(path)` in the workspace of
 the session calling it), `credentials` (provider ids such as `openai`,
-`googlegenai`, `codex`: `credentials.get(id)` returns the user's saved
+`googlegenai`, `codex`: `credentials.get(id)` returns the human's saved
 `{ apiKey }` or ChatGPT sign-in `{ accessToken, accountId }`). A call outside
 them throws an error naming the permission to add. MCP servers are **not**
-sandboxed: they run with the user's permissions, like any program.
+sandboxed: they run with the human's permissions, like any program.
 
 The official marketplace lists only plugins whose code lives in the
 `openagentd/plugins` repository under `plugins/<id>/`. Add the code there
 first, then list the merged commit with `source`
 `https://github.com/openagentd/plugins.git` and `path: "plugins/<id>"`; a
-third-party source is refused. For the user's own marketplace, `agentd plugin
+third-party source is refused. For the human's own marketplace, `agentd plugin
 add <git-url>` remains available.
 
 For binary data, `fetch(url, { binary: true })` makes `await res.base64()`
@@ -99,7 +99,7 @@ exact, `multipart: [{ name, value } | { name, filename, contentType, base64 }]`
 sends a form with files, and `ctx.files.read/write(path, …, { encoding: "base64" })`
 moves bytes without decoding them in the plugin.
 
-A tool's `ctx.signal` aborts when the user stops the session. Pass it to
+A tool's `ctx.signal` aborts when the human stops the session. Pass it to
 `fetch`, `sleep` and `subprocess.run` (`{ signal: ctx.signal }`) to end a request,
 a wait or a program (with its children) at once; each then throws an `AbortError`.
 
@@ -156,7 +156,7 @@ Declare them in `plugin.json`, next to `permissions`:
 - A **command** shows in the command palette; `run` names a function of the
   code's `commands` export: `commands: { draftNotes(ctx) { … } }`. `ctx` has
   `settings`, `workspace`, `toast(text)`, `openPanel(id)` and
-  `composeMessage(text)` (it fills the composer; the user sends it).
+  `composeMessage(text)` (it fills the composer; the human sends it).
 - A **panel** is a tab in the canvas showing `dev.openagentd/<entry>`
   in a sandboxed frame. It speaks the MCP Apps protocol (`ui/initialize`, then
   `tools/call`) and reaches only this plugin's tools. `csp` lists the https
@@ -168,7 +168,7 @@ Declare them in `plugin.json`, next to `permissions`:
 - **Keybindings** give commands a default key:
   `"keybindings": [{ "command": "draft", "key": "Mod+Alt+R" }]`. A key must
   hold `Mod` (⌘ on macOS, Ctrl elsewhere) or `Ctrl`, so it never fires while
-  someone types. The user can change or remove it in Settings → Keyboard
+  someone types. The human can change or remove it in Settings → Keyboard
   shortcuts (`<CONFIG_DIR>/keybindings.json`), and their key always wins.
 - **Themes** restyle the app: `"themes": [{ "id": "night", "path":
   "themes/night.json" }]`, a file in `dev.openagentd/` shaped
@@ -177,9 +177,9 @@ Declare them in `plugin.json`, next to `permissions`:
   `"drift": true` in `wash` moves the gradient slowly (still under Reduce
   motion, and in OpenAgentd releases before it).
   `light` and `dark` hold the app's colour tokens (unknown ones are ignored
-  with a warning, missing ones keep Paper's); the user picks a light and a
+  with a warning, missing ones keep Paper's); the human picks a light and a
   dark theme in Settings → Appearance and their mode chooses between them.
-  A user's own theme file goes in `<CONFIG_DIR>/themes/`.
+  A human's own theme file goes in `<CONFIG_DIR>/themes/`.
 
 A complete example is the `release-notes` plugin in the OpenAgentd repository
 (`appv3/crates/plugins/tests/fixtures/release-notes`).
@@ -194,7 +194,7 @@ Use the `agentd plugin` command from `shell`:
    `user@host:path`, `file://`; `--path <subfolder>` when the plugin is not at
    the root), or `agentd plugin add <name>` for a marketplace plugin. From
    `shell` it only prints the summary and exits with status 2.
-   **Show that summary to the user**: skills, the exact command or URL of each
+   **Show that summary to the human**: skills, the exact command or URL of each
    MCP server, the permissions, the tools. When it lists MCP servers,
    permissions or tools, ask before installing, even when they asked for the
    install: MCP servers run unsandboxed. A plugin with only skills can go
@@ -204,7 +204,7 @@ Use the `agentd plugin` command from `shell`:
    that commit, and `--sha256 <hex>` refuses files with another fingerprint.
    Keep both exactly
    as given, on the `--yes` run too. When it refuses with "do not match", the
-   files are not what the marketplace listed: tell the user, and never retry
+   files are not what the marketplace listed: tell the human, and never retry
    without the pins or with the value it got.
 3. `agentd plugin list` shows each plugin and its state;
    `agentd plugin remove <name>` deletes the folder and keeps its data.
@@ -216,12 +216,12 @@ Use the `agentd plugin` command from `shell`:
    panel origin, and no new files when it runs a local MCP server); the
    previous version is put back if the new one does not load, and not tried
    again. One that asks for more waits: `agentd plugin update <name>` shows
-   what it asks for; ask the user, then run it with `--yes`. Plugins added
-   from a folder or a git URL never update; the user turns updates off in
+   what it asks for; ask the human, then run it with `--yes`. Plugins added
+   from a folder or a git URL never update; the human turns updates off in
    Settings → Plugins.
 
 In the desktop app `agentd` lives inside the app, and `shell` adds its folder
-to the front of `PATH`, before any `agentd` the user installed. The user's own terminal does not have it: for them, give
+to the front of `PATH`, before any `agentd` the human installed. The human's own terminal does not have it: for them, give
 the full path that `command -v agentd` prints. From `shell` the CLI cannot ask
 the app's server: it listens on another port, or refuses the CLI because the
 shell gets no access key. So the commands report that no server answered or
@@ -241,9 +241,9 @@ reloads the folders, and shows each plugin's contents and errors.
 - `tool.before(input, { args })` — mutate `args`; throwing aborts the call and
   the error becomes the tool result. Or return a decision: `{ action: "deny",
   reason }` refuses the call with `reason` as its result, `{ action: "modify",
-  args }` replaces the arguments, and `{ action: "ask", reason }` shows the user
+  args }` replaces the arguments, and `{ action: "ask", reason }` shows the human
   an approval card (Allow once / Deny) with `reason` before the call runs. An
-  ask cannot be silenced by the user's permission rules, and with nobody there
+  ask cannot be silenced by the human's permission rules, and with nobody there
   to answer (a scheduled task, a goal, a sub-agent) the call is refused. A
   permission rule that denies still wins over an ask.
 - `tool.after(input, { output })` — replace `output` to change what the model sees.
@@ -263,13 +263,13 @@ provider's), `label`, `description`, `kind` (`"api_key"` or `"oauth"`; `oauth`
 also needs `login`), and `build(ctx)`, which returns either
 `{ base: "anthropic", options: {...} }` to reuse the built-in Anthropic client,
 or `{ base: "http", request, streamParser, parseResponse }` for a custom
-protocol. Declare `credentials` fields so the user can fill them in Settings →
+protocol. Declare `credentials` fields so the human can fill them in Settings →
 Models & keys; the code reads only its own provider's values, and an exported
 variable only when `permissions.env` lists it. Models are then addressed as
 `<id>:<model>`.
 
 By default a provider plugin has one credential. Set
-`supportsMultipleCredentials: true` to let users add several accounts or keys
+`supportsMultipleCredentials: true` to let humans add several accounts or keys
 that rotate like the built-in providers; `build(ctx)` then gets
 `ctx.credentialId`. An OAuth plugin's `login(emit, ctx)` and
 `oauthCallback(code, emit, ctx)` receive `ctx.credentials`: `readOAuth()`

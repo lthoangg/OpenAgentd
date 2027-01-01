@@ -922,7 +922,7 @@ async fn pending_question_round_trip() {
     // Second resolution loses the race.
     assert!(resolve_pending_question(&pool, &q.id, "answered", Some(&answers)).await.unwrap().is_none());
     let win = llm_window_rows(&pool, &s.id, true).await.unwrap();
-    assert_eq!(win.last().unwrap().content.as_deref(), Some("User has answered your questions: \"Proceed?\"=\"Yes\". Continue with the user's answers in mind."));
+    assert_eq!(win.last().unwrap().content.as_deref(), Some("The human has answered your questions: \"Proceed?\"=\"Yes\". Continue with the human's answers in mind."));
 }
 
 #[tokio::test]

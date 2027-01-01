@@ -28,6 +28,7 @@ import { createPortal } from 'react-dom'
 import { getPlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { formatChord, parseAriaKeys } from '@/lib/keyboard/chord'
+import { repeatsVisibleText } from '@/lib/repeats-visible-text'
 import { cn } from '@/lib/utils'
 import {
   OPEN_DELAY_MS,
@@ -125,6 +126,7 @@ export function TitleTooltipLayer() {
     }
     const open = (el: Element, text: string) => {
       clearTimer()
+      if (repeatsVisibleText(el, text)) return
       if (!openRef.current) noteTooltipOpened()
       openRef.current = true
       setTip({ text, anchor: el })

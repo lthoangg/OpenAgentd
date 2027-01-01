@@ -124,6 +124,9 @@ and only after the names beside it.
 
 #### Shortcuts in menus and tooltips
 
+A tooltip names an icon or completes a cut name. One that only repeats what
+its element shows in full never opens (`lib/repeats-visible-text`).
+
 Menus show the shortcut of every item that has one, and a tooltip with a
 shortcut reads `Name (⌘X)`. A button with a key names it once, in
 `aria-keyshortcuts` (`IconButton` / `CloseButton` take `shortcut`), and its

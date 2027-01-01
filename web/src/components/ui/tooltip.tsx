@@ -28,7 +28,8 @@
  * scroll closes it. A button that appears under a resting pointer (a dialog
  * closed with Escape, the sidebar brought back with its key) opens nothing
  * until the pointer moves. Focus opens it only for keyboard focus
- * (``:focus-visible``), never after a click. Touch shows none.
+ * (``:focus-visible``), never after a click. Touch shows none. A hint that
+ * only repeats what its trigger shows in full never opens.
  */
 import {
   createContext,
@@ -53,6 +54,7 @@ import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { usePresenceMotion, type PresencePose } from '@/components/ui/_use-presence-motion'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { DURATIONS_S } from '@/lib/motion'
+import { repeatsVisibleText } from '@/lib/repeats-visible-text'
 
 export const OPEN_DELAY_MS = 500
 export const WARM_MS = 300
@@ -152,6 +154,8 @@ interface TooltipCtx {
   hide: () => void
   leave: () => void
   anchorRef: RefObject<HTMLSpanElement | null>
+  /** The content, where it is plain text. */
+  textRef: RefObject<string | null>
   isMobile: boolean
 }
 const TooltipContext = createContext<TooltipCtx | null>(null)
@@ -169,6 +173,7 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
   const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLSpanElement>(null)
+  const textRef = useRef<string | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Removes the press and key listeners a pending hover armed. */
   const disarmRef = useRef<(() => void) | null>(null)
@@ -185,6 +190,7 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
   const show = () => {
     clearTimer()
     if (openRef.current) return
+    if (anchorRef.current && textRef.current && repeatsVisibleText(anchorRef.current, textRef.current)) return
     openRef.current = true
     openCount += 1
     setOpen(true)
@@ -251,7 +257,7 @@ function Tooltip({ children, className }: { children: ReactNode; className?: str
   }, [])
 
   return (
-    <TooltipContext.Provider value={{ id, open, hover, move, leave, show, hide, anchorRef, isMobile }}>
+    <TooltipContext.Provider value={{ id, open, hover, move, leave, show, hide, anchorRef, textRef, isMobile }}>
       {/* `min-w-0` is a no-op unless this span is itself a flex/grid item —
        * when it is (e.g. a truncated session title inside a flex row), it lets
        * the wrapper shrink instead of forcing the row wider than its parent.
@@ -330,7 +336,8 @@ const TOOLTIP_FROM: Record<Side, PresencePose> = {
 const VIEWPORT_MARGIN = 8
 
 function TooltipContent({ className, side = 'top', sideOffset = 8, children, ...props }: TooltipContentProps) {
-  const { id, open, anchorRef, isMobile } = useTooltip()
+  const { id, open, anchorRef, textRef, isMobile } = useTooltip()
+  useEffect(() => { textRef.current = typeof children === 'string' ? children : null })
   // Deferred unmount so the close animation plays before removal
   const { mounted, closing } = useDeferredUnmount(open, DURATIONS_S.fast * 1000)
   const contentRef = useRef<HTMLDivElement>(null)

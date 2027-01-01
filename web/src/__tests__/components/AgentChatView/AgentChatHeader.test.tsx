@@ -9,6 +9,7 @@ import { AgentChatHeader } from '@/components/AgentChatView/AgentChatHeader'
 import { queryKeys } from '@/queries/keys'
 import { headerProps } from '@/__tests__/helpers/chatview/header-props'
 import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
+import { OPEN_DELAY_MS } from '@/components/ui/tooltip'
 
 function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>> = {}) {
   const props = headerProps({ isMobile: true, ...overrides })
@@ -171,11 +172,14 @@ describe('AgentChatHeader', () => {
       expect(screen.getByText('Fix updater restart').closest(interactive)).toBeNull()
     })
 
-    it('shows the whole title in its tooltip, without a rename hint', async () => {
+    it('shows the whole of a cut title in its tooltip, without a rename hint', async () => {
       const user = userEvent.setup()
       renderHeader({ isMobile: false })
+      const title = screen.getByText('Fix updater restart')
+      Object.defineProperty(title, 'clientWidth', { configurable: true, value: 60 })
+      Object.defineProperty(title, 'scrollWidth', { configurable: true, value: 120 })
 
-      const tooltip = await hoverForTooltip(() => user.hover(screen.getByText('Fix updater restart')))
+      const tooltip = await hoverForTooltip(() => user.hover(title))
       expect(tooltip).toHaveTextContent('Fix updater restart')
       expect(tooltip).not.toHaveTextContent(/rename/i)
     })
@@ -288,7 +292,7 @@ describe('AgentChatHeader', () => {
     expect(await hoverForTooltip(() => user.hover(screen.getByText('Workspace A')))).toHaveTextContent('/Users/name/Workspace A')
   })
 
-  it('never leaks the home path into the chat workspace tooltip', async () => {
+  it('never shows the home path for the chat workspace, and no hint that repeats its name', async () => {
     const user = userEvent.setup()
     renderHeader({
       isMobile: false,
@@ -297,16 +301,11 @@ describe('AgentChatHeader', () => {
       sessionTitle: null,
     })
 
-    expect(await hoverForTooltip(() => user.hover(screen.getByText('Chat')))).toHaveTextContent('Chat')
+    await user.hover(screen.getByText('Chat'))
+    await new Promise((resolve) => setTimeout(resolve, OPEN_DELAY_MS + 50))
+    expect(screen.queryByRole('tooltip')).toBeNull()
     expect(screen.queryByText('/Users/name')).not.toBeInTheDocument()
   })
-
-
-
-
-
-
-
 
   it('opens the Review panel (terminal, find file, scheduled tasks) from the phone header in one tap', async () => {
     const onWorkspaceFiles = mock(() => {})

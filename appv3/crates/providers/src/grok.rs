@@ -38,8 +38,20 @@ fn token_claims(token: &str) -> Option<Value> {
     serde_json::from_slice(&crate::codex::b64_lenient(payload)?).ok()
 }
 
-/// The access token's `sub` claim (the xAI user id).
+/// The principal chosen on the consent screen (Grok Build's
+/// `peek_access_token_principal`): `(principal_type, principal_id)`.
+fn token_principal(token: &str) -> Option<(String, String)> {
+    let claims = token_claims(token)?;
+    let claim = |a: &str, b: &str| str_field(&claims, &[a, b]).map(String::from);
+    Some((claim("principal_type", "principalType")?, claim("principal_id", "principalId")?))
+}
+
+/// Who the access token acts as: the team for a team sign-in, else the `sub`
+/// claim (the xAI user id). It is the `x-userid` and the account's identity.
 pub(crate) fn token_subject(token: &str) -> Option<String> {
+    if let Some((_, team)) = token_principal(token).filter(|(kind, _)| kind == "Team") {
+        return Some(team);
+    }
     token_claims(token)?.get("sub")?.as_str().filter(|s| !s.is_empty()).map(String::from)
 }
 
@@ -172,8 +184,10 @@ impl GrokAuth {
         slot.save(self.to_doc(), sub.as_deref())
     }
 
+    /// Grok Build renews five minutes early, so a request never carries a
+    /// token that expires on the way.
     pub fn is_expired(&self) -> bool {
-        now_s() >= self.expires_at - 60.0
+        now_s() >= self.expires_at - 300.0
     }
 
     pub async fn refresh(&self, slot: &TokenSlot) -> Result<Self, RefreshError> {
@@ -190,13 +204,19 @@ impl GrokAuth {
             return Err(RefreshError::Value("Grok Build OAuth session cannot be refreshed. Reconnect it.".into()));
         };
         let url = format!("{ISSUER}/oauth2/token");
+        // A team session is renewed for the same principal.
+        let principal = token_principal(&source.access_token);
+        let mut form = vec![("grant_type", "refresh_token"), ("refresh_token", rt.as_str()), ("client_id", CLIENT_ID)];
+        if let Some((kind, id)) = &principal {
+            form.extend([("principal_type", kind.as_str()), ("principal_id", id.as_str())]);
+        }
         let mut attempt = 0;
         let r = loop {
             let res = shared_client()
                 .post(&url)
                 .header("x-grok-client-version", VERSION)
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .body(urlencode(&[("grant_type", "refresh_token"), ("refresh_token", &rt), ("client_id", CLIENT_ID)]))
+                .body(urlencode(&form))
                 .timeout(Duration::from_secs(15))
                 .send()
                 .await;
@@ -329,6 +349,9 @@ impl LlmProvider for GrokProvider {
         self.current().await?.stream(messages, tools, kwargs).await
     }
     async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        if !supports_web_search(cached_catalog().as_ref(), &self.model) {
+            return Err(ProviderError::Other(format!("{} has no web search on Grok Build; choose another model", self.model)));
+        }
         self.current().await?.web_search(query, max).await
     }
 }
@@ -352,7 +375,8 @@ fn positive_int(v: Option<&Value>) -> Option<u64> {
     v.and_then(|v| v.as_u64()).filter(|n| *n > 0)
 }
 
-/// One `/models` item → `{id, api_backend, context_window, context_windows, reasoning_efforts}`.
+/// One `/models` item → `{id, api_backend, context_window, context_windows,
+/// reasoning_efforts, supports_backend_search}`.
 fn normalize_model(item: &Value) -> Option<Value> {
     let id = str_field(item, &["id", "model", "modelId"])?;
     let windows: Vec<u64> =
@@ -365,12 +389,14 @@ fn normalize_model(item: &Value) -> Option<Value> {
         .flatten()
         .filter_map(|e| e.as_str().or_else(|| e.get("value").and_then(|v| v.as_str())).filter(|s| !s.is_empty()))
         .collect();
+    let backend_search = ["supports_backend_search", "supportsBackendSearch"].iter().find_map(|k| item.get(*k).and_then(|v| v.as_bool()));
     Some(json!({
         "id": id,
         "api_backend": str_field(item, &["api_backend", "apiBackend"]),
         "context_window": context_window,
         "context_windows": windows,
         "reasoning_efforts": efforts,
+        "supports_backend_search": backend_search,
     }))
 }
 
@@ -414,6 +440,12 @@ pub fn uses_responses(cat: Option<&Value>, model: &str) -> bool {
         Some(m) => m.get("api_backend").and_then(|v| v.as_str()) == Some("responses"),
         None => true,
     }
+}
+
+/// Whether the model takes server-side tools. Only an explicit `false` in the
+/// catalog says it does not.
+fn supports_web_search(cat: Option<&Value>, model: &str) -> bool {
+    catalog_entry(cat, model).and_then(|m| m.get("supports_backend_search")).and_then(|v| v.as_bool()) != Some(false)
 }
 
 const EFFORT_ORDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -622,11 +654,13 @@ pub async fn get_usage_for(slot: &TokenSlot) -> Result<Value, UsageError> {
     usage_from_payload(&payload, plan.as_deref())
 }
 
-/// The plan name Grok Build shows: `/settings` `subscription_tier_display`,
+/// The plan name Grok Build shows: `/settings` `subscription_tier_display`
+/// or `subscription_tier`,
 /// else the token's numeric `tier` claim, mapped as Grok Build's
 /// `jwt_tier_claim` does. An unknown number gives no name rather than a guess.
 fn plan_name(settings: &Value, token: &str) -> Option<String> {
-    if let Some(display) = settings.get("subscription_tier_display").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+    let served = ["subscription_tier_display", "subscription_tier"].iter().find_map(|k| settings.get(*k).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()));
+    if let Some(display) = served {
         return Some(display.into());
     }
     let name = match token_claims(token)?.get("tier")?.as_u64()? {
@@ -893,6 +927,7 @@ mod tests {
         let token = jwt(json!({"sub": "u", "tier": 6}));
         assert_eq!(plan_name(&json!({"subscription_tier_display": "X Plus"}), &token).as_deref(), Some("X Plus"));
         assert_eq!(plan_name(&json!({"subscription_tier_display": " "}), &token).as_deref(), Some("SuperGrok Lite"));
+        assert_eq!(plan_name(&json!({"subscription_tier": "SuperGrok"}), &token).as_deref(), Some("SuperGrok"));
         assert_eq!(plan_name(&Value::Null, &jwt(json!({"tier": 4}))).as_deref(), Some("X Premium+"));
         assert_eq!(plan_name(&Value::Null, &jwt(json!({"tier": 0}))).as_deref(), Some("Free"));
         assert_eq!(plan_name(&Value::Null, &jwt(json!({"tier": 42}))), None);
@@ -939,6 +974,26 @@ mod tests {
         assert_eq!(o["grok:grok-4.7"]["thinking"]["levels"], json!(["low", "medium", "high", "xhigh"]));
         assert_eq!(o["grok:grok-chat"]["limits"]["context_length"], 131072);
         assert!(o["grok:grok-chat"].get("thinking").is_none());
+    }
+
+    #[test]
+    fn web_search_is_refused_only_when_the_catalog_says_so() {
+        let cat =
+            cacheable_catalog(&json!({"data": [{"id": "grok-4.5", "supports_backend_search": false}, {"id": "grok-4.6", "supportsBackendSearch": true}, {"id": "grok-4.7"}]}));
+        assert!(!supports_web_search(Some(&cat), "grok-4.5"));
+        assert!(supports_web_search(Some(&cat), "grok-4.6"));
+        assert!(supports_web_search(Some(&cat), "grok-4.7"));
+        assert!(supports_web_search(None, "grok-4.5"));
+    }
+
+    #[test]
+    fn a_team_sign_in_acts_as_the_team() {
+        let team = jwt(json!({"sub": "user-1", "principal_type": "Team", "principal_id": "team-1"}));
+        assert_eq!(token_subject(&team).as_deref(), Some("team-1"));
+        let user = jwt(json!({"sub": "user-1", "principalType": "User", "principalId": "user-1"}));
+        assert_eq!(token_subject(&user).as_deref(), Some("user-1"));
+        assert_eq!(token_principal(&user), Some(("User".into(), "user-1".into())));
+        assert_eq!(token_principal(&jwt(json!({"sub": "user-1"}))), None);
     }
 
     #[test]

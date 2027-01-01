@@ -133,7 +133,7 @@
     "supports_prompt_cache_key": true,
     "metadata_source_provider": "xai",
     "oauth_command": "agentd auth grok",
-    "docs_url": "https://docs.x.ai/build/overview"
+    "docs_url": "https://docs.grok.com/build/overview"
   },
   {
     "id": "deepseek",

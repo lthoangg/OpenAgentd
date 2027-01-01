@@ -123,11 +123,12 @@ describe('Thinking', () => {
   })
 
   for (const isStreaming of [true, false]) {
-    it(`renders the trace inline in mono, not italic or as a quote (streaming=${isStreaming})`, () => {
+    it(`renders the trace inline in the normal font, not italic or as a quote (streaming=${isStreaming})`, () => {
       const { container } = render(<Thinking content={TRACE} isStreaming={isStreaming} />)
 
       const trace = screen.getByText('Read the config first.').closest('[data-thinking-trace]')
-      expect(trace?.className).toContain('font-mono')
+      expect(trace?.className).not.toContain('font-mono')
+      expect(trace?.className).toContain('text-(--color-text-muted)')
       expect(trace?.className).not.toContain('italic')
       expect(container.querySelector('.border-l')).toBeNull()
       // Section headers are bold so they scan as titles.

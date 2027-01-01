@@ -14,8 +14,8 @@ never knows less than the Changes tab.
   The same list after a reload. Each file opens its diff in the canvas.
 - No list to compare (a chat workspace, git missing): the footer falls back to
   the files the turn's `patch` calls name, as before.
-- The canvas button: while the canvas is hidden, a count of the uncommitted
-  files (the Changes tab's own query, `git-diff/files`), with the tip "Show
+- The canvas button: while the canvas is hidden, the number of uncommitted
+  files before its icon (the Changes tab's own query, `git-diff/files`), with the tip "Show
   canvas (⌘D) · 3 changed files". A phone's Canvas button carries the count too.
 - The desktop header line does not count them: `demo · title · main`.
 - The count refreshes when a turn ends and when the workspace's files change.

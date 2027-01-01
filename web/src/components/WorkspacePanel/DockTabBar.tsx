@@ -12,10 +12,11 @@
  * its clipped edge fades, so a cut tab never reads as a whole word.
  * Views (Git, Plan, Result…) come before a hairline and documents after it, as
  * in an editor; the preview tab is set in italics until it is kept.
- * Hiding the canvas lives on the header's toggle (and ⌘D).
+ * The strip's end is the Canvas button's (AgentChatView/CanvasButton, ⌘D),
+ * which stays in the window's corner whether the canvas shows or not.
  * While the canvas covers the chat, its strip is the panel's only header: it
  * takes the chat header's lead (``lead``, the traffic lights' room and the
- * sidebar's buttons) and its canvas toggle (``onHideCanvas``).
+ * sidebar's buttons).
  *
  * Tabs are plain buttons with ``aria-current`` rather than an ARIA
  * ``tablist`` (each has a sibling close button and a context menu, which
@@ -30,8 +31,9 @@
  * window, as the chat header does).
  */
 import { Fragment, useEffect, useReducer, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
-import { Check, ChevronDown, Maximize2, Minimize2, PanelRight, Plus } from 'lucide-react'
+import { Check, ChevronDown, Maximize2, Minimize2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { CanvasButtonRoom } from '@/components/stage/CanvasButtonRoom'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
@@ -153,8 +155,6 @@ export interface DockTabBarProps {
    * the panel's only header. Kept mounted so it folds in and out.
    */
   lead?: ReactNode
-  /** Hides the canvas: the chat header's toggle, at the strip's end while ``covering``. */
-  onHideCanvas?: () => void
   /** The canvas covers the chat panel (maximized, or a narrow window). */
   covering?: boolean
   /** ``useTauriDrag``'s handlers: a press on the strip's free space moves the window. */
@@ -287,7 +287,6 @@ export function DockTabBar({
   maximized,
   onToggleMaximized,
   lead,
-  onHideCanvas,
   covering = false,
   dragHandlers,
 }: DockTabBarProps) {
@@ -569,11 +568,8 @@ export function DockTabBar({
               : <Maximize2 size={STRIP_ICON} aria-hidden="true" />}
           </ActionButton>
         )}
-        {covering && onHideCanvas && (
-          <ActionButton label="Hide canvas" shortcut="workspaceFiles" onClick={onHideCanvas}>
-            <PanelRight size={STRIP_ICON} aria-hidden="true" />
-          </ActionButton>
-        )}
+        {/* The Canvas button floats over this corner (AgentChatView/CanvasButton). */}
+        {!mobile && <CanvasButtonRoom />}
       </div>
       {listMenuAt && (
         <ContextMenu at={listMenuAt} label="All tabs" onDismiss={() => sendMenu({ type: 'close', menu: 'list' })} className="w-56">

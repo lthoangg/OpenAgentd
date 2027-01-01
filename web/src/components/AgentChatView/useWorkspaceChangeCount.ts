@@ -1,8 +1,7 @@
 /**
  * How many files differ from the last commit in the chat's workspace: the
  * Changes tab's own query (``git-diff/files``), read while the canvas is
- * closed too, so the header's "3 changed" and the canvas button's count say
- * what Changes lists. Asking for it makes the server watch the workspace,
+ * closed too, so the Canvas button's count says what Changes lists. Asking for it makes the server watch the workspace,
  * whose file events refresh it; a turn that ends refreshes it as well, so the
  * count is right the moment the agent stops (the run's ``turn_ended``, read
  * in the cache bridge). ``null`` outside a git repository and in Chat.
@@ -29,4 +28,14 @@ export function useWorkspaceChangeCount(workspace: string | null, isChat: boolea
 
   if (!enabled || !isGit || !changes.data?.is_git_repo) return null
   return changes.data.total ?? changes.data.files.length
+}
+
+/** "3 changed files", for the Canvas button's tip and description. */
+export function changedFilesLabel(count: number): string {
+  return `${count} changed ${count === 1 ? 'file' : 'files'}`
+}
+
+/** The count as the button shows it, the same on a desktop and a phone. */
+export function shortChangeCount(count: number): string {
+  return count > 99 ? '99+' : String(count)
 }

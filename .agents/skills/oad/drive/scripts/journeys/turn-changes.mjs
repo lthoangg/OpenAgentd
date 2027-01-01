@@ -27,10 +27,8 @@ export default async function turnChanges({ page, expect, step, phone, newSessio
     const total = await uncommitted()
     expect(total).toBeGreaterThan(0)
     await expect(page.getByRole("button", { name: /open Changes$/ })).toHaveCount(0)
-    if (phone) {
-      await expect(canvasButton).toContainText(String(Math.min(total, 9) === total ? total : "9+"))
-      return
-    }
+    await expect(canvasButton).toContainText(total > 99 ? "99+" : String(total))
+    if (phone) return
     await expect(canvasButton).toHaveAttribute("aria-description", files(total))
   })
 

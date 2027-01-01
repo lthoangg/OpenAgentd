@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { OPEN_DELAY_MS } from '@/components/ui/tooltip'
 import { useSkippableTimers } from '@/__tests__/fake-timers'
 
@@ -11,6 +11,8 @@ import { useSkippableTimers } from '@/__tests__/fake-timers'
 export async function hoverForTooltip(hover: () => unknown): Promise<HTMLElement> {
   const timers = useSkippableTimers({ atLeast: OPEN_DELAY_MS })
   try {
+    // The mouse moved since the last key or press (see ui/tooltip, a resting pointer).
+    fireEvent.pointerMove(window, { screenX: 1, screenY: 1 })
     await hover()
     act(() => timers.skip(OPEN_DELAY_MS))
   } finally {

@@ -95,7 +95,7 @@ phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
 ## Header
 
 **Header.** Desktop: the sidebar's buttons on the left while the sidebar is
-hidden, then workspace · session title; the canvas toggle on the right. The command palette has no
+hidden, then workspace · session title; the Canvas button in the corner. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
 title. A delegated session's title starts with its handle, `<profile>#n` (`media#1`; `agent#1` when it
@@ -103,7 +103,7 @@ runs a copy of its parent); its first turn adds a short title made from its task
 (`worker#2: Map the sidebar title flow`), never the message itself. It is read-only: its sidebar row
 (folded under its lead, see Agent sessions) shows that title and offers no Rename. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
-‹ Sessions, the title, and canvas (Mobile shell). The canvas toggle counts the
+‹ Sessions, the title, and canvas (Mobile shell). The Canvas button shows the number of the
 workspace's uncommitted files while the canvas is hidden (the Changes tab's
 count); the title line carries no count of its own. Every header
 control is 36px on touch and the phone's control step on a phone (40px at

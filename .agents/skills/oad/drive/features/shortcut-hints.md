@@ -6,8 +6,8 @@ spelled for the platform (Ctrl+X off Apple platforms).
 ## Sub-features
 
 - Icon buttons (`IconButton` / `CloseButton` with `shortcut`): the sidebar's
-  Hide sidebar, Search, New session, Settings; the canvas toggle; the strip's
-  Open in canvas, Maximize, Hide canvas; a tab's × on the open tab; Find in
+  Hide sidebar, Search, New session, Settings; the Canvas button; the strip's
+  Open in canvas and Maximize; a tab's × on the open tab; Find in
   file / Find in diff.
 - Any other button that names its key in `aria-keyshortcuts` gets the hint
   from the title layer: Send (↵), Approve (⌘↵), Approve and keep going (⌘⇧↵).

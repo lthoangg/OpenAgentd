@@ -89,9 +89,10 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   lights' room, then Hide sidebar, Search and New session; its foot the
   computer and Settings ([`navigation.md`](navigation.md)). The chat's
   36px header leads with those three buttons only while the sidebar is
-  hidden, then workspace · title, then the canvas toggle, which counts the
-  uncommitted files while the canvas is hidden. The canvas's header is its
-  tab strip. The command palette has no button: `Mod+K`, the View menu and
+  hidden, then workspace · title. The canvas's header is its tab strip. The
+  Canvas button floats in the stage's top right corner over whichever of the
+  two is there, so it never moves and a second click undoes the first; while
+  the canvas is hidden, the number of uncommitted files stands before its icon. The command palette has no button: `Mod+K`, the View menu and
   the narrow drawer's foot open it. In the desktop app the bare stage, the
   headers and the strip's free end move the window, and a double-click
   there zooms it.
@@ -132,8 +133,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   What it covers stays mounted, `inert`. Maximize lasts until toggled or Escape.
   Covering, the panel covers the chat header as well, so one header row
   shows: its tab strip takes the header's lead (the traffic lights' room and,
-  with the sidebar hidden, its buttons, folding in as the header's do) and a
-  Hide canvas button in the header toggle's place. Never stack the chat
+  with the sidebar hidden, its buttons, folding in as the header's do). Never stack the chat
   header over the canvas's strip.
 - **Toggles slide, resizes do not.** Showing or hiding the sidebar or the
   canvas slides its width and the stage gap it holds (open at `base` on
@@ -192,8 +192,8 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   Automations, Usage and a plugin's panels. Documents: files, diffs,
   commits, terminals, the Preview page, attachments and a background
   command's output. Every one is a closable tab, and "+" (or the empty
-  canvas's list) opens them. The chat header's canvas button (`Mod+D`) is
-  the one show/hide control. Inline diff peeks never scroll their
+  canvas's list) opens them. The button at the window's corner (`Mod+D`)
+  shows and hides it. Inline diff peeks never scroll their
   ancestors.
 - **One tab strip.** The canvas has one strip of tabs and no split panes
   (cut in the Stage redesign, v4.0.0). Along the strip a tab drags to a new

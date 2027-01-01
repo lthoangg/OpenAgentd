@@ -387,28 +387,25 @@ describe('Review dock layout', () => {
     composer.remove()
   })
 
-  it('leaves hiding to the header toggle: the tab bar has no hide button', async () => {
-    await renderPanel()
+  it('leaves hiding to the Canvas button, and room for it at its end', async () => {
+    const { dock } = await renderPanel()
 
-    expect(screen.queryByRole('button', { name: /^(Hide|Close) Review panel/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Hide canvas/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Hide|Close) (Review panel|canvas)/ })).toBeNull()
+    expect(dock.querySelector('[data-dock-strip]')!.lastElementChild!.lastElementChild!.hasAttribute('data-canvas-button-room')).toBe(true)
   })
 
   // Covering the chat, the canvas is the panel's one header row: it sits over
   // the chat header (not under it), and its strip carries the header's lead
-  // and a Hide canvas button in the header toggle's place.
-  it('covers the session header too, its strip taking the lead and the canvas toggle', async () => {
+  // (the Canvas button floats over its end).
+  it('covers the session header too, its strip taking the lead', async () => {
     const user = userEvent.setup()
-    const close = mock(() => {})
     const { dock } = await renderPanel({
       centerWidth: 1000,
       coverLead: <button type="button">Show sidebar</button>,
-      onRequestClose: close,
     })
     const lead = dock.querySelector<HTMLElement>('[data-dock-strip-lead]')!
-    // Beside the chat, the lead stays folded away and the header keeps the toggle.
+    // Beside the chat, the lead stays folded away.
     expect(lead.inert).toBe(true)
-    expect(screen.queryByRole('button', { name: /^Hide canvas/ })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: /^Maximize canvas/ }))
 
@@ -416,8 +413,6 @@ describe('Review dock layout', () => {
     expect(dock.className).not.toContain('md:top-(--spacing-app-header)')
     expect(lead.inert).toBe(false)
     expect(lead.className).toContain('grid-cols-[minmax(0,1fr)]')
-    await user.click(screen.getByRole('button', { name: /^Hide canvas/ }))
-    expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('covers the whole session in a narrow window too, header and composer', async () => {
@@ -427,7 +422,6 @@ describe('Review dock layout', () => {
     expect(dock.className).toContain('md:inset-y-0')
     expect(dock.className).not.toContain('--composer-h')
     expect(dock.querySelector<HTMLElement>('[data-dock-strip-lead]')!.inert).toBe(false)
-    expect(screen.getByRole('button', { name: /^Hide canvas/ })).toBeTruthy()
   })
 
   it('keeps mobile on the full-screen sheet without desktop window controls', async () => {

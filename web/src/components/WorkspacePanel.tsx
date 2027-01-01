@@ -205,7 +205,7 @@ export function WorkspacePanel({
   onRequestClose?: () => void
   /**
    * The chat header's lead: while the canvas covers the chat, its strip is
-   * the one header and carries it, with a Hide canvas button (DockTabBar).
+   * the one header and carries it, beside the Canvas button (AgentChatView/CanvasButton).
    */
   coverLead?: React.ReactNode
   /** The chat's title: a phone's canvas page is named for its chat. */
@@ -651,7 +651,6 @@ export function WorkspacePanel({
               maximized={maximizeState}
               onToggleMaximized={() => useLayoutStore.getState().toggleDockMaximized()}
               lead={mobile ? undefined : coverLead}
-              onHideCanvas={mobile ? undefined : requestClose}
               covering={!mobile && overlay}
               dragHandlers={phone ? undefined : dragHandlers}
             />

@@ -62,6 +62,7 @@ import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
+import { CanvasButton } from './CanvasButton'
 import { CanvasCoverLead } from './CanvasCoverLead'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
 import { useDashboardToggle } from '../Dashboard/useDashboardToggle'
@@ -775,6 +776,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             />
           )}
         </AnimatePresence>
+        {stage && workspace && (dockOpen || !dashboard) && (
+          <CanvasButton open={dockOpen} onToggle={handleWorkspaceFiles} workspace={workspace} isChat={isChatWorkspace} />
+        )}
         </div>
         </ViewErrorBoundary>
       </ChatFrame>

@@ -84,12 +84,14 @@ export default async function canvasEmpty({ page, expect, step, seedSession, ope
   await step("after the arrow has played, it rests drawn", async () => {
     // Journeys run with reduced motion; with motion it plays for about 4s.
     await page.emulateMedia({ reducedMotion: "no-preference" })
-    // Covering the chat (a tablet), the canvas hides from its own strip.
-    const hide = canvas.getByRole("button", { name: /^Hide canvas/ })
-    if (await hide.count()) await hide.click()
-    else await page.getByRole("button", { name: "Canvas", exact: true }).click()
+    // One button in the window's corner hides and shows it, without moving.
+    const corner = page.getByRole("button", { name: "Canvas", exact: true })
+    const icon = () => corner.locator("svg").boundingBox()
+    const before = await icon()
+    await corner.click()
     await expect(canvas).toBeHidden()
-    await page.getByRole("button", { name: "Canvas", exact: true }).click()
+    expect(await icon()).toEqual(before)
+    await corner.click()
     await expect(canvas.getByText("No tab open")).toBeVisible()
     await page.waitForTimeout(4500)
     await expectArrowUnderPlus()

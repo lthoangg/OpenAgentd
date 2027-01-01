@@ -71,12 +71,14 @@ describe('AgentChatHeader', () => {
       expect(lead.contains(screen.getByRole('button', { name: 'Show sidebar' }))).toBe(true)
     })
 
-    it('puts the canvas button at its end, no wider than it is, and no Tasks button', () => {
+    it('leaves its corner to the Canvas button while the canvas is hidden, with no Tasks button', () => {
       renderHeader({ isMobile: false })
       const trail = document.querySelector('[data-header-actions]') as HTMLElement
       expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
-      expect(trail.contains(screen.getByRole('button', { name: 'Canvas' }))).toBe(true)
-      expect(document.querySelector('[data-header-cap]')).toBeNull()
+      expect(trail.querySelector('[data-canvas-button-room]')).toBeTruthy()
+      cleanup()
+      renderHeader({ isMobile: false, workspacePanel: 'changed' })
+      expect(document.querySelector('[data-canvas-button-room]')).toBeNull()
     })
 
     it('draws no bottom line or fill of its own: it is the top of the panel', () => {
@@ -209,7 +211,6 @@ describe('AgentChatHeader', () => {
       'Show sidebar',
       'Search',
       'New session',
-      'Canvas',
     ])
     for (const el of buttons) {
       expect([el.getAttribute('aria-label'), hasTouchFooting(el)]).toEqual([el.getAttribute('aria-label'), true])
@@ -231,13 +232,11 @@ describe('AgentChatHeader', () => {
     }
   })
 
-  it('has two layout buttons on desktop: the sidebar on the left and the Review panel on the right', () => {
+  it('has one layout button on desktop, the sidebar: the Canvas button floats over its corner', () => {
     const { container } = renderHeader({ isMobile: false })
     const labels = Array.from(container.querySelectorAll('header button')).map((el) => el.getAttribute('aria-label'))
 
-    expect(labels[0]).toBe('Show sidebar')
-    expect(labels.at(-1)).toBe('Canvas')
-    expect(labels.filter((label) => /sidebar|review|files|panel|dock|canvas/i.test(label ?? ''))).toEqual(['Show sidebar', 'Canvas'])
+    expect(labels.filter((label) => /sidebar|review|files|panel|dock|canvas/i.test(label ?? ''))).toEqual(['Show sidebar'])
   })
 
   it('words every desktop tooltip with a shortcut as "Name (key)", the platform\'s own key', async () => {
@@ -247,7 +246,6 @@ describe('AgentChatHeader', () => {
       ['Show sidebar', /^Show sidebar \((⌘B|Ctrl\+B)\)$/],
       ['Search', /^Search \((⌘K|Ctrl\+K)\)$/],
       ['New session', /^New session \((⌘N|Ctrl\+N)\)$/],
-      ['Canvas', /^Show canvas \((⌘D|Ctrl\+D)\)$/],
     ]
     for (const [name, form] of cases) {
       const tip = await hoverForTooltip(() => user.hover(screen.getByRole('button', { name })))
@@ -303,25 +301,6 @@ describe('AgentChatHeader', () => {
     expect(screen.queryByText('/Users/name')).not.toBeInTheDocument()
   })
 
-  it('reflects the review dock state on its toggle', () => {
-    const { rerender } = renderHeader({ isMobile: false, workspacePanel: null })
-    expect(screen.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'false')
-
-    rerender(
-      <AgentChatHeader
-        dragHandlers={{}}
-        isMacOverlay={false}
-        isMobile={false}
-        workspace="/Users/name/Workspace A"
-        sessionTitle={null}
-        onSidebarToggle={() => undefined}
-        sessionId="session-1"
-        workspacePanel="changed"
-        onWorkspaceFiles={() => undefined}
-      />,
-    )
-    expect(screen.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'true')
-  })
 
 
 
@@ -429,22 +408,14 @@ describe('AgentChatHeader: uncommitted changes', () => {
     return render(<AgentChatHeader {...props} />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
   }
 
-  it('counts them on the canvas button while the canvas is hidden, and not in the title line', () => {
+  it('leaves room for the count beside the Canvas button, and says nothing in the title line', () => {
     const { container } = renderWithChanges(3)
-    const canvas = screen.getByRole('button', { name: 'Canvas' })
-    expect(canvas).toHaveAttribute('aria-description', '3 changed files')
-    expect(container.querySelector('[data-canvas-change-count]')).toHaveTextContent('3')
+    const counted = container.querySelector('[data-canvas-button-room]')!.className
     expect(container.querySelector('[data-header-crumb]')).not.toHaveTextContent('changed')
+    cleanup()
+    expect(renderWithChanges(0).container.querySelector('[data-canvas-button-room]')!.className).not.toBe(counted)
   })
 
-  it('drops the count from the button while the canvas shows, and with nothing changed', () => {
-    const open = renderWithChanges(3, { workspacePanel: 'changed' })
-    expect(open.container.querySelector('[data-canvas-change-count]')).toBeNull()
-    open.unmount()
-    const clean = renderWithChanges(0)
-    expect(clean.container.querySelector('[data-canvas-change-count]')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Canvas' })).not.toHaveAttribute('aria-description')
-  })
 
   it('counts them on the phone bar too', () => {
     const { container } = renderWithChanges(2, { isMobile: true })

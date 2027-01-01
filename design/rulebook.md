@@ -229,7 +229,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 #### Editor Tabs
 
 **Editor Tabs** (the canvas's tab strip, `DockTabBar`):
-- **Strip**: `tab-bar` height (37px, 45px on touch) on `bg-page` in both themes, the chat's tone, with no hairline below (`DOCK_TAB_STRIP_CLASS`); tabs are 28px pills (36px on touch) 4px from its edges, text only (file names in mono), scroll horizontally with the clipped edge faded, and the actions ("+", maximize) stay pinned right. A view may carry a count (Changes 3).
+- **Strip**: `tab-bar` height (37px, 45px on touch) on `bg-page` in both themes, the chat's tone, with no hairline below (`DOCK_TAB_STRIP_CLASS`); tabs are 28px pills (36px on touch) 4px from its edges, text only (file names in mono), scroll horizontally with the clipped edge faded, and the actions ("+", maximize) stay pinned right, before the Canvas button. A view may carry a count (Changes 3).
 - **Order**: views (Changes, History, Plan, Result…) first, a hairline, then documents (files, diffs, commits, terminals, the Preview page). A tab moves only among its own kind.
 - **Provisional tab**: a file, diff or attachment opened from a list, a link or Quick Open opens as the canvas's one provisional tab, title in *italics*, and the next one replaces it. Double-click, Keep open, a comment on it, or moving it keeps it. Its tooltip and `aria-description` say so; its name stays the file's.
 - **Drag**: a tab slides along the strip (mouse and pen; touch scrolls it) and its neighbours make room; Escape puts it back. There is one strip and no panes.

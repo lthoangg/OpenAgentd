@@ -1,6 +1,6 @@
 // Global test setup — registers Happy DOM so React components can render.
 import React from "react";
-import { mock, afterEach, setDefaultTimeout } from "bun:test";
+import { mock, afterEach, beforeEach, setDefaultTimeout } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { menuBlink } from "@/components/ui/menu/_menu-blink";
@@ -133,6 +133,13 @@ Object.defineProperty(Node.prototype, Symbol.for("nodejs.util.inspect.custom"), 
 // thinking trace and tool row is on screen. A new install starts in Simple;
 // the tests of that clear this key and rehydrate useDisplayPrefsStore.
 localStorage.setItem("oa.display.v1", JSON.stringify({ state: { transcriptStyle: "detailed", detailSeeded: true }, version: 0 }));
+
+// The mouse starts away from the page's corner, where user-event hovers: a
+// hover at the spot of the last key or press is a resting pointer and opens
+// no hint (ui/tooltip).
+beforeEach(() => {
+  if (typeof window !== "undefined") window.dispatchEvent(new MouseEvent("pointermove", { screenX: 1, screenY: 1 }));
+});
 
 // Clean up DOM after each test to prevent test interference
 afterEach(() => {

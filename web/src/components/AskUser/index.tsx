@@ -45,7 +45,7 @@ import { Button } from '@/components/ui/button'
 import { NeedFrame } from '@/components/composer/NeedFrame'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { cn } from '@/lib/utils'
-import { isUserGated, submittedPlanRevision } from '@/utils/tool-names'
+import { isPlanSubmission, isUserGated, submittedPlanRevision } from '@/utils/tool-names'
 
 /** Mirrors ``question_service.PLACEHOLDER_RESULT``. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -128,14 +128,16 @@ export function useShowsConfirmationCard(enabled: boolean, toolCallId: string | 
  * it settles. A call from an earlier turn is never waiting — that turn could
  * not have ended with it open. A closed card that gives the user's unsent
  * answer back (``unsent-answer.ts``) stays out of the fold too, until it is
- * used: folded away, the offer would go unseen.
+ * used: folded away, the offer would go unseen. A plan sent for review holds
+ * no open question: it waits while its turn is the last (``isTrailingTurn``),
+ * since the user's decision is always a newer message.
  *
  * ``blocks``: the turn asking. Its user-gated calls are the only ones asked
  * about, so it follows only whether those are in the running turn (a steer
  * can leave one in the turn before the last); a tool call opening as the
  * reply streams re-renders no turn through here.
  */
-export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: ContentBlock) => boolean {
+export function useQuestionAwaitsUser(blocks: readonly ContentBlock[], isTrailingTurn: boolean): (block: ContentBlock) => boolean {
   const openCallId = useAgentStore(selectOpenQuestionCallId)
   const resolvedQuestions = useAgentStore((state) => state.resolvedQuestions)
   const sessionId = useAgentStore((state) => state.sessionId)
@@ -159,10 +161,11 @@ export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: 
       if (openCallId !== null && id === openCallId) return true
       if (id && offeringIds.split('|').includes(id)) return true
       if (submittedPlanRevision(block.toolResult) !== null) return true
+      if (isTrailingTurn && isPlanSubmission(block.toolName, block.toolArgs) && isUnsettledResult(block.toolResult)) return true
       const inLiveTurn = !!id && liveCallIds.split('|').includes(id)
       return inLiveTurn && !resolvedQuestions[id] && isUnsettledResult(block.toolResult)
     },
-    [openCallId, resolvedQuestions, liveCallIds, offeringIds],
+    [isTrailingTurn, openCallId, resolvedQuestions, liveCallIds, offeringIds],
   )
 }
 

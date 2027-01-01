@@ -168,7 +168,7 @@ describe('a question that expires while an answer is typed', () => {
     useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
     const block = { id: 'b', type: 'tool', content: '', toolName: 'ask_human', toolCallId: 'call-1', toolDone: true, toolResult: 'No reply in 4 minutes.' } as ContentBlock
     const blocks = [block]
-    const { result } = renderHook(() => useQuestionAwaitsUser(blocks))
+    const { result } = renderHook(() => useQuestionAwaitsUser(blocks, true))
     expect(result.current(block)).toBe(true)
     act(() => forgetQuestionDraft('q-1'))
     expect(result.current(block)).toBe(false)

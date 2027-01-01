@@ -31,6 +31,7 @@ const finished: ContentBlock[] = [
 function renderTurn(blocks: ContentBlock[], props: {
   isWorking?: boolean
   isTurnOpen?: boolean
+  isTrailingTurn?: boolean
   startedAt?: number
   opener?: FileRefOpener
 } = {}) {
@@ -42,7 +43,7 @@ function renderTurn(blocks: ContentBlock[], props: {
       isWorking={props.isWorking ?? false}
       isTurnOpen={props.isTurnOpen}
       startedAt={props.startedAt}
-      isTrailingTurn
+      isTrailingTurn={props.isTrailingTurn ?? true}
       totalBlocks={blocks.length}
       reader
       renderBlock={({ block }) => <p data-testid={`block-${block.id}`}>{block.content || block.id}</p>}
@@ -429,6 +430,24 @@ describe('AssistantTurn — reader mode, plan submission', () => {
     renderTurn([read, submit('Plan saved as revision 1 (1 line) at p.md.\nSubmitted plan revision 1 for review. Your turn ends here; the user\'s decision arrives as their next message.')])
 
     expect(rendered('submit')).not.toBeNull()
+  })
+
+  const WAITING = 'Waiting for the user to answer. Do not continue until their reply arrives.'
+
+  it('keeps a plan that waits for review out of the fold, with no question open', () => {
+    useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {} })
+
+    renderTurn([read, submit(WAITING)])
+
+    expect(rendered('submit')).not.toBeNull()
+  })
+
+  it('folds a plan once a newer message decided it', () => {
+    useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {} })
+
+    renderTurn([read, submit(WAITING)], { isTrailingTurn: false })
+
+    expect(rendered('submit')).toBeNull()
   })
 
   it('folds a reviewed plan with the rest of the work', () => {

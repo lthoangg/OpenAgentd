@@ -219,7 +219,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
             onClick={() => setDetailsOpen(true)}
-            className="relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-control px-1 text-meta tabular-nums text-(--color-text-muted)"
+            className="relative first:-ml-1 inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-control px-1 text-meta tabular-nums text-(--color-text-muted)"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </button>
@@ -260,7 +260,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           <PopoverTrigger
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
-            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
+            className="relative first:-ml-1 touch-hit inline-flex min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </PopoverTrigger>
@@ -365,7 +365,7 @@ export const AssistantTurn = memo(function AssistantTurn({
   const turnIsOpen = isTurnOpen && isTrailingTurn
   // Narrower: an open turn waiting on ``ask_human`` is not being worked on.
   const turnIsWorking = isWorking && isTrailingTurn
-  const awaitsUser = useQuestionAwaitsUser(blocks)
+  const awaitsUser = useQuestionAwaitsUser(blocks, isTrailingTurn)
   // A phone's detailed transcript folds runs of finished tool calls too.
   const isPhone = useIsPhone()
   const segments = useMemo(

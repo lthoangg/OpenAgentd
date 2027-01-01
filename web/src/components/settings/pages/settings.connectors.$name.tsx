@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { cn } from '@/lib/utils'
 import { formatFullDateTime } from '@/utils/format'
 
 import { cancelMcpSignIn, type ServerStatus } from '@/api/client'
@@ -34,7 +33,7 @@ import { PanelSection } from '@/components/ui/panel-section'
 import { PanelRow } from '@/components/ui/panel-row'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { INLINE_CODE, InlineCode } from '@/components/ui/inline-code'
+import { InlineCode } from '@/components/ui/inline-code'
 import { mcpServerStatus } from '@/components/mcp-server-status'
 import { EDITOR_BODY, TEXT } from '@/components/settings/tokens'
 import { SettingsLoadError, SettingsSkeleton } from '@/components/settings/SettingsPage'
@@ -341,8 +340,8 @@ function StatusCard({ server }: { server: ServerStatus }) {
 
 // ── Plugin servers ───────────────────────────────────────────────────────────
 
-/** A whole command or address on its own line: the app's inline code, as a block. */
-const CODE_LINE = cn(INLINE_CODE, 'self-start')
+/** A whole command or address on its own line. */
+const CODE_LINE = 'select-text font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]'
 
 /**
  * What a plugin's server runs, or connects to, as text. The bundle owns it, so

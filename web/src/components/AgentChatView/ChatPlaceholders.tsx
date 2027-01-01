@@ -18,6 +18,8 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useChatColumn } from '@/stores/useDisplayPrefsStore'
 import { isHistoryKnown } from '@/stores/useAgentStore/history-load-state'
 
+const GONE_WHY = 'It may have been deleted, or the link is wrong.'
+
 /** The URL names a session the server does not have. */
 export function SessionNotFound() {
   const navigate = useNavigate()
@@ -27,8 +29,9 @@ export function SessionNotFound() {
   const shortcut = useShortcutLabel()
   return (
     <EmptyState
-      title="Session not found"
-      body="It may have been deleted, or the link is wrong."
+      // A phone's navigation bar already says "Session not found".
+      title={isPhone ? GONE_WHY : 'Session not found'}
+      body={isPhone ? undefined : GONE_WHY}
       action={
         // A phone's way back is the Sessions list it came from. Desktop
         // can also look for the session it meant (desktop mockup 12.5).

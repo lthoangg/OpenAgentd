@@ -11,7 +11,6 @@ import { InlineCode } from '@/components/ui/inline-code'
 import { Input } from '@/components/ui/input'
 import { TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
-import { Chip, type ChipTone } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderModelSettingsMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
@@ -382,36 +381,31 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
     modelMatches && modelMatches.count > 0
       ? `${plural(modelMatches.count, 'model')} ${modelMatches.count === 1 ? 'matches' : 'match'}`
       : modelCount > 0 ? plural(modelCount, 'model') : null,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(', ')
   // One not set up says what to do (Connect), not what it is not; the
   // whole row is the button, so "Connect" is its label's last word, drawn
-  // as a button, not a control inside one. A hidden one has no chip: its
-  // group ("Hidden from pickers") says so.
+  // as a button, not a control inside one.
   const yours = provider.is_configured || provider.is_saved
-  const status: { label: string; tone: ChipTone; dot: boolean } | null = isConfiguredButUnreachable
-    ? { label: 'Unreachable', tone: 'warning', dot: true }
+  // Only what is broken is said: its group says Connected or Hidden from pickers.
+  const problem = isConfiguredButUnreachable
+    ? 'Unreachable'
     : isConnected && !provider.is_disconnected && keysRejected(provider)
-      ? { label: 'Key rejected', tone: 'error', dot: true }
-    : isConnected && !provider.is_disconnected
-      ? { label: 'Connected', tone: 'success', dot: true }
+      ? 'Key rejected'
       : null
+  const offersConnect = !problem && !expanded && !yours
   const bodyId = `provider-${provider.id}-details`
-  // A grid: the chip sits under the subline on phones, beside the text from md.
   const heading = (
-    <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
-      <span className="min-w-0">
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      <span className="min-w-0 flex-1">
         {/* One row-title size across Settings: the label and hint steps a link row uses. */}
         <span className={cn('block truncate', TEXT.label)}>{provider.label}</span>
-        <span data-provider-subline="" className="block text-meta text-(--color-text-muted) md:truncate">{subline}</span>
+        <span data-provider-subline="" className="block truncate text-meta text-(--color-text-muted)">{subline}</span>
       </span>
-      <span className="justify-self-start">
-        {status ? (
-          <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
-        ) : expanded || yours ? null : (
-          // Open, the form below has the real Connect; one is enough.
-          <span data-provider-connect="" className={buttonVariants({ variant: 'secondary', size: 'xs', className: 'pointer-events-none' })}>Connect</span>
-        )}
-      </span>
+      {problem && <span data-provider-problem="" className="shrink-0 text-meta text-(--color-error)">{problem}</span>}
+      {/* Open, the form below has the real Connect; one is enough. */}
+      {offersConnect && (
+        <span data-provider-connect="" className={buttonVariants({ variant: 'secondary', size: 'xs', className: 'pointer-events-none shrink-0' })}>Connect</span>
+      )}
     </span>
   )
 
@@ -420,7 +414,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
       {onOpen ? (
         <button type="button" data-focus-ring="inset" onClick={onOpen} className={cn(HEADER, ROW_PRESS)}>
           {heading}
-          <ChevronRight size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />
+          {!offersConnect && <ChevronRight size={12} aria-hidden="true" className="size-3 shrink-0 text-(--color-text-muted)" />}
         </button>
       ) : page ? (
         <div data-provider-heading="" className={cn(HEADER, 'sticky top-0 z-10 rounded-t-surface border-b border-(--color-border-subtle) bg-(--bg-card)')}>

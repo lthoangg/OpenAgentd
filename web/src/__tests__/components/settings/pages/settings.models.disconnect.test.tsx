@@ -153,7 +153,7 @@ describe('ProviderCard — hide / show', () => {
     )
     renderPage()
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /Models · 1 available/i })).toBeTruthy(),
+      expect(screen.queryByRole('button', { name: /Models 1 available/i })).toBeTruthy(),
     )
   })
 

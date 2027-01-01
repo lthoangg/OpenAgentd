@@ -280,7 +280,7 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
               {events.map((event, index) => (
                 <p key={`${event.event}-${index}`} className="min-w-0 text-xs text-(--color-text-muted) [overflow-wrap:anywhere]">
                   <span className="font-mono text-(--color-text)">{event.event}</span>
-                  {event.message ? ` · ${event.message}` : ''}
+                  {event.message ? `: ${event.message}` : ''}
                 </p>
               ))}
             </div>

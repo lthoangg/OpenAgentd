@@ -176,10 +176,10 @@ Settings adds its own shell on top:
   model of that name, its subline says "1 model matches", and opening it
   shows those models).
   Below it three groups: **Connected** (a key, a sign-in or a running local
-  server, shown in pickers), **Hidden from pickers** (connected, no chip:
-  the group says it), then **Add a provider**: the first four and "Show N
-  more" for the rest. A provider to add shows a Connect button where the
-  status chip would be, never a "Not connected" chip. An open provider is a
+  server, shown in pickers), **Hidden from pickers** (connected), then **Add a provider**: the first four and "Show N
+  more" for the rest. The group says how a provider stands, so a row adds a
+  word only for what is broken ("Key rejected", "Unreachable", in red at the
+  right). A provider to add shows Connect there instead. An open provider is a
   card of its own, 8px from the rows around it, so its end is plain. Inside
   it, Docs is a link after the description, and the models get a filter
   only from 11 up. Phones have the same groups.

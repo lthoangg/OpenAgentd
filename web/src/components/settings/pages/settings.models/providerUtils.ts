@@ -92,7 +92,7 @@ function priceBadge(cost?: ModelCostInfo): { label: string; isFree: boolean } | 
 
   if (hasInput && hasOutput) {
     return {
-      label: `${formatTokenPrice(input)} in · ${formatTokenPrice(output)} out / 1M`,
+      label: `${formatTokenPrice(input)} in, ${formatTokenPrice(output)} out / 1M`,
       isFree: false,
     }
   }
@@ -144,7 +144,7 @@ function priceTooltip(cost?: ModelCostInfo): string | null {
     lines.push(`Cache write: ${formatTokenPrice(cache_write)} / 1M tokens`)
   }
 
-  return lines.join(' · ')
+  return lines.join(', ')
 }
 
 /** Daemon-style providers expose a base URL the backend reads (and persists

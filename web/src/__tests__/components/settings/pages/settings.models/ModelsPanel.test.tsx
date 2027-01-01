@@ -53,7 +53,7 @@ describe('formatTokenPrice & price badge helpers', () => {
       isFree: true,
     })
     expect(formatModelPriceBadge({ input: 1.25, output: 10 })).toEqual({
-      label: '$1.25 in · $10 out / 1M',
+      label: '$1.25 in, $10 out / 1M',
       isFree: false,
     })
     expect(formatModelPriceBadge({ input: 2.5, output: null })).toEqual({
@@ -78,19 +78,19 @@ describe('formatTokenPrice & price badge helpers', () => {
         cache_write: 3.75,
       }),
     ).toBe(
-      'Input: $3 / 1M tokens · Output: $15 / 1M tokens · Cache read: $0.30 / 1M tokens · Cache write: $3.75 / 1M tokens',
+      'Input: $3 / 1M tokens, Output: $15 / 1M tokens, Cache read: $0.30 / 1M tokens, Cache write: $3.75 / 1M tokens',
     )
     expect(formatModelPriceTooltip(undefined)).toBeNull()
   })
 
   it('labels a hosted price as an estimate, and leaves Free as it is', () => {
     expect(formatModelPriceBadge({ input: 0.06, output: 0.36 }, true)).toEqual({
-      label: 'Hosted price $0.06 in · $0.36 out / 1M (estimate)',
+      label: 'Hosted price $0.06 in, $0.36 out / 1M (estimate)',
       isFree: false,
     })
     expect(formatModelPriceBadge({ input: 0, output: 0 }, true)).toEqual({ label: 'Free', isFree: true })
     expect(formatModelPriceTooltip({ input: 0.06, output: 0.36 }, true)).toBe(
-      "A hosted provider's list price for this model, used to estimate cost. Your own server doesn't charge it. Input: $0.06 / 1M tokens · Output: $0.36 / 1M tokens",
+      "A hosted provider's list price for this model, used to estimate cost. Your own server doesn't charge it. Input: $0.06 / 1M tokens, Output: $0.36 / 1M tokens",
     )
     expect(formatModelPriceTooltip({ input: 0, output: 0 }, true)).toBe('Free (no token cost)')
   })
@@ -108,7 +108,7 @@ describe('ModelsPanel — price display', () => {
       },
     })
 
-    expect(screen.getByText('$1.25 in · $10 out / 1M')).toBeTruthy()
+    expect(screen.getByText('$1.25 in, $10 out / 1M')).toBeTruthy()
     expect(screen.getByText('Free')).toBeTruthy()
   })
 
@@ -128,7 +128,7 @@ describe('ModelsPanel — price display', () => {
         savingVisibleModels={false}
       />,
     )
-    expect(screen.getByText('Hosted price $0.06 in · $0.36 out / 1M (estimate)')).toBeTruthy()
+    expect(screen.getByText('Hosted price $0.06 in, $0.36 out / 1M (estimate)')).toBeTruthy()
   })
 
   it('supports model costs keyed by qualified ID', () => {
@@ -139,7 +139,7 @@ describe('ModelsPanel — price display', () => {
       },
     })
 
-    expect(screen.getByText('$1.25 in · $10 out / 1M')).toBeTruthy()
+    expect(screen.getByText('$1.25 in, $10 out / 1M')).toBeTruthy()
   })
 })
 
@@ -158,7 +158,7 @@ describe('ModelsPanel — phone layout', () => {
     const column = name.closest('[data-model-text]') as HTMLElement
     expect(column.className).toContain('flex-col')
     expect(column.className).toContain('md:flex-row')
-    expect(column.textContent).toContain('$1.25 in · $10 out / 1M')
+    expect(column.textContent).toContain('$1.25 in, $10 out / 1M')
   })
 
   it('lets the list grow with the sheet on phones, scrolling on its own only from md', () => {
@@ -181,13 +181,13 @@ describe('ModelsPanel — stale visible models', () => {
 
   it('counts only visible models that are still in the provider model list', () => {
     renderPanel({ visibleModels: ['gpt-4o', 'gpt-4-turbo'] })
-    expect(screen.getByText('· 2 available · 1 shown in pickers')).toBeTruthy()
+    expect(screen.getByText('2 available, 1 shown in pickers')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Only selected (1)' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('treats a provider whose visible models are all stale as all-visible', () => {
     renderPanel({ visibleModels: ['gpt-4-turbo'] })
-    expect(screen.getByText('· 2 available · all shown in pickers')).toBeTruthy()
+    expect(screen.getByText('2 available, all shown in pickers')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'All models' }).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -216,7 +216,7 @@ describe('ModelsPanel — picker mode', () => {
 
   it('shows the header counts and no per-model toggles while every model is shown', () => {
     renderPanel()
-    expect(screen.getByText('· 2 available · all shown in pickers')).toBeTruthy()
+    expect(screen.getByText('2 available, all shown in pickers')).toBeTruthy()
     expect(screen.getByRole('radiogroup', { name: 'Models shown in pickers' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'All models' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: 'Only selected' }).getAttribute('aria-checked')).toBe('false')

@@ -117,7 +117,7 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
 
   // DESIGN.md → Long lists are rows: the provider list is the one frame. A
   // text field keeps its own border (the element, or the box right around it).
-  const models = settings.getByRole("button", { name: /^Models · \d+ available/ })
+  const models = settings.getByRole("button", { name: /^Models \d+ available/ })
   const framed = () => settings.locator('[data-provider="router9"]').evaluate((row) => [...row.querySelectorAll("*")].filter((el) => el.classList.contains("border") && !el.matches("input, textarea, select") && !el.querySelector(":scope > input, :scope > textarea")).map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class")}`))
 
   await step("the open provider is rows in one frame: keys, then its models", async () => {

@@ -157,8 +157,8 @@ export function ModelsPanel({
         <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">
           Models{' '}
           <span className="font-normal text-(--color-text-muted) tabular-nums">
-            · {indexed.length} available · {allVisible ? 'all shown in pickers' : `${visibleCount} shown in pickers`}
-            {search ? ` · ${visible.length} match` : ''}
+            {indexed.length} available, {allVisible ? 'all shown in pickers' : `${visibleCount} shown in pickers`}
+            {search ? `, ${visible.length} match` : ''}
           </span>
         </span>
         <ChevronDown

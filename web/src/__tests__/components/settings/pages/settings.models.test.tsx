@@ -43,7 +43,7 @@ describe('ModelsSettingsPage', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.agentFiles.registry() })
   })
 
-  it('shows Connected for saved Codex OAuth when model listing fails', async () => {
+  it('lists saved Codex OAuth under Connected when model listing fails', async () => {
     server.use(
       providersHandler([providerRow('codex', { label: 'Codex', description: 'Codex OAuth provider', kind: 'oauth', is_configured: false, is_reachable: false })]),
       http.post('http://localhost/api/settings/providers/codex/models', () => HttpResponse.json({
@@ -56,7 +56,7 @@ describe('ModelsSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('Codex')).toBeTruthy()
-    expect(screen.getAllByText('Connected').length).toBeGreaterThan(0)
+    expect(screen.getByRole('region', { name: 'Connected 1' })).toBeTruthy()
     expect(screen.queryByText('Unreachable')).toBeNull()
     expect(screen.queryByText('Failed')).toBeNull()
     // A saved OAuth token whose listing failed must stay retryable — the
@@ -131,8 +131,8 @@ describe('ModelsSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('OpenAI')).toBeTruthy()
-    await waitFor(() => expect(screen.getByText(/· 1 available/)).toBeTruthy())
-    const toggle = screen.getByRole('button', { name: /Models · 1 available/i })
+    await waitFor(() => expect(screen.getByText(/1 available/)).toBeTruthy())
+    const toggle = screen.getByRole('button', { name: /Models 1 available/i })
     expect(toggle.className).toContain('min-h-(--phone-row)')
     expect(toggle.className).toContain('md:min-h-0')
 
@@ -158,8 +158,8 @@ describe('ModelsSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('OpenAI')).toBeTruthy()
-    await waitFor(() => expect(screen.getByText(/· 1 available/i)).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /Models · 1 available/i }))
+    await waitFor(() => expect(screen.getByText(/1 available/i)).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /Models 1 available/i }))
     expect(await screen.findByText('openai:new-model')).toBeTruthy()
   })
 
@@ -191,10 +191,10 @@ describe('ModelsSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('OpenAI')).toBeTruthy()
-    await waitFor(() => expect(screen.getByText(/· 2 available/i)).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /Models · 2 available/i }))
+    await waitFor(() => expect(screen.getByText(/2 available/i)).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /Models 2 available/i }))
     expect(await screen.findByText('openai:gpt-5')).toBeTruthy()
-    expect(screen.getByText('$1.25 in · $10 out / 1M')).toBeTruthy()
+    expect(screen.getByText('$1.25 in, $10 out / 1M')).toBeTruthy()
     expect(screen.getByText('Free')).toBeTruthy()
   })
 
@@ -238,7 +238,7 @@ describe('ModelsSettingsPage', () => {
     // The daemon re-uses the stored key when the request carries none.
     await waitFor(() => expect(requestBodies).toContainEqual({ api_key: '' }))
     // A successful listing auto-expands the models panel.
-    expect(await screen.findByRole('button', { name: /Models · 1 available/i })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Models 1 available/i })).toBeTruthy()
     expect(await screen.findByText('anthropic:fresh-model')).toBeTruthy()
   })
 
@@ -266,7 +266,7 @@ describe('ModelsSettingsPage', () => {
 
     await waitFor(() => expect(requestBodies).toContainEqual({ api_key: '' }))
     // A successful listing auto-expands the models panel.
-    expect(await screen.findByRole('button', { name: /Models · 1 available/i })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Models 1 available/i })).toBeTruthy()
     expect(await screen.findByText('anthropic:fresh-model')).toBeTruthy()
   })
 
@@ -441,7 +441,7 @@ describe('ModelsSettingsPage', () => {
       expect(screen.getByRole('button', { name: 'Test' })).toBeTruthy()
     })
 
-    it('shows status chips and sublines in the row header', async () => {
+    it('says only what is broken or to do in the row header', async () => {
       useProviders([
         provider('Alpha', { cached_models: ['m1', 'm2'] }),
         provider('Bravo', { is_configured: false, is_saved: true, is_reachable: false }),
@@ -451,34 +451,22 @@ describe('ModelsSettingsPage', () => {
       ])
       renderPage()
       const header = async (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}`) })
-      const chipText = (el: HTMLElement) => el.querySelector('[data-slot="chip"]')?.textContent
+      const problem = (el: HTMLElement) => el.querySelector('[data-provider-problem]')?.textContent
       const connectText = (el: HTMLElement) => el.querySelector('[data-provider-connect]')?.textContent
 
       const alpha = await header('Alpha')
-      expect(chipText(alpha)).toBe('Connected')
-      expect(alpha.textContent).toContain('API key · 2 models')
-      expect(chipText(await header('Bravo'))).toBe('Unreachable')
+      expect(problem(alpha)).toBeUndefined()
+      expect(alpha.querySelector('[data-slot="chip"]')).toBeNull()
+      expect(alpha.textContent).toContain('API key, 2 models')
+      expect(problem(await header('Bravo'))).toBe('Unreachable')
       // One not set up says what to do, Connect, not what it is not.
       const delta = await header('Delta')
-      expect(chipText(delta)).toBeUndefined()
+      expect(problem(delta)).toBeUndefined()
       expect(connectText(delta)).toBe('Connect')
       const echo = await header('Echo')
       expect(echo.textContent).toContain('Sign-in')
       expect(connectText(await header('Foxtrot'))).toBe('Connect')
       expect((await header('Foxtrot')).textContent).toContain('Self-hosted server')
-    })
-
-    it('puts the status chip under the subline on phones, beside it from md', async () => {
-      useProviders([provider('Charlie', { is_configured: false, is_reachable: false }), provider('Delta')])
-      renderPage()
-      const row = await screen.findByRole('button', { name: /Charlie/ })
-      const grid = row.querySelector('[data-slot="chip"]')?.parentElement?.parentElement as HTMLElement
-      // One chip, placed by the row's grid: one column (under the text) on phones, two from md.
-      expect(row.querySelectorAll('[data-slot="chip"]')).toHaveLength(1)
-      expect(grid.className).toContain('grid-cols-1')
-      expect(grid.className).toContain('md:grid-cols-[minmax(0,1fr)_auto]')
-      // The subline is not squeezed to one truncated line on phones.
-      expect((row.querySelector('[data-provider-subline]') as HTMLElement).className).toContain('md:truncate')
     })
 
     it('names a provider at the row-title size every Settings row uses, its subline a step down', async () => {
@@ -512,7 +500,7 @@ describe('ModelsSettingsPage', () => {
       const hosted = (cached_models: string[]) => provider('agentd', { kind: 'account', hosted_account: 'scope-a', cached_models })
       useProviders([provider('Alpha'), hosted([])])
       const view = renderPage()
-      // Signed in is not access: no models, so not connected, and no Connected chip.
+      // Signed in is not access: no models, so not connected.
       const connected = await screen.findByRole('region', { name: 'Connected 1' })
       expect(connected.querySelector('[data-provider="agentd"]')).toBeNull()
       const row = within(screen.getByRole('region', { name: /^Add a provider/ })).getByRole('button', { name: /agentd/ })

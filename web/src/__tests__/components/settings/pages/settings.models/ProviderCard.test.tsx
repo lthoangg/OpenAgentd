@@ -43,14 +43,13 @@ describe('ProviderCard — OAuth disconnect and reconnect', () => {
     expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
   })
 
-  it('is a collapsible row: label, sign-in subline and a Connected chip in the header button', () => {
+  it('is a collapsible row: label and sign-in subline in the header button, and no word for a healthy one', () => {
     renderComponent(connectedOAuthProvider)
     const header = screen.getByRole('button', { name: /GitHub Copilot/ })
     expect(header.getAttribute('aria-expanded')).toBe('true')
     expect(header.textContent).toContain('Sign-in')
     expect(header.textContent).toContain('1 model')
-    const chip = within(header).getByText('Connected').closest('[data-slot="chip"]')
-    expect(chip?.getAttribute('data-tone')).toBe('success')
+    expect(header.querySelector('[data-provider-problem], [data-slot="chip"]')).toBeNull()
   })
 
   it('shows the body only while the row is expanded, and the header toggles it', async () => {

@@ -40,7 +40,7 @@ export default async function pluginUpdates({ page, expect, step, open, sandbox,
       await expect(waiting.getByRole("button", { name: `Update ${first.name}` })).toBeVisible()
       await waiting.scrollIntoViewIfNeeded()
       const updated = dialog.getByRole("listitem", { name: second.name })
-      await expect(updated.getByText("Updated automatically to ddddddd · 2h ago")).toBeVisible()
+      await expect(updated.getByText("Updated automatically to ddddddd, 2h ago")).toBeVisible()
       await expect(updated.getByText("Installed")).toBeVisible()
     })
 

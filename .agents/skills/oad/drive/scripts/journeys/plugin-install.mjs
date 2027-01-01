@@ -10,7 +10,9 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 
 const ROOT = new URL("../../../../../../", import.meta.url).pathname
-const AGENTD = [`${ROOT}appv3/target/debug/agentd`, `${ROOT}appv3/target/release/agentd`].find(existsSync)
+// Where drive.sh built it.
+const TARGET = process.env.CARGO_TARGET_DIR ?? `${ROOT}appv3/target`
+const AGENTD = [`${TARGET}/debug/agentd`, `${TARGET}/release/agentd`].find(existsSync)
 const PORT = Number(process.env.PLUGIN_MARKET_PORT ?? 8793)
 const ID = "drive-notes"
 const NAME = "Drive notes"
@@ -67,7 +69,7 @@ export default async function pluginInstall({ page, expect, step, open, sandbox,
     await step("a link opens the plugin's install dialog, and installs nothing", async () => {
       await open(`/settings/plugins?install=${ID}`)
       await expect(install).toBeVisible()
-      await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)} · files checked by fingerprint`)).toBeVisible()
+      await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)}, files checked by fingerprint`)).toBeVisible()
       await install.getByRole("button", { name: "Cancel" }).click()
       await expect(install).toBeHidden()
       expect(existsSync(folder)).toBe(false)
@@ -78,7 +80,7 @@ export default async function pluginInstall({ page, expect, step, open, sandbox,
       await openMarketplace()
       await dialog.getByRole("button", { name: `Add ${NAME}` }).click()
       await expect(install.getByText("Adds 1 skill. Asks for no permissions.")).toBeVisible()
-      await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)} · files checked by fingerprint`)).toBeVisible()
+      await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)}, files checked by fingerprint`)).toBeVisible()
       await expect(install.getByRole("button", { name: "Set up with an agent instead" })).toBeVisible()
     })
 
@@ -87,7 +89,7 @@ export default async function pluginInstall({ page, expect, step, open, sandbox,
       await api("GET", "/plugins/marketplace?refresh=1")
       await install.getByRole("button", { name: "Install plugin" }).click()
       await expect(install.getByRole("alert")).toHaveText(`The marketplace has a newer version of ${NAME}. Check what it adds again.`)
-      await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)} · files checked by fingerprint`)).toBeVisible()
+      await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)}, files checked by fingerprint`)).toBeVisible()
       expect(existsSync(folder)).toBe(false)
     })
 

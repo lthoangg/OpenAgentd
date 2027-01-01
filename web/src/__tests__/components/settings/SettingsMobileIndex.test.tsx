@@ -127,11 +127,12 @@ describe('SettingsMobileIndex', () => {
     })
   })
 
-  it('on a phone: a large title, an icon tile per row, and no descriptions', () => {
+  it('on a phone: a large title and the sections in words, with no icons or descriptions', () => {
     renderIndex([], () => {}, undefined, true)
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     const skills = screen.getByRole('button', { name: /^Skills/ })
-    expect(skills.querySelector('[data-settings-tile]')).not.toBeNull()
+    // The › at the row's end is its only mark.
+    expect(skills.querySelectorAll('svg')).toHaveLength(1)
     expect(skills).not.toHaveTextContent('Reusable instruction packs')
   })
 

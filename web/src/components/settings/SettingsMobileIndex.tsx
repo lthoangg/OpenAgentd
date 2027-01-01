@@ -5,9 +5,8 @@
  * Back button returns here. A query lists matching sections and single
  * settings instead.
  *
- * On a phone (``phone``) it reads like iOS Settings (mockup J10 10.1): a
- * large title, a quiet icon tile per row for fast scanning, and no
- * descriptions; those live on each section's own page.
+ * On a phone (``phone``) it is words only, like an action sheet: a large
+ * title and the sections' names. Descriptions live on each section's page.
  */
 import { useEffect, type RefObject } from 'react'
 
@@ -31,7 +30,7 @@ export function SettingsMobileIndex({
   onSelect: (section: SettingsSection) => void
   /** A search result: a section, or one setting inside it. Defaults to opening its section. */
   onOpenHit?: (hit: SettingsHit) => void
-  /** iOS Settings style: large title, icon tiles, no descriptions. */
+  /** A large title and no descriptions. */
   phone?: boolean
   /** Set to a function that clears a search in progress (true) or does nothing (false): Android Back clears it first. */
   clearSearchRef?: RefObject<(() => boolean) | null>
@@ -68,15 +67,6 @@ export function SettingsMobileIndex({
               label={item.label}
               hint={phone ? undefined : item.description}
               count={notes[item.id]}
-              leading={phone ? (
-                <span
-                  data-settings-tile=""
-                  aria-hidden="true"
-                  className="grid size-7 shrink-0 place-items-center rounded-md bg-(--bg-key) text-(--color-text-muted)"
-                >
-                  <item.icon size={16} />
-                </span>
-              ) : undefined}
               onClick={() => onSelect(item.id)}
             />
           ))

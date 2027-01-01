@@ -1,7 +1,7 @@
 /**
  * Settings section registry.
  *
- * The single source for grouping, order, labels, icons and the one-line
+ * The single source for grouping, order, labels and the one-line
  * descriptions shown in the section list. Every page is a row of the
  * sidebar, under a heading for what it is about: General, Agent (Model
  * providers and Agents first, then what the agent uses and remembers), Remote control,
@@ -10,28 +10,6 @@
  * SettingsModal because each section takes genuinely different props; it
  * has no default, so a section without a page is a type error there.
  */
-import {
-  AppWindow,
-  BookOpen,
-  Bot,
-  FolderTree,
-  Globe,
-  Info,
-  Keyboard,
-  KeyRound,
-  MessageSquare,
-  MessagesSquare,
-  Mic,
-  MonitorSmartphone,
-  Palette,
-  Plug,
-  Puzzle,
-  Server,
-  ShieldCheck,
-  Sparkles,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react'
 
 import {
   parentSection as listOfEditor,
@@ -69,7 +47,6 @@ export interface SettingsSectionDef {
    * names of the pages it took in (Desktop, Providers…).
    */
   keywords?: readonly string[]
-  icon: LucideIcon
   group: SettingsGroupId
   /** Shown only when the backend advertises this capability (see `useServerCapability`). */
   capability?: string
@@ -86,27 +63,27 @@ export interface SettingsSectionDef {
 
 const SECTION_DEFS = {
   // General: how the app looks and how sessions show on this device, then the desktop app's own.
-  appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], icon: Palette, group: 'general' },
-  keyboard: { label: 'Keyboard shortcuts', description: 'Change any shortcut, for the app and for plugins', keywords: ['general', 'keys', 'keymap', 'keybindings', 'hotkeys', 'rebind'], icon: Keyboard, group: 'general', capability: 'api.keybindings', keyboardOnly: true },
-  chat: { label: 'Session view', description: 'How much detail sessions show, how wide they are, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
-  voice: { label: 'Voice', description: 'Talk instead of typing: languages and microphone', keywords: ['general', 'speech', 'dictation', 'dictate', 'microphone', 'mic', 'speech to text', 'transcription'], icon: Mic, group: 'general' },
-  desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
+  appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], group: 'general' },
+  keyboard: { label: 'Keyboard shortcuts', description: 'Change any shortcut, for the app and for plugins', keywords: ['general', 'keys', 'keymap', 'keybindings', 'hotkeys', 'rebind'], group: 'general', capability: 'api.keybindings', keyboardOnly: true },
+  chat: { label: 'Session view', description: 'How much detail sessions show, how wide they are, and when previews open', keywords: ['general', 'transcript'], group: 'general' },
+  voice: { label: 'Voice', description: 'Talk instead of typing: languages and microphone', keywords: ['general', 'speech', 'dictation', 'dictate', 'microphone', 'mic', 'speech to text', 'transcription'], group: 'general' },
+  desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.
-  models: { label: 'Model providers', description: 'Providers, keys and accounts', keywords: ['agent', 'models', 'providers', 'provider', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
-  agents: { label: 'Agents', description: 'Agent files: the model and instructions of each', keywords: ['agent', 'agent profile', 'profiles', 'openagentd.md', 'default model', 'subagent', 'helper', 'team', 'persona', 'role', 'instructions'], icon: Bot, group: 'agent' },
-  tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
-  permissions: { label: 'Permissions', description: 'Which tool calls run, ask first, or are refused', keywords: ['agent', 'approval', 'approve', 'allow', 'deny', 'ask', 'rules', 'restricted', 'developer', 'preset', 'ask first', 'shell off'], icon: ShieldCheck, group: 'agent' },
-  web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl, treg and your models, in order', keywords: ['agent', 'exa', 'firecrawl', 'treg', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], icon: Globe, group: 'agent' },
-  memory: { label: 'Memory', description: 'Markdown pages shared by every session', keywords: ['agent'], icon: BookOpen, group: 'agent' },
-  sessions: { label: 'Sessions', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['agent', 'sessions', 'session titles', 'context', 'goals', 'retention', 'history'], icon: MessagesSquare, group: 'agent' },
-  workspaces: { label: 'Workspaces', description: 'Messages and groups across workspaces', keywords: ['agent'], icon: FolderTree, group: 'agent' },
+  models: { label: 'Model providers', description: 'Providers, keys and accounts', keywords: ['agent', 'models', 'providers', 'provider', 'api keys', 'tokens', 'credentials', 'environment variables'], group: 'agent' },
+  agents: { label: 'Agents', description: 'Agent files: the model and instructions of each', keywords: ['agent', 'agent profile', 'profiles', 'openagentd.md', 'default model', 'subagent', 'helper', 'team', 'persona', 'role', 'instructions'], group: 'agent' },
+  tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], group: 'agent' },
+  permissions: { label: 'Permissions', description: 'Which tool calls run, ask first, or are refused', keywords: ['agent', 'approval', 'approve', 'allow', 'deny', 'ask', 'rules', 'restricted', 'developer', 'preset', 'ask first', 'shell off'], group: 'agent' },
+  web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl, treg and your models, in order', keywords: ['agent', 'exa', 'firecrawl', 'treg', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], group: 'agent' },
+  memory: { label: 'Memory', description: 'Markdown pages shared by every session', keywords: ['agent'], group: 'agent' },
+  sessions: { label: 'Sessions', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['agent', 'sessions', 'session titles', 'context', 'goals', 'retention', 'history'], group: 'agent' },
+  workspaces: { label: 'Workspaces', description: 'Messages and groups across workspaces', keywords: ['agent'], group: 'agent' },
   // Remote control: the computers this app reaches without the account, then the account's.
-  local_servers: { label: 'Local servers', description: 'This computer, the ones added by address, your network', keywords: ['devices', 'computers', 'server', 'connection', 'backend', 'switch computer', 'local network', 'lan'], icon: Server, group: 'remote' },
-  account_devices: { label: 'Account devices', description: "Your account's computers and phones", keywords: ['devices', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone', 'add a device', 'phones'], icon: MonitorSmartphone, group: 'remote', capability: 'api.cloud', inApps: true },
-  skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], icon: Sparkles, group: 'extensions' },
-  connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['extensions', 'mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'extensions' },
-  plugins: { label: 'Plugins', description: 'Skills, connectors, tools and agents from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },
-  about: { label: 'About', description: 'Version, updates and the usage count', keywords: ['about openagentd', 'usage count', 'privacy', 'telemetry', 'analytics', 'do not track'], icon: Info, group: 'footer' },
+  local_servers: { label: 'Local servers', description: 'This computer, the ones added by address, your network', keywords: ['devices', 'computers', 'server', 'connection', 'backend', 'switch computer', 'local network', 'lan'], group: 'remote' },
+  account_devices: { label: 'Account devices', description: "Your account's computers and phones", keywords: ['devices', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone', 'add a device', 'phones'], group: 'remote', capability: 'api.cloud', inApps: true },
+  skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], group: 'extensions' },
+  connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['extensions', 'mcp servers', 'mcp', 'model context protocol'], group: 'extensions' },
+  plugins: { label: 'Plugins', description: 'Skills, connectors, tools and agents from plugins', keywords: ['extensions', 'bundles'], group: 'extensions', capability: 'api.plugins' },
+  about: { label: 'About', description: 'Version, updates and the usage count', keywords: ['about openagentd', 'usage count', 'privacy', 'telemetry', 'analytics', 'do not track'], group: 'footer' },
 } satisfies Record<TopLevelSection, Omit<SettingsSectionDef, 'id'>>
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = (

@@ -597,12 +597,18 @@ impl Finish {
 }
 
 /// The finished row a finish notification describes: its body is the
-/// session's title (or "Session 1a2b3c4d" without one), its title "Done ·
-/// workspace" (or "Failed · …", "Goal achieved · …"). A blocked goal is not
+/// session's title (or "Session 1a2b3c4d" without one), its title "Done:
+/// workspace" (or "Failed: …", "Goal achieved: …"; "Done · workspace" from a
+/// server before v4.10.0). A blocked goal is not
 /// a failed row: its `goal` (from the notification's `goal`) marks it.
 pub(super) fn notified_row(session_id: &str, data: &serde_json::Value) -> IslandSession {
     let title = data["title"].as_str().unwrap_or_default();
-    let workspace = title.split_once(" · ").map(|(_, w)| w.trim().to_string()).filter(|w| !w.is_empty());
+    let workspace = [": ", " · "]
+        .iter()
+        .filter_map(|separator| title.split_once(separator))
+        .min_by_key(|(status, _)| status.len())
+        .map(|(_, w)| w.trim().to_string())
+        .filter(|w| !w.is_empty());
     let state = if Finish::of_notification(data) == Finish::Failed { SessionState::Failed } else { SessionState::Done };
     IslandSession {
         id: session_id.to_string(),

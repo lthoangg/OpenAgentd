@@ -62,19 +62,19 @@ describe('notificationServerName', () => {
 
 describe('titleWithServer', () => {
   it('puts the name after the status and the workspace', () => {
-    expect(titleWithServer('Done · web', 'studio-mini')).toBe('Done · web · studio-mini')
-    expect(titleWithServer('Needs you', 'studio-mini')).toBe('Needs you · studio-mini')
+    expect(titleWithServer('Done: web', 'studio-mini')).toBe('Done: web on studio-mini')
+    expect(titleWithServer('Needs you', 'studio-mini')).toBe('Needs you on studio-mini')
   })
 
   it('leaves the title alone without a name', () => {
-    expect(titleWithServer('Done · web', null)).toBe('Done · web')
-    expect(titleWithServer('Done · web', '  ')).toBe('Done · web')
+    expect(titleWithServer('Done: web', null)).toBe('Done: web')
+    expect(titleWithServer('Done: web', '  ')).toBe('Done: web')
   })
 
   it('cuts a long name, never the status or the workspace', () => {
-    const titled = titleWithServer('Done · web', 'é'.repeat(60))
-    expect(titled.startsWith('Done · web · ')).toBe(true)
-    const name = titled.slice('Done · web · '.length)
+    const titled = titleWithServer('Done: web', 'é'.repeat(60))
+    expect(titled.startsWith('Done: web on ')).toBe(true)
+    const name = titled.slice('Done: web on '.length)
     expect(Array.from(new Intl.Segmenter().segment(name))).toHaveLength(40)
     expect(name.endsWith('…')).toBe(true)
   })

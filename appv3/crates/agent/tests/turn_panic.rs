@@ -96,7 +96,7 @@ async fn a_panic_mid_turn_ends_the_turn_as_an_error() {
     }
     let notification = notification.expect("a failed turn notifies");
     assert_eq!(notification["kind"], "assistant_done");
-    assert_eq!(notification["title"], "Failed · project");
+    assert_eq!(notification["title"], "Failed: project");
     assert_eq!(notification["body"], "hi");
     assert_eq!(notification["outcome"], "failed");
 

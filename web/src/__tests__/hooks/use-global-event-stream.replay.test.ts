@@ -20,8 +20,8 @@ const { useUnreadStore } = await import('@/stores/useUnreadStore')
 const client = new QueryClient()
 const send = (type: string, data: Record<string, unknown>) => handleGlobalEvent(client, type, data, 1, () => 1)
 const resume = (replay: number) => send('stream_resume', { replay, resync: false })
-const question = (id: string, sessionId: string) => ({ notification_id: id, session_id: sessionId, kind: 'input_needed', title: 'Needs you · api', body: 'Which package manager?' })
-const done = (id: string, sessionId: string) => ({ notification_id: id, session_id: sessionId, kind: 'assistant_done', title: 'Done · api', body: 'Fix the build' })
+const question = (id: string, sessionId: string) => ({ notification_id: id, session_id: sessionId, kind: 'input_needed', title: 'Needs you: api', body: 'Which package manager?' })
+const done = (id: string, sessionId: string) => ({ notification_id: id, session_id: sessionId, kind: 'assistant_done', title: 'Done: api', body: 'Fix the build' })
 /** Lets the end-of-replay flush run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -37,7 +37,7 @@ beforeEach(() => {
 describe('catching up after a reconnect', () => {
   // The desktop shell tells a failure from a finish by this, for the notch.
   it('passes on how the turn ended with a live notification', async () => {
-    await send('desktop_notification', { ...done('n-blocked', 'goal'), title: 'Goal blocked · api', outcome: 'goal_blocked' })
+    await send('desktop_notification', { ...done('n-blocked', 'goal'), title: 'Goal blocked: api', outcome: 'goal_blocked' })
 
     expect(sendDesktopNotification.mock.calls[0]?.[0]).toMatchObject({ notificationId: 'n-blocked', outcome: 'goal_blocked' })
   })
@@ -61,7 +61,7 @@ describe('catching up after a reconnect', () => {
 
     expect(sendDesktopNotification).toHaveBeenCalledTimes(1)
     expect(sendDesktopNotification.mock.calls[0]).toEqual([
-      { kind: 'input_needed', notificationId: 'n-q', sessionId: 'asking', title: 'Needs you · api', body: 'Which package manager?' },
+      { kind: 'input_needed', notificationId: 'n-q', sessionId: 'asking', title: 'Needs you: api', body: 'Which package manager?' },
       { force: true, replayed: true },
     ])
   })

@@ -65,7 +65,7 @@ const payload = {
   kind: 'assistant_done' as const,
   sessionId: 'session-123',
   mode: 'coding' as const,
-  title: 'Done · openagentd',
+  title: 'Done: openagentd',
   body: 'Fix notification wording',
 }
 
@@ -127,7 +127,7 @@ describe('desktop notification worker', () => {
       payload: {
         kind: 'assistant_done',
         sessionId: 'session-123',
-        title: 'Done · openagentd',
+        title: 'Done: openagentd',
         body: 'Fix notification wording',
       },
     })
@@ -156,10 +156,10 @@ describe('desktop notification worker', () => {
   })
 
   it('how the turn ended reaches the desktop shell', async () => {
-    await sendDesktopNotification({ ...payload, title: 'Goal blocked · openagentd', outcome: 'goal_blocked' })
+    await sendDesktopNotification({ ...payload, title: 'Goal blocked: openagentd', outcome: 'goal_blocked' })
 
     expect(mockNotify).toHaveBeenCalledWith('show_desktop_notification', {
-      payload: expect.objectContaining({ title: 'Goal blocked · openagentd', outcome: 'goal_blocked' }),
+      payload: expect.objectContaining({ title: 'Goal blocked: openagentd', outcome: 'goal_blocked' }),
     })
   })
 
@@ -187,7 +187,7 @@ describe('desktop notification worker', () => {
     expect(mockNotify).toHaveBeenCalledWith('plugin:notification|notify', {
       options: {
         id: expect.any(Number),
-        title: 'Done · openagentd',
+        title: 'Done: openagentd',
         body: 'Fix notification wording',
         group: 'openagentd-assistant_done',
       },
@@ -260,13 +260,13 @@ describe('desktop notification worker', () => {
     os = 'android'
     const lan = { base_url: 'http://192.168.1.20:4082', mode: 'external', external: true, sidecar_running: false, supports_bundled: false, servers: [{ base_url: 'http://192.168.1.20:4082', name: 'Studio Mac' }] }
     backendStatus = lan
-    expect(await titleSent()).toBe('Done · openagentd')
+    expect(await titleSent()).toBe('Done: openagentd')
 
     backendStatus = { ...lan, servers: [...lan.servers, { base_url: 'http://192.168.1.30:4082', name: 'Lab' }] }
-    expect(await titleSent()).toBe('Done · openagentd · Studio Mac')
+    expect(await titleSent()).toBe('Done: openagentd on Studio Mac')
 
     backendStatus = { ...lan, base_url: 'http://127.0.0.1:5999', servers: [], account_device: { device_id: 'dev-mac', fingerprint: '3F9A', kind: 'macos' }, computer_names: { 'dev-mac': 'studio-mini' } }
-    expect(await titleSent()).toBe('Done · openagentd · studio-mini')
+    expect(await titleSent()).toBe('Done: openagentd on studio-mini')
   })
 
   describe('iPhone with account push', () => {
@@ -276,7 +276,7 @@ describe('desktop notification worker', () => {
       setVisibility('hidden', true)
 
       expect((await sendDesktopNotification(payload)).status).toBe('disabled')
-      const question = { ...payload, kind: 'input_needed' as const, title: 'Needs you · openagentd' }
+      const question = { ...payload, kind: 'input_needed' as const, title: 'Needs you: openagentd' }
       expect((await sendDesktopNotification(question, { force: true })).status).toBe('disabled')
       expect(mockNotify).not.toHaveBeenCalled()
     })
@@ -312,7 +312,7 @@ describe('desktop notification worker', () => {
       await withAccountPush()
 
       expect((await sendDesktopNotification(payload, { sessionOnScreen: false })).status).toBe('sent')
-      const question = { ...payload, kind: 'input_needed' as const, title: 'Needs you · openagentd' }
+      const question = { ...payload, kind: 'input_needed' as const, title: 'Needs you: openagentd' }
       expect((await sendDesktopNotification(question, { force: true })).status).toBe('sent')
       expect(mockNotify).toHaveBeenCalledTimes(2)
     })
@@ -374,7 +374,7 @@ describe('desktop notification worker', () => {
       os = 'ios'
       await withAccountPush()
       expect((await sendDesktopNotification(payload, { replayed: true })).status).toBe('disabled')
-      const question = { ...payload, kind: 'input_needed' as const, title: 'Needs you · openagentd' }
+      const question = { ...payload, kind: 'input_needed' as const, title: 'Needs you: openagentd' }
       expect((await sendDesktopNotification(question, { force: true, replayed: true })).status).toBe('disabled')
       // Without push it still shows.
       resetPhonePushRegistration()

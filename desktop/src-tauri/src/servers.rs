@@ -104,7 +104,7 @@ pub fn notification_names_server(server: &ServerId, account: bool, saved: usize,
     account || *server != ServerId::Bundled || saved + bridges > 0
 }
 
-/// `title` with the server's `name` after it ("Done · web · studio-mini").
+/// `title` with the server's `name` after it ("Done: web on studio-mini").
 /// The name is the part cut when it is long, so the status and the workspace
 /// stay whole; a blank name leaves the title as it is.
 pub fn title_with_server(title: &str, name: &str) -> String {
@@ -121,7 +121,7 @@ pub fn title_with_server(title: &str, name: &str) -> String {
     if title.trim().is_empty() {
         return name;
     }
-    format!("{title} · {name}")
+    format!("{title} on {name}")
 }
 
 /// What a notification from `server` calls it: the name the server lists
@@ -421,19 +421,19 @@ mod tests {
 
     #[test]
     fn the_server_name_follows_the_status_and_the_workspace() {
-        assert_eq!(title_with_server("Done · web", "studio-mini"), "Done · web · studio-mini");
-        assert_eq!(title_with_server("Needs you", "studio-mini"), "Needs you · studio-mini", "no workspace");
-        assert_eq!(title_with_server("Done · web", "  "), "Done · web", "no name to add");
+        assert_eq!(title_with_server("Done: web", "studio-mini"), "Done: web on studio-mini");
+        assert_eq!(title_with_server("Needs you", "studio-mini"), "Needs you on studio-mini", "no workspace");
+        assert_eq!(title_with_server("Done: web", "  "), "Done: web", "no name to add");
         assert_eq!(title_with_server("", "studio-mini"), "studio-mini");
     }
 
     #[test]
     fn a_long_server_name_is_the_part_that_is_cut() {
         let at_limit = "n".repeat(NOTIFICATION_NAME_MAX_CHARS);
-        assert_eq!(title_with_server("Done · web", &at_limit), format!("Done · web · {at_limit}"));
+        assert_eq!(title_with_server("Done: web", &at_limit), format!("Done: web on {at_limit}"));
         let long = "é".repeat(NOTIFICATION_NAME_MAX_CHARS + 20);
-        let titled = title_with_server("Done · web", &long);
-        let name = titled.strip_prefix("Done · web · ").expect("the status and workspace stay whole");
+        let titled = title_with_server("Done: web", &long);
+        let name = titled.strip_prefix("Done: web on ").expect("the status and workspace stay whole");
         assert_eq!(name.chars().count(), NOTIFICATION_NAME_MAX_CHARS);
         assert!(name.ends_with('…'), "{name}");
     }
@@ -453,17 +453,17 @@ mod tests {
     fn an_account_computer_is_named_by_kind_and_key_until_the_app_has_been_on_it() {
         let device = crate::account::AccountDevice { device_id: "d1".into(), fingerprint: "3F9A 21C4".into(), kind: Some("macos".into()) };
         let mut names = openagentd_shell_core::ComputerNames::new();
-        assert_eq!(title_with_server("Done · web", &device.title(&names)), "Done · web · macOS · 3F9A 21C4");
+        assert_eq!(title_with_server("Done: web", &device.title(&names)), "Done: web on macOS · 3F9A 21C4");
         names.insert("d1".into(), "studio-mini".into());
-        assert_eq!(title_with_server("Done · web", &device.title(&names)), "Done · web · studio-mini");
+        assert_eq!(title_with_server("Done: web", &device.title(&names)), "Done: web on studio-mini");
     }
 
-    // The backend titles a question "Needs input · web"; the rename to the
+    // The backend titles a question "Needs input: web"; the rename to the
     // app's word happens before the server is added, and still applies.
     #[test]
     fn a_question_keeps_its_needs_you_title_with_a_server_name() {
-        let title = crate::notifications::display_title("input_needed", "Needs input · api");
-        assert_eq!(title_with_server(&title, "studio-mini"), "Needs you · api · studio-mini");
+        let title = crate::notifications::display_title("input_needed", "Needs input: api");
+        assert_eq!(title_with_server(&title, "studio-mini"), "Needs you: api on studio-mini");
     }
 
     const REMOTE: &str = "http://192.168.1.30:4082";

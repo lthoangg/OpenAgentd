@@ -510,7 +510,7 @@ pub fn show_desktop_notification(
 }
 
 /// A notification's title in the app's one vocabulary. The backend titles a
-/// question "Needs input · web"; the notification says "Needs you".
+/// question "Needs input: web"; the notification says "Needs you".
 pub(crate) fn display_title(kind: &str, title: &str) -> String {
     match title.strip_prefix("Needs input").filter(|_| kind == "input_needed") {
         Some(rest) => format!("Needs you{rest}"),
@@ -525,10 +525,10 @@ mod tests {
 
     #[test]
     fn a_question_is_titled_needs_you() {
-        assert_eq!(display_title("input_needed", "Needs input · api"), "Needs you · api");
+        assert_eq!(display_title("input_needed", "Needs input: api"), "Needs you: api");
         assert_eq!(display_title("input_needed", "Needs input"), "Needs you");
-        assert_eq!(display_title("input_needed", "Needs you · api"), "Needs you · api");
-        assert_eq!(display_title("assistant_done", "Needs input · api"), "Needs input · api", "only a question's title is renamed");
+        assert_eq!(display_title("input_needed", "Needs you: api"), "Needs you: api");
+        assert_eq!(display_title("assistant_done", "Needs input: api"), "Needs input: api", "only a question's title is renamed");
     }
 
     // ── wait_on_thread ──────────────────────────────────────────────────

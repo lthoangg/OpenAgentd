@@ -285,7 +285,7 @@ export function notificationServerName(status: AppBackendStatus | null): string 
 }
 
 /**
- * `title` with the server's `name` after it ("Done · web · studio-mini").
+ * `title` with the server's `name` after it ("Done: web on studio-mini").
  * A long name is the part that is cut, so the status and the workspace stay
  * whole; without a name the title is unchanged.
  */
@@ -297,7 +297,7 @@ export function titleWithServer(title: string, name: string | null | undefined):
   const shown = chars.length > NOTIFICATION_NAME_MAX_CHARS
     ? `${chars.slice(0, NOTIFICATION_NAME_MAX_CHARS - 1).join('').trimEnd()}…`
     : clean
-  return title.trim() ? `${title} · ${shown}` : shown
+  return title.trim() ? `${title} on ${shown}` : shown
 }
 
 export async function getAppBackendStatus(): Promise<AppBackendStatus | null> {

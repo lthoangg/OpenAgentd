@@ -283,7 +283,7 @@ async fn a_goal_notifies_once_with_its_outcome() {
     }
     // `goal` lets the notch mark the outcome without reading the title, and
     // `outcome` says the same to every client that tells done from failed.
-    assert_eq!(seen, [("Goal paused · notify".to_string(), json!("paused"), json!("goal_paused"))], "one notification, after the last turn");
+    assert_eq!(seen, [("Goal paused: notify".to_string(), json!("paused"), json!("goal_paused"))], "one notification, after the last turn");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -11,17 +11,17 @@ const MAX_HEADLINE_CHARS: usize = 90;
 /// Words whose dot does not end a sentence.
 const ABBREVIATIONS: &[&str] = &["e.g.", "i.e.", "vs.", "cf.", "approx.", "incl.", "mr.", "mrs.", "ms.", "dr.", "st."];
 
-/// `"<status> · <workspace name>"`, or just the status without a workspace.
+/// `"<status>: <workspace name>"`, or just the status without a workspace.
 /// The name is the one the workspace list uses: "Chat" for the Chat
 /// workspace (its folder is the home directory, named after the login),
 /// else the folder's name.
 pub fn title(status: &str, workspace: Option<&str>) -> String {
     if workspace.is_some_and(|w| appv3_core::settings::settings().is_chat_workspace(Some(Path::new(w)))) {
-        return format!("{status} · Chat");
+        return format!("{status}: Chat");
     }
     let name = workspace.and_then(|w| Path::new(w).file_name()).map(|n| n.to_string_lossy()).filter(|n| !n.trim().is_empty());
     match name {
-        Some(n) => format!("{status} · {n}"),
+        Some(n) => format!("{status}: {n}"),
         None => status.to_string(),
     }
 }
@@ -266,8 +266,8 @@ mod tests {
 
     #[test]
     fn title_appends_the_workspace_directory_name() {
-        assert_eq!(title("Done", Some("/Users/me/code/openagentd")), "Done · openagentd");
-        assert_eq!(title("Done", Some("/Users/me/code/openagentd/")), "Done · openagentd");
+        assert_eq!(title("Done", Some("/Users/me/code/openagentd")), "Done: openagentd");
+        assert_eq!(title("Done", Some("/Users/me/code/openagentd/")), "Done: openagentd");
     }
 
     #[test]
@@ -282,7 +282,7 @@ mod tests {
     #[test]
     fn title_names_the_chat_workspace_chat() {
         let chat = appv3_core::settings::settings().chat_workspace_root().display().to_string();
-        assert_eq!(title("Needs you", Some(&chat)), "Needs you · Chat");
+        assert_eq!(title("Needs you", Some(&chat)), "Needs you: Chat");
     }
 
     #[test]

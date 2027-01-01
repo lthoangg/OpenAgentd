@@ -176,7 +176,7 @@ Windows — too: what is listed there is what has not been looked at.
 #### A notification says which computer
 
 **A notification says which computer.** Its title is the status, the
-workspace, then the computer: `Done · web · studio-mini`. The computer is
+workspace, then the computer: `Done: web on studio-mini`. The computer is
 there when it tells you something: always for a computer of your account
 (the app's own notification and the push read the same), and for the
 built-in and saved servers once the app knows more than one server. The

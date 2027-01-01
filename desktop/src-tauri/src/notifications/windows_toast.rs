@@ -259,9 +259,9 @@ mod tests {
     #[test]
     fn the_toast_xml_is_the_whole_toast_with_its_buttons() {
         assert_eq!(
-            toast_xml("Done · web", "The turn finished", &[]),
+            toast_xml("Done: web", "The turn finished", &[]),
             "<toast duration=\"short\"><visual><binding template=\"ToastGeneric\">\
-             <text>Done · web</text><text>The turn finished</text>\
+             <text>Done: web</text><text>The turn finished</text>\
              </binding></visual><audio silent=\"true\"/></toast>"
         );
         assert_eq!(

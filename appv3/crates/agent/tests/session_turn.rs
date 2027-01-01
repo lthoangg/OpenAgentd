@@ -81,7 +81,7 @@ async fn tool_turn_persists_and_streams_like_v2() {
     assert!(seen.contains(&"session_turn_completed".to_string()), "{seen:?}");
     let notification = notification.unwrap_or_else(|| panic!("no desktop_notification in {seen:?}"));
     assert_eq!(notification["kind"], "assistant_done");
-    assert_eq!(notification["title"], format!("Done · {}", ws.file_name().unwrap().to_string_lossy()));
+    assert_eq!(notification["title"], format!("Done: {}", ws.file_name().unwrap().to_string_lossy()));
     // The answer's headline, not the session title the person already knows.
     assert_eq!(notification["body"], "The file says hello world.");
     // How the turn ended, so no client has to read it out of the title.

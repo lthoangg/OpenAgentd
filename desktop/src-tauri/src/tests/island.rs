@@ -417,7 +417,7 @@ fn a_quiet_turn_is_not_finished_and_the_users_own_turn_is() {
 
     // The user wrote into the session: the backend notifies and drops `quiet`.
     memo.note(&event("session_turn_started", serde_json::json!({"session_id": "a"})));
-    memo.note(&event("desktop_notification", serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Done · infra", "body": "Orders"})));
+    memo.note(&event("desktop_notification", serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Done: infra", "body": "Orders"})));
     memo.note(&event("session_turn_completed", serde_json::json!({"session_id": "a", "status": "completed"})));
     let finished = newly_finished(&[session("a", SessionState::Running)], &[], &memo.statuses, &memo.goals);
     assert_eq!(finished.iter().map(|s| s.state).collect::<Vec<_>>(), [SessionState::Done]);
@@ -448,7 +448,7 @@ fn a_turn_read_on_another_device_is_not_unread() {
     let mut memo = FeedMemo::default();
     let previous = [session("a", SessionState::Running)];
     memo.note(&event("session_turn_started", serde_json::json!({"session_id": "a"})));
-    memo.note(&event("desktop_notification", serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Done · web", "body": "Fix it"})));
+    memo.note(&event("desktop_notification", serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Done: web", "body": "Fix it"})));
     memo.note(&event("session_turn_completed", serde_json::json!({"session_id": "a", "status": "error"})));
     assert!(!memo.note(&event("session_seen", serde_json::json!({"session_id": "a"}))), "no list fetch for a read");
     assert!(memo.take_late().is_empty());
@@ -510,7 +510,7 @@ fn a_session_that_finished_during_an_outage_is_reported_once_back() {
 fn a_turn_that_ended_before_any_list_saw_it_is_unread() {
     let mut memo = FeedMemo::default();
     memo.note(&event("session_turn_started", serde_json::json!({"session_id": "f"})));
-    let failed = serde_json::json!({"kind": "assistant_done", "session_id": "f", "title": "Failed · web", "body": "Fix the build"});
+    let failed = serde_json::json!({"kind": "assistant_done", "session_id": "f", "title": "Failed: web", "body": "Fix the build"});
     assert!(!memo.note(&event("desktop_notification", failed)));
     memo.note(&event("session_turn_completed", serde_json::json!({"session_id": "f", "status": "error"})));
     // A quiet one and a stopped one leave nothing (no notification, or none kept).
@@ -525,10 +525,16 @@ fn a_turn_that_ended_before_any_list_saw_it_is_unread() {
     assert_eq!(ids(&unread), ["f"]);
     assert_eq!(unread[0].server_id, Some(ServerId::Bundled));
 
+    // The workspace comes from the title, in an older server's wording too.
+    let place = |title: &str| notified_row("x", &serde_json::json!({"title": title, "body": "b"})).workspace;
+    assert_eq!(place("Done · web"), Some("web".into()));
+    assert_eq!(place("Done: a · b"), Some("a · b".into()));
+    assert_eq!(place("Done"), None);
+
     // The server says how the turn ended; the title's words are for people.
     let row = |title: &str, outcome: &str| notified_row("x", &serde_json::json!({"title": title, "body": "b", "outcome": outcome})).state;
-    assert_eq!(row("Could not finish · web", "failed"), SessionState::Failed);
-    assert_eq!(row("Failed to launch · web", "done"), SessionState::Done, "a workspace or wording that starts with Failed");
+    assert_eq!(row("Could not finish: web", "failed"), SessionState::Failed);
+    assert_eq!(row("Failed to launch: web", "done"), SessionState::Done, "a workspace or wording that starts with Failed");
 
     // One the last list held is reported by `update` instead, once.
     let mut feeds = two_servers(&["f"], &[]);
@@ -601,7 +607,7 @@ fn a_session_working_toward_a_goal_shows_the_turn_it_is_on() {
 #[test]
 fn a_goal_s_last_turn_says_what_became_of_the_goal() {
     let mut memo = FeedMemo::default();
-    let note = serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Goal achieved · web", "goal": "achieved"});
+    let note = serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Goal achieved: web", "goal": "achieved"});
     assert!(!memo.note(&event("desktop_notification", note)), "the turn's completion refetches");
     let blocked = serde_json::json!({"kind": "assistant_done", "session_id": "b", "goal": "blocked"});
     memo.note(&event("desktop_notification", blocked));

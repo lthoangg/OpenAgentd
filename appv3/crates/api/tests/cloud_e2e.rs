@@ -175,7 +175,7 @@ async fn phone_and_server_through_the_account() {
     let seen_session = "0e6c5a0c-1f7e-4a3c-9a55-3b7a2c1d9e11";
     appv3_agent::broadcaster::publish(
         "desktop_notification",
-        json!({"type": "desktop_notification", "notification_id": "n0", "kind": "assistant_done", "session_id": seen_session, "title": "Done · api", "body": "Seen at the desk."}),
+        json!({"type": "desktop_notification", "notification_id": "n0", "kind": "assistant_done", "session_id": seen_session, "title": "Done: api", "body": "Seen at the desk."}),
     );
     tokio::time::sleep(Duration::from_millis(50)).await;
     let out = relayed(&tunnel, &format!("POST /api/agent/{seen_session}/seen HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")).await;
@@ -187,7 +187,7 @@ async fn phone_and_server_through_the_account() {
     let session_id = "0e6c5a0c-1f7e-4a3c-9a55-3b7a2c1d9e10";
     appv3_agent::broadcaster::publish(
         "desktop_notification",
-        json!({"type": "desktop_notification", "notification_id": "n1", "kind": "assistant_done", "session_id": session_id, "title": "Done · api", "body": "Tests pass."}),
+        json!({"type": "desktop_notification", "notification_id": "n1", "kind": "assistant_done", "session_id": session_id, "title": "Done: api", "body": "Tests pass."}),
     );
     let got = loop {
         let letters = phone.cloud.letters().await.unwrap();
@@ -202,7 +202,7 @@ async fn phone_and_server_through_the_account() {
     let me = phone.cloud.device_id();
     let ctx = Context { account_id: &account, sender_id: &server_id, recipient_id: &me, kind: Kind::Done };
     let text = letter::open(&phone.cloud.keys.r#box, &host_box, &ctx, &sealed).unwrap();
-    assert_eq!((text.title.as_str(), text.body.as_str(), text.session.as_deref()), ("Done · api · studio-mini", "Tests pass.", Some(session_id)));
+    assert_eq!((text.title.as_str(), text.body.as_str(), text.session.as_deref()), ("Done: api on studio-mini", "Tests pass.", Some(session_id)));
     // Another device's key cannot open it.
     let stranger = DeviceKeys::generate();
     assert!(letter::open(&stranger.r#box, &host_box, &ctx, &sealed).is_err());

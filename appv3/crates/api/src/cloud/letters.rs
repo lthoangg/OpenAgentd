@@ -180,14 +180,14 @@ fn clamp(s: &str, max: usize) -> String {
 const TITLE_MAX_CHARS: usize = 120;
 
 /// The payload's title followed by this computer's `name`
-/// ("Done · api · studio-mini"). A long title is cut before the name, which
+/// ("Done: api on studio-mini"). A long title is cut before the name, which
 /// is short (40 characters at most), so the name is always there.
 fn title_of(payload: &Value, name: Option<&str>) -> String {
     let title = payload["title"].as_str().unwrap_or("OpenAgentd");
     let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else {
         return clamp(title, TITLE_MAX_CHARS);
     };
-    let suffix = format!(" · {name}");
+    let suffix = format!(" on {name}");
     let room = TITLE_MAX_CHARS.saturating_sub(suffix.chars().count());
     if room < 2 {
         return clamp(title, TITLE_MAX_CHARS);
@@ -405,13 +405,13 @@ mod tests {
 
     #[test]
     fn notifications_map_to_letter_kinds() {
-        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Done · api", "outcome": "done"})), Some(Kind::Done));
-        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Failed · api", "outcome": "failed"})), Some(Kind::Failed));
+        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Done: api", "outcome": "done"})), Some(Kind::Done));
+        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Failed: api", "outcome": "failed"})), Some(Kind::Failed));
         // A goal that cannot go on is a failure to the phone; one that ended or paused is not.
-        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Goal blocked · api", "outcome": "goal_blocked"})), Some(Kind::Failed));
-        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Goal achieved · api", "outcome": "goal_achieved"})), Some(Kind::Done));
-        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Goal paused · api", "outcome": "goal_paused"})), Some(Kind::Done));
-        assert_eq!(kind_of(&json!({"kind": "input_needed", "title": "Needs you · api"})), Some(Kind::NeedsYou));
+        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Goal blocked: api", "outcome": "goal_blocked"})), Some(Kind::Failed));
+        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Goal achieved: api", "outcome": "goal_achieved"})), Some(Kind::Done));
+        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Goal paused: api", "outcome": "goal_paused"})), Some(Kind::Done));
+        assert_eq!(kind_of(&json!({"kind": "input_needed", "title": "Needs you: api"})), Some(Kind::NeedsYou));
         assert_eq!(kind_of(&json!({"kind": "something_else"})), None);
     }
 
@@ -455,32 +455,32 @@ mod tests {
     // A phone hears from every computer of the account: the title says which.
     #[test]
     fn the_title_ends_with_this_computers_name() {
-        let t = text_of(&json!({"title": "Needs you · api", "body": "Keep v1?"}), Some("studio-mini"), 1);
-        assert_eq!(t.title, "Needs you · api · studio-mini");
+        let t = text_of(&json!({"title": "Needs you: api", "body": "Keep v1?"}), Some("studio-mini"), 1);
+        assert_eq!(t.title, "Needs you: api on studio-mini");
         assert_eq!(t.body, "Keep v1?");
         let t = text_of(&json!({"title": "Needs you"}), Some("studio-mini"), 1);
-        assert_eq!(t.title, "Needs you · studio-mini", "no workspace");
+        assert_eq!(t.title, "Needs you on studio-mini", "no workspace");
         for unnamed in [None, Some(""), Some("  ")] {
-            assert_eq!(text_of(&json!({"title": "Done · api"}), unnamed, 1).title, "Done · api", "a computer with no name adds nothing");
+            assert_eq!(text_of(&json!({"title": "Done: api"}), unnamed, 1).title, "Done: api", "a computer with no name adds nothing");
         }
     }
 
     #[test]
     fn a_long_title_is_cut_before_the_computers_name() {
         let workspace = "w".repeat(300);
-        let t = text_of(&json!({"title": format!("Failed · {workspace}")}), Some("studio-mini"), 1);
+        let t = text_of(&json!({"title": format!("Failed: {workspace}")}), Some("studio-mini"), 1);
         assert_eq!(t.title.chars().count(), 120);
-        assert!(t.title.starts_with("Failed · www"), "{}", t.title);
-        assert!(t.title.ends_with("… · studio-mini"), "{}", t.title);
+        assert!(t.title.starts_with("Failed: www"), "{}", t.title);
+        assert!(t.title.ends_with("… on studio-mini"), "{}", t.title);
     }
 
     #[test]
     fn the_kind_is_the_outcome_the_server_raised_whatever_the_words_around_it() {
-        let payload = json!({"kind": "assistant_done", "title": "Failed · api", "outcome": "failed"});
+        let payload = json!({"kind": "assistant_done", "title": "Failed: api", "outcome": "failed"});
         assert_eq!(kind_of(&payload), Some(Kind::Failed));
-        assert_eq!(text_of(&payload, Some("Done"), 1).title, "Failed · api · Done", "a name cannot change the kind");
+        assert_eq!(text_of(&payload, Some("Done"), 1).title, "Failed: api on Done", "a name cannot change the kind");
         // A workspace called "Failed", or new wording, cannot change it either.
-        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Failed to launch · api", "outcome": "done"})), Some(Kind::Done));
+        assert_eq!(kind_of(&json!({"kind": "assistant_done", "title": "Failed to launch: api", "outcome": "done"})), Some(Kind::Done));
     }
 
     #[test]

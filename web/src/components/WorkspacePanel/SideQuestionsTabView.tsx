@@ -90,9 +90,9 @@ export function SideQuestionsTabView({ sessionId, workspace, active }: SideQuest
         <div ref={listRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           {/* `oa-reading` (index.css): a maximized dock widens tables, code
               and diagrams while each exchange keeps the prose measure. */}
-          <ol className="oa-reading mx-auto flex max-w-3xl flex-col divide-y divide-(--color-border-subtle) text-xs">
+          <ol className="oa-reading mx-auto flex max-w-reading flex-col divide-y divide-(--color-border-subtle) text-xs">
             {exchanges.map((exchange, i) => (
-              <li key={exchange.key} className="oa-reading-measure-xs w-full">
+              <li key={exchange.key} className="oa-reading-measure w-full">
                 <article
                   ref={i === exchanges.length - 1 ? newestRef : undefined}
                   aria-label={exchange.question}

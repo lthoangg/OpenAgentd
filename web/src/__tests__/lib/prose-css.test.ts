@@ -17,27 +17,28 @@ function rulesFor(selector: string): string {
 }
 
 describe('answer headings', () => {
-  it('sets h4 to h6 apart from body text: semibold, with room above', () => {
-    for (const tag of ['h4', 'h5', 'h6']) {
-      const rules = rulesFor(`.oa-prose ${tag}`)
-      expect(rules).toMatch(/font-weight:\s*600/)
-      expect(rules).toMatch(/margin-top:/)
-    }
+  it('makes every level semibold and keeps it closer to its text than to what came before', () => {
+    expect(rulesFor('.oa-prose :is(h1, h2, h3, h4, h5, h6)')).toMatch(/font-weight:\s*600/)
+    expect(rulesFor('.oa-prose > * + :is(h1, h2)')).toMatch(/margin-top:\s*32px/)
+    expect(css).toMatch(/\.oa-prose > \* \+ :is\(h3, h4, h5, h6, hr\),[^{}]*\{\s*margin-top:\s*24px/)
+    expect(rulesFor('.oa-prose > :is(h1, h2, h3, h4, h5, h6) + *')).toMatch(/margin-top:\s*8px/)
+  })
+
+  it('sets three sizes apart, in whole pixels', () => {
+    for (const size of ['h1 { font-size: round(1.333em, 1px)', 'h2 { font-size: round(1.133em, 1px)']) expect(css).toContain(`.oa-prose ${size}`)
   })
 
   it('never draws a heading fainter than the text under it', () => {
-    for (const tag of ['h1', 'h2', 'h3', 'h4']) {
-      expect(rulesFor(`.oa-prose ${tag}`)).not.toMatch(/color:\s*var\(--color-text-(2|muted)\)/)
-    }
+    expect(rulesFor('.oa-prose :is(h1, h2, h3, h4, h5, h6)')).not.toMatch(/color:/)
   })
 })
 
-describe('task lists', () => {
-  it.each([
-    ['tight', '> input[type="checkbox"]:first-child'],
-    ['loose', '> p:first-child > input[type="checkbox"]:first-child'],
-  ])('uses only the themed checkbox marker for %s items', (_kind, checkbox) => {
-    expect(rulesFor(`.oa-prose li:has(${checkbox})`)).toMatch(/list-style:\s*none/)
-    expect(rulesFor(`.oa-prose li ${checkbox}`)).toMatch(/accent-color:\s*var\(--color-accent\)/)
+describe('code in a reply', () => {
+  it('draws every character as written', () => {
+    expect(css).toMatch(/:where\(\.font-mono, code, pre, kbd\)\s*\{\s*font-variant-ligatures:\s*none/)
+  })
+
+  it('puts no box behind inline code', () => {
+    expect(rulesFor('.oa-prose code')).not.toMatch(/background|padding|border/)
   })
 })

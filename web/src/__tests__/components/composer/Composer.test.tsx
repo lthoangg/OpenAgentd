@@ -64,7 +64,7 @@ describe('Composer (docked)', () => {
     const docked = screen.getByTestId('docked-composer')
     expect(docked.className).toContain('shrink-0')
     expect(docked.className).not.toContain('absolute')
-    expect(docked.firstElementChild?.className).toContain('max-w-3xl')
+    expect(docked.firstElementChild?.className).toContain('max-w-reading')
     expect(screen.queryByRole('button', { name: /drag/i })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Expand input bar' })).toBeNull()
   })

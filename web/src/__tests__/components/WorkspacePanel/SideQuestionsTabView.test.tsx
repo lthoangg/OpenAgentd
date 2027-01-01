@@ -110,10 +110,10 @@ describe('SideQuestionsTabView', () => {
     renderTab()
     await screen.findByText('first answer')
     const list = screen.getByRole('list')
-    expect(list.className).toContain('max-w-3xl')
+    expect(list.className).toContain('max-w-reading')
     expect(list.className).toContain('oa-reading')
     expect(list.className).not.toContain('max-w-none')
-    expect(screen.getAllByRole('listitem')[0].className).toContain('oa-reading-measure-xs')
+    expect(screen.getAllByRole('listitem')[0].className).toContain('oa-reading-measure')
   })
 
   it('loads the list without the panel above the composer being open', async () => {

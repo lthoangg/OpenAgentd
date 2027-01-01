@@ -161,6 +161,9 @@
  * One scale: Tailwind's own steps are unset (``--text-*: initial``), so
  * text-base, -lg, -xl and up build nothing (design-lint → off-scale-text). */
 @theme {
+    /* The reading column: about 80 characters of a reply at the default text
+     * size, its 16px margins included. The message box takes the same width. */
+    --container-reading: 42.5rem;
     --text-*: initial;
     --text-meta: var(--oa-text-meta);
     /* A row's second line and status words: meta on desktop, 15px on a phone. */
@@ -1145,6 +1148,11 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
  * ───────────────────────────────────────────────────────────── */
 /* No motion: on a key pressed all day, a ring that glides in reads as lag. */
 @layer base {
+  /* Code shows every character as written: no ``->`` drawn as an arrow, no
+   * ``===`` as one sign. */
+  :where(.font-mono, code, pre, kbd) {
+    font-variant-ligatures: none;
+  }
   /* One line weight on every icon, whatever its size: Lucide scales its 2px
    * stroke with the drawing, so a 12px arrow had a 1px line beside a 20px
    * icon's 1.7. */
@@ -1435,11 +1443,20 @@ html[data-app-hidden="true"] *::after {
 
 .oa-prose {
   color: var(--color-text);
-  line-height: 1.75;
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
-.oa-prose p { margin-bottom: 0.75em; }
-.oa-prose p:last-child { margin-bottom: 0; }
+/* Space comes before a block, so the first and last ones add none: 12px
+ * between paragraphs, 20px around code and quotes, 24px above a small heading
+ * and 32px above a section, which then sits close to what it names. */
+.oa-prose > * + *,
+.oa-prose :is(li, blockquote, details) > * + :is(p, blockquote, pre, [data-slot='code-block'], .oa-table-container) { margin-top: 12px; }
+.oa-prose > * + :where([data-slot='code-block'], [data-slot='mermaid-block'], .oa-math-block, .oa-table-container, blockquote),
+.oa-prose > :where([data-slot='code-block'], [data-slot='mermaid-block'], .oa-math-block, .oa-table-container, blockquote) + * { margin-top: 20px; }
+.oa-prose > * + :is(h3, h4, h5, h6, hr),
+.oa-prose > hr + * { margin-top: 24px; }
+.oa-prose > * + :is(h1, h2) { margin-top: 32px; }
+.oa-prose > :is(h1, h2, h3, h4, h5, h6) + * { margin-top: 8px; }
 
 /* Live caret: a Signal Blue bar after the last text a streaming answer has
  * written (MarkdownBlock sets `data-streaming`). It blinks at `glacial` and
@@ -1463,77 +1480,32 @@ html[data-app-hidden="true"] *::after {
 @keyframes oa-caret-blink {
   50% { opacity: 0; }
 }
-.oa-prose h1, .oa-prose h2, .oa-prose h3 {
-  font-weight: 600;
-  margin-top: 1.25em;
-  margin-bottom: 0.5em;
-  color: var(--color-text);
+.oa-prose :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; line-height: 1.4; }
+/* 20, 17 and 15px under 15px text, in whole pixels at every text size. */
+.oa-prose h1 { font-size: round(1.333em, 1px); line-height: 1.3; letter-spacing: -0.012em; }
+.oa-prose h2 { font-size: round(1.133em, 1px); letter-spacing: -0.006em; }
+.oa-prose :is(h5, h6) { font-size: round(0.875em, 1px); }
+.oa-prose ul, .oa-prose ol { padding-left: 1.5em; }
+.oa-prose ol { list-style-type: decimal; }
+.oa-prose ul { list-style-type: disc; }
+.oa-prose li { padding-block: 2px; }
+.oa-prose li::marker { color: var(--color-text-muted); }
+/* GFM task lists: the mark (MarkdownTaskMark) takes the bullet's place, so the
+ * text lines up with the other items'. The parser wraps the label and the mark
+ * in a paragraph when the items are separated by blank lines. */
+.oa-prose li:has(> .oa-task-mark:first-child),
+.oa-prose li:has(> p:first-child > .oa-task-mark:first-child) { list-style: none; }
+.oa-prose .oa-task-mark {
+  display: inline-block;
+  margin: 0 0.4em 0 calc(-0.4em - 16px);
+  vertical-align: -0.15em;
 }
-.oa-prose h1 { font-size: 1.2em;  color: var(--color-text); }
-.oa-prose h2 { font-size: 1.08em; color: var(--color-text); }
-.oa-prose h3 { font-size: 1em;    color: var(--color-text); }
-/* Preflight leaves h4–h6 as plain body text; models use them for small
- * section labels, so they stay semibold at body size, the last two muted. */
-.oa-prose h4, .oa-prose h5, .oa-prose h6 {
-  font-size: 1em;
-  font-weight: 600;
-  margin-top: 1em;
-  margin-bottom: 0.25em;
-  color: var(--color-text);
-}
-.oa-prose h5, .oa-prose h6 { font-size: 0.875em; }
-.oa-prose h6 { color: var(--color-text); }
-.oa-prose ul, .oa-prose ol {
-  padding-left: 1.5em;
-  margin-bottom: 0.75em;
-}
-.oa-prose ol {
-  list-style-type: decimal;
-}
-.oa-prose ul {
-  list-style-type: disc;
-}
-.oa-prose li { margin-bottom: 0.25em; }
-/* GFM task lists: the checkbox is the marker, so the bullet goes and the box
- * sits where it was (the text lines up with the other items'), in the
- * theme's accent instead of the platform's blue. The parser wraps the label
- * and checkbox in a paragraph when the items are separated by blank lines. */
-.oa-prose li:has(> input[type="checkbox"]:first-child),
-.oa-prose li:has(> p:first-child > input[type="checkbox"]:first-child) {
-  list-style: none;
-}
-.oa-prose li > input[type="checkbox"]:first-child,
-.oa-prose li > p:first-child > input[type="checkbox"]:first-child {
-  accent-color: var(--color-accent);
-  margin: 0 0.4em 0 -1.35em;
-  vertical-align: -0.1em;
-}
+/* Inline code is prose, not syntax: the code font alone sets it apart. */
 .oa-prose code {
-  background: var(--bg-key);
-  border-radius: var(--radius-xs);
-  padding: 0.15em 0.4em;
-  font-size: 0.85em;
+  font-size: round(0.88em, 1px);
   font-family: var(--font-mono);
-  /* Inline code is prose, not syntax: plain text colour on the key tint
-   * (DESIGN.md → Colors: colour is for meaning only). */
-  color: var(--color-text);
-  /* A span that wraps keeps its border and padding on every line instead of
-   * leaving an open-ended box at the break (narrow panes, long commands). */
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
-.oa-prose pre {
-  overflow-x: auto;
-  margin: 0;
-}
-
-.oa-prose pre code {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  font-size: 0.85em;
-  color: var(--color-text);
-}
+.oa-prose pre code { font-size: inherit; }
 
 .oa-prose a {
   color: var(--color-text);
@@ -1558,60 +1530,40 @@ html[data-app-hidden="true"] *::after {
 }
 .oa-prose blockquote {
   border-left: 2px solid var(--color-border-strong);
-  padding-left: 0.75em;
+  padding-left: 12px;
   color: var(--color-text-muted);
-  font-style: italic;
-  margin: 0.75em 0;
 }
-.oa-prose hr {
-  border-color: var(--color-border);
-  margin: 1em 0;
-}
-.oa-prose .oa-table-container {
-  position: relative;
-  margin: 0.75em 0;
-}
-.oa-prose .oa-table-container:last-child {
-  margin-bottom: 0;
-}
-.oa-prose .oa-table-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  margin: 0.75em 0;
-}
-.oa-prose .oa-table-wrap:last-child {
-  margin-bottom: 0;
-}
-.oa-prose .oa-table-container .oa-table-wrap {
-  margin: 0;
-}
-/* A wide table that runs past the right edge fades out there, so it reads
-   as more to scroll to (desktop mockup 7.7). A mask, not a painted cover:
-   prose sits on the page, bubbles, cards and dialogs alike. The table sets
-   ``data-clipped-end`` while clipped (MarkdownTable); the phone draws its
-   own shade below. */
-.oa-prose .oa-table-wrap[data-clipped-end] {
-  -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
-  mask-image: linear-gradient(to left, transparent, #000 32px);
+.oa-prose hr { border-color: var(--color-border); }
+.oa-table-wrap { overflow-x: auto; }
+/* Code or a table that runs past its right edge fades out there, so it reads
+   as more to scroll to. A mask, not a painted cover: it works on the page, a
+   bubble, a card and the wash alike. ``useClippedEnd`` sets the attribute
+   while the end is out of sight. */
+[data-clipped-end] {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 40px);
+  mask-image: linear-gradient(to left, transparent, #000 40px);
 }
 .oa-prose table {
   border-collapse: collapse;
-  font-size: 0.875em;
-  min-width: max-content;
+  font-size: round(0.93em, 1px);
+  line-height: 1.55;
   width: 100%;
 }
 .oa-prose th, .oa-prose td {
-  border: 1px solid var(--color-border);
-  padding: 0.5em 0.75em;
+  border-bottom: 1px solid var(--color-border);
+  padding: 8px 16px 8px 0;
   text-align: left;
+  vertical-align: top;
   max-width: 300px;
-  white-space: normal;
   overflow-wrap: break-word;
 }
+.oa-prose :is(th, td):last-child { padding-right: 0; }
 .oa-prose th {
-  color: var(--color-text);
-  background: var(--bg-key);
+  color: var(--color-text-muted);
+  font-size: round(0.93em, 1px);
+  font-weight: 400;
 }
+.oa-prose td { font-variant-numeric: tabular-nums; }
 
 /* Drag-and-drop overlay animations */
 @keyframes drag-overlay-enter {
@@ -1818,41 +1770,22 @@ html[data-app-hidden="true"] *::after {
 
 /*
  * Reading column of the Plan and Side questions tabs in a maximized dock.
- * Prose keeps an 88-character measure; tables, code and diagrams widen into
- * a centered band capped at --reading-wide, never the full dock. Elsewhere
- * the column keeps its max-w-3xl. `ch` is the element's own font: prose is
- * text-sm, and `-xs` scales a text-xs block's measure to the same width.
+ * Prose keeps the reading measure; tables, code and diagrams widen into a
+ * centered band capped at --reading-wide, never the full dock.
  */
 [data-dock-maximized] .oa-reading {
   --reading-wide: 960px;
   max-width: var(--reading-wide);
   container-type: inline-size;
 }
-[data-dock-maximized] .oa-reading :is(.oa-prose, .oa-reading-measure) {
-  max-width: 88ch;
-  margin-inline: auto;
-}
-[data-dock-maximized] .oa-reading .oa-reading-measure-xs {
-  max-width: calc(88ch * 7 / 6);
+[data-dock-maximized] .oa-reading :is(.oa-prose, .oa-reading-measure),
+.oa-review-column {
+  max-width: calc(var(--container-reading) - 2rem);
   margin-inline: auto;
 }
 [data-dock-maximized] .oa-reading .oa-prose > :is([data-slot='code-block'], [data-slot='mermaid-block'], .oa-table-container) {
   width: 100cqi;
   margin-inline: calc((100% - 100cqi) / 2);
-}
-/*
- * The Plan tab's review footer (comments, feedback, Approve) keeps the
- * plan's text column rather than the dock's width: the column's max-w-3xl
- * less its px-4 (46rem), and in a maximized dock the prose's 88ch measure
- * (measured at text-sm, as the prose is; every child sets its own size).
- */
-.oa-review-column {
-  max-width: 46rem;
-  margin-inline: auto;
-}
-[data-dock-maximized] .oa-review-column {
-  font-size: var(--text-sm);
-  max-width: min(88ch, calc(960px - 2rem));
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1865,17 +1798,10 @@ html[data-app-hidden="true"] *::after {
   line-height: 1.625; /* leading-relaxed */
   color: var(--color-text-muted);
 }
-.tool-desc .oa-prose p                    { margin-bottom: 0.4em; }
-.tool-desc .oa-prose p:last-child         { margin-bottom: 0; }
-.tool-desc .oa-prose ul,
-.tool-desc .oa-prose ol                   { padding-left: 1.25em; margin-bottom: 0.4em; }
-.tool-desc .oa-prose li                   { margin-bottom: 0.1em; }
-.tool-desc .oa-prose h1,
-.tool-desc .oa-prose h2,
-.tool-desc .oa-prose h3                   { font-size: var(--oa-text-xs); font-weight: 600; margin-top: 0.6em; margin-bottom: 0.2em; color: var(--color-text-muted); }
+.tool-desc .oa-prose > * + *                { margin-top: 0.4em; }
+.tool-desc .oa-prose :is(h1, h2, h3)        { font-size: var(--oa-text-xs); color: var(--color-text-muted); }
 .tool-desc .oa-prose strong               { color: var(--color-text-muted); }
 .tool-desc .oa-prose em                   { color: var(--color-text-muted); }
-.tool-desc .oa-prose code                 { font-size: 0.85em; color: var(--color-text-muted); background: var(--bg-key); }
 
 /* Keyboard focus: one solid 2px outline in --focus-outline (tokens.css) on
  * every control, the app's only focus mark. Components draw no focus ring of
@@ -2124,35 +2050,6 @@ html[data-app-hidden="true"] *::after {
  * panel overlay stops there. Zero while no composer is docked. */
 [data-workbench-center] {
   --composer-h: 0px;
-}
-
-/* Phone (mockup J4 4.3): a wide table scrolls sideways as a whole, and a
-   shade at the right edge says there is more. No pinned first column: on a
-   375pt screen it ate the room the scroll needs (on-device report). The shade is the
-   scrolling-shadow trick (a ``local`` cover over a ``scroll`` shade), so it
-   shows only while content is clipped there, with no script. */
-@media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 580px) {
-  .oa-prose .oa-table-wrap {
-    background:
-      linear-gradient(to left, var(--bg-page) 40%, transparent) right center / 32px 100% no-repeat local,
-      linear-gradient(to left, color-mix(in srgb, var(--color-text) 14%, transparent), transparent) right center / 16px 100% no-repeat scroll;
-  }
-  .oa-prose .oa-table-wrap[data-clipped-end] {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .oa-prose table {
-    /* On the phone's type steps, not 0.875em of them (12.25px at 14px). */
-    font-size: var(--text-subhead);
-  }
-  /* Inline code reads at the code step (12px under 14px text, not 0.85em);
-     inside a table, a step smaller (its cells are already the subhead). */
-  .oa-prose code {
-    font-size: var(--text-code);
-  }
-  .oa-prose table code {
-    font-size: var(--text-meta);
-  }
 }
 
 /* The in-app QR viewfinder (lib/qr-scan, QrScanOverlay): the camera runs

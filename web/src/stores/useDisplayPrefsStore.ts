@@ -201,5 +201,5 @@ export function useSimpleDetail(): boolean {
 
 /** The transcript column's width class: the reading measure, or none at full width. */
 export function useChatColumn(): string {
-  return useDisplayPrefsStore((s) => (s.chatWidth === 'full' ? 'max-w-none' : 'max-w-3xl'))
+  return useDisplayPrefsStore((s) => (s.chatWidth === 'full' ? 'max-w-none' : 'max-w-reading'))
 }

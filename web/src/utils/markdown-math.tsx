@@ -107,10 +107,10 @@ export const MathSpan = memo(function MathSpan({ math }: { math: string }) {
 export const MathBlock = memo(function MathBlock({ math }: { math: string }) {
   const katex = useKatex()
   const html = useMemo(() => (katex ? renderKatexHtml(katex, math, true) : null), [katex, math])
-  if (html === null) return <div className="oa-math-block my-2 max-w-full overflow-x-auto text-center">{math}</div>
+  if (html === null) return <div className="oa-math-block max-w-full overflow-x-auto text-center">{math}</div>
   return (
     <div
-      className="oa-math-block my-2 max-w-full overflow-x-auto text-center"
+      className="oa-math-block max-w-full overflow-x-auto text-center"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )

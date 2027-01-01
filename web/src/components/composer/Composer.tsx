@@ -7,7 +7,7 @@
  * the measured, docked element, so the transcript always ends above its last
  * row. Messages waiting for the agent are not here: they sit at the bottom of
  * the transcript, faded, under the turn they wait behind. The column is
- * 768px at most, the transcript's prose width, so text and box line up.
+ * `max-w-reading` at most, the transcript's width, so text and box line up.
  *
  * ``placement="inline"`` is the new-session screen's centered composer. Its
  * first message hands off to the docked composer with a short glide from
@@ -325,7 +325,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       data-focus-region="composer"
       className={isMobile ? 'relative shrink-0 bg-(--bg-page) px-2 pb-safe pt-2' : 'relative shrink-0 bg-(--bg-page) px-3 pb-3 pt-1 sm:px-4'}
     >
-      <div ref={rootRef} className="relative mx-auto w-full max-w-3xl">
+      <div ref={rootRef} className="relative mx-auto w-full max-w-reading">
         {tray}
         {composer}
       </div>

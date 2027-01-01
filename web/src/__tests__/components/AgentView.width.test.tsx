@@ -26,10 +26,10 @@ describe("AgentView — chat width", () => {
   it("keeps the reading measure at Standard and drops it at Full", () => {
     const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
     const column = container.querySelector(".oa-chat-scroll")!.firstElementChild!
-    expect(column.className.split(" ")).toContain("max-w-3xl")
+    expect(column.className.split(" ")).toContain("max-w-reading")
 
     act(() => useDisplayPrefsStore.getState().setChatWidth("full"))
-    expect(column.className).not.toContain("max-w-3xl")
+    expect(column.className).not.toContain("max-w-reading")
   })
 
   it("keeps the answer being read in place when the width changes", async () => {

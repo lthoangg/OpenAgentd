@@ -241,8 +241,8 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   In Full two or more finished, successful calls in a
   row fold behind "3 commands, 1 read ›" (sans); a failed or running call
   stays open. Tool output is code size and caps at 12 lines, then scrolls.
-  Tables scroll sideways as a whole (no pinned column) and shade the right edge only while it is
-  clipped. A diff keeps lines whole and scrolls sideways; **Wrap lines** in
+  A table's cells wrap so it fits where it can; a wider one scrolls sideways
+  as a whole (no pinned column). A diff keeps lines whole and scrolls sideways; **Wrap lines** in
   its file bar wraps them.
 
 ### The composer and run control

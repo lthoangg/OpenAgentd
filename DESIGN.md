@@ -181,7 +181,7 @@ spacing:
   toolbar: 32px
   list-row: 32px
   mac-traffic-inset: 82px
-  content-max: 768px
+  content-max: 680px
   overlay-max: 860px
   palette-max: 600px
 
@@ -324,7 +324,7 @@ components:
     rounded: "{rounded.control}"
     padding: 12px
   code-block:
-    backgroundColor: "{colors.bg-card}"
+    backgroundColor: "{colors.bg-key}"
     textColor: "{colors.on-surface}"
     typography: "{typography.code-md}"
     rounded: "{rounded.control}"

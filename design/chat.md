@@ -47,6 +47,27 @@ place (no deleted file; a moved one at its new path) and the file a `read`
 read, at the line it started from (`ToolCall/fileTargets.ts`), into the
 canvas. Other tool rows open no app menu; Copy is the open row's.
 
+## Reading a reply
+
+**Reading a reply** (`utils/markdown.tsx`, `.oa-prose` in `index.css`): the
+part of the app people look at most, so it is set as a page, not as UI.
+
+- **Measure.** About 80 characters (`max-w-reading`); the message box has the
+  same width.
+- **Space comes before a block.** 12px between paragraphs, 20px around code,
+  tables and quotes, 24px above a small heading, 32px above a section, 8px
+  under a heading. List items sit 4px apart at every depth.
+- **Headings** are 20, 17 and 15px under 15px prose, all semibold.
+- **Code** in a line has the code font and no box; a short name never breaks.
+  A block is one wash with no frame: Copy (and Run, for a shell block) shows
+  over its corner on hover or focus, and on touch in a row above it, beside
+  the language.
+- **Tables** have a line under each row and a muted header, no grid and no
+  fill. **Quotes** are muted and upright. **Checklists** have a tick or a ring.
+- **What runs off the right edge fades** (`useClippedEnd`), and takes a tab
+  stop so the arrow keys can reach it.
+- **Thinking** is the same font, a step smaller and muted.
+
 ## Turn footer
 
 **Turn footer** (`AssistantTurnFooter.tsx`): under the last finished answer
@@ -116,7 +137,7 @@ details sit behind its footer's meta line.
 
 **Composer and run deck** (`components/composer/`): the composer is docked at
 the foot of the chat column on every screen, in the column's flow (never
-floating over the transcript), up to the 768px prose measure, always open:
+floating over the transcript), up to the prose measure, always open:
 no drag, no collapse, no saved position. It is one framed field (one
 `border` hairline that steps to `border-strong` on focus, no shadow; a
 14px `rounded-composer` corner); nothing inside it has a border. The empty

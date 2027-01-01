@@ -9,11 +9,12 @@
  * on ``<table>`` itself.
  */
 
-import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, memo, useContext, useMemo, useRef, useState } from 'react'
 import { Markdown } from '@tanstack/markdown/react'
 import { parseMarkdown } from '@tanstack/markdown'
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming'
 import { autolinksExtension } from '@tanstack/markdown/extensions/autolinks'
+import { Check, Circle } from 'lucide-react'
 import { CopyButton } from '@/components/ui/copy-button'
 import { lazySurface } from '@/lib/lazy-surface'
 import { CodeBlock } from '@/components/CodeBlock'
@@ -24,6 +25,7 @@ import { isRelativeMediaSrc, resolveImageSrc } from '@/utils/media-src'
 import { MarkdownImage } from '@/components/media/MarkdownMedia'
 import { RemoteHtmlImage } from '@/components/media/RemoteMedia'
 import { useSmoothStream } from '@/hooks/useSmoothStream'
+import { useClippedEnd } from '@/hooks/use-clipped-end'
 import { createMarkdownChunker } from '@/utils/markdown-chunks'
 import {
   MathBlock,
@@ -305,25 +307,7 @@ const MarkdownTable = memo(function MarkdownTable(
   const tableRef = useRef<HTMLTableElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
 
-  // While the table runs past the wrap's right edge, ``data-clipped-end``
-  // lets the CSS fade that edge (index.css). An attribute, not state: a
-  // scroll never re-renders the table.
-  useEffect(() => {
-    const wrap = wrapRef.current
-    if (!wrap) return
-    const sync = () => {
-      wrap.toggleAttribute('data-clipped-end', wrap.scrollWidth - wrap.scrollLeft - wrap.clientWidth > 1)
-    }
-    sync()
-    wrap.addEventListener('scroll', sync, { passive: true })
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync)
-    observer?.observe(wrap)
-    if (tableRef.current) observer?.observe(tableRef.current)
-    return () => {
-      wrap.removeEventListener('scroll', sync)
-      observer?.disconnect()
-    }
-  }, [])
+  useClippedEnd(wrapRef)
 
   return (
     <div className="oa-table-container group/table relative">
@@ -332,10 +316,10 @@ const MarkdownTable = memo(function MarkdownTable(
           floating, it covered the last heading. The named group
           keeps a hovered ancestor `group` (a message row) from revealing it. */}
       <div className="absolute top-1 right-1 z-10 opacity-0 transition-opacity duration-(--motion-fast) group-hover/table:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:flex pointer-coarse:justify-end pointer-coarse:pb-1 pointer-coarse:opacity-100">
-        {/* On the wash: a mouse sees it float over the table's cells. */}
-        <CopyButton label="Copy table" text={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')} className="bg-(--bg-key)" />
+        {/* Under a mouse it floats over the cells, so it needs a surface. */}
+        <CopyButton label="Copy table" text={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')} className="pointer-fine:bg-(--bg-key)" />
       </div>
-      <div ref={wrapRef} className="oa-table-wrap">
+      <div ref={wrapRef} className="oa-table-wrap" role="group" aria-label="Table">
         <table ref={tableRef} {...props} />
       </div>
     </div>
@@ -507,6 +491,9 @@ function MarkdownMathBlock(props: React.HTMLAttributes<HTMLElement> & { 'data-ma
   return <MathBlock math={props['data-math'] ?? ''} />
 }
 
+/** Up to this many characters, text is a name or a number rather than a phrase. */
+const SHORT_TEXT = 24
+
 function MarkdownCode({ children, ...props }: React.HTMLAttributes<HTMLElement>) {
   if (typeof children === 'string') {
     if (children.startsWith(MATH_INLINE_SENTINEL)) {
@@ -515,13 +502,26 @@ function MarkdownCode({ children, ...props }: React.HTMLAttributes<HTMLElement>)
     if (children.startsWith(MATH_BLOCK_SENTINEL)) {
       return <MathBlock math={children.slice(MATH_BLOCK_SENTINEL.length)} />
     }
-    return <FileRefCode {...props}>{children}</FileRefCode>
+    // A short name stays on one line: a break at the hyphen of `Retry-After` reads as two words.
+    return <FileRefCode className={children.length <= SHORT_TEXT ? 'whitespace-nowrap' : undefined} {...props}>{children}</FileRefCode>
   }
   return <code {...props}>{children}</code>
 }
 
+/** A checklist's mark. The browser's own box, switched off, is a cold grey with no name to read out. */
+function MarkdownTaskMark({ checked }: React.InputHTMLAttributes<HTMLInputElement>) {
+  const label = checked ? 'Done' : 'Not done'
+  return checked
+    ? <Check size={16} role="img" aria-label={label} className="oa-task-mark" />
+    : <Circle size={16} role="img" aria-label={label} className="oa-task-mark text-(--color-text-muted)" />
+}
+
+/** Cells wrap, so a table fits a phone; one with a sentence in it keeps enough width to read. */
+const cellClass = (children: React.ReactNode) =>
+  [children].flat().reduce<number>((length, part) => length + (typeof part === 'string' ? part.length : 0), 0) > SHORT_TEXT ? 'min-w-32' : undefined
+
 function MarkdownTd({ children, ...props }: React.HTMLAttributes<HTMLTableCellElement>) {
-  return <td {...props}>{renderCellWithBr(children)}</td>
+  return <td className={cellClass(children)} {...props}>{renderCellWithBr(children)}</td>
 }
 
 function MarkdownTh({ children, ...props }: React.HTMLAttributes<HTMLTableCellElement>) {
@@ -590,6 +590,7 @@ const MARKDOWN_COMPONENTS = {
   pre: MarkdownPre,
   'math-block': MarkdownMathBlock,
   code: MarkdownCode,
+  input: MarkdownTaskMark,
   table: MarkdownTable,
   td: MarkdownTd,
   th: MarkdownTh,

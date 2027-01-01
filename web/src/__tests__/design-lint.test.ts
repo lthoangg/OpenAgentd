@@ -254,6 +254,8 @@ const RULES: Rule[] = [
       // The table copy button: shown on focus and always on touch, and
       // text in a table can still be selected and copied by hand.
       'utils/markdown.tsx': 1,
+      // A code block's Copy and Run: the same, and its right-click menu copies too.
+      'components/CodeBlock.tsx': 1,
     },
   },
   // ── Contrast with the existing palette (DESIGN.md → Colors) ─────────────

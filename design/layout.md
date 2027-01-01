@@ -55,14 +55,15 @@ desktop-first and walk styles back down.
   press does not, because the click selects the row at once.
 - `mac-traffic-inset` (82px) — left inset, from the stage panel's edge, that
   clears the macOS traffic lights (they end 74px in, plus an 8px gap).
-- `content-max` (768px) — reading measure for transcripts and prose.
+- `content-max` (680px, `max-w-reading`) — reading measure for transcripts and
+  prose: about 80 characters of a reply. The message box takes the same width.
   Settings → Session view → Chat width: Full lifts it for the transcript only,
   which then fills the chat panel, text included; a prompt stays within 38rem,
   a tool row (not its open output) within the measure, and the composer and its cards keep the measure.
   The Plan tab's review footer (comments, Approve and Reply in chat) keeps
   the plan's text column (`oa-review-column`), not the canvas's
   width: its band and top line run full width, its content lines up with
-  the prose, 88ch in a maximized canvas.
+  the prose, in a maximized canvas too.
 - `overlay-max` (860px) — default modal width cap; `palette-max` (600px) for the
   command palette.
 
@@ -84,7 +85,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
 ```
 8 ┌ sidebar 268 ──┐ 8 ┌ chat (≥ 520) ─────────────────┐ 8 ┌ canvas 470 ─────────┐ 8
   │ lights ⇤ ⌕ ✎  │   │ header 36: workspace · title ▣│   │ tab strip 37        │
-  │ Needs you     │   │ transcript (prose ≤ 768,      │   │ toolbar 32 · a view │
+  │ Needs you     │   │ transcript (prose ≤ 680,      │   │ toolbar 32 · a view │
   │ Pinned        │   │   code/tables/tools = column) │   │                     │
   │ Workspaces    │   │                               │   │                     │
   │ computer · ⚙  │   │ composer + run deck (≤ 768)   │   │                     │

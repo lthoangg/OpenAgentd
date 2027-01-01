@@ -199,7 +199,7 @@ multiplies on top.
 |---|---|---|---|---|
 | `text-xs` / `body-sm` | 12px | 13px | 14px | buttons, inputs, rows, menus |
 | `text-meta` / `label-sm` | 11px | 12px | 13px | timestamps, counts, captions |
-| `text-code` / `code-lg` | 13px | 14px | 15px | code blocks and code-editing fields |
+| `text-code` / `code-lg` | 13px | 14px | 15px | code-editing fields |
 | `text-sm` / `body-md` | 14px | 15px | 16px | reading passages, prose |
 
 `body-sm` is the workhorse — the default for buttons, inputs, rows, and menus,
@@ -220,9 +220,10 @@ section titles use `text-xs` semibold (13px, `TEXT.title` in
 `ui/panel-tokens.ts`), and dense card headers, code-block languages and
 table heads use `text-meta` or `text-xs` in the muted colour.
 
-`text-code` (`code-lg`, 14px mono at Default, `leading-relaxed`) is the reading
-step for chat code blocks and code-editing textareas, where `code-md` is too
-dense for long passages. Tool output, diffs and file views stay on `code-md` / `code-sm`.
+`text-code` (`code-lg`, 14px mono at Default, `leading-relaxed`) is the step of
+code-editing textareas, where `code-md` is too dense for long passages. Code in
+a reply is 13px beside 15px prose; tool output, diffs and file views stay on
+`code-md` / `code-sm`. Code is drawn character by character: no ligatures.
 
 #### Icons
 
@@ -245,7 +246,7 @@ things nest, so a part inside another always has the smaller corner.
 - `control` (10px) — buttons, icon buttons, rows, fields, segmented tracks,
   strips (Callout, LoadError) and menu rows.
 - `md` (8px) — 24px controls (`xs` buttons, row actions), tooltips.
-- `xs` (4px) — keycaps, inline code and checkboxes. There is no 6px corner
+- `xs` (4px) — keycaps and checkboxes. There is no 6px corner
   (lint: `off-scale-radius`).
 - `full` — pills only: every chip, switches, the send button, avatars.
 - `composer` (14px) — the composer only: the menu's corner. Nothing is

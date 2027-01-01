@@ -34,7 +34,7 @@ const PICKER_CLASS = 'h-8 rounded-control px-2 font-mono text-xs tabular-nums po
 
 /** A line under the toolbar, in the plan's column. */
 function Note({ children }: { children: string }) {
-  return <p className="mx-auto max-w-3xl px-4 py-6 text-sm text-(--color-text-muted)">{children}</p>
+  return <p className="mx-auto max-w-reading px-4 py-6 text-sm text-(--color-text-muted)">{children}</p>
 }
 
 /** The diff as blocks: a change opens with its section, a fold opens on a press. */
@@ -116,7 +116,7 @@ export function PlanRevisionChanges({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-3">
+    <div className="mx-auto max-w-reading px-4 py-3">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-(--color-text-muted)">
         <span>Changes since</span>
         <Dropdown

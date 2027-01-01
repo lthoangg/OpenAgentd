@@ -123,7 +123,7 @@ export function NewSessionScreen({
     <m.div {...motionProps}>
       {/* Desktop: the composer sits a little above center (the spacer above
           is the shorter one), so it lands near the optical middle. */}
-      <div className={`mx-auto flex w-full max-w-3xl flex-col px-4 ${isMobile ? 'pt-6 pb-4' : 'flex-1 pb-28'}`}>
+      <div className={`mx-auto flex w-full max-w-reading flex-col px-4 ${isMobile ? 'pt-6 pb-4' : 'flex-1 pb-28'}`}>
         {!isMobile && <div className="min-h-8 flex-[38]" aria-hidden="true" />}
         <div className="flex flex-col gap-4">
           {where}

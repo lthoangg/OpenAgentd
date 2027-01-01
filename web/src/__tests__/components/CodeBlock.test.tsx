@@ -27,40 +27,28 @@ describe("CodeBlock", () => {
     expect(pre?.querySelector("code")).toBeTruthy()
   })
 
-  it("renders a bordered rounded-control card (DESIGN code-block)", () => {
-    const { container } = render(
-      <CodeBlock language="typescript" rawText="const x = 1">
-        const x = 1
-      </CodeBlock>,
-    )
-    const outerDiv = container.firstElementChild as HTMLElement
-    expect(outerDiv.className).toContain("border")
-    expect(outerDiv.className).toContain("border-(--color-border-subtle)")
-    expect(outerDiv.className).toContain("rounded-control")
-
-    const headerDiv = screen.getByText("typescript").closest("div") as HTMLElement
-    expect(headerDiv.className).toContain("border-b")
-    expect(headerDiv.className).toContain("border-(--color-border-subtle)")
-    expect(headerDiv.className).not.toContain("rounded")
+  it("is one block on the wash, with no frame and no title strip", () => {
+    const { container } = render(<CodeBlock language="typescript" rawText="const x = 1">const x = 1</CodeBlock>)
+    const block = container.firstElementChild as HTMLElement
+    expect(block.className).toContain("bg-(--bg-key)")
+    expect(block.className).toContain("rounded-control")
+    expect(block.className).not.toContain("border")
+    expect(screen.getByRole("group", { name: "Code, typescript" }).tagName).toBe("PRE")
   })
 
-  it("renders the language tag in the header when language is provided", () => {
-    render(
-      <CodeBlock language="python" rawText="print(1)">
-        print(1)
-      </CodeBlock>,
-    )
-    expect(screen.getByText("python")).toBeTruthy()
-  })
-
-  it("renders only pre element when noHeader is true", () => {
-    const { container } = render(
-      <CodeBlock rawText="plain text" noHeader>
-        plain text
-      </CodeBlock>,
-    )
-    expect(container.firstElementChild?.tagName.toLowerCase()).toBe("pre")
-    expect(screen.queryByRole("button", { name: "Copy code" })).toBeNull()
+  it("takes a tab stop only while it scrolls sideways, so the arrow keys reach the rest", () => {
+    const width = Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth")
+    try {
+      const fits = render(<CodeBlock rawText="ls">ls</CodeBlock>)
+      expect(fits.container.querySelector("pre")!.hasAttribute("tabindex")).toBe(false)
+      cleanup()
+      Object.defineProperty(Element.prototype, "scrollWidth", { configurable: true, get: () => 900 })
+      const pre = render(<CodeBlock rawText="a long line">a long line</CodeBlock>).container.querySelector("pre")!
+      expect(pre.tabIndex).toBe(0)
+      expect(pre.hasAttribute("data-clipped-end")).toBe(true)
+    } finally {
+      if (width) Object.defineProperty(Element.prototype, "scrollWidth", width)
+    }
   })
 
   it("copies rawText to clipboard when copy button is clicked", async () => {
@@ -82,21 +70,17 @@ describe("CodeBlock", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("echo 'hello world'"))
   })
 
-  it("keeps Copy in the header at rest, muted and large enough to hit", () => {
-    render(
-      <CodeBlock language="bash" rawText="ls">
-        ls
-      </CodeBlock>,
-    )
+  it("shows Copy on hover and focus, and always on touch beside the language", () => {
+    render(<CodeBlock language="bash" rawText="ls">ls</CodeBlock>)
     const copyBtn = screen.getByRole("button", { name: "Copy code" })
-    // In the header beside the language, not floating over the code.
-    expect(copyBtn.closest("div")?.textContent).toContain("bash")
+    const bar = copyBtn.closest("div") as HTMLElement
+    expect(bar.textContent).toContain("bash")
+    expect(bar.className).toContain("group-hover/code:opacity-100")
+    expect(bar.className).toContain("focus-within:opacity-100")
+    expect(bar.className).toContain("pointer-coarse:opacity-100")
+    expect(bar.className).toContain("pointer-coarse:static")
     expect(copyBtn.closest("pre")).toBeNull()
-    expect(copyBtn.className).toContain("size-6")
     expect(copyBtn.className).toContain("pointer-coarse:size-9")
-    expect(copyBtn.className).toContain("text-(--color-text-muted)")
-    expect(copyBtn.className).not.toContain("opacity-0")
-    expect(copyBtn.className).not.toContain("group-hover")
     // Named by a title, which the app's title layer draws as its tooltip.
     expect(copyBtn.getAttribute("title")).toBe("Copy code")
   })

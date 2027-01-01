@@ -571,7 +571,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
         <div ref={rememberScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           {/* `oa-reading` (index.css): a maximized dock widens tables, code
               and diagrams while prose keeps its measure. */}
-          <div ref={bodyRef} className="oa-reading relative mx-auto max-w-3xl px-4 py-3">
+          <div ref={bodyRef} className="oa-reading relative mx-auto max-w-reading px-4 py-3">
             <FileRefContext.Provider value={fileOpener}>
               <MarkdownBlock content={parts.body} sessionId={sessionId ?? undefined} />
               {parts.appendix !== null && (

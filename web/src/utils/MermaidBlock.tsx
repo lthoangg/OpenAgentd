@@ -157,7 +157,7 @@ export function MermaidBlock({ source }: { source: string }) {
       data-slot="mermaid-block"
       onContextMenu={chatMenu.onContextMenu}
       onKeyDown={chatMenu.onKeyDown}
-      className="group relative my-2 overflow-hidden bg-(--bg-card)"
+      className="group relative overflow-hidden bg-(--bg-card)"
     >
       <div className="flex items-center justify-between gap-3 bg-(--bg-key) py-0.5 pr-2 pl-3">
         <div className="flex min-w-0 items-center gap-2">

@@ -20,8 +20,8 @@ describe('FilePreviewContent — rendered markdown', () => {
 
     await waitFor(() => expect(container.querySelector('.oa-prose')).not.toBeNull())
     const column = container.querySelector('.oa-prose')?.closest('.oa-reading')
-    // Same column as the Plan tab: max-w-3xl, 88ch in a maximized dock.
-    expect(column?.className.split(' ')).toEqual(expect.arrayContaining(['oa-reading', 'mx-auto', 'max-w-3xl']))
+    // Same column as the Plan tab: max-w-reading, also in a maximized dock.
+    expect(column?.className.split(' ')).toEqual(expect.arrayContaining(['oa-reading', 'mx-auto', 'max-w-reading']))
   })
 
   it("renders a README's HTML instead of showing its tags as text", async () => {

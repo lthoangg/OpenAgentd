@@ -357,9 +357,9 @@ export function TextPreview({
         data-scroll-capture="true"
         tabIndex={-1}
       >
-        {/* `oa-reading` (index.css): the Plan tab's column, max-w-3xl and an
-            88ch measure in a maximized dock, so prose never spans the dock. */}
-        <div className="oa-reading mx-auto max-w-3xl">
+        {/* `oa-reading` (index.css): the Plan tab's column, max-w-reading, which
+            prose keeps in a maximized dock, so it never spans the dock. */}
+        <div className="oa-reading mx-auto max-w-reading">
           {markdown.raw !== null && <FrontmatterTable fields={markdown.fields} raw={markdown.raw} />}
           <MarkdownBlock content={markdown.body} resolveMediaSrc={resolveMediaSrc} allowHtml />
         </div>

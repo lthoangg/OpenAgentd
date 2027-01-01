@@ -74,7 +74,7 @@ export function OpeningScreen({ title, withComposer = false }: { title: string; 
         </div>
       </div>
       {withComposer && (
-        <div aria-hidden="true" data-opening-composer="" className="oa-fade-in-late mx-auto w-full max-w-3xl px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4">
+        <div aria-hidden="true" data-opening-composer="" className="oa-fade-in-late mx-auto w-full max-w-reading px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4">
           <Skeleton className="h-12 w-full rounded-surface" />
         </div>
       )}

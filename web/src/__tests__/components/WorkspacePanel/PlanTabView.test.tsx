@@ -187,8 +187,8 @@ describe('PlanTabView', () => {
   it('keeps a reading column that a maximized dock widens without going full width', () => {
     const { container } = renderTab()
     const body = container.querySelector('.mx-auto')!
-    expect(body.className).toContain('max-w-3xl')
-    // index.css: under [data-dock-maximized], prose keeps 88ch and wide blocks get a capped band.
+    expect(body.className).toContain('max-w-reading')
+    // index.css: under [data-dock-maximized], prose keeps the measure and wide blocks get a capped band.
     expect(body.className).toContain('oa-reading')
     expect(body.className).not.toContain('max-w-none')
   })
@@ -218,7 +218,7 @@ describe('PlanTabView', () => {
   it('keeps the review footer in the plan column while its band runs the dock width', () => {
     const { container } = renderTab()
     const band = container.querySelector('[data-plan-review-footer]') as HTMLElement
-    // index.css: `.oa-review-column` is the column's 46rem, 88ch in a maximized dock.
+    // index.css: `.oa-review-column` is the prose's own measure, maximized or not.
     const column = band.firstElementChild as HTMLElement
     expect(column.className).toContain('oa-review-column')
     for (const control of [

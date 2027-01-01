@@ -342,7 +342,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       }}
     >
       {/* A phone keeps every column it can: 4px around the text, not 8. */}
-      <div data-terminal-frame className={cn('relative min-h-0 flex-1 overflow-hidden bg-(--bg-page) dark:bg-(--bg-card)', isMobile ? 'p-1' : 'p-2')}>
+      <div data-terminal-frame className={cn('relative min-h-0 flex-1 overflow-hidden bg-(--bg-page)', isMobile ? 'p-1' : 'p-2')}>
         <div
           ref={containerRef}
           data-testid="terminal-surface"

@@ -17,14 +17,14 @@ export type TerminalResolvedTheme = 'dark' | 'light'
 export const TERMINAL_MIN_CONTRAST_RATIO = 4.5
 
 const DARK: ITheme = {
-  // Matches the wrapper's --bg-card / --color-text (dark) so the canvas
-  // and its padding read as one surface.
-  background: '#1c1813',
+  // The page (--bg-page), like the tabs and panels around it; the frame in
+  // TerminalView paints the same colour.
+  background: '#15110d',
   foreground: '#f5ebd8',
   cursor: '#f5ebd8',
-  cursorAccent: '#1c1813',
+  cursorAccent: '#15110d',
   selectionBackground: '#5c4b3680',
-  black: '#1c1813',
+  black: '#15110d',
   // Dim text (comments, hints, autosuggestions): the muted tone, 6:1.
   brightBlack: '#a89880',
   red: '#e06c58',
@@ -44,8 +44,6 @@ const DARK: ITheme = {
 }
 
 const LIGHT: ITheme = {
-  // The paper (--bg-page), like the tabs and panels around it; the frame in
-  // TerminalView paints the same colour.
   background: '#fbf9f5',
   foreground: '#1a1714',
   cursor: '#1a1714',

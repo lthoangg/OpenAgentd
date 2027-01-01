@@ -5,6 +5,8 @@
  * cell it sits on (VS Code turns it on by default).
  */
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { TERMINAL_MIN_CONTRAST_RATIO, TERMINAL_THEMES } from '@/components/Terminal/terminal-themes'
 
@@ -31,10 +33,13 @@ describe('terminal themes', () => {
     expect(contrast(dark.brightBlack!, dark.background!)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('paints the light terminal on the paper (bg-page), not on a near-white card', () => {
-    const light = TERMINAL_THEMES.light
-    expect(light.background?.toLowerCase()).toBe('#fbf9f5')
-    expect(light.cursorAccent).toBe(light.background)
+  it('paints both terminals on the page (bg-page), so no box shows around the text', () => {
+    const tokens = readFileSync(fileURLToPath(new URL('../../../styles/tokens.css', import.meta.url)), 'utf8')
+    const pages = [...tokens.matchAll(/--bg-page:\s*(#\w{6})/g)].map((m) => m[1].toLowerCase())
+    for (const theme of [TERMINAL_THEMES.dark, TERMINAL_THEMES.light]) {
+      expect(pages).toContain(theme.background!)
+      expect(theme.cursorAccent).toBe(theme.background)
+    }
   })
 
   it('sets dim text at AA on the light background too', () => {

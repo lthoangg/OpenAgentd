@@ -315,7 +315,7 @@ export function SessionsCard({
   }
   return (
     <SectionCard>
-      <Header title="Sessions" aside={`${SORTED(byCost, 'turns')}${groups.some((g) => g.total.agentCount > 0) ? ' · agents included' : ''} · select to filter`} />
+      <Header title="Sessions" aside={`${SORTED(byCost, 'turns')}${groups.some((g) => g.total.agentCount > 0) ? ', agents included' : ''}, select to filter`} />
       <BreakdownTable nameHeader="Session" columns={columns} filterable>
         {visible.map(({ lead, agents, total }) => {
           const key = sessionKey(lead.session_id)
@@ -390,7 +390,7 @@ export function WorkspacesCard({
   const shareTitle = byCost ? 'Share of total spend' : 'Share of all turns'
   return (
     <SectionCard>
-      <Header title="Workspaces" aside={`${SORTED(byCost, 'turns')}${groups.some((g) => g.checkouts.length > 0) ? ' · worktrees included' : ''} · select to filter`} />
+      <Header title="Workspaces" aside={`${SORTED(byCost, 'turns')}${groups.some((g) => g.checkouts.length > 0) ? ', worktrees included' : ''}, select to filter`} />
       <BreakdownTable nameHeader="Workspace" columns={columns} filterable>
         {visible.map(({ path, label, checkouts, total }) => {
           const key = path ?? '__unrecorded__'

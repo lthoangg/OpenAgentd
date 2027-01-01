@@ -624,7 +624,7 @@ describe('TelemetryView sessions', () => {
 
     const names = () => screen.getAllByRole('button', { name: /show only this session/ }).map((row) => row.textContent)
     await waitFor(() => expect(names()).toEqual([expect.stringContaining('Fix login redirect'), expect.stringContaining('Write docs')]))
-    expect(screen.getByText('Sorted by spend · agents included · select to filter')).toBeTruthy()
+    expect(screen.getByText('Sorted by spend, agents included, select to filter')).toBeTruthy()
     // The lead's numbers include its agents, and its bar is two-toned: its own share, then its agents'.
     const lead = screen.getByRole('button', { name: /^Fix login redirect/ }).closest('[data-breakdown-row]') as HTMLElement
     expect(lead.textContent).toContain('Turns 5')

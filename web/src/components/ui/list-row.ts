@@ -37,11 +37,11 @@ export const ROW_TEXT_ACTION =
 /**
  * A count chip in a row (subagents, worktrees): a 20px mono pill on a soft
  * keycap wash; `active` (expanded with work, or a filter applied) inks it.
- * A mouse gets a 24px target around the pill (a row action's size); touch
- * grows the pill itself to the row's height.
+ * Touch draws it at 24px. What answers is larger than the pill (`touch-hit`):
+ * 24px under a mouse, the row's height under a finger.
  */
 export function rowChipClass(active = false): string {
-  return `relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-2 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-fine:before:absolute pointer-fine:before:inset-x-0 pointer-fine:before:-inset-y-0.5 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center pointer-coarse:rounded-md pointer-coarse:px-3 phone:h-(--phone-row) phone:min-w-(--phone-row) ${
+  return `touch-hit relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-2 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:h-6 ${
     active ? 'bg-(--bg-key) text-(--color-text)' : 'bg-(--bg-key) text-(--color-text-muted)'
   }`
 }

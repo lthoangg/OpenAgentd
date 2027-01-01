@@ -125,11 +125,10 @@ describe('controls that measured under the size rule', () => {
     expect(MENU_ITEM_CLASS).toMatch(/pointer-coarse:min-h-9 phone:min-h-\(--phone-row\)/)
   })
 
-  it('sizes default segments and the row chip from the phone step on a phone', () => {
+  it('sizes default segments from the phone step on a phone', () => {
     // The track takes the phone step; a segment is that less the thumb's 3px padding above and below.
     expect(segmentedTrackClass()).toContain('phone:min-h-(--phone-row)')
     expect(segmentedItemClass({ active: false })).toContain('phone:min-h-[calc(var(--phone-row)-6px)]')
-    expect(rowChipClass()).toMatch(/phone:h-\(--phone-row\) phone:min-w-\(--phone-row\)/)
   })
 
   it('sizes the sidebar\'s Show more, workspace rows and the missing-folders row at the list row step on touch', () => {
@@ -140,9 +139,9 @@ describe('controls that measured under the size rule', () => {
     expect(tree).toContain("'flex h-(--spacing-list-row) w-full items-center gap-2 rounded-control")
   })
 
-  it('gives the row chip a 24px target with a mouse without changing the 20px pill', () => {
-    expect(rowChipClass()).toMatch(/(^|\s)h-5(\s|$)/)
-    expect(rowChipClass()).toContain('pointer-fine:before:-inset-y-0.5')
+  it('keeps the row chip a small pill whose hit area is larger', () => {
+    expect(rowChipClass()).toMatch(/^touch-hit relative .*(^|\s)h-5(\s|$)/)
+    expect(rowChipClass()).toContain('pointer-coarse:h-6')
   })
 
   it('sizes the phone search fields, View options and the filter fields from the token', () => {
@@ -150,7 +149,7 @@ describe('controls that measured under the size rule', () => {
       ['Sidebar/SessionsPage.tsx', /onClick=\{onSearch\}\s*className="flex h-\(--phone-row\) /],
       ['ui/search-bar.tsx', /filled\s*\? 'flex h-\(--phone-row\) /],
       ['ui/search-bar.tsx', /min-h-8 [^']*pointer-coarse:min-h-9 phone:min-h-\(--phone-row\)'/],
-      ['NewSession/WorkspacePicker.tsx', /aria-label="Filter workspaces"[\s\S]{0,600}pointer-coarse:h-9 phone:h-\(--phone-row\)/],
+      ['NewSession/WorkspacePicker.tsx', /aria-label="Search workspaces"[\s\S]{0,600}pointer-coarse:h-9 phone:h-\(--phone-row\)/],
       ['composer/RunPicker.tsx', /'h-8 text-sm pointer-coarse:h-9'/],
     ]
     for (const [file, pattern] of cases) expect([file, pattern.test(src(file))]).toEqual([file, true])

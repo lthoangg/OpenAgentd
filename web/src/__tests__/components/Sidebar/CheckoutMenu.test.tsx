@@ -53,7 +53,7 @@ describe('Sidebar checkout menu', () => {
     expect(screen.getByLabelText('Collapse workspace project')).toBeTruthy()
     expect(screen.queryByLabelText(/(Expand|Collapse) worktree/)).toBeNull()
     // The filter chip grows on touch like the row actions (DESIGN.md touch parity).
-    expect(chip.className).toContain('pointer-coarse:h-9')
+    expect(chip.className).toContain('touch-hit')
     // It is the one count pill every row uses, muted: a branch mark and the
     // number ("⑂ 1") on every device, never the words "1 worktree", so the
     // repository name keeps the row. The name and the filter are for assistive tech.

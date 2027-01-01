@@ -18,7 +18,7 @@ import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui
 import { HealthDot } from '@/components/HealthDot'
 import { PhoneBarButton, PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { useNavigate } from '@tanstack/react-router'
-import { runningSessions } from '@/lib/active-sessions'
+import { activityCounts } from '@/lib/active-sessions'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { dashboardSummary } from './DashboardRow'
 import { usePressSlide } from '@/hooks/use-press-slide'
@@ -140,7 +140,7 @@ function SessionsDashboardRow() {
   return (
     <div data-sessions-dashboard="" className="mx-2 overflow-hidden rounded-surface bg-(--bg-card)">
       {/* What waits on you is the Needs you section right under it: the line counts only what works. */}
-      <EndRow label="Dashboard" line={active && (dashboardSummary(runningSessions(active).length, 0) || 'Nothing running')} onClick={() => { void navigate({ to: '/dashboard' }) }} />
+      <EndRow label="Dashboard" line={active && (dashboardSummary({ ...activityCounts(active), needs_input: 0 }) || 'Nothing running')} onClick={() => { void navigate({ to: '/dashboard' }) }} />
     </div>
   )
 }

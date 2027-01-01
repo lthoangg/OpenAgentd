@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { SessionResponse } from '@/api/types'
-import { activeRows, needsYouSessions, runningSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
+import { activeRows, activityCounts, needsYouSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
 
 function session(overrides: Partial<SessionResponse>): SessionResponse {
   return { id: 's', title: null, agent_name: 'lead', created_at: null, updated_at: null, workspace: '/w', ...overrides }
@@ -26,8 +26,8 @@ describe('needsYouSessions', () => {
   })
 })
 
-describe('runningSessions', () => {
-  it('keeps the sessions at work, delegated ones too, leaving the ones waiting on the user to Needs you', () => {
+describe('activityCounts', () => {
+  it('counts each state once, agents too, and no idle session', () => {
     const rows = [
       session({ id: 'busy', running: true }),
       session({ id: 'ask', running: true, needs_input: true }),
@@ -36,9 +36,9 @@ describe('runningSessions', () => {
       session({ id: 'child', running: true, parent_session_id: 'lead' }),
     ]
 
-    const kept = runningSessions({ pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] })
+    const counts = activityCounts({ pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] })
 
-    expect(kept.map((s) => s.id)).toEqual(['busy', 'delegating', 'child'])
+    expect(counts).toEqual({ working: 2, needs_input: 1, waiting: 1 })
   })
 
   it('lists a session an agent started from another workspace like any other', () => {
@@ -48,13 +48,13 @@ describe('runningSessions', () => {
     ]
     const data = { pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] }
 
-    expect(runningSessions(data).map((s) => s.id)).toEqual(['mine', 'sent'])
+    expect(activityCounts(data).working).toBe(2)
     const asking = [session({ id: 'sent', running: true, needs_input: true, sent_from: { session_id: 'mine', workspace: '/w' } })]
     expect(needsYouSessions({ pages: [{ data: asking, next_cursor: null, has_more: false }], pageParams: [null] }).map((s) => s.id)).toEqual(['sent'])
   })
 
-  it('is empty before the list loads', () => {
-    expect(runningSessions(undefined)).toEqual([])
+  it('counts nothing before the list loads', () => {
+    expect(activityCounts(undefined)).toEqual({ working: 0, needs_input: 0, waiting: 0 })
   })
 })
 
@@ -119,13 +119,13 @@ describe('sessionActivity', () => {
     expect(sessionActivity(session({}))).toBe('idle')
   })
 
-  it('counts a waiting session as working and lists it under Running', () => {
+  it('takes a waiting session for work, and counts it as waiting', () => {
     const waiting = session({ id: 'build', running: false, activity: 'waiting' })
     const compacting = session({ id: 'compacting', running: true, activity: 'idle' })
     expect(sessionWorking(waiting)).toBe(true)
     expect(sessionWorking(compacting)).toBe(false)
     const data = { pages: [{ data: [waiting, compacting], next_cursor: null, has_more: false }], pageParams: [null] }
-    expect(runningSessions(data).map((s) => s.id)).toEqual(['build'])
+    expect(activityCounts(data)).toEqual({ working: 0, needs_input: 0, waiting: 1 })
   })
 
   it('asks before a server restart while a session waits on a command, though it spends nothing', () => {

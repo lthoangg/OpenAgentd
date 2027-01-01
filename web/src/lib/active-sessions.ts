@@ -28,12 +28,14 @@ export function needsYouSessions(data: InfiniteData<SessionPageResponse> | undef
   return listedSessions(data).filter((session) => sessionActivity(session) === 'needs_input')
 }
 
-/**
- * Sessions at work, from ``useActiveSessionsQuery`` data: a turn running, or
- * a session waiting on work it started (``waiting``). One waiting on the user is in Needs you.
- */
-export function runningSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
-  return listedSessions(data).filter(sessionWorking)
+/** How many active sessions are in each state, agents included: the Dashboard's own counts. */
+export function activityCounts(data: InfiniteData<SessionPageResponse> | undefined): Record<Exclude<SessionActivity, 'idle'>, number> {
+  const counts = { working: 0, needs_input: 0, waiting: 0 }
+  for (const session of listedSessions(data)) {
+    const activity = sessionActivity(session)
+    if (activity !== 'idle') counts[activity] += 1
+  }
+  return counts
 }
 
 /**

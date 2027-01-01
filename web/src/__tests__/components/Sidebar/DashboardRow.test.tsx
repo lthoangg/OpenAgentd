@@ -12,9 +12,11 @@ const row = (id: string, activity: SessionResponse['activity']): SessionResponse
 
 describe('the sidebar Dashboard row', () => {
   it('says what runs in a few words', () => {
-    expect(dashboardSummary(4, 2)).toBe('4 working, 2 need you')
-    expect(dashboardSummary(0, 1)).toBe('1 needs you')
-    expect(dashboardSummary(0, 0)).toBe('')
+    expect(dashboardSummary({ working: 4, needs_input: 2, waiting: 2 })).toBe('4 working, 2 need you')
+    expect(dashboardSummary({ working: 4, needs_input: 2, waiting: 2 }, true)).toBe('4 working, 2 waiting, 2 need you')
+    // What only waits is named when nothing works.
+    expect(dashboardSummary({ working: 0, needs_input: 1, waiting: 2 })).toBe('2 waiting, 1 needs you')
+    expect(dashboardSummary({ working: 0, needs_input: 0, waiting: 0 })).toBe('')
   })
 
   it('opens /dashboard, and is selected while it is shown', async () => {
@@ -24,7 +26,8 @@ describe('the sidebar Dashboard row', () => {
     const dash = createRoute({ getParentRoute: () => rootRoute, path: '/dashboard', component: () => null })
     const router = createRouter({ routeTree: rootRoute.addChildren([dash]), history: createMemoryHistory({ initialEntries: ['/'] }) })
     render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
-    const button = await screen.findByRole('button', { name: 'Dashboard, 2 working, 1 needs you' })
+    const button = await screen.findByRole('button', { name: 'Dashboard, 1 working, 1 waiting, 1 needs you' })
+    expect(button.textContent).toBe('Dashboard1 working, 1 needs you')
     expect(button.getAttribute('aria-current')).toBeNull()
     fireEvent.click(button)
     await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))

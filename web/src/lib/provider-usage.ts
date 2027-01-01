@@ -210,13 +210,3 @@ export function cooldownRemainingMs(error: unknown, nowMs: number = Date.now()):
   if (!(error instanceof ProviderUsageError) || error.kind !== 'rate_limited' || error.retryAtMs === null) return 0
   return Math.max(0, error.retryAtMs - nowMs)
 }
-
-/** `3m 08s`, `59s`, `1h 05m`. */
-export function formatRetryIn(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000))
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
-  if (m > 0) return `${m}m ${String(s % 60).padStart(2, '0')}s`
-  return `${s}s`
-}

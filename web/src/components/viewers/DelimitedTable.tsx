@@ -4,6 +4,7 @@
  * only the rows near view (``LineWindow``). Rows are laid out one by one, so
  * every column's width comes from its longest text in the whole file.
  */
+import { formatInt } from '@/utils/format'
 import { useCallback, useMemo, useRef } from 'react'
 import { Table2 } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -132,7 +133,7 @@ export function DelimitedTable({ name, ext, content, scrollKey, findOpen, onFind
       )}
       {total > shown && (
         <p className="shrink-0 border-b border-(--color-border-subtle) px-3 py-2 text-xs text-(--color-text-muted)">
-          Showing the first {shown} of {total.toLocaleString()} columns. Source has them all.
+          Showing the first {shown} of {formatInt(total)} columns. Source has them all.
         </p>
       )}
       <div

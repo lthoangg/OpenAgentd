@@ -227,7 +227,7 @@ describe('ProviderCard — usage states', () => {
     await refreshAll()
     const row = rowFor('Personal')
     expect(await within(row).findByText('Usage is rate-limited')).toBeTruthy()
-    expect(within(row).getByText(/Retry in 3m \d\ds/)).toBeTruthy()
+    expect(within(row).getByText(/Retry in 3m \d+s/)).toBeTruthy()
     expect(within(row).getByText('40% used')).toBeTruthy()
     expect(within(row).getByText('Last updated 4m ago')).toBeTruthy()
     expect(within(row).queryByText(/^Updated/)).toBeNull()

@@ -158,7 +158,7 @@ describe("AssistantTurnFooter", () => {
     const { container } = render(<AssistantTurnFooter turnBlocks={blocks} />)
 
     expect(screen.getByLabelText("Copy response")).toBeTruthy()
-    expect(screen.getByText("1.2 s")).toBeTruthy()
+    expect(screen.getByText("1.2s")).toBeTruthy()
     expect(screen.queryByText("12:34")).toBeNull()
     expect(container.querySelector("[data-turn-model]")).toBeNull()
     expect(container.textContent).not.toContain("gpt-5")
@@ -278,13 +278,13 @@ describe("AssistantTurn — a turn suspended on a question", () => {
   it("shows no response duration while the turn is still open", () => {
     renderTurn(true)
 
-    expect(screen.queryByText("1.2 s")).toBeNull()
+    expect(screen.queryByText("1.2s")).toBeNull()
   })
 
   it("restores response duration once the turn actually ends", () => {
     renderTurn(false)
 
-    expect(screen.getByText("1.2 s")).toBeTruthy()
+    expect(screen.getByText("1.2s")).toBeTruthy()
   })
 })
 

@@ -2,6 +2,7 @@
  * Settings → Sessions → Summaries: when long sessions are summarized
  * (compacted) to fit the model's context window, including idle compaction.
  */
+import { formatInt } from '@/utils/format'
 import {
   useSummarizationSettingsQuery,
   useUpdateSummarizationSettingsMutation,
@@ -87,7 +88,7 @@ export function useSummariesPart(): SettingsPart {
           label="Summarize when a session reaches"
           htmlFor="context-threshold"
           inline
-          description={`Empty means 80% of what the model can hold.${threshold !== null && Number.isFinite(threshold) && threshold > 0 ? ` Now ${threshold.toLocaleString('en-US')} tokens.` : ''}`}
+          description={`Empty means 80% of what the model can hold.${threshold !== null && Number.isFinite(threshold) && threshold > 0 ? ` Now ${formatInt(threshold)} tokens.` : ''}`}
           error={thresholdError}
         >
           <Input

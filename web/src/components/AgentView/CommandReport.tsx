@@ -22,7 +22,7 @@ import { formatGoalDuration } from '@/lib/goal'
 import { Chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { commandOutcome, commandOutput, type CommandExit } from '@/utils/command-report'
-import { formatTime } from '@/utils/format'
+import { formatInt, formatTime } from '@/utils/format'
 import { useOpenCommand } from './open-command-context'
 
 const TONE = {
@@ -84,7 +84,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
           </div>
           {cut && (
             <span className="px-0.5 text-meta text-(--color-text-muted)">
-              Last {exit.shownLines} of {exit.lines.toLocaleString('en-US')} lines{exit.end === 'running' ? ' so far' : ''}
+              Last {exit.shownLines} of {formatInt(exit.lines)} lines{exit.end === 'running' ? ' so far' : ''}
             </span>
           )}
         </Collapsible>

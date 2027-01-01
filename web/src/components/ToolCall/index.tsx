@@ -21,6 +21,7 @@
  * this module owns only the chrome (collapse, copy, the row's menu, motion).
  */
 
+import { formatDuration } from '@/utils/format'
 import { useContext, useEffect, useId, useRef, useState, useMemo, useCallback, memo } from 'react'
 import { FileText, GitBranch } from 'lucide-react'
 import { previewsAvailable } from '@/api/preview'
@@ -64,7 +65,6 @@ import { isFailedResult } from './toolResultStatus'
 import { parseBackgroundStart, parseShellOutcome } from './summary'
 import { useToolArguments, useToolResult } from './useToolResult'
 import { toolFileTargets } from './fileTargets'
-import { formatMetaDuration } from '@/components/ui/meta-row'
 import type { ToolCallState } from './types'
 import { isAskHuman, isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
 import { GoalClaimCard } from '../GoalClaimCard'
@@ -432,7 +432,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
               <span className="text-(--color-diff-del-text)">exit {sentExitCode}</span>
             ) : memoryOutcome && memoryRoom(memoryOutcome) ? (
               <span>{memoryRoom(memoryOutcome)}</span>
-            ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
+            ) : elapsedMs !== undefined ? <span>{formatDuration(elapsedMs, { whole: looksRunning })}</span> : null
           }
         >
           {looksRunning ? (

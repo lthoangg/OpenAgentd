@@ -9,6 +9,7 @@
  * It also holds the session's cost so far (its subagents' included); the
  * answer footer shows each turn's, the status bar the last 24 hours'.
  */
+import { formatInt } from '@/utils/format'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { formatCompact, formatSpend } from '@/utils/telemetryFormat'
@@ -35,7 +36,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
   const limit = Math.max(trigger, 1)
   const progress = Math.min(input / limit, 1)
   const percent = Math.round(progress * 100)
-  const label = `Context ${percent}% full: ${input.toLocaleString()} of ${limit.toLocaleString()} tokens before older messages are summarized`
+  const label = `Context ${percent}% full: ${formatInt(input)} of ${formatInt(limit)} tokens before older messages are summarized`
   return (
     <Popover>
       <PopoverTrigger

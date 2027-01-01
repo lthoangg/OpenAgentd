@@ -111,10 +111,10 @@ export function TraceView({
             {formatDateTime(new Date(summary.startMs))}
           </Fact>
           <Fact label="Workspace" title={summary.workspace ?? undefined}>
-            {summary.workspace === undefined ? '-' : workspaceName(summary.workspace)}
+            {summary.workspace === undefined ? '' : workspaceName(summary.workspace)}
           </Fact>
           <Fact label="Model" title={summary.providerModel ?? undefined}>
-            {summary.providerModel ? <ModelId id={summary.providerModel} /> : '-'}
+            {summary.providerModel ? <ModelId id={summary.providerModel} /> : ''}
           </Fact>
           <Fact label={<Term definition="turnDuration">Duration</Term>}>
             <span className="font-mono">{formatMs(summary.durationMs)}</span>

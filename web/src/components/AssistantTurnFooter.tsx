@@ -15,11 +15,10 @@ import { plural } from '@/lib/plural'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Collapsible } from '@/components/ui/collapsible'
 import { Term } from '@/components/ui/term'
-import { formatMetaDuration } from '@/components/ui/meta-row'
 import { cn } from '@/lib/utils'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/transcript-scroll/useStickyFold'
-import { formatTime, formatFullDateTime, lastTurnText } from '@/utils/format'
-import { formatCompact, formatInt, formatSpend } from '@/utils/telemetryFormat'
+import { formatDuration, formatInt, formatTime, formatFullDateTime, lastTurnText } from '@/utils/format'
+import { formatCompact, formatSpend } from '@/utils/telemetryFormat'
 import { turnAccount, turnModel } from '@/utils/turns'
 import type { ContentBlock } from '@/api/types'
 import { useQuestionAwaitsUser } from '@/components/AskUser'
@@ -157,7 +156,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
   // One line: the account truncates; duration and cost never wrap. Time and
   // model are on the prompt's row, and in the details below.
   if (account) parts.push(<span key="account" data-turn-account className="min-w-0 truncate">{account}</span>)
-  if (responseDurationMs !== undefined) parts.push(<span key="dur" className="shrink-0">{formatMetaDuration(responseDurationMs)}</span>)
+  if (responseDurationMs !== undefined) parts.push(<span key="dur" className="shrink-0">{formatDuration(responseDurationMs)}</span>)
   if (hasUsage) {
     parts.push(
       <span key="cost" className="shrink-0">{costUsd > 0 ? formatSpend(costUsd) : `${formatCompact(outputTokens)} tok`}</span>,
@@ -167,7 +166,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
     timestamp && formatTime(timestamp),
     model && (thinkingLevel ? `${model} (thinking ${thinkingLevel})` : model),
     account && `account ${account}`,
-    responseDurationMs !== undefined && formatMetaDuration(responseDurationMs),
+    responseDurationMs !== undefined && formatDuration(responseDurationMs),
     hasUsage && (costUsd > 0 ? formatSpend(costUsd) : `${formatInt(outputTokens)} output tokens`),
   ].filter(Boolean).join(', ')
   if (!hasActions && parts.length === 0) return null
@@ -232,7 +231,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
               {thinkingLevel && <DetailRow label="Thinking">{thinkingLevel}</DetailRow>}
               {account && <DetailRow label="Account">{account}</DetailRow>}
               {responseDurationMs !== undefined && (
-                <DetailRow label={<Term definition="turnDuration">Duration</Term>}>{formatMetaDuration(responseDurationMs)}</DetailRow>
+                <DetailRow label={<Term definition="turnDuration">Duration</Term>}>{formatDuration(responseDurationMs)}</DetailRow>
               )}
               {inputTokens !== undefined && <DetailRow label="Input tokens">{formatInt(inputTokens)}</DetailRow>}
               {cachedTokens !== undefined && (
@@ -272,7 +271,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
               {thinkingLevel && <DetailRow label="Thinking">{thinkingLevel}</DetailRow>}
               {account && <DetailRow label="Account">{account}</DetailRow>}
               {responseDurationMs !== undefined && (
-                <DetailRow label={<Term definition="turnDuration">Duration</Term>}>{formatMetaDuration(responseDurationMs)}</DetailRow>
+                <DetailRow label={<Term definition="turnDuration">Duration</Term>}>{formatDuration(responseDurationMs)}</DetailRow>
               )}
               {inputTokens !== undefined && <DetailRow label="Input tokens">{formatInt(inputTokens)}</DetailRow>}
               {cachedTokens !== undefined && (

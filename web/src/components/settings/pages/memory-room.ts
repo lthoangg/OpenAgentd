@@ -4,6 +4,7 @@
  * past it the rest is cut, so the page list and the editor say how full
  * they are. Other pages show their size.
  */
+import { formatInt } from '@/utils/format'
 import type { MemoryPageSummary } from '@/api/client'
 
 /** Must match `MAX_PREFERENCES_CHARS` and `MAX_USER_PROFILE_CHARS`. */
@@ -25,7 +26,7 @@ export function shownChars(content: string): number {
 /** The list row's figure: "1,574 / 1,500" for a pinned page, "21 KB" for another. */
 export function pageRoom(page: MemoryPageSummary): { label: string; over: boolean } | null {
   if (typeof page.limit === 'number' && typeof page.chars === 'number') {
-    return { label: `${page.chars.toLocaleString('en-US')} / ${page.limit.toLocaleString('en-US')}`, over: page.chars > page.limit }
+    return { label: `${formatInt(page.chars)} / ${formatInt(page.limit)}`, over: page.chars > page.limit }
   }
   if (typeof page.bytes === 'number') return { label: `${Math.max(1, Math.ceil(page.bytes / 1024))} KB`, over: false }
   return null

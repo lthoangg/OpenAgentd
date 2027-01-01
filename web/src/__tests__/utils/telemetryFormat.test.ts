@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'bun:test'
 import {
   formatCompact,
-  formatInt,
   formatMs,
   formatPercent,
   formatShortId,
@@ -16,17 +15,9 @@ describe('formatTps', () => {
     expect(formatTps(7.25)).toBe('7.3 tok/s')
   })
 
-  it('returns a dash when nothing was measured', () => {
-    expect(formatTps(0)).toBe('-')
-    expect(formatTps(Number.NaN)).toBe('-')
-  })
-})
-
-describe('formatInt', () => {
-  it('adds thousands separators', () => {
-    expect(formatInt(0)).toBe('0')
-    expect(formatInt(1234)).toBe('1,234')
-    expect(formatInt(1_000_000)).toBe('1,000,000')
+  it('is empty when nothing was measured', () => {
+    expect(formatTps(0)).toBe('')
+    expect(formatTps(Number.NaN)).toBe('')
   })
 })
 
@@ -43,31 +34,31 @@ describe('formatCompact', () => {
 })
 
 describe('formatMs', () => {
-  it('returns a dash for zero', () => {
-    expect(formatMs(0)).toBe('-')
+  it('is empty for zero', () => {
+    expect(formatMs(0)).toBe('')
   })
 
-  it('returns a dash for missing or impossible durations instead of "NaN s"', () => {
-    expect(formatMs(Number.NaN)).toBe('-')
-    expect(formatMs(Number.POSITIVE_INFINITY)).toBe('-')
-    expect(formatMs(-5)).toBe('-')
+  it('is empty for missing or impossible durations instead of "NaNs"', () => {
+    expect(formatMs(Number.NaN)).toBe('')
+    expect(formatMs(Number.POSITIVE_INFINITY)).toBe('')
+    expect(formatMs(-5)).toBe('')
   })
 
-  it('returns ms below 1000', () => {
-    expect(formatMs(250)).toBe('250 ms')
-    expect(formatMs(999)).toBe('999 ms')
+  it('keeps milliseconds below a second', () => {
+    expect(formatMs(250)).toBe('250ms')
+    expect(formatMs(999)).toBe('999ms')
   })
 
-  it('switches to seconds at and above 1000', () => {
-    expect(formatMs(1500)).toBe('1.5 s')
-    expect(formatMs(60_000)).toBe('60.0 s')
+  it('then reads like every other duration', () => {
+    expect(formatMs(1500)).toBe('1.5s')
+    expect(formatMs(60_000)).toBe('1m')
   })
 })
 
 describe('formatUsd', () => {
-  it('returns an em-dash for non-positive or invalid values', () => {
-    expect(formatUsd(0)).toBe('-')
-    expect(formatUsd(Number.NaN)).toBe('-')
+  it('is empty for non-positive or invalid values', () => {
+    expect(formatUsd(0)).toBe('')
+    expect(formatUsd(Number.NaN)).toBe('')
   })
 
   it('formats small estimated model costs with useful precision', () => {

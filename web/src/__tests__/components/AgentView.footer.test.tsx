@@ -589,7 +589,7 @@ describe("AgentView — AssistantFooter", () => {
       const copyBtn = screen.getByRole("button", { name: /copy response/i })
       expect(copyBtn).toBeTruthy()
       const footerText = footer?.textContent ?? ""
-      expect(footerText).toContain("1.2 s")
+      expect(footerText).toContain("1.2s")
       expect(footerText).not.toContain("claude-sonnet-4.5")
       expect(footerText).not.toMatch(/\d+:\d+/)
       // Both stay in the details.
@@ -875,7 +875,7 @@ describe("AgentView — a turn shows its model, time and Edit once", () => {
     }
     // What the answer's line does keep: Copy, the duration and the cost.
     expect(screen.getAllByRole("button", { name: "Copy response" })).toHaveLength(2)
-    expect(screen.getAllByText("1.5 s")).toHaveLength(2)
+    expect(screen.getAllByText("1.5s")).toHaveLength(2)
     expect(screen.getAllByText("$0.02")).toHaveLength(2)
   })
 

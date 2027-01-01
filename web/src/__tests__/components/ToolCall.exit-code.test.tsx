@@ -41,7 +41,7 @@ describe("a failed shell row whose result stayed on the server", () => {
   it("shows no exit code and keeps the time when the server sent none", () => {
     render(<ToolCall name="shell" args='{"command":"true"}' done toolCallId="c2" resultBytes={20} durationMs={12} />)
     expect(row().textContent).not.toContain("exit")
-    expect(row().textContent).toContain("12 ms")
+    expect(row().textContent).toContain("0.1s")
   })
 
   it("still shows the exit code once the output is fetched", async () => {

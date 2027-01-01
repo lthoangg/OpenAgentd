@@ -5,6 +5,7 @@
  * opening another page, closing Settings or leaving the section with unsaved
  * edits asks first. A phone edits a page full screen, with Save in its bar.
  */
+import { formatInt } from '@/utils/format'
 import { useState, useEffect, useReducer, useRef } from 'react'
 import { Brain, ChevronRight, FileText } from 'lucide-react'
 
@@ -156,7 +157,7 @@ export function MemorySettingsPage() {
   // Said in the editor, wide or full screen, while a pinned page is too long.
   const roomWarning = limit !== null && shown > limit && (
     <p role="status" className="border-b border-(--color-border-subtle) px-4 py-2 text-xs text-(--color-error)">
-      Each session shows only the first {limit.toLocaleString('en-US')} characters of this page; the rest is cut. Shorten or merge lines.
+      Each session shows only the first {formatInt(limit)} characters of this page; the rest is cut. Shorten or merge lines.
     </p>
   )
 
@@ -418,7 +419,7 @@ export function MemorySettingsPage() {
                   )}
                   {limit !== null && (
                     <span className={cn('hidden font-mono text-meta tabular-nums sm:inline', shown > limit ? 'text-(--color-error)' : 'text-(--color-text-muted)')} data-memory-room="">
-                      {shown.toLocaleString('en-US')} / {limit.toLocaleString('en-US')}
+                      {formatInt(shown)} / {formatInt(limit)}
                     </span>
                   )}
                 </div>

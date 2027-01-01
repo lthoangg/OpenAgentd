@@ -1,3 +1,5 @@
+import { formatInt } from '@/utils/format'
+
 const DISPLAY_MAX_CHARS = 12_000
 const DISPLAY_HEAD_CHARS = 6_000
 const DISPLAY_TAIL_CHARS = 4_000
@@ -5,7 +7,7 @@ const DISPLAY_TAIL_CHARS = 4_000
 export function truncateForDisplay(text: string, maxChars = DISPLAY_MAX_CHARS): string {
   if (text.length <= maxChars) return text
   const omitted = text.length - DISPLAY_HEAD_CHARS - DISPLAY_TAIL_CHARS
-  return `${text.slice(0, DISPLAY_HEAD_CHARS)}\n\n... display truncated (${omitted.toLocaleString()} chars omitted) ...\n\n${text.slice(-DISPLAY_TAIL_CHARS)}`
+  return `${text.slice(0, DISPLAY_HEAD_CHARS)}\n\n... display truncated (${formatInt(omitted)} chars omitted) ...\n\n${text.slice(-DISPLAY_TAIL_CHARS)}`
 }
 
 export function parsePartialJSON(jsonStr: string): Record<string, unknown> {

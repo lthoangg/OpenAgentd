@@ -287,6 +287,12 @@ the date (`Oct 29`). Details and tooltips read `Today 14:32`,
 one (`Oct 29, 2024`). Never `dd/MM`: day-first and month-first readers both
 misread it.
 
+**Durations** (`formatDuration`) read `0.4s`, `8.4s`, `23s`, `2m 13s`,
+`1h 12m`; one that is still counting shows whole seconds. Only Usage writes
+milliseconds (`27ms`). **Numbers** (`formatInt`) group as `1,500` in every
+locale, like the English around them. Something not measured is an empty
+cell, never a hyphen.
+
 #### Confirmations
 
 **Confirmations** (`ui/confirm-dialog.tsx`): every action that cannot be

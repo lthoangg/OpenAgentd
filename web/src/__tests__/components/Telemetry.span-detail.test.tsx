@@ -79,7 +79,7 @@ describe('SpanDetailPanel', () => {
     )
 
     expect(screen.getByText('Time to first token')).toBeTruthy()
-    expect(screen.getByText('823 ms')).toBeTruthy()
+    expect(screen.getByText('823ms')).toBeTruthy()
     expect(screen.getByText('Output speed')).toBeTruthy()
     expect(screen.getByText('62 tok/s')).toBeTruthy()
   })
@@ -124,7 +124,7 @@ describe('SpanDetailPanel', () => {
 
     render(<SpanDetailPanel span={{ ...span({}), start_ms: 1_700_000_002_500 }} traceStartMs={1_700_000_000_000} onClose={() => {}} />)
     expect(screen.getByText('Starts at')).toBeTruthy()
-    expect(screen.getByText('+2.50 s')).toBeTruthy()
+    expect(screen.getByText('+2.50s')).toBeTruthy()
     expect(screen.getByText('Duration')).toBeTruthy()
     expect(screen.getByText('Started')).toBeTruthy()
   })

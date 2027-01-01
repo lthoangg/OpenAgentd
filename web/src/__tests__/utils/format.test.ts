@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords } from "@/utils/format";
+import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, formatTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords, formatDuration, formatInt } from "@/utils/format";
 import { formatCommitTime } from "@/components/WorkspacePanel/diff-helpers";
 
 
@@ -350,3 +350,32 @@ describe("formatDurationWords", () => {
     expect(formatDurationWords(100 * 60_000)).toBe("2 hours");
   });
 });
+
+describe('formatDuration', () => {
+  it('has one style, from tenths of a second to hours', () => {
+    const cases: Array<[number, string]> = [
+      [8, '0.1s'], [350, '0.4s'], [8400, '8.4s'], [9949, '9.9s'], [9950, '10s'], [23_400, '23s'],
+      [59_600, '1m'], [133_000, '2m 13s'], [300_000, '5m'], [4_320_000, '1h 12m'], [7_200_000, '2h'],
+    ]
+    for (const [ms, text] of cases) expect({ ms, text: formatDuration(ms) }).toEqual({ ms, text })
+  })
+
+  it('counts whole seconds for a running clock and never drops a part', () => {
+    expect(formatDuration(900, { whole: true })).toBe('0s')
+    expect(formatDuration(59_900, { whole: true })).toBe('59s')
+    expect(formatDuration(60_000, { whole: true })).toBe('1m 0s')
+    expect(formatDuration(3_600_000, { whole: true })).toBe('1h 0m')
+  })
+
+  it('is empty for a time nobody measured', () => {
+    expect(formatDuration(Number.NaN)).toBe('')
+    expect(formatDuration(-1)).toBe('')
+  })
+})
+
+describe('formatInt', () => {
+  it('separates thousands the same way on every computer', () => {
+    expect(formatInt(0)).toBe('0')
+    expect(formatInt(1_000_000)).toBe('1,000,000')
+  })
+})

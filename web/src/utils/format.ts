@@ -25,6 +25,32 @@ export function formatDurationWords(ms: number): string {
   return `${count} ${unit}${count === 1 ? '' : 's'}`
 }
 
+/**
+ * How long something took, in the one style of the app: "0.4s", "8.4s",
+ * "23s", "2m 13s", "1h 12m". Tenths stop at ten seconds, where they stop
+ * mattering. ``whole`` is for a running clock: full seconds from the start,
+ * and no part left out, so the width does not jump.
+ */
+export function formatDuration(ms: number, { whole = false }: { whole?: boolean } = {}): string {
+  if (!Number.isFinite(ms) || ms < 0) return ''
+  if (!whole && ms < 9950) return `${(Math.max(1, Math.round(ms / 100)) / 10).toFixed(1)}s`
+  const seconds = whole ? Math.floor(ms / 1000) : Math.round(ms / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  const pair = (big: number, unit: string, small: number, smallUnit: string) =>
+    small || whole ? `${big}${unit} ${small}${smallUnit}` : `${big}${unit}`
+  if (hours > 0) return pair(hours, 'h', minutes % 60, 'm')
+  if (minutes > 0) return pair(minutes, 'm', seconds % 60, 's')
+  return `${seconds}s`
+}
+
+const INTEGER = new Intl.NumberFormat('en-US')
+
+/** "1,500": in English like the rest of the UI, so one screen never mixes "1,500" and "1.500". */
+export function formatInt(n: number): string {
+  return INTEGER.format(n)
+}
+
 /** Human-readable byte size — "523 B", "12.4 KB", "3.1 MB". */
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`

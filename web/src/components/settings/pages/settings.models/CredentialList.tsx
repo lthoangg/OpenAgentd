@@ -28,7 +28,7 @@ function formatCountdown(untilS: number, nowMs: number): string {
   const left = Math.max(0, Math.round(untilS - nowMs / 1000))
   const h = Math.floor(left / 3600)
   const m = Math.floor((left % 3600) / 60)
-  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
+  if (h > 0) return `${h}h ${m}m`
   if (m > 0) return `${m}m`
   return `${left}s`
 }

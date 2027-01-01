@@ -73,11 +73,11 @@ describe('Waterfall', () => {
     expect(screen.getByText('Duration')).toBeTruthy()
     // No "Timeline" caption any more: the ruler itself is labelled
     expect(screen.queryByText('Timeline')).toBeNull()
-    const ruler = screen.getByLabelText('Time from trace start, 0 to 1.0 s')
+    const ruler = screen.getByLabelText('Time from trace start, 0 to 1.0s')
     const ticks = Array.from(ruler.children).map((tick) => tick.textContent)
     expect(ticks).toHaveLength(5)
-    expect(ticks[0]).toBe('0 s')
-    expect(ticks[4]).toBe('1.0 s')
+    expect(ticks[0]).toBe('0s')
+    expect(ticks[4]).toBe('1.0s')
   })
 
   it('shows the span count and total duration above the table', () => {
@@ -92,7 +92,7 @@ describe('Waterfall', () => {
     expect(screen.getByText(/^2 spans · trace duration/)).toBeTruthy()
     expect(screen.queryByText(/Total/)).toBeNull()
     const line = screen.getByText(/^2 spans · trace duration/)
-    expect(line.querySelector('span')?.textContent).toBe('1.0 s')
+    expect(line.querySelector('span')?.textContent).toBe('1.0s')
     expect(line.querySelector('span')?.className).toContain('font-mono')
   })
 

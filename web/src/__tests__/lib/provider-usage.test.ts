@@ -5,7 +5,6 @@ import {
   MAX_DATE_MS,
   STALE_MAX_MS,
   cooldownRemainingMs,
-  formatRetryIn,
   isSnapshotExpired,
   parseUsageResponse,
   snapshotUpdatedAtMs,
@@ -155,13 +154,6 @@ describe('cooldown helpers', () => {
     expect(cooldownRemainingMs(limited, NOW + 70_000)).toBe(0)
     expect(cooldownRemainingMs(new Error('x'), NOW)).toBe(0)
     expect(cooldownRemainingMs(null, NOW)).toBe(0)
-  })
-
-  it('formats the retry time', () => {
-    expect(formatRetryIn(188_000)).toBe('3m 08s')
-    expect(formatRetryIn(59_100)).toBe('59s')
-    expect(formatRetryIn(3_600_000 + 5 * 60_000)).toBe('1h 05m')
-    expect(formatRetryIn(0)).toBe('0s')
   })
 })
 

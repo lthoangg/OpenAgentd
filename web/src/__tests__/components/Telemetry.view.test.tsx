@@ -283,14 +283,13 @@ describe('TelemetryView overview', () => {
     renderView()
 
     const overview = await screen.findByLabelText('Overview')
-    // Each tile: label, the "p50" key before the number, the unit after it, then a detail line
+    // Each tile: label, the "p50" key before the number, then a detail line
     const tile = (label: string) => within(overview).getByText(label).closest('div') as HTMLElement
     const ttft = tile('Time to first token')
     expect(within(ttft).getByText('p50')).toBeTruthy()
-    expect(within(ttft).getByText('850')).toBeTruthy()
-    expect(within(ttft).getByText('ms')).toBeTruthy()
+    expect(within(ttft).getByText('850ms')).toBeTruthy()
     expect(within(ttft).getByText('p95')).toBeTruthy()
-    expect(within(ttft).getByText('3.2 s')).toBeTruthy()
+    expect(within(ttft).getByText('3.2s')).toBeTruthy()
 
     const speed = tile('Output speed')
     expect(within(speed).getByText('p50')).toBeTruthy()
@@ -301,19 +300,18 @@ describe('TelemetryView overview', () => {
     expect(within(speed).getByText('21 tok/s')).toBeTruthy()
 
     const duration = tile('Turn duration')
-    expect(within(duration).getByText('8.2')).toBeTruthy()
-    expect(within(duration).getByText('s')).toBeTruthy()
-    expect(within(duration).getByText('31.0 s')).toBeTruthy()
+    expect(within(duration).getByText('8.2s')).toBeTruthy()
+    expect(within(duration).getByText('31s')).toBeTruthy()
 
     // Per model: TTFT p50 and tok/s are table columns
     await showBreakdown('Models')
     const gpt = screen.getByRole('button', { name: /show only turns on this model/ }).closest('[data-breakdown-row]') as HTMLElement
     const mini = screen.getByText('gpt-5-mini').closest('div') as HTMLElement
-    expect(gpt.textContent).toContain('TTFT p50 1.4 s')
+    expect(gpt.textContent).toContain('TTFT p50 1.4s')
     expect(gpt.textContent).toContain('tok/s 48')
-    // Not measured for this model: a dash, not an empty cell.
-    expect(mini.textContent).toContain('TTFT p50 -')
-    expect(mini.textContent).toContain('tok/s -')
+    // Not measured for this model: an empty cell that says so to a screen reader.
+    expect(mini.textContent).toContain('TTFT p50 not measured')
+    expect(mini.textContent).toContain('tok/s not measured')
     expect(within(mini).queryByText(/tok\/s [1-9]/)).toBeNull()
   })
 
@@ -814,7 +812,7 @@ describe('TelemetryView trace', () => {
     const detail = await screen.findByRole('complementary', { name: 'Span detail' })
     expect(within(detail).getByRole('heading', { name: 'chat gpt-5' })).toBeTruthy()
     // "Starts at" is measured from the start of the trace
-    expect(within(detail).getByText('+0.10 s')).toBeTruthy()
+    expect(within(detail).getByText('+0.10s')).toBeTruthy()
     expect(screen.getByRole('button', { name: /^chat gpt-5/ }).getAttribute('aria-pressed')).toBe('true')
 
     await user.click(within(detail).getByRole('button', { name: 'Close span detail' }))

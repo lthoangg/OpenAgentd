@@ -5,9 +5,8 @@
  * (required for React Fast Refresh) and so the helpers are easy to unit-test.
  */
 
-import { formatCompactDate } from '@/utils/format'
+import { formatCompactDate, formatDuration, formatInt } from '@/utils/format'
 
-const intFmt = new Intl.NumberFormat('en-US')
 const compactFmt = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumFractionDigits: 1,
@@ -19,17 +18,13 @@ const usdFmt = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 6,
 })
 
-export function formatInt(n: number): string {
-  return intFmt.format(n)
-}
-
 export function formatCompact(n: number): string {
-  if (n < 1000) return intFmt.format(n)
+  if (n < 1000) return formatInt(n)
   return compactFmt.format(n)
 }
 
 export function formatUsd(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '-'
+  if (!Number.isFinite(n) || n <= 0) return ''
   return usdFmt.format(n)
 }
 
@@ -55,20 +50,15 @@ export function formatPercent(n: number): string {
   return `${n.toFixed(n >= 10 ? 0 : 1)}%`
 }
 
-/**
- * Format a millisecond duration.  0 becomes a hyphen so empty cells read
- * cleanly in tables; sub-second values render as whole ms; values >=1s switch
- * to seconds with one decimal.
- */
+/** A measured time in Usage, where a millisecond counts: "27ms", then the app's durations. Empty when nothing was measured. */
 export function formatMs(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '-'
-  if (n < 1000) return `${n.toFixed(0)} ms`
-  return `${(n / 1000).toFixed(1)} s`
+  if (!Number.isFinite(n) || n <= 0) return ''
+  return n < 999.5 ? `${Math.max(1, Math.round(n))}ms` : formatDuration(n)
 }
 
-/** Output speed in tokens per second; a hyphen when nothing was measured. */
+/** Output speed in tokens per second; empty when nothing was measured. */
 export function formatTps(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '-'
+  if (!Number.isFinite(n) || n <= 0) return ''
   return `${n.toFixed(n < 10 ? 1 : 0)} tok/s`
 }
 

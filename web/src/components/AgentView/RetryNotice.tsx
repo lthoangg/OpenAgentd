@@ -1,8 +1,7 @@
 import { Chip } from '@/components/ui/chip'
-import { formatMetaDuration } from '@/components/ui/meta-row'
 import { ModelName } from '@/components/ui/model-name'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
-import { formatDurationWords } from '@/utils/format'
+import { formatDuration, formatDurationWords } from '@/utils/format'
 
 /**
  * A provider call failed and is being retried: one line, the model ID in
@@ -72,7 +71,7 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
           {modelName}
           {' · attempt '}
           <span className="font-mono phone:font-sans tabular-nums">{progress}</span>
-          {typeof delay === 'number' && <>{' · in '}<span className="font-mono phone:font-sans tabular-nums">{formatMetaDuration(delay * 1000)}</span></>}
+          {typeof delay === 'number' && <>{' · in '}<span className="font-mono phone:font-sans tabular-nums">{formatDuration(delay * 1000)}</span></>}
         </span>
       )}
       {error && <Chip tone="warning" mono>{error}</Chip>}

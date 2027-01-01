@@ -1,3 +1,4 @@
+import { formatDuration } from '@/utils/format'
 import type { ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 
@@ -6,7 +7,7 @@ import { Callout } from '@/components/ui/callout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTouchFirst } from '@/hooks/use-touch-first'
-import { ProviderUsageError, formatRetryIn, isSnapshotExpired, snapshotUpdatedAtMs } from '@/lib/provider-usage'
+import { ProviderUsageError, isSnapshotExpired, snapshotUpdatedAtMs } from '@/lib/provider-usage'
 import { usageLimitReached, type UsageLimitReached } from '@/lib/run-settings'
 import { useProviderUsageQuery } from '@/queries'
 import { UsagePanel, usagePlan } from './UsagePanel'
@@ -137,7 +138,7 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
   if (kind === 'rate_limited') {
     notice = (
       <Callout tone="warning" role="status" title="Usage is rate-limited">
-        {remainingMs > 0 ? `Retry in ${formatRetryIn(remainingMs)}.` : 'Retrying now.'}
+        {remainingMs > 0 ? `Retry in ${formatDuration(remainingMs, { whole: true })}.` : 'Retrying now.'}
         {hasData ? ' Showing the last successful update.' : ''}
       </Callout>
     )

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { MetaRow, formatMetaDuration } from '@/components/ui/meta-row'
+import { MetaRow } from '@/components/ui/meta-row'
 import { Term, TERMS } from '@/components/ui/term'
 
 afterEach(cleanup)
@@ -44,20 +44,14 @@ describe('Term', () => {
 
 describe('MetaRow', () => {
   it('renders a plain div without details so it adds no tab stop', () => {
-    render(<MetaRow meta="33 ms"><span>read</span></MetaRow>)
+    render(<MetaRow meta="33ms"><span>read</span></MetaRow>)
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByText('33 ms')).toBeTruthy()
+    expect(screen.getByText('33ms')).toBeTruthy()
   })
 
   it('renders a button when it opens details', () => {
-    render(<MetaRow as="button" aria-expanded={false} meta="2.4 s"><span>shell</span></MetaRow>)
-    expect(screen.getByRole('button').textContent).toContain('2.4 s')
-  })
-
-  it('formats durations in ms under a second, then seconds, then minutes', () => {
-    expect(formatMetaDuration(33)).toBe('33 ms')
-    expect(formatMetaDuration(2400)).toBe('2.4 s')
-    expect(formatMetaDuration(125_000)).toBe('2m 05s')
+    render(<MetaRow as="button" aria-expanded={false} meta="2.4s"><span>shell</span></MetaRow>)
+    expect(screen.getByRole('button').textContent).toContain('2.4s')
   })
 })
 

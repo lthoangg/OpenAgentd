@@ -1,3 +1,4 @@
+import { formatInt } from '@/utils/format'
 import { memo, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { MoreHorizontal } from 'lucide-react'
@@ -198,7 +199,7 @@ function GitReviewSubPanelView({
     <div>
       {changes.data.truncated && (
         <p className={NOTICE_CLASS}>
-          Showing {changedFiles.length.toLocaleString()} of {changes.data.total.toLocaleString()} changed files.
+          Showing {formatInt(changedFiles.length)} of {formatInt(changes.data.total)} changed files.
         </p>
       )}
       <ul aria-label="Changed files" className="divide-y divide-(--color-border-subtle) border-b border-(--color-border-subtle)">
@@ -221,7 +222,7 @@ function GitReviewSubPanelView({
           onClick={() => setShownRows((n) => n + CHANGED_ROWS_PAGE)}
           className={cn('flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-muted) outline-none hover:text-(--color-text) focus-key:bg-(--color-fill-hover)', listRowSurface())}
         >
-          Show {Math.min(hiddenRows, CHANGED_ROWS_PAGE).toLocaleString()} more ({hiddenRows.toLocaleString()} not shown)
+          Show {formatInt(Math.min(hiddenRows, CHANGED_ROWS_PAGE))} more ({formatInt(hiddenRows)} not shown)
         </button>
       )}
     </div>

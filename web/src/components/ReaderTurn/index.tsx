@@ -21,6 +21,7 @@
  * The files a turn changed are listed on every finished turn's footer, in
  * both transcript styles (``AgentView/TurnFileList.tsx``).
  */
+import { formatDuration } from '@/utils/format'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -49,15 +50,6 @@ function stepLabel(block: ContentBlock): string {
   const command = name === 'shell' && typeof display.formattedArgs === 'string' ? display.formattedArgs.split('\n', 1)[0] : null
   const detail = (display.headerTitle ?? command)?.split('\n', 1)[0]
   return detail ? `${name} ${detail}` : name
-}
-
-/** Whole seconds, then minutes, then hours: "59s", "1m 0s", "1h 1m". */
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000))
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
 /** The current time, kept fresh once a second while ``active``. */
@@ -100,7 +92,7 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
   // A phone counts the run in its run bar above the composer; one clock is enough.
   const isPhone = useIsPhone()
   const now = useLiveNow(live && !isPhone)
-  const elapsed = live && !isPhone && startedAt !== undefined && Number.isFinite(startedAt) ? formatElapsed(now - startedAt) : null
+  const elapsed = live && !isPhone && startedAt !== undefined && Number.isFinite(startedAt) ? formatDuration(Math.max(0, now - startedAt), { whole: true }) : null
   // Memoized so the clock's tick does not re-parse the step's arguments.
   const doing = useMemo(() => (currentStep ? stepLabel(currentStep) : detail), [currentStep, detail])
   // A step of this turn waits on an approval card: the turn is not working.

@@ -7,7 +7,7 @@
  * legible"): a label, with a dotted underline only when it needs a
  * definition (an estimate, a cache, a speed measured after the first token;
  * "Turn duration" and "Time to first token" say what they are); the main number with its percentile key and a muted unit; and
- * one detail line of named pairs (`p95 35.2 s`, `in 1.5M`). Industry terms
+ * one detail line of named pairs (`p95 35s`, `in 1.5M`). Industry terms
  * stay; nothing is a bare number.
  */
 import type { ReactNode } from 'react'
@@ -18,7 +18,7 @@ import { Stat, StatGrid } from '@/components/ui/stat'
 import { formatCompact, formatMs, formatPercent, formatSpend, formatTps } from '@/utils/telemetryFormat'
 import type { Headline } from './model'
 
-/** "10.0 s" → ["10.0", "s"]; "-" (unmeasured) stays whole. */
+/** "21 tok/s" → ["21", "tok/s"]; "10s" stays whole. */
 function splitUnit(text: string): [string, string | null] {
   const i = text.indexOf(' ')
   return i === -1 ? [text, null] : [text.slice(0, i), text.slice(i + 1)]
@@ -54,8 +54,8 @@ function OverviewStat({
   const [number, unit] = splitUnit(value)
   return (
     <Stat label={definition ? <Term definition={definition}>{label}</Term> : label} detail={detail} detailTone={detailTone}>
-      <span className="flex min-w-0 items-baseline gap-1 font-mono tabular-nums">
-        {valueKey && number !== '-' && <span className="text-meta text-(--color-text-muted)">{valueKey}</span>}
+      <span className="flex min-h-7 min-w-0 items-baseline gap-1 font-mono tabular-nums">
+        {valueKey && number && <span className="text-meta text-(--color-text-muted)">{valueKey}</span>}
         <span className="text-stat font-semibold">{number}</span>
         {unit && <span className="text-xs text-(--color-text-muted)">{unit}</span>}
       </span>
@@ -128,7 +128,7 @@ export function OverviewStats({ data, onShowFailed }: { data: Headline; onShowFa
         label="Turn duration"
         valueKey="p50"
         value={formatMs(data.turnP50)}
-        detail={<Pair k="p95">{formatMs(data.turnP95)}</Pair>}
+        detail={data.turnP50 > 0 && <Pair k="p95">{formatMs(data.turnP95)}</Pair>}
       />
       <OverviewStat
         label="Time to first token"

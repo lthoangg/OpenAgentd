@@ -3,6 +3,7 @@
  * goal markers, and the `update_goal` card's outcome. Pure, so the rules
  * stay testable without rendering.
  */
+import { formatDuration } from '@/utils/format'
 import type { ContentBlock, GoalPauseReason, SessionGoal } from '@/api/types'
 import { isRestartNoteExtra } from '@/lib/restart-note'
 import { planReviewLabel } from '@/lib/status'
@@ -142,13 +143,10 @@ export function formatGoalTokens(n: number): string {
   return String(n)
 }
 
+/** A duration the server counts in whole seconds: "9s", then the app's one style. */
 export function formatGoalDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return s % 60 ? `${m}m ${s % 60}s` : `${m}m`
-  const h = Math.floor(m / 60)
-  return m % 60 ? `${h}h ${m % 60}m` : `${h}h`
+  return s < 10 ? `${s}s` : formatDuration(s * 1000)
 }
 
 // ── transcript ────────────────────────────────────────────────────────────────

@@ -43,7 +43,7 @@ primitives in `components/ui/`:
   tools, so industry terms stay there: p50/p95, TTFT, tok/s, cache hit, PID,
   exit code, cron, Git's words, tool names, model IDs and span names keep
   their real strings. What they need is a label, a unit and a definition:
-  every number has a named label and a unit (`p95 35.2 s`,
+  every number has a named label and a unit (`p95 35s`,
   `in 55.8K · out 268`), every column a header, and every term a
   dotted-underline `Term` whose tooltip defines it.
   First run and Settings are the first screens a newcomer reads, so they use

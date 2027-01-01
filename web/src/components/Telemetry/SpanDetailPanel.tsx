@@ -14,11 +14,11 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { Term } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { formatInt, formatMs, formatTps, formatUsd } from '@/utils/telemetryFormat'
+import { formatMs, formatTps, formatUsd } from '@/utils/telemetryFormat'
 import { categorizeSpan } from '@/utils/traceTree'
 import { copyText } from '@/lib/copy-text'
 import { SpanTypeChip } from './categories'
-import { formatFullDateTime } from '@/utils/format'
+import { formatInt, formatFullDateTime } from '@/utils/format'
 
 const SECTION_LABEL_CLASS = 'mb-2 mt-4 text-meta text-(--color-text-muted)'
 
@@ -147,7 +147,7 @@ export function SpanDetailPanel({
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs">
           <Kv label="Duration" value={formatMs(span.duration_ms)} />
-          {offsetMs !== null && <Kv label="Starts at" value={`+${(offsetMs / 1000).toFixed(2)} s`} />}
+          {offsetMs !== null && <Kv label="Starts at" value={`+${(offsetMs / 1000).toFixed(2)}s`} />}
           {speed.firstChunkMs !== null && (
             <Kv label={<Term definition="ttft">Time to first token</Term>} value={formatMs(speed.firstChunkMs)} />
           )}
@@ -207,7 +207,7 @@ export function SpanDetailPanel({
             </Group>
           ))}
           <Group title="Span · kind, ids" count={4} collapsible>
-            <AttrRow k="kind" v={span.kind || '-'} />
+            <AttrRow k="kind" v={span.kind || ''} />
             <AttrRow k="span_id" v={span.span_id} />
             <AttrRow k="parent_span_id" v={span.parent_span_id ?? 'none (root span)'} />
             <AttrRow k="trace_id" v={span.trace_id} />

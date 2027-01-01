@@ -182,6 +182,8 @@ function BreakdownRow({
               key={columns[i]?.label ?? i}
               className={cn(
                 'whitespace-nowrap @min-[420px]/few:text-right @min-[560px]/many:text-right',
+                // Not measured: an empty cell in the table, no lone label in the stacked pairs.
+                !m.value && 'hidden @min-[420px]/few:inline @min-[560px]/many:inline',
                 m.tone === 'error'
                   ? 'text-(--color-error)'
                   : m.tone === 'muted'
@@ -192,7 +194,7 @@ function BreakdownRow({
               )}
             >
               <span className="font-sans text-(--color-text-muted) @min-[420px]/few:sr-only @min-[560px]/many:sr-only">{columns[i]?.label} </span>
-              {m.value}
+              {m.value || <span className="sr-only">not measured</span>}
             </span>
           ))}
         </span>
@@ -468,13 +470,13 @@ export function ModelsCard({
       ) : (
         <BreakdownTable nameHeader="Model" columns={columns} filterable={anyFilterable}>
           {rows.map((row) => {
-            // Speed only where it was measured (older spans lack it): "-".
+            // Speed only where it was measured (older spans lack it).
             const ttft = row.ttft_p50_ms ?? 0
             const tps = row.output_tps_p50 ?? 0
             const metrics: Metric[] = [
               { value: formatCompact(row.calls), tone: 'muted' },
-              { value: ttft > 0 ? formatMs(ttft) : '-', tone: ttft > 0 ? 'muted' : 'zero' },
-              { value: tps > 0 ? formatTps(tps).replace(' tok/s', '') : '-', tone: tps > 0 ? 'muted' : 'zero' },
+              { value: formatMs(ttft), tone: 'muted' },
+              { value: formatTps(tps).replace(' tok/s', ''), tone: 'muted' },
               { value: formatPercent(row.cache_percent), tone: 'muted' },
               { value: formatSpend(row.estimated_cost_usd) },
             ]

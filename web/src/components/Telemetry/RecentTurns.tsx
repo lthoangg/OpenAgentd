@@ -172,15 +172,15 @@ function TurnRow({
           </button>
         </span>
       </td>
-      {showAgent && <td className={`${TD} max-w-36 truncate text-(--color-text-muted)`}>{turn.agent_name ?? '-'}</td>}
+      {showAgent && <td className={`${TD} max-w-36 truncate text-(--color-text-muted)`}>{turn.agent_name ?? ''}</td>}
       {showWorkspace && (
         <td className={`${TD} max-w-44 truncate text-(--color-text-muted)`}>
-          {turn.workspace === undefined ? '-' : workspaceName(turn.workspace)}
+          {turn.workspace === undefined ? '' : workspaceName(turn.workspace)}
         </td>
       )}
       {showModel && (
         <td className={`${TD} max-w-56 text-meta text-(--color-text-muted)`}>
-          {model ? <ModelId id={model} /> : '-'}
+          {model ? <ModelId id={model} /> : ''}
         </td>
       )}
       <td className={`${TD} text-right tabular-nums text-(--color-text-muted)`}>{formatMs(turn.duration_ms)}</td>

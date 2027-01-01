@@ -17,7 +17,8 @@ import {
   type SpanCategory,
   type SpanNode,
 } from '@/utils/traceTree'
-import { formatInt, formatMs } from '@/utils/telemetryFormat'
+import { formatInt } from '@/utils/format'
+import { formatMs } from '@/utils/telemetryFormat'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { CATEGORY_ORDER, SpanTypeChip, categoryBarClass, categoryDescription } from './categories'
@@ -77,11 +78,11 @@ function waitShare(span: SpanDetail): number {
   return Math.min(100, ((ttftS * 1000) / span.duration_ms) * 100)
 }
 
-/** A ruler tick: "0 s", "3.0 s", or ms for sub-second traces. */
+/** A ruler tick: "0s", "3.0s", or ms for sub-second traces. */
 function tickLabel(ms: number, totalMs: number): string {
-  if (totalMs < 1000) return `${Math.round(ms)} ms`
-  if (ms === 0) return '0 s'
-  return `${(ms / 1000).toFixed(totalMs >= 20_000 ? 0 : 1)} s`
+  if (totalMs < 1000) return `${Math.round(ms)}ms`
+  if (ms === 0) return '0s'
+  return `${(ms / 1000).toFixed(totalMs >= 20_000 ? 0 : 1)}s`
 }
 
 export function Waterfall({

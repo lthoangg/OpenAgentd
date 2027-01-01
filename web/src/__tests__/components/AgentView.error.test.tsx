@@ -292,18 +292,18 @@ describe("AgentView — provider retry notice", () => {
   it("counts attempts without a budget while waiting for the network", () => {
     render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: null })]} isWorking />)
     const notice = screen.getByRole("status")
-    expect(notice.textContent).toBe("Retrying openai:gpt · attempt 3 · in 4.2 sRemoteProtocolError")
+    expect(notice.textContent).toBe("Retrying openai:gpt · attempt 3 · in 4.2sRemoteProtocolError")
     expect(screen.getByText("RemoteProtocolError").closest("[data-slot=chip]")).toBeTruthy()
   })
 
   it("shows the budget when the retries have one", () => {
     render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: 5, error_type: "HTTPStatusError", status_code: 503 })]} isWorking />)
-    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 3/5 · in 4.2 s503 HTTPStatusError")
+    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 3/5 · in 4.2s503 HTTPStatusError")
   })
 
   it("says in words that a reply was cut off", () => {
     render(<AgentView blocks={[]} currentBlocks={[retrying({ max_attempts: 3, attempt: 1, error_type: "StreamCut" })]} isWorking />)
-    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 1/3 · in 4.2 sReply cut off")
+    expect(screen.getByRole("status").textContent).toBe("Retrying openai:gpt · attempt 1/3 · in 4.2sReply cut off")
   })
 
   const notice = () => document.querySelector("[data-provider-retry]")

@@ -1,3 +1,4 @@
+import { formatInt } from '@/utils/format'
 import { useMemo, useState } from 'react'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { DiffMark } from '@/components/viewers/DiffMark'
@@ -111,7 +112,7 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
           onClick={() => setShowAll(true)}
           className="w-full border-t border-(--color-border) bg-(--bg-key) px-3 py-1 text-left font-mono text-xs text-(--color-text-muted) pointer-coarse:min-h-9 transition-colors hover:text-(--color-text)"
         >
-          Show {hidden.toLocaleString()} more {hidden === 1 ? 'line' : 'lines'}
+          Show {formatInt(hidden)} more {hidden === 1 ? 'line' : 'lines'}
         </button>
       )}
     </div>

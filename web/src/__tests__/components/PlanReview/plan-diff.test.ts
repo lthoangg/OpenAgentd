@@ -27,7 +27,7 @@ describe('planDiffBlocks: sections', () => {
   test('a changed table row adds its first cell to the section', () => {
     const old = '## Steps\n\n| # | Step |\n|---|---|\n| 1 | Build |\n| 2 [P] | Test |'
     const next = '## Steps\n\n| # | Step |\n|---|---|\n| 1 | Build |\n| 2 [P] | Test it |'
-    expect(changes(planDiffBlocks(old, next)).map((c) => c.section)).toEqual(['Steps · row 2 [P]'])
+    expect(changes(planDiffBlocks(old, next)).map((c) => c.section)).toEqual(['Steps, row 2 [P]'])
   })
 
   test('a removed line is named from the old text, an added one from the new', () => {

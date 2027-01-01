@@ -163,14 +163,14 @@ function SourceChip({ label, title, ariaLabel, onOpen, dataAttr }: {
   )
 }
 
-/** "From <workspace> · <session>" above a prompt another workspace's agent sent. */
+/** "From <workspace> <session>" above a prompt another workspace's agent sent. */
 function SentFromChip({ source, onOpenSession }: { source: SentFrom; onOpenSession?: OpenSessionHandler }) {
   const label = (
     <>
       <span className="shrink-0">From</span>
       {/* Either part truncates, so a long workspace name stays in the chip. */}
       <span className="min-w-0 max-w-[60%] shrink-0 truncate font-mono phone:font-sans font-semibold text-(--color-text)">{source.workspaceName}</span>
-      {source.sessionTitle && <span className="min-w-0 truncate">· {source.sessionTitle}</span>}
+      {source.sessionTitle && <span className="min-w-0 truncate">{source.sessionTitle}</span>}
     </>
   )
   return (
@@ -494,7 +494,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     const meta = (
       <>
         {reply && <span className="shrink-0 text-meta text-(--color-text-muted)">{replyLabel(reply)}</span>}
-        {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatMessageTime(timestamp)}</span>}
+        {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">{formatMessageTime(timestamp)}</span>}
       </>
     )
     return (
@@ -647,11 +647,11 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 // its own here, so two never stack.
                 <span
                   data-prompt-model
-                  title={thinkingLevel ? `${modelId} · thinking ${thinkingLevel}` : modelId}
+                  title={thinkingLevel ? `${modelId}, thinking ${thinkingLevel}` : modelId}
                   className="mr-1 flex min-w-0 font-mono phone:font-sans"
                 >
                   <ModelName id={modelId} tooltip={false} />
-                  {thinkingLevel && <span className="shrink-0 whitespace-pre">{` · ${thinkingLevel}`}</span>}
+                  {thinkingLevel && <span className="shrink-0 whitespace-pre">{` ${thinkingLevel}`}</span>}
                 </span>
               )}
               {onEdit && editLocked && (

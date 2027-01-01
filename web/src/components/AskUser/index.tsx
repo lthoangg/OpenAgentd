@@ -318,7 +318,7 @@ function QuestionShell({
   return (
     <div data-question-waiting={open ? '' : undefined} className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
       <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs text-(--color-text-muted)">
-        {waiting ? 'Needs you · a question' : 'Your input'}
+        {waiting ? 'Needs you: a question' : 'Your input'}
       </div>
       {children}
     </div>

@@ -47,7 +47,7 @@ describe('AgentView — goal markers', () => {
     render(<AgentView blocks={BLOCKS} currentBlocks={[]} isWorking={false} />)
 
     const divider = screen.getByRole('group', { name: 'Goal continues: turn 2 of 50' })
-    expect(divider.textContent).toBe('Goal · turn 2/50 · continuing')
+    expect(divider.textContent).toBe('Goal, turn 2/50, continuing')
     // The hidden reminder is never shown as the user's words.
     expect(screen.queryByText(/goal_reminder/)).toBeNull()
   })
@@ -57,7 +57,7 @@ describe('AgentView — goal markers', () => {
 
     const divider = screen.getByRole('group', { name: 'Goal continues: turn 3 of 50' })
     const toggle = divider.querySelector('button')!
-    expect(toggle.textContent).toBe('Goal · turn 3/50 · not yet')
+    expect(toggle.textContent).toBe('Goal, turn 3/50, not yet')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
 
     fireEvent.click(toggle)
@@ -81,7 +81,7 @@ describe('AgentView — goal markers', () => {
     render(<AgentView blocks={[...BLOCKS, last]} currentBlocks={[]} isWorking={false} />)
 
     // A turn from before the reason was recorded has no reason in its label.
-    expect(screen.getByRole('group', { name: 'Goal continues: turn 50 of 50, the last one' }).textContent).toBe('Goal · turn 50/50 · last')
+    expect(screen.getByRole('group', { name: 'Goal continues: turn 50 of 50, the last one' }).textContent).toBe('Goal, turn 50/50, last')
   })
 
   it('shows the goal markers and the Goal met line in reader mode, with the work folded', () => {
@@ -97,7 +97,7 @@ describe('AgentView — goal markers', () => {
     ]
     render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
 
-    expect(screen.getByRole('group', { name: 'Goal continues: turn 2 of 50' }).textContent).toBe('Goal · turn 2/50 · continuing')
+    expect(screen.getByRole('group', { name: 'Goal continues: turn 2 of 50' }).textContent).toBe('Goal, turn 2/50, continuing')
     expect(screen.getByRole('region', { name: 'Goal met' }).textContent).toContain('The run shows 0 failures.')
     expect(screen.getByRole('button', { name: /^1 command/ }).getAttribute('aria-expanded')).toBe('false')
   })

@@ -122,8 +122,8 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
               {awaitingApproval
                 ? <span className="shrink-0 font-sans font-semibold text-(--accent-orange-text)">Waiting for approval</span>
                 : <span className="shrink-0 font-sans font-semibold text-(--color-text)">Working</span>}
-              {elapsed && <span className="shrink-0 text-(--color-text-muted)">{` · ${elapsed}`}</span>}
-              {doing && <span className="min-w-0 truncate">{` · ${doing}`}</span>}
+              {elapsed && <span className="shrink-0 text-(--color-text-muted)">{` ${elapsed}`}</span>}
+              {doing && <span className="min-w-0 truncate">{` ${doing}`}</span>}
             </>
           ) : (
             <span className="min-w-0 truncate">{detail || (summary.thought ? 'Thought' : 'Worked')}</span>

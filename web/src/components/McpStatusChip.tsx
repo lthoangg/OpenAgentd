@@ -16,7 +16,7 @@ export function mcpServerStatus(server: ServerStatus): StatusView {
   if (server.state === 'auth_required') return STATUS.needsSignIn
   if (server.state === 'ready') {
     const count = server.tool_names.length
-    return count > 0 ? { ...STATUS.ready, label: `Ready · ${count} ${count === 1 ? 'tool' : 'tools'}` } : STATUS.ready
+    return count > 0 ? { ...STATUS.ready, label: `Ready, ${count} ${count === 1 ? 'tool' : 'tools'}` } : STATUS.ready
   }
   if (server.state === 'starting') return STATUS.starting
   if (server.state === 'error') return STATUS.error
@@ -25,6 +25,6 @@ export function mcpServerStatus(server: ServerStatus): StatusView {
 
 export function McpStatusChip({ server }: { server: ServerStatus }) {
   const status = mcpServerStatus(server)
-  const raw = server.enabled ? `state: ${server.state}${server.state === 'error' && server.error ? ` · ${server.error}` : ''}` : undefined
+  const raw = server.enabled ? `state: ${server.state}${server.state === 'error' && server.error ? `, ${server.error}` : ''}` : undefined
   return <Chip tone={status.tone} spinner={status.spinner} title={raw}>{status.label}</Chip>
 }

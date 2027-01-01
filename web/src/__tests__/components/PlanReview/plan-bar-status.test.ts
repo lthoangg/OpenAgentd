@@ -14,11 +14,11 @@ describe('planBarStatus', () => {
   })
 
   it('says Draft before a review, Approved once approved', () => {
-    expect(planBarStatus(PLAN, false, null)).toBe('revision 2, Draft')
-    expect(planBarStatus({ ...PLAN, approved_revision: 2 }, false, null)).toBe('revision 2, Approved')
+    expect(planBarStatus(PLAN, false, null)).toBe('revision 2, draft')
+    expect(planBarStatus({ ...PLAN, approved_revision: 2 }, false, null)).toBe('revision 2, approved')
   })
 
   it('drops the revision a server did not send', () => {
-    expect(planBarStatus({ ...PLAN, revision: undefined }, false, null)).toBe('Draft')
+    expect(planBarStatus({ ...PLAN, revision: undefined }, false, null)).toBe('draft')
   })
 })

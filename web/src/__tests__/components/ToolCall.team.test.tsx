@@ -57,7 +57,7 @@ describe('ToolCall team display', () => {
     expect(list.formattedArgs).toBeNull()
 
     const groups = getToolDisplay('team', JSON.stringify({ action: 'set_groups', workspace: '/r/api', join: ['web'] }))
-    expect(groups.headerTitle).toBe('set_groups · in api')
+    expect(groups.headerTitle).toBe('set_groups, in api')
     expect(JSON.parse(groups.formattedArgs ?? '')).toEqual({ join: ['web'] })
   })
 
@@ -70,12 +70,12 @@ describe('ToolCall team display', () => {
   })
 
   it('names the workspace and worktree a send goes to, and a reply that is not wanted', () => {
-    expect(getToolDisplay('team', JSON.stringify({ workspace: 'infra', message: 'x' })).headerTitle).toBe('start copy · in infra')
-    expect(getToolDisplay('team', JSON.stringify({ workspace: '/Users/me/src/infra', message: 'x' })).headerTitle).toBe('start copy · in infra')
-    expect(getToolDisplay('team', JSON.stringify({ worktree: 'auth', message: 'x' })).headerTitle).toBe('start copy · worktree auth')
-    expect(getToolDisplay('team', JSON.stringify({ workspace: 'app', worktree: 'main', message: 'x' })).headerTitle).toBe('start copy · in app · main workspace')
-    expect(getToolDisplay('team', JSON.stringify({ message: 'x', fork: true, reply: false })).headerTitle).toBe('start fork · no reply')
-    expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: false })).headerTitle).toBe('send agent#1 · no reply')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: 'infra', message: 'x' })).headerTitle).toBe('start copy, in infra')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: '/Users/me/src/infra', message: 'x' })).headerTitle).toBe('start copy, in infra')
+    expect(getToolDisplay('team', JSON.stringify({ worktree: 'auth', message: 'x' })).headerTitle).toBe('start copy, worktree auth')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: 'app', worktree: 'main', message: 'x' })).headerTitle).toBe('start copy, in app, main workspace')
+    expect(getToolDisplay('team', JSON.stringify({ message: 'x', fork: true, reply: false })).headerTitle).toBe('start fork, no reply')
+    expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: false })).headerTitle).toBe('send agent#1, no reply')
     expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: true })).headerTitle).toBe('send agent#1')
   })
 })

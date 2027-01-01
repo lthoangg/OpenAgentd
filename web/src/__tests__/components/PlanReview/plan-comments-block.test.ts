@@ -71,9 +71,9 @@ describe('plan comments blocks', () => {
   })
 
   it('summarizes for plain-text surfaces', () => {
-    expect(planCommentsSummary(block)).toBe('Plan comments · 2 comments')
-    expect(planCommentsSummary({ ...block, comments: block.comments.slice(0, 1) })).toBe('Plan comments · 1 comment')
-    expect(planCommentsPlainText(composeWithPlanComments('Fix', block))).toBe('Fix\n[Plan comments · 2 comments on rev 3]')
+    expect(planCommentsSummary(block)).toBe('2 plan comments')
+    expect(planCommentsSummary({ ...block, comments: block.comments.slice(0, 1) })).toBe('1 plan comment')
+    expect(planCommentsPlainText(composeWithPlanComments('Fix', block))).toBe('Fix\n[2 plan comments on rev 3]')
     expect(planCommentsPlainText('plain')).toBe('plain')
   })
 })

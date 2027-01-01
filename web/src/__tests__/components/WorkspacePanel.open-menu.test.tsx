@@ -220,7 +220,7 @@ describe('Review dock "+" menu', () => {
 
       expect(screen.getByRole('button', { name: 'Result' }).getAttribute('aria-current')).toBe('true')
       // The tab's view loads on first use (``lazySurface``).
-      await waitFor(() => expect(document.querySelector('[data-goal-now]')?.textContent).toBe('Working · turn 7/50'))
+      await waitFor(() => expect(document.querySelector('[data-goal-now]')?.textContent).toBe('Working, turn 7/50'))
     } finally {
       useAgentStore.setState({ sessionRun: runOf(false) })
     }

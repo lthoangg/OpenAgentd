@@ -494,7 +494,7 @@ describe("ToolCall — plan display", () => {
     const args = JSON.stringify({ action: "edit", edits: [{ old: "1. Old step", new: "1. New step" }, { old: "2. B", new: "2. C" }] })
     const { container } = render(<ToolCall name="plan" args={args} done result="Plan saved as revision 2 (3 lines) at plan.md." />)
 
-    expect(getHeader("plan: edit · 2 changes")).toBeTruthy()
+    expect(getHeader("plan: edit 2 changes")).toBeTruthy()
     await user.click(screen.getByRole("button", { name: /Expand plan details/ }))
     const pre = Array.from(container.querySelectorAll("pre")).find((node) => node.textContent?.includes("Old step"))
     expect(pre?.textContent).toBe("- 1. Old step\n+ 1. New step\n\n- 2. B\n+ 2. C")
@@ -503,7 +503,7 @@ describe("ToolCall — plan display", () => {
   it("reads a running edit by its change count, with no running dot", () => {
     const args = JSON.stringify({ action: "edit", edits: [{ old: "a", new: "b" }] })
     render(<ToolCall name="plan" args={args} done={false} />)
-    expect(getHeader("plan: edit · 1 change")).toBeTruthy()
+    expect(getHeader("plan: edit 1 change")).toBeTruthy()
     expect(document.querySelector("[data-running-dot]")).toBeNull()
   })
 

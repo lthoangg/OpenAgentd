@@ -10,7 +10,7 @@ the script logged or returned.
   beside it ("2 calls") as soon as the script ends and after a reload. The
   server sends it with the call (`script_run`); the result itself is not
   loaded for it.
-- The open row: "code", "calls · N" (one line per nested call, with its time
+- The open row: "code", "calls N" (one line per nested call, with its time
   and size) and "result".
 - The same row after a reload, rebuilt from the stored result.
 - Panels a nested call changes refresh as a direct call's would

@@ -14,7 +14,7 @@ describe('mcp display', () => {
 
   it('names the server and tool of a call and shows its arguments', () => {
     const d = display({ action: 'call', server: 'github', tool: 'create_issue', arguments: { title: 'Bug' } })
-    expect(d.headerTitle).toBe('github · create_issue')
+    expect(d.headerTitle).toBe('github create_issue')
     expect(d.formattedArgs).toBe(JSON.stringify({ title: 'Bug' }, null, 2))
   })
 
@@ -26,6 +26,6 @@ describe('mcp display', () => {
   })
 
   it('reads partial (streaming) arguments', () => {
-    expect(getToolDisplay('mcp', '{"action": "call", "server": "github", "tool": "list_issues", "argu').headerTitle).toBe('github · list_issues')
+    expect(getToolDisplay('mcp', '{"action": "call", "server": "github", "tool": "list_issues", "argu').headerTitle).toBe('github list_issues')
   })
 })

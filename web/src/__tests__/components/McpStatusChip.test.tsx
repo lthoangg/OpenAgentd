@@ -22,12 +22,12 @@ describe('McpStatusChip', () => {
     render(<McpStatusChip server={server('error', { error: 'spawn npx ENOENT' })} />)
     const chip = screen.getByText('Error').closest('[data-slot=chip]') as HTMLElement
     expect(chip.dataset.tone).toBe('error')
-    expect(chip.getAttribute('title')).toBe('state: error · spawn npx ENOENT')
+    expect(chip.getAttribute('title')).toBe('state: error, spawn npx ENOENT')
   })
 
   it('counts the tools of a ready server', () => {
     render(<McpStatusChip server={server('ready', { tool_names: ['a', 'b'] })} />)
-    expect(screen.getByText('Ready · 2 tools')).toBeTruthy()
+    expect(screen.getByText('Ready, 2 tools')).toBeTruthy()
   })
 
   it('says Off for a disabled server whatever its last state', () => {

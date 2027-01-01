@@ -113,7 +113,7 @@ export function planDisplay(parsed: Record<string, unknown>): ToolDisplay {
     const edits = planEdits(parsed)
     // History sends a plan's edits short: only their count.
     const count = edits.length || (typeof parsed.edit_count === 'number' ? parsed.edit_count : 0)
-    const header = count ? `edit · ${count} ${count === 1 ? 'change' : 'changes'}` : 'edit'
+    const header = count ? `edit ${count} ${count === 1 ? 'change' : 'changes'}` : 'edit'
     return {
       header,
       headerTitle: header,

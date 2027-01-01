@@ -19,7 +19,7 @@ export function ShellResult({ result }: { result: string }) {
   const started = parseBackgroundStart(result)
   // The bracketed line is the tool's protocol; the screen shows the exit code, as a terminal does.
   const outcome = parseShellOutcome(result)
-  const statusText = started ? `started · command ${started.number}`
+  const statusText = started ? `started as command ${started.number}`
     : !outcome ? statusLine
       : outcome.exitCode !== null ? `exit ${outcome.exitCode}`
         : statusLine.replace(/^\[|\]$/g, '')

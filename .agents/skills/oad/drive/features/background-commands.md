@@ -59,7 +59,7 @@ server).
   journey raced the stream and failed whenever the UI was quick.
 - An instance with no sessions starts in Simple detail, and one with
   sessions in Full, so the first width of a fresh sandbox (the phone) sees a
-  finished turn's work folded: the build's report and its "started · command
+  finished turn's work folded: the build's report and its "started as command
   2" row are behind the button `1 command, 1 report`. The journey opens the
   folds it finds; the report of a command no turn followed is never folded.
 - The stub cannot show a model that polls: the request count proves the

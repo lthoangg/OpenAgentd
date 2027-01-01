@@ -266,19 +266,19 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
     const worktree = str(parsed, 'worktree')
     const checkout = worktree ? (worktree.toLowerCase() === 'main' ? 'main workspace' : `worktree ${trunc(worktree)}`) : null
-    const where = [workspaceLabel && `in ${workspaceLabel}`, checkout].filter(Boolean).join(' · ')
+    const where = [workspaceLabel && `in ${workspaceLabel}`, checkout].filter(Boolean).join(', ')
     const quiet = parsed.reply === false || parsed.reply === 'false' ? 'no reply' : null
     const starting = action === 'send' && !target
     const forked = parsed.fork === true || parsed.fork === 'true'
     const subject = action === 'list' || action === 'set_groups' || starting ? null : target
     const verb = starting ? (forked ? 'start fork' : 'start copy') : action
-    const tail = [where, action === 'send' ? quiet : null].filter(Boolean).join(' · ')
-    const title = [subject ? `${verb} ${subject}` : verb, tail].filter(Boolean).join(' · ')
+    const tail = [where, action === 'send' ? quiet : null].filter(Boolean).join(', ')
+    const title = [subject ? `${verb} ${subject}` : verb, tail].filter(Boolean).join(', ')
     const header = (
       <>
         {verb}
         {subject && <> <Arg>{subject}</Arg></>}
-        {tail && ` · ${tail}`}
+        {tail && `, ${tail}`}
       </>
     )
     let formattedArgs: string | null = null
@@ -291,7 +291,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     return { header, headerTitle: title, formattedArgs }
   }
 
-  // ── mcp: one tool for every MCP server — search, or call server · tool ──
+  // ── mcp: one tool for every MCP server — search, or call a server's tool ──
   if (name === 'mcp') {
     const server = str(parsed, 'server')
     if (str(parsed, 'action') === 'search') {
@@ -304,7 +304,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       return { header, headerTitle: title, formattedArgs: null }
     }
     const tool = str(parsed, 'tool')
-    const label = server && tool ? `${server} · ${tool}` : tool ?? server
+    const label = server && tool ? `${server} ${tool}` : tool ?? server
     return {
       header: label ? <Arg>{label}</Arg> : null,
       headerTitle: label,

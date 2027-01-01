@@ -86,7 +86,7 @@ describe('ResultTabView', () => {
     renderTab(makeGoal())
 
     expect(now()?.dataset.goalNow).toBe('active')
-    expect(now()?.textContent).toBe('Working · turn 7/50')
+    expect(now()?.textContent).toBe('Working, turn 7/50')
     expect(screen.getByText('7 / 50')).toBeTruthy()
     expect(screen.getByText('412k')).toBeTruthy()
     expect(screen.getByText('12m 30s')).toBeTruthy()
@@ -137,12 +137,12 @@ describe('ResultTabView', () => {
     useAgentStore.setState({ sessionRun: runOf(true), questionCard: questionCardOf({ kind: 'ask_human', id: 'q1' } as never) })
     renderTab(makeGoal())
     expect(now()?.dataset.goalNow).toBe('wait')
-    expect(now()?.textContent).toContain('Needs you · a question')
+    expect(now()?.textContent).toContain('Needs you: a question')
     cleanup()
 
     useAgentStore.setState({ sessionRun: runOf(true), questionCard: questionCardOf(null), _pendingMessages: [{ id: 'm1', content: 'also fix lint' }] })
     renderTab(makeGoal())
-    expect(now()?.textContent).toBe("Working · turn 7/501 queued message runs before the goal's next turn.")
+    expect(now()?.textContent).toBe("Working, turn 7/501 queued message runs before the goal's next turn.")
   })
 
   it('waits for plan approval while a submitted plan waits', () => {
@@ -159,7 +159,7 @@ describe('ResultTabView', () => {
 
     const plan = screen.getByRole('region', { name: 'Plan' })
     expect(plan.textContent).toContain('Export sessions as Markdown')
-    expect(plan.textContent).toContain('Approved · Running')
+    expect(plan.textContent).toContain('Approved, running')
 
     await user.click(screen.getByRole('button', { name: 'Open plan' }))
     expect(onOpenPlan).toHaveBeenCalledTimes(1)

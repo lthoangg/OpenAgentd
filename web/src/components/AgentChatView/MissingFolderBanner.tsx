@@ -79,7 +79,7 @@ export function MissingFolderBanner({ workspace, onOpenFolder }: MissingFolderBa
           className="min-w-0 flex-1"
           render={(
             <p className="min-w-0 truncate text-(--color-text)">
-              <bdi>{name}</bdi> was moved or deleted · new messages need the folder back
+              <bdi>{name}</bdi> was moved or deleted. New messages need the folder back
             </p>
           )}
         />

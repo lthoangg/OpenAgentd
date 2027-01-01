@@ -21,9 +21,9 @@ function goal(overrides: Partial<SessionGoal> = {}): SessionGoal {
 
 describe('workStatusLabel', () => {
   it('folds the goal that runs the plan into one line', () => {
-    expect(workStatusLabel(PLAN, false, { goal: goal() })).toBe('Approved · Running')
-    expect(workStatusLabel(PLAN, false, { goal: goal({ status: 'paused', pause_reason: 'turn_limit' }) })).toBe('Approved · Paused: turn limit')
-    expect(workStatusLabel(PLAN, false, { goal: goal({ status: 'paused', pause_reason: 'blocked' }) })).toBe('Approved · Blocked')
+    expect(workStatusLabel(PLAN, false, { goal: goal() })).toBe('Approved, running')
+    expect(workStatusLabel(PLAN, false, { goal: goal({ status: 'paused', pause_reason: 'turn_limit' }) })).toBe('Approved, paused: turn limit')
+    expect(workStatusLabel(PLAN, false, { goal: goal({ status: 'paused', pause_reason: 'blocked' }) })).toBe('Approved, blocked')
     expect(workStatusLabel(PLAN, false, { goal: goal({ status: 'achieved' }) })).toBe('Done')
   })
 

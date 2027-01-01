@@ -35,12 +35,12 @@ const IDLE = { running: false, waitingForUser: false, queuedMessages: 0, session
 
 describe('goalNow', () => {
   it('says which turn runs, and that queued messages go first', () => {
-    expect(goalNow(makeGoal(), { ...IDLE, running: true })).toEqual({ tone: 'active', text: 'Working · turn 7/50', note: null })
+    expect(goalNow(makeGoal(), { ...IDLE, running: true })).toEqual({ tone: 'active', text: 'Working, turn 7/50', note: null })
     expect(goalNow(makeGoal(), { ...IDLE, running: true, queuedMessages: 2 })?.note).toBe("2 queued messages run before the goal's next turn.")
   })
 
   it('names what the goal waits for', () => {
-    expect(goalNow(makeGoal(), { ...IDLE, running: true, waitingForUser: true })).toMatchObject({ tone: 'wait', text: 'Needs you · a question' })
+    expect(goalNow(makeGoal(), { ...IDLE, running: true, waitingForUser: true })).toMatchObject({ tone: 'wait', text: 'Needs you: a question' })
     expect(goalNow(makeGoal(), { ...IDLE, sessionsAwaited: 1 })).toMatchObject({ tone: 'active', text: 'Waiting for 1 session' })
     // A background command the session waits for holds the next turn too.
     expect(goalNow(makeGoal(), { ...IDLE, commandsAwaited: 1 })).toEqual({ tone: 'active', text: 'Waiting for 1 command', note: 'Its result starts the next turn.' })

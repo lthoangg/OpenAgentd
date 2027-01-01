@@ -61,7 +61,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
         <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
         <span className="min-w-0 truncate font-mono text-meta text-(--color-text-muted)">
           {shortWhere(feedback.where)}
-          {feedback.device ? ` · ${feedback.device}` : ''}
+          {feedback.device ? `, ${feedback.device}` : ''}
         </span>
       </p>
       <ol className="mt-2 space-y-2">
@@ -74,8 +74,8 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
                 <p className="truncate font-mono text-meta text-(--color-text-muted)">
                   {item.element}
                   {item.text ? ` "${item.text}"` : ''}
-                  {item.page ? ` · ${item.page}` : ''}
-                  {item.source && ' · '}
+                  {item.page ? `, ${item.page}` : ''}
+                  {item.source && ', '}
                   {fileRef && onMentionFileOpen ? (
                     <button
                       type="button"

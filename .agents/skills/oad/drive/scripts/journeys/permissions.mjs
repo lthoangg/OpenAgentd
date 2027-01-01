@@ -157,7 +157,7 @@ export default {
       await page.reload()
       // The folds to open are there only once the chat has loaded.
       await expect(finished.last()).toBeVisible()
-      await label("Not run · nobody to approve")
+      await label("Not run, nobody to approve")
       await expect(card).toHaveCount(0)
     })
 

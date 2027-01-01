@@ -15,16 +15,13 @@ export function StoppedMark({ resumable }: { resumable: boolean }) {
       <Square size={12} aria-hidden="true" className="shrink-0 fill-current" />
       <span>Stopped</span>
       {resumable && workspace && (
-        <>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={() => { void deliverFromComposer(workspace, null, { content: 'Continue' }) }}
-            className="relative touch-hit rounded-control font-semibold text-(--color-text) hover:underline pointer-coarse:min-h-10"
-          >
-            Resume
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={() => { void deliverFromComposer(workspace, null, { content: 'Continue' }) }}
+          className="relative touch-hit rounded-control font-semibold text-(--color-text) hover:underline pointer-coarse:min-h-10"
+        >
+          Resume
+        </button>
       )}
     </div>
   )

@@ -28,7 +28,7 @@ describe('short tool arguments', () => {
   })
 
   it('a short plan edit says how many changes it made', () => {
-    expect(getToolDisplay('plan', JSON.stringify({ action: 'edit', edit_count: 2 })).headerTitle).toBe('edit · 2 changes')
+    expect(getToolDisplay('plan', JSON.stringify({ action: 'edit', edit_count: 2 })).headerTitle).toBe('edit 2 changes')
   })
 
   it('a short plan submission still counts as one', () => {

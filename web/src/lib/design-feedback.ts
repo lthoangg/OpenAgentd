@@ -156,10 +156,10 @@ export function designFeedbackMentions(feedback: DesignFeedback): string[] {
   return [...out]
 }
 
-/** ``Preview comments · 3 comments`` */
+/** ``3 preview comments`` */
 export function designFeedbackSummary(feedback: DesignFeedback): string {
   const n = feedback.items.length
-  return `Preview comments · ${n} ${n === 1 ? 'comment' : 'comments'}`
+  return `${n} preview ${n === 1 ? 'comment' : 'comments'}`
 }
 
 /** ``message`` for plain-text surfaces: each block becomes a one-line summary. */

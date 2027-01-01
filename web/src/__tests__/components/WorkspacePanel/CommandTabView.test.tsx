@@ -57,7 +57,7 @@ describe('CommandTabView', () => {
     await waitFor(() => expect(outputText()).toBe('listening :5173\n'))
     expect(screen.getByText('Dev server')).toBeTruthy()
     expect(screen.getByText('Running')).toBeTruthy()
-    expect(document.querySelector('[data-command-tab]')?.textContent).toMatch(/Command 2 · (\d+m )?\d+s/)
+    expect(document.querySelector('[data-command-tab]')?.textContent).toMatch(/Command 2, (\d+m )?\d+s/)
     expect(requests[0]).toBe('GET /agent/sessions/s1/commands/2/output')
   })
 
@@ -75,7 +75,7 @@ describe('CommandTabView', () => {
     await waitFor(() => expect(outputText()).toBe('listening :5173\n'))
     expect(screen.queryByText('Dev server')).toBeNull()
     // The toolbar opens on the command's number, with no name before it.
-    expect(toolbarText()).toMatch(/^Command 2 · (\d+m )?\d+s/)
+    expect(toolbarText()).toMatch(/^Command 2, (\d+m )?\d+s/)
     expect(document.querySelector('[data-command-line]')?.textContent).toBe('$ make dev')
   })
 

@@ -53,10 +53,10 @@ describe('permissionLabel', () => {
   it('names what the permission gate did', () => {
     expect(permissionLabel('denied_rule')?.text).toBe('Denied by your rule')
     expect(permissionLabel('denied_user')?.text).toBe('Denied by you')
-    expect(permissionLabel('refused_unattended')?.text).toBe('Not run · nobody to approve')
-    expect(permissionLabel('superseded')?.text).toBe('Not run · you sent a message')
+    expect(permissionLabel('refused_unattended')?.text).toBe('Not run, nobody to approve')
+    expect(permissionLabel('superseded')?.text).toBe('Not run, you sent a message')
     expect(permissionLabel('allowed_once')?.text).toBe('Allowed once')
-    expect(permissionLabel('always_allowed')?.text).toBe('Allowed · rule added')
+    expect(permissionLabel('always_allowed')?.text).toBe('Allowed, rule added')
     expect(permissionLabel('something_new')).toBeNull()
     expect(permissionLabel(undefined)).toBeNull()
   })

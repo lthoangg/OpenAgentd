@@ -124,9 +124,9 @@ export function goalNow(goal: SessionGoal | null | undefined, s: GoalSessionStat
   const queued = s.queuedMessages > 0
     ? `${plural(s.queuedMessages, 'queued message')} ${s.queuedMessages === 1 ? 'runs' : 'run'} before the goal's next turn.`
     : null
-  if (s.waitingForUser) return { tone: 'wait', text: 'Needs you · a question', note: 'The agent asked you something. The goal goes on once you answer.' }
+  if (s.waitingForUser) return { tone: 'wait', text: 'Needs you: a question', note: 'The agent asked you something. The goal goes on once you answer.' }
   if (s.planReview) return { tone: 'wait', text: planReviewLabel(null), note: 'The goal goes on once you review the plan.' }
-  if (s.running) return { tone: 'active', text: `Working · turn ${goalTurnNumber(goal, true)}/${goal.max_turns}`, note: queued }
+  if (s.running) return { tone: 'active', text: `Working, turn ${goalTurnNumber(goal, true)}/${goal.max_turns}`, note: queued }
   const commands = s.commandsAwaited ?? 0
   const awaited = awaitedText({ sessions: s.sessionsAwaited, commands, servers: 0, needYou: 0 })
   if (awaited) {

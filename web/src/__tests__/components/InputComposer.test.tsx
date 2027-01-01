@@ -561,7 +561,7 @@ describe("InputComposer — design feedback chips", () => {
     const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
 
     act(() => { ref.current?.addDesignFeedback(feedback) })
-    expect(screen.getByText("Preview comments · 1 comment")).toBeTruthy()
+    expect(screen.getByText("1 preview comment")).toBeTruthy()
     expect(textarea.value).toBe("")
     expect((screen.getByLabelText("Send message") as HTMLButtonElement).disabled).toBe(false)
 
@@ -571,7 +571,7 @@ describe("InputComposer — design feedback chips", () => {
     const [message, , mentions] = onSubmit.mock.calls[0] as [string, unknown, string[]]
     expect(message).toBe(composeWithDesignFeedback("Please fix", [feedback]))
     expect(mentions).toEqual(["src/Pricing.tsx#L42-L71"])
-    expect(screen.queryByText("Preview comments · 1 comment")).toBeNull()
+    expect(screen.queryByText("1 preview comment")).toBeNull()
   })
 
   it("sends feedback alone, and can remove it", () => {
@@ -583,7 +583,7 @@ describe("InputComposer — design feedback chips", () => {
     const other = { ...feedback, where: "http://localhost:5173/about" }
     act(() => { ref.current?.addDesignFeedback(other) })
     fireEvent.click(screen.getAllByRole("button", { name: "Remove design feedback" })[0])
-    expect(screen.getAllByText("Preview comments · 1 comment")).toHaveLength(1)
+    expect(screen.getAllByText("1 preview comment")).toHaveLength(1)
     // The removed feedback goes back to its Preview tab rather than away.
     expect(onDesignFeedbackRemoved.mock.calls).toEqual([[feedback]])
     fireEvent.keyDown(screen.getByLabelText("Message input"), { key: "Enter" })
@@ -596,12 +596,12 @@ describe("InputComposer — design feedback chips", () => {
     const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
     act(() => { ref.current?.setValue(composeWithDesignFeedback("Undone text", [feedback])) })
     expect(textarea.value).toBe("Undone text")
-    expect(screen.getByText("Preview comments · 1 comment")).toBeTruthy()
+    expect(screen.getByText("1 preview comment")).toBeTruthy()
     act(() => { ref.current?.setValue("") })
-    expect(screen.queryByText("Preview comments · 1 comment")).toBeNull()
+    expect(screen.queryByText("1 preview comment")).toBeNull()
     act(() => { ref.current?.appendValue(composeWithDesignFeedback("held", [feedback]), { paragraph: true }) })
     expect(textarea.value).toBe("held")
-    expect(screen.getByText("Preview comments · 1 comment")).toBeTruthy()
+    expect(screen.getByText("1 preview comment")).toBeTruthy()
   })
 })
 
@@ -622,7 +622,7 @@ describe("InputComposer — plan comments chip", () => {
 
     act(() => { ref.current?.addPlanComments(block) })
     act(() => { ref.current?.addPlanComments(more) })
-    expect(screen.getByText("Plan comments · 2 comments")).toBeTruthy()
+    expect(screen.getByText("2 plan comments")).toBeTruthy()
     expect(screen.getByText("rev 2")).toBeTruthy()
     expect((screen.getByLabelText("Send message") as HTMLButtonElement).disabled).toBe(false)
     expect(onPlanCommentsChange.mock.calls.at(-1)?.[0]).toEqual({ ...block, comments: [...block.comments, ...more.comments] })
@@ -630,7 +630,7 @@ describe("InputComposer — plan comments chip", () => {
     fireEvent.change(textarea, { target: { value: "Also keep the old path" } })
     fireEvent.keyDown(textarea, { key: "Enter" })
     expect(onSubmit.mock.calls[0][0]).toBe(composeWithPlanComments("Also keep the old path", { ...block, comments: [...block.comments, ...more.comments] }))
-    expect(screen.queryByText("Plan comments · 2 comments")).toBeNull()
+    expect(screen.queryByText("2 plan comments")).toBeNull()
     expect(onPlanCommentsChange.mock.calls.at(-1)?.[0]).toBeNull()
   })
 
@@ -642,7 +642,7 @@ describe("InputComposer — plan comments chip", () => {
     act(() => { ref.current?.addPlanComments(block) })
     fireEvent.click(screen.getByRole("button", { name: "Put the comments back in the plan" }))
     expect(onPlanCommentsRemoved.mock.calls).toEqual([[block]])
-    expect(screen.queryByText("Plan comments · 1 comment")).toBeNull()
+    expect(screen.queryByText("1 plan comment")).toBeNull()
 
     act(() => { ref.current?.addPlanComments(more) })
     fireEvent.keyDown(screen.getByLabelText("Message input"), { key: "Enter" })
@@ -659,8 +659,8 @@ describe("InputComposer — plan comments chip", () => {
 
     act(() => { ref.current?.setValue(sent) })
     expect(textarea.value).toBe("Edit me")
-    expect(screen.getByText("Plan comments · 1 comment")).toBeTruthy()
-    expect(screen.getByText("Preview comments · 1 comment")).toBeTruthy()
+    expect(screen.getByText("1 plan comment")).toBeTruthy()
+    expect(screen.getByText("1 preview comment")).toBeTruthy()
     fireEvent.keyDown(textarea, { key: "Enter" })
     expect(onSubmit.mock.calls[0][0]).toBe(sent)
   })

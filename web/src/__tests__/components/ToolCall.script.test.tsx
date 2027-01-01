@@ -105,7 +105,7 @@ describe("the script row", () => {
     open()
     expect(screen.getByText("code")).toBeTruthy()
     expect(document.body.textContent).toContain("tools.glob")
-    expect(screen.getByText("calls · 2")).toBeTruthy()
+    expect(screen.getByText("calls 2")).toBeTruthy()
     const lines = [...document.querySelectorAll("[data-call-status]")].map((l) => l.getAttribute("data-call-status"))
     expect(lines).toEqual(["ok", "running"])
     // The running call's name and target carry the sweep; the finished one's do not.
@@ -120,12 +120,12 @@ describe("the script row", () => {
     useAgentStore.setState({ sessionId: "sess" })
     render(<ToolCall name="script" args={ARGS} done toolCallId="s2" resultBytes={RESULT.length} durationMs={1800} />)
     open()
-    await waitFor(() => expect(screen.getByText("calls · 3")).toBeTruthy())
+    await waitFor(() => expect(screen.getByText("calls 3")).toBeTruthy())
     const statuses = [...document.querySelectorAll("[data-call-status]")].map((l) => l.getAttribute("data-call-status"))
     expect(statuses).toEqual(["ok", "ok", "error"])
     expect(screen.getByText("error: path does not exist")).toBeTruthy()
     expect(document.body.textContent).toContain('[ ["agent", 11] ]')
-    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("3 calls · saved as count-todos")
+    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("3 calls, saved as count-todos")
   })
 
   it("names a saved script it runs, and notes a stop at the time limit", () => {
@@ -134,21 +134,21 @@ describe("the script row", () => {
     render(<ToolCall name="script" args={args} done toolCallId="s3" result={result} durationMs={270000} />)
     expect(screen.getByText('count-todos {"pattern":"FIXME"}')).toBeTruthy()
     open()
-    expect(screen.getByText("code · saved script count-todos")).toBeTruthy()
+    expect(screen.getByText("code saved script count-todos")).toBeTruthy()
     expect(screen.getByRole("note").textContent).toContain("time limit")
     expect(document.querySelector('[data-call-status="cancelled"]')).toBeTruthy()
-    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("1 call · stopped")
+    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("1 call, stopped")
   })
 
   it("says how many calls it made while still closed, from what came with the call", async () => {
     stored = RESULT
     useAgentStore.setState({ sessionId: "sess" })
     render(<ToolCall name="script" args={ARGS} done toolCallId="s4" resultBytes={RESULT.length} scriptRun={{ calls: 3, saved: "count-todos" }} durationMs={1800} />)
-    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("3 calls · saved as count-todos")
+    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("3 calls, saved as count-todos")
     // Opened, the result itself says the same.
     open()
-    await waitFor(() => expect(screen.getByText("calls · 3")).toBeTruthy())
-    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("3 calls · saved as count-todos")
+    await waitFor(() => expect(screen.getByText("calls 3")).toBeTruthy())
+    expect(document.querySelector("[data-script-summary]")?.textContent).toBe("3 calls, saved as count-todos")
   })
 
   it("says nothing of calls while the script still runs", () => {

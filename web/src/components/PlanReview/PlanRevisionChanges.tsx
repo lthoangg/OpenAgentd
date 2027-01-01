@@ -26,8 +26,8 @@ const AUTHOR: Record<SessionPlanRevision['author'], string> = {
 
 function revisionLabel(revision: number, meta: SessionPlanRevision | undefined): string {
   if (!meta) return `rev ${revision}`
-  const mark = meta.approved ? ' · approved' : meta.submitted ? ' · submitted' : ''
-  return `rev ${revision} · ${AUTHOR[meta.author]}${mark}`
+  const mark = meta.approved ? ', approved' : meta.submitted ? ', submitted' : ''
+  return `rev ${revision}, ${AUTHOR[meta.author]}${mark}`
 }
 
 const PICKER_CLASS = 'h-8 rounded-control px-2 font-mono text-xs tabular-nums pointer-coarse:h-9'

@@ -493,7 +493,7 @@ describe('AgentView — a pinned prompt', () => {
     const { container } = render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={true} />)
 
     expect(container.querySelector('[data-pinned-prompt]')?.textContent).toContain('keep going')
-    expect(screen.getByText(/· 2h 16m/)).toBeTruthy()
+    expect(screen.getByText(/2h 16m/)).toBeTruthy()
   })
 
   it('is a prompt for ⌥⌘↑', () => {

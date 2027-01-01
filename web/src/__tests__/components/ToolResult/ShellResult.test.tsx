@@ -14,7 +14,7 @@ describe('ShellResult', () => {
 
   it('shows a background command as started, in a neutral tone', () => {
     render(<ShellResult result={'[Started in the background: command 3]\nOutput: /a/commands/3.log'} />)
-    const status = screen.getByText('started · command 3')
+    const status = screen.getByText('started as command 3')
     expect(status.className).toContain('text-(--color-text-muted)')
     expect(status.className).not.toContain('text-(--color-error)')
     expect(screen.getByText('Output: /a/commands/3.log')).toBeTruthy()

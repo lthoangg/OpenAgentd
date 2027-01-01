@@ -44,7 +44,7 @@ describe("ToolCall — shell display", () => {
     const result = "[Started in the background: command 3]\nOutput: /data/sessions/s1/commands/3.log\nIts result arrives as a message when it exits."
     render(<ToolCall name="shell" args={args} done result={result} />)
     const row = document.querySelector("[data-tool-label]") as HTMLElement
-    expect(row.textContent).toContain("started · command 3")
+    expect(row.textContent).toContain("started as command 3")
     // Opened, the status line is not repeated as terminal output.
     fireEvent.click(screen.getByRole("button", { name: "Expand shell details" }))
     expect(document.body.textContent).toContain("Output: /data/sessions/s1/commands/3.log")

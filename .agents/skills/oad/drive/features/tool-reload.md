@@ -23,4 +23,4 @@ second device or a restarted server finds it.
 - A client that reloads gets the call twice, from the history and from the
   live feed, and matches them by call id. The journey waits for both.
 - A fresh sandbox's first width (the phone) is in Simple detail: the running
-  call is folded behind the button `Working · shell …`, which the journey opens.
+  call is folded behind the button `Working shell …`, which the journey opens.

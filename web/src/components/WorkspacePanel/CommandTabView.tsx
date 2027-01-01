@@ -55,7 +55,7 @@ function Meta({ info }: { info: CommandInfo }) {
   return (
     <span className="shrink-0 text-meta text-(--color-text-muted)">
       {/* A phone keeps the time: the tab already names the command. */}
-      <span className="max-sm:hidden">Command {info.number}{time ? ' · ' : ''}</span>
+      <span className="max-sm:hidden">Command {info.number}{time ? ', ' : ''}</span>
       {time}
     </span>
   )

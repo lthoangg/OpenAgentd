@@ -457,7 +457,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       <span className="shrink-0 font-semibold text-(--color-text)">{parts.title}</span>
       {parts.sections.length > 0 && (
         <span className="min-w-0 truncate text-(--color-text-muted)">
-          · {parts.sections.length} {parts.sections.length === 1 ? 'section' : 'sections'}
+          {parts.sections.length} {parts.sections.length === 1 ? 'section' : 'sections'}
           {!appendixOpen && <span className="hidden sm:inline">: {parts.sections.join(', ')}</span>}
         </span>
       )}
@@ -468,7 +468,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
     parts.sections.length > 0 ? (
       <Tooltip className="w-full">
         <TooltipTrigger className="w-full" render={appendixButton} />
-        <TooltipContent side="bottom">{parts.sections.join(' · ')}</TooltipContent>
+        <TooltipContent side="bottom">{parts.sections.join(', ')}</TooltipContent>
       </Tooltip>
     ) : (
       appendixButton

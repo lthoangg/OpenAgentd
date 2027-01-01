@@ -94,7 +94,7 @@ describe('SessionMcpServers', () => {
     renderSection({ agentServers: ['github', 'postgres'] })
 
     const github = await waitFor(() => row('github'))
-    expect(within(github).getByText('Ready · 2 tools')).toBeTruthy()
+    expect(within(github).getByText('Ready, 2 tools')).toBeTruthy()
 
     const postgres = row('postgres')
     expect(within(postgres).getByText('Off')).toBeTruthy()
@@ -523,7 +523,7 @@ describe('SessionMcpServers — servers from the project', () => {
     renderSection({ agentServers: [], workspace: WS })
 
     const db = await waitFor(() => row('db'))
-    expect(within(db).getByText('Ready · 1 tool')).toBeTruthy()
+    expect(within(db).getByText('Ready, 1 tool')).toBeTruthy()
     await userEvent.click(within(db).getByRole('button', { name: 'Revoke' }))
     await waitFor(() => expect(revoked).toBe(KEY))
   })

@@ -47,14 +47,14 @@ describe('PinnedQuestion on desktop', () => {
   it('leaves no card in the transcript while the pinned one holds the form', () => {
     render(<><AskUser toolCallId="call-1" /><PinnedQuestion /></>)
     expect(screen.queryByText('Answer below')).toBeNull()
-    expect(screen.queryByText('Needs you · a question')).toBeNull()
+    expect(screen.queryByText('Needs you: a question')).toBeNull()
     expect(screen.getAllByText('Which branch should I rebase onto?')).toHaveLength(1)
     expect(document.querySelector('[data-question-pinned]')?.textContent).toContain('Which branch should I rebase onto?')
   })
 
   it('answers in place where no composer holds the pinned card', () => {
     render(<AskUser toolCallId="call-1" />)
-    expect(screen.getByText('Needs you · a question')).toBeTruthy()
+    expect(screen.getByText('Needs you: a question')).toBeTruthy()
     expect(screen.getByText('Which branch should I rebase onto?')).toBeTruthy()
   })
 })

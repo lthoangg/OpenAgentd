@@ -61,6 +61,6 @@ describe('GoalClaimCard', () => {
     expect(line.textContent).toContain('The run shows 0 failures.')
     expect(line.className).not.toContain('border')
     expect(screen.queryByText('Goal check')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Evidence · 1' }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Evidence 1' }).getAttribute('aria-expanded')).toBe('true')
   })
 })

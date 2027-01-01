@@ -194,7 +194,7 @@ function AudioPreview({ workspace, file }: { workspace: string; file: WorkspaceF
     <EmptyState
       icon={FileHeadphone}
       title={file.name}
-      body={`${file.mime} · ${formatBytes(file.size)}`}
+      body={`${file.mime}, ${formatBytes(file.size)}`}
       action={<audio key={url} src={url} controls preload="metadata" className="w-full max-w-md" />}
     />
   )
@@ -207,7 +207,7 @@ function BinaryPreview({ workspace, file }: { workspace: string; file: Workspace
     <EmptyState
       icon={FileText}
       title="No inline preview for this file type"
-      body={`${file.mime} · ${formatBytes(file.size)}`}
+      body={`${file.mime}, ${formatBytes(file.size)}`}
       action={
         <div className="flex items-center gap-2">
           <a href={url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary' })}>

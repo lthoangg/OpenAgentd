@@ -58,7 +58,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
 
   await step("Allow starts it", async () => {
     await row().getByRole("button", { name: "Allow" }).click()
-    await expect(row().getByText("Ready · 1 tool")).toBeVisible({ timeout: 30_000 })
+    await expect(row().getByText("Ready, 1 tool")).toBeVisible({ timeout: 30_000 })
     await expect(row().getByRole("button", { name: "Revoke" })).toBeVisible()
     expect((await listed()).state).toBe("ready")
     await page.keyboard.press("Escape")

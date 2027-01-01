@@ -81,7 +81,7 @@ function sectionOfLines(text: string): string[] {
     }
     if (tableHeader) return base
     const cell = plain(line.replace(/^\s*\|/, '').split('|')[0] ?? '')
-    return cell ? `${base} · row ${cell}` : base
+    return cell ? `${base}, row ${cell}` : base
   })
 }
 

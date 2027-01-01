@@ -123,12 +123,9 @@ function RowShell({
           <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[status.tone])} />
           <span className={cn('shrink-0', STATUS_TEXT[status.tone])}>{status.label}</span>
           {detail && (
-            <>
-              <span aria-hidden="true" className="text-(--color-text-muted)">·</span>
-              <span className={cn('min-w-0 truncate', status.tone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-muted)')} title={detailTitle ?? detail}>
-                {detail}
-              </span>
-            </>
+            <span className={cn('min-w-0 truncate', status.tone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-muted)')} title={detailTitle ?? detail}>
+              {detail}
+            </span>
           )}
         </p>
       </div>

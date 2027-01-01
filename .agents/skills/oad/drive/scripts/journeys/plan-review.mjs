@@ -122,7 +122,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     } else {
       await replyButton("Reply in chat (1)").click()
     }
-    await expect(page.getByText("Plan comments · 1 comment")).toBeVisible()
+    await expect(page.getByText("1 plan comment")).toBeVisible()
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
     if (phone) {
       // The sheet closed on the chat; the strip above the composer opens the
@@ -149,14 +149,14 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await page.getByRole("textbox", { name: "Message input" }).fill(`Also keep the old path ${run}`)
     // The message answers the review: its comments send the plan back.
     await page.getByRole("button", { name: "Send message" }).click()
-    const card = page.getByRole("region", { name: "Plan comments · 1 comment" })
+    const card = page.getByRole("region", { name: "1 plan comment" })
     await expect(card).toBeVisible()
     await expect(card).toContainText(passage)
     await expect(card).toContainText(`Make it reversible ${run}`)
     await expect(page.getByText(`Also keep the old path ${run}`, { exact: true })).toBeVisible()
     await expect(page.getByLabel("Transcript").getByText(/^Stub reply \(chat\): Also keep the old path/)).toBeVisible()
     // The chip left the chat box with the message, and the plan was sent back.
-    await expect(page.getByText("Plan comments · 1 comment")).toHaveCount(1)
+    await expect(page.getByText("1 plan comment")).toHaveCount(1)
     await expect(review).toHaveCount(0)
     // A decided plan card is one more step of its turn's work, so a turn can
     // fold it behind its work row ("1 plan update") as it settles: open that
@@ -181,7 +181,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
 
   await step("the card stays after a reload", async () => {
     await page.reload({ waitUntil: "load" })
-    await expect(page.getByRole("region", { name: "Plan comments · 1 comment" })).toContainText(`Make it reversible ${run}`)
+    await expect(page.getByRole("region", { name: "1 plan comment" })).toContainText(`Make it reversible ${run}`)
   })
 
   await step("the resubmitted plan's row counts what changed since the first and opens that diff", async () => {
@@ -242,7 +242,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       const canvas = page.getByRole("complementary", { name: "Canvas" })
       if (await canvas.isVisible()) await canvas.getByRole("button", { name: "Back to Chat", exact: true }).click()
     }
-    await expect(page.getByLabel("Transcript").getByRole("button", { name: /^Approved · plan revision \d+ · keep going/ })).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByRole("button", { name: /^Approved plan revision \d+, keep going/ })).toBeVisible()
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)
     expect(goal?.max_turns).toBe(1)
     expect(goal?.objective).toContain(`the endpoint answers ${run}`)

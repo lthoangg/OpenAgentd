@@ -1,5 +1,5 @@
 /**
- * On a phone the goal check folds into one 44pt row, "Goal · not yet";
+ * On a phone the goal check folds into one 44pt row, "Goal, not yet";
  * a tap opens the evidence as 44pt rows (mockups J4 4.2, J6).
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
@@ -50,6 +50,6 @@ describe('GoalClaimCard on a phone', () => {
   it('labels the evidence with its count', () => {
     render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
     fireEvent.click(screen.getByRole('button', { name: /Goal/ }))
-    expect(screen.getByText('Evidence · 2').className).toContain('text-(--color-text-muted)')
+    expect(screen.getByText('Evidence 2').className).toContain('text-(--color-text-muted)')
   })
 })

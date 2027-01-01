@@ -462,11 +462,11 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           {scriptRun && (
             <span className="shrink-0 font-mono text-(--color-text-muted)" data-script-summary="">
               {scriptRun.calls} {scriptRun.calls === 1 ? 'call' : 'calls'}
-              {scriptRun.saved ? ` · saved as ${scriptRun.saved}` : ''}
-              {scriptRun.stopped ? ' · stopped' : ''}
+              {scriptRun.saved ? `, saved as ${scriptRun.saved}` : ''}
+              {scriptRun.stopped ? ', stopped' : ''}
             </span>
           )}
-          {shellStarted && <span className="shrink-0 text-(--color-text-muted)">started · command {shellStarted.number}</span>}
+          {shellStarted && <span className="shrink-0 text-(--color-text-muted)">started as command {shellStarted.number}</span>}
           {memoryOutcome && (
             <span className={cn('shrink-0', memoryOutcome.kind === 'refused' ? 'text-(--color-error)' : 'text-(--color-text-muted)')} data-memory-summary="">
               {memorySummary(memoryOutcome)}

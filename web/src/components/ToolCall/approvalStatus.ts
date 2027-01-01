@@ -11,10 +11,10 @@ export type ApprovalLabel = { text: string; tone: 'wait' | 'refused' | 'muted' }
 const MARK_LABELS: Record<string, ApprovalLabel> = {
   denied_rule: { text: 'Denied by your rule', tone: 'refused' },
   denied_user: { text: 'Denied by you', tone: 'refused' },
-  refused_unattended: { text: 'Not run · nobody to approve', tone: 'muted' },
-  superseded: { text: 'Not run · you sent a message', tone: 'muted' },
+  refused_unattended: { text: 'Not run, nobody to approve', tone: 'muted' },
+  superseded: { text: 'Not run, you sent a message', tone: 'muted' },
   allowed_once: { text: 'Allowed once', tone: 'muted' },
-  always_allowed: { text: 'Allowed · rule added', tone: 'muted' },
+  always_allowed: { text: 'Allowed, rule added', tone: 'muted' },
 }
 
 /** The label for the gate's mark on a finished call, if it stepped in. */

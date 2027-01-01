@@ -65,14 +65,14 @@ describe('the three transcript dividers share it', () => {
     const restart = render(<RestartDivider info={{ continued: true }} />)
     const restartRow = screen.getByRole('note')
     expect(hairlines(restartRow)).toHaveLength(2)
-    const restartLabel = screen.getByText('Server restarted · turn continued')
+    const restartLabel = screen.getByText('Server restarted, turn continued')
     expect(restartLabel.className).toContain('text-xs')
     expect(restartLabel.className).toContain('text-(--color-text-muted)')
     const rule = hairlines(restartRow)[0].className
     restart.unmount()
 
     const goalView = render(<GoalTurnDivider info={goal} />)
-    const goalToggle = screen.getByRole('button', { name: /Goal · turn 2\/50/ })
+    const goalToggle = screen.getByRole('button', { name: /Goal, turn 2\/50/ })
     expect(hairlines(goalView.container)).toHaveLength(2)
     expect(hairlines(goalView.container)[0].className).toBe(rule)
     expect(goalToggle.className).toContain('text-xs')
@@ -90,7 +90,7 @@ describe('the three transcript dividers share it', () => {
 
   it('open and close the same way: aria-expanded, a chevron, a body they control', () => {
     render(<GoalTurnDivider info={{ ...goal, why: 'rejected', check: 'No test run.' }} />)
-    const toggle = screen.getByRole('button', { name: /Goal · turn 2\/50/ })
+    const toggle = screen.getByRole('button', { name: /Goal, turn 2\/50/ })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(toggle.querySelector('svg')).not.toBeNull()
 

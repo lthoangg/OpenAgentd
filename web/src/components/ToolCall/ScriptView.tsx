@@ -81,13 +81,13 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
       )}
       {code === null && source && (
         <div>
-          <SectionHeader label={source.file ? `code · ${source.file}` : 'code'} controls={controls} onCollapse={onCollapse} />
+          <SectionHeader label={source.file ? `code ${source.file}` : 'code'} controls={controls} onCollapse={onCollapse} />
           <p className="px-3 py-2 font-mono text-xs text-(--color-text)">{source.label}</p>
         </div>
       )}
       {!listed && (calls.length > 0 || (done && run)) && (
         <div>
-          <SectionHeader label={`calls · ${total}`} controls={controls} onCollapse={onCollapse} divided={code !== null || Boolean(source)} />
+          <SectionHeader label={`calls ${total}`} controls={controls} onCollapse={onCollapse} divided={code !== null || Boolean(source)} />
           <ol aria-label="Nested tool calls" className="max-h-48 sm:max-h-72 scroll-y px-3 py-2 font-mono text-xs leading-relaxed">
             {calls.map((call, i) => (
               <CallLine key={i} call={call} />

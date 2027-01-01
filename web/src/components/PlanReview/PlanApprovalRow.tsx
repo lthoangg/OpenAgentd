@@ -1,7 +1,7 @@
 /**
  * The user's approval of a plan in the transcript: the message the approve
  * route sends (``extra.plan_decision``, ``plan::decision``) drawn as one
- * compact line on the user's side, "Approved · plan revision 4", instead of
+ * compact line on the user's side, "Approved plan revision 4", instead of
  * the instruction text the agent reads. It opens the plan.
  */
 import { Check } from 'lucide-react'
@@ -29,13 +29,13 @@ export function PlanApprovalRow({ revision, keepGoing, timestamp }: { revision: 
       <button
         type="button"
         onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}
-        title={timestamp ? `${formatFullDateTime(timestamp)} · Open plan` : 'Open plan'}
+        title={timestamp ? `${formatFullDateTime(timestamp)}. Open plan` : 'Open plan'}
         className="inline-flex min-h-8 max-w-full items-center gap-2 rounded-control bg-(--bg-key) px-3 text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) focus-visible:outline-offset-2 pointer-coarse:min-h-10"
       >
         <Check size={12} aria-hidden="true" className="shrink-0 text-(--accent-green-text)" />
         <span className="min-w-0 truncate">
-          Approved · plan revision <span className="font-mono tabular-nums">{revision}</span>
-          {keepGoing && ' · keep going'}
+          Approved plan revision <span className="font-mono tabular-nums">{revision}</span>
+          {keepGoing && ', keep going'}
         </span>
         {timestamp && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{formatMessageTime(timestamp)}</span>}
       </button>

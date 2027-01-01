@@ -101,10 +101,10 @@ export function composeWithPlanComments(text: string, block: PlanCommentsBlock |
   return [text.trim(), block && block.comments.length > 0 ? serializePlanComments(block) : ''].filter(Boolean).join('\n\n')
 }
 
-/** ``Plan comments · 2 comments`` */
+/** ``2 plan comments`` */
 export function planCommentsSummary(block: PlanCommentsBlock): string {
   const n = block.comments.length
-  return `Plan comments · ${n} ${n === 1 ? 'comment' : 'comments'}`
+  return `${n} plan ${n === 1 ? 'comment' : 'comments'}`
 }
 
 /** ``message`` for plain-text surfaces: the block becomes a one-line summary. */

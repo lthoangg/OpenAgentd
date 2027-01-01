@@ -10,7 +10,7 @@ import { PLAN_STATUS_LABEL, isPlanGoal, planStatus } from '@/lib/plan'
 
 /**
  * The plan's status as one line, with its goal folded in while the goal runs
- * it: "Approved · Running", "Approved · Paused: turn limit". Without a goal
+ * it: "Approved, running", "Approved, paused: turn limit". Without a goal
  * running the plan it is the plan's own status.
  */
 export function workStatusLabel(
@@ -22,7 +22,7 @@ export function workStatusLabel(
   const goal = progress.goal
   if (status !== 'approved' || !isPlanGoal(goal, plan)) return PLAN_STATUS_LABEL[status]
   if (goal.status === 'paused') {
-    return goal.pause_reason === 'blocked' ? 'Approved · Blocked' : `Approved · Paused: ${pauseReasonLabel(goal.pause_reason)}`
+    return goal.pause_reason === 'blocked' ? 'Approved, blocked' : `Approved, paused: ${pauseReasonLabel(goal.pause_reason)}`
   }
-  return 'Approved · Running'
+  return 'Approved, running'
 }

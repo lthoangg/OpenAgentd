@@ -49,8 +49,8 @@ export function ForkDivider({ fork, more = false, onOpenSession }: {
         </button>
       ) : (
         <span className="text-(--color-text)">{name}</span>
-      )}{' '}
-      · {count}
+      )}
+      , {count}
     </>
   )
   return <TranscriptDivider role="note" data-fork-divider="" className="my-4" label={label} />

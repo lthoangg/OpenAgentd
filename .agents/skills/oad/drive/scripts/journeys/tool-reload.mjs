@@ -10,7 +10,7 @@ export default async function toolReload({ page, expect, step, newSessionInDemo,
   const running = transcript.locator("[data-tool-running]")
   // Simple detail (a fresh sandbox's first width) folds a running turn's work.
   const unfold = async () => {
-    const fold = transcript.getByRole("button", { name: /^Working · / })
+    const fold = transcript.getByRole("button", { name: /^Working / })
     await expect(running.or(fold).first()).toBeVisible()
     if ((await fold.count()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click()
   }

@@ -18,7 +18,7 @@ describe('update_goal card', () => {
 
     const card = screen.getByRole('region', { name: 'Goal check: checking…' })
     expect(within(card).getByRole('status').textContent).toContain('checking…')
-    const evidence = within(card).getByRole('button', { name: /Evidence · 2/ })
+    const evidence = within(card).getByRole('button', { name: /Evidence 2/ })
     expect(evidence.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(evidence)
     expect(evidence.getAttribute('aria-expanded')).toBe('true')
@@ -33,7 +33,7 @@ describe('update_goal card', () => {
     expect(card.dataset.goalClaim).toBe('achieved')
     expect(card.textContent).toContain('Both commands pass.')
     expect(card.textContent).not.toContain('Stop goal work')
-    expect(within(card).getByRole('button', { name: /Evidence · 2/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(within(card).getByRole('button', { name: /Evidence 2/ }).getAttribute('aria-expanded')).toBe('true')
     expect(card.querySelectorAll('li')).toHaveLength(2)
     expect(card.querySelector('code')?.textContent).toBe('bun test')
   })
@@ -46,7 +46,7 @@ describe('update_goal card', () => {
     expect(card.textContent).toContain('The agent keeps working.')
     expect(card.textContent).toContain('No test output is shown.')
     expect(card.textContent).not.toContain('Keep working on what')
-    expect(within(card).getByRole('button', { name: /Evidence · 2/ }).getAttribute('aria-expanded')).toBe('false')
+    expect(within(card).getByRole('button', { name: /Evidence 2/ }).getAttribute('aria-expanded')).toBe('false')
   })
 
   it('opens the evidence when a live claim is accepted', () => {
@@ -55,15 +55,15 @@ describe('update_goal card', () => {
     rerender(<ToolCall name="update_goal" args={CLAIM} result={result} done />)
 
     const card = screen.getByRole('region', { name: 'Goal met' })
-    expect(within(card).getByRole('button', { name: /Evidence · 2/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(within(card).getByRole('button', { name: /Evidence 2/ }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('keeps the evidence the way the user left it once they toggle it', () => {
     const { rerender } = render(<ToolCall name="update_goal" args={CLAIM} done={false} />)
-    fireEvent.click(screen.getByRole('button', { name: /Evidence · 2/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Evidence 2/ }))
     rerender(<ToolCall name="update_goal" args={CLAIM} result={REJECTED} done />)
 
-    expect(screen.getByRole('button', { name: /Evidence · 2/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: /Evidence 2/ }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('says when rejected claims paused the goal', () => {

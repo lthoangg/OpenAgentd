@@ -103,7 +103,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     await openReport()
     await expect(report.locator("pre").first()).toHaveText(built)
     // Each call's closed row says what it started, without being opened.
-    await expect(page.getByText("started · command 1", { exact: true })).toBeVisible()
-    await expect(page.getByText("started · command 2", { exact: true })).toBeVisible()
+    await expect(page.getByText("started as command 1", { exact: true })).toBeVisible()
+    await expect(page.getByText("started as command 2", { exact: true })).toBeVisible()
   })
 }

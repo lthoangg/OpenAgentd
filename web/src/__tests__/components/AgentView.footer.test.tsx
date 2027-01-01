@@ -82,7 +82,7 @@ describe("AgentView — reader transcript", () => {
       isWorking: true,
     })
 
-    expect(screen.getByRole("button", { name: /^Working · 1m 5s · read/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /^Working 1m 5s read/ })).toBeTruthy()
   })
 
   describe("with a subagent report", () => {
@@ -125,7 +125,7 @@ describe("AgentView — reader transcript", () => {
       useDisplayPrefsStore.setState({ transcriptStyle: "reader" })
       renderStream({ blocks: delegated.slice(0, 3), currentBlocks: [delegated[3]], isWorking: true })
 
-      expect(screen.getByRole("button", { name: /^Working · .*Report from explorer#1/ })).toBeTruthy()
+      expect(screen.getByRole("button", { name: /^Working .*Report from explorer#1/ })).toBeTruthy()
       expect(screen.queryByRole("status", { name: "Agent is preparing a response" })).toBeNull()
     })
   })
@@ -794,7 +794,7 @@ describe("AgentView — footer model label", () => {
     })
 
     const labels = [...container.querySelectorAll("[data-prompt-model]")].map((el) => el.textContent)
-    expect(labels).toEqual(["openai:gpt-5 · high", "openai:gpt-5 · high", "openai:gpt-5 · low", "openai:gpt-5"])
+    expect(labels).toEqual(["openai:gpt-5 high", "openai:gpt-5 high", "openai:gpt-5 low", "openai:gpt-5"])
     const details = screen.getAllByRole("button", { name: /Turn details/ }).map((el) => el.getAttribute("aria-label"))
     expect(details.map((d) => /thinking (\w+)/.exec(d ?? "")?.[1] ?? null)).toEqual(["high", "high", "low", null])
   })
@@ -814,7 +814,7 @@ describe("AgentView — footer model label", () => {
     })
 
     const labels = [...container.querySelectorAll("[data-prompt-model]")].map((el) => el.textContent)
-    expect(labels).toEqual(["openai:gpt-5 · high", "anthropic:claude-opus-4", "openai:gpt-5 · low"])
+    expect(labels).toEqual(["openai:gpt-5 high", "anthropic:claude-opus-4", "openai:gpt-5 low"])
   })
 
   // The line had a native title (thinking level) around the model name's own
@@ -827,12 +827,12 @@ describe("AgentView — footer model label", () => {
     render(<TitleTooltipLayer />)
     const line = container.querySelector("[data-prompt-model]") as HTMLElement
     // One title for the whole line; the model name inside draws none of its own.
-    expect(line.getAttribute("title")).toBe("openai:gpt-5 · thinking high")
+    expect(line.getAttribute("title")).toBe("openai:gpt-5, thinking high")
     expect(line.querySelector("[title]")).toBeNull()
     await user.hover(line.querySelector("[data-model-name]") as HTMLElement)
     const tips = await screen.findAllByRole("tooltip")
     expect(tips).toHaveLength(1)
-    expect(tips[0]?.textContent).toBe("openai:gpt-5 · thinking high")
+    expect(tips[0]?.textContent).toBe("openai:gpt-5, thinking high")
   })
 })
 

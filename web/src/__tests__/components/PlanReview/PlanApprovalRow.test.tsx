@@ -25,7 +25,7 @@ describe('PlanApprovalRow', () => {
     try {
       render(<PlanApprovalRow revision={4} keepGoing />)
       const row = screen.getByRole('button')
-      expect(row.textContent).toBe('Approved · plan revision 4 · keep going')
+      expect(row.textContent).toBe('Approved plan revision 4, keep going')
       fireEvent.click(row)
       expect(opened).toHaveBeenCalledTimes(1)
     } finally {

@@ -47,7 +47,7 @@ anything else, which withdraws it (a draft again, with no Approve).
 - Approving posts `/plan/approve`; the server sends a user message that
   tells the model to implement the plan from its first step, in order,
   verifying each step before the next, and the transcript draws it as one
-  line: "✓ Approved · plan revision N" (plus "· keep going"). There is no
+  line: "✓ Approved plan revision N" (plus ", keep going"). There is no
   task board, Tasks button or Tasks view (removed in v4.0.0).
 - **Plan / Changes** in the Plan tab's toolbar (a phone's ⋯: **Show
   changes** / **Show plan**) shows a line diff between two kept revisions:

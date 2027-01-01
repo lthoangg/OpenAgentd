@@ -59,8 +59,8 @@ export function replyFrom(extra: unknown): ReplyFrom | null {
 
 /** The label above a reply report. */
 export function replyLabel(reply: ReplyFrom): string {
-  if (reply.status === 'error') return 'Update · failed'
-  if (reply.status === 'stopped') return 'Update · stopped'
+  if (reply.status === 'error') return 'Update, failed'
+  if (reply.status === 'stopped') return 'Update, stopped'
   return 'Reply'
 }
 

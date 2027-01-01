@@ -74,7 +74,7 @@ export function HandledByStrip({ sentFrom, parentSessionId = null, onOpenSession
         >
           {name}
         </button>
-        {sentFrom.title ? <span> · {sentFrom.title}</span> : null}
+        {sentFrom.title ? <span>: {sentFrom.title}</span> : null}
       </span>
     </div>
   )

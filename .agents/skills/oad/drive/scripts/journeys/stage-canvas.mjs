@@ -93,7 +93,7 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
     await page.getByRole("menu", { name: "Open in canvas" }).getByRole("menuitem", { name: "Result" }).click()
     const result = page.locator("[data-goal-tab]")
     await expect(result.getByRole("region", { name: "Done when" })).toContainText(`a valid code takes its discount off ${run}`)
-    await expect(result.getByText("Working · turn 1/")).toBeVisible()
+    await expect(result.getByText("Working, turn 1/")).toBeVisible()
     await shot("4.4", "result")
   })
 }

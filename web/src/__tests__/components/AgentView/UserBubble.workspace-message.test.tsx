@@ -38,7 +38,7 @@ describe("AgentView — workspace messages", () => {
     expect(screen.getByText("Create the orders queue.")).toBeTruthy()
     const chip = screen.getByRole("button", { name: "Open the sending session in app" })
     expect(chip).toHaveTextContent("From")
-    expect(chip).toHaveTextContent("· Orders service")
+    expect(chip).toHaveTextContent("Orders service")
     expect(chip.className).toContain("pointer-coarse:min-h-9")
     await userEvent.setup().click(chip)
     expect(onOpenSession).toHaveBeenCalledWith("app-session", "/r/app")
@@ -108,7 +108,7 @@ describe("AgentView — workspace messages", () => {
 
   it("marks a failure notice", () => {
     render(<AgentView blocks={[reply("error")]} currentBlocks={[]} isWorking={false} />)
-    expect(screen.getByText("Update · failed")).toBeTruthy()
+    expect(screen.getByText("Update, failed")).toBeTruthy()
     expect(screen.getByText("infra")).toBeTruthy()
   })
 
@@ -144,7 +144,7 @@ describe("AgentView — work a parent session handed to a delegated session", ()
 
     expect(screen.getByText("Find the flaky test.")).toBeTruthy()
     const chip = screen.getByRole("button", { name: "Open the sending session in app" })
-    expect(chip).toHaveTextContent("· Fix CI")
+    expect(chip).toHaveTextContent("Fix CI")
     await userEvent.setup().click(chip)
     expect(onOpenSession).toHaveBeenCalledWith("parent-session", "/r/app")
     expect(screen.queryByRole("button", { name: "Edit prompt" })).toBeNull()

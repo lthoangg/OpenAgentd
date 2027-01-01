@@ -13,7 +13,7 @@ import { TranscriptDivider } from './TranscriptDivider'
  * both mark something the session did rather than something anyone said.
  *
  * The label says why the goal went on in a few words
- * ("Goal · turn 2/50 · not yet"). Hovering it (desktop) shows the full reason, and pressing it
+ * ("Goal, turn 2/50, not yet"). Hovering it (desktop) shows the full reason, and pressing it
  * (any device, since touch has no hover) opens it under the divider: the
  * check's own words when it rejected a claim. The goal's last allowed turn
  * says so.
@@ -27,10 +27,10 @@ export function GoalTurnDivider({ info }: { info: GoalTurnInfo }) {
 
   const label = (
     <span data-goal-turn-label>
-      {'Goal · turn '}
+      {'Goal, turn '}
       <span className="font-mono phone:font-sans tabular-nums">{`${turn}/${maxTurns}`}</span>
-      {reason.short && ` · ${reason.short}`}
-      {last && <span className="text-(--accent-orange-text)">{' · last'}</span>}
+      {reason.short && `, ${reason.short}`}
+      {last && <span className="text-(--accent-orange-text)">{', last'}</span>}
     </span>
   )
 

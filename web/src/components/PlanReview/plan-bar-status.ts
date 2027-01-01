@@ -11,7 +11,7 @@ import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { planSubmitted } from '@/lib/plan'
 
 export function planBarStatus(plan: SessionPlan, reviewing: boolean, goal: SessionGoal | null | undefined): string {
-  const label = reviewing ? null : workStatusLabel(plan, reviewing, { goal })
+  const label = reviewing ? null : workStatusLabel(plan, reviewing, { goal }).toLowerCase()
   return [plan.revision !== undefined && `revision ${plan.revision}`, label].filter(Boolean).join(', ')
 }
 

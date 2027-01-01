@@ -44,12 +44,9 @@ function PlanLink({ target, title, doneWhen, phone }: { target: PlanReviewTarget
     <div className="@container min-w-0">
       <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-2 px-1 pb-2 text-xs">
         <span className="shrink-0 text-(--accent-orange-text)">{planReviewLabel(revision)}</span>
-        {/* The title only where it has room: beside Approve it would squeeze to a stray "·". */}
+        {/* The title only where it has room: beside Approve it would squeeze to nothing. */}
         {title && (
-          <>
-            <span aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted)', !phone && 'hidden @md:inline')}>·</span>
-            <span className={cn('min-w-0 truncate text-(--color-text)', !phone && 'hidden @md:inline')} title={title}>{title}</span>
-          </>
+          <span className={cn('min-w-0 truncate text-(--color-text)', !phone && 'hidden @md:inline')} title={title}>{title}</span>
         )}
         <Button type="button" size="xs" variant={phone ? 'primary' : 'quiet'} className="ml-auto shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
           Open plan

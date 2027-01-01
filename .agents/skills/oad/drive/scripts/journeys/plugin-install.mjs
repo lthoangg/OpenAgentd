@@ -77,7 +77,7 @@ export default async function pluginInstall({ page, expect, step, open, sandbox,
       await open("/")
       await openMarketplace()
       await dialog.getByRole("button", { name: `Add ${NAME}` }).click()
-      await expect(install.getByText("Adds 1 skill · Asks for no permissions")).toBeVisible()
+      await expect(install.getByText("Adds 1 skill. Asks for no permissions.")).toBeVisible()
       await expect(install.getByText(`Pinned to commit ${rev.slice(0, 7)} · files checked by fingerprint`)).toBeVisible()
       await expect(install.getByRole("button", { name: "Set up with an agent instead" })).toBeVisible()
     })

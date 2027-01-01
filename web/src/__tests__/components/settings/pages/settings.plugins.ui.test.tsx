@@ -69,7 +69,9 @@ afterEach(() => {
 describe('PluginsSettingsPage — what plugins add to the app', () => {
   it("counts a folder plugin's commands, panels and settings", () => {
     renderPage()
-    expect(within(screen.getByRole('listitem', { name: 'release-notes' })).getByText('1 command · 1 panel · settings')).toBeInTheDocument()
+    const row = screen.getByRole('listitem', { name: 'release-notes' })
+    fireEvent.click(within(row).getAllByRole('button')[0]!)
+    expect(within(row).getByText('Adds 1 command, 1 panel, settings')).toBeInTheDocument()
   })
 
   it('draws the settings form, never shows a saved secret, and saves only what changed', async () => {
@@ -92,7 +94,7 @@ describe('PluginsSettingsPage — what plugins add to the app', () => {
     const token = within(form).getByLabelText('GitHub token') as HTMLInputElement
     expect(token.value).toBe('')
     expect(token).toHaveAttribute('type', 'password')
-    expect(token).toHaveAttribute('placeholder', 'Saved · type to replace')
+    expect(token).toHaveAttribute('placeholder', 'Saved, type to replace')
 
     fireEvent.change(repo, { target: { value: 'acme/web' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))

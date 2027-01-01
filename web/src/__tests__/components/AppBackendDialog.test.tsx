@@ -626,7 +626,7 @@ describe('the list of computers: use, in use, one close', () => {
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     const row = (await screen.findByText('This computer', { selector: 'span' })).closest('[data-server-row]') as HTMLElement
-    expect(within(row).getByText('Running · runs inside this app')).toBeTruthy()
+    expect(within(row).getByText('Running, inside this app')).toBeTruthy()
     expect(row.closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('connected')
     expect(within(row).queryByRole('button', { name: /^Edit/ })).toBeNull()
   })

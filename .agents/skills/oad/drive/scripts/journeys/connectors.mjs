@@ -47,7 +47,7 @@ export default async function connectors({ page, expect, step, open, api, phone,
       const filter = toAdd.getByRole("searchbox")
       await filter.fill("embedding")
       await expect(toAdd.getByRole("listitem")).toHaveCount(1)
-      await expect(readyMade("Hugging Face").getByText(/^Try: /)).toBeVisible()
+      await expect(readyMade("Hugging Face").getByText("huggingface.co", { exact: false })).toBeVisible()
       await filter.fill(`nothing-${run}`)
       await expect(toAdd.getByText("No ready-made connector has that name")).toBeVisible()
       await toAdd.getByRole("button", { name: "Clear filter" }).click()
@@ -98,7 +98,7 @@ export default async function connectors({ page, expect, step, open, api, phone,
     await step("Add puts Hugging Face under Added, connected, out of the list, and clears the filter", async () => {
       await toAdd.getByRole("searchbox").fill("Hugging")
       await readyMade("Hugging Face").getByRole("button", { name: "Add", exact: true }).click()
-      await expect(row("Hugging Face").getByText(/^\d+ tools? · connected$/)).toBeVisible({ timeout: 30_000 })
+      await expect(row("Hugging Face").getByText(/^\d+ tools?$/)).toBeVisible({ timeout: 30_000 })
       await expect(readyMade("Hugging Face")).toHaveCount(0)
       await expect(toAdd.getByRole("searchbox")).toHaveValue("")
       const { servers } = await api("GET", "/mcp/servers")
@@ -124,7 +124,7 @@ export default async function connectors({ page, expect, step, open, api, phone,
       await expect(row("Hugging Face").getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
       await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "huggingface").enabled).toBe(false)
       await row("Hugging Face").getByRole("switch", { name: "Turn on Hugging Face" }).click()
-      await expect(row("Hugging Face").getByText(/connected$/)).toBeVisible({ timeout: 30_000 })
+      await expect(row("Hugging Face").getByText(/^\d+ tools?$/)).toBeVisible({ timeout: 30_000 })
     })
 
     await step("an agent asks Hugging Face about a model in a session", async () => {

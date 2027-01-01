@@ -55,7 +55,7 @@ function SettingControl({ id, name, prop, value, secretSet, onChange }: {
           type="password"
           autoComplete="off"
           value={typeof value === 'string' ? value : ''}
-          placeholder={secretSet ? 'Saved · type to replace' : 'Not set'}
+          placeholder={secretSet ? 'Saved, type to replace' : 'Not set'}
           onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
         />
         {secretSet && (

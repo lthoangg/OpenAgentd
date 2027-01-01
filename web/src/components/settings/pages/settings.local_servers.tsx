@@ -19,12 +19,7 @@ import { isDesktopShell } from '@/lib/desktop-shell'
 export function LocalServersSettingsPage() {
   const desktop = isDesktopShell()
   return (
-    <SettingsPage
-      title={LOCAL_SERVERS_PAGE}
-      description={desktop
-        ? 'This computer and the ones you added by address, and who can reach this one on your network.'
-        : 'The computer in use and the ones you added by address.'}
-    >
+    <SettingsPage title={LOCAL_SERVERS_PAGE}>
       <AppBackendPanel active untitled />
       {desktop && <NetworkAccessCard extraRows={<DirectSessionsRow />} />}
     </SettingsPage>

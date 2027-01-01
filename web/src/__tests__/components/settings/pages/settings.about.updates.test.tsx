@@ -41,7 +41,7 @@ describe('About → Updates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
     expect(await screen.findByRole('button', { name: 'Restart to update…' })).toBeTruthy()
     expect(download).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Ready to install')).toBeTruthy()
+    expect(screen.getByText(/is ready\. It installs when the app restarts/)).toBeTruthy()
   })
 
   it('offers the restart at once when the shell has the update already', async () => {

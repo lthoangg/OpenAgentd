@@ -33,11 +33,10 @@ import { ErrorDetails } from '@/components/ui/error-details'
 import { PanelSection } from '@/components/ui/panel-section'
 import { PanelRow } from '@/components/ui/panel-row'
 import { Callout } from '@/components/ui/callout'
-import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { INLINE_CODE, InlineCode } from '@/components/ui/inline-code'
-import { McpStatusChip } from '@/components/McpStatusChip'
-import { EDITOR_BODY } from '@/components/settings/tokens'
+import { mcpServerStatus } from '@/components/mcp-server-status'
+import { EDITOR_BODY, TEXT } from '@/components/settings/tokens'
 import { SettingsLoadError, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import { commandLine } from '@/utils/command-line'
 import { errorMessage } from '@/utils/errors'
@@ -145,6 +144,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
   const project = server?.project ?? null
   const owned = !!plugin || !!project
   const label = project?.name ?? name
+  const failed = server?.enabled && server.state === 'error' && server.error
 
   const handleApproval = async (allow: boolean) => {
     try {
@@ -191,10 +191,14 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
             <>
               <StatusCard server={server} />
 
-              {server.state === 'error' && server.error && (
-                <Callout tone="error" role="alert" title={`${name} didn't start`}>
-                  Check its command and settings below, then turn it off and on again.
-                  <ErrorDetails of={name} error={server.error} />
+              {failed && (
+                <Callout
+                  tone="error"
+                  role="alert"
+                  title={failureTitle(server)}
+                  action={<Button onClick={() => void handleRestart()} pending={restartMut.isPending}>{restartMut.isPending ? 'Retrying…' : 'Retry'}</Button>}
+                >
+                  <ErrorDetails of={label} error={server.error} />
                 </Callout>
               )}
 
@@ -238,7 +242,8 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
               )}
 
               <RestartCard
-                onRestart={handleRestart}
+                // A failed one has Retry where it says what failed.
+                onRestart={failed ? null : handleRestart}
                 pending={restartMut.isPending}
                 enabled={server.enabled && server.state !== 'needs_approval'}
                 dirty={dirty}
@@ -299,37 +304,35 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
 
 // ── Status ───────────────────────────────────────────────────────────────────
 
-function StatusCard({ server }: { server: NonNullable<ReturnType<typeof useMcpServerQuery>['data']> }) {
+/** What could not be started or reached, by the name the user gave it. */
+function failureTitle(server: ServerStatus): string {
+  const config = server.config
+  if (config?.transport === 'stdio') return `Couldn't start ${config.command}`
+  return config?.url ? `Couldn't connect to ${config.url}` : "Couldn't start this connector"
+}
+
+/** The state in words, or null where a notice under the card already says it. */
+function stateText(server: ServerStatus): string | null {
+  if (server.enabled && (server.state === 'error' || server.state === 'auth_required')) return null
+  if (server.enabled && server.state === 'ready') {
+    return server.started_at ? `Running since ${formatFullDateTime(new Date(server.started_at))}` : 'Running'
+  }
+  return mcpServerStatus(server).label
+}
+
+function StatusCard({ server }: { server: ServerStatus }) {
+  const state = stateText(server)
+  const source = server.plugin ? `Plugin ${server.plugin}` : server.project ? 'This workspace' : null
+  if (!state && !source && server.tool_names.length === 0) return null
   return (
-    <PanelSection title="Status" description="The running connection, not your unsaved edits." flush>
-      <PanelRow label="State">
-        <McpStatusChip server={server} />
-      </PanelRow>
-      <PanelRow label="Connects by">
-        <span className="text-xs text-(--color-text)">
-          {server.transport === 'stdio' ? 'A program on this computer' : server.transport === 'sse' ? 'A web address (SSE only)' : 'A web address'}
-        </span>
-      </PanelRow>
-      {server.plugin && (
-        <PanelRow label="Source">
-          <Chip>{`from ${server.plugin}`}</Chip>
-        </PanelRow>
-      )}
-      {server.project && (
-        <PanelRow label="Source">
-          <Chip title={server.project.workspace}>from this workspace</Chip>
-        </PanelRow>
-      )}
-      <PanelRow label="Started">
-        <span className="text-xs text-(--color-text)">{server.started_at ? formatFullDateTime(new Date(server.started_at)) : 'Not running'}</span>
-      </PanelRow>
+    <PanelSection title="Status" flush>
+      {state && <PanelRow label="State"><span className={TEXT.hint}>{state}</span></PanelRow>}
+      {source && <PanelRow label="From"><span className={TEXT.hint} title={server.project?.workspace}>{source}</span></PanelRow>}
       {server.tool_names.length > 0 && (
         <PanelRow label={`Tools ${server.tool_names.length}`} stack>
-          <div className="flex flex-wrap gap-2">
-            {server.tool_names.map((tool) => (
-              <Chip key={tool} mono>{tool}</Chip>
-            ))}
-          </div>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-meta text-(--color-text-muted)">
+            {server.tool_names.map((tool) => <li key={tool} className="[overflow-wrap:anywhere]">{tool}</li>)}
+          </ul>
         </PanelRow>
       )}
     </PanelSection>
@@ -422,7 +425,8 @@ function signsInWithOAuth(server: ServerStatus): boolean {
 function RestartCard({
   onRestart, pending, enabled, dirty, plugin, project = false, signOut,
 }: {
-  onRestart: () => void
+  /** Null where Restart has no place: the connector failed. */
+  onRestart: (() => void) | null
   pending: boolean
   enabled: boolean
   dirty: boolean
@@ -433,26 +437,29 @@ function RestartCard({
   /** Sign out of a connector that is signed in. */
   signOut: { run: () => void; pending: boolean } | null
 }) {
+  if (!onRestart && !signOut) return null
   return (
     <PanelSection title="Manage" flush>
-      <PanelRow
-        label="Restart"
-        description={
-          !enabled
-            ? project ? 'Allow it first, or turn it on in the workspace\'s file.' : plugin ? 'Turn the plugin on in Plugins first.' : 'Turn it on and save first.'
-            : dirty
-              ? 'Restart uses the saved settings. Save first to apply your edits.'
-              : 'Reconnect to pick up changes or recover from an error.'
-        }
-      >
-        <Button
-          variant="secondary"
-          onClick={onRestart} disabled={!enabled} pending={pending}
-          aria-label={pending ? 'Restarting' : 'Restart connector'}
+      {onRestart && (
+        <PanelRow
+          label="Restart"
+          description={
+            !enabled
+              ? project ? 'Allow it first, or turn it on in the workspace\'s file.' : plugin ? 'Turn the plugin on in Plugins first.' : 'Turn it on and save first.'
+              : dirty
+                ? 'Restart uses the saved settings. Save first to apply your edits.'
+                : 'Reconnect to pick up changes or recover from an error.'
+          }
         >
-          {pending ? 'Restarting…' : 'Restart'}
-        </Button>
-      </PanelRow>
+          <Button
+            variant="secondary"
+            onClick={onRestart} disabled={!enabled} pending={pending}
+            aria-label={pending ? 'Restarting' : 'Restart connector'}
+          >
+            {pending ? 'Restarting…' : 'Restart'}
+          </Button>
+        </PanelRow>
+      )}
       {signOut && (
         <PanelRow label="Sign out" description="Forgets this sign-in. The connector stays; sign in again to use it.">
           <Button variant="secondary" onClick={signOut.run} pending={signOut.pending}>

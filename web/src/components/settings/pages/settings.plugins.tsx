@@ -31,13 +31,11 @@ import { useToastStore, type Toast } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelSection } from '@/components/ui/panel-section'
-import { Chip, type ChipTone } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DisclosureButton } from '@/components/ui/link-row'
 import { EmptyState } from '@/components/ui/empty-state'
 import { INLINE_CODE, InlineCode } from '@/components/ui/inline-code'
 import { Switch } from '@/components/ui/switch'
-import { TERMS } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { PluginMarketplace } from '@/components/settings/PluginMarketplace'
@@ -86,18 +84,17 @@ function PluginSettingsSlot({ plugin }: { plugin: string }) {
 
 // ── Bundles ─────────────────────────────────────────────────────────────────
 
-/** A state as a word and a tone, so colour is never the only signal. */
-const BUNDLE_STATE: Record<PluginBundleState, { label: string; tone: ChipTone }> = {
-  running: { label: 'Running', tone: 'success' },
-  pending: { label: 'Pending', tone: 'info' },
-  stopped: { label: 'Stopped', tone: 'neutral' },
-  blocked: { label: 'Blocked', tone: 'warning' },
-  failed: { label: 'Failed', tone: 'error' },
-  // Same word as an MCP server that is switched off.
-  disabled: { label: 'Off', tone: 'neutral' },
+/** What to say beside the switch: nothing for one that runs or is off. */
+const BUNDLE_STATE: Record<PluginBundleState, string | null> = {
+  running: null,
+  disabled: null,
+  pending: 'Starting',
+  stopped: 'Stopped',
+  blocked: 'Blocked',
+  failed: 'Failed',
 }
 
-/** What a bundle adds, in words ("2 skills · 1 connector · 1 tool"). */
+/** What a bundle adds, in words ("2 skills, 1 connector, 1 tool"). */
 function bundleContents(bundle: PluginBundle): string {
   const ui = bundle.contributes
   return [
@@ -108,7 +105,7 @@ function bundleContents(bundle: PluginBundle): string {
     ui && ui.commands > 0 ? plural(ui.commands, 'command') : null,
     ui && ui.panels > 0 ? plural(ui.panels, 'panel') : null,
     ui?.settings ? 'settings' : null,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(', ')
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -143,10 +140,7 @@ function McpServerDetail({ server }: { server: PluginBundleMcpServer }) {
   const target = stdio ? (server.command ? commandLine(server.command, server.args) : null) : server.url
   return (
     <>
-      <NameAndText
-        name={server.name}
-        marker={<Chip mono title={stdio ? TERMS.stdio : TERMS.http}>{server.transport}</Chip>}
-      />
+      <NameAndText name={server.name} />
       <span className={cn('block', TEXT.hint)}>
         {target ? (
           <>
@@ -170,7 +164,7 @@ function Permissions({ bundle }: { bundle: PluginBundle }) {
     values.map((v) => <code key={v} className={CODE}>{paths ? <PathText path={v} /> : v}</code>)
   )
   const lines: { label: string; body: ReactNode }[] = []
-  if (p.net === true) lines.push({ label: 'Network', body: <Chip tone="warning">any host</Chip> })
+  if (p.net === true) lines.push({ label: 'Network', body: <span>any host</span> })
   else if (Array.isArray(p.net) && p.net.length > 0) lines.push({ label: 'Network', body: list(p.net) })
   if (p.listen) lines.push({ label: 'Listen', body: <span>can open a local port</span> })
   if (p.fs.length > 0) lines.push({ label: 'Folders', body: list(p.fs, true) })
@@ -232,7 +226,7 @@ function BundleDetails({ bundle, onRemove }: { bundle: PluginBundle; onRemove?: 
                   <NameAndText
                     name={tool.name}
                     text={tool.description}
-                    marker={tool.read_only ? <Chip title="This tool only reads; it changes nothing.">read-only</Chip> : null}
+                    marker={tool.read_only ? <span className={TEXT.hint}>read-only</span> : null}
                   />
                 </li>
               ))}
@@ -251,7 +245,7 @@ function BundleDetails({ bundle, onRemove }: { bundle: PluginBundle; onRemove?: 
           <Detail label={counted('Warnings', bundle.warnings.length)}>
             <ul className="space-y-1">
               {bundle.warnings.map((w, i) => (
-                <li key={`${i}:${w}`} className="break-words text-(--accent-orange-text)">{w}</li>
+                <li key={`${i}:${w}`} className="break-words">{w}</li>
               ))}
             </ul>
           </Detail>
@@ -293,7 +287,9 @@ function BundleRow({
 }) {
   const [expanded, setExpanded] = useState(false)
   const detailsId = useId()
-  const status = BUNDLE_STATE[bundle.state] ?? { label: bundle.state, tone: 'neutral' as const }
+  // A state this app does not know shows by its own name.
+  const state = bundle.state in BUNDLE_STATE ? BUNDLE_STATE[bundle.state] : bundle.state
+  const bad = bundle.state === 'failed' || bundle.state === 'blocked'
   const contents = bundleContents(bundle)
 
   return (
@@ -314,13 +310,13 @@ function BundleRow({
             {bundle.description && (
               <span className={cn('mt-0.5 block', TEXT.hint, !expanded && 'line-clamp-2')}>{bundle.description}</span>
             )}
-            {contents && <span className={cn('mt-0.5 block', TEXT.hint)}>{contents}</span>}
+            {expanded && contents && <span className={cn('mt-0.5 block', TEXT.hint)}>{`Adds ${contents}`}</span>}
           </span>
         </DisclosureButton>
 
-        <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-2 pr-3 max-sm:col-start-1 max-sm:row-start-2 max-sm:pr-4 max-sm:pb-3 max-sm:pl-10">
-          <Chip tone={status.tone} title={`state: ${bundle.state}`}>{status.label}</Chip>
-          {bundle.warnings.length > 0 && <Chip tone="warning">{plural(bundle.warnings.length, 'warning')}</Chip>}
+        <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-2 pr-3 max-sm:col-start-1 max-sm:row-start-2 max-sm:pr-4 max-sm:pb-3 max-sm:pl-10 empty:hidden">
+          {bundle.warnings.length > 0 && <span className={TEXT.hint}>{plural(bundle.warnings.length, 'warning')}</span>}
+          {state && <span className={cn('text-meta', bad ? 'text-(--color-error)' : 'text-(--color-text-muted)')}>{state}</span>}
         </div>
 
         <div className="col-start-3 row-start-1 flex items-center pr-4 max-sm:col-start-2 max-sm:items-start max-sm:pt-2">
@@ -348,11 +344,6 @@ function BundleRow({
   )
 }
 
-/** "3 plugins · 1 failed": the section's size in words, with what needs a look. */
-function countLine(total: number, one: string, failed: number): string {
-  return [plural(total, one), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ')
-}
-
 export function PluginsSettingsPage() {
   const { data, isLoading, isError, isFetching, error, refetch } = usePluginsQuery(true, { pollWhilePending: true })
   const reload = useReloadPluginsMutation()
@@ -366,7 +357,6 @@ export function PluginsSettingsPage() {
   const [toggling, setToggling] = useState<ReadonlySet<string>>(() => new Set())
 
   const bundles = data?.bundles ?? []
-  const failedBundles = bundles.filter((b) => b.state === 'failed').length
 
   const handleReload = async () => {
     try {
@@ -431,7 +421,6 @@ export function PluginsSettingsPage() {
           <PanelSection
             aria-label="Plugin folders"
             title="Plugin folders"
-            actions={bundles.length > 0 ? <span className={cn('tabular-nums', TEXT.hint)}>{countLine(bundles.length, 'folder', failedBundles)}</span> : undefined}
             flush
           >
             {bundles.length === 0 ? (

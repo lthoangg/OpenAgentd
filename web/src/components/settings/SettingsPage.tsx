@@ -143,7 +143,13 @@ function SettingsPageHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="flex flex-col gap-3 pt-6 pb-6 sm:flex-row sm:items-start sm:gap-6 md:pt-8 md:pb-8">
+    <header
+      className={cn(
+        'flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6',
+        // With its title in the bar above and nothing else to say, the header is only the page's top space.
+        description || actions ? 'py-6 md:py-8' : 'settings-beside:py-8 settings-alone:pt-4',
+      )}
+    >
       <div className="min-w-0 flex-1">
         <h1 className={cn('settings-alone:sr-only', TEXT.pageTitle)}>{title}</h1>
         {description && (

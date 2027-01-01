@@ -65,7 +65,7 @@ export function useGoalsPart(): SettingsPart {
     error: goalsQ.error,
     body: (
       <PanelSection key="goals" title="Goals" flush>
-        <PanelRow label="Keep going after approval" htmlFor="goals-keep-going-default" description="After you approve a plan, the agent works until its “Done when” is met or the turns run out.">
+        <PanelRow label="Keep going after approval" htmlFor="goals-keep-going-default" description='After you approve a plan, the agent works until its "Done when" is met or the turns run out.'>
           <Switch
             id="goals-keep-going-default"
             checked={draft.value.keep_going_default}

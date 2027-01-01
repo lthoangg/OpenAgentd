@@ -63,7 +63,7 @@ function renderCard(capabilities: string[] = []) {
 }
 
 describe('PluginMarketplace', () => {
-  it('shows who made each plugin and how many installed it', async () => {
+  it('shows who made each plugin and how many installed it where no dialog of its own does', async () => {
     serve({ source: 'cloud', plugins: [
       plugin({ id: 'release-notes', name: 'Release notes', author: 'OpenAgentd', installs: 1234 }),
       plugin({ id: 'lint-kit', name: 'Lint kit', source: 'https://gitlab.com/someone/lint-kit.git', installs: 1 }),
@@ -72,9 +72,9 @@ describe('PluginMarketplace', () => {
     renderCard()
     const notes = await screen.findByRole('listitem', { name: 'Release notes' })
     expect(notes).toHaveTextContent('Release notes for your sessions.')
-    expect(notes).toHaveTextContent('by OpenAgentd · 1.2k installs')
+    expect(notes).toHaveTextContent('by OpenAgentd, 1.2k installs')
     // No author: the host it comes from.
-    expect(screen.getByRole('listitem', { name: 'Lint kit' })).toHaveTextContent('from gitlab.com · 1 install')
+    expect(screen.getByRole('listitem', { name: 'Lint kit' })).toHaveTextContent('from gitlab.com, 1 install')
     // A source with no host (a local test repository) names no origin, rather than an empty one.
     expect(within(screen.getByRole('listitem', { name: 'Local kit' })).getByText('56 installs')).toBeInTheDocument()
   })
@@ -108,11 +108,13 @@ describe('PluginMarketplace', () => {
       http.get('http://localhost/api/plugins', () => HttpResponse.json({ dirs: [], bundles: [] })),
     )
     renderCard(['api.plugin_install'])
+    // The row is a name and one sentence; the rest is asked about in the dialog.
+    expect(await screen.findByRole('listitem', { name: 'Release notes' })).not.toHaveTextContent('Asks for')
     await userEvent.click(await screen.findByRole('button', { name: 'Add Release notes' }))
     const dialog = await screen.findByRole('dialog', { name: 'Install Release notes?' })
     expect(dialog).toHaveTextContent('by OpenAgentd')
-    expect(dialog).toHaveTextContent('Adds 3 commands · Asks for net')
-    expect(dialog).toHaveTextContent('Pinned to commit 8ed688b · files checked by fingerprint')
+    expect(dialog).toHaveTextContent('Adds 3 commands. Asks for net.')
+    expect(dialog).toHaveTextContent('Pinned to commit 8ed688b, files checked by fingerprint')
     expect(dialog).not.toHaveTextContent('runs outside the sandbox')
     expect(draft).not.toHaveBeenCalled()
     expect(within(dialog).getByRole('button', { name: 'Install plugin' })).toHaveFocus()
@@ -236,16 +238,16 @@ describe('Plugin updates', () => {
   it('says what a plugin adds, from the list', () => {
     expect(addsLine(undefined)).toBeNull()
     expect(addsLine({ commands: 3, themes: 1, tools: 0, settings: true, permissions: ['net', 'workspace'] }))
-      .toBe('Adds 3 commands · 1 theme · settings · Asks for net, workspace')
-    expect(addsLine({ permissions: [] })).toBe('Asks for no permissions')
+      .toBe('Adds 3 commands, 1 theme, settings. Asks for net, workspace.')
+    expect(addsLine({ permissions: [] })).toBe('Asks for no permissions.')
   })
 
   it('says when an installed plugin updated, and when one was put back', () => {
     const now = Date.UTC(2026, 11, 16, 12)
     expect(updateLine(undefined, now)).toBeNull()
     expect(updateLine({ rev: REV, marketplace: true }, now)).toBeNull()
-    expect(updateLine({ rev: REV, marketplace: true, updated_at: now / 1000 - 7200, auto_updated: true }, now)).toBe('Updated automatically to 8ed688b · 2h ago')
-    expect(updateLine({ rev: REV, marketplace: true, updated_at: now / 1000 - 60 }, now)).toBe('Updated to 8ed688b · 1m ago')
+    expect(updateLine({ rev: REV, marketplace: true, updated_at: now / 1000 - 7200, auto_updated: true }, now)).toBe('Updated automatically to 8ed688b, 2h ago')
+    expect(updateLine({ rev: REV, marketplace: true, updated_at: now / 1000 - 60 }, now)).toBe('Updated to 8ed688b, 1m ago')
     expect(updateLine({ rev: REV, marketplace: true, rolled_back: 'c'.repeat(40) }, now)).toBe("The update to ccccccc didn't load, so the previous version was put back.")
   })
 
@@ -271,7 +273,7 @@ describe('Plugin updates', () => {
     )
     renderCard(['api.plugin_updates'])
     const row = await screen.findByRole('listitem', { name: 'Office' })
-    expect(row).toHaveTextContent('Adds 11 tools · Asks for workspace')
+    expect(row).toHaveTextContent('Adds 11 tools. Asks for workspace.')
     await waitFor(() => expect(row).toHaveTextContent('Update needs your OK. It asks for: network access to api.example.com.'))
     await userEvent.click(within(row).getByRole('button', { name: 'Update Office' }))
     // The OK is for the version the user saw, not whatever is newest by now.

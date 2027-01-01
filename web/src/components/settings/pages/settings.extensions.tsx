@@ -39,7 +39,7 @@ interface ExtensionRow {
   key: string
   kind: ExtensionKind
   title: string
-  /** "34 tools · connected" */
+  /** "34 tools" */
   detail: string
   /** What failed, for Fix; set only on one that failed. */
   failure?: string
@@ -94,16 +94,16 @@ function skillDetail(skill: SkillSummary): string {
   // An older server sends neither flag: treat that as on.
   const agents = skill.model_invocable !== false
   const you = skill.user_invocable !== false
-  if (!agents && !you) return `Disabled · ${from}`
-  if (!agents) return `Only you run this · ${from}`
-  if (!you) return `Only agents load it · ${from}`
+  if (!agents && !you) return `${from}, off`
+  if (!agents) return `${from}, only you run it`
+  if (!you) return `${from}, only agents load it`
   return from
 }
 
 function connectorDetail(srv: ServerStatus): { detail: string; failure?: string } {
   if (!srv.enabled) return { detail: 'Off' }
   switch (srv.state) {
-    case 'ready': return { detail: `${plural(srv.tool_names.length, 'tool')} · connected` }
+    case 'ready': return { detail: plural(srv.tool_names.length, 'tool') }
     case 'starting': return { detail: 'Starting' }
     case 'auth_required': return { detail: 'Needs sign-in' }
     case 'needs_approval': return { detail: 'Waiting for your approval' }
@@ -196,7 +196,7 @@ export function ExtensionsSettingsPage({
               />
             )}
           </div>
-          {row.failure && <ErrorDetails of={row.title} error={row.failure} className="px-4 pb-3 -mt-1" />}
+          {row.failure && <ErrorDetails of={row.title} error={row.failure} className="-mt-1 px-3 pb-3 md:px-4" />}
           </li>
         ))}
       </ul>

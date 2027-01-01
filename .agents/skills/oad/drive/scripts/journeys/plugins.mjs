@@ -29,19 +29,19 @@ export default async function plugins({ page, expect, step, phone, open, newSess
       await dialog.getByRole("button", { name: "Reload" }).click()
     }
     const row = dialog.getByRole("listitem", { name: "release-notes" })
-    await expect(row.getByText("1 command · 1 panel · settings")).toBeVisible()
-    await expect(row.getByText("Running")).toBeVisible()
+    await expect(row.getByText(/^(Failed|Blocked|Stopped)$/)).toHaveCount(0)
   })
 
   await step("its settings page saves a value, and a secret is never shown back", async () => {
     const row = dialog.getByRole("listitem", { name: "release-notes" })
     await row.getByRole("button").first().click()
+    await expect(row.getByText(/1 command, 1 panel, settings$/)).toBeVisible()
     const form = row.getByRole("form", { name: "Settings of release-notes" })
     await form.getByLabel("Repository").fill(repo)
     await form.getByLabel("GitHub token").fill(`secret-${run}`)
     await form.getByRole("button", { name: "Save" }).click()
     await expect(page.getByText("Saved the settings of release-notes")).toBeVisible()
-    await expect(form.getByLabel("GitHub token")).toHaveAttribute("placeholder", "Saved · type to replace")
+    await expect(form.getByLabel("GitHub token")).toHaveAttribute("placeholder", "Saved, type to replace")
     const saved = await api("GET", "/plugins/bundles/release-notes/settings")
     expect(saved.values.repo).toBe(repo)
     expect(JSON.stringify(saved)).not.toContain(`secret-${run}`)

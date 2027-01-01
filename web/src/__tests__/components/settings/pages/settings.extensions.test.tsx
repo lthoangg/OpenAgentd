@@ -65,7 +65,7 @@ describe('ExtensionsSettingsPage', () => {
     expect(screen.getByText(/Add a ready-made one below, or ask in any/)).toBeInTheDocument()
     const added = screen.getByRole('region', { name: 'Added 2' })
     expect(within(added).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      expect.stringContaining('GitHub2 tools · connected'),
+      expect.stringContaining('GitHub2 tools'),
       expect.stringContaining('linearSign-in failed. Fix asks the agent to sort it out.'),
     ])
     const toAdd = screen.getByRole('region', { name: 'Add a connector 1' })
@@ -93,9 +93,9 @@ describe('ExtensionsSettingsPage', () => {
       skills: [skill('off', false, false), skill('mine', false, true), skill('theirs', true, false), skill('on', true, true)],
     }))
     const hint = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) }).textContent
-    expect(hint('off')).toBe('offDisabled · From ~/.agents')
-    expect(hint('mine')).toBe('mineOnly you run this · From ~/.agents')
-    expect(hint('theirs')).toBe('theirsOnly agents load it · From ~/.agents')
+    expect(hint('off')).toBe('offFrom ~/.agents, off')
+    expect(hint('mine')).toBe('mineFrom ~/.agents, only you run it')
+    expect(hint('theirs')).toBe('theirsFrom ~/.agents, only agents load it')
     expect(hint('on')).toBe('onFrom ~/.agents')
     expect(screen.getByText('off')).toHaveClass('text-(--color-text-muted)')
     expect(screen.getByText('on')).not.toHaveClass('text-(--color-text-muted)')

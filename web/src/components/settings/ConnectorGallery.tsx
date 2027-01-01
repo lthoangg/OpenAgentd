@@ -181,7 +181,6 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
           {/* The list is unsigned: the host is what the user checks before trusting a name. */}
           <span className={cn(TEXT.subtle, 'block truncate')}>{hostOf(entry.url)}</span>
           <p className={TEXT.hint}>{entry.update_for ? `A newer address for ${entry.update_for}.` : entry.description}</p>
-          {entry.example && !entry.update_for && <p className={TEXT.subtle}>Try: &ldquo;{entry.example}&rdquo;</p>}
         </div>
         <div className="shrink-0">{action}</div>
       </div>

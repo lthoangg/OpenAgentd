@@ -127,27 +127,18 @@ afterEach(() => {
   useToastStore.setState({ toasts: [] })
 })
 
-/** The status chip beside a plugin's file name. */
-function chipIn(row: HTMLElement): HTMLElement | null {
-  return row.querySelector('[data-slot="chip"]')
-}
-
 /** One bundle's row, found by its name. */
 const bundleRow = (name: string) => screen.getByRole('listitem', { name })
-
-/** The chip that says `text`, inside `scope`. */
-const chipText = (scope: HTMLElement, text: string) => within(scope).getByText(text).closest('[data-slot="chip"]') as HTMLElement
 
 describe('PluginsSettingsPage — bundles', () => {
   it('lists each bundle with its name, version, description, state and a switch', () => {
     renderPage(WITH_BUNDLES)
     const list = screen.getByRole('region', { name: 'Plugin folders' })
-    expect(within(list).getByText('3 folders · 1 failed')).toBeInTheDocument()
+    expect(within(list).getAllByRole('switch')).toHaveLength(3)
 
     const changelog = bundleRow('changelog-tools')
     expect(within(changelog).getByText('1.2.0')).toBeInTheDocument()
     expect(within(changelog).getByText('Draft release notes from merged PRs')).toBeInTheDocument()
-    expect(within(changelog).getByText('1 skill · 1 connector · 1 tool')).toBeInTheDocument()
     expect(within(changelog).getByRole('switch', { name: 'Enable changelog-tools' })).toHaveAttribute('aria-checked', 'true')
 
     // No version or description: the row shows only what the bundle gave.
@@ -157,29 +148,28 @@ describe('PluginsSettingsPage — bundles', () => {
     expect(within(bundleRow('notes-sync')).getByRole('switch', { name: 'Enable notes-sync' })).toHaveAttribute('aria-checked', 'false')
   })
 
-  it('says each state in words and a tone, never by colour alone', () => {
+  it('says a state in words when the switch does not already tell it', () => {
     const states = ['running', 'failed', 'blocked', 'stopped', 'pending', 'disabled'] as const
     renderPage({
       ...DATA,
       bundles: states.map((state) => ({ ...CHANGELOG, name: `b-${state}`, state, enabled: state !== 'disabled', warnings: [] })),
     })
-    const seen = states.map((state) => {
-      const chip = chipIn(bundleRow(`b-${state}`))
-      return [state, chip?.textContent, chip?.getAttribute('data-tone'), chip?.getAttribute('title')]
-    })
+    const words = ['Running', 'Starting', 'Stopped', 'Blocked', 'Failed', 'Off']
+    const seen = states.map((state) => [state, words.filter((word) => within(bundleRow(`b-${state}`)).queryByText(word))])
     expect(seen).toEqual([
-      ['running', 'Running', 'success', 'state: running'],
-      ['failed', 'Failed', 'error', 'state: failed'],
-      ['blocked', 'Blocked', 'warning', 'state: blocked'],
-      ['stopped', 'Stopped', 'neutral', 'state: stopped'],
-      ['pending', 'Pending', 'info', 'state: pending'],
-      ['disabled', 'Off', 'neutral', 'state: disabled'],
+      ['running', []],
+      ['failed', ['Failed']],
+      ['blocked', ['Blocked']],
+      ['stopped', ['Stopped']],
+      ['pending', ['Starting']],
+      // Its switch says it is off.
+      ['disabled', []],
     ])
   })
 
   it('shows a state it does not know by its own name', () => {
     renderPage({ ...DATA, bundles: [{ ...CHANGELOG, state: 'rebooting' as PluginBundle['state'] }] })
-    expect(chipText(bundleRow('changelog-tools'), 'rebooting')).toHaveAttribute('data-tone', 'neutral')
+    expect(within(bundleRow('changelog-tools')).getByText('rebooting')).toBeInTheDocument()
   })
 
   it('keeps a failed bundle\'s errors in view while its row is closed', () => {
@@ -189,7 +179,7 @@ describe('PluginsSettingsPage — bundles', () => {
     const error = within(broken).getByText('mcp.json: expected an object at line 3')
     expect(error).toBeInTheDocument()
     expect(error.className).toContain('text-(--color-error)')
-    expect(chipText(broken, 'Failed')).toHaveAttribute('data-tone', 'error')
+    expect(within(broken).getByText('Failed').className).toContain('text-(--color-error)')
     // A healthy bundle shows none.
     expect(within(bundleRow('changelog-tools')).queryByText(/expected an object/)).toBeNull()
   })
@@ -197,10 +187,11 @@ describe('PluginsSettingsPage — bundles', () => {
   it('flags warnings on the closed row and lists them when it opens', () => {
     renderPage(WITH_BUNDLES)
     const row = bundleRow('changelog-tools')
-    expect(chipText(row, '1 warning')).toHaveAttribute('data-tone', 'warning')
+    expect(within(row).getByText('1 warning')).toBeInTheDocument()
     expect(within(row).queryByText("plugin.json: unknown field 'commands' ignored")).toBeNull()
 
     fireEvent.click(within(row).getByRole('button'))
+    expect(within(row).getByText('Adds 1 skill, 1 connector, 1 tool')).toBeInTheDocument()
     expect(within(row).getByText('Warnings 1')).toBeInTheDocument()
     expect(within(row).getByText("plugin.json: unknown field 'commands' ignored")).toBeInTheDocument()
   })
@@ -223,14 +214,13 @@ describe('PluginsSettingsPage — bundles', () => {
     // What will run on this machine: the program and its arguments, as one line.
     expect(within(row).getByText('Connectors 1')).toBeInTheDocument()
     expect(within(row).getByText('changelog-tools/github')).toBeInTheDocument()
-    expect(chipText(row, 'stdio')).toBeInTheDocument()
     expect(within(row).getByText('npx -y @example/github-mcp').tagName).toBe('CODE')
     expect(within(row).getByText(/^Runs\b/)).toBeInTheDocument()
 
     expect(within(row).getByText('Tools 1')).toBeInTheDocument()
     expect(within(row).getByText('changelog-tools/draft_release_notes')).toBeInTheDocument()
     expect(within(row).getByText('Draft release notes from PRs merged since a tag')).toBeInTheDocument()
-    expect(chipText(row, 'read-only')).toBeInTheDocument()
+    expect(within(row).getByText('read-only')).toBeInTheDocument()
 
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -273,7 +263,6 @@ describe('PluginsSettingsPage — bundles', () => {
     renderPage(WITH_BUNDLES)
     const row = bundleRow('notes-sync')
     fireEvent.click(within(row).getByRole('button'))
-    expect(chipText(row, 'http')).toBeInTheDocument()
     expect(within(row).getByText('https://mcp.example.com/v1').tagName).toBe('CODE')
     expect(within(row).getByText(/^Connects to\b/)).toBeInTheDocument()
     expect(within(row).queryByText(/^Runs\b/)).toBeNull()
@@ -303,7 +292,7 @@ describe('PluginsSettingsPage — bundles', () => {
 
     const row = bundleRow('changelog-tools')
     fireEvent.click(within(row).getByRole('button'))
-    expect(chipText(row, 'any host')).toHaveAttribute('data-tone', 'warning')
+    expect(within(row).getByText('any host')).toBeInTheDocument()
     expect(within(row).getByText('can open a local port')).toBeInTheDocument()
     expect(within(row).getByText('/Users/me/notes').tagName).toBe('CODE')
     expect(within(row).getByText('git').tagName).toBe('CODE')
@@ -336,7 +325,7 @@ describe('PluginsSettingsPage — bundles', () => {
     // Two columns on a phone (text, switch); three from `sm` (text, state, switch).
     expect(grid.className).toContain('grid-cols-[minmax(0,1fr)_auto_auto]')
     expect(grid.className).toContain('max-sm:grid-cols-[minmax(0,1fr)_auto]')
-    const state = chipText(row, 'Running').parentElement as HTMLElement
+    const state = within(row).getByText('1 warning').parentElement as HTMLElement
     expect(state.className).toContain('max-sm:row-start-2')
     expect(state.className).toContain('max-sm:col-start-1')
     const switchCell = within(row).getByRole('switch').parentElement as HTMLElement
@@ -373,7 +362,6 @@ describe('PluginsSettingsPage — turning a bundle on or off', () => {
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/plugins')).toHaveLength(1))
     const row = bundleRow('acme.changelog-tools')
     await waitFor(() => expect(within(row).getByRole('switch')).toHaveAttribute('aria-checked', 'false'))
-    expect(chipText(row, 'Off')).toHaveAttribute('title', 'state: disabled')
     expect(useToastStore.getState().toasts).toEqual([])
   })
 
@@ -384,8 +372,7 @@ describe('PluginsSettingsPage — turning a bundle on or off', () => {
     await userEvent.click(within(bundleRow('notes-sync')).getByRole('switch'))
 
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ enabled: true }))
-    await waitFor(() => expect(chipText(bundleRow('notes-sync'), 'Running')).toBeInTheDocument())
-    expect(within(bundleRow('notes-sync')).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(within(bundleRow('notes-sync')).getByRole('switch')).toHaveAttribute('aria-checked', 'true'))
   })
 
   it('encodes a name that needs it, so it stays one segment of the path', async () => {
@@ -407,7 +394,6 @@ describe('PluginsSettingsPage — turning a bundle on or off', () => {
 
     const row = bundleRow('acme.changelog-tools')
     await waitFor(() => expect(within(row).getByRole('switch')).toHaveAttribute('aria-checked', 'false'))
-    expect(chipText(row, 'Off')).toBeInTheDocument()
     expect(row).toHaveAttribute('aria-busy', 'true')
     expect(within(row).getByRole('switch')).toBeDisabled()
     // Another bundle's switch is still in use.
@@ -434,7 +420,6 @@ describe('PluginsSettingsPage — turning a bundle on or off', () => {
     const row = bundleRow('acme.changelog-tools')
     await waitFor(() => expect(row).not.toHaveAttribute('aria-busy'))
     expect(within(row).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
-    expect(chipText(row, 'Running')).toBeInTheDocument()
   })
 
   it('says "on" in the error when turning a bundle on is what failed', async () => {
@@ -458,7 +443,6 @@ describe('PluginsSettingsPage — Reload', () => {
 
     expect(await screen.findByRole('listitem', { name: 'notes-sync' })).toBeInTheDocument()
     expect(calls).toEqual([{ method: 'POST', path: '/api/plugins/reload', headers: undefined, body: undefined }])
-    expect(within(screen.getByRole('region', { name: 'Plugin folders' })).getByText('2 folders')).toBeInTheDocument()
     expect(useToastStore.getState().toasts).toHaveLength(1)
     expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'success', title: 'Plugins reloaded' })
   })

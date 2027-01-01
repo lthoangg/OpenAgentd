@@ -103,7 +103,7 @@ export function McpServerForm({
             options={[
               { value: 'address', label: 'A web address' },
               // The last words leave a narrow screen, where both answers would not fit.
-              { value: 'program', label: <>A program<span className="max-sm:hidden"> on this computer</span></> },
+              { value: 'program', label: <span>A program<span className="max-sm:hidden"> on this computer</span></span> },
             ]}
             disabled={disabled}
             fill

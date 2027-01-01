@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 
@@ -172,7 +172,7 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
     serveServer()
     renderPage('changelog-tools/github')
 
-    expect(await screen.findByText('from changelog-tools')).toBeTruthy()
+    expect(await screen.findByText('Plugin changelog-tools')).toBeTruthy()
     expect(requests[0]).toEqual({ method: 'GET', path: '/api/mcp/servers/changelog-tools%2Fgithub' })
   })
 
@@ -180,15 +180,13 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
     serveServer()
     renderPage('changelog-tools/github')
 
-    const label = await screen.findByText('from changelog-tools')
-    expect(label.closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('neutral')
-    expect(screen.getByText('Source')).toBeTruthy()
+    expect(await screen.findByText('Plugin changelog-tools')).toBeTruthy()
   })
 
   it('has no form to edit, no Save and no Delete', async () => {
     serveServer()
     renderPage('changelog-tools/github')
-    await screen.findByText('from changelog-tools')
+    await screen.findByText('Plugin changelog-tools')
 
     expect(screen.queryByRole('radiogroup', { name: /connector status/i })).toBeNull()
     expect(screen.queryByRole('radiogroup', { name: 'How does it connect?' })).toBeNull()
@@ -223,7 +221,7 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
     expect(screen.getByText('Address')).toBeTruthy()
   })
 
-  it('shows an sse server\'s URL and its transport', async () => {
+  it('shows an sse server\'s URL', async () => {
     serveServer({
       ...PLUGIN_SERVER,
       transport: 'sse',
@@ -233,7 +231,25 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
 
     expect((await screen.findByText('https://mcp.example.com/sse')).tagName).toBe('CODE')
     expect(screen.getByText('Address')).toBeTruthy()
-    expect(screen.getByText('A web address (SSE only)')).toBeTruthy()
+  })
+
+  it('says once what failed, naming the address, with Retry beside it', async () => {
+    serveServer({
+      ...PLUGIN_SERVER,
+      transport: 'http',
+      state: 'error',
+      error: 'dns error: no such host',
+      tool_names: [],
+      config: { transport: 'http', url: 'https://mcp.example.com/v1', headers: {}, enabled: true },
+    })
+    renderPage('changelog-tools/github')
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText("Couldn't connect to https://mcp.example.com/v1")).toBeTruthy()
+    expect(screen.queryByText('Error')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Restart connector' })).toBeNull()
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Restarted "changelog-tools/github"')).toBeTruthy()
   })
 
   it('offers Sign in for a plugin server that needs it', async () => {
@@ -344,7 +360,7 @@ describe('ConnectorDetailPage — a server from the project', () => {
     serve()
     renderPage(KEY)
 
-    expect(await screen.findByText('from this workspace')).toBeTruthy()
+    expect(await screen.findByText('This workspace')).toBeTruthy()
     expect(screen.getByText(/Defined in \/repo\/app\/\.agents\/mcp\.json/)).toBeTruthy()
     expect(screen.getByText('./db-mcp --ro')).toBeTruthy()
     expect(screen.queryByPlaceholderText('npx')).toBeNull()

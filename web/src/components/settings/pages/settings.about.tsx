@@ -4,7 +4,7 @@
  * community links. The server's
  * version and its update sit on its row in Settings → Local servers.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 
@@ -16,7 +16,6 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
-import { Chip, type ChipTone } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
@@ -108,13 +107,13 @@ function skewMessage(client: string, server: string): { warn: boolean; text: str
  * This app's version, and a word when it and its server are far enough
  * apart to matter. The server's own version is on its row in Computers.
  */
-function VersionSection({ client, server }: { client?: string; server?: string }) {
+function VersionSection({ client, server, children }: { client?: string; server?: string; children?: ReactNode }) {
   const skew = client && server ? skewMessage(client, server) : null
 
   return (
     <PanelSection title="Version" flush>
-      <PanelRow label={clientLabel()} description="The app on this device.">
-        <span className="text-sm tabular-nums text-(--color-text)">{client ? `v${client}` : 'unknown'}</span>
+      <PanelRow label={clientLabel()}>
+        <span className="text-xs tabular-nums text-(--color-text-muted)">{client ? `v${client}` : 'unknown'}</span>
       </PanelRow>
       {skew ? (
         <p
@@ -129,13 +128,15 @@ function VersionSection({ client, server }: { client?: string; server?: string }
           <span>{skew.text}</span>
         </p>
       ) : null}
+      {children}
     </PanelSection>
   )
 }
 
 // ── Updates ───────────────────────────────────────────────────────────────
 
-function UpdatesSection() {
+/** Checks for an update and takes it: a row of Version. */
+function UpdateRow() {
   // One action at a time and the updater's last word (about-update-state).
   // A ref, so a second press in the same frame finds the first running;
   // ``update`` mirrors it for drawing.
@@ -225,14 +226,9 @@ function UpdatesSection() {
   const showNotes = status?.version && (status.status === 'available' || status.status === 'downloaded')
 
   return (
-    <PanelSection title="Updates" flush>
+    <>
       <PanelRow
-        label={
-          <span className="flex items-center gap-2">
-            {clientLabel()}
-            <Chip tone={statusChip(status).tone} spinner={statusChip(status).spinner}>{statusChip(status).label}</Chip>
-          </span>
-        }
+        label="Updates"
         description={
           <>
             <span role="status" className="block">{status?.status === 'error' ? FAILED[action] : statusDescription(status, mobile)}</span>
@@ -268,7 +264,7 @@ function UpdatesSection() {
         confirmLabel={mobile ? 'Install update' : 'Restart to update'}
         onConfirm={() => { void onInstall() }}
       />
-    </PanelSection>
+    </>
   )
 }
 
@@ -279,26 +275,12 @@ const FAILED: Record<UpdateAction, string> = {
   install: "Couldn't install the update. Quit and reopen OpenAgentd, then install again.",
 }
 
-/** The update's state as a chip: words in sentence case, a spinner while it works. */
-function statusChip(status: UpdateStatus | null): { label: string; tone: ChipTone; spinner?: boolean } {
-  switch (status?.status) {
-    case 'checking': return { label: 'Checking…', tone: 'neutral', spinner: true }
-    case 'available': return { label: 'Update available', tone: 'warning' }
-    case 'downloading': return { label: 'Downloading…', tone: 'neutral', spinner: true }
-    case 'downloaded': return { label: 'Ready to install', tone: 'warning' }
-    case 'installing': return { label: 'Installing…', tone: 'neutral', spinner: true }
-    case 'up_to_date': return { label: 'Up to date', tone: 'success' }
-    case 'error': return { label: 'Failed', tone: 'error' }
-    default: return { label: 'Not checked', tone: 'neutral' }
-  }
-}
-
 function statusDescription(status: UpdateStatus | null, mobile = false): string {
-  if (!status) return 'Check for app updates from here. Automatic checks also run in the background.'
+  if (!status) return 'Checked in the background.'
   if (status.message) return status.message
   if (status.status === 'checking') return 'Checking for updates…'
   if (status.status === 'available') {
-    return `OpenAgentd ${status.version} is available. Current version: ${status.current_version}.`
+    return `OpenAgentd ${status.version} is available.`
   }
   if (status.status === 'downloading') return `Downloading OpenAgentd ${status.version}…`
   if (status.status === 'downloaded') {
@@ -308,8 +290,8 @@ function statusDescription(status: UpdateStatus | null, mobile = false): string 
   if (status.status === 'installing') {
     return mobile ? 'Opening the installer…' : 'Installing the update. OpenAgentd will restart when installation completes.'
   }
-  if (status.status === 'up_to_date') return `OpenAgentd ${status.current_version} is the latest version.`
-  return 'Check for app updates from here.'
+  if (status.status === 'up_to_date') return 'You have the latest version.'
+  return 'Checked in the background.'
 }
 
 // ── Usage count ───────────────────────────────────────────────────────────
@@ -364,7 +346,7 @@ function GettingStartedSection() {
   }
   return (
     <PanelSection title="Getting started" flush>
-      <PanelRow label="Take the intro again" description="Pick how you use OpenAgentd, then see the tips.">
+      <PanelRow label="Take the intro again">
         <Button type="button" variant="secondary" onClick={show}>Show again</Button>
       </PanelRow>
     </PanelSection>
@@ -373,17 +355,12 @@ function GettingStartedSection() {
 
 // ── Community ─────────────────────────────────────────────────────────────
 
-const COMMUNITY_LINKS: readonly { href: string; title: string; body: string }[] = [
-  { href: WEBSITE_URL, title: 'Website', body: 'Features, downloads, and setup guides at openagentd.dev.' },
-  { href: 'https://discord.gg/cz6GQHQUMg', title: 'Discord server', body: 'Join the chat, ask questions, and get help from the community.' },
-  { href: 'https://www.facebook.com/groups/1256361676707935', title: 'Facebook group', body: 'Connect with other OpenAgentd users and maintainers on Facebook.' },
-  { href: PRIVACY_URL, title: 'Privacy policy', body: 'What the apps send to your server and the AI providers it uses.' },
+const COMMUNITY_LINKS: readonly { href: string; title: string }[] = [
+  { href: WEBSITE_URL, title: 'Website' },
+  { href: 'https://discord.gg/cz6GQHQUMg', title: 'Discord server' },
+  { href: 'https://www.facebook.com/groups/1256361676707935', title: 'Facebook group' },
+  { href: PRIVACY_URL, title: 'Privacy policy' },
 ]
-
-/** One link of Community and support: a row like every other settings row, text only. */
-function CommunityLink({ href, title, body }: (typeof COMMUNITY_LINKS)[number]) {
-  return <PanelLinkRow external label={title} hint={body} onClick={() => void openExternalUrl(href)} />
-}
 
 // ── Page ──────────────────────────────────────────────────────────────────
 
@@ -395,21 +372,17 @@ export function AboutSettingsPage() {
     <SettingsPage title="About OpenAgentd">
       <IdentityCard version={client ?? serverVersion} />
 
-      <VersionSection client={client} server={serverVersion} />
-
-      {/* Updates come from the desktop and mobile shells; the browser build has none. */}
-      {hasInAppUpdates() && <UpdatesSection />}
+      <VersionSection client={client} server={serverVersion}>
+        {/* Updates come from the desktop and mobile shells; the browser build has none. */}
+        {hasInAppUpdates() && <UpdateRow />}
+      </VersionSection>
 
       <GettingStartedSection />
 
       <UsageCountSection />
 
-      <PanelSection
-        title="Community and support"
-        description="Ask questions, share what you built, and follow along."
-        flush
-      >
-        {COMMUNITY_LINKS.map((link) => <CommunityLink key={link.href} {...link} />)}
+      <PanelSection title="Community and support" flush>
+        {COMMUNITY_LINKS.map(({ href, title }) => <PanelLinkRow external key={href} label={title} onClick={() => void openExternalUrl(href)} />)}
       </PanelSection>
     </SettingsPage>
   )

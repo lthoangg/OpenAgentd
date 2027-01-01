@@ -63,7 +63,7 @@ export function installsLabel(n: number): string {
   return n < 1000 ? plural(n, 'install') : `${COMPACT.format(n).toLowerCase()} installs`
 }
 
-/** "by OpenAgentd · 1.2k installs", or the host it comes from when no author is named. */
+/** "by OpenAgentd, 1.2k installs", or the host it comes from when no author is named. */
 function byline(p: MarketplacePlugin): string {
   let from = p.author ? `by ${p.author}` : null
   if (!from) {
@@ -74,7 +74,7 @@ function byline(p: MarketplacePlugin): string {
       from = null
     }
   }
-  return [from, p.installs ? installsLabel(p.installs) : null].filter(Boolean).join(' · ')
+  return [from, p.installs ? installsLabel(p.installs) : null].filter(Boolean).join(', ')
 }
 
 function installPrompt(p: MarketplacePlugin): string {
@@ -92,7 +92,7 @@ const ADDS_LABELS: [keyof MarketplacePluginAdds, string][] = [
   ['mcpServers', 'connector'],
 ]
 
-/** "Adds 3 commands · 1 theme · Asks for net, workspace"; null when the list has no `adds`. */
+/** "Adds 3 commands, 1 theme. Asks for net, workspace."; null when the list has no `adds`. */
 export function addsLine(adds: MarketplacePluginAdds | null | undefined): string | null {
   if (!adds) return null
   const counts = ADDS_LABELS.flatMap(([key, one]) => {
@@ -100,9 +100,8 @@ export function addsLine(adds: MarketplacePluginAdds | null | undefined): string
     return typeof n === 'number' && n > 0 ? [plural(n, one)] : []
   })
   if (adds.settings) counts.push('settings')
-  const parts = [counts.length > 0 ? `Adds ${counts.join(' · ')}` : null]
-  parts.push(adds.permissions.length > 0 ? `Asks for ${adds.permissions.join(', ')}` : 'Asks for no permissions')
-  return parts.filter(Boolean).join(' · ')
+  const asks = adds.permissions.length > 0 ? `Asks for ${adds.permissions.join(', ')}.` : 'Asks for no permissions.'
+  return counts.length > 0 ? `Adds ${counts.join(', ')}. ${asks}` : asks
 }
 
 const shortRev = (rev: string) => rev.slice(0, 7)
@@ -162,14 +161,14 @@ function InstallDialog({ plugin, latest, onClose, onAgent }: {
           <DialogTitle>{`Install ${p.name}?`}</DialogTitle>
           <DialogDescription>{p.description}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-0.5">
+        <div className="space-y-1 pt-1">
           {line && <p className={TEXT.subtle}>{line}</p>}
           {adds && <p className={TEXT.subtle}>{adds}</p>}
           <p className={TEXT.subtle}>
-            {'Pinned to commit '}<span className="font-mono">{shortRev(p.rev)}</span>{' · files checked by fingerprint'}
+            {'Pinned to commit '}<span className="font-mono">{shortRev(p.rev)}</span>{', files checked by fingerprint'}
           </p>
           {(p.adds?.mcpServers ?? 0) > 0 && (
-            <p className="pt-2 text-meta leading-relaxed text-pretty text-(--accent-orange-text)">
+            <p className="pt-2 text-meta leading-relaxed text-pretty text-(--color-text)">
               Adds a connector. A local connector runs outside the sandbox, with your access to this computer.
             </p>
           )}
@@ -197,18 +196,21 @@ export function updateLine(record: PluginInstallRecord | undefined, nowMs: numbe
   if (record.rolled_back) return `The update to ${shortRev(record.rolled_back)} didn't load, so the previous version was put back.`
   if (!record.updated_at) return null
   const how = record.auto_updated ? 'Updated automatically' : 'Updated'
-  return `${how} to ${shortRev(record.rev)} · ${timeAgo(record.updated_at * 1000, nowMs)}`
+  return `${how} to ${shortRev(record.rev)}, ${timeAgo(record.updated_at * 1000, nowMs)}`
 }
 
 function MarketplaceRow({
   plugin,
   record,
+  installs,
   updating,
   onAdd,
   onUpdate,
 }: {
   plugin: MarketplacePlugin
   record: PluginInstallRecord | undefined
+  /** This server installs a plugin from its own dialog. */
+  installs: boolean
   updating: boolean
   onAdd: (p: MarketplacePlugin) => void
   onUpdate: (p: MarketplacePlugin, rev: string) => void
@@ -222,8 +224,9 @@ function MarketplaceRow({
       <div className="min-w-0 flex-1">
         <span className={cn(TEXT.label, 'block [overflow-wrap:anywhere]')}>{plugin.name}</span>
         <p className={TEXT.hint}>{plugin.description}</p>
-        {adds && <p className={TEXT.subtle}>{adds}</p>}
-        {line && <p className={TEXT.subtle}>{line}</p>}
+        {/* The install dialog says these; without one, the row is the only place. */}
+        {!installs && adds && <p className={TEXT.subtle}>{adds}</p>}
+        {!installs && line && <p className={TEXT.subtle}>{line}</p>}
         {updated && <p className={TEXT.subtle}>{updated}</p>}
         {pending && (
           <p className="text-meta leading-relaxed text-pretty text-(--accent-orange-text) [overflow-wrap:anywhere]">
@@ -255,7 +258,7 @@ function AutoUpdateRow() {
     <PanelRow
       label="Update plugins automatically"
       htmlFor="plugin-auto-update"
-      description="Once a day, installed plugins move to their newest reviewed version. One that asks for more waits for you."
+      description="Once a day, to the newest reviewed version. An update that asks for more waits for you."
     >
       <Switch
         id="plugin-auto-update"
@@ -335,6 +338,7 @@ export function PluginMarketplace() {
             key={p.id}
             plugin={p}
             record={records[p.id]}
+            installs={installs}
             updating={updating.includes(p.id)}
             onAdd={handleAdd}
             onUpdate={handleUpdate}
@@ -354,9 +358,8 @@ export function PluginMarketplace() {
       aria-label="Marketplace"
       title="Marketplace"
       description={installs
-        ? 'Plugins people have shared. Add shows what a plugin adds, then installs it here. Installed ones update themselves unless an update asks for more.'
-        : 'Plugins people have shared. Add starts a session with the install command typed in, for you to send. Installed ones update themselves unless an update asks for more.'}
-      actions={plugins.length > 0 ? <span className={cn('tabular-nums', TEXT.hint)}>{plural(plugins.length, 'plugin')}</span> : undefined}
+        ? 'Shared by other people. Add first shows what a plugin adds and asks for.'
+        : 'Shared by other people. Add starts a session with the install command typed in, for you to send.'}
       flush
     >
       <AutoUpdateRow />

@@ -595,7 +595,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       kind="this"
       health={status?.sidecar_running ? 'online' : 'stopped'}
       title="This computer"
-      subtitle={`${status?.sidecar_running ? 'Running' : 'Stopped'} · runs inside this app`}
+      subtitle={`${status?.sidecar_running ? 'Running' : 'Stopped'}, inside this app`}
       inUse={builtinInUse}
       current={builtinInUse}
       onOpen={touch && !pending && status?.sidecar_running ? (status.external ? () => { void connectBundled() } : onOpenInUse) : undefined}
@@ -727,7 +727,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
         <ComputerGroup id="connected" title="In use" current>{connectedRows}</ComputerGroup>
       ) : accountParts ? accountParts('in_use') : null}
       {(!loaded || localRows.length > 0 || addRow) && (
-        <ComputerGroup id="local" title="Local servers" note={isDesktopShell() ? 'This computer and ones added by address' : 'Added by address'}>
+        <ComputerGroup id="local" title={addPlacement === 'host' ? 'Local servers' : 'Others'}>
           {/* A hidden host (the phone's Computers screen beside a chat) stands still. */}
           {loaded ? localRows : active ? <ServerRowsSkeleton /> : null}
           {loaded || canScanQr() ? addRow : null}

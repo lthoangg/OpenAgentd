@@ -5,7 +5,6 @@
  */
 import { useEffect, useState } from 'react'
 
-import { getPlatform } from '@/hooks/use-platform'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { StartupSection } from '@/components/settings/StartupSection'
 import { Callout } from '@/components/ui/callout'
@@ -16,21 +15,20 @@ import { Switch } from '@/components/ui/switch'
 import { type IslandSettings, listenIslandSettings, readIslandSettings, supportsIsland, updateIslandSettings } from '@/lib/island-setting'
 
 /** The options under the main switch, in the order they are shown. */
-const NOTCH_OPTIONS: ReadonlyArray<{ key: Exclude<keyof IslandSettings, 'enabled'>; label: string; description: string }> = [
+const NOTCH_OPTIONS: ReadonlyArray<{ key: Exclude<keyof IslandSettings, 'enabled'>; label: string; description?: string }> = [
   {
     key: 'showWhenFrontmost',
     label: 'Show while OpenAgentd is in front',
-    description: 'Show the notch status while an OpenAgentd window is in front. Off, it steps aside while you use the app.',
+    description: 'Off, it steps aside while you use the app.',
   },
   {
     key: 'showFinished',
     label: 'Keep finished sessions until opened',
-    description: 'Show "Done" (or "Failed") until you open the session or dismiss it.',
   },
   {
     key: 'expandOnHover',
     label: 'Expand on hover',
-    description: 'Open the list by pointing at it. Off, a click opens it, so passing the notch does not.',
+    description: 'Off, a click opens it.',
   },
 ]
 
@@ -89,7 +87,7 @@ function NotchStatusSection() {
       <PanelRow
         label="Agent status in the notch"
         htmlFor="island-enabled"
-        description="While you work in another app, the notch shows running agents, questions waiting on you, and finished replies."
+        description="Running agents, questions for you and finished replies, while you work in another app."
       >
         <Switch id="island-enabled" checked={settings.enabled} onCheckedChange={(enabled) => change({ enabled })} />
       </PanelRow>
@@ -112,16 +110,10 @@ function NotchStatusSection() {
   )
 }
 
-/** What the page calls the computer: "this Mac", "this PC", else "this computer". */
-function thisComputer(): string {
-  const os = getPlatform().os
-  return os === 'macos' ? 'this Mac' : os === 'windows' ? 'this PC' : 'this computer'
-}
-
 /** The desktop app's own settings: Startup, then the notch where this system has it. */
 export function DesktopSettingsPage() {
   return (
-    <SettingsPage title="Desktop app" description={`How OpenAgentd runs on ${thisComputer()}. Each switch applies at once.`}>
+    <SettingsPage title="Desktop app">
       <StartupSection />
       {supportsIsland() && <NotchStatusSection />}
     </SettingsPage>

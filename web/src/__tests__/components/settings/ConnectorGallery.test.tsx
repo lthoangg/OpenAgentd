@@ -83,7 +83,6 @@ describe('ConnectorGallery', () => {
     expect(row('sentry')).toBeNull()
     expect(document.querySelectorAll('[data-connector]').length).toBe(GALLERY_SHOWN)
     expect(within(row('tldraw')).getByRole('button', { name: 'Add' })).toBeTruthy()
-    expect(within(row('tldraw')).getByText('Try: “Draw how a request moves through the API.”')).toBeTruthy()
     expect(within(row('notion')).getByRole('button', { name: 'Add and sign in' })).toBeTruthy()
     expect(within(row('keyed')).getByRole('button', { name: 'Add with key' })).toBeTruthy()
     expect(within(row('linear')).getByRole('button', { name: 'Update' })).toBeTruthy()

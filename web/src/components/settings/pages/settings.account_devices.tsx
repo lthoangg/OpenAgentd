@@ -49,7 +49,7 @@ function PhoneRemoteControlRow() {
   // A build that cannot keep account keys and gives no reason shows no account at all.
   if (status?.state === 'guest' && !status.supported && !status.unsupported) return null
   const line = status?.state === 'connected'
-    ? 'Signed in. Your devices, and Add a device'
+    ? 'Signed in'
     : 'Optional: use your computers from this phone, anywhere'
   return (
     <PanelSection title={FEATURE_NAME} flush>
@@ -124,7 +124,6 @@ export function AccountDevicesSettingsPage() {
   return (
     <SettingsPage
       title={ACCOUNT_DEVICES_PAGE}
-      description="Your account's computers and phones, reached from anywhere."
       loading={nothing && health.isPending}
     >
       {serverAccount ? <RemoteControlSection around={page} /> : nothing ? (

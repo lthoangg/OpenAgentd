@@ -561,6 +561,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       checkoutName={headerLabel?.checkout}
       sessionTitle={sessionTitle}
       titlePending={titlePending}
+      notFound={sessionNotFound}
       onSidebarToggle={handleSidebarToggle}
       onBack={phoneStack?.onBack}
       sessionId={sessionIdState}

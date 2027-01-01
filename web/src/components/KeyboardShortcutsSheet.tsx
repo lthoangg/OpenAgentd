@@ -10,12 +10,10 @@ import { useRef, useState } from 'react'
 
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { Kbd } from '@/components/ui/kbd'
-import { PanelSection } from '@/components/ui/panel-section'
-import { COMPACT_ROW, OVERLAY_BODY, TEXT } from '@/components/ui/panel-tokens'
+import { OVERLAY_BODY, TEXT } from '@/components/ui/panel-tokens'
 import { SearchBar } from '@/components/ui/search-bar'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { shortcutHelp, type ShortcutHelpGroup } from '@/lib/keyboard/help'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
@@ -46,9 +44,6 @@ export function KeyboardShortcutsSheet() {
   const [query, setQuery] = useState('')
   const fieldRef = useRef<HTMLInputElement>(null)
   const groups = filterGroups(shortcutHelp(os, { desktopApp: isTauri }), isPhone ? '' : query)
-  // The overlay switchers, spelled for this platform (Ctrl+K off a Mac).
-  const shortcut = useShortcutLabel()
-  const switchers = (['commandPalette', 'quickOpen', 'settings'] as const).map(shortcut)
   const onClose = () => {
     setQuery('')
     close()
@@ -68,9 +63,6 @@ export function KeyboardShortcutsSheet() {
         closeLabel="Close keyboard shortcuts"
       />
       <div className={cn(OVERLAY_BODY, 'space-y-6 md:space-y-8')}>
-        <p className={cn('max-w-prose', TEXT.body)}>
-          Escape closes whatever is on top. While a dialog is open, app shortcuts wait; {switchers[0]}, {switchers[1]} and {switchers[2]} can still switch to another overlay.
-        </p>
         {!isPhone && (
           <SearchBar
             ref={fieldRef}
@@ -85,18 +77,19 @@ export function KeyboardShortcutsSheet() {
         {/* Areas flow into two columns from lg, each kept whole. */}
         <div data-shortcut-groups="" className="space-y-6 md:space-y-8 lg:columns-2 lg:gap-8 lg:space-y-0">
           {groups.map((group) => (
-            <div key={group.title} className="break-inside-avoid lg:pb-8">
-              <PanelSection title={group.title} flush>
+            <section key={group.title} className="break-inside-avoid lg:pb-8">
+              <h2 className={cn('mb-1', TEXT.title)}>{group.title}</h2>
+              <div>
                 {group.entries.map((entry) => (
-                  <div key={entry.label} className={COMPACT_ROW}>
+                  <div key={entry.label} className="flex min-h-8 items-center gap-3 phone:min-h-(--phone-row)">
                     <span className={cn('min-w-0 flex-1', TEXT.label)}>{entry.label}</span>
                     <span className="flex shrink-0 items-center gap-1">
                       {entry.keys.map((key) => <Kbd key={key}>{key}</Kbd>)}
                     </span>
                   </div>
                 ))}
-              </PanelSection>
-            </div>
+              </div>
+            </section>
           ))}
         </div>
       </div>

@@ -44,7 +44,8 @@ describe('SkillForm', () => {
   it('shows the fields, and Send waits for the required answer', () => {
     render(<SkillForm workspace="/tmp/project" />)
     expect(screen.getByRole('dialog', { name: 'Release notes' })).toBeTruthy()
-    expect(screen.getByText('Draft notes')).toBeTruthy()
+    // The form has a title of its own: the skill's description would say it again.
+    expect(screen.queryByText('Draft notes')).toBeNull()
     expect((screen.getByLabelText(/Since tag/) as HTMLInputElement).placeholder).toBe('v1.2.0')
     expect(screen.getByRole('radio', { name: 'Plain' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Breaking only' }).getAttribute('aria-checked')).toBe('false')

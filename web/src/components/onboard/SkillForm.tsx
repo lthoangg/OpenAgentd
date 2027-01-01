@@ -98,7 +98,7 @@ function SkillFormFields({ request, workspace, phone, onClose, onCancel }: { req
       })}
       {phone ? (
         // Pinned to the bottom of the scrolling sheet, so Send stays in reach.
-        <div className="sticky bottom-0 -mx-4 mt-1 flex flex-col-reverse gap-2 bg-(--bg-page) px-4 pt-2 pb-2">{buttons}</div>
+        <div className="sticky bottom-0 -mx-4 mt-1 flex gap-2 bg-(--bg-page) px-4 pt-2 pb-2 *:flex-auto">{buttons}</div>
       ) : (
         <DialogFooter className="mt-1">{buttons}</DialogFooter>
       )}
@@ -121,15 +121,16 @@ export function SkillForm({ workspace }: { workspace: string }) {
   }
   const open = request !== null
   const title = shown.form.title ?? `/${shown.name.replace('/', ':')}`
-  const description = shown.form.description ?? shown.description
+  // The skill's own description stands in for a missing title and description, never under a title that says the same.
+  const description = shown.form.description ?? (shown.form.title ? '' : shown.description)
   const fields = <SkillFormFields key={shown.name} request={shown} workspace={workspace} phone={phone} onClose={close} onCancel={cancel} />
 
   if (phone) {
     return (
       <BottomSheet open={open} onClose={cancel} label={title} title={title}>
         <div className="px-4 pb-2">
-          {description && <p className="text-meta text-(--color-text-muted)">{description}</p>}
-          <div className="mt-4">{fields}</div>
+          {description && <p className="mb-4 text-meta text-(--color-text-muted)">{description}</p>}
+          {fields}
         </div>
       </BottomSheet>
     )

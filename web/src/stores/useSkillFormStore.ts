@@ -10,7 +10,7 @@ import type { SkillFormSpec } from '@/api/types'
 export interface SkillFormRequest {
   /** The skill's name, sent as `/name` (`plugin/skill` sends as `plugin:skill`). */
   name: string
-  /** The skill's description, shown when the form has none. */
+  /** The skill's description, shown when the form has neither a title nor one. */
   description: string
   form: SkillFormSpec
   /** Runs when the user cancels the form rather than sending it. */

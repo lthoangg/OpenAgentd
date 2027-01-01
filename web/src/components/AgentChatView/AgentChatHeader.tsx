@@ -61,6 +61,8 @@ interface AgentChatHeaderProps {
   sessionTitle: string | null
   /** The session is on its way and its title not known yet: a placeholder holds its place. */
   titlePending?: boolean
+  /** The server has no such session: a phone's bar says so. */
+  notFound?: boolean
   onSidebarToggle: () => void
   /**
    * A phone's navigation stack: ‹ Sessions replaces the sidebar toggle and
@@ -234,6 +236,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   checkoutName = null,
   sessionTitle,
   titlePending = false,
+  notFound = false,
   onSidebarToggle,
   onBack,
   sessionId,
@@ -355,6 +358,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         sessionId={sessionId}
         sessionTitle={sessionTitle}
         titlePending={titlePending}
+        notFound={notFound}
         actions={reviewAction}
       />
     )
@@ -422,13 +426,14 @@ function TitlePlaceholder() {
  * opens the session's info, with its branch), then its actions as direct
  * buttons.
  */
-function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
+function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, notFound = false, actions }: {
   onBack: () => void
   workspace: string | null
   workspaceName: string
   sessionId: string | null | undefined
   sessionTitle: string | null
   titlePending?: boolean
+  notFound?: boolean
   actions: ReactNode
 }) {
   const [infoOpen, setInfoOpen] = useState(false)
@@ -441,7 +446,7 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
   const titleText = titlePending
     ? <TitlePlaceholder />
     : !workspace
-    ? 'Choose a workspace'
+    ? (notFound ? 'Session not found' : 'Choose a workspace')
     : sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'
   return (
     <>

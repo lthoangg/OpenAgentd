@@ -195,7 +195,7 @@
       "type": "function",
       "function": {
         "name": "read",
-        "description": "Read a file (text, image, PDF, DOCX, audio or video), or list a directory's immediate children (use shell, such as `rg --files`, for recursive listings). Text, HTML included, comes back byte-exact, so a line can be copied straight into a patch hunk. Output stops at 50,000 characters; use offset and limit for more. Call this in parallel when you already know several files you need whole; to take a few lines from many files, read them in a script.",
+        "description": "Read a file (text, image, PDF, DOCX, audio or video), or list a directory's immediate children (use shell, such as `rg --files`, for recursive listings). Text, HTML included, comes back exact, so a line can be copied into a patch hunk. Output stops at 50,000 characters; use offset and limit for more. A line over 2,000 is cut and says so: read it alone (limit=1). Call this in parallel when you already know several files you need whole; to take a few lines from many files, read them in a script.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -205,7 +205,7 @@
             },
             "offset": {
               "default": 1,
-              "description": "1-based first line. Ignored for a directory.",
+              "description": "1-based first line.",
               "minimum": 1,
               "type": "integer"
             },
@@ -213,7 +213,7 @@
               "minimum": 1,
               "type": "integer",
               "default": null,
-              "description": "Most lines to return from offset; omit for the rest. Ignored for a directory."
+              "description": "Most lines to return from offset; omit for the rest."
             }
           },
           "required": [

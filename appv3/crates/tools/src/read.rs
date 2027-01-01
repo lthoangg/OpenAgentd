@@ -66,39 +66,42 @@ fn py_len(s: &str) -> usize {
     s.chars().count()
 }
 
-pub fn cap_long_lines(text: &str) -> std::borrow::Cow<'_, str> {
+/// `text` with each line past [`MAX_LINE_CHARS`] cut, and a note on how to read
+/// it whole. `first` is the number of its first line.
+fn cap_long_lines(text: &str, first: usize) -> std::borrow::Cow<'_, str> {
     // A line within MAX_LINE_CHARS bytes is within it in chars too, so only
     // longer lines are counted; most files have none and are not copied.
-    if text.split('\n').all(|l| l.len() <= MAX_LINE_CHARS || py_len(l) <= MAX_LINE_CHARS) {
+    let long = |l: &str| l.len() > MAX_LINE_CHARS && py_len(l) > MAX_LINE_CHARS;
+    if !text.split('\n').any(long) {
         return std::borrow::Cow::Borrowed(text);
     }
-    let trailing = text.ends_with('\n');
-    let body = if trailing { &text[..text.len() - 1] } else { text };
-    let capped: Vec<String> = body
-        .split('\n')
-        .map(|l| {
-            if py_len(l) > MAX_LINE_CHARS {
-                format!("{}… (line truncated to {} chars)", l.chars().take(MAX_LINE_CHARS).collect::<String>(), MAX_LINE_CHARS)
-            } else {
-                l.to_string()
-            }
-        })
-        .collect();
-    std::borrow::Cow::Owned(capped.join("\n") + if trailing { "\n" } else { "" })
+    let mut out = String::new();
+    for (i, line) in splitlines_keepends(text).into_iter().enumerate() {
+        let body = line.trim_end_matches(['\r', '\n']);
+        if long(body) {
+            out.extend(body.chars().take(MAX_LINE_CHARS));
+            out.push_str(&format!("… (line truncated to {MAX_LINE_CHARS} chars; read it alone with offset={} and limit=1)", first + i));
+            out.push_str(&line[body.len()..]);
+        } else {
+            out.push_str(line);
+        }
+    }
+    std::borrow::Cow::Owned(out)
 }
 
-fn cap_for_context(text: &str, rel: &str) -> String {
+/// `text` cut to [`MAX_CONTEXT_CHARS`]. `line` is the number of the one line
+/// it holds, when it is a single line: no range can be smaller.
+fn cap_for_context(text: &str, rel: &str, line: Option<usize>) -> String {
     let n = py_len(text);
     if n <= MAX_CONTEXT_CHARS {
         return text.to_string();
     }
+    let how = match line {
+        Some(n) => format!("Read the rest of this line with shell: `sed -n '{n}p' FILE | cut -c {}-`", MAX_CONTEXT_CHARS + 1),
+        None => "Use offset and limit to read a smaller line range, or search with shell (`rg -n`) to find the lines you need".into(),
+    };
     let preview: String = text.chars().take(MAX_CONTEXT_CHARS).collect();
-    format!(
-        "{}\n\n[read output truncated for LLM context: {rel} is {} characters; shown first {}. Use offset and limit to read a smaller line range, or search with shell (`rg -n`) to find the lines you need.]",
-        preview.trim_end(),
-        thousands(n),
-        thousands(MAX_CONTEXT_CHARS)
-    )
+    format!("{}\n\n[read output truncated for LLM context: {rel} is {} characters; shown first {}. {how}.]", preview.trim_end(), thousands(n), thousands(MAX_CONTEXT_CHARS))
 }
 
 /// Decode as UTF-8, else Latin-1.
@@ -163,7 +166,7 @@ pub fn read_text(resolved: &Path, rel: &str, offset: i64, limit: Option<i64>) ->
         (rel, String::new(), "")
     };
     if offset == 1 && limit.is_none() {
-        return Ok(note + &cap_for_context(&cap_long_lines(&text), rel));
+        return Ok(note + &cap_for_context(&cap_long_lines(&text, 1), rel, None));
     }
     let lines = splitlines_keepends(&text);
     let total = lines.len();
@@ -177,8 +180,10 @@ pub fn read_text(resolved: &Path, rel: &str, offset: i64, limit: Option<i64>) ->
     };
     let header = format!("[{}-{}/{total}{more}]\n", start + 1, end);
     let selected = lines[start..end].concat();
-    let body = cap_long_lines(&selected);
-    Ok(note + &cap_for_context(&(header + &body), rel))
+    // One line asked for alone comes whole: nothing else can show all of it.
+    let alone = (end - start == 1).then_some(start + 1);
+    let body = if alone.is_some() { selected.as_str().into() } else { cap_long_lines(&selected, start + 1) };
+    Ok(note + &cap_for_context(&(header + &body), rel, alone))
 }
 
 pub fn format_directory(resolved: &Path) -> std::io::Result<String> {
@@ -670,19 +675,19 @@ mod tests {
 
     #[test]
     fn long_lines_and_large_files_are_capped() {
-        assert_eq!(cap_long_lines("short\nlines\n"), "short\nlines\n");
+        assert_eq!(cap_long_lines("short\nlines\n", 1), "short\nlines\n");
         let long = "é".repeat(MAX_LINE_CHARS + 5);
         let input = format!("ok\n{long}\nend");
-        let capped = cap_long_lines(&input);
-        assert_eq!(capped, format!("ok\n{}… (line truncated to {MAX_LINE_CHARS} chars)\nend", "é".repeat(MAX_LINE_CHARS)));
+        let capped = cap_long_lines(&input, 1);
+        assert_eq!(capped, format!("ok\n{}… (line truncated to {MAX_LINE_CHARS} chars; read it alone with offset=2 and limit=1)\nend", "é".repeat(MAX_LINE_CHARS)));
         // Exactly at the limit (in chars, though over it in bytes): kept.
         let edge = "é".repeat(MAX_LINE_CHARS);
-        assert_eq!(cap_long_lines(&format!("{edge}\n{edge}\n")), format!("{edge}\n{edge}\n"));
+        assert_eq!(cap_long_lines(&format!("{edge}\n{edge}\n"), 1), format!("{edge}\n{edge}\n"));
         let big = "abcdefghi\n".repeat(MAX_CONTEXT_CHARS / 5);
-        let out = cap_for_context(&big, "big.txt");
+        let out = cap_for_context(&big, "big.txt", None);
         assert!(out.starts_with("abcdefghi\n"), "{}", &out[..20]);
         assert!(out.ends_with(&format!("[read output truncated for LLM context: big.txt is {} characters; shown first 50,000. Use offset and limit to read a smaller line range, or search with shell (`rg -n`) to find the lines you need.]", thousands(MAX_CONTEXT_CHARS * 2))));
-        assert_eq!(cap_for_context("small", "s"), "small");
+        assert_eq!(cap_for_context("small", "s", None), "small");
     }
 
     #[test]
@@ -731,5 +736,24 @@ mod tests {
         let t = d.path().join("latin.txt");
         std::fs::write(&t, b"caf\xe9\n").unwrap();
         assert_eq!(read_text(&t, "latin.txt", 1, None).unwrap(), "café\n");
+    }
+
+    /// Lines are cut in a longer read, and one line asked for alone comes
+    /// whole, so a long value can be copied exactly.
+    #[test]
+    fn one_long_line_is_read_whole() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("long.json");
+        let long = format!("{{\"text\": \"{}\"}}", "é".repeat(10_000));
+        std::fs::write(&p, format!("first\n{long}\nlast\n")).unwrap();
+
+        assert_eq!(read_text(&p, "long.json", 2, Some(1)).unwrap(), format!("[2-2/3]\n{long}\n"));
+        let several = read_text(&p, "long.json", 1, Some(3)).unwrap();
+        assert!(several.contains("… (line truncated to 2000 chars; read it alone with offset=2 and limit=1)"), "{}", &several[several.len() - 200..]);
+        assert!(read_text(&p, "long.json", 1, None).unwrap().contains("read it alone with offset=2 and limit=1"));
+
+        std::fs::write(&p, "x".repeat(MAX_CONTEXT_CHARS + 10)).unwrap();
+        let over = read_text(&p, "long.json", 1, Some(1)).unwrap();
+        assert!(over.contains("output truncated") && over.contains("cut -c"), "past the output limit the shell reads the rest: {}", &over[over.len() - 300..]);
     }
 }

@@ -11,8 +11,8 @@ afterEach(cleanup)
 
 describe('PhoneReviewBar', () => {
   it("says Canvas and the open tab's status under the chat's title", () => {
-    render(<PhoneReviewBar phone items={[]} stripShown={false} chatTitle="Ship it" tabStatus="rev 2 · Needs you" />)
-    expect(screen.getByText('Canvas · rev 2 · Needs you')).toBeTruthy()
+    render(<PhoneReviewBar phone items={[]} stripShown={false} chatTitle="Ship it" tabStatus="revision 2" />)
+    expect(screen.getByText('Canvas, revision 2')).toBeTruthy()
   })
 
   it('hands its actions slot to the open tab', () => {

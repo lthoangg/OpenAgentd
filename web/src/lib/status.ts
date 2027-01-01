@@ -43,8 +43,8 @@ export const STATUS = {
 } as const satisfies Record<string, StatusView>
 
 /**
- * A plan waiting for its review, in the same words on the transcript row,
- * the composer's strip, the Plan tab and what a screen reader hears:
+ * A plan waiting for its review, in the same words on the composer's
+ * strip and what a screen reader hears:
  * "Needs you · plan rev 2".
  */
 export function planReviewLabel(revision: number | null | undefined): string {

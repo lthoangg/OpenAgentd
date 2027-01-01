@@ -14,7 +14,6 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 import { PlanReviewCard, planReviewFromResult } from '@/components/PlanReview/PlanReviewCard'
 import { clearPlanReviewDrafts } from '@/components/PlanReview/plan-comments'
-import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision'
 import { resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
 import { APP_EVENTS } from '@/lib/app-events'
@@ -63,7 +62,7 @@ afterEach(() => {
 })
 
 describe('PlanReviewCard', () => {
-  it('shrinks to one line while the submitted plan waits, in the shared words, since the decision is elsewhere', async () => {
+  it('shrinks to one line while the submitted plan waits, since the decision is elsewhere', async () => {
     const opened = mock(() => {})
     window.addEventListener(APP_EVENTS.openPlan, opened)
 
@@ -72,8 +71,8 @@ describe('PlanReviewCard', () => {
     await waitFor(() => expect(container.querySelector('[data-question-waiting]')).not.toBeNull())
     const frame = container.querySelector('[data-question-waiting]') as HTMLElement
     // One row: the wait, with its revision, and Open plan while nothing else shows the plan.
-    expect(frame.children).toHaveLength(1)
-    expect(frame.textContent).toBe('Needs you · plan rev 3Open plan')
+    expect(frame.children).toHaveLength(2)
+    expect(frame.textContent).toBe('Plan, revision 3, sent for your reviewOpen plan')
     expect(screen.queryByText('Adds the plan tab')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open plan' }))
     expect(opened).toHaveBeenCalledTimes(1)
@@ -83,10 +82,10 @@ describe('PlanReviewCard', () => {
   it('drops its Open plan while the composer strip or the Plan tab shows the plan', async () => {
     usePlanSurface.setState({ links: 1 })
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
-    await waitFor(() => expect(container.textContent).toBe('Needs you · plan rev 3'))
+    await waitFor(() => expect(container.textContent).toBe('Plan, revision 3, sent for your review'))
     expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
     act(() => usePlanSurface.setState({ links: 0, tabShown: true }))
-    expect(container.textContent).toBe('Needs you · plan rev 3')
+    expect(container.textContent).toBe('Plan, revision 3, sent for your review')
   })
 
   it('says it was submitted while the agent works on the reply', async () => {
@@ -100,7 +99,7 @@ describe('PlanReviewCard', () => {
   // (`create_pending_question_with`); the card read it as a closed review.
   it('waits on the plan in review while its stored result is the placeholder', async () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-    await waitFor(() => expect(container.textContent).toBe('Needs you · plan rev 3Open plan'))
+    await waitFor(() => expect(container.textContent).toBe('Plan, revision 3, sent for your reviewOpen plan'))
     expect(screen.queryByText('Closed without a review')).toBeNull()
   })
 
@@ -161,7 +160,7 @@ describe('PlanReviewCard', () => {
     plan = { ...PLAN, approved_revision: 3, review: { state: 'approved', revision: 3 } }
     render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
     await waitFor(() => expect(screen.getByText('Approved')).toBeTruthy())
-    expect(screen.getByText('rev 3')).toBeTruthy()
+    expect(screen.getByText('Plan, revision 3')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open plan' })).toBeTruthy()
   })
 
@@ -177,7 +176,7 @@ describe('PlanReviewCard', () => {
 
   it('never shows the text written for the model', async () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
-    await waitFor(() => expect(container.textContent).toContain('Needs you'))
+    await waitFor(() => expect(container.textContent).toContain('sent for your review'))
     expect(container.textContent).not.toContain('Your turn ends here')
   })
 
@@ -192,7 +191,7 @@ describe('PlanReviewCard', () => {
 
     expect(screen.getByText('Changes requested')).toBeTruthy()
     expect(screen.getByText('Add a rollback step.')).toBeTruthy()
-    expect(screen.getByText('rev 2')).toBeTruthy()
+    expect(screen.getByText('Plan, revision 2')).toBeTruthy()
   })
 
   it('shows each requested change under the passage it is about', () => {
@@ -202,7 +201,7 @@ describe('PlanReviewCard', () => {
       '**Overall**\nOtherwise fine.'
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={changesResult(feedback)} done />)
 
-    expect(screen.getByText('Changes requested · 2 comments')).toBeTruthy()
+    expect(screen.getByText('Changes requested, 2 comments')).toBeTruthy()
     expect(screen.getByText('Write the migration')).toBeTruthy()
     expect(screen.getByText('Make it reversible.')).toBeTruthy()
     expect(screen.getByText('Otherwise fine.')).toBeTruthy()
@@ -229,7 +228,7 @@ describe('PlanReviewCard', () => {
       />,
     )
 
-    expect(screen.getByText('Changes requested · 1 comment')).toBeTruthy()
+    expect(screen.getByText('Changes requested, 1 comment')).toBeTruthy()
     expect(screen.getByText('Adding CLI parsing.')).toBeTruthy()
     expect(screen.getByText('Keep this.')).toBeTruthy()
   })
@@ -243,7 +242,7 @@ describe('PlanReviewCard', () => {
       />,
     )
 
-    expect(screen.getByText('Not submitted · the agent asked a question first')).toBeTruthy()
+    expect(screen.getByText('Not submitted, the agent asked a question first')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
@@ -256,12 +255,12 @@ describe('PlanReviewCard', () => {
       />,
     )
 
-    expect(screen.getByText('Not submitted · an automation started this turn')).toBeTruthy()
+    expect(screen.getByText('Not submitted, an automation started this turn')).toBeTruthy()
   })
 
   it('shows a failed submit', () => {
     render(<PlanReviewCard toolCallId="call-1" result="Error: plan submission is only available in Plan mode." done />)
-    expect(screen.getByText('Not submitted · plan submission is only available in Plan mode.')).toBeTruthy()
+    expect(screen.getByText('Not submitted, plan submission is only available in Plan mode.')).toBeTruthy()
   })
 
   it('shows the plan being submitted while the call streams', () => {
@@ -282,31 +281,22 @@ describe('PlanReviewCard — no decision in the chat', () => {
 })
 
 describe('PlanReviewCard — look', () => {
-  const BORDER = /(?<![\w-:])border-[btlrxy](?![\w-])|(?<![\w-:])border(?![\w-])/
-
-  it('has no icon before the title and one thin frame with nothing bordered inside', () => {
+  it('is one line like a step: no frame, no icon', () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" result="The user approved plan revision 1." done />)
 
-    const frame = container.firstElementChild as HTMLElement
-    expect(frame.className).toContain('border-(--color-border-subtle)')
-    // The transcript's one card token: rounded-control, not rounded-md.
-    for (const token of TRANSCRIPT_CARD.split(' ')) expect(frame.className.split(/\s+/)).toContain(token)
-    expect(frame.className).not.toContain('rounded-md')
-    expect(Array.from(frame.querySelectorAll('*')).filter((el) => BORDER.test(el.getAttribute('class') ?? '')).map((el) => el.tagName)).toEqual([])
-    const title = screen.getByText('Plan review')
-    expect(title.querySelector('svg')).toBeNull()
-    expect(title.previousElementSibling).toBeNull()
+    expect(container.innerHTML).not.toContain('border')
+    expect(container.querySelector('svg')).toBeNull()
+    expect(container.firstElementChild?.childElementCount).toBe(1)
   })
 
-  it('reads the requested changes, the state and the summary at 12px', () => {
+  it('never sets the requested changes, the state or the summary below 12px', () => {
     const feedback = '**Comment 1**\n> Write the migration\n\nMake it reversible.\n\n**Overall**\nOtherwise fine.'
     render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={changesResult(feedback)} done />)
 
     for (const text of ['Write the migration', 'Make it reversible.', 'Otherwise fine.', 'Adds the plan tab']) {
-      expect(screen.getByText(text).className).toContain('text-xs')
       expect(screen.getByText(text).className).not.toContain('text-meta')
     }
-    expect(screen.getByText('Changes requested · 1 comment').className).toContain('text-xs')
+    expect(screen.getByText('Changes requested, 1 comment').className).not.toContain('text-meta')
   })
 })
 

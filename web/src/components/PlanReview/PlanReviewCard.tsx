@@ -17,14 +17,12 @@
  * and the agent loop's ``SUBMIT_DEFERRED`` / ``SUBMIT_MERGED`` and
  * ``tools::plan::UNATTENDED_SUBMIT``.
  *
- * One thin frame and nothing bordered inside; no icon before the title.
+ * One line, like a step: no frame and no icon. Comments and the summary
+ * follow it when there are any.
  */
 import type { SessionPlan } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
-import { planReviewLabel } from '@/lib/status'
-import { cn } from '@/lib/utils'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
@@ -144,7 +142,7 @@ function stateLabel(state: PlanReviewState, revision: number | null): string {
     case 'submitting':
       return 'Submitting plan…'
     case 'waiting':
-      return planReviewLabel(revision)
+      return revision !== null ? `Plan, revision ${revision}, sent for your review` : 'Plan sent for your review'
     case 'submitted':
       return 'Submitted for review'
     case 'revised':
@@ -156,11 +154,11 @@ function stateLabel(state: PlanReviewState, revision: number | null): string {
     case 'closed':
       return (state.reason && CLOSED_LABEL[state.reason]) ?? 'Closed without a review'
     case 'not_submitted':
-      return 'Not submitted · the agent asked a question first'
+      return 'Not submitted, the agent asked a question first'
     case 'merged':
       return 'Merged into the other plan review'
     case 'failed':
-      return state.message ? `Not submitted · ${state.message}` : 'Not submitted'
+      return state.message ? `Not submitted, ${state.message}` : 'Not submitted'
   }
 }
 
@@ -239,17 +237,10 @@ export function PlanReviewCard({
   const canOpen = state.kind !== 'submitting' && state.kind !== 'not_submitted' && state.kind !== 'merged' && state.kind !== 'failed'
   const plan = data?.plan
   // How much this revision changed since the last one reviewed, opening that diff.
-  const delta = (dot: boolean) => canOpen && sessionId && plan?.revision !== undefined && revision !== null && (
-    <PlanRevisionDelta sessionId={sessionId} plan={{ ...plan, revision: plan.revision }} revision={revision} dot={dot} />
+  const delta = canOpen && sessionId && plan?.revision !== undefined && revision !== null && (
+    <PlanRevisionDelta sessionId={sessionId} plan={{ ...plan, revision: plan.revision }} revision={revision} />
   )
 
-  const title = (
-    <div className="flex items-center gap-2 text-xs text-(--color-text-muted)">
-      Plan review
-      {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
-      {delta(true)}
-    </div>
-  )
   const openPlan = canOpen && (
     <Button type="button" variant="quiet" size="xs" className="shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
       Open plan
@@ -257,34 +248,35 @@ export function PlanReviewCard({
   )
 
   if (state.kind === 'waiting') {
-    // The decision is in the Plan tab, so the thread keeps one line: where
-    // the plan came in, in the same words. Its link shows only while neither
-    // the tab nor the composer's strip is on screen.
+    // The decision is in the Plan tab. This link shows only while neither the
+    // tab nor the composer's strip is on screen.
     return (
-      <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
-        <div className="flex min-h-8 items-center gap-3 py-1 pr-2 pl-3">
-          <span className="min-w-0 flex-1 truncate text-xs text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
-          {delta(false)}
-          {!shownElsewhere && openPlan}
-        </div>
+      <div data-question-waiting="" className="tool-row-enter my-2 flex min-h-8 items-center gap-3 text-xs text-(--color-text-muted)">
+        <span className="min-w-0 truncate">{stateLabel(state, revision)}</span>
+        {delta}
+        {!shownElsewhere && openPlan}
       </div>
     )
   }
 
+  const body = (state.kind === 'changes' && state.feedback) || summary
   return (
-    <div className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
-      <div className="px-3 pt-2 pb-1">{title}</div>
-      <div className="flex items-start gap-3 px-3 pb-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={cn('text-xs leading-relaxed', state.kind === 'approved' ? 'text-(--accent-green-text)' : 'text-(--color-text-muted)')}>
-            {stateLabel(state, revision)}
-            {comments > 0 && ` · ${comments} ${comments === 1 ? 'comment' : 'comments'}`}
-          </span>
-          {state.kind === 'changes' && state.feedback && <ReviewFeedback feedback={state.feedback} />}
-          {summary && <span className="text-xs leading-relaxed break-words text-(--color-text-muted)">{summary}</span>}
-        </div>
+    <div className="tool-row-enter my-2 flex flex-col gap-1 text-xs text-(--color-text-muted)">
+      <div className="flex min-h-8 items-center gap-3">
+        <span className="shrink-0">{revision !== null ? `Plan, revision ${revision}` : 'Plan'}</span>
+        <span className="min-w-0 truncate">
+          {stateLabel(state, revision)}
+          {comments > 0 && `, ${comments} ${comments === 1 ? 'comment' : 'comments'}`}
+        </span>
+        {delta}
         {openPlan}
       </div>
+      {body && (
+        <div className="flex flex-col gap-1 pb-1">
+          {state.kind === 'changes' && state.feedback && <ReviewFeedback feedback={state.feedback} />}
+          {summary && <span className="leading-relaxed break-words">{summary}</span>}
+        </div>
+      )}
     </div>
   )
 }

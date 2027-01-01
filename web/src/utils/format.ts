@@ -120,6 +120,12 @@ export function formatCompactRelative(dateStr: string | null | undefined, now: D
   return formatCompactDate(date, now)
 }
 
+/** ``formatCompactRelative`` for a sentence: "5m ago", "now", "Oct 29". */
+export function formatAgo(dateStr: string | null | undefined, now: Date = new Date()): string {
+  const age = formatCompactRelative(dateStr, now)
+  return /^\d/.test(age) ? `${age} ago` : age
+}
+
 /**
  * Compact next-fire time for dense list meta slots: ``HH:mm`` later today,
  * ``EEE HH:mm`` within a week, then the date (``Oct 29``). Past times read

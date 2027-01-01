@@ -547,7 +547,7 @@ describe("ToolCall — plan display", () => {
     // The card reads where a submission stands from the plan.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
     render(<QueryClientProvider client={client}><ToolCall name="plan" args={args} done result="The user approved plan revision 1." /></QueryClientProvider>)
-    expect(screen.getByText("Plan review")).toBeTruthy()
+    expect(screen.getByText("Plan, revision 1")).toBeTruthy()
     expect(screen.getByText("Approved")).toBeTruthy()
     expect(screen.getByText("First draft.")).toBeTruthy()
   })

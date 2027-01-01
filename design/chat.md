@@ -113,11 +113,14 @@ lists the question (what then happens is Settings → Sessions → Questions).
 An answer typed but not sent moves to an empty message box; when the box
 holds something, the card offers **Use my answer** instead. A
 confirmation or a plan review shows no expiry. A plan review is the
-exception: its card shows the outcome and **Open plan**; while the review is
-open it is one line (**Needs you · plan rev N**, and **Open plan** only while
-nothing else shows the plan), because the decision is elsewhere: only in
-the Plan tab's footer, whose hint names ⌘↵ / ⌘⇧↵ (they answer only while
-the tab is on screen, never from the chat box). The chat box stays a chat
+exception: it is one unframed line, like a step, with the revision, the
+outcome and **Open plan**, and the comments under it; while the review is
+open it is one line (**Plan, revision N, sent for your review**, and **Open plan**
+only while nothing else shows the plan), because the decision is elsewhere: only in
+the Plan tab's footer, one row: how to comment, then the answers. Each
+answer's hint names its key, ⌘↵ / ⌘⇧↵ (they answer only while the tab is on
+screen, never from the chat box). The tab's toolbar says the revision and its
+age, and a status only once the plan no longer waits. The chat box stays a chat
 box; above it one line, **Needs you · plan rev N** · the plan's title ·
 **Open plan**, steps aside while the tab is on screen. The answers
 are **Approve** (or **Approve and keep going (N turns)** while a goal would
@@ -137,8 +140,8 @@ thumb (`PlanPhoneAnswers`): the left one sends the comments from the plan
 own, opens a sheet with Approve, **Approve and keep going (N turns)** and
 the turns. There is no hint line and no turns row: Approve says why it
 waits in its own description. Approving plays the success haptic once the
-server took it. The page's bar says the plan's status (**Canvas · rev N ·
-Needs you**) and holds its ⋯, so the tab has no toolbar row.
+server took it. The page's bar says **Canvas, revision N** and holds its ⋯,
+so the tab has no toolbar row.
 
 ## Touch menus
 

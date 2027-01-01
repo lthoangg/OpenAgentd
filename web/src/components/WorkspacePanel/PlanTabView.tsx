@@ -52,7 +52,6 @@ import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { usePlatform } from '@/hooks/use-platform'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { dismissKeyboard } from '@/hooks/use-mobile-viewport'
@@ -66,12 +65,12 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { statCodingWorkspaceFile } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
-import { formatCompactRelative, formatRelativeDate } from '@/utils/format'
+import { formatAgo, formatRelativeDate } from '@/utils/format'
 import { documentRefCandidates, workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { PlanAnswerKeys } from '../PlanReview/PlanAnswerKeys'
-import { PlanApproveButtons, planApprovalKeysHint } from '../PlanReview/PlanApproveButtons'
+import { PlanApproveButtons } from '../PlanReview/PlanApproveButtons'
 import { PlanCommentsSendFailed, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
 import { PlanPhoneAnswers } from '../PlanReview/PlanPhoneAnswers'
 import { PlanRevisionChanges } from '../PlanReview/PlanRevisionChanges'
@@ -105,7 +104,7 @@ const REVIEW_BAND_DESKTOP = 'shrink-0 border-t border-(--color-border-subtle) bg
 
 export { UNSENT_COMMENTS_HINT }
 /** The footer's hint while nothing waits. */
-export const REPLY_HINT = 'Select plan text to comment, or reply in chat'
+export const COMMENT_HINT = 'Select text to comment'
 
 /**
  * How long a touch selection is remembered after iOS collapses it, so a tap
@@ -213,7 +212,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // subtitle carries the status, so the tab draws no toolbar row of its own.
   const barSlot = usePhoneBarSlot()
   const keyboardOpen = useKeyboardOpen()
-  const { os } = usePlatform()
   const rootRef = useRef<HTMLDivElement>(null)
   const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, plan?.workspace_path ?? null, onOpenFile, onOpenPreview), [workspace, plan?.workspace_path, onOpenFile, onOpenPreview])
@@ -363,10 +361,10 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       : comments.length || commentsInChat
         ? UNSENT_COMMENTS_HINT
         : null
-  // How to comment (selecting text is the only way in), then the keys that
-  // answer. Desktop only: a phone's answers say why Approve waits themselves.
-  const footerHint = approveHint ?? decision.keepGoingTurnsProblem
-    ?? `${REPLY_HINT} · ${planApprovalKeysHint(os, decision)}`
+  // Why Approve waits, else how to comment (selecting text is the only way
+  // in). Each answer's own hint names its key. Desktop only: a phone's
+  // answers say why Approve waits themselves.
+  const footerHint = approveHint ?? decision.keepGoingTurnsProblem ?? COMMENT_HINT
 
   const startComment = (from: PlanSelection | null = selection) => {
     if (!from) return
@@ -513,16 +511,10 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       {barSlot && moreMenu && createPortal(moreMenu, barSlot)}
       {!barSlot && (
       <CanvasToolbar className="pr-2">
-        <span className="text-xs text-(--color-text)">Plan</span>
-        <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>
-        {plan.revision !== undefined && (
-          <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">rev {plan.revision}</span>
-        )}
-        <span
-          className="hidden shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted) sm:inline"
-          title={`Updated ${formatRelativeDate(plan.updated_at)}`}
-        >
-          {formatCompactRelative(plan.updated_at)}
+        {/* The tab says Plan, and the answers below say it waits for you. */}
+        {!review && <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>}
+        <span className="min-w-0 truncate text-xs text-(--color-text-muted)" title={`Updated ${formatRelativeDate(plan.updated_at)}`}>
+          {[plan.revision !== undefined && `Revision ${plan.revision}`, formatAgo(plan.updated_at)].filter(Boolean).join(', ')}
         </span>
         {canDiff && !mobile && (
           <SegmentedControl
@@ -571,7 +563,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
         <div ref={rememberScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           {/* `oa-reading` (index.css): a maximized dock widens tables, code
               and diagrams while prose keeps its measure. */}
-          <div ref={bodyRef} className="oa-reading relative mx-auto max-w-reading px-4 py-3">
+          <div ref={bodyRef} data-plan-document="" className="oa-reading relative mx-auto max-w-reading px-4 py-3">
             <FileRefContext.Provider value={fileOpener}>
               <MarkdownBlock content={parts.body} sessionId={sessionId ?? undefined} />
               {parts.appendix !== null && (
@@ -679,9 +671,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
                 />
               </button>
             )}
-            {/* Its own line, so the actions keep to one row in a narrow dock.
-                A phone has no line: Approve says why it waits itself. */}
-            {!mobile && <p className="text-meta text-(--color-text-muted)">{footerHint}</p>}
             {decision.error && (
               <div>
                 <p role="alert" className="text-meta text-(--color-error)">{decision.error}</p>
@@ -699,20 +688,24 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
                 onApprove={dismissKeyboard}
               />
             ) : (
-              // One row at the end: Reply in chat, Approve, Approve and keep
-              // going (its turns behind its ⌄).
+              // One row: the hint, then Reply in chat, Approve, Approve and
+              // keep going (its turns behind its ⌄). A hint too long for a
+              // narrow dock takes a line above them.
               <ReviewDeck className="mt-0 flex-wrap justify-end">
-                <Button
-                  type="button"
-                  variant="quiet"
-                  className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
-                  title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
-                  disabled={decision.submitting || !onSendPlanComments}
-                  onClick={replyInChat}
-                >
-                  <span className="truncate">{unsentHere > 0 ? `Reply in chat (${unsentHere})` : 'Reply in chat'}</span>
-                </Button>
-                <PlanApproveButtons decision={decision} blocked={approveHint !== null} buttonClassName={REVIEW_DECK_BUTTON_CLASS} />
+                <p className="mr-auto text-meta text-(--color-text-muted)">{footerHint}</p>
+                <span className="flex min-w-0 items-center justify-end gap-1">
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
+                    title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
+                    disabled={decision.submitting || !onSendPlanComments}
+                    onClick={replyInChat}
+                  >
+                    <span className="truncate">{unsentHere > 0 ? `Reply in chat (${unsentHere})` : 'Reply in chat'}</span>
+                  </Button>
+                  <PlanApproveButtons decision={decision} blocked={approveHint !== null} buttonClassName={REVIEW_DECK_BUTTON_CLASS} />
+                </span>
               </ReviewDeck>
             )}
           </div>

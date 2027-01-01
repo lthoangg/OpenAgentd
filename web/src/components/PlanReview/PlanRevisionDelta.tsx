@@ -14,13 +14,10 @@ export function PlanRevisionDelta({
   sessionId,
   plan,
   revision,
-  dot = false,
 }: {
   sessionId: string
   plan: SessionPlan & { revision: number }
   revision: number
-  /** Lead with a "·", for a place in a line of metadata. */
-  dot?: boolean
 }) {
   const list = usePlanRevisionsQuery(sessionId, plan.revision)
   const revisions = list.data?.revisions ?? []
@@ -30,19 +27,16 @@ export function PlanRevisionDelta({
   if (from === null || !kept || !lines || missing) return null
   const { added, removed } = diffCounts(lines)
   return (
-    <>
-      {dot && <span aria-hidden="true">·</span>}
-      <button
-        type="button"
-        onClick={() => {
-          showPlanChanges(sessionId, { from, to: revision })
-          dispatchAppEvent(APP_EVENTS.openPlan)
-        }}
-        className="shrink-0 rounded-control font-mono text-meta tabular-nums text-(--color-text-muted) underline-offset-2 hover:underline pointer-coarse:min-h-9"
-        aria-label={`Show changes since revision ${from}: ${diffCountsLabel({ added, removed })}`}
-      >
-        <span className="text-(--color-diff-add-text)">+{added}</span> <span className="text-(--color-diff-del-text)">−{removed}</span> since rev {from}
-      </button>
-    </>
+    <button
+      type="button"
+      onClick={() => {
+        showPlanChanges(sessionId, { from, to: revision })
+        dispatchAppEvent(APP_EVENTS.openPlan)
+      }}
+      className="shrink-0 rounded-control font-mono text-meta tabular-nums text-(--color-text-muted) underline-offset-2 hover:underline pointer-coarse:min-h-9"
+      aria-label={`Show changes since revision ${from}: ${diffCountsLabel({ added, removed })}`}
+    >
+      <span className="text-(--color-diff-add-text)">+{added}</span> <span className="text-(--color-diff-del-text)">−{removed}</span> since rev {from}
+    </button>
   )
 }

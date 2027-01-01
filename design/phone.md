@@ -309,7 +309,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   filters that pin over a list fit in one line (three segments at most),
   and every Settings list (Models, Agents, Skills, Connectors) pins its filter.
 - **The canvas bar says whose canvas it is.** The bar's subtitle is Canvas
-  and, for the plan, its status (Canvas · rev N · Needs you); the tab's own
+  and, for the plan, its revision (Canvas, revision N); the tab's own
   actions sit beside "+". The tab strip names the open tab and shows while
   any tab is open, one or many; when it scrolls, the active tab and its ✕
   stay in view.

@@ -12,8 +12,9 @@ anything else, which withdraws it (a draft again, with no Approve).
 - The Plan tab shows the plan with a review footer: comments, **Reply in
   chat** and **Approve**. There is no feedback box.
 - The Plan tab's footer shows only for a submitted revision that waits:
-  **Approve**, **Approve and keep going** and **Reply in chat**; its
-  hint names ⌘↵ / ⌘⇧↵, which answer only while the tab is on screen and
+  **Approve**, **Approve and keep going** and **Reply in chat**, in one
+  row after "Select text to comment". Each answer's hint names its key,
+  ⌘↵ / ⌘⇧↵, which answer only while the tab is on screen and
   never from the chat box. Approve waits while the agent works ("The agent
   is working. Approve once it stops"). The composer stays a composer; above
   it a strip ("Needs you · plan rev N · <title>", **Open plan**, **Approve**)
@@ -40,7 +41,7 @@ anything else, which withdraws it (a draft again, with no Approve).
   comments, Reply in chat is in the plan's **⋯**) and a split **Approve**
   whose **⌄** (**More ways to approve**) opens a sheet with Approve,
   Approve and keep going and the turns. No hint line, no turns row; the
-  page's bar says "Canvas · rev N · Needs you" and holds the ⋯, and
+  page's bar says "Canvas, revision N" and holds the ⋯, and
   the strip under it names the one open tab. Approving plays the success haptic (not
   visible in a browser).
 - Approving posts `/plan/approve`; the server sends a user message that
@@ -103,9 +104,9 @@ anything else, which withdraws it (a draft again, with no Approve).
   without a review"; the journey reloads once while the plan waits to catch
   that.
 
-- The text "Needs you · plan rev N" shows on the transcript row and the
-  strip above the composer ("Needs you · plan to review" in the Result tab);
-  take the first match.
+- The strip above the composer reads "Needs you · plan rev N" and the
+  transcript row "Plan, revision N, sent for your review" ("Needs you · plan
+  to review" in the Result tab).
 - On a phone the closed plan page parks beside the screen. Anything that
   calls `scrollIntoView` on an element in it scrolls `<body>` and slides the
   chat sideways; the journey waits 400 ms after **Reply in chat** and checks

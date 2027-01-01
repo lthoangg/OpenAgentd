@@ -141,7 +141,7 @@ describe('the plan submission row', () => {
   it('shows no count for a first revision', async () => {
     kept = [rev(3, { submitted: true })]
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
-    await waitFor(() => expect(container.textContent).toContain('Needs you'))
+    await waitFor(() => expect(container.textContent).toContain('sent for your review'))
     await waitFor(() => expect(requested.some((url) => url.endsWith('/plan/revisions'))).toBe(true))
     expect(screen.queryByText(/since rev/)).toBeNull()
   })

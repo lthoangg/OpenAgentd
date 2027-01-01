@@ -15,7 +15,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     submit: true,
   })
   // The same words on the transcript row and the strip above the composer.
-  const review = page.getByText(/^Needs you · plan rev \d+/).first()
+  const review = page.getByText(/^(Needs you · plan rev \d+|Plan, revision \d+, sent for your review)/).first()
   // Every Approve on screen waits while comments are pending.
   const approvesDisabled = async () => {
     const approves = page.getByRole("button", { name: /^Approve/ })
@@ -58,8 +58,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     // The composer stays a composer for a reply.
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
     if (!phone) {
-      // The Plan tab on screen answers and names its keys; the strip steps aside.
-      await expect(page.getByText(/Select plan text to comment, or reply in chat · .+ approves/)).toBeVisible()
+      // The Plan tab on screen answers and says how to comment; the strip steps aside.
+      await expect(page.getByText("Select text to comment", { exact: true })).toBeVisible()
       await expect(page.locator("[data-plan-waiting]")).toHaveCount(0)
       await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1)
       await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
@@ -68,11 +68,11 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       // says the plan's status and holds its ⋯, and the strip names the one open tab.
       const canvas = page.getByRole("complementary", { name: "Canvas" })
       const bar = canvas.locator("[data-phone-nav-bar]")
-      await expect(bar).toContainText(/Canvas · rev \d+ · Needs you/)
+      await expect(bar).toContainText(/Canvas, revision \d+/)
       await expect(bar.getByRole("button", { name: "More plan actions" })).toBeVisible()
       await expect(canvas.locator("[data-dock-strip]")).toHaveCount(1)
       await expect(canvas.locator("[data-canvas-toolbar]")).toHaveCount(0)
-      await expect(canvas.getByText("Select plan text to comment, or reply in chat")).toHaveCount(0)
+      await expect(canvas.getByText("Select text to comment")).toHaveCount(0)
       await expect(canvas.getByLabel("Turns for this goal")).toHaveCount(0)
       const approve = canvas.getByRole("button", { name: "Approve", exact: true })
       const reply = canvas.getByRole("button", { name: "Reply in chat", exact: true })

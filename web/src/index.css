@@ -1764,6 +1764,8 @@ html[data-app-hidden="true"] *::after {
  * Prose keeps the reading measure; tables, code and diagrams widen into a
  * centered band capped at --reading-wide, never the full dock.
  */
+/* A plan's title is the page's: a step above a reply's first heading. */
+[data-plan-document] > .oa-prose > h1:first-child { font-size: var(--oa-text-stat); }
 [data-dock-maximized] .oa-reading {
   --reading-wide: 960px;
   max-width: var(--reading-wide);

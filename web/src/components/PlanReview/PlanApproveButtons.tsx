@@ -7,24 +7,16 @@
  * it shows once. Settings → Sessions' "Keep going after approval" makes the
  * keep-going answer the only one (``onlyKeepGoing``); otherwise Approve is
  * the main one. ⌘↵ gives the main answer and ⌘⇧↵ keeps going while the tab is on screen
- * (``PlanAnswerKeys``; the footer says so with `planApprovalKeysHint`).
+ * (``PlanAnswerKeys``); each button's hint names its key.
  */
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverDescription, PopoverTrigger } from '@/components/ui/popover'
-import { getPlatform, type OS } from '@/hooks/use-platform'
-import { ariaChord, formatChord } from '@/lib/keyboard/chord'
+import { getPlatform } from '@/hooks/use-platform'
+import { ariaChord } from '@/lib/keyboard/chord'
 import { cn } from '@/lib/utils'
 import { KeepGoingTurns } from './KeepGoingControl'
 import type { PlanDecision } from './usePlanDecision'
-
-/** "⌘↵ approves · ⌘⇧↵ keeps going", in the Plan tab's footer hint. */
-export function planApprovalKeysHint(os: OS, decision: Pick<PlanDecision, 'canKeepGoing' | 'onlyKeepGoing'>): string {
-  const enter = formatChord({ key: 'Enter', mod: true }, os)
-  if (decision.onlyKeepGoing) return `${enter} approves and keeps going`
-  const yes = `${enter} approves`
-  return decision.canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes
-}
 
 export function PlanApproveButtons({
   decision,

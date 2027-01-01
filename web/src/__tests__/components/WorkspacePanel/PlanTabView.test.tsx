@@ -16,7 +16,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 import { PlanTabView, UNSENT_COMMENTS_HINT } from '@/components/WorkspacePanel/PlanTabView'
-import { planApprovalKeysHint } from '@/components/PlanReview/PlanApproveButtons'
 import { getPlatform } from '@/hooks/use-platform'
 import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { clearPlanReviewDrafts, readPlanReviewDraft, writePlanReviewDraft } from '@/components/PlanReview/plan-comments'
@@ -165,7 +164,7 @@ describe('PlanTabView', () => {
     renderTab({ plan: { ...PLAN, approved_revision: 2, review: { state: 'approved', revision: 2 } } })
     expect(screen.getByText('Write the migration')).toBeTruthy()
     expect(screen.getByText('Approved')).toBeTruthy()
-    expect(screen.getByText('rev 2')).toBeTruthy()
+    expect(screen.getByText(/^Revision 2, /)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.queryByLabelText('Feedback on the plan')).toBeNull()
   })
@@ -203,13 +202,13 @@ describe('PlanTabView', () => {
 
   it('shows the review footer while a plan review is open', () => {
     renderTab()
-    // The same words as the composer's strip and the transcript: Needs you.
-    expect(screen.getByText('Needs you')).toBeTruthy()
+    // The answers say it waits: the toolbar does not repeat it.
+    expect(screen.queryByText('Needs you')).toBeNull()
     expect(screen.getByRole('button', { name: 'Reply in chat' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in chat' }).getAttribute('data-variant')).toBe('quiet')
-    // How to comment (selecting text is the only way in), then the keys that
-    // answer: they are the plan's, so the tab says them.
-    expect(screen.getByText(`Select plan text to comment, or reply in chat · ${planApprovalKeysHint(getPlatform().os, { canKeepGoing: false, onlyKeepGoing: false })}`)).toBeTruthy()
+    // How to comment: selecting text is the only way in. Approve names its key itself.
+    expect(screen.getByText('Select text to comment').closest('[data-review-deck]')?.contains(screen.getByRole('button', { name: 'Approve' }))).toBe(true)
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-keyshortcuts')).toBeTruthy()
     // Feedback is written in the chat composer: no box of its own.
     expect(screen.queryByLabelText('Feedback on the plan')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -517,7 +516,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
     const deck = keepGoing.closest('[data-review-deck]') as HTMLElement
     expect(Array.from(deck.querySelectorAll('button'), (b) => b.getAttribute('aria-label') ?? b.textContent))
       .toEqual(['Reply in chat', 'Approve and keep going (30 turns)', 'Change turns'])
-    expect(screen.getByText(/approves and keeps going/)).toBeTruthy()
+    expect(keepGoing.getAttribute('aria-keyshortcuts')).toBeTruthy()
 
     fireEvent.click(keepGoing)
     await waitFor(() => expect(answerCalls()).toHaveLength(1))

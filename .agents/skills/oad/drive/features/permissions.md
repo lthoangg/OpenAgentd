@@ -16,8 +16,7 @@ Command rules match text: the page says they are not a sandbox.
 - The card shows everything the call would send: a command, the files and text
   of a patch, each argument of a connector call by name.
 - The card takes the composer's place on every width, with "Why" and the
-  rule Always allow adds in one closed Details row, and a phone's run line
-  reads "Waiting for you"; the call's row says
+  rule Always allow adds in one closed Details row; the call's row says
   "Waiting for approval", then Allowed once, Denied by you, Denied by your
   rule or Not run.
 - A plugin's ask names the plugin and has no Always allow.

@@ -255,12 +255,12 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   controls on the left, away from Send, and Send (or Stop) is drawn at
   32pt with a 44pt touch area. A new draft shows only the
   folder chip: no heading, no suggestions.
-- **Above the composer, in this order:** the open question (pinned, orange
-  frame, 48pt options; the transcript draws no card of its own for it), the plan
+- **Above the composer, in this order:** the open question (pinned,
+  48pt options; the transcript draws no card of its own for it), the plan
   awaiting approval ("View" or "Open plan" opens the canvas's Plan page full
   screen with Approve pinned), one
   28pt status line (the run on the left, "Running · step 7 · 3:12" while the
-  agent works, "Waiting for you" while an approval or a question is open; it
+  agent works, nothing while an approval or a question is open; it
   slides open and closed, instantly under reduced motion, so the transcript
   never jumps a line; a 24pt **btw** pill with the count on the right, which opens
   side questions in a sheet and stays, pressed, while the sheet is open so

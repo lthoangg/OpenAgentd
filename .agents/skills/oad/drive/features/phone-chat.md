@@ -13,8 +13,8 @@ and plan comments answered without leaving the plan.
   the plan stays on screen and says the agent answers in the chat.
 - A question pinned above the composer keeps what it asks above its
   choices: only the choices scroll, so writing your own answer never hides
-  the question. "Nothing picked" leaves while you write. On a phone its
-  frame is orange (needs-you); a desktop keeps the composer's edge.
+  the question. Its button says **Skip** until there is an answer, then
+  **Send**.
 
 ## How to get to it (user POV)
 

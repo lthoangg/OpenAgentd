@@ -85,18 +85,17 @@ describe('RunBar', () => {
     }
     const question = { id: 'q-1', sessionId: 's-1', toolCallId: 't-2', questions: [], createdAt: new Date() }
 
-    it('reads Waiting for you while an approval is open, though the turn is held', () => {
+    it('steps aside while an approval is open, though the turn is held', () => {
       useAgentStore.setState({ sessionId: 's-1', leadName: 'lead', sessionRun: startedAgo(5_000), agentStreams: { lead: stream('working', 2) as never } })
       useApprovalStore.setState({ open: { 's-1': approval } })
       render(<RunBar />)
-      expect(screen.getByText('Waiting for you')).toBeTruthy()
       expect(screen.queryByText(/Running/)).toBeNull()
     })
 
-    it('reads Waiting for you while a question is open, though the run is not working', () => {
+    it('steps aside while a question is open', () => {
       useAgentStore.setState({ sessionId: 's-1', leadName: 'lead', sessionRun: runOf(false), agentStreams: { lead: stream('waiting_input', 2) as never }, questionCard: questionCardOf(question as never) })
       render(<RunBar />)
-      expect(screen.getByText('Waiting for you')).toBeTruthy()
+      expect(screen.queryByText(/Running|Waiting/)).toBeNull()
     })
 
     it('goes back to Running when the approval is answered', () => {

@@ -12,10 +12,10 @@
  * older clients only; it no longer lets the model turn free text off.
  *
  * The card has only **Back** and **Next**, and **Send** in Next's place on
- * the last question (a single question has Send alone). Next leaves a question
- * unanswered if nothing was picked, and Send sends what was given: any
- * question left unanswered goes out as skipped (the caption says how many).
- * There is no Dismiss and no Skip button.
+ * the last question (a single question has Send alone). Until this question
+ * has an answer that button says **Skip**, and is not the dark one. Send
+ * sends what was given: any question left unanswered goes out as skipped
+ * (the caption says how many). There is no Dismiss.
  *
  * Keys: 1–9 pick the Nth option of the current question (the last number is
  * "Type your own answer"). Enter takes the primary action (Next, or Send on
@@ -187,6 +187,9 @@ export function QuestionCard({
   const isFirstStep = step === 0
   const currentAnswered = (toAnswers(questions, draft)[step] ?? []).length > 0
 
+  // What the button does now: on the last question it still sends the other answers.
+  const skips = !submitting && !currentAnswered && !(isLastStep && answeredCount > 0)
+
   // Next on every question but the last, Send there; unanswered questions go
   // out as skipped.
   const advance = () => {
@@ -220,11 +223,8 @@ export function QuestionCard({
 
   const progress =
     questions.length > 1
-      ? `${answeredCount} of ${questions.length} answered${unansweredCount > 0 ? ` · ${unansweredCount} will be skipped` : ''}`
-      // A user writing their own answer has picked something (audit 4.1).
-      : answeredCount === 0 && !isCustomActive
-        ? 'Nothing picked: Send skips this question.'
-        : null
+      ? `${answeredCount} of ${questions.length} answered${unansweredCount > 0 ? `, ${unansweredCount} will be skipped` : ''}.`
+      : null
   const now = useNowMs(question.expiresAt !== undefined, 5_000, question.expiresAt)
   const expiry = expiryHint(question.expiresAt, now)
   const caption = progress || expiry ? (
@@ -275,7 +275,7 @@ export function QuestionCard({
         // and there is no per-step panel. Plain buttons keep the keyboard model
         // the browser already provides — declaring `role="tab"` would promise
         // arrow-key navigation this does not implement.
-        <div role="group" aria-label="Questions" className="flex shrink-0 gap-1 overflow-x-auto px-3 pt-1 pb-2">
+        <div role="group" aria-label="Questions" className="flex shrink-0 gap-1 overflow-x-auto px-2 pb-2 pointer-coarse:px-1">
           {questions.map((item, index) => {
             const answered = (toAnswers(questions, draft)[index] ?? []).length > 0
             return (
@@ -306,7 +306,7 @@ export function QuestionCard({
           (tables, lists, code): a div, since a legend only takes phrasing content. */}
       <div
         id={`${question.id}-q${step}`}
-        className="selectable-text max-h-[30dvh] min-w-0 shrink-0 scroll-y overscroll-contain px-3 pt-1 pb-2 text-code leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
+        className="selectable-text max-h-[30dvh] min-w-0 shrink-0 scroll-y overscroll-contain px-4 pb-2 text-code leading-relaxed text-(--color-text) [overflow-wrap:anywhere]"
       >
         <MarkdownBlock content={current.question} linksAsText />
       </div>
@@ -314,7 +314,7 @@ export function QuestionCard({
       <div data-question-choices="" className="min-h-0 flex-1 scroll-y overscroll-contain px-3 pb-3">
         <fieldset className="min-w-0 border-0 p-0" aria-labelledby={`${question.id}-q${step}`}>
           <div
-            className="flex flex-col gap-2"
+            className="-mx-3 flex flex-col gap-0.5 px-1"
             role={current.multiple ? 'group' : 'radiogroup'}
           >
             {current.options.map((option, index) => {
@@ -381,13 +381,14 @@ export function QuestionCard({
         )}
         <Button
           type="button"
-          variant="primary"
+          variant={skips ? 'secondary' : 'primary'}
+          className="phone:min-h-11"
           onClick={advance}
           pending={submitting && isLastStep}
           disabled={submitting}
           aria-describedby={caption ? captionId : undefined}
         >
-          {isLastStep ? (submitting ? 'Sending…' : 'Send') : 'Next'}
+          {skips ? 'Skip' : isLastStep ? (submitting ? 'Sending…' : 'Send') : 'Next'}
         </Button>
       </NeedFooter>
     </div>
@@ -399,8 +400,8 @@ export function QuestionCard({
  *
  * A real ``input`` carries the role, checked state and keyboard behaviour, so
  * radio/checkbox semantics come from the platform rather than ARIA guesswork;
- * it is visually hidden and the row is the control. The chosen row is filled
- * Bark edge to edge, the others take the keycap fill, and nothing has a border.
+ * it is visually hidden and the row is the control. The chosen row takes the
+ * same fill as a chosen row in the sidebar, and a tick; the others are plain.
  * The recommendation is part of the label text (not a colour or a bare icon) so
  * it reaches the accessible name; the digit keycap is decoration for the
  * 1–9 shortcut on single-choice rows (``aria-keyshortcuts`` names it for
@@ -436,10 +437,10 @@ function OptionRow({
       data-option-row=""
       onDoubleClick={onChooseAndContinue}
       className={cn(
-        'flex cursor-pointer items-start gap-2 rounded-control px-3 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--focus-ring) pointer-coarse:min-h-9 phone:min-h-12 phone:items-center',
+        'flex cursor-pointer items-start gap-2 rounded-control px-3 py-2 text-(--color-text) transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--focus-ring) pointer-coarse:min-h-9 phone:min-h-12 phone:items-center',
         checked
-          ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
-          : 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)',
+          ? 'bg-(--bg-key)'
+          : 'hover:bg-(--color-fill-hover)',
       )}
     >
       <input
@@ -455,7 +456,7 @@ function OptionRow({
           className={cn(
             KBD_CLASS,
             'mt-px pointer-coarse:hidden',
-            checked ? 'bg-(--color-text-on-selected)/20 text-(--color-text-on-selected)' : 'bg-(--bg-card) text-(--color-text-muted)',
+            'text-(--color-text-muted)', checked ? 'bg-(--bg-card)' : 'bg-(--bg-key)',
           )}
         >
           {shortcut}
@@ -467,8 +468,8 @@ function OptionRow({
         <span
           aria-hidden="true"
           className={cn(
-            'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-xs',
-            checked ? 'bg-(--color-text-on-selected)/20' : 'bg-(--bg-card)',
+            'mt-px flex size-4.5 shrink-0 items-center justify-center rounded-xs border-[1.5px]',
+            checked ? 'border-(--color-accent) bg-(--color-accent) text-(--bg-page)' : 'border-(--color-text-muted)',
           )}
         >
           {checked && <Check size={12} />}
@@ -478,29 +479,19 @@ function OptionRow({
         <span className="block text-xs leading-relaxed [overflow-wrap:anywhere]">
           {plainLabel ? label : <InlineMarkdown text={label} variant="code" />}
           {recommended && (
-            // A tag, not a status chip: the chip fills would vanish into the
-            // keycap-filled row, so it takes the card fill (or a lighter Bark).
-            <span
-              className={cn(
-                'ml-2 inline-flex h-4.5 items-center rounded-full px-2 align-middle text-meta leading-none whitespace-nowrap',
-                checked ? 'bg-(--color-text-on-selected)/20 text-(--color-text-on-selected)' : 'bg-(--bg-card) text-(--color-text-muted)',
-              )}
-            >
-              Recommended
-            </span>
+            <span className="ml-2 whitespace-nowrap text-(--color-text-muted)">Recommended</span>
           )}
         </span>
         {description && (
           <span
-            className={cn(
-              'mt-0.5 block text-xs leading-relaxed [overflow-wrap:anywhere]',
-              checked ? 'text-(--color-text-on-selected)' : 'text-(--color-text-muted)',
-            )}
+            className="mt-0.5 block text-xs leading-relaxed text-(--color-text-muted) [overflow-wrap:anywhere]"
           >
             <InlineMarkdown text={description} />
           </span>
         )}
       </span>
+      {/* Its place is kept, so choosing never rewraps the text. */}
+      {!multiple && <Check size={16} aria-hidden="true" className={cn('mt-0.5 shrink-0', !checked && 'invisible')} />}
     </label>
   )
 }

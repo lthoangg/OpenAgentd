@@ -5,9 +5,8 @@
  * the turn has taken (mockup J4 4.1). The line itself (``PhoneStatusLine``)
  * also holds the side questions' "btw" pill. Stop is the Send slot's ■ under it. Steps count the
  * turn's tool calls, and the time runs from the turn's prompt. Hidden off a
- * phone and while the agent is not working (a question waiting on the user
- * is not "running"). While an approval or a question waits for the person
- * the line reads "Waiting for you" instead. It slides open and closed
+ * phone, while the agent is not working, and while an approval or a question
+ * waits for the person: its card is right there. It slides open and closed
  * (``ui/collapsible``), so the transcript above it does not jump by a line
  * at the start and end of every run.
  */
@@ -89,15 +88,15 @@ export function RunBar() {
   const need = useComposerNeed()
   const waiting = need?.kind === 'approval' || need?.kind === 'question'
   const [now, setNow] = useState(() => Date.now())
-  const shown = isPhone && (working || waiting)
+  const shown = isPhone && working && !waiting
 
   useEffect(() => {
-    if (!shown || waiting) return
+    if (!shown) return
     // The bar stays mounted between runs: start from now, not the last tick.
     setNow(Date.now())
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
-  }, [shown, waiting])
+  }, [shown])
 
   if (!isPhone) return null
   // ``Collapsible`` leaves the page once it has closed, so the line is empty
@@ -106,16 +105,11 @@ export function RunBar() {
   return (
     <Collapsible open={shown} data-run-bar="" className="min-w-0 flex-1" innerClassName="flex min-h-6 items-center gap-2 pb-1 text-meta text-(--color-text-muted) tabular-nums">
       <span className="flex size-3 shrink-0 items-center justify-center">
-        {waiting ? <WaitingDot /> : <LiveMark label={simple ? 'Working' : 'Running'} />}
+        <LiveMark label={simple ? 'Working' : 'Running'} />
       </span>
-      <span className="min-w-0 truncate">{waiting ? 'Waiting for you' : runBarLabel(steps, startedAt ? now - startedAt : 0, simple)}</span>
+      <span className="min-w-0 truncate">{runBarLabel(steps, startedAt ? now - startedAt : 0, simple)}</span>
     </Collapsible>
   )
-}
-
-/** The still dot for "the agent is stopped on you": the warning tone, no breathing ring. */
-function WaitingDot() {
-  return <span role="img" aria-label="Waiting" className="size-1.5 shrink-0 rounded-full bg-(--accent-orange-text)" />
 }
 
 /**

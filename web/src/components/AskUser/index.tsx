@@ -282,7 +282,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
     <div data-question-pinned="">
       <NeedFrame
         tone="ask"
-        caption="Question"
+        label="Question"
         onYes={focusIn}
         bleed
         // A desktop window keeps more of the transcript above it. Only the

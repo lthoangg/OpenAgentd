@@ -105,8 +105,10 @@ files the turn edited (in Simple and in Full), each opening its diff.
 waiting or stopped turn, the undo notice): one `border-subtle` frame, no
 icon before the title, nothing framed inside. The decision sits on the card:
 a question has only **Back** and **Next**, with **Send** in Next's place on
-the last (or only) question (unanswered questions go out as skipped, the
-caption says how many) and keys 1–9 for its options. A plain question says
+the last (or only) question, and keys 1–9 for its options. Until the
+question has an answer that button says **Skip** and is not the dark one
+(the caption says how many questions go out skipped). Its options are plain
+rows; the chosen one takes the sidebar's selected fill and a tick. A plain question says
 beside its caption how long is left ("Expires in about 2 minutes");
 once it has expired, the card reads "Expired without a reply" and still
 lists the question (what then happens is Settings → Sessions → Questions).

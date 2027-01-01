@@ -40,9 +40,9 @@ describe('PinnedQuestion on a phone', () => {
     expect(screen.getByText('Where should I save the results?')).toBeTruthy()
   })
 
-  it('scrolls only the question, so Send stays in view', () => {
+  it('scrolls only the question, so the button stays in view', () => {
     render(<PinnedQuestion />)
-    const send = screen.getByRole('button', { name: 'Send' })
+    const send = screen.getByRole('button', { name: 'Skip' })
     expect(send.closest('.scroll-y')).toBeNull()
     expect(screen.getByText('Where should I save the results?').closest('.scroll-y')).not.toBeNull()
   })

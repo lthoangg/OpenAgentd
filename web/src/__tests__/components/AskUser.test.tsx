@@ -80,18 +80,17 @@ describe('AskUser — waiting state', () => {
     render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
 
     expect(screen.getByRole('radio', { name: /pnpm/ })).toBeInTheDocument()
-    // Nothing picked yet: Send is still there and says it skips.
-    expect(screen.getByRole('button', { name: 'Send' })).not.toBeDisabled()
-    expect(screen.getByText('Nothing picked: Send skips this question.')).toBeInTheDocument()
+    // Nothing picked yet: the button says what it would do.
+    expect(screen.getByRole('button', { name: 'Skip' })).not.toBeDisabled()
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
     expect(screen.getByRole('button', { name: 'Send' })).not.toBeDisabled()
-    expect(screen.queryByText('Nothing picked: Send skips this question.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
   })
 
-  it('offers no Dismiss or Skip button on the open card', () => {
+  it('offers no Dismiss button on the open card', () => {
     render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
 
-    expect(screen.queryByRole('button', { name: /dismiss|skip/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /dismiss/i })).toBeNull()
   })
 
   it('does not show the form on a different tool call', () => {
@@ -133,10 +132,10 @@ describe('AskUser — waiting state', () => {
     await waitFor(() => expect(openQuestion(useAgentStore.getState())).toBeNull())
   })
 
-  it('sends an empty answer when Send is pressed with nothing picked', async () => {
+  it('sends an empty answer when Skip is pressed', async () => {
     render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
     await waitFor(() => expect(answerQuestion).toHaveBeenCalledTimes(1))
     expect(answerQuestion.mock.calls[0]).toEqual(['s-1', 'q-1', [[]]])
@@ -146,7 +145,7 @@ describe('AskUser — waiting state', () => {
     answerQuestion.mockImplementation(async () => ({ status: 'answered', resumed: false }))
     render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
     await waitFor(() => expect(pushToast).toHaveBeenCalledTimes(1))
   })
@@ -178,7 +177,7 @@ describe('AskUser — waiting state', () => {
     })
     render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
     await waitFor(() => expect(openQuestion(useAgentStore.getState())).toBeNull())
     expect(screen.queryByRole('alert')).toBeNull()

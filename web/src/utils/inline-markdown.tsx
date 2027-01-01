@@ -67,7 +67,7 @@ export function findInlineMarkers(text: string): RegExpExecArray[] {
 }
 
 const INLINE_CODE_CLASS =
-  'rounded-xs bg-(--bg-key) px-1 py-0.5 font-mono text-[0.9em] text-(--color-text)'
+  'font-mono text-[0.9em]'
 
 function tokenizeInline(text: string, variant: 'full' | 'code'): React.ReactNode[] {
   const pattern = variant === 'code' ? INLINE_CODE_ONLY : INLINE_MARKERS

@@ -4,8 +4,8 @@ See which sessions hold a half-written message.
 
 ## Sub-features
 
-- A session whose composer holds unsent text shows **Draft** in the orange
-  text tone where its age would be. The row's tooltip and accessible name
+- A session whose composer holds unsent text shows **Draft** in muted
+  text where its age would be. The row's tooltip and accessible name
   carry the draft's first line.
 - The open session shows no mark: its draft is in front of the user.
 - Sending or clearing the box removes the mark.

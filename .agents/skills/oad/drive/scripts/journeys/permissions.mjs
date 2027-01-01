@@ -99,8 +99,6 @@ export default {
       // Why and the rule Always allow adds sit in one closed Details row.
       await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeHidden()
       await expect(card.getByRole("button", { name: "Always allow" })).toBeVisible()
-      // A phone's run line says who the turn waits on.
-      if (phone) await expect(page.getByText("Waiting for you")).toBeVisible()
       await expect(transcript.getByText("Waiting for approval").first()).toBeVisible()
       expect((await api("GET", `/agent/${sessionId()}/approval`)).approval.tool).toBe("mcp")
     })

@@ -111,6 +111,7 @@ const EXPIRY = 'Expires in about 4 minutes.'
 
 const sendButton = () => screen.getByRole('button', { name: 'Send' })
 const nextButton = () => screen.getByRole('button', { name: 'Next' })
+const skipButton = () => screen.getByRole('button', { name: 'Skip' })
 
 describe('QuestionCard', () => {
   it('says a failed send in one line, with the raw cause behind Details', () => {
@@ -204,10 +205,10 @@ describe('QuestionCard', () => {
     expect(onSubmit).toHaveBeenCalledWith([['bun']])
   })
 
-  it('offers a single question straight to Send, with no paging', () => {
+  it('gives a single question no paging', () => {
     renderCard()
 
-    expect(sendButton()).toBeInTheDocument()
+    expect(skipButton()).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^next$/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /^back$/i })).toBeNull()
   })
@@ -248,13 +249,14 @@ describe('QuestionCard', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('reads "Next" on every question but the last, and "Send" on the last', () => {
+  it('reads "Skip" until the question is answered, then "Next", and "Send" on the last', () => {
     const { onSubmit } = renderCard({ question: TWO_QUESTIONS })
 
-    expect(nextButton()).toBeInTheDocument()
+    expect(skipButton()).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
 
     fireEvent.click(screen.getByRole('radio', { name: /pnpm/ }))
+    expect(nextButton()).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^next$/i }))
 
     expect(screen.getByText('Which checks should run?')).toBeInTheDocument()
@@ -278,43 +280,41 @@ describe('QuestionCard', () => {
     const { onSubmit } = renderCard({ question: TWO_QUESTIONS })
 
     fireEvent.click(screen.getByRole('radio', { name: /pnpm/ }))
-    expect(screen.getByText('1 of 2 answered · 1 will be skipped')).toBeInTheDocument()
+    expect(screen.getByText('1 of 2 answered, 1 will be skipped.')).toBeInTheDocument()
     fireEvent.click(nextButton())
     fireEvent.click(sendButton())
 
     expect(onSubmit).toHaveBeenCalledWith([['pnpm'], []])
   })
 
-  it('keeps Send enabled with nothing answered, and says on screen that it skips', () => {
+  it('says Skip, and is not the dark button, until something is answered', () => {
     const { onSubmit, unmount } = renderCard()
 
-    expect(sendButton()).not.toBeDisabled()
-    const caption = captionOf('Nothing picked: Send skips this question.')
-    // The caption is the button's description, not a tooltip alone.
-    expect(sendButton().getAttribute('aria-describedby')).toBe(caption.id)
-    fireEvent.click(sendButton())
+    expect(skipButton()).not.toBeDisabled()
+    expect(skipButton().getAttribute('data-variant')).toBe('secondary')
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    fireEvent.click(skipButton())
     expect(onSubmit).toHaveBeenCalledWith([[]])
 
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
-    expect(sendButton()).not.toBeDisabled()
-    expect(screen.queryByText('Nothing picked: Send skips this question.')).toBeNull()
-    // Answered: what is left to say is when the question expires.
+    expect(sendButton().getAttribute('data-variant')).toBe('primary')
+    // When the question expires is the button's description, not a tooltip alone.
     expect(sendButton().getAttribute('aria-describedby')).toBe(captionOf(EXPIRY).id)
 
     unmount()
     clearQuestionDrafts()
     renderCard({ question: TWO_QUESTIONS })
-    expect(nextButton()).not.toBeDisabled()
-    const multi = captionOf('0 of 2 answered · 2 will be skipped')
-    expect(nextButton().getAttribute('aria-describedby')).toBe(multi.id)
+    const multi = captionOf('0 of 2 answered, 2 will be skipped.')
+    expect(skipButton().getAttribute('aria-describedby')).toBe(multi.id)
   })
 
-  // Audit 4.1: "Nothing picked" read wrong while the user was writing an answer.
-  it('drops the "Nothing picked" hint once "Type your own answer" is picked', () => {
+  it('says Skip while "Type your own answer" is picked but empty', () => {
     renderCard()
     fireEvent.click(screen.getByRole('radio', { name: /Type your own answer/ }))
+    expect(skipButton()).toBeInTheDocument()
 
-    expect(screen.queryByText('Nothing picked: Send skips this question.')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'yarn' } })
+    expect(sendButton()).toBeInTheDocument()
   })
 
   // Audit 4.1: typing an answer scrolled the question out of the card. Only
@@ -333,7 +333,7 @@ describe('QuestionCard', () => {
   // another kind (a confirmation) waits for the person and says nothing of it.
   it('says a plain question expires, and no other card does', () => {
     const { unmount } = renderCard()
-    expect(captionOf(EXPIRY).textContent).toBe(`Nothing picked: Send skips this question. ${EXPIRY}`)
+    expect(captionOf(EXPIRY).textContent).toBe(EXPIRY)
     unmount()
     clearQuestionDrafts()
     renderCard({ question: question({ expiresAt: undefined }) })
@@ -343,20 +343,20 @@ describe('QuestionCard', () => {
   it('counts answered and skipped questions in the caption of a multi-question card', () => {
     renderCard({ question: TWO_QUESTIONS })
 
-    expect(screen.getByText('0 of 2 answered · 2 will be skipped')).toBeInTheDocument()
+    expect(screen.getByText('0 of 2 answered, 2 will be skipped.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /pnpm/ }))
-    expect(screen.getByText('1 of 2 answered · 1 will be skipped')).toBeInTheDocument()
+    expect(screen.getByText('1 of 2 answered, 1 will be skipped.')).toBeInTheDocument()
     fireEvent.click(nextButton())
     fireEvent.click(screen.getByRole('checkbox', { name: /lint/ }))
     // Everything answered: the count stays, with nothing left to skip.
-    expect(screen.getByText('2 of 2 answered')).toBeInTheDocument()
+    expect(screen.getByText('2 of 2 answered.')).toBeInTheDocument()
   })
 
   // On a phone the caption shrank to one word a line beside four buttons:
   // it keeps a readable width, so the buttons wrap under it instead.
   it('keeps the caption readable on a narrow card, and adds no empty line without one', () => {
     const { unmount } = renderCard({ question: TWO_QUESTIONS })
-    const caption = captionOf('0 of 2 answered · 2 will be skipped')
+    const caption = captionOf('0 of 2 answered, 2 will be skipped.')
     expect(caption.className.split(/\s+/)).toContain('basis-48')
     expect(caption.className.split(/\s+/)).not.toContain('min-w-0')
     unmount()
@@ -367,10 +367,10 @@ describe('QuestionCard', () => {
     expect(actions.querySelector('span[id$="-caption"]')).toBeNull()
   })
 
-  it('moves on with Next from an unanswered question, which then goes out skipped', () => {
+  it('moves on with Skip from an unanswered question, which then goes out skipped', () => {
     const { onSubmit } = renderCard({ question: TWO_QUESTIONS })
 
-    fireEvent.click(nextButton())
+    fireEvent.click(skipButton())
     expect(screen.getByText('Which checks should run?')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
 
@@ -392,7 +392,7 @@ describe('QuestionCard', () => {
   it('sends a lone unanswered question as an empty answer', () => {
     const { onSubmit } = renderCard()
 
-    fireEvent.click(sendButton())
+    fireEvent.click(skipButton())
 
     expect(onSubmit).toHaveBeenCalledWith([[]])
   })
@@ -414,9 +414,9 @@ describe('QuestionCard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Checks/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /lint/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /lint/ }))
-    expect(sendButton()).not.toBeDisabled()
-    expect(screen.getByText('0 of 2 answered · 2 will be skipped')).toBeInTheDocument()
-    fireEvent.click(sendButton())
+    expect(skipButton()).not.toBeDisabled()
+    expect(screen.getByText('0 of 2 answered, 2 will be skipped.')).toBeInTheDocument()
+    fireEvent.click(skipButton())
 
     expect(onSubmit).toHaveBeenCalledWith([[], []])
   })
@@ -471,9 +471,8 @@ describe('QuestionCard', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: /type your own answer/i }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } })
-    // A blank box is no answer, and Send skips it. The "Nothing picked" hint
-    // stays hidden while the box is open: the user is writing (audit 4.1).
-    fireEvent.click(sendButton())
+    // A blank box is no answer.
+    fireEvent.click(skipButton())
 
     expect(onSubmit).toHaveBeenCalledWith([[]])
   })
@@ -493,13 +492,13 @@ describe('QuestionCard', () => {
     // has to arrive as an empty group rather than be dropped.
     const { onSubmit } = renderCard({ question: TWO_QUESTIONS })
 
-    fireEvent.click(nextButton())
-    fireEvent.click(sendButton())
+    fireEvent.click(skipButton())
+    fireEvent.click(skipButton())
 
     expect(onSubmit).toHaveBeenCalledWith([[], []])
   })
 
-  it('has only Back and Next on a middle question, Back and Send on the last, and no Dismiss or Skip anywhere', () => {
+  it('has one button to go on, with Back before it from the second question, and no Dismiss', () => {
     renderCard({ question: THREE_QUESTIONS })
     // The step buttons above the form are not the footer.
     const footer = () =>
@@ -508,26 +507,11 @@ describe('QuestionCard', () => {
         .filter((button) => !screen.getByRole('group', { name: 'Questions' }).contains(button))
         .map((button) => button.textContent)
 
-    // First: Next alone.
-    expect(footer()).toEqual(['Next'])
-    expect(screen.queryByRole('button', { name: /dismiss|skip/i })).toBeNull()
-
-    // Middle: Back and Next.
-    fireEvent.click(nextButton())
-    expect(footer()).toEqual(['Back', 'Next'])
-    expect(screen.queryByRole('button', { name: /dismiss|skip/i })).toBeNull()
-
-    // Last: Back and Send.
-    fireEvent.click(nextButton())
-    expect(footer()).toEqual(['Back', 'Send'])
-    expect(screen.queryByRole('button', { name: /dismiss|skip/i })).toBeNull()
-  })
-
-  it('offers a single question only Send, with no Dismiss or Skip', () => {
-    renderCard()
-
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Send'])
-    expect(screen.queryByRole('button', { name: /dismiss|skip/i })).toBeNull()
+    expect(footer()).toEqual(['Skip'])
+    fireEvent.click(skipButton())
+    expect(footer()).toEqual(['Back', 'Skip'])
+    fireEvent.click(skipButton())
+    expect(footer()).toEqual(['Back', 'Skip'])
   })
 
   it('keeps earlier answers when stepping back', () => {
@@ -580,8 +564,7 @@ describe('QuestionCard', () => {
 
     const { onSubmit } = renderCard({ question: question({ id: 'q-2' }) })
     // Nothing picked on this one: the earlier pick did not carry over, so it goes out skipped.
-    expect(screen.getByText('Nothing picked: Send skips this question.')).toBeInTheDocument()
-    fireEvent.click(sendButton())
+    fireEvent.click(skipButton())
 
     expect(onSubmit).toHaveBeenCalledWith([[]])
   })
@@ -620,7 +603,7 @@ describe('QuestionCard', () => {
     it('picks from anywhere inside the card, on a button too', () => {
       renderCard()
 
-      fireEvent.keyDown(sendButton(), { key: '1' })
+      fireEvent.keyDown(skipButton(), { key: '1' })
 
       expect(screen.getByRole('radio', { name: /pnpm/ })).toBeChecked()
     })
@@ -785,15 +768,14 @@ describe('QuestionCard', () => {
   })
 
   describe('look', () => {
-    it('fills the chosen option with the selection fill and the rest with the keycap fill, with no borders', () => {
+    it('fills only the chosen option, as a chosen row in the sidebar, with no borders', () => {
       renderCard()
       fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
 
       const chosen = screen.getByRole('radio', { name: /bun/ }).closest('label')!
       const other = screen.getByRole('radio', { name: /pnpm/ }).closest('label')!
-      expect(chosen.className).toContain('bg-(--color-fill-selected)')
-      expect(chosen.className).toContain('text-(--color-text-on-selected)')
-      expect(other.className).toContain('bg-(--bg-key)')
+      expect(chosen.className.split(/\s+/)).toContain('bg-(--bg-key)')
+      expect(other.className.split(/\s+/)).not.toContain('bg-(--bg-key)')
       for (const label of [chosen, other]) expect(label.className).not.toMatch(/(?<![\w-])border(?![\w-])/)
     })
 
@@ -813,7 +795,7 @@ describe('QuestionCard', () => {
       })
 
       expect(screen.getByText('Fast').parentElement?.className).toContain('text-xs')
-      expect(captionOf('Nothing picked: Send skips this question.').className).toContain('text-xs')
+      expect(captionOf(EXPIRY).className).toContain('text-xs')
     })
   })
 

@@ -33,20 +33,11 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
     await send(`drive:ask_human ${JSON.stringify({ questions: [{ question: asked, header: "Database", options: [{ label: "Postgres", description: "Relational" }, { label: "SQLite", description: "One file" }, { label: "Redis", description: "In memory" }] }] })}`)
     const card = page.getByRole("group", { name: "Question" })
     await expect(card.getByText(asked)).toBeVisible()
-    // Needs-you is orange on a phone; a wide screen keeps the composer's edge.
-    const edge = await card.evaluate((e) => {
-      const probe = document.createElement("span")
-      probe.style.color = "var(--accent-orange-text)"
-      e.append(probe)
-      const orange = getComputedStyle(probe).color
-      probe.remove()
-      return getComputedStyle(e).borderTopColor === orange
-    })
-    expect(edge).toBe(phone)
+    await expect(card.getByRole("button", { name: "Skip" })).toBeVisible()
     await card.getByText("Type your own answer", { exact: true }).click()
     await card.getByLabel("Your answer").fill(`Postgres, with a read replica for the audit log, because the team runs it already ${run}`)
     await expect(card.getByText(asked)).toBeInViewport()
-    await expect(card.getByText("Nothing picked: Send skips this question.")).toHaveCount(0)
+    await expect(card.getByRole("button", { name: "Skip" })).toHaveCount(0)
     await shot("question-own-answer")
     // The step's own screenshot comes after Send; keep the card as it looks while typing.
     await page.screenshot({ path: `${process.env.OUT_DIR}/phone-chat-${phone ? "phone" : "desktop"}-open-question.png` })

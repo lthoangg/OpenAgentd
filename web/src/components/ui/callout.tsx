@@ -14,7 +14,7 @@ type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 
 const TONE: Record<Tone, string> = {
   neutral: 'border-(--color-border-subtle) bg-(--bg-card) text-(--color-text-muted)',
-  info: 'border-transparent bg-(--bg-key) text-(--color-text-2)',
+  info: 'border-transparent bg-(--bg-key) text-(--color-text)',
   success: 'border-transparent bg-(--color-success-subtle) text-(--accent-green-text)',
   warning: 'border-transparent bg-(--color-warning-subtle) text-(--accent-orange-text)',
   error: 'border-transparent bg-(--color-error-subtle) text-(--color-error)',

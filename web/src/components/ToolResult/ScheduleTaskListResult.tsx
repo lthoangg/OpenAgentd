@@ -50,7 +50,7 @@ export function ScheduleTaskListResult({ result }: { result: string }) {
 
   return (
     <div className="oa-table-wrap">
-      <table className="w-full min-w-max font-mono text-xs leading-relaxed text-(--color-text-2)">
+      <table className="w-full min-w-max font-mono text-xs leading-relaxed text-(--color-text)">
         <thead className="border-b border-(--color-border-subtle) bg-(--bg-key) text-left font-sans text-meta text-(--color-text-muted)">
           <tr>
             <th className="px-3 py-1.5 font-normal">Task</th>

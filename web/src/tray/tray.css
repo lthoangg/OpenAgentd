@@ -165,7 +165,7 @@ button:focus-visible {
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   background: var(--bg-card);
-  color: var(--color-text-2);
+  color: var(--color-text);
   font-size: 12px;
   font-weight: 400;
   transition: background-color var(--motion-instant), border-color var(--motion-instant), color var(--motion-instant);
@@ -238,7 +238,7 @@ button:focus-visible {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--color-text-2);
+  color: var(--color-text);
   text-align: left;
 }
 
@@ -344,7 +344,7 @@ button:focus-visible {
   align-items: baseline;
   gap: 6px;
   font-size: 11px;
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
 }
 
 .group-alert {
@@ -372,7 +372,7 @@ button:focus-visible {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--color-text-2);
+  color: var(--color-text);
 }
 
 .row-figures {
@@ -385,7 +385,7 @@ button:focus-visible {
 
 .row-percent {
   font-weight: 600;
-  color: var(--color-text-2);
+  color: var(--color-text);
 }
 
 .row-percent[data-tone="warn"] { color: var(--accent-orange-text); }
@@ -421,7 +421,7 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--color-text-2) 55%, transparent);
+  background: color-mix(in srgb, var(--color-text) 55%, transparent);
   transform-origin: left;
   transition: transform var(--motion-base) var(--ease-out);
 }
@@ -471,7 +471,7 @@ button:focus-visible {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--color-text-2);
+  color: var(--color-text);
 }
 
 .account-note {
@@ -482,11 +482,11 @@ button:focus-visible {
 }
 
 .account-row[data-stale] .row-figures {
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
 }
 
 .account-chev {
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
   transition: transform var(--motion-fast) var(--ease-out);
 }
 
@@ -506,7 +506,7 @@ button:focus-visible {
   gap: 6px;
   margin-bottom: 4px;
   font-size: 11px;
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
 }
 
 .account-status {
@@ -537,7 +537,7 @@ button:focus-visible {
 .line-value {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-2);
+  color: var(--color-text);
 }
 
 .line-value[data-tone="crit"] { color: var(--color-error); }
@@ -701,7 +701,7 @@ button:focus-visible {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--color-text-2);
+  color: var(--color-text);
   text-align: left;
   transition: background-color var(--motion-instant), color var(--motion-instant);
 }

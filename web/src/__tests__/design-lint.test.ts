@@ -192,7 +192,7 @@ const RULES: Rule[] = [
   },
   {
     name: 'blue-field-focus',
-    why: 'a clicked text field shows focus with a stronger edge (the subtle text tone); a blue glow on every click is not native (the ring is for keyboard focus)',
+    why: 'a clicked text field shows focus with a stronger edge (the muted text tone); a blue glow on every click is not native (the ring is for keyboard focus)',
     pattern: /(?:focus|focus-within|focus-visible):border-\(--focus-ring\)|(?:focus|focus-within):ring-(?:[1-9]|\(--focus-ring\))|(?<![\w:-])ring-\(--focus-ring\)\/\d+/g,
     allow: {},
   },
@@ -239,20 +239,8 @@ const RULES: Rule[] = [
   },
   // ── Contrast with the existing palette (DESIGN.md → Colors) ─────────────
   {
-    name: 'subtle-on-wash',
-    why: 'subtle text is AA only on the page and the sidebar; on a keycap wash, a card or a surface use text-muted',
-    pattern: /^(?=.*(?<![\w:-])text-\(--color-text-subtle\))(?=.*(?<![\w:-])bg-\(--(?:bg-key|bg-card|color-surface)\)).*$/g,
-    allow: {},
-  },
-  {
-    name: 'subtle-placeholder',
-    why: 'fields sit on surfaces and cards, where subtle falls under 4.5:1 in dark mode; placeholders use text-muted',
-    pattern: /placeholder(?:-|:text-)\(--color-text-subtle\)/g,
-    allow: {},
-  },
-  {
     name: 'dimmed-text',
-    why: 'a text tone at partial alpha drops under AA (muted at 60% is 2.5:1); step down the text ramp (text-2 → muted → subtle) instead',
+    why: 'a text tone at partial alpha drops under AA (muted at 60% is 2.5:1); use text-muted instead',
     pattern: /(?<![\w-])(?:[\w-]+:)*(?:text|placeholder)-\(--color-text(?:-[\w-]+)?\)\/\d+/g,
     allow: {},
   },

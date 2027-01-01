@@ -126,7 +126,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
           data-run-chip=""
           onClick={() => (open ? close() : ui().openRunPicker('model'))}
           className={cn(
-            'relative touch-hit flex h-8 min-w-0 shrink items-center gap-1.5 rounded-full px-2.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant)',
+            'relative touch-hit flex h-8 min-w-0 shrink items-center gap-1.5 rounded-full px-2.5 text-xs text-(--color-text) transition-colors duration-(--motion-instant)',
             'hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text)',
             'disabled:cursor-not-allowed disabled:opacity-50',
             'pointer-coarse:h-9',
@@ -221,7 +221,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
     <div
       data-run-chip=""
       className={cn(
-        'flex min-w-0 shrink items-center text-xs text-(--color-text-2) phone:text-subhead',
+        'flex min-w-0 shrink items-center text-xs text-(--color-text) phone:text-subhead',
         '@max-[520px]:max-w-[11rem] @max-[520px]:flex-col @max-[520px]:items-start @max-[520px]:leading-tight',
       )}
     >

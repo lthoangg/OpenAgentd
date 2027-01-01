@@ -167,14 +167,14 @@ function TurnRow({
             aria-label={`Open turn from ${when}${turn.error ? ', failed' : ''}`}
             className="rounded-xs text-left focus-visible:outline-offset-1"
           >
-            <span className="block text-(--color-text-2) tabular-nums">{formatDateTime(new Date(turn.start_ms))}</span>
+            <span className="block text-(--color-text-muted) tabular-nums">{formatDateTime(new Date(turn.start_ms))}</span>
             <span className="block text-meta leading-tight text-(--color-text-muted)">{when}</span>
           </button>
         </span>
       </td>
-      {showAgent && <td className={`${TD} max-w-36 truncate text-(--color-text-2)`}>{turn.agent_name ?? '-'}</td>}
+      {showAgent && <td className={`${TD} max-w-36 truncate text-(--color-text-muted)`}>{turn.agent_name ?? '-'}</td>}
       {showWorkspace && (
-        <td className={`${TD} max-w-44 truncate text-(--color-text-2)`}>
+        <td className={`${TD} max-w-44 truncate text-(--color-text-muted)`}>
           {turn.workspace === undefined ? '-' : workspaceName(turn.workspace)}
         </td>
       )}
@@ -183,7 +183,7 @@ function TurnRow({
           {model ? <ModelId id={model} /> : '-'}
         </td>
       )}
-      <td className={`${TD} text-right tabular-nums text-(--color-text-2)`}>{formatMs(turn.duration_ms)}</td>
+      <td className={`${TD} text-right tabular-nums text-(--color-text-muted)`}>{formatMs(turn.duration_ms)}</td>
       <td className={`${TD} text-right font-mono text-meta tabular-nums text-(--color-text-muted)`}>
         {formatCompact(turn.input_tokens)} / {formatCompact(turn.output_tokens)}
       </td>
@@ -194,7 +194,7 @@ function TurnRow({
         <StatusChip status={turn.error ? STATUS.failed : STATUS.done} />
       </td>
       <td className="w-8 px-2 py-2 text-right">
-        <ChevronRight size={14} aria-hidden="true" className="inline text-(--color-text-subtle) transition-colors group-hover:text-(--color-text-muted)" />
+        <ChevronRight size={14} aria-hidden="true" className="inline text-(--color-text-muted) transition-colors group-hover:text-(--color-text-muted)" />
       </td>
     </tr>
   )
@@ -223,7 +223,7 @@ function TurnCard({
         className="flex min-h-14 w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:-outline-offset-2"
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="text-(--color-text-2) tabular-nums">
+          <span className="text-(--color-text-muted) tabular-nums">
             {formatDateTime(new Date(turn.start_ms))} <span className="text-(--color-text-muted)">· {when}</span>
           </span>
           <StatusChip status={turn.error ? STATUS.failed : STATUS.done} />

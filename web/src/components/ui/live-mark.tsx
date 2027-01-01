@@ -23,8 +23,8 @@ export function LiveMark({ label, className }: {
       aria-hidden={label ? undefined : true}
       className={cn('relative inline-flex size-1.5 shrink-0', className)}
     >
-      <span className="oa-live-ring absolute inset-0 rounded-full bg-(--color-text-2)" />
-      <span className="relative size-1.5 rounded-full bg-(--color-text-2)" />
+      <span className="oa-live-ring absolute inset-0 rounded-full bg-(--color-text)" />
+      <span className="relative size-1.5 rounded-full bg-(--color-text)" />
     </span>
   )
 }

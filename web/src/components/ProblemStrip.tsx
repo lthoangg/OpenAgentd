@@ -11,7 +11,7 @@ import type { Problem } from '@/stores/useProblemStripStore'
 const TONE: Record<Problem['severity'], string> = {
   error: 'bg-(--color-error-subtle) text-(--color-diff-del-text)',
   warn: 'bg-(--accent-orange-soft) text-(--accent-orange-text)',
-  info: 'bg-(--bg-key) text-(--color-text-2)',
+  info: 'bg-(--bg-key) text-(--color-text)',
 }
 
 export function ProblemStrip({ strip }: { strip: Problem }) {

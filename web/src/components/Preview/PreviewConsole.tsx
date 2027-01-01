@@ -88,7 +88,7 @@ export function PreviewConsole({ entries, onSend, onClear, onClose }: {
               key={index}
               className={cn(
                 'border-b border-(--color-border-subtle) py-0.5 break-words whitespace-pre-wrap',
-                entry.level === 'error' ? 'text-(--color-error)' : entry.level === 'warn' ? 'text-(--accent-orange-text)' : 'text-(--color-text-2)',
+                entry.level === 'error' ? 'text-(--color-error)' : entry.level === 'warn' ? 'text-(--accent-orange-text)' : 'text-(--color-text)',
               )}
             >
               {entry.message}

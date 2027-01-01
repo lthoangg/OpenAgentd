@@ -96,7 +96,7 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
         return (
           <div key={idx} className={`flex min-w-0 items-stretch ${lineBg} ${lineText}`}>
             {/* Line Numbers */}
-            <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-subtle)">
+            <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-muted)">
               <span className="w-9 py-0.5 pr-1.5">{line.num}</span>
             </div>
             {/* Code Line */}
@@ -157,7 +157,7 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
           setExpanded(!expanded)
         }}
         // A file header is text only: path, then +/- and the status word.
-        className="flex w-full shrink-0 items-center gap-1.5 border-b border-(--color-border) px-3 py-1 pointer-coarse:min-h-9 text-left font-mono text-xs text-(--color-text-2) transition-colors hover:text-(--color-text)"
+        className="flex w-full shrink-0 items-center gap-1.5 border-b border-(--color-border) px-3 py-1 pointer-coarse:min-h-9 text-left font-mono text-xs text-(--color-text-muted) transition-colors hover:text-(--color-text)"
         aria-expanded={expanded}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} diff for ${path}`}
       >
@@ -280,7 +280,7 @@ export function DiffView({ toolName, args, result, onCollapse }: DiffViewProps) 
   } else if (model?.kind === 'raw') {
     viewContent =
       model.variant === 'patch' ? (
-        <pre className="overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y p-3 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text-2) [overflow-wrap:anywhere]">
+        <pre className="overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y p-3 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text) [overflow-wrap:anywhere]">
           {model.text}
         </pre>
       ) : (

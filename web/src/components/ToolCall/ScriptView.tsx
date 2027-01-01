@@ -32,13 +32,13 @@ function CallLine({ call }: { call: ScriptCall }) {
       data-call-status={call.status}
       className={cn(
         'grid grid-cols-[0.875rem_auto_minmax(0,1fr)_auto] items-baseline gap-x-1.5',
-        call.status === 'cancelled' && 'text-(--color-text-subtle) line-through',
+        call.status === 'cancelled' && 'text-(--color-text-muted) line-through',
       )}
     >
       <span aria-hidden="true" className="text-(--color-text-muted)">→</span>
       {/* A running call: a light sweeps over its name and target, as over a running step's. */}
       <span className={running ? 'oa-shimmer' : call.status === 'error' ? 'text-(--color-error)' : 'text-(--color-text)'}>{call.name}</span>
-      <span className={cn('truncate', running ? 'oa-shimmer' : 'text-(--color-text-2)')}>
+      <span className={cn('truncate', running ? 'oa-shimmer' : 'text-(--color-text)')}>
         {call.target}
         {running && <span className="sr-only"> running</span>}
       </span>
@@ -82,7 +82,7 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
       {code === null && source && (
         <div>
           <SectionHeader label={source.file ? `code · ${source.file}` : 'code'} controls={controls} onCollapse={onCollapse} />
-          <p className="bg-(--bg-input) px-3 py-2.5 font-mono text-xs text-(--color-text-2)">{source.label}</p>
+          <p className="bg-(--bg-input) px-3 py-2.5 font-mono text-xs text-(--color-text)">{source.label}</p>
         </div>
       )}
       {!listed && (calls.length > 0 || (done && run)) && (
@@ -92,7 +92,7 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
             {calls.map((call, i) => (
               <CallLine key={i} call={call} />
             ))}
-            {run && run.more > 0 && <li className="text-(--color-text-subtle)">… {run.more} more</li>}
+            {run && run.more > 0 && <li className="text-(--color-text-muted)">… {run.more} more</li>}
           </ol>
         </div>
       )}

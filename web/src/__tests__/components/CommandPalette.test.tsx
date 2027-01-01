@@ -1103,10 +1103,10 @@ describe("CommandPalette — grouped results", () => {
     expect(within(screen.getByRole("group", { name: "Sessions" })).getByText("app · 3h")).toBeTruthy()
   })
 
-  it("styles the headings as the one menu group label (regular, subtle meta) and keeps them out of the rows", () => {
+  it("styles the headings as the one menu group label (regular, muted meta) and keeps them out of the rows", () => {
     const { container } = render(palette())
     const heading = screen.getByText("Sessions")
-    expect(heading.className).toContain("text-meta text-(--color-text-subtle)")
+    expect(heading.className).toContain("text-meta text-(--color-text-muted)")
     expect(heading.className).not.toContain("font-medium")
     expect(heading.hasAttribute("data-idx")).toBe(false)
     expect(screen.queryByRole("button", { name: "Sessions" })).toBeNull()

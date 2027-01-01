@@ -35,7 +35,7 @@ export function DesignFeedbackStrip({ items, onRemove, below = false }: { items:
                     <div className="flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text)">
                       <MousePointerClick size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
                       <span>{designFeedbackSummary(feedback)}</span>
-                      <span className="max-w-40 truncate font-mono text-meta text-(--color-text-subtle)">{shortWhere(feedback.where)}</span>
+                      <span className="max-w-40 truncate font-mono text-meta text-(--color-text-muted)">{shortWhere(feedback.where)}</span>
                     </div>
                   }
                 />
@@ -69,7 +69,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
       <p className="flex min-w-0 items-center gap-1.5 text-(--color-text-muted)">
         <MousePointerClick size={12} className="shrink-0" aria-hidden="true" />
         <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
-        <span className="min-w-0 truncate font-mono text-meta text-(--color-text-subtle)">
+        <span className="min-w-0 truncate font-mono text-meta text-(--color-text-muted)">
           {shortWhere(feedback.where)}
           {feedback.device ? ` · ${feedback.device}` : ''}
         </span>
@@ -81,7 +81,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
             <li key={item.n} className="flex gap-2">
               <PinNumber n={item.n} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-meta text-(--color-text-subtle)">
+                <p className="truncate font-mono text-meta text-(--color-text-muted)">
                   {item.element}
                   {item.text ? ` "${item.text}"` : ''}
                   {item.page ? ` · ${item.page}` : ''}

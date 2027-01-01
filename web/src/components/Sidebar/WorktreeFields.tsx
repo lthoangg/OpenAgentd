@@ -12,9 +12,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 /** Names and branches are typed as code; 16px on a touch phone so iOS does not zoom. */
 const INPUT_CLASS = 'font-mono'
 /** The label column: every label the same size, tone and width, so the values line up. */
-const LABEL_CLASS = 'text-xs text-(--color-text-2)'
+const LABEL_CLASS = 'text-xs text-(--color-text-muted)'
 /** A value shown as text: the path or branch, cut at the end with the full one in its tooltip. */
-const VALUE_CLASS = 'block min-w-0 truncate font-mono text-xs text-(--color-text-2)'
+const VALUE_CLASS = 'block min-w-0 truncate font-mono text-xs text-(--color-text)'
 
 /** The branch the server gives a worktree named ``name`` when none is sent (``worktrees.rs``: slug, then ``openagentd/``). */
 export function defaultWorktreeBranch(name: string): string {

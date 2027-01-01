@@ -12,7 +12,7 @@ export type Reachability = 'connected' | 'connecting' | 'unreachable'
 
 const DOT: Record<Reachability, string> = {
   connected: 'bg-(--accent-green-text)',
-  connecting: 'oa-breathe bg-(--color-text-subtle)',
+  connecting: 'oa-breathe bg-(--color-text-muted)',
   unreachable: 'bg-(--color-error)',
 }
 

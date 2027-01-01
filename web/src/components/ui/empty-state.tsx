@@ -76,7 +76,7 @@ export function EmptyState({
       <div data-empty-state="compact" className={cn('flex flex-col items-start gap-1.5', className)}>
         <div className="flex min-w-0 items-center gap-1.5">
           <EmptyStateIcon icon={icon} tone={tone} compact />
-          <p className="min-w-0 text-xs text-(--color-text-2) [overflow-wrap:anywhere]">{title}</p>
+          <p className="min-w-0 text-xs text-(--color-text) [overflow-wrap:anywhere]">{title}</p>
         </div>
         {body && <p className="text-meta text-(--color-text-muted) [overflow-wrap:anywhere]">{body}</p>}
         {action}

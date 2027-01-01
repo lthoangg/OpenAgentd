@@ -18,7 +18,7 @@ function toneDotClass(tone: string | null): string | null {
   if (tone === 'ok' || tone === 'success') return 'bg-(--accent-green-text)'
   if (tone === 'warn' || tone === 'warning') return 'bg-(--accent-orange-text)'
   if (tone === 'error') return 'bg-(--color-error)'
-  if (tone === 'info') return 'bg-(--color-text-2)'
+  if (tone === 'info') return 'bg-(--color-text-muted)'
   return null
 }
 
@@ -56,7 +56,7 @@ export function PluginStatusChips({ workspace, sessionId }: PluginStatusChipsPro
             onClick={clickable ? handleClick : undefined}
             title={item.tooltip ?? label}
             className={cn(
-              'h-6 gap-1.5 rounded-full px-2 text-xs text-(--color-text-2) hover:text-(--color-text)',
+              'h-6 gap-1.5 rounded-full px-2 text-xs text-(--color-text-muted) hover:text-(--color-text)',
               !clickable && 'cursor-default opacity-100',
             )}
           >

@@ -54,7 +54,7 @@ function categoryDotClass(cat: SpanCategory): string {
     case 'title':
       return 'bg-(--color-marker-pink)'
     default:
-      return 'bg-(--color-text-subtle)'
+      return 'bg-(--color-text-muted)'
   }
 }
 

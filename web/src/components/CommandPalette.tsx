@@ -655,7 +655,7 @@ export function CommandPalette({
                 type="button"
                 onClick={widenScope}
                 aria-label="Files only. Search everything instead"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta text-(--color-text-2) transition-colors hover:text-(--color-text)"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta text-(--color-text) transition-colors"
               >
                 <span>Files</span>
                 <X size={12} className="shrink-0" aria-hidden="true" />
@@ -697,7 +697,7 @@ export function CommandPalette({
               <div className="flex flex-col items-center justify-center gap-1 px-4 py-8 text-center" role="status">
                 <p className="text-xs text-(--color-text-muted)">{emptyLabel}</p>
                 {query.trim() && (
-                  <p className="text-meta text-(--color-text-subtle)">Try searching for another keyword or path</p>
+                  <p className="text-meta text-(--color-text-muted)">Try searching for another keyword or path</p>
                 )}
               </div>
             ) : (
@@ -711,7 +711,7 @@ export function CommandPalette({
                     <p
                       id={domId(section.key)}
                       role="presentation"
-                      className="px-2.5 pb-1 pt-2 text-meta text-(--color-text-subtle) select-none"
+                      className="px-2.5 pb-1 pt-2 text-meta text-(--color-text-muted) select-none"
                     >
                       {section.heading}
                     </p>

@@ -98,7 +98,7 @@ function SearchBar({
             : 'flex min-h-10 items-center gap-1.5 rounded-control border border-(--color-border) bg-(--bg-input) md:min-h-8 pointer-coarse:min-h-9 phone:min-h-(--phone-control)',
           // Focus strengthens the edge, as on the Input primitive
           'transition-colors',
-          'focus-within:border-(--color-text-subtle)',
+          'focus-within:border-(--color-text-muted)',
         )}
       >
         {/* Search icon — non-interactive, purely decorative */}
@@ -143,7 +143,7 @@ function SearchBar({
             onClick={handleClear}
             className={cn(
               'mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md md:h-5 md:w-5',
-              'text-(--color-text-subtle) transition-colors',
+              'text-(--color-text-muted) transition-colors',
               'hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               '',
             )}
@@ -157,7 +157,7 @@ function SearchBar({
           <span
             aria-live="polite"
             aria-atomic="true"
-            className="mr-2.5 shrink-0 font-mono phone:font-sans text-xs md:text-meta tabular-nums text-(--color-text-subtle) select-none"
+            className="mr-2.5 shrink-0 font-mono phone:font-sans text-xs md:text-meta tabular-nums text-(--color-text-muted) select-none"
           >
             {count === 1 ? '1 item' : `${count} items`}
           </span>

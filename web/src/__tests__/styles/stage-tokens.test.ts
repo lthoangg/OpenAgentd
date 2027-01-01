@@ -47,8 +47,8 @@ describe('Stage colour roles', () => {
   const dark = block(':root.dark')
   const light = block(':root.light')
 
-  it('lists fifteen roles', () => {
-    expect(roles().map((r) => r.role)).toHaveLength(15)
+  it('lists fourteen roles', () => {
+    expect(roles().map((r) => r.role)).toHaveLength(14)
   })
 
   for (const r of roles()) {

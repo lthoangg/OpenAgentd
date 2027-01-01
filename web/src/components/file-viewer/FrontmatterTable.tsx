@@ -32,11 +32,11 @@ export function FrontmatterTable({ fields, raw }: { fields: FrontmatterField[] |
             <tr key={`${index}-${field.key}`} className="border-(--color-border-subtle) not-last:border-b">
               <th
                 scope="row"
-                className="w-[28%] max-w-48 bg-(--bg-key) px-2.5 py-1.5 text-left align-top font-mono font-normal break-words text-(--color-text-2)"
+                className="w-[28%] max-w-48 bg-(--bg-key) px-2.5 py-1.5 text-left align-top font-mono font-normal break-words text-(--color-text-muted)"
               >
                 {field.key}
               </th>
-              <td className="min-w-0 px-2.5 py-1.5 align-top text-(--color-text-2)">
+              <td className="min-w-0 px-2.5 py-1.5 align-top text-(--color-text)">
                 <FieldValue value={field.value} />
               </td>
             </tr>
@@ -48,7 +48,7 @@ export function FrontmatterTable({ fields, raw }: { fields: FrontmatterField[] |
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="w-full border-t border-(--color-border-subtle) px-2.5 py-1 text-left text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)"
+          className="w-full border-t border-(--color-border-subtle) px-2.5 py-1 text-left text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
         >
           {expanded ? 'Show fewer fields' : `Show all ${fields.length} fields`}
         </button>
@@ -77,7 +77,7 @@ function FieldValue({ value }: { value: FrontmatterValue }) {
 
 function RawYaml({ text }: { text: string }) {
   return (
-    <pre className="max-h-48 overflow-auto rounded-control bg-(--bg-key) px-2 py-1.5 font-mono text-xs whitespace-pre text-(--color-text-2)">
+    <pre className="max-h-48 overflow-auto rounded-control bg-(--bg-key) px-2 py-1.5 font-mono text-xs whitespace-pre text-(--color-text)">
       {text}
     </pre>
   )

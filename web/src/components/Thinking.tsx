@@ -40,7 +40,7 @@ export function Thinking({ content, isStreaming = false }: ThinkingProps) {
     <div className="my-1 min-w-0" data-thinking>
       <div
         data-thinking-trace
-        className="selectable-text mt-1 mb-2 min-w-0 space-y-2 font-mono text-xs leading-relaxed text-(--color-text-2) [overflow-wrap:anywhere]"
+        className="selectable-text mt-1 mb-2 min-w-0 space-y-2 font-mono text-xs leading-relaxed text-(--color-text-muted) [overflow-wrap:anywhere]"
       >
         {sections.map((s, i) => (
           <div key={i} className="min-w-0">

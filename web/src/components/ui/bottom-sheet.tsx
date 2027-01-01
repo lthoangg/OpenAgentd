@@ -344,7 +344,7 @@ function SheetHandle({ ref, ...props }: React.HTMLAttributes<HTMLDivElement> & {
       aria-hidden="true"
       style={{ touchAction: 'none' }}
     >
-      <span className="h-1 w-9 rounded-full bg-(--color-text-subtle)" />
+      <span className="h-1 w-9 rounded-full bg-(--color-text-muted)" />
     </div>
   )
 }

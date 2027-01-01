@@ -112,7 +112,7 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
           const el = e.currentTarget
           followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK
         }}
-        className="h-full scroll-y px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-(--color-text-2) selectable-text"
+        className="h-full scroll-y px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-(--color-text) selectable-text"
       >
         <span data-command-line="" className="block text-(--color-text)">
           <span className="select-none text-(--color-text-muted)">$ </span>

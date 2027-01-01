@@ -222,7 +222,7 @@ export function AccountComputerRows({
     }
     const stopped = (
       <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-xs leading-relaxed text-(--color-text-2)">{BUILTIN_STOPPED_COMPUTERS}</p>
+        <p className="min-w-0 flex-1 text-xs leading-relaxed text-(--color-text)">{BUILTIN_STOPPED_COMPUTERS}</p>
         {onStartBuiltin ? (
           <Button type="button" variant="secondary" size="sm" onClick={() => { void start() }} disabled={starting}>
             Start
@@ -240,7 +240,7 @@ export function AccountComputerRows({
   if (cannotOpen && only !== 'in_use') {
     return group(
       <div data-account-note="" className={ROW_PAD}>
-        <p className="text-xs leading-relaxed text-(--color-text-2)">{CANNOT_OPEN_COMPUTERS}</p>
+        <p className="text-xs leading-relaxed text-(--color-text)">{CANNOT_OPEN_COMPUTERS}</p>
       </div>,
     )
   }

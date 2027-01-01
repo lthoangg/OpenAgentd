@@ -91,17 +91,17 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
           <CopyButton label="Copy commit ID" size="toolbar" text={commit.sha} className="-mt-1 -mr-1" />
         </div>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta text-(--color-text-muted)">
-          <span className="font-mono text-(--color-text-subtle)">{commit.short_sha}</span>
+          <span className="font-mono text-(--color-text-muted)">{commit.short_sha}</span>
           <span>{commit.author_name}</span>
           <span>{formatCommitTime(commit.timestamp)}</span>
           {refs.map((ref) => (
-            <span key={ref} title={ref} className="max-w-full truncate rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-1 font-mono text-(--color-text-2)">
+            <span key={ref} title={ref} className="max-w-full truncate rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-1 font-mono text-(--color-text-muted)">
               {ref}
             </span>
           ))}
         </div>
         {commit.body && (
-          <p className="mt-2 whitespace-pre-wrap break-words text-meta leading-relaxed text-(--color-text-2)">{commit.body}</p>
+          <p className="mt-2 whitespace-pre-wrap break-words text-meta leading-relaxed text-(--color-text-muted)">{commit.body}</p>
         )}
       </header>
       {commitDiff.isLoading ? (
@@ -109,7 +109,7 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
       ) : commitDiff.isError ? (
         <LoadError message="Couldn't load commit changes." onRetry={() => void commitDiff.refetch()} retrying={commitDiff.isFetching} className="m-3" />
       ) : files.length === 0 ? (
-        <p className="px-3 py-4 text-xs text-(--color-text-subtle)">No files changed in this commit.</p>
+        <p className="px-3 py-4 text-xs text-(--color-text-muted)">No files changed in this commit.</p>
       ) : (
         files.map((file) => {
           const open = !isCollapsed(file.path)
@@ -120,11 +120,11 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
                 type="button"
                 onClick={() => toggle(file.path)}
                 aria-expanded={open}
-                className="sticky top-0 z-2 flex h-(--spacing-list-row) w-full items-center gap-2 bg-(--bg-card) px-3 text-left text-xs text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+                className="sticky top-0 z-2 flex h-(--spacing-list-row) w-full items-center gap-2 bg-(--bg-card) px-3 text-left text-xs text-(--color-text) hover:bg-(--color-fill-hover)"
               >
                 <ChevronRight
                   size={12}
-                  className={cn('shrink-0 text-(--color-text-subtle) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+                  className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
                   aria-hidden="true"
                 />
                 <FileTypeIcon name={file.path} size={13} />
@@ -133,7 +133,7 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
               </button>
               {open && (body
                 ? <DiffPreview diff={body} autoScroll={false} />
-                : <p className="px-3 py-2 text-meta text-(--color-text-subtle)">No diff body for this file.</p>)}
+                : <p className="px-3 py-2 text-meta text-(--color-text-muted)">No diff body for this file.</p>)}
             </section>
           )
         })

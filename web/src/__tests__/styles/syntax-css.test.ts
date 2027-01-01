@@ -24,9 +24,9 @@ describe('syntax colours (index.css)', () => {
     expect(colourOf('deleted')).toBe('--color-diff-del-text')
   })
 
-  it('sets meta lines and inline code in the second ink, not an error red', () => {
-    expect(colourOf('meta')).toBe('--color-text-2')
-    expect(colourOf('code-inline')).toBe('--color-text-2')
+  it('sets meta lines and inline code in ink, not an error red', () => {
+    expect(colourOf('meta')).toBe('--color-text')
+    expect(colourOf('code-inline')).toBe('--color-text')
   })
 
   it('keeps variables in the function colour', () => {

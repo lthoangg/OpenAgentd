@@ -25,7 +25,7 @@ export function TerminalSteerPad({ direction }: { direction: SteerDirection }) {
       className="pointer-events-none absolute right-2 top-2 z-20 grid size-16 grid-cols-3 grid-rows-3 rounded-surface bg-(--bg-card) shadow-(--shadow-depth)"
     >
       {ARROWS.map(({ direction: d, Icon, cell }) => (
-        <Icon key={d} className={cn('size-3.5 place-self-center', cell, d === direction ? 'text-(--color-text)' : 'text-(--color-text-subtle)')} />
+        <Icon key={d} className={cn('size-3.5 place-self-center', cell, d === direction ? 'text-(--color-text)' : 'text-(--color-text-muted)')} />
       ))}
     </div>
   )

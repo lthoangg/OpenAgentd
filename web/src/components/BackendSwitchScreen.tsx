@@ -27,7 +27,7 @@ export function BackendSwitchMessage({ target }: { target: BackendSwitchTarget }
       <p className="text-sm text-(--color-text-muted)">
         Switching to <span className="text-(--color-text)">{target.name}</span>…
       </p>
-      {target.detail && <p className="max-w-full break-all text-xs text-(--color-text-subtle)">{target.detail}</p>}
+      {target.detail && <p className="max-w-full break-all text-xs text-(--color-text-muted)">{target.detail}</p>}
     </div>
   )
 }

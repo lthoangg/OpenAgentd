@@ -143,7 +143,7 @@ export function TerminalTabButton({
                 }}
                 className={cn(dockTabButtonClass(true), 'flex-1')}
               >
-                {running && <Loader2 data-terminal-running="" size={12} className="shrink-0 animate-spin text-(--color-text-2)" aria-hidden="true" />}
+                {running && <Loader2 data-terminal-running="" size={12} className="shrink-0 animate-spin text-(--color-text-muted)" aria-hidden="true" />}
                 {/* Words, as the other views' tabs: only paths and shas are mono. */}
                 <span className="truncate">{meta.title}</span>
               </LongPressButton>

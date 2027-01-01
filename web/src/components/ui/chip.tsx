@@ -18,8 +18,8 @@ import { cn } from '@/lib/utils'
 export type { ChipTone }
 
 const SOFT: Record<ChipTone, string> = {
-  neutral: 'bg-(--bg-key) text-(--color-text-2)',
-  info: 'bg-(--bg-key) text-(--color-text-2)',
+  neutral: 'bg-(--bg-key) text-(--color-text-muted)',
+  info: 'bg-(--bg-key) text-(--color-text-muted)',
   success: 'bg-(--color-success-subtle) text-(--accent-green-text)',
   warning: 'bg-(--color-warning-subtle) text-(--accent-orange-text)',
   error: 'bg-(--color-error-subtle) text-(--color-error)',

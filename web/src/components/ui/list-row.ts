@@ -6,23 +6,18 @@
  * press does not, since the click selects the row at once.
  */
 
-/** Row geometry; callers add tone, or use ``listRowClass``. */
+/** Row geometry and its ink; callers add a surface, or use ``listRowClass``. */
 export const LIST_ROW_GEOMETRY =
-  'flex h-(--spacing-list-row) w-full min-w-0 items-center gap-1.5 rounded-control px-1.5 text-left text-xs'
+  'flex h-(--spacing-list-row) w-full min-w-0 items-center gap-1.5 rounded-control px-1.5 text-left text-xs text-(--color-text)'
 
 /** Background for a row (or the wrapper of a row with inline actions). */
 export function listRowSurface(current = false): string {
   return current ? 'bg-(--bg-key)' : 'hover:bg-(--color-fill-hover) pointer-coarse:active:bg-(--bg-key)'
 }
 
-/** Text tone: current rows are ink, the rest step down and lift on hover. */
-export function listRowText(current = false): string {
-  return current ? 'text-(--color-text)' : 'text-(--color-text-2) hover:text-(--color-text)'
-}
-
 /** A complete clickable row. */
 export function listRowClass({ current = false }: { current?: boolean } = {}): string {
-  return `${LIST_ROW_GEOMETRY} transition-colors ${listRowSurface(current)} ${listRowText(current)}`
+  return `${LIST_ROW_GEOMETRY} transition-colors ${listRowSurface(current)}`
 }
 
 /**
@@ -33,7 +28,7 @@ export function listRowClass({ current = false }: { current?: boolean } = {}): s
  * `:focus-visible` one.
  */
 export const ROW_ACTION =
-  'flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:active:bg-(--bg-key) phone:size-(--phone-control)'
+  'flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:active:bg-(--bg-key) phone:size-(--phone-control)'
 
 /** A text action inside a list row (e.g. "Show all"), sized like `ROW_ACTION`. */
 export const ROW_TEXT_ACTION =

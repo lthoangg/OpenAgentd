@@ -138,8 +138,8 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
         className={cn(
           'w-full min-w-0 border text-(--color-text) outline-none transition-colors',
           phone
-            ? 'h-10 rounded-full border-transparent bg-(--bg-key) px-4 text-center text-xs focus:border-(--color-text-subtle) focus:text-left'
-            : 'h-8 rounded-xs border-(--color-border) bg-(--bg-input) px-2 font-mono text-xs focus:border-(--color-text-subtle) pointer-coarse:h-9',
+            ? 'h-10 rounded-full border-transparent bg-(--bg-key) px-4 text-center text-xs focus:border-(--color-text-muted) focus:text-left'
+            : 'h-8 rounded-xs border-(--color-border) bg-(--bg-input) px-2 font-mono text-xs focus:border-(--color-text-muted) pointer-coarse:h-9',
           // At rest the parts below are drawn in place of the text; the value stays for assistive tech.
           !focused && 'text-transparent',
           errorChip && (phone ? 'pr-24' : 'pr-20'),
@@ -171,7 +171,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
       {loading && (
         // Safari's way: a thin sweep along the field's bottom edge.
         <div role="progressbar" aria-label="Loading page" className={cn('pointer-events-none absolute bottom-px h-0.5 overflow-hidden rounded-full', phone ? 'inset-x-4' : 'inset-x-px')}>
-          <div className="oa-loading-bar h-full w-2/5 rounded-full bg-(--color-text-2)/60" />
+          <div className="oa-loading-bar h-full w-2/5 rounded-full bg-(--color-text)/60" />
         </div>
       )}
       {suggestions.length > 0 && (

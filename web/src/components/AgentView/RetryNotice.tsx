@@ -52,7 +52,7 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
     ? `${String(attempt ?? '?')}/${maxAttempts}`
     : String(attempt ?? '?')
   const error = [statusCode, cut ? 'Reply cut off' : errorType].filter((v) => v !== undefined && v !== null && v !== '').map(String).join(' ')
-  const modelName = model ? <ModelName id={model} className="align-bottom text-(--color-text-2)" /> : 'the model'
+  const modelName = model ? <ModelName id={model} className="align-bottom text-(--color-text)" /> : 'the model'
   return (
     <div
       role="status"

@@ -89,7 +89,7 @@ describe('borderless controls', () => {
     expect(css).toMatch(/@media \(hover: hover\)\s*\{\s*\.oa-menu-item:hover/)
   })
 
-  it('keeps one hairline on text fields, stepping to the subtle text tone on focus', () => {
+  it('keeps one hairline on text fields, stepping to the muted text tone on focus', () => {
     const { getByRole } = render(
       <>
         <Input aria-label="Name" />
@@ -104,7 +104,7 @@ describe('borderless controls', () => {
       // The border tone (border-subtle all but vanished on a dark card, 1.15:1);
       // focus takes a 3:1 edge (border-strong was 2.25:1).
       expect(classes).toContain('border-(--color-border)')
-      expect(classes).toContain('focus:border-(--color-text-subtle)')
+      expect(classes).toContain('focus:border-(--color-text-muted)')
     }
   })
 })

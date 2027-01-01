@@ -127,7 +127,7 @@ function Percent({ raw, suffix }: { raw: number; suffix?: string }) {
 }
 
 function Meta({ children }: { children: string }) {
-  return <p className="text-meta text-(--color-text-subtle) tabular-nums">{children}</p>
+  return <p className="text-meta text-(--color-text-muted) tabular-nums">{children}</p>
 }
 
 function UsageRow({
@@ -221,7 +221,7 @@ function SpendRow({
             aria-label={label}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-x-1.5 text-meta text-(--color-text-subtle) tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-1.5 text-meta text-(--color-text-muted) tabular-nums">
           <span><Percent raw={rawPercent} suffix=" used" /></span>
           {typeof spend.remaining === 'number' && (
             <>
@@ -291,7 +291,7 @@ function CreditsRow({
           <span>{text}</span>
           {showBalance && (
             <>
-              <span className="text-(--color-text-subtle)">·</span>
+              <span className="text-(--color-text-muted)">·</span>
               <span>{credits.balance}</span>
             </>
           )}
@@ -312,7 +312,7 @@ function PeriodRow({ label, periodEndAt, now }: { label: string; periodEndAt?: n
           <span>Usage period available</span>
           {periodEnd && (
             <>
-              <span className="text-(--color-text-subtle)">·</span>
+              <span className="text-(--color-text-muted)">·</span>
               <span>{periodEnd}</span>
             </>
           )}
@@ -463,8 +463,8 @@ export function UsagePanel({
       {(updated || plan || hasResets || footnote) && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {updated && <span className="text-meta text-(--color-text-subtle)">{updated}</span>}
-            {footnote && <span className="text-meta text-(--color-text-subtle)">{footnote}</span>}
+            {updated && <span className="text-meta text-(--color-text-muted)">{updated}</span>}
+            {footnote && <span className="text-meta text-(--color-text-muted)">{footnote}</span>}
             {plan && <Chip>{plan}</Chip>}
           </div>
           {hasResets && (

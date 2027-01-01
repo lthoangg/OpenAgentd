@@ -11,7 +11,7 @@ import { planCommentsSummary, type PlanCommentsBlock } from './plan-comments-blo
 
 function Revision({ revision }: { revision: number | null }) {
   if (revision == null) return null
-  return <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-subtle)">rev {revision}</span>
+  return <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">rev {revision}</span>
 }
 
 /** The composer's chip: one per message, its x hands the comments back to the plan. */

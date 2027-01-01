@@ -57,10 +57,10 @@ function Group({ title, count, children, collapsible = false }: { title: string;
     <>
       {collapsible && <ChevronRight size={12} aria-hidden="true" className="transition-transform duration-(--motion-fast) ease-(--ease-out) group-open/grp:rotate-90" />}
       <span className="truncate">{title}</span>
-      <span className="ml-auto font-sans text-(--color-text-subtle)">{count}</span>
+      <span className="ml-auto font-sans text-(--color-text-muted)">{count}</span>
     </>
   )
-  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-2)'
+  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-muted)'
   if (collapsible) {
     return (
       <details className="group/grp overflow-hidden rounded-surface border border-(--color-border-subtle)">
@@ -191,7 +191,7 @@ export function SpanDetailPanel({
 
         <div className="mt-4 flex items-center justify-between">
           <h4 className="text-meta text-(--color-text-muted)">
-            Attributes <span className="text-(--color-text-subtle)">{attrCount}</span>
+            Attributes <span className="text-(--color-text-muted)">{attrCount}</span>
           </h4>
           <Button variant="secondary" size="xs" onClick={copyJson}>
             Copy as JSON

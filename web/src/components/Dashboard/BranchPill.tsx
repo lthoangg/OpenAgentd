@@ -67,8 +67,8 @@ export function BranchPill({
       data-dashboard-node={node.key}
       data-selected={selected || undefined}
       className={cn(
-        'flex h-9 min-w-0 items-center rounded-md border bg-(--bg-card) font-mono text-xs text-(--color-text-2) transition-[opacity,border-color] duration-(--motion-fast) phone:h-10 phone:text-subhead',
-        selected ? 'border-(--color-text-2)' : needsYou ? 'border-(--accent-orange-text)/55' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle)',
+        'flex h-9 min-w-0 items-center rounded-md border bg-(--bg-card) font-mono text-xs text-(--color-text) transition-[opacity,border-color] duration-(--motion-fast) phone:h-10 phone:text-subhead',
+        selected ? 'border-(--color-text)' : needsYou ? 'border-(--accent-orange-text)/55' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle)',
         dimmed && 'opacity-55',
         className,
       )}

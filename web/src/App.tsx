@@ -297,7 +297,7 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
         >
           {useAnotherComputer}
           {/* The clipboard refused: the report on screen, to select by hand. */}
-          {copyState === 'failed' && details && <p className="max-w-full font-mono text-xs break-words whitespace-pre-wrap text-(--color-text-2) select-text">{details}</p>}
+          {copyState === 'failed' && details && <p className="max-w-full font-mono text-xs break-words whitespace-pre-wrap text-(--color-text) select-text">{details}</p>}
         </Splash>
       )}
       <AppBackendDialog open={backendDialogOpen} onOpenChange={onBackendDialogOpenChange} prefill={backendPrefill} />

@@ -109,14 +109,14 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
         </div>
       </Field>
       <TestOutcome result={test.result} />
-      <p className="text-meta text-(--color-text-subtle)">
+      <p className="text-meta text-(--color-text-muted)">
         Get a key at{' '}
         <a href={meta.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
           {meta.site}
         </a>
         . Kept with your other keys on this computer.
       </p>
-      {meta.note && <p className="text-meta text-(--color-text-subtle)">{meta.note}</p>}
+      {meta.note && <p className="text-meta text-(--color-text-muted)">{meta.note}</p>}
       {key.saved && !key.env_pinned && (
         <div>
           <Button type="button" size="sm" variant="danger" disabled={save.isPending} onClick={() => setConfirmRemove(true)}>

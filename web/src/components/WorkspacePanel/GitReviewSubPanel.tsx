@@ -54,7 +54,7 @@ function ChangedFileDiff({ workspace, path }: { workspace: string; path: string 
   if (diff.isError) {
     return <LoadError message="Couldn't load the diff." onRetry={() => void diff.refetch()} retrying={diff.isFetching} className="m-3" />
   }
-  if (!body) return <p className="px-3 py-3 text-xs text-(--color-text-subtle)">No diff body for this file.</p>
+  if (!body) return <p className="px-3 py-3 text-xs text-(--color-text-muted)">No diff body for this file.</p>
   return (
     <>
       {diff.data?.truncated && <p className={NOTICE_CLASS}>This diff is too large to show in full.</p>}
@@ -115,7 +115,7 @@ const ChangedFileRow = memo(function ChangedFileRow({
                   const at = menuPointFor(e.currentTarget)
                   openMenu(at.clientX, at.clientY)
                 }}
-                className={cn(CHANGED_FILE_BUTTON_CLASS, selected ? 'text-(--color-accent)' : 'text-(--color-text-2)')}
+                className={cn(CHANGED_FILE_BUTTON_CLASS, selected ? 'text-(--color-accent)' : 'text-(--color-text)')}
                 aria-label={`${expanded ? 'Collapse' : 'Expand'} diff for ${file.path}`}
                 aria-expanded={expanded}
               >
@@ -219,7 +219,7 @@ function GitReviewSubPanelView({
         <button
           type="button"
           onClick={() => setShownRows((n) => n + CHANGED_ROWS_PAGE)}
-          className={cn('flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:text-(--color-text) focus-key:bg-(--color-fill-hover)', listRowSurface())}
+          className={cn('flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-muted) outline-none hover:text-(--color-text) focus-key:bg-(--color-fill-hover)', listRowSurface())}
         >
           Show {Math.min(hiddenRows, CHANGED_ROWS_PAGE).toLocaleString()} more ({hiddenRows.toLocaleString()} not shown)
         </button>

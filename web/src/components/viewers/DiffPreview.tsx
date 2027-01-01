@@ -26,7 +26,7 @@ import { findShortcut, ViewerFind } from './ViewerFind'
 const ROW_HEIGHT_PX = 22
 
 const SEPARATOR_CLASS = 'flex min-w-0 items-center select-none border-y border-(--color-border)/20 bg-(--bg-page)'
-const SEPARATOR_TEXT_CLASS = 'min-w-0 px-3 py-0.5 text-xs md:text-meta text-(--color-text-subtle) [overflow-wrap:anywhere]'
+const SEPARATOR_TEXT_CLASS = 'min-w-0 px-3 py-0.5 text-xs md:text-meta text-(--color-text-muted) [overflow-wrap:anywhere]'
 
 export function DiffPreview({ diff, autoScroll = true, wrap = true, layout = 'unified', findable = false, findRequest = 0 }: {
   diff: string
@@ -160,7 +160,7 @@ function DiffRowView({ index, row, wrap, measure, gutter }: {
         line.kind === 'del' && 'bg-(--color-diff-del-bg) text-(--color-diff-del-text)',
       )}
     >
-      <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta phone:text-meta text-(--color-text-subtle)">
+      <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta phone:text-meta text-(--color-text-muted)">
         <span className="py-0.5 pr-1.5 whitespace-nowrap" style={{ width: gutter }}>{line.lineNo}</span>
       </div>
       <DiffMark kind={line.kind} />
@@ -186,7 +186,7 @@ function SplitHalf({ kind, lineNo, text, gutter, divider = false }: { kind: 'add
         kind === 'empty' && 'bg-(--bg-page)',
       )}
     >
-      <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-subtle)">
+      <div data-find-skip="" className="flex shrink-0 select-none border-r border-(--color-border)/40 bg-inherit text-right text-xs md:text-meta text-(--color-text-muted)">
         <span className="py-0.5 pr-1.5 whitespace-nowrap" style={{ width: gutter }}>{lineNo}</span>
       </div>
       <DiffMark kind={kind === 'empty' ? 'ctx' : kind} />

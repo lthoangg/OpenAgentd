@@ -84,7 +84,7 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
       // A failure keeps the dialog open; the page shows it.
       onConfirm={onSignOut}
     >
-      <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+      <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text)">
         {next && onMakeApprover && (
           <p>
             <Button variant="primary" size="sm" pending={promoting} onClick={() => { void promote() }}>

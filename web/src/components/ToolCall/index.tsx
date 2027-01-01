@@ -448,7 +448,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           )}
           {!looksRunning && visibleHeader && (
-            <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
+            <span className="min-w-0 truncate font-mono text-(--color-text)">{visibleHeader}</span>
           )}
           {/* A file edit's lines added and removed sit right after what it
               changed; the time stays at the right edge. */}

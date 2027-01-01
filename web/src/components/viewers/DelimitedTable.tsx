@@ -98,7 +98,7 @@ export function DelimitedTable({ name, ext, content, scrollKey, findOpen, onFind
     </span>
   ))
   const rowNumber = (value: string) => (
-    <span className="box-content shrink-0 select-none py-1 pl-3 pr-1 text-right tabular-nums text-(--color-text-subtle)" style={{ width: `${numberCh}ch` }} aria-hidden="true" data-find-skip="">
+    <span className="box-content shrink-0 select-none py-1 pl-3 pr-1 text-right tabular-nums text-(--color-text-muted)" style={{ width: `${numberCh}ch` }} aria-hidden="true" data-find-skip="">
       {value}
     </span>
   )
@@ -137,7 +137,7 @@ export function DelimitedTable({ name, ext, content, scrollKey, findOpen, onFind
       )}
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-auto overscroll-contain text-xs text-(--color-text-2)"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain text-xs text-(--color-text)"
         data-scroll-capture="true"
         tabIndex={-1}
       >

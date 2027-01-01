@@ -90,7 +90,7 @@ export function useGoalsPart(): SettingsPart {
             fullWidth={false}
             className="h-9 w-20 md:w-24 no-spin text-right tabular-nums"
           />
-          <span className="text-xs text-(--color-text-2)">turns</span>
+          <span className="text-xs text-(--color-text-muted)">turns</span>
         </PanelRow>
         <PanelRow
           label="Allow questions during goals"

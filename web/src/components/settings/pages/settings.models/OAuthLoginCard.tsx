@@ -187,7 +187,7 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
       )}
     >
       <div className="min-w-0 space-y-3">
-        <p className="text-xs text-(--color-text-2)">
+        <p className="text-xs text-(--color-text)">
           {credentialId
             ? `Sign in with the same account${accountLabel ? ` (${accountLabel})` : ''}.`
             : hasAccounts

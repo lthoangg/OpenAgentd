@@ -101,7 +101,7 @@ function QueuedSenderChip({ sender }: { sender: QueuedSender }) {
     <button
       type="button"
       onClick={() => requestOpenSession({ sessionId: sender.sessionId, workspace: sender.workspace })}
-      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-1.5 text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) pointer-coarse:min-h-9"
+      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-1.5 text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
       title={`Sent by the agent in ${sender.workspace || sender.workspaceName}`}
       aria-label={`Open the sending session in ${sender.workspaceName}`}
       data-sent-from
@@ -175,12 +175,12 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
           </div>
         </div>
         {sender ? (
-          <span className="flex max-w-full flex-wrap items-center justify-end pr-6 text-meta text-(--color-text-subtle)">
+          <span className="flex max-w-full flex-wrap items-center justify-end pr-6 text-meta text-(--color-text-muted)">
             <QueuedSenderChip sender={sender} />
             <span>· {label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
           </span>
         ) : (
-          <span className="pr-8 text-meta text-(--color-text-subtle)">{label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
+          <span className="pr-8 text-meta text-(--color-text-muted)">{label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
         )}
       </div>
     </div>

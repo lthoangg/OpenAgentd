@@ -239,7 +239,7 @@ export function ModelSetupCard({
                 <CheckCircle2 size={14} className="shrink-0 text-(--accent-green-text)" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-(--accent-green-text) [overflow-wrap:anywhere]">{text.title}</p>
-                  <p className="text-meta text-(--color-text-2)">{text.detail}</p>
+                  <p className="text-meta text-(--color-text-muted)">{text.detail}</p>
                 </div>
                 <Button
                   size="sm"

@@ -31,8 +31,8 @@ type RowStatus = 'running' | 'ready' | 'missing' | 'off'
 const DOT: Record<RowStatus, string> = {
   running: 'bg-(--accent-green-text)',
   ready: 'border border-(--color-text-muted)',
-  missing: 'border border-dashed border-(--color-text-subtle)',
-  off: 'border border-(--color-text-subtle)',
+  missing: 'border border-dashed border-(--color-text-muted)',
+  off: 'border border-(--color-text-muted)',
 }
 
 function rowStatus(lang: LspLanguage, enabled: boolean): RowStatus {
@@ -95,10 +95,10 @@ function LanguageRow({ lang, enabled, downloads }: { lang: LspLanguage; enabled:
         <p className={TEXT.hint}>{lang.extensions.join(' ')}</p>
       </div>
       <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-1">
-        <p className={cn('font-mono text-code', 'text-(--color-text-2)')}>
+        <p className={cn('font-mono text-code', 'text-(--color-text)')}>
           {lang.servers.map((s, i) => (
             <span key={s.name}>
-              {i > 0 && <span className="text-(--color-text-subtle)"> · </span>}
+              {i > 0 && <span className="text-(--color-text-muted)"> · </span>}
               <code>{s.name}</code>
             </span>
           ))}
@@ -106,10 +106,7 @@ function LanguageRow({ lang, enabled, downloads }: { lang: LspLanguage; enabled:
         {missing ? <MissingLine lang={lang} downloads={downloads} /> : <p className={cn('mt-0.5', TEXT.hint)}>{sourceWords(lang)}</p>}
       </div>
       <p
-        className={cn(
-          'col-start-2 row-start-1 flex items-center gap-1.5 self-start pt-0.5 text-meta whitespace-nowrap md:col-start-3',
-          status === 'running' ? 'text-(--color-text-2)' : status === 'missing' ? 'text-(--color-text-subtle)' : 'text-(--color-text-muted)',
-        )}
+        className="col-start-2 row-start-1 flex items-center gap-1.5 self-start pt-0.5 text-meta whitespace-nowrap text-(--color-text-muted) md:col-start-3"
       >
         <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', DOT[status])} />
         {statusWord(status, lang.running)}

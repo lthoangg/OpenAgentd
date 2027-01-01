@@ -58,7 +58,7 @@ export function ErrorCard({ title, message, details, onRetry, onSwitchModel }: {
           </div>
         )}
       >
-        {body && <p className="break-words text-(--color-text-2)">{body}</p>}
+        {body && <p className="break-words text-(--color-text)">{body}</p>}
       </Callout>
     </div>
   )

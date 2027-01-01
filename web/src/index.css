@@ -36,7 +36,7 @@
  * is a shell or template variable. Meta lines and inline code are ink, not an
  * error red; a deleted diff line is the diff red. */
 .th-meta,
-.th-code-inline                  { color: var(--color-text-2); }
+.th-code-inline                  { color: var(--color-text); }
 .th-deleted                      { color: var(--color-diff-del-text); }
 
 /* Command output (utils/output-highlight): only what a reader scans for. */
@@ -1435,7 +1435,7 @@ html[data-app-hidden="true"] *::after {
   margin-left: 1px;
   vertical-align: -0.15em;
   border-radius: 1px;
-  background: var(--color-text-2);
+  background: var(--color-text);
   animation: oa-caret-blink var(--motion-glacial) steps(1) infinite;
 }
 @keyframes oa-caret-blink {
@@ -1460,7 +1460,7 @@ html[data-app-hidden="true"] *::after {
   color: var(--color-text);
 }
 .oa-prose h5, .oa-prose h6 { font-size: 0.875em; }
-.oa-prose h6 { color: var(--color-text-2); }
+.oa-prose h6 { color: var(--color-text); }
 .oa-prose ul, .oa-prose ol {
   padding-left: 1.5em;
   margin-bottom: 0.75em;
@@ -1587,7 +1587,7 @@ html[data-app-hidden="true"] *::after {
   overflow-wrap: break-word;
 }
 .oa-prose th {
-  color: var(--color-text-2);
+  color: var(--color-text);
   background: var(--bg-key);
 }
 
@@ -1738,8 +1738,8 @@ html[data-app-hidden="true"] *::after {
  * words (a background, so it follows wrapped lines in reading order). */
 .oa-strike {
   background-image: linear-gradient(
-    color-mix(in srgb, var(--color-text-subtle) 60%, transparent),
-    color-mix(in srgb, var(--color-text-subtle) 60%, transparent)
+    color-mix(in srgb, var(--color-text-muted) 60%, transparent),
+    color-mix(in srgb, var(--color-text-muted) 60%, transparent)
   );
   background-repeat: no-repeat;
   background-position: 0 55%;
@@ -1792,7 +1792,7 @@ html[data-app-hidden="true"] *::after {
   animation: oa-fade-in var(--motion-base) var(--ease-out) var(--motion-fast) backwards;
 }
 .oa-prose strong { color: var(--color-text); font-weight: 600; }
-.oa-prose em     { color: var(--color-text-2); font-style: italic; }
+.oa-prose em     { color: var(--color-text); font-style: italic; }
 
 /*
  * Reading column of the Plan and Side questions tabs in a maximized dock.

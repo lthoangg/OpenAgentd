@@ -161,7 +161,7 @@ export function SessionCard({
             {time && <span className="shrink-0 font-mono phone:font-sans text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
           <span className="flex min-w-0 items-baseline gap-1.5 font-mono phone:font-sans text-meta">
-            {session.handle && <span className={cn('text-(--color-text-subtle)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
+            {session.handle && <span className={cn('text-(--color-text-muted)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
             <span className={cn('min-w-0 truncate', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
           </span>
         </span>
@@ -181,17 +181,17 @@ export function SessionCard({
           <div className="flex min-w-0 items-center gap-2">
             <StatusRing state={session.state} size="sm" />
             <span className="min-w-0 flex-1 truncate text-xs font-semibold text-(--color-text)">{session.title}</span>
-            {session.handle && <span className="shrink-0 font-mono phone:font-sans text-meta text-(--color-text-subtle)">{session.handle}</span>}
+            {session.handle && <span className="shrink-0 font-mono phone:font-sans text-meta text-(--color-text-muted)">{session.handle}</span>}
           </div>
           <p className={cn('mt-1 whitespace-pre-wrap break-words pl-5 font-mono phone:font-sans text-meta', needsYou ? 'text-(--color-text)' : 'text-(--color-text-muted)')}>{nowLine}</p>
           {session.now?.tail && (
-            <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-1.5 font-mono text-meta text-(--color-text-2)">{session.now.tail}</pre>
+            <pre data-dashboard-tail="" className="mt-2 max-h-20 overflow-hidden whitespace-pre-wrap break-all rounded-md bg-(--bg-key) px-2 py-1.5 font-mono text-meta text-(--color-text)">{session.now.tail}</pre>
           )}
           <div className="mt-2.5 flex items-center gap-1.5">
             <Button size="xs" variant={session.ask ? 'secondary' : 'primary'} onClick={() => actions.open(session.id)}>Open</Button>
             {canStop && <Button size="xs" variant="secondary" onClick={() => actions.stop(session)}>Stop</Button>}
             {git && <Button size="xs" variant="secondary" onClick={() => actions.showChanges(session.id)}>Changes</Button>}
-            <span className="ml-auto text-meta text-(--color-text-subtle)">esc close</span>
+            <span className="ml-auto text-meta text-(--color-text-muted)">esc close</span>
           </div>
         </div>
       )}

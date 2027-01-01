@@ -3,7 +3,7 @@
  *
  * Design language lifted from the inputs in AppBackendDialog:
  *   --bg-input surface · 1px border hairline · text-xs · natural height ·
- *   focus steps the edge to the subtle text tone (3:1+) · no hover border jump
+ *   focus steps the edge to the muted text tone (3:1+) · no hover border jump
  *
  * No base-ui. Plain <input> only.
  *
@@ -59,7 +59,7 @@ function Input({ className, ref, fullWidth = true, compact = false, ...props }: 
         'outline-none transition-colors focus:outline-none',
         // A clicked field shows focus the composer's way: a stronger edge,
         // no blue glow (the blue ring marks keyboard focus).
-        'focus:border-(--color-text-subtle)',
+        'focus:border-(--color-text-muted)',
         // States
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-invalid:border-(--color-error) aria-invalid:ring-2 aria-invalid:ring-(--color-error)/20',

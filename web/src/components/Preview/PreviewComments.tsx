@@ -74,7 +74,7 @@ export function PreviewCommentComposer({
       className={cn('rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-2', anchor ? 'shadow-(--shadow-depth) absolute z-20' : 'm-2 max-w-md shrink-0')}
       style={anchor ? { top, left, width } : undefined}
     >
-      <p className="mb-1.5 truncate font-mono text-meta leading-relaxed text-(--color-text-subtle)">
+      <p className="mb-1.5 truncate font-mono text-meta leading-relaxed text-(--color-text-muted)">
         {elementLabel(element)}
         {element.text ? ` ${element.text}` : ''}
       </p>
@@ -164,11 +164,11 @@ export function PreviewCommentList({
             </span>
             <div className="min-w-0 flex-1">
               {editing?.id === comment.id ? (
-                <p className="truncate font-mono text-meta text-(--color-text-subtle)">{elementLabel(comment.element)} {comment.element.text}</p>
+                <p className="truncate font-mono text-meta text-(--color-text-muted)">{elementLabel(comment.element)} {comment.element.text}</p>
               ) : (
                 // The whole comment is the way to its pin on the page.
                 <button type="button" aria-label={`Show comment ${comment.n} on the page`} onClick={() => onShow(comment.n)} className="block w-full min-w-0 rounded-xs text-left">
-                  <span className="block truncate font-mono text-meta text-(--color-text-subtle)">{elementLabel(comment.element)} {comment.element.text}</span>
+                  <span className="block truncate font-mono text-meta text-(--color-text-muted)">{elementLabel(comment.element)} {comment.element.text}</span>
                   <span className="mt-0.5 line-clamp-3 block text-xs leading-relaxed break-words whitespace-pre-wrap text-(--color-text)">{comment.text}</span>
                 </button>
               )}

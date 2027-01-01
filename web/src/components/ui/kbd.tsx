@@ -20,7 +20,7 @@ export const KBD_CLASS =
 
 const KBD_TONE = {
   /** On a card or the page. */
-  wash: 'bg-(--bg-key) text-(--color-text-2)',
+  wash: 'bg-(--bg-key) text-(--color-text-muted)',
   /** On a strip that is already the wash. */
   card: 'bg-(--bg-card) text-(--color-text-muted)',
 } as const

@@ -79,9 +79,9 @@ export function CompactionDivider({ state, error, summary, sessionId, isStreamin
 
       <Collapsible open={pinned}>
         {/* Rendered as plain assistant-style prose (no card chrome): same look
-            as a regular assistant text block, just dimmed via --color-text-2
+            as a regular assistant text block, just dimmed via --color-text-muted
             to signal it is a derived/system artefact rather than a fresh reply. */}
-        <div id={bodyId} className="text-sm text-(--color-text-2)">
+        <div id={bodyId} className="text-sm text-(--color-text-muted)">
           <MarkdownBlock content={content} sessionId={sessionId} isStreaming={effectiveIsStreaming} />
         </div>
         <button

@@ -178,7 +178,7 @@ export function noticeCopy(notice: CloudNotice, retryAfter?: number | null): Not
 export const groupCode = (code: string) => (code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code)
 
 export function Body({ children }: { children: ReactNode }) {
-  return <div className="space-y-3 text-xs leading-relaxed text-(--color-text-2)">{children}</div>
+  return <div className="space-y-3 text-xs leading-relaxed text-(--color-text)">{children}</div>
 }
 
 export function ClosingCopy({ deletesAt }: { deletesAt: number | null }) {

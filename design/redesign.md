@@ -50,7 +50,6 @@ is "look at this" (Needs you, Plan, warnings), Error is failed.
 | Line | #2C231A | #E9E3D9 | `--color-border-subtle` |
 | Line strong | #3A2F23 | #DCD4C6 | `--color-border` |
 | Ink | #F5EBD8 | #1C1712 | `--color-text` |
-| Ink 2 | #D3C5AD | #473D33 | `--color-text-2` |
 | Muted | #AF9F85 | #6B5F51 | `--color-text-muted` |
 | Primary | #F5EBD8 | #241E18 | `--bg-send` |
 | Live | #7CC2F0 | #3B82C2 | `--accent-blue` |

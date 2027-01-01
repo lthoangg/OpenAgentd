@@ -15,7 +15,7 @@ import { foldText } from '@/lib/text/fold-text'
  * (``data-highlighted``), whether the keys or a moving pointer put it there,
  * so a parked pointer never lights a second row (``oa-menu-item-keyed``).
  */
-const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed text-(--color-text-2)')
+const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed text-(--color-text)')
 
 interface PickerOption {
   path: string

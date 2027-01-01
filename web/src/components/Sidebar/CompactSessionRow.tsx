@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { SessionResponse } from '@/api/types'
 import { SessionStatusMark, type SessionStatus } from './SessionStatusMark'
 import { sessionListTitle } from './helpers'
-import { LIST_ROW_GEOMETRY, listRowSurface, listRowText } from '@/components/ui/list-row'
+import { LIST_ROW_GEOMETRY, listRowSurface } from '@/components/ui/list-row'
 
 /** The workspace a row outside the tree belongs to, in its meta slot. */
 export function WorkspaceName({ name }: { name: string }) {
@@ -42,7 +42,7 @@ export function CompactSessionRow({
       onClick={onSelect}
       aria-current={isCurrent ? 'page' : undefined}
       data-sidebar-session={walkable ? '' : undefined}
-      className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowSurface(isCurrent)} ${listRowText(isCurrent || status !== 'idle')}`}
+      className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowSurface(isCurrent)}`}
     >
       <SessionStatusMark status={status} />
       <span className="min-w-0 flex-1 truncate">

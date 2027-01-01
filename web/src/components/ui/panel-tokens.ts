@@ -43,7 +43,7 @@ export const TEXT = {
   /** Helper text below a control. */
   hint: 'text-meta leading-relaxed text-pretty text-(--color-text-muted)',
   /** Lowest-emphasis metadata. */
-  subtle: 'text-meta leading-relaxed text-pretty text-(--color-text-subtle)',
+  subtle: 'text-meta leading-relaxed text-pretty text-(--color-text-muted)',
 } as const
 
 /** Padding for a row inside a panel card. */

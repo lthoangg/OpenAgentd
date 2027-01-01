@@ -138,7 +138,7 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
           <DialogTitle>{number ? copy.number : copy.title}</DialogTitle>
           <DialogDescription>{number ? copy.why : copy.body}</DialogDescription>
         </DialogHeader>
-        <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+        <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text)">
           {number ? (
             <p className="text-center font-mono text-stat font-semibold tabular-nums text-(--color-text)" aria-label="Number to tap">{number}</p>
           ) : (

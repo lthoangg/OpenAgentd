@@ -48,7 +48,7 @@ const SWATCH_CLASS = cn(
 
 /** Row actions stay visible (they are the only way to edit); muted until the row is hovered. */
 const ROW_ACTION_CLASS = cn(
-  'text-(--color-text-subtle) transition-colors duration-(--motion-instant)',
+  'text-(--color-text-muted) transition-colors duration-(--motion-instant)',
   'group-hover/row:text-(--color-text-muted) hover:text-(--color-text)',
 )
 
@@ -98,7 +98,7 @@ function ColorField({ value, onChange, onValidChange }: {
       <div
         className={cn(
           'flex h-9 items-center gap-2 rounded-control border bg-(--bg-input) pr-2.5 pl-2 transition-colors sm:w-36',
-          invalid ? 'border-(--color-error) ring-2 ring-(--color-error)/20' : 'border-(--color-border) focus-within:border-(--color-text-subtle)',
+          invalid ? 'border-(--color-error) ring-2 ring-(--color-error)/20' : 'border-(--color-border) focus-within:border-(--color-text-muted)',
         )}
       >
         <input
@@ -292,7 +292,7 @@ export function WorkspaceGroupsSettings() {
                   {members.length > 0 && (
                     <ul className="contents" aria-label={`Members of ${group.name}`}>
                       {members.map((repo) => (
-                        <li key={repo.path} title={repo.path} className="inline-flex h-7 items-center gap-1 rounded-full bg-(--bg-key) pr-1 pl-2.5 text-xs text-(--color-text-2) pointer-coarse:h-9 pointer-coarse:pr-0">
+                        <li key={repo.path} title={repo.path} className="inline-flex h-7 items-center gap-1 rounded-full bg-(--bg-key) pr-1 pl-2.5 text-xs text-(--color-text) pointer-coarse:h-9 pointer-coarse:pr-0">
                           <span className="max-w-40 truncate">{repo.name}</span>
                           <button
                             type="button"

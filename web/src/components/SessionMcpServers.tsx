@@ -69,9 +69,9 @@ function rowAction(server: ServerStatus): string | null {
 }
 
 const STATUS_TEXT: Record<ChipTone, string> = {
-  success: 'text-(--color-text-subtle)',
-  neutral: 'text-(--color-text-subtle)',
-  info: 'text-(--color-text-subtle)',
+  success: 'text-(--color-text-muted)',
+  neutral: 'text-(--color-text-muted)',
+  info: 'text-(--color-text-muted)',
   warning: 'text-(--accent-orange-text)',
   error: 'text-(--color-error)',
 }
@@ -124,8 +124,8 @@ function RowShell({
           <span className={cn('shrink-0', STATUS_TEXT[status.tone])}>{status.label}</span>
           {detail && (
             <>
-              <span aria-hidden="true" className="text-(--color-text-subtle)">·</span>
-              <span className={cn('min-w-0 truncate', status.tone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-subtle)')} title={detailTitle ?? detail}>
+              <span aria-hidden="true" className="text-(--color-text-muted)">·</span>
+              <span className={cn('min-w-0 truncate', status.tone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-muted)')} title={detailTitle ?? detail}>
                 {detail}
               </span>
             </>
@@ -411,7 +411,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
         <div className="flex items-center justify-between gap-2 py-0.5 pl-2">
           <h3 className="text-meta text-(--color-text-muted)">
             Connectors
-            {count > 0 && <span className="ml-1.5 text-(--color-text-subtle)">{count}</span>}
+            {count > 0 && <span className="ml-1.5 text-(--color-text-muted)">{count}</span>}
           </h3>
           {manage}
         </div>

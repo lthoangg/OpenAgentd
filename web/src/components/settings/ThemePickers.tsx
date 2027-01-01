@@ -29,7 +29,7 @@ interface ThemeOption {
 }
 
 /** Only the active row is lit, whether the keys or the pointer put it there. */
-const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed gap-2 text-(--color-text-2)')
+const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed gap-2 text-(--color-text)')
 
 function revealOption(id: string) {
   document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' })

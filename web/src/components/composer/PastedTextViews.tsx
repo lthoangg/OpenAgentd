@@ -47,7 +47,7 @@ function Peek({ paste, onChange, onPutBack, onDone, touch }: PeekActions & { pas
         autoCorrect="off"
         autoCapitalize="off"
         className={cn(
-          'block w-full resize-none rounded-control bg-(--bg-page) px-2.5 py-2 font-mono text-meta leading-relaxed text-(--color-text-2) outline-none',
+          'block w-full resize-none rounded-control bg-(--bg-page) px-2.5 py-2 font-mono text-meta leading-relaxed text-(--color-text) outline-none',
           touch ? 'h-[50dvh]' : 'h-64',
         )}
       />
@@ -73,7 +73,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
       <ClipboardPaste size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate">{pastedTextSummary(paste)}</span>
-        <span className="truncate font-mono text-meta text-(--color-text-subtle)">{pastedTextFirstLine(paste)}</span>
+        <span className="truncate font-mono text-meta text-(--color-text-muted)">{pastedTextFirstLine(paste)}</span>
       </span>
     </button>
   )
@@ -169,12 +169,12 @@ export function PastedTextCard({ paste, openKey }: { paste: PastedText; openKey?
       >
         <ClipboardPaste size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
         <span className="shrink-0">{pastedTextSummary(paste)}</span>
-        <span className="min-w-0 flex-1 truncate font-mono text-meta text-(--color-text-subtle)">{open ? size(paste) : pastedTextFirstLine(paste)}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-meta text-(--color-text-muted)">{open ? size(paste) : pastedTextFirstLine(paste)}</span>
         <ChevronRight size={12} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-90')} />
       </button>
       <Collapsible open={open}>
         <div id={bodyId} className="border-t border-(--color-border-subtle)">
-          <pre className="max-h-50 overflow-auto px-3 py-2 font-mono text-meta leading-relaxed whitespace-pre text-(--color-text-2)">{paste.text}</pre>
+          <pre className="max-h-50 overflow-auto px-3 py-2 font-mono text-meta leading-relaxed whitespace-pre text-(--color-text)">{paste.text}</pre>
           <div className="flex justify-end border-t border-(--color-border-subtle) px-1.5 py-1">
             <CopyButton label="Copy pasted text" text={paste.text} />
           </div>

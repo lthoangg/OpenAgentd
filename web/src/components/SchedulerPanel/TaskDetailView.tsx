@@ -243,7 +243,7 @@ export function TaskDetailView({
           </DetailRow>
           <DetailRow label="Replies go to" long>
             {sessionLabel ?? (
-              <span className="break-all font-mono text-(--color-text-2)">{task.session_id}</span>
+              <span className="break-all font-mono text-(--color-text)">{task.session_id}</span>
             )}
           </DetailRow>
           <DetailRow label="When" long>

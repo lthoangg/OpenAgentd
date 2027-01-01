@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { sessionPrefetchProps } from '@/lib/session-prefetch-row'
 import { useComposerDraftPreview } from '@/lib/composer-drafts'
 import { SessionStatusMark, sessionStateWord, sessionStatus } from './SessionStatusMark'
-import { LIST_ROW_GEOMETRY, ROW_ACTION, listRowSurface, listRowText, rowActionsReveal } from '@/components/ui/list-row'
+import { LIST_ROW_GEOMETRY, ROW_ACTION, listRowSurface, rowActionsReveal } from '@/components/ui/list-row'
 import { SwipeRow, type SwipeAction } from '@/components/phone/SwipeRow'
 import { cn } from '@/lib/utils'
 import { useSidebarPage } from './SidebarPageContext'
@@ -241,7 +241,7 @@ function SessionRowView({
                   e.preventDefault()
                   onSessionContextActions(session, e)
                 }}
-                className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowText(isCurrent)}`}
+                className={`${LIST_ROW_GEOMETRY} transition-colors`}
               >
                 <SessionStatusMark status={status} />
                 <AnimatedTitle
@@ -485,7 +485,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
     <div
       data-draft-session
       aria-current="page"
-      className={`${LIST_ROW_GEOMETRY} ${listRowSurface(true)} ${listRowText(true)}`}
+      className={`${LIST_ROW_GEOMETRY} ${listRowSurface(true)}`}
     >
       <span className="size-3 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">New session</span>

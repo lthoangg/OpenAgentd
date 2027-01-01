@@ -131,7 +131,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             aria-pressed={dragging}
             title="Drag to reorder"
             className={cn(
-              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-7',
+              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-muted) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-7',
               dragging && 'bg-(--bg-key) text-(--color-text)',
             )}
           >
@@ -148,7 +148,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
           </div>
           {/* Wraps in full: cut short, a description had no way to be read. */}
           <p className="mt-0.5 text-meta leading-snug text-pretty text-(--color-text-muted)">{describe(source)}</p>
-          {source.cooling && on && <p className="text-meta text-(--color-text-subtle)">{source.cooling.reason}</p>}
+          {source.cooling && on && <p className="text-meta text-(--color-text-muted)">{source.cooling.reason}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2 md:gap-3">
           <Button
@@ -182,7 +182,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             placeholder="Choose the model that searches"
             disabled={saving}
           />
-          <p className="text-meta text-(--color-text-subtle)">
+          <p className="text-meta text-(--color-text-muted)">
             {options.length ? 'A small, fast model is enough.' : <>Add a {source.provider_label ?? ''} model in <SettingsPageLink to="models" /> first.</>}
           </p>
         </div>

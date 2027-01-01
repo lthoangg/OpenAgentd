@@ -235,7 +235,7 @@ export function InputComposerSuggestions({
   // A phone: 44pt rows in body size, a name over a two-line description (mockup J3).
   const optionClass = (active: boolean) =>
     `flex w-full items-center rounded-control px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs'} ${
-      active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)'
+      active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)'
     }`
 
   const categoryBadge = (category?: string) =>
@@ -293,9 +293,9 @@ export function InputComposerSuggestions({
                       {slash}
                       {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                       <span>{suffix}</span>
-                      {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
+                      {cmd.argumentHint && <span className="text-(--color-text-muted)"> {cmd.argumentHint}</span>}
                     </span>
-                    {cmd.description && <span className="line-clamp-2 text-xs text-(--color-text-2)">{cmd.description}</span>}
+                    {cmd.description && <span className="line-clamp-2 text-xs text-(--color-text-muted)">{cmd.description}</span>}
                   </span>
                 ) : (
                   <>
@@ -303,9 +303,9 @@ export function InputComposerSuggestions({
                       {slash}
                       {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                       <span>{suffix}</span>
-                      {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
+                      {cmd.argumentHint && <span className="text-(--color-text-muted)"> {cmd.argumentHint}</span>}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-(--color-text-2)">
+                    <span className="min-w-0 flex-1 truncate text-(--color-text-muted)">
                       {cmd.description}
                     </span>
                     {cmd.shortcut && <MenuShortcut>{shortcut(cmd.shortcut)}</MenuShortcut>}
@@ -374,7 +374,7 @@ export function InputComposerSuggestions({
                 className={`${optionClass(active)} gap-3`}
               >
                 <span className="shrink-0 font-mono text-xs text-(--color-accent)">#{cmd.label}</span>
-                <span className="min-w-0 flex-1 truncate text-(--color-text-2)">{cmd.description}</span>
+                <span className="min-w-0 flex-1 truncate text-(--color-text-muted)">{cmd.description}</span>
                 {categoryBadge(cmd.category)}
               </button>
             )

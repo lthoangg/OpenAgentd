@@ -6,7 +6,7 @@
 import { Folder } from 'lucide-react'
 import { workspaceLabel } from '@/utils/workspace'
 import { Button } from '@/components/ui/button'
-import { LIST_ROW_GEOMETRY, listRowSurface, listRowText } from '@/components/ui/list-row'
+import { LIST_ROW_GEOMETRY, listRowSurface } from '@/components/ui/list-row'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -106,7 +106,7 @@ export function OpenWorkspaceView({
                 {parentPath && (
                   <button
                     type="button"
-                    className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
+                    className={cn(LIST_ROW_GEOMETRY, listRowSurface())}
                     onClick={() => browse(parentPath)}
                   >
                     <span className="min-w-0 truncate">Up one folder</span>
@@ -126,7 +126,7 @@ export function OpenWorkspaceView({
                   <button
                     type="button"
                     key={dir.path}
-                    className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
+                    className={cn(LIST_ROW_GEOMETRY, listRowSurface())}
                     onClick={() => browse(dir.path)}
                   >
                     <Folder size={12} className="shrink-0" aria-hidden="true" />

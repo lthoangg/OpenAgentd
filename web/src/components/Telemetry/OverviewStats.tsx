@@ -28,7 +28,7 @@ function splitUnit(text: string): [string, string | null] {
 function Pair({ k, words = false, children }: { k: string; words?: boolean; children: ReactNode }) {
   return (
     <span className="whitespace-nowrap">
-      <span className={cn(!words && 'font-mono', 'text-(--color-text-subtle)')}>{k}</span>{' '}
+      <span className={cn(!words && 'font-mono', 'text-(--color-text-muted)')}>{k}</span>{' '}
       <span className="font-mono text-(--color-text-muted)">{children}</span>
     </span>
   )
@@ -55,7 +55,7 @@ function OverviewStat({
   return (
     <Stat label={definition ? <Term definition={definition}>{label}</Term> : label} detail={detail} detailTone={detailTone}>
       <span className="flex min-w-0 items-baseline gap-1 font-mono tabular-nums">
-        {valueKey && number !== '-' && <span className="text-meta text-(--color-text-subtle)">{valueKey}</span>}
+        {valueKey && number !== '-' && <span className="text-meta text-(--color-text-muted)">{valueKey}</span>}
         <span className="text-stat font-semibold">{number}</span>
         {unit && <span className="text-xs text-(--color-text-muted)">{unit}</span>}
       </span>
@@ -81,13 +81,13 @@ export function SpendTile({ data, days, spend24h, chart }: { data: Headline; day
         <p className="font-mono text-stat font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>
         {/* One fact per line: side by side the two amounts read as one. */}
         {days > 1 && spend24h !== undefined && (
-          <p className="text-meta leading-snug text-(--color-text-subtle)">{`${formatSpend(spend24h)} in the last 24 hours`}</p>
+          <p className="text-meta leading-snug text-(--color-text-muted)">{`${formatSpend(spend24h)} in the last 24 hours`}</p>
         )}
-        <p className="text-meta leading-snug text-(--color-text-subtle)">
+        <p className="text-meta leading-snug text-(--color-text-muted)">
           {data.turns > 0 ? `${formatSpend(data.spendPerTurn)} per turn` : 'No turns in this range'}
         </p>
         {data.agentSpend > 0 && data.spend > 0 && (
-          <p className="text-meta leading-snug text-(--color-text-subtle)">
+          <p className="text-meta leading-snug text-(--color-text-muted)">
             {`${formatSpend(data.agentSpend)} by agents (${formatPercent((data.agentSpend / data.spend) * 100)})`}
           </p>
         )}

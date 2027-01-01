@@ -153,7 +153,7 @@ function SourceChip({ label, title, ariaLabel, onOpen, dataAttr }: {
     <button
       type="button"
       onClick={onOpen}
-      className={cn(SOURCE_CHIP_CLASS, 'transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2)')}
+      className={cn(SOURCE_CHIP_CLASS, 'transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text)')}
       title={title}
       aria-label={ariaLabel}
       {...marker}
@@ -493,8 +493,8 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     const linked = reply && onOpenSession ? reply : null
     const meta = (
       <>
-        {reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">{replyLabel(reply)}</span>}
-        {timestamp && <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>}
+        {reply && <span className="shrink-0 text-meta text-(--color-text-muted)">{replyLabel(reply)}</span>}
+        {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatTime(timestamp)}</span>}
       </>
     )
     return (
@@ -526,7 +526,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               aria-label={`${reportExpanded ? 'Collapse' : 'Expand'} ${reply ? 'reply' : 'report'} from ${fromAgent}`}
               className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
             >
-              {!reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">Report from</span>}
+              {!reply && <span className="shrink-0 text-meta text-(--color-text-muted)">Report from</span>}
               <Chip mono className="min-w-0">{fromAgent}</Chip>
               {meta}
               <ChevronRight
@@ -586,7 +586,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                    aria-label={expanded ? 'Collapse' : 'Expand'}
                    title={expanded ? 'Collapse' : 'Expand'}
                    // On the bubble's own wash, so it lifts a step: a card fill.
-                   className="bg-(--bg-card) text-(--color-text-2) hover:bg-(--color-fill-key-hover) hover:text-(--color-text)"
+                   className="bg-(--bg-card) text-(--color-text) hover:bg-(--color-fill-key-hover)"
                  >
                    {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                  </Button>
@@ -634,7 +634,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 Side by side their targets would overlap (Copy's took 8px of
                 Edit), so Edit's reaches left and Copy's right (``!``: the
                 ``touch-hit`` rule is unlayered). */}
-            <div className={cn('flex items-center gap-1 text-meta text-(--color-text-subtle) transition-opacity duration-(--motion-fast) focus-within:opacity-100 pointer-coarse:opacity-100 max-md:pointer-coarse:gap-0', rowShown || unconfirmed ? 'opacity-100' : 'opacity-0')}>
+            <div className={cn('flex items-center gap-1 text-meta text-(--color-text-muted) transition-opacity duration-(--motion-fast) focus-within:opacity-100 pointer-coarse:opacity-100 max-md:pointer-coarse:gap-0', rowShown || unconfirmed ? 'opacity-100' : 'opacity-0')}>
               {/* Said once to a screen reader: the region is here from the
                   first render, empty — a region that mounts with its text is
                   not announced by most screen readers. The mark arrives into

@@ -50,7 +50,7 @@ function PlanDiff({ blocks, idPrefix }: { blocks: PlanDiffBlock[]; idPrefix: str
               <p
                 id={`${idPrefix}${block.id}`}
                 tabIndex={-1}
-                className="scroll-mt-2 border-y border-(--color-border-subtle) bg-(--bg-key) px-2 py-0.5 text-meta font-semibold text-(--color-text-2) outline-none first:border-t-0"
+                className="scroll-mt-2 border-y border-(--color-border-subtle) bg-(--bg-key) px-2 py-0.5 text-meta font-semibold text-(--color-text-muted) outline-none first:border-t-0"
               >
                 {block.sections.join(', ')}
               </p>
@@ -161,7 +161,7 @@ export function PlanRevisionChanges({
               key={section}
               type="button"
               onClick={() => jumpTo(id)}
-              className="max-w-full truncate rounded-control bg-(--bg-key) px-1.5 py-0.5 text-(--color-text-2) hover:text-(--color-text) pointer-coarse:min-h-9"
+              className="max-w-full truncate rounded-control bg-(--bg-key) px-1.5 py-0.5 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:min-h-9"
             >
               {section}
             </button>

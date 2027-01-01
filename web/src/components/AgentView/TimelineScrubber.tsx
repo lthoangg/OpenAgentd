@@ -36,7 +36,7 @@ interface Mark {
 const MARK_ORDER: Record<MarkKind, number> = { prompt: 0, question: 1 }
 
 const MARK_CLASS: Record<MarkKind, string> = {
-  prompt: 'h-0.5 w-1.5 bg-(--color-text-subtle)',
+  prompt: 'h-0.5 w-1.5 bg-(--color-text-muted)',
   question: 'h-1 w-2 bg-(--color-accent)',
 }
 

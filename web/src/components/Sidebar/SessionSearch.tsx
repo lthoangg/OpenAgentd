@@ -207,7 +207,7 @@ export function SessionSearch({
         )}
         {recent.length > 0 && (
           <>
-            <h3 id="session-search-recent" className="pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-subtle)">Recently opened</h3>
+            <h3 id="session-search-recent" className="pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-muted)">Recently opened</h3>
             <ul aria-labelledby="session-search-recent" className="space-y-px">{recent.map(renderRow)}</ul>
           </>
         )}
@@ -221,7 +221,7 @@ export function SessionSearch({
                 const name = workspaceName(group.path)
                 return (
                   <section key={group.path}>
-                    <h3 className="truncate pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-subtle)">
+                    <h3 className="truncate pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-muted)">
                       {name} · {group.sessions.length}
                     </h3>
                     <ul aria-label={`${name}, ${plural(group.sessions.length, 'session')}`} className="space-y-px">
@@ -236,7 +236,7 @@ export function SessionSearch({
           <ul className="space-y-px">{results.map(renderRow)}</ul>
         )}
         {hasMore && (
-          <p className="px-1.5 py-1 text-meta text-(--color-text-subtle)">Showing the newest matches; type more to narrow.</p>
+          <p className="px-1.5 py-1 text-meta text-(--color-text-muted)">Showing the newest matches; type more to narrow.</p>
         )}
       </div>
     </div>

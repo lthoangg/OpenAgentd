@@ -14,7 +14,7 @@ import type { Command } from '../CommandPalette'
  * keyed: a parked pointer does not light a second row (``oa-menu-item-keyed``).
  */
 const PALETTE_ROW_CLASS =
-  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-control px-2.5 py-1.5 text-left text-(--color-text-2) focus:outline-none pointer-coarse:min-h-9'
+  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-control px-2.5 py-1.5 text-left text-(--color-text) focus:outline-none pointer-coarse:min-h-9'
 
 interface FileRowProps {
   id: string

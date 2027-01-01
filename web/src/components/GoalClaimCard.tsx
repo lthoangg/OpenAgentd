@@ -45,7 +45,7 @@ function Evidence({ items, label, defaultOpen }: { items: string[]; label: strin
         {`${label} · ${items.length}`}
       </button>
       <Collapsible open={open}>
-        <ul id={listId} className="mt-1 list-disc space-y-0.5 pl-5 text-xs leading-relaxed text-(--color-text-2) marker:text-(--color-text-subtle) selectable-text">
+        <ul id={listId} className="mt-1 list-disc space-y-0.5 pl-5 text-xs leading-relaxed text-(--color-text) marker:text-(--color-text-muted) selectable-text">
           {items.map((item, i) => <li key={i} className="break-words"><InlineCodeText text={item} /></li>)}
         </ul>
       </Collapsible>
@@ -92,7 +92,7 @@ export const GoalClaimCard = memo(function GoalClaimCard({ args, result, done, a
   if (claim.kind === 'achieved') {
     return (
       <section aria-label="Goal met" data-goal-claim="achieved" data-goal-met="" className={cn('my-3 flex min-w-0 flex-col gap-1', animatesIn && 'tool-row-enter')}>
-        <p className="text-sm text-(--color-text-2) selectable-text">
+        <p className="text-sm text-(--color-text) selectable-text">
           <span className="font-semibold text-(--accent-green-text)">Goal met</span>
           {claim.reason && <span className="text-(--color-text-muted)">{' · '}<InlineCodeText text={claim.reason} /></span>}
         </p>
@@ -198,7 +198,7 @@ function PhoneGoalRow({ kind, outcomeLabel, tone, dot, reason, evidence, animate
             {evidence.length > 0 && (
               <>
                 <span aria-hidden className={cn('text-xs text-(--color-text-muted)', reason ? 'pt-2 pb-1' : 'pb-1')}>{`Evidence · ${evidence.length}`}</span>
-                <ul data-evidence-list="phone" aria-label="Evidence" className="divide-y divide-(--color-border) text-sm text-(--color-text-2) selectable-text">
+                <ul data-evidence-list="phone" aria-label="Evidence" className="divide-y divide-(--color-border) text-sm text-(--color-text) selectable-text">
                   {/* The row is a flex box only to centre a one-line row in its
                     * 44pt; the text and its code spans share one block, or each
                     * would become a column of its own. */}

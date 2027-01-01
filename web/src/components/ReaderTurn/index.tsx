@@ -117,7 +117,7 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
           onClick={(event) => (open ? close(event.currentTarget) : setOpen(true))}
           aria-expanded={open}
           aria-controls={bodyId}
-          className={cn(ROW_CLASS, 'text-(--color-text-2)')}
+          className={cn(ROW_CLASS, 'text-(--color-text)')}
         >
           {/* The fold chevron leads, as in the step list. */}
           <ChevronRight

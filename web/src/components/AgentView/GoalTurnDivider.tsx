@@ -55,7 +55,7 @@ export function GoalTurnDivider({ info }: { info: GoalTurnInfo }) {
         <p
           id={bodyId}
           data-goal-turn-reason
-          className={cn('mx-auto max-w-xl break-words px-3 py-2 text-xs leading-relaxed text-(--color-text-2) selectable-text', TRANSCRIPT_CARD)}
+          className={cn('mx-auto max-w-xl break-words px-3 py-2 text-xs leading-relaxed text-(--color-text-muted) selectable-text', TRANSCRIPT_CARD)}
         >
           <InlineCodeText text={reason.text} />
         </p>

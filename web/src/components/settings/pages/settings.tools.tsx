@@ -72,7 +72,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
       <code className={cn('block font-mono text-code', TEXT.label)}>{tool.name}</code>
       <span className={cn('mt-0.5 block', TEXT.hint)}>
         {withCode(tool.description)}
-        {where && <span className="text-(--color-text-subtle)"> Set up in {pagePath(where)}.</span>}
+        {where && <span className="text-(--color-text-muted)"> Set up in {pagePath(where)}.</span>}
       </span>
     </span>
   )
@@ -85,7 +85,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
       </DisclosureButton>
       <Collapsible open={open} id={detailsId}>
         <div className="px-4 pb-3.5 pl-9.5">
-          <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-2)')}>{withCode(tool.details)}</p>
+          <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-muted)')}>{withCode(tool.details)}</p>
         </div>
       </Collapsible>
     </div>

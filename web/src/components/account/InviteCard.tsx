@@ -338,7 +338,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
     return (
       <section data-invite-inline="" aria-label={inline.title} className="space-y-3">
         <h2 className="text-sm font-semibold text-(--color-text)">{inline.title}</h2>
-        <div className="space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+        <div className="space-y-3 text-xs leading-relaxed text-(--color-text)">
           {body}
           {failure && <Callout tone="error" role="alert">{failure}</Callout>}
         </div>
@@ -358,7 +358,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
             <DialogTitle>Add a device</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <div className="mt-4 text-xs leading-relaxed text-(--color-text-2)">{question}</div>
+          <div className="mt-4 text-xs leading-relaxed text-(--color-text)">{question}</div>
           <DialogFooter>{answers}</DialogFooter>
         </DialogContent>
       </Dialog>
@@ -386,7 +386,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
   }
   return (
     <TaskCard title="Add a device" onFold={card.onFold} footer={<div className="flex flex-wrap justify-end gap-2">{footer}</div>}>
-      <div className="space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+      <div className="space-y-3 text-xs leading-relaxed text-(--color-text)">
         <p>{description}</p>
         {body}
         {failure && <Callout tone="error" role="alert">{failure}</Callout>}

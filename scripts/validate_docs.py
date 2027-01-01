@@ -39,9 +39,7 @@ DESIGN_COLOR_VARIABLES = {
     "tertiary": "logo-signal",
     "neutral": "bg-page",
     "on-surface": "color-text",
-    "on-surface-2": "color-text-2",
     "on-surface-muted": "color-text-muted",
-    "on-surface-subtle": "color-text-subtle",
     "marker-violet": "color-violet",
 }
 # A translucent colour flattened over the page for tools that read DESIGN.md;

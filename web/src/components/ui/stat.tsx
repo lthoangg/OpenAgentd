@@ -50,7 +50,7 @@ export function Stat({
         <dd
           className={cn(
             'flex flex-wrap gap-x-2 text-meta leading-snug',
-            detailTone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-subtle)',
+            detailTone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-muted)',
           )}
         >
           {detail}

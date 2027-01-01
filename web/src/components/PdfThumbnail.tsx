@@ -88,7 +88,7 @@ export function PdfThumbnail({ src, className, canvasClassName }: PdfThumbnailPr
         <Skeleton role="status" aria-label="Loading preview" className="h-full w-full rounded-none" />
       )}
       {status === 'error' && (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-(--color-text-subtle)">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-(--color-text-muted)">
           <File size={20} />
           <span className="text-xs md:text-meta">Couldn't render preview</span>
         </div>

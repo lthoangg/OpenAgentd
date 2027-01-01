@@ -108,7 +108,7 @@ function SidebarRow({
               // The open page reads at a glance: the selected fill, in bold.
               active
                 ? 'bg-(--color-fill-selected) font-semibold text-(--color-text-on-selected)'
-                : 'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
+                : 'text-(--color-text) hover:bg-(--color-fill-hover)',
             )}
           >
             <Icon size={ICON_SIZE} aria-hidden="true" className="shrink-0 settings-list:hidden" />
@@ -133,7 +133,7 @@ function SidebarRow({
 function GroupLabel({ children, first = false }: { children: string; first?: boolean }) {
   return (
     // A small muted label over its rows, not a bold row of its own.
-    <p className={cn('px-2.5 pb-1 text-meta text-(--color-text-subtle) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
+    <p className={cn('px-2.5 pb-1 text-meta text-(--color-text-muted) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
       {children}
     </p>
   )

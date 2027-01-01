@@ -102,7 +102,7 @@ export function useSummariesPart(): SettingsPart {
             fullWidth={false}
             className="h-9 w-32 no-spin text-right tabular-nums"
           />
-          <span className="text-xs text-(--color-text-2)">tokens</span>
+          <span className="text-xs text-(--color-text-muted)">tokens</span>
         </PanelRow>
         <PanelRow label="Summarize idle sessions" htmlFor="context-idle" description="After 4½ idle minutes. One extra model call.">
           <Switch

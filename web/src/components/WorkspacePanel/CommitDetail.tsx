@@ -99,7 +99,7 @@ export function CommitDetail({
   }
 
   if (commitChangedFiles.length === 0) {
-    return <p className="py-2 text-xs md:text-meta text-(--color-text-subtle)">No files changed in this commit.</p>
+    return <p className="py-2 text-xs md:text-meta text-(--color-text-muted)">No files changed in this commit.</p>
   }
 
   const hidden = commitChangedFiles.length - shownCount
@@ -168,7 +168,7 @@ const CommitFileRow = memo(function CommitFileRow({
                   onFileActions(changedFile, { x: e.clientX, y: e.clientY })
                 }
               }}
-              className={cn(CHANGED_FILE_BUTTON_CLASS, 'h-(--spacing-list-row) w-full pr-2 text-(--color-text-2)', listRowSurface())}
+              className={cn(CHANGED_FILE_BUTTON_CLASS, 'h-(--spacing-list-row) w-full pr-2 text-(--color-text)', listRowSurface())}
               aria-expanded={expanded}
             >
               <ChangedFileLine file={changedFile} expanded={expanded} />
@@ -184,7 +184,7 @@ const CommitFileRow = memo(function CommitFileRow({
               <DiffPreview diff={fileDiff} autoScroll={false} />
             </div>
           ) : (
-            <p className="px-2 py-2 text-meta text-(--color-text-subtle)">No diff body for this file.</p>
+            <p className="px-2 py-2 text-meta text-(--color-text-muted)">No diff body for this file.</p>
           )}
         </div>
       </Collapsible>

@@ -111,7 +111,7 @@ export function FilterBar({
   const filters = (
     <>
       {facets === null ? (
-        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by workspace or model.</span>
+        <span className="text-meta text-(--color-text-muted)">Update the server to filter by workspace or model.</span>
       ) : null}
 
       {workspaces.length > 0 && (
@@ -195,7 +195,7 @@ export function FilterBar({
 
   return (
     <div ref={barRef} className="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--color-border-subtle) px-3 py-2 sm:px-4">
-      <span className="text-meta text-(--color-text-subtle) max-sm:sr-only" aria-hidden="true">Range</span>
+      <span className="text-meta text-(--color-text-muted) max-sm:sr-only" aria-hidden="true">Range</span>
       <SegmentedControl
         label="Time range"
         size={phone ? 'default' : 'sm'}
@@ -249,7 +249,7 @@ export function FilterBar({
       <div className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center" aria-live="polite">
         {fetching && (
           <>
-            <Loader2 size={13} className="animate-spin text-(--color-text-subtle)" aria-hidden="true" />
+            <Loader2 size={13} className="animate-spin text-(--color-text-muted)" aria-hidden="true" />
             <span className="sr-only">Updating</span>
           </>
         )}

@@ -144,7 +144,7 @@ export function ServerRow({
           data-computer-kind={kind}
           className={cn(
             'flex size-8 shrink-0 items-center justify-center rounded-control',
-            current ? 'bg-(--color-fill-selected) text-(--color-text)' : 'bg-(--bg-key) text-(--color-text-2)',
+            current ? 'bg-(--color-fill-selected) text-(--color-text)' : 'bg-(--bg-key) text-(--color-text-muted)',
           )}
         >
           <Icon size={16} />
@@ -154,7 +154,7 @@ export function ServerRow({
           {line ? (
             <span className={cn('mt-0.5 flex min-w-0 items-center gap-1.5', TEXT.hint)}>
               {health === null ? null : health === 'stopped' ? (
-                <span aria-hidden="true" data-status-dot="stopped" className="size-1.5 shrink-0 rounded-full bg-(--color-text-subtle)" />
+                <span aria-hidden="true" data-status-dot="stopped" className="size-1.5 shrink-0 rounded-full bg-(--color-text-muted)" />
               ) : (
                 <StatusDot state={healthReachability(health)} className="shrink-0" />
               )}

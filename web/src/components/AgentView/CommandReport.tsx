@@ -53,13 +53,13 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
           >
             <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
-              <span className="text-meta text-(--color-text-subtle)">Command</span>
+              <span className="text-meta text-(--color-text-muted)">Command</span>
               {/* `shrink!`: the chip's own `shrink-0` would keep a long name from truncating on a phone. */}
               <Chip mono className="min-w-0 shrink!">{exit.description || exit.command}</Chip>
               <span className={`shrink-0 font-mono text-meta ${TONE[outcome.tone]}`}>{outcome.text}</span>
-              <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatGoalDuration(exit.ranSeconds)}</span>
+              <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatGoalDuration(exit.ranSeconds)}</span>
             </span>
-            {timestamp && <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>}
+            {timestamp && <span className="shrink-0 text-meta text-(--color-text-muted)">· {formatTime(timestamp)}</span>}
             <ChevronRight
               size={12}
               aria-hidden="true"
@@ -75,7 +75,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
         <Collapsible open={open} id={bodyId} className="max-w-full" innerClassName="flex flex-col items-start gap-1.5">
           <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3.5 py-2.5">
             {output ? (
-              <pre className="max-h-[calc(8*1.55em)] scroll-y whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text-2) sm:max-h-[calc(10*1.55em)]">
+              <pre className="max-h-[calc(8*1.55em)] scroll-y whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text) sm:max-h-[calc(10*1.55em)]">
                 <LinkifiedText text={output} />
               </pre>
             ) : (

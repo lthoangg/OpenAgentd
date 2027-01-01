@@ -74,9 +74,6 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key', '--color-surface']) {
       expect({ surface, ratio: contrast(t['--color-text-muted'], t[surface]) >= 4.5 }).toEqual({ surface, ratio: true })
     }
-    for (const surface of ['--bg-page', '--bg-sidebar']) {
-      expect({ surface, ratio: contrast(t['--color-text-subtle'], t[surface]) >= 4.5 }).toEqual({ surface, ratio: true })
-    }
   })
 
   it('fills a chosen segment clearly, never a dark block: its label reads at AA', () => {
@@ -132,12 +129,12 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     const rest = t['--bg-key']
     const chosen = t['--color-fill-selected']
     // The step shows, the hovered control is still told apart from the chosen
-    // one, and its labels stay AA (a hovered muted label takes --color-text-2).
+    // one, and its labels stay AA (a hovered muted label turns ink).
     expect(contrast(hover, rest)).toBeGreaterThanOrEqual(1.05)
     expect(contrast(hover, rest)).toBeLessThan(contrast(chosen, rest))
     expect(contrast(chosen, hover)).toBeGreaterThanOrEqual(1.05)
     expect(contrast(t['--color-text'], hover)).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(t['--color-text-2'], hover)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(t['--color-text-muted'], hover)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('never lets a chrome fill outshine the content: dark fills stay far below the text tone', () => {
@@ -183,18 +180,13 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     // Comparable dark themes set secondary text at Lc 45–50 (GitHub, Material,
     // macOS); at Lc 34–40 timestamps and hints looked dim beside the ink.
     for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card']) {
-      expect({ surface, text2: apca(t['--color-text-2'], t[surface]) >= 68 }).toEqual({ surface, text2: true })
       expect({ surface, muted: apca(t['--color-text-muted'], t[surface]) >= 48 }).toEqual({ surface, muted: true })
-    }
-    for (const surface of ['--bg-page', '--bg-sidebar']) {
-      expect({ surface, subtle: apca(t['--color-text-subtle'], t[surface]) >= 42 }).toEqual({ surface, subtle: true })
     }
   })
 
-  it('keeps the text ramp in order: each step reads below the one above it', () => {
-    const page = t['--bg-page']
-    const steps = ['--color-text', '--color-text-2', '--color-text-muted', '--color-text-subtle'].map((k) => apca(t[k], page))
-    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1])
+  it('has two text colours, ink and muted, a clear step apart', () => {
+    expect(Object.keys(t).filter((k) => /^--color-text(?:-(?:2|3|muted|subtle|faint))?$/.test(k)).sort()).toEqual(['--color-text', '--color-text-muted'])
+    expect(apca(t['--color-text'], t['--bg-page']) - apca(t['--color-text-muted'], t['--bg-page'])).toBeGreaterThan(20)
   })
 
   it('draws status text and dots in the -text tones, readable on paper', () => {
@@ -207,7 +199,7 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
   })
 
   it('strokes an unchecked checkbox or radio at 3:1', () => {
-    expect(contrast(t['--color-text-subtle'], t['--bg-page'])).toBeGreaterThanOrEqual(3)
+    expect(contrast(t['--color-text-muted'], t['--bg-page'])).toBeGreaterThanOrEqual(3)
   })
 
   it('keeps an error AA on the page', () => {

@@ -86,7 +86,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
         data-preview-toolbar="slim"
         aria-label={`Show the preview tools: ${name}${errors ? `, ${errors} ${errors === 1 ? 'error' : 'errors'}` : ''}`}
         onClick={props.onExpand}
-        className="order-last flex min-h-8 w-full shrink-0 items-center justify-center gap-1.5 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-meta text-(--color-text-2)"
+        className="order-last flex min-h-8 w-full shrink-0 items-center justify-center gap-1.5 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-meta text-(--color-text-muted)"
       >
         <span className="min-w-0 truncate">{name}</span>
         {errors > 0 && (

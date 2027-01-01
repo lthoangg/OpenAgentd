@@ -699,7 +699,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       : mode === 'inspect' ? `Stop commenting (Esc or ${designShortcut})` : `Comment on an element (${designShortcut})`
   // While picking, a click no longer follows a link: say so, with the way out.
   const commentingLine = mode === 'inspect' && (
-    <div role="status" className={cn('flex min-h-8 shrink-0 items-center gap-2 border-(--color-border-subtle) bg-(--bg-key) px-3 py-1 text-xs text-(--color-text-2)', phone ? 'order-last border-t' : 'border-b')}>
+    <div role="status" className={cn('flex min-h-8 shrink-0 items-center gap-2 border-(--color-border-subtle) bg-(--bg-key) px-3 py-1 text-xs text-(--color-text)', phone ? 'order-last border-t' : 'border-b')}>
       <p className="min-w-0 flex-1 truncate">{phone ? 'Tap an element to comment' : 'Click an element to comment'}</p>
       {!phone && <span aria-hidden="true" className="contents"><Kbd tone="card">Esc</Kbd></span>}
       <Button type="button" size="xs" variant="secondary" className="shrink-0 pointer-coarse:h-9" onClick={() => setMode('browse')}>

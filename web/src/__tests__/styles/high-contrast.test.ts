@@ -44,9 +44,7 @@ describe('prefers-contrast: more', () => {
       const base = props(baseTokens, theme.base)
       const high = props(contrastBlock, theme.high)
       const page = base['--bg-page']
-      for (const name of ['--color-text-muted', '--color-text-subtle']) {
-        expect(contrast(high[name], page)).toBeGreaterThanOrEqual(7)
-      }
+      expect(contrast(high['--color-text-muted'], page)).toBeGreaterThanOrEqual(7)
       // WCAG 1.4.11: component boundaries at 3:1 against the page and sidebar,
       // the field hairline (border-subtle) included.
       for (const name of ['--color-border-subtle', '--color-border', '--color-border-strong']) {

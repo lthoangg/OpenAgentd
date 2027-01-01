@@ -149,7 +149,7 @@ still loading shows a Loading… row, never "Nothing here yet". The field is
 16px on phones, so iOS does not zoom on focus.
 View options is a context menu with a `menuitemcheckbox` (Show details); it
 stays open while choices apply.
-Rows in the Status view and Pinned name their workspace in mono 11px subtle text,
+Rows in the Status view and Pinned name their workspace in mono 11px muted text,
 which gives way first when the row is narrow.
 Under a workspace, a session or new-session draft names its folder the same
 way when it is a worktree or subfolder; one in the workspace's own folder does

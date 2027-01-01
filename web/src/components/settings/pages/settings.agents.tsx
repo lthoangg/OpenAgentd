@@ -286,7 +286,7 @@ export function AgentsSettingsPage() {
         className={cn(
           'w-full rounded-control px-2.5 py-1.5 text-left text-xs transition-colors pointer-coarse:py-2.5 pointer-coarse:text-sm',
           grid,
-          active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
+          active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text) hover:bg-(--color-fill-hover)',
           muted && !active && 'text-(--color-text-muted)',
         )}
       >

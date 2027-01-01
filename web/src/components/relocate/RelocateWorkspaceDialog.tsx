@@ -144,11 +144,11 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                 <p aria-hidden="true" className="text-(--color-text-muted)">↓</p>
                 <p data-relocate-to="" className="text-(--color-text)">{preview.workspace}</p>
               </div>
-              <ul data-relocate-moves="" className="list-disc space-y-0.5 pl-5 text-(--color-text-2)">
+              <ul data-relocate-moves="" className="list-disc space-y-0.5 pl-5 text-(--color-text)">
                 {moves.map((line) => <li key={line}>{line}</li>)}
               </ul>
               {preview.merge && (
-                <p data-relocate-merge="" className="rounded-control bg-(--color-warning-subtle) px-2.5 py-2 text-xs text-(--color-text-2)">
+                <p data-relocate-merge="" className="rounded-control bg-(--color-warning-subtle) px-2.5 py-2 text-xs text-(--color-text)">
                   {`"${pathBasename(preview.workspace)}" is already in the sidebar${preview.target_sessions > 0 ? ` with ${plural(preview.target_sessions, 'session')}` : ''}. They are merged into one workspace.`}
                 </p>
               )}

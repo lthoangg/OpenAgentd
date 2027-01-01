@@ -258,7 +258,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({ children }: Pro
       {/* Top divider matching CompactionDivider */}
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-(--color-border)" aria-hidden />
-        <span className="font-mono text-xs text-(--color-text-subtle)">
+        <span className="font-mono text-xs text-(--color-text-muted)">
           Proposed plan
         </span>
         <span className="h-px flex-1 bg-(--color-border)" aria-hidden />

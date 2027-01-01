@@ -117,7 +117,7 @@ export function Waterfall({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-(--color-text-muted)">
         <span>
           {rows.length} span{rows.length === 1 ? '' : 's'} · trace duration{' '}
-          <span className="font-mono text-(--color-text-2)">{formatMs(bounds.duration_ms)}</span>
+          <span className="font-mono text-(--color-text)">{formatMs(bounds.duration_ms)}</span>
         </span>
         <ul aria-label="Span types" className="flex flex-wrap items-center gap-1.5">
           {present.map((c) => (
@@ -242,7 +242,7 @@ const WaterfallRow = memo(function WaterfallRow({
           )}
         </span>
       </span>
-      <span className={cn('text-right font-mono tabular-nums', isError ? 'text-(--color-error)' : 'text-(--color-text-2)')}>
+      <span className={cn('text-right font-mono tabular-nums', isError ? 'text-(--color-error)' : 'text-(--color-text)')}>
         {formatMs(span.duration_ms)}
       </span>
     </button>

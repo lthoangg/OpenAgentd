@@ -72,7 +72,7 @@ export function SettingsMobileIndex({
                 <span
                   data-settings-tile=""
                   aria-hidden="true"
-                  className="grid size-7 shrink-0 place-items-center rounded-md bg-(--bg-key) text-(--color-text-2)"
+                  className="grid size-7 shrink-0 place-items-center rounded-md bg-(--bg-key) text-(--color-text-muted)"
                 >
                   <item.icon size={16} />
                 </span>

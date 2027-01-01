@@ -57,7 +57,7 @@ const NOW_CLASS: Record<GoalTone, string> = {
   active: 'bg-(--bg-key) text-(--color-text)',
   achieved: 'bg-(--bg-key) text-(--color-text)',
   wait: 'bg-(--accent-orange-soft) text-(--accent-orange-text)',
-  paused: 'bg-(--bg-key) text-(--color-text-2)',
+  paused: 'bg-(--bg-key) text-(--color-text-muted)',
   blocked: 'bg-(--color-error-subtle) text-(--color-error)',
 }
 
@@ -70,7 +70,7 @@ function NowLine({ now }: { now: GoalNow }) {
     <div role="status" data-goal-now={now.tone} className={cn('rounded-surface px-3 py-2.5', NOW_CLASS[now.tone])}>
       <div className="min-w-0">
         <p className="text-sm font-semibold leading-snug">{now.text}</p>
-        {now.note && <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-2)">{now.note}</p>}
+        {now.note && <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-muted)">{now.note}</p>}
       </div>
     </div>
   )
@@ -88,10 +88,10 @@ function StatRow({ label, value, fraction, words = false }: {
       <span className="text-(--color-text-muted)">{label}</span>
       {fraction === undefined ? <span /> : (
         <span className="h-1.5 overflow-hidden rounded-full bg-(--bg-key)" aria-hidden="true">
-          <span className="block h-full rounded-full bg-(--color-text-2)" style={{ width: `${Math.min(100, Math.max(2, fraction * 100))}%` }} />
+          <span className="block h-full rounded-full bg-(--color-text)" style={{ width: `${Math.min(100, Math.max(2, fraction * 100))}%` }} />
         </span>
       )}
-      <span className={cn('text-meta tabular-nums text-(--color-text-2)', !words && 'font-mono')}>{value}</span>
+      <span className={cn('text-meta tabular-nums text-(--color-text-muted)', !words && 'font-mono')}>{value}</span>
     </div>
   )
 }
@@ -205,7 +205,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
         <ul className="flex flex-col gap-1 leading-relaxed text-(--color-text) selectable-text">
           {lines.map((line, i) => (
             <li key={i} data-met={met ? '' : undefined} className="flex gap-2">
-              <span aria-hidden="true" className={cn('w-3 shrink-0', met ? 'text-(--accent-green-text)' : 'text-(--color-text-subtle)')}>{met ? '✓' : '·'}</span>
+              <span aria-hidden="true" className={cn('w-3 shrink-0', met ? 'text-(--accent-green-text)' : 'text-(--color-text-muted)')}>{met ? '✓' : '·'}</span>
               <span className="min-w-0 break-words"><InlineCodeText text={line} /></span>
             </li>
           ))}
@@ -214,7 +214,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       {evidence.length > 0 && (
         <section aria-label="Evidence" className="flex flex-col gap-1.5">
           <h3 className="text-xs text-(--color-text-muted)">Evidence</h3>
-          <ul className="list-disc space-y-0.5 pl-5 leading-relaxed text-(--color-text-2) marker:text-(--color-text-subtle) selectable-text">
+          <ul className="list-disc space-y-0.5 pl-5 leading-relaxed text-(--color-text) marker:text-(--color-text-muted) selectable-text">
             {evidence.map((item, i) => <li key={i} className="break-words"><InlineCodeText text={item} /></li>)}
           </ul>
         </section>
@@ -222,7 +222,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       {files.length > 0 && (
         <section aria-label="What changed" className="flex flex-col gap-1.5">
           <h3 className="text-xs text-(--color-text-muted)">What changed</h3>
-          <p className="text-(--color-text-2)">
+          <p className="text-(--color-text)">
             {`${files.length} ${files.length === 1 ? 'file' : 'files'}`}
           </p>
           <div className="flex flex-wrap items-center gap-1">
@@ -249,7 +249,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
         <StatRow label="Time" value={simple ? formatDurationWords(goal.active_seconds * 1000) : formatGoalDuration(goal.active_seconds)} words={simple} />
       </div>
       {note && (
-        <section aria-label={note.title} className="border-t border-(--color-border-subtle) pt-3 leading-relaxed text-(--color-text-2)">
+        <section aria-label={note.title} className="border-t border-(--color-border-subtle) pt-3 leading-relaxed text-(--color-text)">
           <h3 className="mb-0.5 text-meta text-(--color-text-muted)">{note.title}</h3>
           <p className="break-words selectable-text"><InlineCodeText text={note.text} /></p>
           {note.detail && <p className="mt-1 whitespace-pre-wrap break-words text-(--color-text) selectable-text"><InlineCodeText text={note.detail} /></p>}

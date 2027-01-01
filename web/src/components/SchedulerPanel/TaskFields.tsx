@@ -151,7 +151,7 @@ export function TaskFields({
             {!simple && values.title && (
               <div className="mt-2 flex items-center gap-1.5 text-meta text-(--color-text-muted)">
                 <span>Slug:</span>
-                <code className="rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-2)">
+                <code className="rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text)">
                   {slugify(values.title)}
                 </code>
               </div>
@@ -345,7 +345,7 @@ export function TaskFields({
           ? <p id={id('when-hint')} className={FIELD_ERROR}>{fieldErrors.time}</p>
           : nextTimed && (
             <p id={id('when-hint')} className={FIELD_HINT}>
-              {runLabel}: <span className="text-(--color-text-2)">{nextTimed}</span> ({timezone}).
+              {runLabel}: <span className="text-(--color-text)">{nextTimed}</span> ({timezone}).
             </p>
           ))}
         {values.when === 'interval' && (fieldErrors.every_seconds
@@ -353,7 +353,7 @@ export function TaskFields({
           : (
             <p id={id('when-hint')} className={FIELD_HINT}>
               {nextInterval
-                ? <>{runLabel}: <span className="text-(--color-text-2)">{nextInterval}</span>, one interval after you save.</>
+                ? <>{runLabel}: <span className="text-(--color-text)">{nextInterval}</span>, one interval after you save.</>
                 : `${runLabel}: one interval after you save.`}
             </p>
           ))}

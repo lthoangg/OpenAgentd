@@ -148,7 +148,7 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
         )}
         {showArgs && (
           <details className="text-xs">
-            <summary className="cursor-pointer text-(--color-text-2)">Arguments</summary>
+            <summary className="cursor-pointer text-(--color-text-muted)">Arguments</summary>
             <pre className="mt-1.5 max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">
               <HighlightedCode code={JSON.stringify(card.arguments, null, 2)} language="json" />
             </pre>
@@ -156,7 +156,7 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
         )}
         {(card.reasons.length > 0 || (card.alwaysRule && !explaining)) && (
           <details className="text-xs">
-            <summary className="touch-hit relative cursor-pointer text-(--color-text-2)">Details</summary>
+            <summary className="touch-hit relative cursor-pointer text-(--color-text-muted)">Details</summary>
             <div className="mt-1 flex flex-col gap-1 text-meta text-(--color-text-muted)">
               {card.reasons.length > 0 && <p>Why: {card.reasons.map(reasonText).join('; ')}</p>}
               {card.alwaysRule && !explaining && (

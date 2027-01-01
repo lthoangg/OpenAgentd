@@ -283,7 +283,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   width, with the description running the full row under both (iOS footer);
   other controls stack under the label.
   The root reads like iOS Settings: a large title, one neutral icon tile per
-  row (`--bg-key`, `--color-text-2`; per-section hues read as noise), no
+  row (`--bg-key`, `--color-text-muted`; per-section hues read as noise), no
   descriptions; each section's page carries its own.
 - **The chat bar.** ‹ Sessions, the title and canvas (Mobile
   shell). A tap on the title opens Session info.

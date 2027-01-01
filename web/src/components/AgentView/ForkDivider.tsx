@@ -42,13 +42,13 @@ export function ForkDivider({ fork, more = false, onOpenSession }: {
           type="button"
           onClick={open}
           aria-label={`Open the session this was forked from: ${name}`}
-          className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-xs align-bottom text-(--color-text-2) transition-colors hover:text-(--color-text) pointer-coarse:min-h-9"
+          className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-xs align-bottom text-(--color-text) transition-colors pointer-coarse:min-h-9"
         >
           <span className="truncate">{name}</span>
           <ArrowUpRight size={12} aria-hidden="true" className="shrink-0" />
         </button>
       ) : (
-        <span className="text-(--color-text-2)">{name}</span>
+        <span className="text-(--color-text)">{name}</span>
       )}{' '}
       · {count}
     </>

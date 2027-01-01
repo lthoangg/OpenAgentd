@@ -22,7 +22,7 @@ export function StatusRing({ state, failed = false, still = false, size = 'md', 
   return (
     <span role="img" aria-label={failed ? 'Failed' : STATE_LABEL[state]} data-dashboard-ring={state} className={cn('relative inline-flex shrink-0 items-center justify-center rounded-full', box, className)}>
       {state === 'working' && (
-        <span className={cn('absolute inset-0 rounded-full border-2 border-(--bg-key) border-t-(--color-text-2)', !still && 'animate-spin')} />
+        <span className={cn('absolute inset-0 rounded-full border-2 border-(--bg-key) border-t-(--color-text)', !still && 'animate-spin')} />
       )}
       {state === 'needs_input' && (
         <>

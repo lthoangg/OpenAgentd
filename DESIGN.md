@@ -43,9 +43,7 @@ colors:
 
   # ── Text ───────────────────────────────────────────────────────────────────
   on-surface: "#1C1712"       # Ink
-  on-surface-2: "#473D33"
   on-surface-muted: "#6B5F51"
-  on-surface-subtle: "#75685A" # AA floor against bg-page
   on-accent: "#FFFEFB"
   tooltip-text: "#1C1712"
   tooltip-border: "#D6CDBE"   # A hairline edge in both themes
@@ -252,7 +250,7 @@ components:
     rounded: "{rounded.menu}"
     padding: 4px
   menu-item:                  # Text only: no icon, a key at the end when one is wired
-    textColor: "{colors.on-surface-2}"
+    textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
     height: 28px
@@ -311,13 +309,13 @@ components:
     typography: "{typography.label-md}"
   sidebar-item:
     backgroundColor: "{colors.bg-sidebar}"
-    textColor: "{colors.on-surface-2}"
+    textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
     height: 28px
   chip:                       # Neutral; the state tones swap the pair
     backgroundColor: "{colors.bg-key}"
-    textColor: "{colors.on-surface-2}"
+    textColor: "{colors.on-surface-muted}"
     typography: "{typography.meta}"
     rounded: "{rounded.full}"
     padding: 8px

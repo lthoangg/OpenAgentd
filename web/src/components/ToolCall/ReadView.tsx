@@ -59,7 +59,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
 
   return (
     <div className="flex flex-col overflow-hidden">
-      <div className="flex w-full items-center border-b border-(--color-border) pr-1.5 font-mono text-xs text-(--color-text-2)">
+      <div className="flex w-full items-center border-b border-(--color-border) pr-1.5 font-mono text-xs text-(--color-text)">
         <button
           type="button"
           onClick={handleCollapse}
@@ -89,7 +89,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
               </div>
             ) : lines.map((line, idx) => (
               <div key={idx} className="flex items-stretch text-(--color-text)">
-                <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-(--bg-input) text-right text-xs md:text-meta text-(--color-text-subtle)">
+                <div className="sticky left-0 z-1 flex shrink-0 select-none border-r border-(--color-border)/40 bg-(--bg-input) text-right text-xs md:text-meta text-(--color-text-muted)">
                   <span className="w-9 py-0.5 pr-1.5">{startLine + idx}</span>
                 </div>
                 <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words px-2 py-0.5 [overflow-wrap:anywhere]">{line || ' '}</pre>

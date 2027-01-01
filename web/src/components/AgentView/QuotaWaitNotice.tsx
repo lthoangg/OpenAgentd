@@ -207,8 +207,8 @@ export function QuotaWaitNotice({ wait, sessionId, persist }: { wait: QuotaWait;
   // A card restored after a reload has no rows under it, where the
   // transcript already shows those dots.
   if (countdown === null) return persist ? <PendingDots /> : null
-  const modelName = wait.model ? <ModelName id={wait.model} className="align-bottom text-(--color-text-2)" /> : null
-  const accountName = wait.account ? <span className="font-semibold text-(--color-text-2)">{wait.account}</span> : null
+  const modelName = wait.model ? <ModelName id={wait.model} className="align-bottom text-(--color-text)" /> : null
+  const accountName = wait.account ? <span className="font-semibold text-(--color-text)">{wait.account}</span> : null
   // A provider with several accounts waits only once every one is limited.
   const everyAccount = !wait.pinned && (wait.message ?? '').startsWith('Every account for ')
 

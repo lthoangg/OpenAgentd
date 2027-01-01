@@ -71,7 +71,7 @@ export function TranscriptDivider({
         <ChevronRight
           size={12}
           aria-hidden="true"
-          className={cn('shrink-0 text-(--color-text-subtle) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+          className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
         />
       </button>
     )

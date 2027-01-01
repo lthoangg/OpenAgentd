@@ -458,7 +458,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       />
       <span className="shrink-0 font-semibold text-(--color-text)">{parts.title}</span>
       {parts.sections.length > 0 && (
-        <span className="min-w-0 truncate text-(--color-text-subtle)">
+        <span className="min-w-0 truncate text-(--color-text-muted)">
           · {parts.sections.length} {parts.sections.length === 1 ? 'section' : 'sections'}
           {!appendixOpen && <span className="hidden sm:inline">: {parts.sections.join(', ')}</span>}
         </span>
@@ -670,7 +670,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
                 // Keep focus (and the keyboard) where it is.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => setShowComments((open) => !open)}
-                className="inline-flex items-center gap-1 rounded-full bg-(--bg-key) px-3 py-0.5 text-meta text-(--color-text-2) pointer-coarse:min-h-9"
+                className="inline-flex items-center gap-1 rounded-full bg-(--bg-key) px-3 py-0.5 text-meta text-(--color-text-muted) pointer-coarse:min-h-9"
               >
                 {comments.length} {comments.length === 1 ? 'comment' : 'comments'}
                 <ChevronRight

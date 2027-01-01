@@ -65,7 +65,7 @@ export function SessionStatusMark({ status, label }: { status: SessionStatus; la
         {status === 'needs_input' && (
           <span className="text-meta font-semibold leading-none text-(--accent-orange-text)" aria-hidden="true">!</span>
         )}
-        {status === 'running' && <Loader2 size={12} className="animate-spin text-(--color-text-2)" aria-hidden="true" />}
+        {status === 'running' && <Loader2 size={12} className="animate-spin text-(--color-text-muted)" aria-hidden="true" />}
         {(status === 'unread' || status === 'failed') && <span className="size-1.5 rounded-full bg-(--color-accent)" aria-hidden="true" />}
       </IconSwap>
     </span>

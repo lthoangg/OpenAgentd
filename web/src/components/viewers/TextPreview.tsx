@@ -101,7 +101,7 @@ function workspaceMediaResolver(workspace: string, filePath: string): (src: stri
 function LineGutter({ value, widthCh }: { value: number; widthCh: number }) {
   return (
     <span
-      className="inline-block shrink-0 select-none text-right tabular-nums text-(--color-text-subtle)"
+      className="inline-block shrink-0 select-none text-right tabular-nums text-(--color-text-muted)"
       style={{ width: `${widthCh}ch` }}
       aria-hidden="true"
       data-find-skip=""
@@ -141,7 +141,7 @@ const FileLine = memo(function FileLine({
       data-index={lineNo - 1}
       ref={measure}
       className={cn(
-        'relative flex w-full items-start gap-3 whitespace-pre-wrap break-words px-3 text-left text-(--color-text-2)',
+        'relative flex w-full items-start gap-3 whitespace-pre-wrap break-words px-3 text-left text-(--color-text)',
         selected && 'bg-(--bg-key)',
       )}
     >

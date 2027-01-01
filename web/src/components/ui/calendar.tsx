@@ -122,7 +122,7 @@ function Calendar({
           defaultClassNames.today
         ),
         outside: cn(
-          "text-(--color-text-subtle) aria-selected:text-(--color-text-subtle)",
+          "text-(--color-text-muted) aria-selected:text-(--color-text-muted)",
           defaultClassNames.outside
         ),
         disabled: cn(

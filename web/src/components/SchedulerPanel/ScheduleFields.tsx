@@ -138,11 +138,11 @@ export function CronField({
         </p>
       ) : preview ? (
         <p id={previewId} className={FIELD_HINT}>
-          <span className="text-(--color-text-2)">{preview.description ?? 'Custom schedule'}</span>
+          <span className="text-(--color-text)">{preview.description ?? 'Custom schedule'}</span>
           {preview.next && (
             <>
               {' · next: '}
-              <span className="font-mono text-(--color-text-2)">{preview.next}</span> ({timezone})
+              <span className="font-mono text-(--color-text)">{preview.next}</span> ({timezone})
             </>
           )}
         </p>

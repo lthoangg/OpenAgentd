@@ -184,7 +184,7 @@ hand-rolled `<button>`.
 **Inputs** use `bg-input` (matching the page, not the card) with a 1px
 `border` hairline (`border-subtle` all but vanished on a dark card, 1.15:1;
 Increase contrast darkens it to 3:1 with every other border).
-Focus steps the border to `on-surface-subtle` (4.7:1; `border-strong` was
+Focus steps the border to `on-surface-muted` (5.9:1; `border-strong` was
 2.25:1). Borders never change
 width on hover — that causes a 1px layout jump.
 
@@ -210,7 +210,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 
 **Floating Menus & Context Menus** (`ui/menu/menu-styles.ts` — dropdowns, context menus and hand-built listboxes all import it):
 - **Panel**: `rounded-menu` (14px), one 1px `border-(--color-border-subtle)` hairline, `bg-(--bg-card)`, `p-1`, `shadow-depth`.
-- **Items**: text only (no icon; a check for a chosen option, a `MenuShortcut` key at the end), `rounded-control`, 28px height (`px-2 py-1.5`), `text-xs`, text `on-surface-2`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
+- **Items**: text only (no icon; a check for a chosen option, a `MenuShortcut` key at the end), `rounded-control`, 28px height (`px-2 py-1.5`), `text-xs`, text `on-surface`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
 - **Keyed lists** (`oa-menu-item-keyed`, the command palette): only the row the list marks active (`data-highlighted`) fills; a real mouse move makes a row active (`hoverIntent`), a pointer resting over the list lights nothing, so ↑/↓ never leave two rows lit. Palette rows have no border.
 - **Destructive Items** (`MENU_ITEM_DANGER`): `text-(--color-error)`; highlighted, the fill turns `fill-danger` and the text turns `on-danger`.
 - **Ours in every shell**: context menus, dropdowns and pickers are drawn by the page in the desktop and phone apps too, never handed to the OS menu, an iOS action sheet or an Android dialog. Native is the feel (a menu opens at the pointer, arrow keys move, Escape returns focus to the opener), not the OS widget, so every menu in the app looks alike. Only the window's menu bar (the macOS menu bar; ☰ on Windows and Linux) belongs to the shell.
@@ -221,7 +221,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 **Segmented Controls & Connected Tabs**:
 - **Track**: `rounded-control`, `bg-(--bg-key)`, no border, padded 3px (2px on `sm`), `overflow-hidden`. The padding comes out of the segments, so the track keeps its height.
 - **Thumb** (`ui/segment-thumb`): the chosen segment sits on one raised pill, `--color-thumb` with a 1px `--color-thumb-edge` ring and `--shadow-thumb`, its corner the track's minus the padding (concentric). It is one layer cut by `clip-path`, so it travels between options without a layout property (design/motion.md → The elastic thumb). Before the track measures, or in a toggle group without the hook, the chosen segment draws the same thumb itself (`segmentedItemClass`).
-- **Labels**: the chosen one in `--color-text`, the others `text-(--color-text-muted)` with hover `text-(--color-text-2)`, all at regular weight, so the width never jumps. The thumb's shape marks the choice, not only its colour. Keyboard focus is an inset ring with the segment's corner.
+- **Labels**: the chosen one in `--color-text`, the others `text-(--color-text-muted)` with hover `--color-text`, all at regular weight, so the width never jumps. The thumb's shape marks the choice, not only its colour. Keyboard focus is an inset ring with the segment's corner.
 - **Drag**: the thumb can be pressed (it pulls 1px in) and dragged across the options; held more than 24px above or below the track, the drag is cancelled and letting go changes nothing. The switch shares the thumb's hairline edge and the same cancel.
 - **Sizes**: `TabsList size="sm"` is the 24px variant for dense panel toolbars (12px label, no shadow); on touch it is 28px so it still fits the 32px toolbar (the `default` list grows to 42px on touch).
 - **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
@@ -245,7 +245,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 
 **Badges & Counters**:
 - **Agent / Status Chip**: `rounded-full`, 20px height, `px-2 py-0.5`, `label-sm` (11px).
-- **Counter / Sync Badge**: `rounded-full`, `bg-(--bg-key)`, `text-(--color-text-muted)` (subtle text never sits on a wash), JetBrains Mono `text-meta`, `px-1.5 py-0.5`.
+- **Counter / Sync Badge**: `rounded-full`, `bg-(--bg-key)`, `text-(--color-text-muted)`, JetBrains Mono `text-meta`, `px-1.5 py-0.5`.
 - **Kbd Shortcut Badge**: `Kbd` (`ui/kbd`): `rounded-xs`, `bg-(--bg-key)`, no border, JetBrains Mono `text-meta`, 20px tall. A menu row's key is `MenuShortcut`, plain muted text; a hint row under a list is `KeyHints`.
 
 #### Chips

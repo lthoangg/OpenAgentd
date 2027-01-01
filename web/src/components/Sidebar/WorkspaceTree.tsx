@@ -193,7 +193,6 @@ export function WorkspaceTree({
         const allCheckoutPaths = [path, ...worktrees.map((item) => item.path)]
         // "New session" starts where the list points: the selected checkout.
         const sessionTarget = checkouts.selected ?? path
-        const sourceIsActive = path === activeWorkspace || path === activeWorktreeSource
         const sourceIsExpanded = expandedWorkspaces.has(path)
         const sourceIsPending = pendingWorkspace !== null && allCheckoutPaths.includes(pendingWorkspace)
         const worktreeIsRemoving = allCheckoutPaths.some((checkout) => isRemoving(removals, checkout))
@@ -337,9 +336,7 @@ export function WorkspaceTree({
                       <span
                         className={cn(
                           'truncate',
-                          sourceMissing
-                            ? 'text-(--color-text-muted)'
-                            : sourceIsActive ? 'text-(--color-text)' : 'text-(--color-text-2) group-hover:text-(--color-text)',
+                          sourceMissing ? 'text-(--color-text-muted)' : 'text-(--color-text)',
                         )}
                       >
                         {sourceLabel}
@@ -608,10 +605,10 @@ function FilterStrip({ name, prefix, dot, showAllLabel, onShowAll, className, ..
   className?: string
 } & { [key: `data-${string}`]: string }): ReactNode {
   return (
-    <div className={cn('flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-subtle) pointer-coarse:h-9', className)} {...data}>
+    <div className={cn('flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-muted) pointer-coarse:h-9', className)} {...data}>
       {dot && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: dot }} aria-hidden="true" />}
       <span className="min-w-0 flex-1 truncate">
-        {prefix}<span className="font-mono text-(--color-text-2)">{name}</span>
+        {prefix}<span className="font-mono text-(--color-text)">{name}</span>
       </span>
       <button type="button" onClick={onShowAll} className={ROW_TEXT_ACTION} aria-label={showAllLabel}>
         Show all

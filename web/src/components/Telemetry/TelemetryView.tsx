@@ -124,7 +124,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
           <SessionHeader sessionId={session} row={sessionRow} subAgentCount={subAgentCount} onOpenSession={onOpenSession} />
         )}
         {data.sample_ratio < 1 && (
-          <p className="flex items-start gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-2)">
+          <p className="flex items-start gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text)">
             <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-(--color-accent)" />
             <span>
               Totals are estimates: only {Math.round(data.sample_ratio * 100)}% of activity is recorded. To record all of it, set{' '}
@@ -140,11 +140,11 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
           chart={days > 1 ? (
             <ActivityChart points={dailySeries(data)} hasCost={data.daily_turns.some((d) => d.estimated_cost_usd !== undefined)} />
           ) : (
-            <p className="border-t border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-subtle)">Daily activity shows for 7 days or more.</p>
+            <p className="border-t border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-muted)">Daily activity shows for 7 days or more.</p>
           )}
         />
         <OverviewStats data={headline(data)} onShowFailed={errorsOnly ? undefined : () => setErrorsOnly(true)} />
-        {hiddenNote && <p className="text-meta text-(--color-text-subtle)">{hiddenNote}</p>}
+        {hiddenNote && <p className="text-meta text-(--color-text-muted)">{hiddenNote}</p>}
         <BreakdownSwitch
           value={breakdown}
           onChange={setBreakdown}

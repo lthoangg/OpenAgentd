@@ -362,7 +362,7 @@ export function RemoteControlSection({ around }: {
       <>
         {setup}
         {status.recovered && <RecoveredNote device="computer" busy={recoveredAck.isPending} onDone={() => recoveredAck.mutate()} />}
-        <p className="text-sm text-(--color-text-2)">
+        <p className="text-sm text-(--color-text)">
           {SIGNED_IN_LINE}
           {/* Only when something is off: online is what the line already says. */}
           {status.relay.state !== 'online' && <span className="block text-(--color-text-muted)">{relayText(status.relay)}</span>}

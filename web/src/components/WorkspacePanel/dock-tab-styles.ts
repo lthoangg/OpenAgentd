@@ -22,7 +22,7 @@ export function dockTabClass(active: boolean): string {
     listRowSurface(active),
     active
       ? 'text-(--color-text)'
-      : 'text-(--color-text-muted) hover:text-(--color-text-2)',
+      : 'text-(--color-text-muted) hover:text-(--color-text)',
   ].join(' ')
 }
 

@@ -293,9 +293,8 @@ export function ModelCombobox({
                 {...hoverIntent(() => setHighlight(i))}
                 className={cn(
                   MENU_ITEM_CLASS,
-                  'justify-between gap-2 transition-colors',
+                  'justify-between gap-2 text-(--color-text) transition-colors',
                   isHi ? 'bg-(--bg-key)' : '',
-                  isSel ? 'text-(--color-text)' : 'text-(--color-text-2)',
                 )}
                 title={o.id}
               >
@@ -309,7 +308,7 @@ export function ModelCombobox({
           )
           return showHeading
             ? [
-                <li key={`h:${o.provider}`} role="presentation" className="px-2.5 pt-2 pb-1 text-meta text-(--color-text-subtle) select-none">
+                <li key={`h:${o.provider}`} role="presentation" className="px-2.5 pt-2 pb-1 text-meta text-(--color-text-muted) select-none">
                   {providerLabel(o.provider)}
                 </li>,
                 row,

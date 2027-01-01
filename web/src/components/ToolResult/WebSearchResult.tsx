@@ -82,7 +82,7 @@ export function WebSearchResult({ result }: { result: string }) {
 
             {/* Snippet */}
             {summary && (
-              <p className="pl-5 text-xs leading-relaxed text-(--color-text-2)">
+              <p className="pl-5 text-xs leading-relaxed text-(--color-text-muted)">
                 {truncate(summary, 200)}
               </p>
             )}

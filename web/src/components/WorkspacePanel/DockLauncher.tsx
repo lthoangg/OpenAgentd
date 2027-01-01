@@ -122,7 +122,7 @@ export function DockLauncher({ items, phone = false, computer = 'this computer' 
                 {row.count !== undefined && row.count > 0 && (
                   <span className="text-sm tabular-nums text-(--color-text-muted)">{row.count}</span>
                 )}
-                <ChevronRight size={16} aria-hidden="true" className="text-(--color-text-subtle)" />
+                <ChevronRight size={16} aria-hidden="true" className="text-(--color-text-muted)" />
               </button>
             ))}
           </div>

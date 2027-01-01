@@ -151,7 +151,7 @@ function TabsTrigger({ className, value, id, type = 'button', onClick, onKeyDown
         TABS_TRIGGER_SIZE[size],
         'focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50',
         // Its own thumb until the list's thumb is drawn.
-        active ? 'bg-(--color-thumb) text-(--color-text) shadow-(--shadow-thumb-ring)' : 'text-(--color-text-muted) hover:text-(--color-text-2)',
+        active ? 'bg-(--color-thumb) text-(--color-text) shadow-(--shadow-thumb-ring)' : 'text-(--color-text-muted) hover:text-(--color-text)',
         itemClass,
         '[&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,

@@ -90,7 +90,7 @@ export function segmentedItemClass({
     active
       // Its own thumb until the track's thumb is drawn (or with no thumb hook).
       ? 'bg-(--color-thumb) text-(--color-text) shadow-(--shadow-thumb-ring)'
-      : 'text-(--color-text-muted) hover:text-(--color-text-2)',
+      : 'text-(--color-text-muted) hover:text-(--color-text)',
   )
 }
 

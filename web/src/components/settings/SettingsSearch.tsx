@@ -88,7 +88,7 @@ export function SettingsSearchResults({
             onClick={() => onOpen(hit)}
             className={cn(
               'flex min-h-9 w-full flex-col justify-center rounded-control px-2.5 py-1 text-left transition-colors duration-(--motion-instant)',
-              'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
+              'text-(--color-text) hover:bg-(--color-fill-hover)',
               'focus-visible:-outline-offset-2',
             )}
           >

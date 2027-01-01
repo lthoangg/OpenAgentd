@@ -143,7 +143,7 @@ export function ApprovalSheet({
           <DialogTitle>Add this device?</DialogTitle>
           {!rejected && <DialogDescription>{label}</DialogDescription>}
         </DialogHeader>
-        <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+        <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text)">
           {rejected ? (
             <p role="status">Not added. Try again on the device you&apos;re adding.</p>
           ) : (

@@ -31,7 +31,7 @@ export function ErrorDetails({ of, error, className }: {
         {open ? 'Hide details' : 'Details'}
       </Button>
       <Collapsible open={open}>
-        <p className={cn('mt-1 font-mono text-xs break-words text-(--color-text-2) select-text')}>{error}</p>
+        <p className={cn('mt-1 font-mono text-xs break-words text-(--color-text) select-text')}>{error}</p>
       </Collapsible>
     </div>
   )

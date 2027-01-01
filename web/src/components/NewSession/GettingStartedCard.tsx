@@ -91,7 +91,7 @@ export function GettingStartedCard() {
         {tips.map((tip) => (
           <li key={tip.title} className={cn('flex gap-3 py-2', tip.onboard && 'items-center')}>
             {keys && (
-              <span className="w-14 shrink-0 text-xs text-(--color-text-2)">
+              <span className="w-14 shrink-0 text-xs text-(--color-text-muted)">
                 {tip.key ? <Kbd>{tip.lead}</Kbd> : tip.lead}
               </span>
             )}

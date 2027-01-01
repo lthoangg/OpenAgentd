@@ -126,7 +126,7 @@ function BreakdownRow({
   const name = (
     <>
       {label}
-      {detail && <span className="ml-1.5 text-meta text-(--color-text-subtle)">{detail}</span>}
+      {detail && <span className="ml-1.5 text-meta text-(--color-text-muted)">{detail}</span>}
     </>
   )
   const barTitle = `${shareTitle}: ${Math.round(share + innerShare)}%`
@@ -187,17 +187,17 @@ function BreakdownRow({
                   : m.tone === 'muted'
                     ? 'text-(--color-text-muted)'
                     : m.tone === 'zero'
-                      ? 'text-(--color-text-subtle)'
+                      ? 'text-(--color-text-muted)'
                       : 'text-(--color-text)',
               )}
             >
-              <span className="font-sans text-(--color-text-subtle) @min-[420px]/few:sr-only @min-[560px]/many:sr-only">{columns[i]?.label} </span>
+              <span className="font-sans text-(--color-text-muted) @min-[420px]/few:sr-only @min-[560px]/many:sr-only">{columns[i]?.label} </span>
               {m.value}
             </span>
           ))}
         </span>
         {filterable && (
-          <span aria-hidden="true" className="hidden text-(--color-text-subtle) @min-[420px]/few:block @min-[560px]/many:block">
+          <span aria-hidden="true" className="hidden text-(--color-text-muted) @min-[420px]/few:block @min-[560px]/many:block">
             {onSelect ? <ChevronRight size={12} /> : null}
           </span>
         )}
@@ -240,7 +240,7 @@ function Header({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
     <SectionCardHeader className="flex items-center justify-between gap-2">
       <span className="sr-only">{title}</span>
-      {aside && <span className="font-normal text-(--color-text-subtle)">{aside}</span>}
+      {aside && <span className="font-normal text-(--color-text-muted)">{aside}</span>}
     </SectionCardHeader>
   )
 }

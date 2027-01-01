@@ -79,7 +79,7 @@ that container. Identity hues carry no semantic weight — blue does not mean
 
 `success` / `warning` / `error` intentionally reuse the chip palette so the
 total number of hues in the system stays small; `info` (running, starting,
-notices) is quiet, `on-surface-2` on the keycap wash, so only real states
+notices) is quiet, `on-surface-muted` on the keycap wash, so only real states
 carry a hue. Diff and syntax colors are
 separate scales tuned for dense monospace reading.
 
@@ -109,9 +109,7 @@ Front-matter tokens carry the canonical light values; substitute these when
 | `surface` / `surface-2` | `#FFFEFB` / `#F2EDE4` | `#221C16` / `#2A2219` |
 | `border-subtle` / `border` / `border-strong` | `#E9E3D9` / `#DCD4C6` / `#B3A795` | `#2C231A` / `#3A2F23` / `#6A5640` |
 | `on-surface` | `#1C1712` | `#F5EBD8` |
-| `on-surface-2` | `#473D33` | `#D3C5AD` |
 | `on-surface-muted` | `#6B5F51` | `#AF9F85` |
-| `on-surface-subtle` | `#75685A` | `#A4937B` |
 | `primary` (accent) | `#2A231C` | `#F5EBD8` |
 | `logo-signal` (Signal Blue: the logo's running line, the island) | `#3B82C2` | `#7CC2F0` |
 | `accent-blue` | `#3B82C2` | `#7CC2F0` |
@@ -138,24 +136,25 @@ a teal (`#20858F`) and `marker-yellow` an olive (`#8A8420`) for that reason.
 Every text-on-surface pair reaches WCAG AA, and every state a control shows
 (chosen, on, checked, focused) reaches 3:1 (WCAG 1.4.11, 2.4.13). WCAG 2
 overstates contrast near black, so dark text is also set by eye with APCA:
-the ramp reads Lc 95 / 72 / 51 / 45 (text / text-2 / muted / subtle) on the
-dark page, in line with GitHub, Material and macOS secondary text (Lc 45–50);
-the old Lc 40 / 34 looked dim at 12px. `styles/token-pairs.test.ts` measures
+ink reads Lc 95 and muted Lc 51 on the dark page, in line with GitHub, Material
+and macOS secondary text (Lc 45–50); the old Lc 40 looked dim at 12px. `styles/token-pairs.test.ts` measures
 each pair in both themes, and the lint enforces the rules below:
 
-- **Subtle text sits on the page or the sidebar only.** On a wash (`bg-key`,
-  soft chips, selected rows) or a card, use `on-surface-muted` (lint:
-  `subtle-on-wash`).
+- **Two text colours.** Ink (`on-surface`) is what you read: names, prose,
+  output, values. Muted (`on-surface-muted`) is the rest: times, units, labels,
+  descriptions, chips, placeholders. There is no third; weight and size make
+  any further difference. A theme file may still set `--color-text-2` and
+  `--color-text-subtle`, which older builds used; nothing reads them.
 - **Text in a hue uses its `-text` tone**, never the solid (`accent-green`
   is for dots and fills; `accent-green-text` for words). In light mode, status
   dots use the `-text` tone too, so a 6px dot still reads at 3:1 (lint:
   `solid-hue-text`, `solid-hue-dot`).
 - **Never fade words with opacity.** A text tone at partial alpha or under
-  `opacity-*` drops under AA (muted at 60% is 2.5:1): step down the text
-  ramp instead. Disabled controls, decorative icons and a dragged ghost are
+  `opacity-*` drops under AA (muted at 60% is 2.5:1): use muted
+  instead. Disabled controls, decorative icons and a dragged ghost are
   the exceptions (lint: `dimmed-text`, `opacity-on-text`). Data graphics
   (Telemetry bars, chart markers) stay solid, 3:1 on the card.
-- **Checkbox and radio** strokes are 1.5px `on-surface-subtle`.
+- **Checkbox and radio** strokes are 1.5px `on-surface-muted`.
 - **Switch off** is a solid `border-strong` track without a border in both
   themes (2.25:1 on paper, 2.5:1 on a dark card; the lighter `border` tone
   left it at 1.5:1, its thumb lost in it); with the OS's Increase contrast
@@ -257,7 +256,7 @@ Depth is **tonal, not shadowed.** Hierarchy is expressed in this order:
 
 1. **Surface step** — move one level along the surface ramp.
 2. **Hairline border** — a crisp 1px `border` or `border-subtle`.
-3. **Text tone** — demote content by stepping down the text ramp.
+3. **Text tone** — demote content by setting it in muted.
 4. **Shadow** — last resort.
 
 Only genuinely floating layers (modals, popovers, dropdowns, toasts, drawers,
@@ -316,6 +315,6 @@ buttons) insets the outline 2px instead, so it is never cut to a stray bar:
 wrapping at the last control Tab reaches. In the desktop app the
 ring follows keyboard navigation only (Tab, F6; `lib/desktop-shell.ts`):
 Escape, shortcuts and typing never draw it. Text fields mark focus with
-their edge stepping to `on-surface-subtle` (3:1 or more), never a blue glow
+their edge stepping to `on-surface-muted` (3:1 or more), never a blue glow
 (lint: `blue-field-focus`). Focus is never removed without an equally visible
 replacement.

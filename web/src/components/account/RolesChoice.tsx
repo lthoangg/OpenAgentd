@@ -56,7 +56,7 @@ export function RolesChoice({
         />
         <span>
           <span className="text-(--color-text)">My other devices can open {it}</span>
-          <span className="block text-(--color-text-subtle)">
+          <span className="block text-(--color-text-muted)">
             {phone ? 'A phone does not run agents for other devices.' : 'From anywhere.'}
           </span>
         </span>

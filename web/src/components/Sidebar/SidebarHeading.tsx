@@ -56,7 +56,7 @@ export function SidebarHeading({
           onClick={onToggle}
           aria-expanded={!collapsed}
           aria-controls={controls}
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-control pl-3 pr-1.5 text-left text-xs font-semibold text-(--color-text-muted) transition-colors hover:text-(--color-text-2)"
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-control pl-3 pr-1.5 text-left text-xs font-semibold text-(--color-text-muted) transition-colors hover:text-(--color-text)"
         >
           {title}
           <span className="flex-1" />

@@ -155,7 +155,7 @@ function CommitHistorySubPanelView({
       </ul>
 
       {gitHistory.isFetchingNextPage && (
-        <p className="py-2 text-center text-xs text-(--color-text-subtle) md:text-meta">Loading more commits…</p>
+        <p className="py-2 text-center text-xs text-(--color-text-muted) md:text-meta">Loading more commits…</p>
       )}
       <div ref={sentinelRef} className="h-1" />
       {gitHistory.hasNextPage && (
@@ -255,7 +255,7 @@ const CommitRow = memo(function CommitRow({
               />
               <TooltipContent>{subject}</TooltipContent>
             </Tooltip>
-            <span className="shrink-0 font-mono text-meta text-(--color-text-subtle)">{commit.short_sha}</span>
+            <span className="shrink-0 font-mono text-meta text-(--color-text-muted)">{commit.short_sha}</span>
           </span>
           <span className="flex w-full min-w-0 items-center gap-1.5 text-xs text-(--color-text-muted) md:text-meta">
             {refs.length > 0 && (
@@ -264,7 +264,7 @@ const CommitRow = memo(function CommitRow({
                 {refs.map((ref) => (
                   <span
                     key={ref}
-                    className="max-w-32 min-w-0 shrink truncate rounded-xs bg-(--bg-key) px-1 font-mono text-(--color-text-2)"
+                    className="max-w-32 min-w-0 shrink truncate rounded-xs bg-(--bg-key) px-1 font-mono text-(--color-text-muted)"
                   >
                     {ref}
                   </span>
@@ -280,7 +280,7 @@ const CommitRow = memo(function CommitRow({
       {isExpanded && (
         <div className="px-3 pb-2">
           {commit.body && (
-            <p className="max-h-32 scroll-y touch-pan-y whitespace-pre-wrap break-words text-meta leading-relaxed text-(--color-text-2)">
+            <p className="max-h-32 scroll-y touch-pan-y whitespace-pre-wrap break-words text-meta leading-relaxed text-(--color-text-muted)">
               {commit.body}
             </p>
           )}

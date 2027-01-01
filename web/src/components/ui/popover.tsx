@@ -347,7 +347,7 @@ function PopoverContent({
 // ─── Semantic sub-parts ──────────────────────────────────────────────────────
 
 function PopoverDescription({ className, ...props }: ComponentPropsWithRef<'p'>) {
-  return <p data-slot="popover-description" className={cn('text-(--color-text-2)', className)} {...props} />
+  return <p data-slot="popover-description" className={cn('text-(--color-text-muted)', className)} {...props} />
 }
 
 export { Popover, PopoverContent, PopoverDescription, PopoverTrigger }

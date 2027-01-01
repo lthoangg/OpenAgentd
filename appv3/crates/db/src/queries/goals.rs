@@ -433,8 +433,7 @@ mod tests {
         save(call("ran")).await.unwrap();
         save(NewMessage::tool("ran", "shell", "x".repeat(5_000))).await.unwrap();
         save(NewMessage { is_summary: true, ..NewMessage::user("Summary.") }).await.unwrap();
-        let undone = save(call("undone")).await.unwrap();
-        sqlx::query("UPDATE session_messages SET kind = 'reverted' WHERE id = ?").bind(&undone.id).execute(&pool).await.unwrap();
+        save(NewMessage { kind: Some("reverted".into()), ..call("undone") }).await.unwrap();
 
         let rows = goal_work_rows(&pool, SID, &goal.id).await.unwrap();
 

@@ -60,8 +60,10 @@
 /* ─────────────────────────────────────────────────────────────
  * OpenAgentd paper tokens — DARK override
  * Light mode is canonical (defined on :root below).
- * Theme class is set on <html> before paint (see index.html).
+ * Theme class is set on <html> before paint (see index.html). On any other
+ * element it makes a dark stage in both themes (the picture viewer).
  * ───────────────────────────────────────────────────────────── */
+.dark,
 :root.dark {
     color-scheme: dark;
 
@@ -341,6 +343,7 @@
         --color-text-on-danger:   #FFFDF7;
     }
 
+    .dark,
     :root.dark {
         --color-text-muted:    #D3C5AD;
         --color-border-subtle: #7A6A54;

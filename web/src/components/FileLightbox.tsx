@@ -16,6 +16,9 @@
  * No framer-motion used here — it is kept only for the components that already
  * use it (Sidebar, InputComposer, ToastStack…). This component uses only the
  * platform: CSS transitions + the Composite layer via transform/opacity.
+ *
+ * The stage is dark and solid in both themes (``dark`` in tokens.css), so
+ * nothing behind it shows through and its controls need no tile.
  */
 
 import {
@@ -30,7 +33,6 @@ import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { IconButton } from '@/components/ui/icon-button'
-import { ScrimTile } from '@/components/ui/scrim-tile'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -576,7 +578,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
     <div
       ref={overlayRef}
       className={cn(
-        'mobile-safe-overlay below-window-caption fixed inset-0 z-50 flex select-none flex-col bg-black/80',
+        'dark mobile-safe-overlay below-window-caption fixed inset-0 z-50 flex select-none flex-col bg-(--bg-page)',
         closing && 'pointer-events-none',
       )}
       inert={closing || undefined}
@@ -602,40 +604,32 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
         className="z-10 flex w-full shrink-0 justify-end gap-2 px-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,var(--oa-safe-top))] pb-2 [[data-mobile-shell='ios']_&]:pt-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
         onClick={(e) => e.stopPropagation()}
       >
-        <ScrimTile>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button variant="quiet" size="icon" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
-                  <Download size={16} aria-hidden="true" />
-                </Button>
-              }
-            />
-            <TooltipContent>Download</TooltipContent>
-          </Tooltip>
-        </ScrimTile>
-        <ScrimTile>
-          <CloseButton label={closeLabel} onClick={closeLightbox} />
-        </ScrimTile>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button variant="quiet" size="icon" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
+                <Download size={16} aria-hidden="true" />
+              </Button>
+            }
+          />
+          <TooltipContent>Download</TooltipContent>
+        </Tooltip>
+        <CloseButton label={closeLabel} onClick={closeLightbox} />
       </div>
 
       {/* ── Prev / next chevrons ── desktop only; mobile uses swipe ─────────── */}
       {hasMultiple && (
         <>
-          {/* A column the height of the view, centring each tile without a transform; clicks pass through it. */}
+          {/* A column the height of the view, centring each arrow without a transform; clicks pass through it. */}
           <div className="pointer-events-none absolute inset-y-0 left-[max(0.75rem,env(safe-area-inset-left,0px))] z-10 hidden items-center sm:flex">
-            <ScrimTile className="pointer-events-auto">
-              <IconButton label={prevLabel} onClick={(e) => { e.stopPropagation(); goPrev() }}>
-                <ChevronLeft size={16} aria-hidden="true" />
-              </IconButton>
-            </ScrimTile>
+            <IconButton label={prevLabel} className="pointer-events-auto" onClick={(e) => { e.stopPropagation(); goPrev() }}>
+              <ChevronLeft size={16} aria-hidden="true" />
+            </IconButton>
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-[max(0.75rem,env(safe-area-inset-right,0px))] z-10 hidden items-center sm:flex">
-            <ScrimTile className="pointer-events-auto">
-              <IconButton label={nextLabel} onClick={(e) => { e.stopPropagation(); goNext() }}>
-                <ChevronRight size={16} aria-hidden="true" />
-              </IconButton>
-            </ScrimTile>
+            <IconButton label={nextLabel} className="pointer-events-auto" onClick={(e) => { e.stopPropagation(); goNext() }}>
+              <ChevronRight size={16} aria-hidden="true" />
+            </IconButton>
           </div>
         </>
       )}
@@ -678,7 +672,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
           {/* Filename right below the active preview card */}
           {active.name && (
             <p
-              className="max-w-[80vw] shrink-0 break-words text-center text-sm text-(--color-text-muted)"
+              className="max-w-[80vw] shrink-0 break-words text-center text-sm text-(--color-text)"
               onClick={(e) => e.stopPropagation()}
             >
               {active.name}
@@ -687,39 +681,13 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
         </div>
       </div>
 
-      {/* ── Bottom bar: counter + dots + mobile swipe hint ──────────────────── */}
+      {/* ── Which of how many ──────────────────────────────────────────────── */}
       <div
-        className="z-10 flex w-full shrink-0 flex-col items-center gap-2 pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))] pt-3"
+        className="z-10 flex min-h-5 w-full shrink-0 justify-center pb-[max(1rem,env(safe-area-inset-bottom,1rem))] pt-1"
         onClick={(e) => e.stopPropagation()}
       >
         {hasMultiple && (
-          <div className="flex flex-col items-center gap-2">
-            {/* Counter pill */}
-            <div
-              className="rounded-full bg-(--bg-card) px-3 py-0.5 font-mono text-xs text-(--color-text-muted)"
-              aria-live="polite"
-            >
-              {current + 1} / {items.length}
-            </div>
-
-            {/* Dot strip ≤ 10 items */}
-            {items.length <= 10 && (
-              <div className="flex gap-2" aria-hidden="true">
-                {items.map((_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); goTo(i) }}
-                    className={`h-1.5 rounded-full transition-[width,background-color] duration-(--motion-base) ease-(--ease-out) ${
-                      i === current
-                        ? 'w-4 bg-(--color-text)'
-                        : 'w-1.5 bg-(--color-text-muted)/50 hover:bg-(--color-text-muted)'
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+          <p className="font-mono text-xs tabular-nums text-(--color-text-muted)" aria-live="polite">{current + 1} / {items.length}</p>
         )}
       </div>
     </div>,

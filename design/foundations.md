@@ -271,7 +271,8 @@ steps read weakly. In-flow cards (code blocks, tool calls, section cards) and
 buttons never cast one, at rest or on hover.
 
 Modal and drawer scrims are `bg-(--color-overlay)` with no blur; popovers do not
-dim the page. The media lightbox is the one darker stage.
+dim the page. The picture viewer is a page of its own: solid and dark in both themes
+(`dark` on its root), its controls plain.
 
 ### Stacking
 

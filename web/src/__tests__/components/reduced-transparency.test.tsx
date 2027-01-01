@@ -19,25 +19,17 @@ describe('reduced transparency', () => {
     expect(css).toContain('@custom-variant reduce-transparency (@media (prefers-reduced-transparency: reduce));')
   })
 
-  it('keeps the lightbox arrows opaque and makes the counter opaque under the preference', () => {
+  it('opens a picture on a solid dark page, its controls plain', () => {
     const items = [
       { type: 'image' as const, src: '/a.png', name: 'a.png' },
       { type: 'image' as const, src: '/b.png', name: 'b.png' },
     ]
     render(<FileLightbox items={items} index={0} isOpen onClose={() => {}} />)
 
-    for (const button of screen.getAllByRole('button', { name: /previous|next/i })) {
-      // Floating over the image on a ScrimTile: an opaque card fill and a shadow, no border, no blur to drop.
-      let tile: HTMLElement | null = button
-      while (tile && !tile.className.split(' ').includes('shadow-(--shadow-depth)')) tile = tile.parentElement
-      const classes = (tile?.className ?? '').split(' ')
-      expect(classes).toEqual(expect.arrayContaining(['bg-(--bg-card)', 'shadow-(--shadow-depth)']))
-      expect(classes).not.toContain('border')
-      expect(classes).not.toContain('backdrop-blur')
-    }
-    // Opaque at all times now: there is no blur for the preference to drop.
-    const counter = screen.getByText('1 / 2').className.split(' ')
-    expect(counter).toContain('bg-(--bg-card)')
-    expect(counter.some((c) => c.includes('backdrop-blur'))).toBe(false)
+    const stage = screen.getByRole('dialog')
+    expect(stage.className.split(' ')).toEqual(expect.arrayContaining(['dark', 'bg-(--bg-page)']))
+    // Nothing shows through, so no control brings a tile or a blur of its own.
+    expect(stage.querySelector('[class*="shadow-"], [class*="backdrop-blur"]')).toBeNull()
+    expect(screen.getByText('1 / 2')).toBeTruthy()
   })
 })

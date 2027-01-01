@@ -35,8 +35,8 @@ pub const DEFAULT_MAX_TOKEN_LENGTH: i64 = 16_000;
 /// Smallest summary budget worth asking for when the context is nearly full.
 pub const MIN_SUMMARY_TOKENS: i64 = 1_024;
 pub const DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY: usize = 4;
-/// Ends the summary request when the user wrote nothing after the earlier note.
-const NO_NEW_PROMPT_RULE: &str = "The human has sent no new message since the earlier handoff note: keep its latest human request unchanged and update only its status.";
+/// Ends the summary request when nothing was asked after the earlier note.
+const NO_NEW_PROMPT_RULE: &str = "No new request has arrived since the earlier handoff note: keep its latest request, and who it came from, unchanged and update only its status.";
 /// Follows the `runtime_notes` prompt, which names the user-role messages
 /// the user did not write. The summariser otherwise quoted a Code-mode note
 /// or a goal reminder as the user's latest request.
@@ -45,11 +45,13 @@ const RUNTIME_NOTES_RULE: &str = "Never quote or record them as the human's word
 /// in the conversation above it.
 const MAX_LATEST_PROMPT_CHARS: usize = 4_000;
 
-/// What the summariser is told about the user's latest request.
+/// What the summariser is told about the latest request.
 enum LatestPrompt {
-    /// The newest message the user wrote, header removed.
+    /// The newest request is a message the user wrote.
     Wrote(String),
-    /// A prior summary is newer than any message the user wrote.
+    /// The newest request came from another agent, `from`; header removed.
+    Assigned { from: String, text: String },
+    /// A prior summary is newer than any request.
     NoneSinceSummary,
     /// Neither: nothing to point at.
     Unknown,
@@ -58,13 +60,13 @@ enum LatestPrompt {
 impl LatestPrompt {
     fn text(&self) -> Option<&str> {
         match self {
-            Self::Wrote(t) => Some(t),
-            _ => None,
+            Self::Wrote(text) | Self::Assigned { text, .. } => Some(text),
+            Self::NoneSinceSummary | Self::Unknown => None,
         }
     }
 }
 
-/// The newest message the user wrote among `ids`.
+/// The newest request among `ids`.
 fn latest_prompt(messages: &[ChatMessage], ids: &[usize]) -> LatestPrompt {
     for &i in ids.iter().rev() {
         let m = &messages[i];
@@ -73,22 +75,33 @@ fn latest_prompt(messages: &[ChatMessage], ids: &[usize]) -> LatestPrompt {
         }
         if crate::history::is_user_prompt(m) {
             if let Some(text) = crate::history::prompt_text(m).map(str::trim).filter(|t| !t.is_empty()) {
-                return LatestPrompt::Wrote(text.to_string());
+                let text = text.to_string();
+                return match crate::history::assigned_by(m) {
+                    Some(from) => LatestPrompt::Assigned { from, text },
+                    None => LatestPrompt::Wrote(text),
+                };
             }
         }
     }
     LatestPrompt::Unknown
 }
 
-/// The part of the summary request that says which message the user wrote.
+/// The part of the summary request that says what was asked last, and by whom.
 fn latest_prompt_hint(latest: &LatestPrompt) -> String {
+    const TAGS: [&str; 2] = ["latest_human_message", "latest_assignment"];
+    let quote = |text: &str| {
+        let head = crate::util::head_chars(text, MAX_LATEST_PROMPT_CHARS);
+        let cut = if head.len() < text.len() { "\n[…cut; the full message is in the conversation above]" } else { "" };
+        format!("{}{cut}", crate::goal::fence(head, &TAGS))
+    };
     let notes = format!("{} {RUNTIME_NOTES_RULE}", prompts::s("runtime_notes"));
     match latest {
         LatestPrompt::Wrote(text) => {
-            let head = crate::util::head_chars(text, MAX_LATEST_PROMPT_CHARS);
-            let cut = if head.len() < text.len() { "\n[…cut; the full message is in the conversation above]" } else { "" };
-            let quoted = crate::goal::fence(head, &["latest_human_message"]);
-            format!("{notes}\nThe human's most recent message, which is their latest request:\n<latest_human_message>\n{quoted}{cut}\n</latest_human_message>")
+            format!("{notes}\nThe human's most recent message, which is their latest request:\n<latest_human_message>\n{}\n</latest_human_message>", quote(text))
+        }
+        LatestPrompt::Assigned { from, text } => {
+            let from = crate::goal::fence(from, &TAGS).replace('"', "'");
+            format!("{notes}\nThe latest request is an assignment from {from}, not from the human. Quote it as the latest request and name that sender; never record it as the human's words, decision or approval:\n<latest_assignment from=\"{from}\">\n{}\n</latest_assignment>", quote(text))
         }
         LatestPrompt::NoneSinceSummary => format!("{notes}\n{NO_NEW_PROMPT_RULE}"),
         LatestPrompt::Unknown => notes,

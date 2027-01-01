@@ -321,6 +321,14 @@ pub fn is_user_prompt(m: &ChatMessage) -> bool {
         || routing.and_then(|r| r.get("from_agents")).and_then(|a| a.get(0)).is_some())
 }
 
+/// The agent that sent request `m`; `None` when the person using the app
+/// wrote it.
+pub fn assigned_by(m: &ChatMessage) -> Option<String> {
+    let from = m.meta().extra.as_ref()?.get("sent_from")?.as_object()?;
+    let s = |k: &str| from.get(k).and_then(Value::as_str).unwrap_or_default();
+    Some(format!("the agent in workspace '{}', session {}", s("workspace_name"), s("session_id")))
+}
+
 /// The text of a user message without the model-only header
 /// [`apply_llm_content_overrides`] put before it.
 pub fn prompt_text(m: &ChatMessage) -> Option<&str> {

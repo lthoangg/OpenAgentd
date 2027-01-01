@@ -67,29 +67,27 @@ describe('TaskDetailView entrance', () => {
 })
 
 describe('TaskDetailView header', () => {
-  it('names the automation and its schedule in words, with no slug chip while the slug equals the name', () => {
-    renderDetail({ name: 'daily-standup' })
-    expect(screen.getByRole('heading', { name: 'daily-standup' })).toBeInTheDocument()
-    expect(document.querySelectorAll('[data-slot="chip"][title^="Slug"]')).toHaveLength(0)
-    expect(screen.getAllByText('Every 3m')[0].className).not.toContain('font-mono')
-  })
-
-  it('shows the slug as a chip only when it differs from the name', () => {
+  it('names the automation, then its schedule in words and when it runs next', () => {
+    renderDetail({ next_fire_at: new Date(Date.now() + 8.5 * 3_600_000).toISOString() })
+    expect(screen.getByRole('heading', { name: 'Daily standup' })).toBeInTheDocument()
+    expect(screen.getByText('Every 3m, next in 8h')).toBeInTheDocument()
+    cleanup()
+    // Nothing scheduled: the schedule alone, in the header and under Where and when.
     renderDetail()
-    const slug = screen.getByText('daily-standup').closest('[data-slot="chip"]')
-    expect(slug).toBeTruthy()
-    expect(slug?.className).toContain('font-mono')
+    expect(screen.getAllByText('Every 3m')).toHaveLength(2)
   })
 
-  it('leaves the slug out with the Detail setting on Simple', () => {
+  it('keeps its ID in the ⋯ menu, in Full detail only', () => {
+    const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^More actions/ }))
+    renderDetail()
+    expect(screen.queryByText('daily-standup')).toBeNull()
+    openMenu()
+    expect(screen.getByRole('menuitem', { name: 'Copy ID' })).toBeInTheDocument()
+    cleanup()
     useDisplayPrefsStore.setState({ transcriptStyle: 'reader' })
-    try {
-      renderDetail()
-      expect(screen.getByRole('heading', { name: 'Daily standup' })).toBeInTheDocument()
-      expect(screen.queryByText('daily-standup')).toBeNull()
-    } finally {
-      useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
-    }
+    renderDetail()
+    openMenu()
+    expect(screen.queryByRole('menuitem', { name: 'Copy ID' })).toBeNull()
   })
 
   it('has Run now (not Trigger now) and Edit as labelled buttons, then a ⋯ menu last', () => {
@@ -133,7 +131,7 @@ describe('TaskDetailView header', () => {
     const menu = screen.getByRole('menu', { name: 'Actions for Daily standup' })
     const items = Array.from(menu.querySelectorAll('[role="menuitem"]'))
     // Run now is a button of its own in the header, so the menu does not repeat it.
-    expect(items.map((item) => item.textContent)).toEqual(['Pause', 'Delete…'])
+    expect(items.map((item) => item.textContent)).toEqual(['Pause', 'Copy ID', 'Delete…'])
     expect(items.at(-1)?.className).toContain('text-(--color-error)')
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))

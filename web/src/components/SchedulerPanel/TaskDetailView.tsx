@@ -63,9 +63,7 @@ export function TaskDetailView({
   const footerSafeArea = useSchedulerFooterSafeArea()
   // Phones move Run now / Pause into a bottom bar, within thumb reach.
   const isMobile = useIsMobile()
-  // The slug is the agent's schedule tool's name for the task: Full detail only.
   const simple = useSimpleDetail()
-  const showSlug = !simple && task.slug !== task.name
 
   const pauseMutation = usePauseScheduledTaskMutation()
   const resumeMutation = useResumeScheduledTaskMutation()
@@ -130,18 +128,11 @@ export function TaskDetailView({
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           {closeMode === 'back' && <SchedulerBackButton onClick={onClose} />}
           <div className="min-w-48 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              {!hostTitled && (
-                <h2 className="truncate text-title font-semibold text-(--color-text)">{task.name}</h2>
-              )}
-              {showSlug && (
-                <Chip mono title="Slug: the name the agent's schedule tool uses">
-                  {task.slug}
-                </Chip>
-              )}
-            </div>
+            {!hostTitled && (
+              <h2 className="truncate text-title font-semibold text-(--color-text)">{task.name}</h2>
+            )}
             <p className={cn('mt-1', TEXT.hint)}>
-              {[isCronLabel(scheduleLabel) ? 'Custom schedule' : sentenceCase(scheduleLabel), task.workspace ? workspaceLabel(task.workspace) : null].filter(Boolean).join(' · ')}
+              {[isCronLabel(scheduleLabel) ? 'Custom schedule' : sentenceCase(scheduleLabel), nextRun?.replace('Next run', 'next')].filter(Boolean).join(', ')}
             </p>
           </div>
           {/* A phone has one row of actions, the bottom bar, and Delete at the page's end. */}

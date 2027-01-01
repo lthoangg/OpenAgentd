@@ -17,6 +17,8 @@ import { automationSummary } from './utils'
 import { Switch } from '@/components/ui/switch'
 import { Chip } from '@/components/ui/chip'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
+import { copyText } from '@/lib/copy-text'
+import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
 import { useTaskActions } from './useTaskActions'
 import { TaskActionsMenu, taskActionsMenuPoint } from './TaskActionsMenu'
 
@@ -38,6 +40,7 @@ export function TaskListItem({
   const resumeMutation = useResumeScheduledTaskMutation()
   const triggerMutation = useTriggerScheduledTaskMutation()
   const isMobile = useIsMobile()
+  const simple = useSimpleDetail()
   const isTauriMobile = isMobileApp(usePlatform())
   // The ⋯ menu or the delete confirmation, one at a time (task-actions-state).
   const actions = useTaskActions()
@@ -165,6 +168,7 @@ export function TaskListItem({
           task.status === 'paused'
             ? { id: 'resume', label: 'Resume', run: togglePaused }
             : { id: 'pause', label: 'Pause', run: togglePaused },
+          ...(simple ? [] : [{ id: 'copy-id', label: 'Copy ID', run: () => { void copyText(task.slug) } }]),
           { id: 'delete', label: 'Delete…', danger: true, separatorBefore: true, run: actions.askDelete },
         ]}
       />

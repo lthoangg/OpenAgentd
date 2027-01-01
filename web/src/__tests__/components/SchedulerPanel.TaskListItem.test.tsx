@@ -99,6 +99,7 @@ describe('TaskListItem', () => {
     expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual([
       'Run now',
       'Pause',
+      'Copy ID',
       'Delete…',
     ])
   })

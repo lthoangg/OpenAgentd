@@ -269,6 +269,21 @@ fn tool_msg(tc: &ToolCall, content: &str) -> ChatMessage {
     ChatMessage::Tool { content: Some(content.to_string()), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: None, meta: MessageMeta::default() }
 }
 
+/// `e`, or when the request had to be `shortened` and was refused all the
+/// same, what the person can do about it.
+fn too_long(e: ModelError, shortened: bool, model: &str) -> ModelError {
+    match e {
+        ModelError::Agent(AgentError::Request { message, status: status @ Some(400 | 413), provider }) if shortened => ModelError::Agent(AgentError::Request {
+            message: format!(
+                "This conversation is too long for {model}, and summarizing it failed. Switch to a model with a larger context window, or start a new session. ({message})"
+            ),
+            status,
+            provider,
+        }),
+        e => e,
+    }
+}
+
 /// The provider and model a run calls. A steer sent with other settings
 /// switches them mid-turn; hooks read the model through the run metadata
 /// (`effective_model`, `thinking_level`), which only [`Self::switch`] and
@@ -339,7 +354,8 @@ impl Agent {
     }
 
     /// Innermost model-call prep: final prompt + `before_model_call` hooks.
-    async fn prepare_call(hooks: &[HookRef], cp: Option<&Checkpointer>, ctx: &RunContext, state: &mut AgentState, mut req: ModelRequest) -> ModelRequest {
+    /// Also says whether a hook changed the history (a summary made room).
+    async fn prepare_call(hooks: &[HookRef], cp: Option<&Checkpointer>, ctx: &RunContext, state: &mut AgentState, mut req: ModelRequest) -> (ModelRequest, bool) {
         let prompt = Self::system_prompt_for_call(hooks, ctx, state, req.system_prompt.clone()).await;
         let mut changed = false;
         for h in hooks {
@@ -351,7 +367,7 @@ impl Agent {
             req.messages = state.messages_for_llm();
         }
         req.system_prompt = prompt;
-        req
+        (req, changed)
     }
 
     /// `Agent.run` for one turn.
@@ -394,8 +410,13 @@ impl Agent {
         let model_span = otel_hook.map(|o| (o, o.start_model_span(ctx, &req)));
         let span_ctx = model_span.as_ref().map(|(_, s)| s.ctx()).or_else(appv3_core::otel::current);
         let call = appv3_core::otel::scope(span_ctx, async {
-            let ModelRequest { mut messages, system_prompt } = Self::prepare_call(hooks, opts.checkpointer, ctx, state, req).await;
+            let (ModelRequest { mut messages, system_prompt }, made_room) = Self::prepare_call(hooks, opts.checkpointer, ctx, state, req).await;
             let model = active.named();
+            // The summary that had to make room failed, or is not tried again yet.
+            let shortened = !made_room && crate::hooks::summarization::shorten_to_fit(&mut messages, state.last_prompt_tokens, model);
+            if shortened {
+                tracing::warn!("llm_request_shortened model={label} last_prompt_tokens={}", state.last_prompt_tokens);
+            }
             if !appv3_providers::registry::may_take_images(model) {
                 images::replace_images(&mut messages, model);
             }
@@ -423,7 +444,7 @@ impl Agent {
                 match result {
                     Err(e) => {
                         // Refused with less in it too: the media was not the cause.
-                        let Some(next) = fallbacks.find(|f| f.without.answers(&e)) else { break Err(refused.unwrap_or(e)) };
+                        let Some(next) = fallbacks.find(|f| f.without.answers(&e)) else { break Err(too_long(refused.unwrap_or(e), shortened, &label)) };
                         tracing::warn!("llm_media_refused model={label}: retrying once without {}", next.without.name());
                         messages = next.messages;
                         without = Some(next.without);

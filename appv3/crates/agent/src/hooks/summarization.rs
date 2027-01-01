@@ -143,13 +143,16 @@ fn estimated_tokens(chars: usize) -> i64 {
     chars.div_ceil(FALLBACK_CHARS_PER_TOKEN) as i64
 }
 
-/// Whether the call after one of `last_prompt` tokens would be longer than
-/// `longest`: it sends that prompt again, the reply it got and everything
+/// By how many tokens the call after one of `last_prompt` tokens would be
+/// longer than `longest` (0 when it fits): it sends that prompt again, the reply it got and everything
 /// since, such as the files that reply read. The trigger alone misses this,
 /// because it only sees sizes a call has reported.
-fn next_call_overflows(last_prompt: i64, messages: &[ChatMessage], longest: Option<i64>) -> bool {
-    let (Some(longest), Some(reply)) = (longest, messages.iter().rposition(|m| m.role() == "assistant")) else { return false };
-    last_prompt > 0 && last_prompt + estimated_tokens(messages[reply..].iter().map(message_chars).sum()) > longest
+fn tokens_over(last_prompt: i64, messages: &[ChatMessage], longest: Option<i64>) -> i64 {
+    let (Some(longest), Some(reply)) = (longest, messages.iter().rposition(|m| m.role() == "assistant")) else { return 0 };
+    if last_prompt <= 0 {
+        return 0;
+    }
+    (last_prompt + estimated_tokens(messages[reply..].iter().map(message_chars).sum()) - longest).max(0)
 }
 
 /// Prompt tokens the provider reported for the call that produced `m`.
@@ -809,7 +812,7 @@ impl Hook for SummarizationHook {
         if threshold <= 0 && !force {
             return None;
         }
-        if state.last_prompt_tokens < threshold && !force && !next_call_overflows(state.last_prompt_tokens, &req.messages, longest) {
+        if state.last_prompt_tokens < threshold && !force && tokens_over(state.last_prompt_tokens, &req.messages, longest) == 0 {
             return None;
         }
         if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
@@ -842,6 +845,7 @@ pub mod ledger;
 mod llm;
 pub mod model_view;
 pub mod threshold;
+pub use llm::shorten_to_fit;
 use model_view::for_model;
 use threshold::{custom_threshold_from_settings, longest_prompt, resolve_prompt_token_threshold, CustomThreshold};
 

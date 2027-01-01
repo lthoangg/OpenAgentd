@@ -190,25 +190,51 @@ fn refused(result: &Result<SummaryReply, crate::streaming::ModelError>) -> bool 
     matches!(result, Err(crate::streaming::ModelError::Agent(crate::errors::AgentError::Request { status: Some(400 | 413 | 500), .. })))
 }
 
-/// Characters kept of each end of a result [`cut_newest_results`] cuts.
+/// Characters kept of each end of a result [`cut_result`] cuts.
 const CUT_RESULT_CHARS: usize = 2_000;
+
+/// Keeps only both ends of a long tool result, with `note` between them;
+/// returns how much shorter it got.
+fn cut_result(m: &mut ChatMessage, note: &str) -> usize {
+    let ChatMessage::Tool { content: Some(text), .. } = m else { return 0 };
+    let (head, tail) = (head_chars(text, CUT_RESULT_CHARS), tail_chars(text, CUT_RESULT_CHARS));
+    let short = format!("{head}\n[… {note} …]\n{tail}");
+    let cut = text.len().saturating_sub(short.len());
+    if cut > 0 {
+        *text = short;
+    }
+    cut
+}
+
+/// Chars per token assumed for what cutting a result saves: higher than
+/// [`super::FALLBACK_CHARS_PER_TOKEN`], so the cut is rather too long.
+const SAVED_CHARS_PER_TOKEN: usize = 4;
+
+/// Cuts long tool results in a request to `model`, newest first, until it
+/// should fit. For the call after one of `last_prompt` tokens, when nothing
+/// else made room: the saved history stays whole. False when the request
+/// already fits, or the model's limit is not known.
+pub fn shorten_to_fit(messages: &mut [ChatMessage], last_prompt: i64, model: Option<&str>) -> bool {
+    let mut over = super::tokens_over(last_prompt, messages, super::longest_prompt(&super::get_model_limits(model)));
+    if over <= 0 {
+        return false;
+    }
+    for m in messages.iter_mut().rev() {
+        if over <= 0 {
+            break;
+        }
+        let cut = cut_result(m, "the middle of this result was left out to fit the model's limit; run the call again for the part you need");
+        over -= (cut / SAVED_CHARS_PER_TOKEN) as i64;
+    }
+    true
+}
 
 /// Keeps only both ends of the long tool results after the last reply, and
 /// returns how much shorter the request got. The last call sent everything
 /// before that reply, so that part fits the model and is in its prompt cache.
 pub(super) fn cut_newest_results(messages: &mut [ChatMessage]) -> usize {
     let newest = messages.iter().rposition(|m| m.role() == "assistant").map_or(0, |i| i + 1);
-    let mut cut = 0;
-    for m in &mut messages[newest..] {
-        let ChatMessage::Tool { content: Some(text), .. } = m else { continue };
-        let (head, tail) = (head_chars(text, CUT_RESULT_CHARS), tail_chars(text, CUT_RESULT_CHARS));
-        let short = format!("{head}\n[… the middle of this result was left out of the summary request …]\n{tail}");
-        if short.len() < text.len() {
-            cut += text.len() - short.len();
-            *text = short;
-        }
-    }
-    cut
+    messages[newest..].iter_mut().map(|m| cut_result(m, "the middle of this result was left out of the summary request")).sum()
 }
 
 /// Replaces every image, audio and video block with a one-line note; false

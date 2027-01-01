@@ -1,0 +1,117 @@
+//! A turn whose next request would not fit its model: the history is
+//! summarised first, and when that fails the request still goes out in a form
+//! that fits, or the turn ends saying why.
+
+use appv3_agent::loader::ProviderFactory;
+use appv3_agent::session::{AgentSession, UserMessage};
+use appv3_agent::{store, Agent};
+use appv3_providers::mock::{MockCall, MockProvider, MockTurn};
+use appv3_providers::{ChatMessage, LlmProvider, ProviderError};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// The model the turns here run on, and the prompt tokens it takes.
+const SMALL: &str = "mock:small";
+const SMALL_WINDOW: i64 = 40_000;
+
+/// Fresh roots whose registry knows [`SMALL`]'s window, and a workspace with
+/// `big.log`: with what a reply reading it had sent, too long for [`SMALL`].
+fn workspace(root: &Path) -> std::path::PathBuf {
+    crate::common::setup_roots_on(root, SMALL);
+    std::fs::write(root.join("config/model_registry.yaml"), format!("{SMALL}:\n  limits:\n    context_length: {SMALL_WINDOW}\n")).unwrap();
+    let ws = root.join("project");
+    std::fs::create_dir_all(&ws).unwrap();
+    std::fs::write(ws.join("big.log"), "0123456789\n".repeat(4_000)).unwrap();
+    ws
+}
+
+/// `turn` as a reply to a prompt of `tokens`.
+fn after_prompt_of(tokens: i64, turn: MockTurn) -> MockTurn {
+    let MockTurn::Chunks(mut chunks) = turn else { panic!("a reply") };
+    for usage in chunks.iter_mut().filter_map(|c| c.usage.as_mut()) {
+        usage.prompt_tokens = tokens;
+    }
+    MockTurn::Chunks(chunks)
+}
+
+fn too_long() -> MockTurn {
+    MockTurn::Error(ProviderError::http(400, "https://provider.test/v1", r#"{"error":{"message":"prompt is too long"}}"#.into(), vec![]))
+}
+
+fn read_big(prompt_tokens: i64) -> MockTurn {
+    after_prompt_of(prompt_tokens, MockProvider::tool_call("r1", "read", r#"{"path": "big.log"}"#))
+}
+
+/// The text a request carries as the result of call `id`.
+fn result_of<'a>(call: &'a MockCall, id: &str) -> &'a str {
+    call.0.iter().find_map(|m| matches!(m, ChatMessage::Tool { tool_call_id, .. } if tool_call_id == id).then(|| m.content().unwrap())).expect("the call's result")
+}
+
+struct Ran {
+    pool: appv3_db::DbPool,
+    sid: String,
+    /// The `error` event's message, when the turn ended with one.
+    error: Option<String>,
+}
+
+/// One turn on [`SMALL`] in `ws`; another model is built from `others`.
+async fn turn(root: &Path, ws: &Path, on: Arc<MockProvider>, others: HashMap<&'static str, Arc<MockProvider>>) -> Ran {
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    let first: Arc<dyn LlmProvider> = on.clone();
+    let factory: ProviderFactory = Arc::new(move |model, _| Ok(others.get(model.unwrap_or_default()).unwrap_or(&on).clone() as Arc<dyn LlmProvider>));
+    let agent = Agent::new(first, "code", "You are a test agent.", vec![Arc::new(appv3_tools::read::ReadTool)], Some(SMALL.into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
+    let sid = uuid::Uuid::now_v7().to_string();
+    session.handle_user_message(UserMessage { content: "Find the crash.".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    let mut error = None;
+    if let Some(mut sub) = store().attach(&sid) {
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while let Some(e) = sub.next().await {
+                if e.event == "error" {
+                    error = serde_json::from_str::<Value>(&e.data).ok().and_then(|v| v["message"].as_str().map(String::from));
+                }
+            }
+        })
+        .await
+        .expect("the turn ends");
+    }
+    session.wait_turn_finished().await;
+    Ran { pool, sid, error }
+}
+
+/// The summary that had to make room came back empty: the next request goes
+/// out with its long results cut, and what is saved stays whole.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_needed_summary_sends_a_shorter_request() {
+    let root = tempfile::tempdir().unwrap();
+    let ws = workspace(root.path());
+    let model = Arc::new(MockProvider::new(vec![read_big(30_000), MockProvider::text(""), MockProvider::text("It crashed at boot.")]));
+
+    let ran = turn(root.path(), &ws, model.clone(), HashMap::new()).await;
+
+    assert_eq!(ran.error, None);
+    let calls = model.calls.lock().unwrap().clone();
+    assert_eq!(calls.len(), 3, "the read, the summary that failed, the answer");
+    let sent = result_of(&calls[2], "r1");
+    assert!(sent.len() < 10_000 && sent.contains("left out"), "sent {} characters", sent.len());
+    let rows = appv3_db::llm_window_rows(&ran.pool, &ran.sid, false).await.unwrap();
+    let saved = rows.iter().find(|r| r.tool_call_id.as_deref() == Some("r1")).unwrap();
+    assert_eq!(saved.content.as_ref().unwrap().len(), 44_000, "the saved result is whole");
+}
+
+/// Shortened and still refused: one error that says what to do, no loop.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_needed_summary_sends_a_shorter_request_once_and_then_says_why() {
+    let root = tempfile::tempdir().unwrap();
+    let ws = workspace(root.path());
+    let model = Arc::new(MockProvider::new(vec![read_big(30_000), MockProvider::text(""), too_long()]));
+
+    let ran = turn(root.path(), &ws, model.clone(), HashMap::new()).await;
+
+    assert_eq!(model.calls.lock().unwrap().len(), 3, "not sent again");
+    let error = ran.error.expect("the turn says why it ended");
+    assert!(error.contains("too long for mock:small") && error.contains("larger context window") && error.contains("prompt is too long"), "{error}");
+}

@@ -160,6 +160,11 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     expect(contrast(thumb, track)).toBeGreaterThanOrEqual(2.2)
   })
 
+  it('shows a selection in your own message, which sits on the wash', () => {
+    expect(contrast(t['--color-border-strong'], t['--bg-key'])).toBeGreaterThanOrEqual(1.9)
+    expect(contrast(t['--color-text'], t['--color-border-strong'])).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('draws keyboard focus at 3:1 on every surface a focused control sits on, chosen fills included', () => {
     for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key', '--color-fill-selected']) {
       expect({ surface, ratio: contrast(t['--focus-ring'], t[surface]) >= 3 }).toEqual({ surface, ratio: true })

@@ -503,6 +503,12 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
   background-color: var(--color-fill-selected);
   color: var(--color-text-on-selected);
 }
+/* Your message sits on the wash, where that fill is only 1.45:1. */
+[data-user-bubble-text]::selection,
+[data-user-bubble-text] ::selection {
+  background-color: var(--color-border-strong);
+  color: var(--color-text);
+}
 
 /* The phone's Chats lists projects that have chats (gallery page 5): a
  * project whose list loaded empty goes. ✎'s hold sheet still offers it. */
@@ -1137,19 +1143,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 /* ─────────────────────────────────────────────────────────────
  * Focus ring — :focus-visible only, never on mouse click
  * ───────────────────────────────────────────────────────────── */
-/* The ring glides in as macOS does: it closes from 6px out to 2px while its
- * colour comes up from transparent (``fast``, ``ease-out``). Only the
- * ``from`` frame is written, so the ring the rules below draw (and the
- * desktop rules that hide it, which set the colour transparent) are the end
- * state. An animation rather than a transition: a control that names its own
- * ``transition-property`` (every ``transition-colors`` button) would have
- * swallowed a transition declared here. Reduced motion zeroes it (below). */
-@keyframes oa-focus-ring-in {
-  from {
-    outline-color: transparent;
-    outline-offset: 6px;
-  }
-}
+/* No motion: on a key pressed all day, a ring that glides in reads as lag. */
 @layer base {
   /* One line weight on every icon, whatever its size: Lucide scales its 2px
    * stroke with the drawing, so a 12px arrow had a 1px line beside a 20px
@@ -1168,7 +1162,6 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
-    animation: oa-focus-ring-in var(--motion-fast) var(--ease-out);
   }
   :focus:not(:focus-visible) {
     outline: none;

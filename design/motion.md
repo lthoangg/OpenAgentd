@@ -103,8 +103,8 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   (`pointer-coarse:active:scale-*`); on desktop it only darkens. A switch
   thumb stretches toward where it will go and can be dragged; a checkbox
   draws its check; a segmented selection's thumb pulls in and can be slid; a rejected
-  field shakes (`lib/shake`); the focus ring settles in from outside
-  (`oa-focus-ring-in`). Snapping a resize onto its default width ticks the
+  field shakes (`lib/shake`). The keyboard's focus ring does not move: it is
+  there at once. Snapping a resize onto its default width ticks the
   trackpad on macOS.
 - **The elastic thumb.** The thumb of a segmented control or tab list
   (`ui/segment-thumb`) travels to a new pick with its leading edge ahead: at

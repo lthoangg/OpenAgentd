@@ -556,7 +556,7 @@ async fn tool_rows_record_failure() {
     std::fs::write(ws.join("empty.txt"), "").unwrap();
     std::fs::write(ws.join("looks-bad.txt"), "Error: this is the file's own text\n").unwrap();
     let shell = |command: &str, timeout: u64| json!({"command": command, "timeout": timeout}).to_string();
-    let (ok, exits, slow) = (shell("echo hi", 20), shell("echo no && exit 3", 20), shell("sleep 5", 1));
+    let (ok, exits, slow) = (shell("echo hi", 20), shell("echo no; exit 3", 20), shell("sleep 5", 1));
     let list: Vec<ToolRef> = tools().into_iter().chain([Arc::new(appv3_tools::shell::ShellTool) as ToolRef]).collect();
     let calls = [
         ("empty", "read", r#"{"path":"empty.txt"}"#),
@@ -574,7 +574,7 @@ async fn tool_rows_record_failure() {
     for (id, failed) in [("empty", false), ("looks-bad", false), ("ran", false), ("missing", true), ("unknown", true), ("blocked", true), ("exited", true), ("timed-out", true)] {
         assert_eq!(run.recorded_failure(id).await, Some(failed), "{id}: {}", run.result(id));
     }
-    assert_eq!(run.result("exited"), "[Failed — exit code 3]\n\nno\n", "the text the model reads stays as it was");
+    assert_eq!(run.result("exited").replace("\r\n", "\n"), "[Failed — exit code 3]\n\nno\n", "the text the model reads stays as it was");
 }
 
 /// A file is not an error because it is empty or its text looks like one: the
@@ -590,7 +590,7 @@ const out = [];
 for (const path of ["empty.txt", "error.txt", "exit.sh", "missing.txt"]) {
   try { out.push(JSON.stringify(await tools.read({ path }))); } catch (e) { out.push(`threw ${e.message}`); }
 }
-try { await tools.shell({ command: "echo boom && exit 3" }); out.push("no throw"); } catch (e) { out.push(`threw ${e.message}`); }
+try { await tools.shell({ command: "echo boom; exit 3" }); out.push("no throw"); } catch (e) { out.push(`threw ${e.message}`); }
 return out.join("\n");
 "#;
     let list: Vec<ToolRef> = tools().into_iter().chain([Arc::new(appv3_tools::shell::ShellTool) as ToolRef]).collect();

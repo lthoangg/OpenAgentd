@@ -38,6 +38,11 @@ def test_touch_and_printf_and_wc_are_caught():
         assert mod.check_rust("appv3/crates/agent/tests/x.rs", _test_fn(line)), line
 
 
+def test_exit_after_an_operator_is_caught_and_after_a_semicolon_passes():
+    assert mod.check_rust("appv3/crates/agent/tests/x.rs", _test_fn('let c = "echo no && exit 3";'))
+    assert mod.check_rust("appv3/crates/agent/tests/x.rs", _test_fn('let c = "echo no; exit 3";')) == []
+
+
 def test_a_command_branched_on_windows_passes():
     body = (
         "let c = if cfg!(windows) { \"Write-Output $env:KEY\" } else { \"echo $KEY\" };\n"

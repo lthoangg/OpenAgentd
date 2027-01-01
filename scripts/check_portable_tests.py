@@ -7,8 +7,9 @@ Two mistakes made most of those rounds, and both can be read from source:
 
 1. A command written in POSIX shell for the agent's shell tool or for a
    spawned `sh`. The shell tool runs PowerShell on Windows, where
-   `while [ … ]; do … done`, `$((…))`, `| wc`, `printf`, `touch` and a bare
-   `$NAME` environment read fail or mean something else. Branch on
+   `while [ … ]; do … done`, `$((…))`, `| wc`, `printf`, `touch`, `&& exit`
+   (`; exit` works in both) and a bare `$NAME` environment read fail or mean
+   something else. Branch on
    `cfg!(windows)` (`agent/tests/common/mod.rs` has `wait_for_file`), gate
    the test with `#[cfg(unix)]`, or, when the command never runs, say why on
    the line or just above it: `// posix-only: <reason>`.
@@ -27,7 +28,7 @@ import sys
 from pathlib import Path
 
 POSIX_SHELL = re.compile(
-    r"while \[|until \[|; done\b|\$\(\(|\|\s*wc\b|\bprintf ['%]|\btouch '"
+    r"while \[|until \[|; done\b|\$\(\(|\|\s*wc\b|\bprintf ['%]|\btouch '|(?:&&|\|\|) exit\b"
     r'|"command":\s*"(?:[^"\\]|\\.)*?(?<!env:)\$[A-Z][A-Z0-9_]{2,}'
 )
 SPAWNS_SH = re.compile(r'Command::new\("(?:sh|bash)"\)')

@@ -66,7 +66,7 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
     await openKeys()
     await expect(settings.getByRole("heading", { name: "In rotation" })).toBeVisible()
     await expect(rotation.getByRole("listitem")).toHaveCount(5)
-    await expect(row(rotation, main[0])).toContainText("Next")
+    await expect(row(rotation, main[0])).toContainText("Used next")
     await expect(backups).toHaveCount(0)
   })
 
@@ -103,15 +103,15 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
 
   await step("Settings shows the four limited and the backup next", async () => {
     await openKeys()
-    for (const label of main) await expect(row(rotation, label)).toContainText(/Rate-limited · resets in \d+s/)
-    await expect(row(backups, spare)).toContainText("Next")
+    for (const label of main) await expect(row(rotation, label)).toContainText(/Rate limited\. Skipped until it resets in \d+s/)
+    await expect(row(backups, spare)).toContainText("Used next")
     await expect(row(backups, spare)).toContainText("Used until a key in rotation resets.")
     await backups.scrollIntoViewIfNeeded()
   })
 
   await step("the four are ready again: the session leaves the backup", async () => {
-    for (const label of main) await expect(row(rotation, label)).not.toContainText("Rate-limited", { timeout: (SECONDS + 15) * 1000 })
-    await expect(row(backups, spare)).not.toContainText("Next")
+    for (const label of main) await expect(row(rotation, label)).not.toContainText("Rate limited", { timeout: (SECONDS + 15) * 1000 })
+    await expect(row(backups, spare)).not.toContainText("Used next")
     await page.goto(session)
     await ask(`rotation back ${run}`)
     const name = await (phone ? chip : accountPart).getAttribute("aria-label")

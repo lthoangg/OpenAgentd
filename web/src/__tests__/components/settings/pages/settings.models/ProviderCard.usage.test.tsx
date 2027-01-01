@@ -163,8 +163,8 @@ describe('ProviderCard — usage per sign-in profile', () => {
     await refreshAll()
     await within(rowFor('Personal')).findByText('1% used')
     await within(rowFor('Work')).findByText('1% used')
-    expect(within(rowFor('Personal')).getByText('Max')).toBeTruthy()
-    expect(within(rowFor('Work')).queryByText('Max')).toBeNull()
+    expect(within(rowFor('Personal')).getByText(/^Max/)).toBeTruthy()
+    expect(within(rowFor('Work')).queryByText(/^Max/)).toBeNull()
   })
 
   it('keeps an exported credential in its own row, apart from stored accounts', async () => {

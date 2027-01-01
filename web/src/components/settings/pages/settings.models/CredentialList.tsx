@@ -1,14 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 
 import { listProviderModels, type ProviderInfo, type StoredCredential } from '@/api/client'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { Button } from '@/components/ui/button'
-import { Chip, StatusChip } from '@/components/ui/chip'
 import { InlineCode } from '@/components/ui/inline-code'
 import { TEXT } from '@/components/settings/tokens'
-import { STATUS } from '@/lib/status'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
@@ -20,43 +18,46 @@ import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { failureToast } from '@/lib/failure-toast'
 import type { UsageLimitReached } from '@/lib/run-settings'
+import { timeLeft } from '@/lib/usage/time-left'
+import { useNowMs } from '@/hooks/use-now-ms'
 import { UsageScope } from './ProfileUsage'
 import { supportsCredentialUsage, supportsUsage } from './providerUtils'
 
-/** `1h 42m`, `12m`, `40s` until `untilS` (unix seconds). */
-function formatCountdown(untilS: number, nowMs: number): string {
-  const left = Math.max(0, Math.round(untilS - nowMs / 1000))
-  const h = Math.floor(left / 3600)
-  const m = Math.floor((left % 3600) / 60)
-  if (h > 0) return `${h}h ${m}m`
-  if (m > 0) return `${m}m`
-  return `${left}s`
-}
-
-const COOLDOWN_LABEL: Record<string, string> = {
-  rate_limit: 'Rate-limited',
+const LIMIT_LABEL: Record<string, string> = {
+  rate_limit: 'Rate limited',
   quota: 'Usage limit reached',
-  spend_limit: 'Spend limit reached',
-  auth: 'Rejected',
   // A usage reading said the account is at its limit; the server cooled it
   // until the reset, so the row says so like the numbers do.
   usage_limit: 'Usage limit reached',
+  spend_limit: 'Spend limit reached',
+  auth: 'The provider rejected it',
 }
 
-/** Ticks only while mounted, i.e. only for a credential that is cooling down. */
-function CooldownPill({ reason, until }: { reason: string | null; until: number | null }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!until) return undefined
-    const t = window.setInterval(() => setNow(Date.now()), 15_000)
-    return () => window.clearInterval(t)
-  }, [until])
-  return (
-    <Chip tone="warning">
-      {COOLDOWN_LABEL[reason ?? ''] ?? 'Cooling down'}
-      {until ? ` · resets in ${formatCountdown(until, now)}` : ''}
-    </Chip>
-  )
+/** The used-up window by name, where it has one. */
+const WINDOW_LABEL: Record<number, string> = {
+  300: '5-hour limit reached',
+  1_440: 'Daily limit reached',
+  10_080: 'Weekly limit reached',
+  43_200: 'Monthly limit reached',
+}
+
+/**
+ * The one sentence of an account that is out: what ran out and until when.
+ * It ticks only while mounted, i.e. only for an account that is out.
+ */
+function LimitLine({ reason, until, windowMinutes = null, skipped }: {
+  reason: string | null
+  until: number | null
+  windowMinutes?: number | null
+  /** Others take over meanwhile, so the sentence says this one is skipped. */
+  skipped: boolean
+}) {
+  const now = useNowMs(until !== null, 1000, until === null ? undefined : until * 1000)
+  const what = WINDOW_LABEL[windowMinutes ?? 0] ?? LIMIT_LABEL[reason ?? ''] ?? 'Cooling down'
+  const seconds = until === null ? 0 : Math.round(until - now / 1000)
+  const left = until === null ? null : seconds < 60 ? `${Math.max(0, seconds)}s` : timeLeft(until, now)
+  const then = left ? (skipped ? ` Skipped until it resets in ${left}.` : ` Resets in ${left}.`) : skipped ? ' Skipped until it resets.' : ''
+  return <p className="mt-1 text-meta leading-relaxed text-(--color-error)">{`${what}.${then}`}</p>
 }
 
 /** What the row is, in words: Signed in (an account) or API key. */
@@ -77,39 +78,36 @@ function shownLimit(c: StoredCredential, limit: UsageLimitReached | null): Usage
   return null
 }
 
-function StatusChips({ c, ctx, limit }: { c: StoredCredential; ctx: RowContext; limit: UsageLimitReached | null }) {
-  if (ctx.envPinned) return <Chip>Standby</Chip>
-  return (
-    <>
-      {/* Never next to "Skipped": a used-up reading is the fact the server
-          turns into the cooldown that takes the account out of the rotation,
-          so the row drops "Next" as soon as its own numbers say so. */}
-      {c.next && ctx.count > 1 && !limit && <StatusChip status={STATUS.next} />}
-      {limit && <CooldownPill reason={limit.reason} until={limit.resetsAt} />}
-      {c.status === 'ready' && !limit && <StatusChip status={STATUS.ready} />}
-      {c.status === 'disabled' && <Chip>Hidden</Chip>}
-      {c.status === 'needs_reconnect' && <Chip tone="error">Reconnect required</Chip>}
-      {c.status === 'rejected' && <Chip tone="error">Key rejected</Chip>}
-      {c.status === 'cooling_down' && !limit && <CooldownPill reason={c.cooldown_reason} until={c.cooldown_until} />}
-    </>
-  )
+/** The facts beside a name as one phrase: "Plus, used next". */
+function listed(...facts: Array<string | null | false>): string {
+  const words = facts.filter(Boolean).join(', ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/**
- * The line under a row that says what its status means, so "Next" or
- * "Standby" never lives only in a tooltip. A ready row with nothing to add
- * has none: its group's heading says how it is used.
- */
+/** Beside the name, muted: the plan, and whether the next new session starts here. A healthy account says nothing else. */
+function aboutRow(c: StoredCredential, ctx: RowContext, plan: string | null, limit: UsageLimitReached | null): string {
+  const next = c.next && c.status === 'ready' && ctx.count > 1 && !limit && !ctx.envPinned
+  return listed(plan, next && 'used next')
+}
+
+/** What is wrong with the row, in red. */
+function rowProblem(c: StoredCredential, ctx: RowContext, limit: UsageLimitReached | null): ReactNode {
+  if (ctx.envPinned || c.disabled || c.status === 'disabled') return null
+  const red = (text: string) => <p className="mt-1 text-meta leading-relaxed text-(--color-error)">{text}</p>
+  if (c.status === 'needs_reconnect') return red(`${ctx.provider.label} ended this sign-in. It is skipped until you reconnect.`)
+  if (c.status === 'rejected') return red(`${ctx.provider.label} rejected this key. Replace it, or test it again.`)
+  const skipped = ctx.count > 1
+  if (limit) return <LimitLine reason={limit.reason} until={limit.resetsAt} windowMinutes={limit.windowMinutes} skipped={skipped} />
+  if (c.status === 'cooling_down') return <LimitLine reason={c.cooldown_reason} until={c.cooldown_until} skipped={skipped} />
+  return null
+}
+
+/** What the row's state means, where it is not a problem and its group's heading does not say it. */
 function rowCaption(c: StoredCredential, ctx: RowContext, limit: UsageLimitReached | null): string | null {
-  if (ctx.envPinned) {
-    return `Standby: not used while ${ctx.provider.env_var || 'the environment variable'} is set.`
-  }
+  if (ctx.envPinned) return `Not used while ${ctx.provider.env_var || 'the environment variable'} is set.`
   if (c.disabled || c.status === 'disabled') return 'Hidden: saved, but not used until you show it.'
-  if (c.status === 'needs_reconnect') return `${ctx.provider.label} ended this sign-in. It is skipped until you reconnect.`
-  if (c.status === 'rejected') return `${ctx.provider.label} rejected this key. Replace it, or test it again.`
-  if (c.status === 'cooling_down' || limit) return 'Skipped until its limit resets.'
-  if (!c.next || ctx.count < 2) return null
-  return c.backup && ctx.hasRotation ? `Used until a ${ctx.noun} in rotation resets.` : 'The next new session starts here.'
+  if (c.next && ctx.count > 1 && !limit && c.backup && ctx.hasRotation) return `Used until a ${ctx.noun} in rotation resets.`
+  return null
 }
 
 /** API-key "Show usage": the provider's key-level usage under that key, opened on demand. */
@@ -179,8 +177,7 @@ export function ProviderSignInRow({
             identity={
               <>
                 <span className={TEXT.label}>Provider sign-in</span>
-                {plan && <Chip>{plan}</Chip>}
-                {accountInUse && <span className="text-meta text-(--color-text-muted)">Next account</span>}
+                <span className="text-meta text-(--color-text-muted)">{listed(plan, accountInUse && 'next account')}</span>
               </>
             }
             actions={refresh}
@@ -314,8 +311,8 @@ function ManageMenu({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
 }
 
 /**
- * One row for every stored credential: its name, what kind it is, its status
- * in words, then a caption when the status needs one. Usage (`refresh`, `body`) comes from the caller; a plain row has none.
+ * One row for every stored credential: its name, its plan and whether it is
+ * next, then one sentence when something is wrong with it. Usage (`refresh`, `body`) comes from the caller; a plain row has none.
  */
 function CredentialRow({
   c,
@@ -338,6 +335,7 @@ function CredentialRow({
   const settingsText = Object.entries(c.settings).map(([k, v]) => `${k}=${v}`).join('  ')
   const limit = shownLimit(c, usageLimit)
   const caption = ctx.testingId === c.id ? 'Checking…' : rowCaption(c, ctx, limit)
+  const about = aboutRow(c, ctx, plan, limit)
   return (
     <ProfileShell
       data-credential-id={c.id}
@@ -348,10 +346,8 @@ function CredentialRow({
         ) : (
           <>
             <span className={TEXT.label}>{c.label || c.id}</span>
-            <Chip>{kindLabel(c)}</Chip>
             {c.hint && <span className="font-mono text-meta text-(--color-text-muted)">{c.hint}</span>}
-            {plan && <Chip>{plan}</Chip>}
-            <StatusChips c={c} ctx={ctx} limit={limit} />
+            {about && <span className="text-meta text-(--color-text-muted)">{about}</span>}
           </>
         )
       }
@@ -370,6 +366,7 @@ function CredentialRow({
       note={
         renamingThis ? undefined : (
           <>
+            {rowProblem(c, ctx, limit)}
             {caption && <p aria-live="polite" className="mt-1 text-meta leading-relaxed text-(--color-text-muted)">{caption}</p>}
             {settingsText && <p className="mt-0.5 truncate font-mono text-meta text-(--color-text-muted)">{settingsText}</p>}
           </>
@@ -545,9 +542,7 @@ export function CredentialList({
                       <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className={TEXT.label}>From environment</span>
                         {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
-                        {plan && <Chip>{plan}</Chip>}
-                        <StatusChip status={STATUS.inUse} />
-                        <Chip>Read-only</Chip>
+                        <span className="text-meta text-(--color-text-muted)">{listed(plan, 'in use, read-only')}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">{refresh}</div>
                     </div>
@@ -559,19 +554,15 @@ export function CredentialList({
                 )}
               </UsageScope>
             ) : (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
-                <Chip mono className="mt-0.5">env</Chip>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={TEXT.label}>From environment</span>
-                    {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
-                    <StatusChip status={STATUS.inUse} />
-                    <Chip>Read-only</Chip>
-                  </div>
-                  <p className="mt-0.5 text-meta leading-relaxed text-(--color-text-muted)">
-                    Set in the environment when OpenAgentd started. Stored {noun}s are on standby while it is set.
-                  </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={TEXT.label}>From environment</span>
+                  {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
+                  <span className="text-meta text-(--color-text-muted)">In use, read-only</span>
                 </div>
+                <p className="mt-0.5 text-meta leading-relaxed text-(--color-text-muted)">
+                  Set in the environment when OpenAgentd started. Stored {noun}s are on standby while it is set.
+                </p>
               </div>
             )}
           </div>

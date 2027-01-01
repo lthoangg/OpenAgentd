@@ -1,5 +1,5 @@
 // A signed-in account whose weekly usage window is used up says so in
-// Settings → Models ("Usage limit reached · resets in …") instead of Ready,
+// Settings → Models ("Weekly limit reached. Skipped until it resets in …"),
 // before any request has failed: the pool still calls it ready. Opening
 // Settings reads no usage; the account's Refresh does.
 // Feature notes: ../../features/cooldown.md
@@ -51,10 +51,11 @@ export default async function usageLimit({ page, expect, step, open, run }) {
     await expect(accounts.getByRole("listitem")).toHaveCount(2)
   })
 
-  await step("opening Settings reads no usage: each account says so, and the used-up one still reads Ready", async () => {
+  await step("opening Settings reads no usage: each account says so, and nothing is wrong yet", async () => {
     await expect(row(spent)).toContainText("Usage not checked yet. Press Refresh to read it.")
     await expect(row(fresh)).toContainText("Usage not checked yet. Press Refresh to read it.")
-    await expect(row(spent).getByText("Ready", { exact: true })).toHaveCount(1)
+    await expect(row(spent)).toContainText("Used next")
+    await expect(row(spent)).not.toContainText("limit reached")
     expect(requests).toEqual([])
     await row(fresh).scrollIntoViewIfNeeded()
   })
@@ -68,11 +69,11 @@ export default async function usageLimit({ page, expect, step, open, run }) {
     await expect(row(fresh)).toContainText("40% used")
   })
 
-  await step("the used-up account says Usage limit reached, not Ready", async () => {
-    await expect(row(spent)).toContainText(/Usage limit reached · resets in 5[01]h/)
-    await expect(row(spent)).toContainText("Skipped until its limit resets.")
-    await expect(row(spent).getByText("Ready", { exact: true })).toHaveCount(0)
-    await expect(row(fresh)).toContainText("Ready")
+  await step("the used-up account says so in one sentence, and is no longer the next one", async () => {
+    await expect(row(spent)).toContainText(/Weekly limit reached\. Skipped until it resets in 2d [23]h( \d+m)?\./)
+    await expect(row(spent)).not.toContainText(/used next/i)
+    await expect(row(fresh)).toContainText("Plus")
+    await expect(row(fresh)).not.toContainText("limit reached")
     await row(spent).scrollIntoViewIfNeeded()
   })
 

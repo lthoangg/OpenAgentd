@@ -4,7 +4,7 @@
  */
 
 /** The time left until `at` (unix seconds) as "2h 5m"; null once it has passed. */
-function timeLeft(at: number, now: number): string | null {
+export function timeLeft(at: number, now: number): string | null {
   const remaining = at - now / 1000
   if (remaining <= 0) return null
   const minutes = Math.round(remaining / 60)

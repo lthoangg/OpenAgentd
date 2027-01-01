@@ -108,8 +108,8 @@ describe('ProviderCard — several API keys', () => {
     expect(list).toHaveLength(2)
     expect(within(list[0]).getByText('Personal')).toBeTruthy()
     expect(within(list[0]).getByText('…a1b2')).toBeTruthy()
-    expect(within(list[0]).getByText('Next')).toBeTruthy()
-    expect(within(list[1]).getByText(/Usage limit reached · resets in 2h/)).toBeTruthy()
+    expect(within(list[0]).getByText('Used next')).toBeTruthy()
+    expect(within(list[1]).getByText(/^Usage limit reached\. Skipped until it resets in 2h/)).toBeTruthy()
   })
 
   it('never renders a stored secret value', () => {
@@ -139,10 +139,10 @@ describe('ProviderCard — several API keys', () => {
     expect(openMore('Spare')).toContain('Move to rotation')
   })
 
-  it('has no groups or Next for a single key, and no groups while an exported key is in force', () => {
+  it('has no groups and no next one for a single key, and no groups while an exported key is in force', () => {
     const one = renderCard({ ...openai, stored_credentials: [credential({ next: true })] })
     expect(screen.queryByRole('heading', { name: 'In rotation' })).toBeNull()
-    expect(screen.queryByText('Next')).toBeNull()
+    expect(screen.queryByText('Used next')).toBeNull()
     expect(openMore('Personal')).not.toContain('Use as backup')
     one.unmount()
     renderCard({ ...openai, env_pinned: true, stored_credentials: [credential({}), spare] })
@@ -151,12 +151,7 @@ describe('ProviderCard — several API keys', () => {
     expect(rows('OpenAI keys')).toHaveLength(3)
   })
 
-  it('tags every row with what it is, in words', () => {
-    renderCard(openai)
-    for (const row of rows('OpenAI keys')) expect(within(row).getByText('API key')).toBeTruthy()
-  })
-
-  it('says under each row what its status means, so nothing hides in a tooltip', () => {
+  it('says what is wrong under a row, and nothing under a healthy one', () => {
     renderCard({
       ...openai,
       stored_credentials: [
@@ -167,11 +162,10 @@ describe('ProviderCard — several API keys', () => {
       ],
     })
     const list = rows('OpenAI keys')
-    expect(within(list[0]).getByText('The next new session starts here.')).toBeTruthy()
+    expect(list[0].querySelector('p')).toBeNull()
     expect(list[1].querySelector('p')).toBeNull()
-    expect(within(list[2]).getByText('Skipped until its limit resets.')).toBeTruthy()
+    expect(within(list[2]).getByText('Rate limited. Skipped until it resets in 10m.')).toBeTruthy()
     expect(within(list[3]).getByText('Hidden: saved, but not used until you show it.')).toBeTruthy()
-    expect(within(list[3]).getByText('Hidden')).toBeTruthy()
     // No native title carries the explanation.
     expect(document.querySelector('[data-credential-id] [title]')).toBeNull()
   })
@@ -180,7 +174,7 @@ describe('ProviderCard — several API keys', () => {
     const limited = credential({ id: 'cred_a', status: 'cooling_down', cooldown_reason: 'quota' })
     renderCard({ ...openai, stored_credentials: [limited, { ...spare, next: true }] })
     const row = rows('OpenAI backup keys')[0]
-    expect(within(row).getByText('Next')).toBeTruthy()
+    expect(within(row).getByText('Used next')).toBeTruthy()
     expect(within(row).getByText('Used until a key in rotation resets.')).toBeTruthy()
   })
 
@@ -188,16 +182,14 @@ describe('ProviderCard — several API keys', () => {
     renderCard({ ...openai, stored_credentials: [credential({ id: 'cred_a', status: 'rejected' })] })
     expect(screen.queryByText('Connected')).toBeNull()
     const row = rows('OpenAI keys')[0]
-    expect(within(row).getByText('Key rejected').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('error')
-    expect(within(row).getByText('OpenAI rejected this key. Replace it, or test it again.')).toBeTruthy()
+    expect(within(row).getByText('OpenAI rejected this key. Replace it, or test it again.').className).toContain('text-(--color-error)')
   })
 
-  it('shows key statuses as chips', () => {
+  it('puts no pill on a row: a problem is one red sentence', () => {
     renderCard(openai)
     const list = rows('OpenAI keys')
-    expect(within(list[0]).getByText('Next').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('neutral')
-    expect(within(list[0]).getByText('Ready').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('success')
-    expect(within(list[1]).getByText(/Usage limit reached/).closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('warning')
+    for (const row of list) expect(row.querySelector('[data-slot="chip"]')).toBeNull()
+    expect(within(list[1]).getByText(/Usage limit reached/).className).toContain('text-(--color-error)')
   })
 
   it('shows no pinned-session count and does not fetch one', () => {
@@ -240,7 +232,7 @@ describe('ProviderCard — several API keys', () => {
 
     renderCard({ ...openai, stored_credentials: [credential({ id: 'cred_a', next: true }), credential({ id: 'cred_b', label: 'Work', disabled: true, status: 'disabled' })] })
     const row = rows('OpenAI keys')[1]
-    expect(within(row).getByText('Hidden')).toBeTruthy()
+    expect(within(row).getByText(/^Hidden:/)).toBeTruthy()
     fireEvent.click(within(row).getByRole('button', { name: 'Show' }))
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('openai', 'cred_b', { disabled: false }))
   })
@@ -289,10 +281,9 @@ describe('ProviderCard — several API keys', () => {
     renderCard({ ...openai, env_pinned: true })
     const list = rows('OpenAI keys')
     expect(within(list[0]).getByText('From environment')).toBeTruthy()
-    expect(within(list[0]).getByText('Read-only')).toBeTruthy()
-    expect(within(list[1]).getByText('Standby')).toBeTruthy()
-    expect(within(list[1]).getByText('Standby: not used while OPENAI_API_KEY is set.')).toBeTruthy()
-    expect(within(list[1]).queryByText('In use')).toBeNull()
+    expect(within(list[0]).getByText('In use, read-only')).toBeTruthy()
+    expect(within(list[1]).getByText('Not used while OPENAI_API_KEY is set.')).toBeTruthy()
+    expect(within(list[1]).queryByText(/in use/i)).toBeNull()
   })
 })
 
@@ -451,16 +442,13 @@ describe('ProviderCard — several OAuth accounts', () => {
     renderCard(codex)
     expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull()
-    expect(screen.getByText('Reconnect required')).toBeTruthy()
   })
 
-  it('uses the same row as a key: name, "Signed in", status words, a caption', () => {
+  it('uses the same row as a key: name, used next, one sentence when it is out', () => {
     renderCard(codex)
     const list = rows('Codex accounts')
     expect(within(list[0]).getByText('me@example.com')).toBeTruthy()
-    expect(within(list[0]).getByText('Signed in')).toBeTruthy()
-    expect(within(list[0]).getByText('Next')).toBeTruthy()
-    expect(within(list[0]).getByText('The next new session starts here.')).toBeTruthy()
+    expect(within(list[0]).getByText('Used next')).toBeTruthy()
     expect(within(list[1]).getByText('Codex ended this sign-in. It is skipped until you reconnect.')).toBeTruthy()
   })
 
@@ -561,19 +549,17 @@ describe('ProviderCard — an account whose usage is used up', () => {
     stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, next: true, ...over })],
   })
 
-  it('says the usage limit is reached instead of Ready, with its reset, while the pool still reads ready', async () => {
+  it('names the window that is used up and when it resets, while the pool still reads ready', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 2 * 86_400 + 3 * 3600 + 30)))
     renderCard(oneAccount())
     await readUsage()
     const row = rows('Codex accounts')[0]
-    const chip = await within(row).findByText(/Usage limit reached · resets in 51h/)
-    expect(chip.closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('warning')
-    expect(within(row).queryByText('Ready')).toBeNull()
-    expect(within(row).getByText('Skipped until its limit resets.')).toBeTruthy()
+    // The only account: nothing takes over, so it is not "skipped".
+    expect(await within(row).findByText('Weekly limit reached. Resets in 2d 3h.')).toBeTruthy()
     expect(mockUsage.mock.calls[0][1]).toBe('cred_me')
   })
 
-  it('never shows Next next to Skipped: the account the usage says is used up is not next', async () => {
+  it('never says an account is next and out at once', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 2 * 86_400 + 30)))
     renderCard({
       ...codex,
@@ -584,9 +570,8 @@ describe('ProviderCard — an account whose usage is used up', () => {
     })
     await fireEvent.click(await screen.findByRole('button', { name: 'Refresh usage for me@example.com' }))
     const row = rows('Codex accounts')[0]
-    expect(await within(row).findByText(/Usage limit reached · resets in 48h/)).toBeTruthy()
-    expect(within(row).queryByText('Next')).toBeNull()
-    expect(within(row).getByText('Skipped until its limit resets.')).toBeTruthy()
+    expect(await within(row).findByText('Weekly limit reached. Skipped until it resets in 2d.')).toBeTruthy()
+    expect(within(row).queryByText(/used next/i)).toBeNull()
   })
 
   it('names a cooldown a usage reading set the same way the numbers do', () => {
@@ -595,40 +580,37 @@ describe('ProviderCard — an account whose usage is used up', () => {
       stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, status: 'cooling_down', cooldown_reason: 'usage_limit', cooldown_until: nowS() + 2 * 3600 + 30 })],
     })
     const row = rows('Codex accounts')[0]
-    expect(within(row).getByText(/Usage limit reached · resets in 2h/)).toBeTruthy()
-    expect(within(row).getByText('Skipped until its limit resets.')).toBeTruthy()
+    expect(within(row).getByText(/^Usage limit reached\. Resets in 2h/)).toBeTruthy()
   })
 
-  it('stays Ready while every window has room, or once a used-up window has reset', async () => {
+  it('says nothing is wrong while every window has room, or once a used-up window has reset', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(64, nowS() + 86_400)))
     const view = renderCard(oneAccount())
     await readUsage()
     expect(await screen.findByText(/64%/)).toBeTruthy()
-    expect(within(rows('Codex accounts')[0]).getByText('Ready')).toBeTruthy()
+    expect(screen.queryByText(/limit reached/)).toBeNull()
     view.unmount()
 
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() - 60)))
     renderCard(oneAccount())
     await readUsage()
     expect(await screen.findByText(/100%/)).toBeTruthy()
-    expect(within(rows('Codex accounts')[0]).getByText('Ready')).toBeTruthy()
-    expect(screen.queryByText(/Usage limit reached/)).toBeNull()
+    expect(screen.queryByText(/limit reached/)).toBeNull()
   })
 
   it('says a reached spend cap the same way', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(20, nowS() + 86_400, { spend: { reached: true, resets_at: nowS() + 630 } })))
     renderCard(oneAccount())
     await readUsage()
-    expect(await screen.findByText(/Spend limit reached · resets in 10m/)).toBeTruthy()
-    expect(screen.queryByText('Ready')).toBeNull()
+    expect(await screen.findByText(/Spend limit reached\. Resets in 1[01]m/)).toBeTruthy()
   })
 
   it('lets the used-up weekly window outrank a short rate-limit cooldown', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 86_400 + 30)))
     renderCard(oneAccount({ status: 'cooling_down', cooldown_reason: 'rate_limit', cooldown_until: nowS() + 45 }))
     await readUsage()
-    expect(await screen.findByText(/Usage limit reached · resets in 24h/)).toBeTruthy()
-    expect(screen.queryByText(/Rate-limited/)).toBeNull()
+    expect(await screen.findByText(/Weekly limit reached\. Resets in 1d/)).toBeTruthy()
+    expect(screen.queryByText(/Rate limited/)).toBeNull()
   })
 })
 

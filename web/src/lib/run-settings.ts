@@ -275,6 +275,8 @@ export function quotaSegments(usage: ProviderUsageResponse | undefined, now = Da
 export interface UsageLimitReached {
   reason: 'quota' | 'spend_limit'
   resetsAt: number | null
+  /** The used-up window's length in minutes: the one the account waits for, when several are. */
+  windowMinutes: number | null
 }
 
 /**
@@ -296,5 +298,10 @@ export function usageLimitReached(usage: ProviderUsageResponse | undefined, now 
   if (reached.length === 0) return null
   // An unknown reset among them means the wait is unknown too.
   const resets = reached.map((r) => r.resets_at)
-  return { reason: windows.length > 0 ? 'quota' : 'spend_limit', resetsAt: resets.every(finite) ? Math.max(...resets) : null }
+  const longest = windows.reduce<Window | null>((a, w) => (a && (a.resets_at ?? Infinity) >= (w.resets_at ?? Infinity) ? a : w), null)
+  return {
+    reason: windows.length > 0 ? 'quota' : 'spend_limit',
+    resetsAt: resets.every(finite) ? Math.max(...resets) : null,
+    windowMinutes: longest?.window_minutes ?? null,
+  }
 }

@@ -13,8 +13,9 @@ cooldown ends. The limited row then turns ready again by itself.
   band's Account row opens the accounts as a menu beside the picker (a pick
   or Escape closes only the menu); in the phone sheet they are a group under
   the models.
-- Settings → Model providers → the provider: the limited row says "Rate-limited ·
-  resets in Ns", then "Ready" when the cooldown ends, without a reload.
+- Settings → Model providers → the provider: the limited row says "Rate
+  limited. Skipped until it resets in Ns.", which leaves when the cooldown
+  ends, without a reload.
 - An open provider is rows in the provider list's one frame: its keys split
   by a hairline, then "Models · N available" as its last row. The journey
   opens the models and photographs the page in the light and the dark theme.
@@ -26,9 +27,8 @@ cooldown ends. The limited row then turns ready again by itself.
   `RunAccountMenu.test.tsx`; 9Router reports none, so the journey checks only
   the one row: it deletes the spare key at the end).
 - A signed-in account whose usage shows a window at 100% (or a reached spend
-  cap) reads "Usage limit reached · resets in …" in Settings, once its Refresh
-  has read it (opening Settings reads no usage), instead of
-  Ready, before any request fails and after a restart (journey
+  cap) reads "Weekly limit reached. Skipped until it resets in …" in Settings,
+  once its Refresh has read it (opening Settings reads no usage), before any request fails and after a restart (journey
   `usage-limit`).
 
 ## How to get to it (user POV)

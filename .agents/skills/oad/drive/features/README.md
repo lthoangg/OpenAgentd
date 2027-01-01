@@ -18,7 +18,7 @@ view; find code paths in the source when you need them.
 | [Run picker](run-picker.md) | `run-picker` | A model and its thinking level on one pane, ⌥→ and Tab on a desktop and taps on a phone; `/think` opens on Thinking; the turn runs with the level |
 | [Account rotation and backups](account-rotation.md) | `account-rotation` | Five keys, one a backup: sessions start on keys 1 to 4 in turn and stay there; the backup answers only while all four are limited |
 | [Key and account cooldowns](cooldown.md) | `cooldown` | A rate-limited key hands the turn to the next one; the picker and Settings show it cooling, then ready again when the cooldown ends, with no reload |
-| [Key and account cooldowns](cooldown.md) | `usage-limit` | A signed-in account whose weekly window is at 100% says "Usage limit reached · resets in …" in Settings, not Ready |
+| [Key and account cooldowns](cooldown.md) | `usage-limit` | A signed-in account whose weekly window is at 100% says "Weekly limit reached. Skipped until it resets in …" in Settings, not Ready |
 | [Chat width](chat-width.md) | `chat-width` | Full lets the transcript fill the chat panel, a wide table whole; it is remembered, and switching from ⌘K keeps the turn being read in place |
 | [Session sidebar](sidebar.md) | `sidebar` | Sessions are listed under their workspace, open on a click, and are found by search |
 | [Locate a moved workspace](relocate.md) | `relocate` | A workspace whose folder moved on disk offers Locate folder…; the server folder browser finds it, the dry run says what moves, Back keeps the folder, and Move workspace moves the chat |

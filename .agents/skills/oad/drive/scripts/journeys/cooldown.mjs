@@ -107,13 +107,12 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await settings.getByRole("button", { name: /^Model providers/ }).first().click()
     await settings.getByRole("button", { name: /^9Router/ }).click()
-    await expect(keyRow(limited)).toContainText(/Rate-limited · resets in \d+s/)
-    await expect(keyRow(spare)).toContainText("Ready")
+    await expect(keyRow(limited)).toContainText(/Rate limited\. Skipped until it resets in \d+s/)
+    await expect(keyRow(spare)).toContainText("Used next")
   })
 
-  await step("left open, Settings shows the first key Ready when the cooldown ends", async () => {
-    await expect(keyRow(limited)).not.toContainText("Rate-limited", RECOVERY)
-    await expect(keyRow(limited)).toContainText("Ready")
+  await step("left open, Settings clears the first key when the cooldown ends", async () => {
+    await expect(keyRow(limited)).not.toContainText("Rate limited", RECOVERY)
   })
 
   // DESIGN.md → Long lists are rows: the provider list is the one frame. A

@@ -93,7 +93,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
     await entry.scrollIntoViewIfNeeded()
     await expect(entry).toBeVisible({ timeout: 15_000 })
     await entry.click()
-    await expect(dialog.getByText("from this workspace", { exact: true })).toBeVisible()
+    await expect(dialog.getByText("This workspace", { exact: true })).toBeVisible()
   })
 
   await step("deleting the file stops it", async () => {

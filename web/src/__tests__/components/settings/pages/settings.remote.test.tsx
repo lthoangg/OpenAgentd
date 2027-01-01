@@ -153,10 +153,9 @@ describe('RemoteSettingsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Finish in your browser' })).toBeTruthy()
     expect(sent).toEqual({ server: true, client: true })
-    expect(screen.getByRole('list', { name: 'Setup steps' }).textContent).toBe('1 Sign in2 Add device3 Done')
-    expect(screen.getByText('1 Sign in').getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy()
     expect(screen.getByText('ABCD-EFGH')).toBeTruthy()
     expect(screen.getByText('k7f2 91ab')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
@@ -374,7 +373,7 @@ describe('RemoteSettingsPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Finish in your browser' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open page' })).toBeTruthy()
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1)
@@ -428,7 +427,7 @@ describe('RemoteSettingsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Approve on a device in your account' })).toBeTruthy()
     expect(screen.getByText(/Open OpenAgentd on a computer or phone that can add devices\. It asks to add this computer\. Add it there if it shows this code:/)).toBeTruthy()
     expect(screen.getByText('418 207')).toBeTruthy()
-    expect(screen.getByText('2 Approve').getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
 
@@ -767,7 +766,7 @@ describe('a computer that creates the account or approves devices', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy()
-    expect(screen.getByText('2 Recovery code').getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy()
     expect(screen.getByText('AAAA BBBB CCCC')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Copy instead' }))
     fireEvent.click(await screen.findByRole('button', { name: 'I saved it' }))

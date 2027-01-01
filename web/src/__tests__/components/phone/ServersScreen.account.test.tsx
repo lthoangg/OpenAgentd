@@ -285,7 +285,7 @@ describe('Account section', () => {
 
   it('keeps a half-finished sign-in one tap away, on its step', async () => {
     const cases: Array<[PhoneCloudStatus, string]> = [
-      [{ state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'f', expires_in: 600 }, 'Finish signing in in your browser'],
+      [{ state: 'signing_in', user_code: 'WXYZ-1234', url: 'https://account.openagentd.dev/device', fingerprint: 'f', expires_in: 600 }, 'Finish in your browser'],
       [{ state: 'recovery', code: 'AAAAA-BBBBB', check: [1, 2] }, 'Save your recovery code'],
       [{ state: 'joining', fingerprint: 'f', code: '418207' }, 'Approve on a device in your account'],
       [{ state: 'invited', fingerprint: 'f', kind: 'ios' }, 'Approve on the device that showed the code'],
@@ -699,9 +699,9 @@ describe('one QR scanner for all three kinds of code', () => {
 
       // The sign-in starts, then the person cancels it: back to guest.
       await signedIn({ state: 'signing_in', user_code: 'ABCD-EFGH', url: 'https://account.openagentd.dev/device', fingerprint: 'AA11 BB22', expires_in: 600 })
-      expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+      expect(await screen.findByRole('heading', { name: 'Finish in your browser' })).toBeTruthy()
       await signedIn(GUEST)
-      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Finish signing in in your browser' })).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Finish in your browser' })).toBeNull())
       await signedIn(CONNECTED)
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(screen.queryByRole('dialog', { name: 'Add this device?' })).toBeNull()

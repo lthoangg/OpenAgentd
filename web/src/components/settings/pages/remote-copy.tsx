@@ -62,14 +62,6 @@ export function recoveryFileText(code: string): string {
   ].join('\n')
 }
 
-/** The three setup steps (`AccountSetup`), with the second named by what the account asks. */
-export const SETUP_STEP_SIGN_IN = 'Sign in'
-export const SETUP_STEP_SAVE_CODE = 'Recovery code'
-/** Step 2 before the account has said which it asks. */
-export const SETUP_STEP_ADD = 'Add device'
-export const SETUP_STEP_APPROVE = 'Approve'
-export const SETUP_STEP_DONE = 'Done'
-
 /** The signed-out card on a computer, under "Use this computer from anywhere". */
 export const SETUP_INTRO_COMPUTER = 'Sign in to open your sessions on this computer from your phone or another computer. Optional: everything works without an account.'
 /** The signed-out card on a phone, under "Use your computers on this iPhone". */
@@ -83,7 +75,7 @@ export function welcomeTitle(self = thisDeviceName()): string {
 /** Under Sign in: what the button does. */
 export const OPENS_BROWSER = 'Opens your browser'
 /** Step 1, waiting for the browser. */
-export const FINISH_IN_BROWSER = 'Finish signing in in your browser'
+export const FINISH_IN_BROWSER = 'Finish in your browser'
 /** The same step where the page opens over the app (a phone's sign-in window). */
 export const FINISH_SIGNING_IN = 'Finish signing in'
 /** The one fallback when no device can approve. */

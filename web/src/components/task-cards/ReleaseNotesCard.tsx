@@ -42,6 +42,7 @@ export function ReleaseNotesCard({ version, fallbackNotes, onClose }: ReleaseNot
       onClose={onClose}
       actions={notes?.url ? (
         <a
+          data-slot="button"
           className={buttonVariants({ variant: 'quiet', size: 'xs' })}
           href={notes.url}
           target="_blank"

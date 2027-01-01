@@ -385,7 +385,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
     return <TaskLine text={invitation.kind === 'unstarted' ? 'Get OpenAgentd on your phone' : 'Waiting for your new device'}>{open}</TaskLine>
   }
   return (
-    <TaskCard title="Add a device" onFold={card.onFold} footer={<div className="flex flex-wrap justify-end gap-2">{footer}</div>}>
+    <TaskCard title="Add a device" onFold={card.onFold} footer={<div className="flex flex-wrap justify-end gap-2 phone:*:flex-auto">{footer}</div>}>
       <div className="space-y-3 text-xs leading-relaxed text-(--color-text)">
         <p>{description}</p>
         {body}

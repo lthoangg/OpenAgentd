@@ -112,7 +112,7 @@ describe('the hosted model on the model setup card', () => {
       })
       const { rerender } = renderCard([out, ...OTHER])
       await userEvent.click(await signIn())
-      expect(await screen.findByText('Finish signing in in your browser')).toBeTruthy()
+      expect(await screen.findByText('Finish in your browser')).toBeTruthy()
       expect(calls.find((c) => c.path === '/cloud/login')?.body).toEqual({ server: true, client: true })
       // One thing to do: the other ways to a model step aside.
       expect(screen.queryByRole('button', { name: 'Anthropic' })).toBeNull()

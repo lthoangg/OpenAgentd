@@ -267,7 +267,7 @@ export function NotFound() {
       tone="alert"
       title="Page not found"
       message="This address is not a page in OpenAgentd."
-      actions={<Link to="/" className={buttonVariants({ variant: 'primary', size: 'default' })}>Go to sessions</Link>}
+      actions={<Link to="/" data-slot="button" className={buttonVariants({ variant: 'primary', size: 'default' })}>Go to sessions</Link>}
     />
   )
 }

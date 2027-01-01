@@ -7,7 +7,7 @@ the computers saved by address, and the local network.
 
 ## Sub-features
 
-- Setup is three steps with a step bar (Sign in → Add this device → Done):
+- Setup is three steps, each under "Step 2 of 3" (Sign in → Add this device → Done):
   one card with Sign in, More options folded (Use as, recovery code, link).
 - First device: Sign in waits for the browser (no QR code), then the
   recovery code (Download, Copy code, two groups typed back), then Done.

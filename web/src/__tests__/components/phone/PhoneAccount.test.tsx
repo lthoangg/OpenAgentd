@@ -159,13 +159,13 @@ describe('Account page', () => {
       render(<PhoneAccountContent />)
 
       fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
-      expect(await screen.findByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+      expect(await screen.findByRole('heading', { name: 'Finish in your browser' })).toBeTruthy()
       // The page opens once, with the sign-in code in it: nothing to type.
       await waitFor(() => expect(opened).toEqual(['https://account.openagentd.dev/device?code=ABCD-EFGH']))
     } finally {
       window.open = realOpen
     }
-    expect(screen.getByText('1 Sign in').getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy()
     expect(screen.getByText('AA11 BB22')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open page again' })).toBeTruthy()
   })
@@ -206,7 +206,7 @@ describe('Account page', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
       expect(await screen.findByText('ABCD-EFGH')).toBeTruthy()
-      expect(screen.getByRole('heading', { name: 'Finish signing in in your browser' })).toBeTruthy()
+      expect(screen.getByRole('heading', { name: 'Finish in your browser' })).toBeTruthy()
       expect(opened).toEqual([page])
     })
   })

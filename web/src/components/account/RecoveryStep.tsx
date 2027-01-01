@@ -113,7 +113,7 @@ export function RecoveryStep({
           {lines(code).map((line) => <div key={line}>{line}</div>)}
         </div>
         <p>Keep it in a password manager, take a screenshot, or write it down. It is shown only once.</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 phone:*:flex-auto">
           {savesFile ? (
             <>
               <Button variant="primary" pending={saved && confirm.isPending} disabled={working} onClick={() => { if (saved) finish(); else void download() }}>
@@ -126,10 +126,10 @@ export function RecoveryStep({
             <>
               {canDownload && <Button onClick={() => { void download() }}>Download</Button>}
               <Button onClick={() => { void copy() }}>Copy code</Button>
-              <Button variant="primary" onClick={() => setStep('check')}>I saved it</Button>
+              <Button variant="primary" className="phone:basis-full!" onClick={() => setStep('check')}>I saved it</Button>
             </>
           )}
-          <Button disabled={working} onClick={onCancel}>Cancel</Button>
+          <Button variant="quiet" disabled={working} onClick={onCancel}>Cancel</Button>
         </div>
         {kept === 'copied' && <p role="status" className="text-(--accent-green-text)">Copied. The clipboard is cleared in 2 minutes.</p>}
         {saved && !failed && <p role="status">Saved. Creating your account…</p>}

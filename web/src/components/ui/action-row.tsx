@@ -2,7 +2,8 @@
  * ActionRow — commit and cancel buttons outside a dialog (an inline form,
  * the settings save bar) in the host OS's order, the same rule as
  * DialogFooter (DESIGN.md → Overlays & Dialogs). Write Cancel first and the
- * action last; Windows shows the action first by reversing the row.
+ * action last; Windows shows the action first by reversing the row. On a
+ * phone the buttons fill the row, so one that wraps alone is as wide as it.
  */
 import type { ComponentPropsWithRef } from 'react'
 
@@ -19,7 +20,7 @@ export function ActionRow({ align = 'start', className, ...props }: ComponentPro
   return (
     <div
       data-button-order={primaryFirst ? 'primary-first' : 'cancel-first'}
-      className={cn('flex flex-wrap items-center gap-2', primaryFirst && 'flex-row-reverse', atEnd ? 'justify-end' : 'justify-start', className)}
+      className={cn('flex flex-wrap items-center gap-2 phone:*:flex-auto', primaryFirst && 'flex-row-reverse', atEnd ? 'justify-end' : 'justify-start', className)}
       {...props}
     />
   )

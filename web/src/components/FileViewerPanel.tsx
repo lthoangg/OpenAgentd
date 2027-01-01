@@ -208,7 +208,7 @@ function BinaryPreview({ workspace, file }: { workspace: string; file: Workspace
       body={`${file.mime}, ${formatBytes(file.size)}`}
       action={
         <div className="flex items-center gap-2">
-          <a href={url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary' })}>
+          <a href={url} target="_blank" rel="noopener noreferrer" data-slot="button" className={buttonVariants({ variant: 'primary' })}>
             Open in new tab
           </a>
           <Button type="button" onClick={() => void downloadWorkspaceFile(workspace, file)}>

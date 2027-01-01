@@ -91,6 +91,7 @@ interface ButtonVariantOptions {
   className?: string
 }
 
+/** For a link drawn as a button: give it ``data-slot="button"`` too, which carries a phone's height. */
 function buttonVariants({ variant = 'secondary', size = 'default', className }: ButtonVariantOptions = {}): string {
   return cn(BASE, VARIANT[variant ?? 'secondary'], SIZE[size ?? 'default'], className)
 }

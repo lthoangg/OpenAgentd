@@ -80,7 +80,7 @@ export function TaskCard({ title, actions, footer, onClose, onFold, children }: 
             {actions}
           </header>
           <div className="max-w-prose">{children}</div>
-          {footer && <footer className="mt-6 flex">{footer}</footer>}
+          {footer && <footer className="mt-6 flex phone:*:flex-auto">{footer}</footer>}
         </div>
       </section>,
       slot,

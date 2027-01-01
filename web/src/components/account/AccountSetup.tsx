@@ -41,11 +41,6 @@ import {
   NO_APPROVER_LINK,
   noticeCopy,
   OPENS_BROWSER,
-  SETUP_STEP_ADD,
-  SETUP_STEP_APPROVE,
-  SETUP_STEP_DONE,
-  SETUP_STEP_SAVE_CODE,
-  SETUP_STEP_SIGN_IN,
   type NoticeCopy,
 } from '@/components/settings/pages/remote-copy'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -109,31 +104,9 @@ export interface AccountSetupProps {
 
 const STEP_TITLE = 'text-sm font-semibold text-(--color-text)'
 
-/** The three steps as a bar, the current one marked. */
+/** How far along: the step's own heading, right under it, says what to do. */
 export function SetupSteps({ step }: { step: SetupStep }) {
-  const second = step.step === 1 ? SETUP_STEP_ADD : step.kind === 'recovery_code' ? SETUP_STEP_SAVE_CODE : SETUP_STEP_APPROVE
-  const labels = [SETUP_STEP_SIGN_IN, second, SETUP_STEP_DONE]
-  return (
-    <ol data-setup-steps="" aria-label="Setup steps" className="flex gap-2 text-meta text-(--color-text-muted)">
-      {labels.map((label, i) => {
-        const n = i + 1
-        const current = n === step.step
-        return (
-          <li
-            key={label}
-            aria-current={current ? 'step' : undefined}
-            className={cn(
-              'min-w-0 flex-1 truncate border-t-[3px] pt-1',
-              n < step.step || (current && n === 3) ? 'border-(--accent-green)' : current ? 'border-(--color-text)' : 'border-(--color-border-subtle)',
-              current && 'font-semibold text-(--color-text)',
-            )}
-          >
-            {n} {label}
-          </li>
-        )
-      })}
-    </ol>
-  )
+  return <p data-setup-steps="" className="text-xs text-(--color-text-muted)">Step {step.step} of 3</p>
 }
 
 function Waiting() {
@@ -286,7 +259,7 @@ export function AccountSetup(props: AccountSetupProps) {
             <>
               <p>{autoOpen ? 'The sign-in page opened in your browser.' : 'Open the sign-in page and sign in.'} This screen moves on when you are done.</p>
               <p className="text-(--color-text-muted)">
-                Sign-in code <strong className="font-mono text-(--color-text)">{s.user_code}</strong> · The page shows Device ID{' '}
+                Sign-in code <strong className="font-mono text-(--color-text)">{s.user_code}</strong>. The page shows Device ID{' '}
                 <strong className="font-mono text-(--color-text)">{s.fingerprint}</strong>. It should match.
               </p>
             </>
@@ -296,7 +269,7 @@ export function AccountSetup(props: AccountSetupProps) {
               {https && (autoOpen ? (
                 <Button onClick={() => openPage(s, !returns)}>Open page again</Button>
               ) : (
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary' })}>Open page</a>
+                <a href={s.url} target="_blank" rel="noopener noreferrer" data-slot="button" className={buttonVariants({ variant: 'primary' })}>Open page</a>
               ))}
               {cancelButton}
             </div>
@@ -393,8 +366,8 @@ export function AccountSetup(props: AccountSetupProps) {
 
   return (
     <SectionCard data-account-setup={step.kind} className="p-4">
-      <div className="space-y-4">
-        <SetupSteps step={step} />
+      <div className="space-y-1">
+        {step.kind !== 'done' && <SetupSteps step={step} />}
         <Body>{body}</Body>
       </div>
     </SectionCard>

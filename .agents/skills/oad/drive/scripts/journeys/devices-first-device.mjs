@@ -23,8 +23,8 @@ export default async function devicesFirstDevice(ctx) {
   await step("Sign in: step 1 of 3 waits for the browser, with the Device ID to compare and no QR code", async () => {
     cloud.on["POST /login"] = () => SIGNING_IN
     await dialog.getByRole("button", { name: "Sign in", exact: true }).click()
-    await expect(dialog.getByRole("heading", { name: "Finish signing in in your browser" })).toBeVisible()
-    await expect(dialog.getByRole("list", { name: "Setup steps" })).toBeVisible()
+    await expect(dialog.getByRole("heading", { name: "Finish in your browser" })).toBeVisible()
+    await expect(dialog.getByText("Step 1 of 3", { exact: true })).toBeVisible()
     await expect(dialog.getByText("WDJB-MJHT")).toBeVisible()
     await expect(dialog.getByText(/It should match/)).toBeVisible()
     await expect(dialog.getByRole("link", { name: "Open page" })).toBeVisible()

@@ -34,7 +34,7 @@ async fn profile_files_are_listed_read_saved_created_and_deleted() {
     assert_eq!(names, ["openagentd", "reviewer"], "{list}");
     let reviewer = &list["profiles"][1];
     assert_eq!((reviewer["file"].as_str(), reviewer["place"].as_str(), reviewer["user_invocable"].as_bool()), (Some("reviewer.md"), Some("global"), Some(false)));
-    assert!(reviewer["warnings"][0].as_str().unwrap().starts_with("tools: ignored"), "{reviewer}");
+    assert!(reviewer["warnings"][0].as_str().unwrap().starts_with("`tools` is ignored"), "{reviewer}");
     assert_eq!((list["skipped"][0]["file"].as_str(), list["skipped"][0]["place"].as_str()), (Some("draft.md"), Some("global")));
     assert!(list["skipped"][0]["reason"].as_str().unwrap().starts_with("no model"), "{list}");
 

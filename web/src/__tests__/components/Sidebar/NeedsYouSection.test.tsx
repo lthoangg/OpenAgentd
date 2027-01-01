@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { cleanupSidebarHarness, fx, navigate, renderSidebarForSessions, renderSidebarWithProps, resetSidebarHarness } from './harness'
+import { cleanupSidebarHarness, codingSession, fx, navigate, renderSidebarForSessions, renderSidebarWithProps, resetSidebarHarness, seedSessions } from './harness'
 
 describe('Sidebar Needs you section', () => {
   beforeEach(resetSidebarHarness)
@@ -50,7 +50,7 @@ describe('Sidebar Needs you section', () => {
     expect(section.textContent).toContain('other')
     expect(section.textContent).not.toContain('Still working')
 
-    await user.click(screen.getByRole('button', { name: /Confirm the release notes/ }))
+    await user.click(screen.getByRole('button', { name: /input Confirm the release notes/ }))
     expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'ask-2' } })
   })
 
@@ -71,11 +71,28 @@ describe('Sidebar Needs you section', () => {
 
     await renderSidebarForSessions(undefined)
 
-    const row = screen.getByRole('button', { name: /Pick a migration plan/ })
-    const meta = row.querySelector('[data-needs-you-meta]') as HTMLElement
-    expect(meta.textContent).toBe('project5m')
-    expect(within(meta).getByText('5m')).toBeTruthy()
-    expect(meta.getAttribute('title')).toMatch(/^Waiting since /)
+    const row = screen.getByRole('button', { name: /input Pick a migration plan/ }).closest('[data-session-row]') as HTMLElement
+    expect(within(row).getByText('project')).toBeTruthy()
+    expect(within(row).getByText('5m')).toBeTruthy()
+    // The rows say how many wait: no count, no chip.
+    expect(within(screen.getByRole('region', { name: 'Needs you' })).getByRole('heading', { name: 'Needs you' })).toBeTruthy()
+  })
+
+  it('lists a waiting session there alone, not again in its workspace or Pinned, with its menu', async () => {
+    const asks = codingSession('ask-1', 'Pick a migration plan', { running: true, needs_input: true, pinned_at: '2026-05-13T00:00:00Z' })
+    fx.activeSessionsData = [asks]
+    fx.pinnedSessionsData = [asks]
+    seedSessions(asks, codingSession('other', 'Fix the login loop'))
+
+    await renderSidebarForSessions('ask-1')
+
+    expect(screen.getAllByText('Pick a migration plan')).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull()
+    expect(screen.getByText('Fix the login loop')).toBeTruthy()
+    const needsYou = within(screen.getByRole('region', { name: 'Needs you' }))
+    expect(needsYou.getByRole('button', { name: /input Pick a migration plan/ }).getAttribute('aria-current')).toBe('page')
+    fireEvent.click(needsYou.getByRole('button', { name: 'More actions for Pick a migration plan' }))
+    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeTruthy()
   })
 
   it('hides the Needs you section when nothing is waiting', async () => {

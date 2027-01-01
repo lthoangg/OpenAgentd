@@ -70,7 +70,7 @@ describe('Sidebar checkout menu', () => {
     await user.click(within(menu).getByRole('menuitemradio', { name: 'task-a' }))
 
     expect(screen.queryByRole('menu')).toBeNull()
-    expect(worktreeChip().getAttribute('aria-description')).toBe('project: Showing task-a only · change worktree')
+    expect(worktreeChip().getAttribute('aria-description')).toBe('project: Showing task-a only. Change worktree')
     // A filter inks the pill.
     expect(worktreeChip().className.split(' ')).toContain('text-(--color-text)')
     expect(fx.workspaceQueryArgs.at(-1)).toBe('/data/worktrees/project/task-a')

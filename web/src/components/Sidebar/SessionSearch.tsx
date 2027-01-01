@@ -213,14 +213,14 @@ export function SessionSearch({
           results.length > 0 && (
             <>
               <p className="pl-6 pr-2 pt-1 pb-1 text-meta text-(--color-text-muted)">
-                {plural(results.length, 'result')} · {plural(groups.length, 'workspace')}
+                {plural(results.length, 'result')} in {plural(groups.length, 'workspace')}
               </p>
               {groups.map((group) => {
                 const name = workspaceName(group.path)
                 return (
                   <section key={group.path}>
                     <h3 className="truncate pl-6 pr-2 pt-2 pb-1 text-meta text-(--color-text-muted)">
-                      {name} · {group.sessions.length}
+                      {name} {group.sessions.length}
                     </h3>
                     <ul aria-label={`${name}, ${plural(group.sessions.length, 'session')}`} className="space-y-px">
                       {group.sessions.map(renderGroupedRow)}

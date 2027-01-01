@@ -5,7 +5,7 @@ import { useActiveSessionsQuery, useAllSessionsQuery } from '@/queries/useSessio
 import { SESSION_PAGE_SIZE, nextPageCount } from '@/lib/session-pages'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { groupSessionsByStatus, type SessionGroup } from './helpers'
-import { SessionGroupHeader } from './SessionGroupHeader'
+import { SidebarHeading } from './SidebarHeading'
 import { LoadError } from '@/components/ui/load-error'
 import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -91,7 +91,6 @@ export function FlatSessionGroups({
       )}
       {all.isLoading && <SessionRowsSkeleton rows={5} />}
       {groups.length === 0 && !all.isLoading && !all.isError && !draftWorkspace && (
-        // The icon sits in the status-mark slot, so the words line up with the titles.
         <EmptyState inline title="No sessions yet" className="px-2 py-1" />
       )}
       {groups.map((group) => {
@@ -102,13 +101,12 @@ export function FlatSessionGroups({
           return (
             <section key={group.id} aria-label={group.label}>
               <div className="-mx-2">
-                <SessionGroupHeader
+                <SidebarHeading
                   label={group.label}
                   count={group.sessions.length}
                   collapsed={collapsed}
                   onToggle={() => toggleGroup(key)}
                   controls={listId}
-                  tone={group.id === 'needs_input' ? 'warning' : 'subtle'}
                 />
               </div>
               <Collapsible open={!collapsed}>

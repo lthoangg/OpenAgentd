@@ -1,18 +1,13 @@
 import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { Chip } from '@/components/ui/chip'
 
 /**
  * The one header every sidebar section uses (Pinned, Needs you, Workspaces): its name in sentence case, a count, a chevron that is always
- * visible when the section folds, and trailing actions. 32px; the count is
- * a warning chip with a word for sessions waiting on you, so colour is never
- * the only signal.
+ * visible when the section folds, and trailing actions. 32px.
  */
 export function SidebarHeading({
   label,
   count,
-  countLabel,
-  tone = 'neutral',
   collapsed,
   onToggle,
   controls,
@@ -27,10 +22,6 @@ export function SidebarHeading({
    */
   lead?: ReactNode
   count?: number
-  /** Words for the count, e.g. "2 waiting"; the number alone otherwise. */
-  countLabel?: string
-  /** ``warning``: the count is a chip (sessions waiting on you). */
-  tone?: 'neutral' | 'warning'
   /** With ``onToggle``, the section folds and the chevron shows its state. */
   collapsed?: boolean
   onToggle?: () => void
@@ -39,13 +30,10 @@ export function SidebarHeading({
   actions?: ReactNode
   className?: string
 }) {
-  const countNode = count === undefined ? null : tone === 'warning'
-    ? <Chip tone="warning" mono={countLabel === undefined}>{countLabel ?? count}</Chip>
-    : <span className="tabular-nums text-(--color-text-muted)">{countLabel ?? count}</span>
   const title = (
     <>
       <span className="truncate">{label}</span>
-      {countNode}
+      {count !== undefined && <span className="tabular-nums text-(--color-text-muted)">{count}</span>}
     </>
   )
   return (

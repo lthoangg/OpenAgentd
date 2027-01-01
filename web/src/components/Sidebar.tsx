@@ -29,6 +29,7 @@
  * currently showing their sessions. Multiple workspaces can stay open
  * at once. Switching the active workspace auto-expands it.
  */
+import { activeRowsOf } from '@/lib/active-sessions'
 import { failureSentence, failureToast } from '@/lib/failure-toast'
 import { useCallback, useEffect, useMemo, useState, type HTMLAttributes } from 'react'
 import { useNavigate } from '@tanstack/react-router'
@@ -40,7 +41,7 @@ import { cn } from '@/lib/utils'
 import { PanelResizeHandle, ResizableAside } from '@/components/ResizableAside'
 import { KeyLayerScope, useKeyLayer, useShortcutHint, useShortcutLabel } from '@/lib/keyboard/hooks'
 import { listRowClass } from '@/components/ui/list-row'
-import { useSessionsQuery } from '@/queries/useSessionsQuery'
+import { useActiveSessionsQuery, useSessionsQuery } from '@/queries/useSessionsQuery'
 import { queryKeys } from '@/queries/keys'
 import { listSessions } from '@/api/client'
 import { workspaceLabel } from '@/utils/workspace'
@@ -492,12 +493,21 @@ export function Sidebar({
   // chat: no row is "current" there, so none keeps the selected fill.
   const listCurrent = isPage ? undefined : currentSessionId
   // Status grouping lists the waiting sessions itself. It leads the list.
+  // Needs you (and Running on the phone's page) lists a session in place of
+  // its workspace and Pinned, so none is on screen twice.
+  const activeRows = activeRowsOf(useActiveSessionsQuery().data)
+  const elsewhereIds = new Set(
+    groupBy === 'status' ? [] : [...activeRows.needsYou, ...(isPage ? activeRows.running : [])].map((session) => session.id),
+  )
+
   const needsYouSection = groupBy !== 'status' && !settling && (
     <NeedsYouSection
       page={isPage}
       currentSessionId={listCurrent}
+      editingSessionId={editingSessionId}
       workspaceName={workspaceDisplayName}
-      onSessionSelect={handleSessionSelect}
+      mobileLongPressActions={mobileLongPressActions}
+      {...sessionRowHandlers}
     />
   )
 
@@ -657,13 +667,16 @@ export function Sidebar({
         <RunningSection
           page
           currentSessionId={listCurrent}
+          editingSessionId={editingSessionId}
           workspaceName={workspaceDisplayName}
-          onSessionSelect={handleSessionSelect}
+          mobileLongPressActions={mobileLongPressActions}
+          {...sessionRowHandlers}
         />
       )}
       {!settling && <PinnedSection
         currentSessionId={listCurrent}
         workspaceName={workspaceDisplayName}
+        elsewhereIds={elsewhereIds}
         editingSessionId={editingSessionId}
         showDetails={showDetails}
         mobileLongPressActions={mobileLongPressActions}
@@ -700,6 +713,7 @@ export function Sidebar({
       /* Workspace + sessions tree */
       <WorkspaceTree
         tree={workspaceTreeState}
+        elsewhereIds={elsewhereIds}
         onOpenWorkspace={() => { void openWorkspace.open() }}
         sessionsByWorkspace={sessionsByWorkspace}
         removedWorktreePaths={worktreeActions.removedWorktreePaths}

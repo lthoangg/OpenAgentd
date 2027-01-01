@@ -12,9 +12,9 @@ const row = (id: string, activity: SessionResponse['activity']): SessionResponse
 
 describe('the sidebar Dashboard row', () => {
   it('says what runs in a few words', () => {
-    expect(dashboardSummary(4, 2)).toBe('4 working · 2 need you')
+    expect(dashboardSummary(4, 2)).toBe('4 working, 2 need you')
     expect(dashboardSummary(0, 1)).toBe('1 needs you')
-    expect(dashboardSummary(0, 0)).toBe('Nothing running')
+    expect(dashboardSummary(0, 0)).toBe('')
   })
 
   it('opens /dashboard, and is selected while it is shown', async () => {
@@ -24,7 +24,7 @@ describe('the sidebar Dashboard row', () => {
     const dash = createRoute({ getParentRoute: () => rootRoute, path: '/dashboard', component: () => null })
     const router = createRouter({ routeTree: rootRoute.addChildren([dash]), history: createMemoryHistory({ initialEntries: ['/'] }) })
     render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
-    const button = await screen.findByRole('button', { name: 'Dashboard, 2 working · 1 needs you' })
+    const button = await screen.findByRole('button', { name: 'Dashboard, 2 working, 1 needs you' })
     expect(button.getAttribute('aria-current')).toBeNull()
     fireEvent.click(button)
     await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))

@@ -125,7 +125,7 @@ function checkoutSheetItems({
     ...repository.worktrees.map((w) => ({
       path: w.path as string | null,
       name: w.name,
-      kind: w.kind === 'folder' ? 'Folder · ' : w.external ? 'External worktree · ' : '',
+      kind: w.kind === 'folder' ? 'Folder, ' : w.external ? 'External worktree, ' : '',
       counted: [w.path],
     })),
   ]
@@ -136,7 +136,7 @@ function checkoutSheetItems({
       return {
         id: `checkout:${row.path ?? 'all'}`,
         label: row.name,
-        hint: `${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'session' : 'sessions'}${running > 0 ? ` · ${running} running` : ''}`,
+        hint: `${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'session' : 'sessions'}${running > 0 ? `, ${running} running` : ''}`,
         role: 'radio',
         checked: repository.selected === row.path,
         section: index === 0 ? 'Show sessions from' : undefined,

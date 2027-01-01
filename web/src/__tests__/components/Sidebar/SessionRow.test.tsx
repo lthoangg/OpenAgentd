@@ -103,7 +103,7 @@ describe('SessionRow actions', () => {
 
   it('says in the tooltip that a read-only agent is read-only', () => {
     const { container } = render(row(() => {}, { ...delegated, running: false, read_only: true }))
-    expect(container.querySelector('[data-sidebar-session]')?.getAttribute('title')).toContain('agent#1 · read-only')
+    expect(container.querySelector('[data-sidebar-session]')?.getAttribute('title')).toContain('agent#1, read-only')
   })
 })
 

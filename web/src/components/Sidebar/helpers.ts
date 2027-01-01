@@ -122,14 +122,14 @@ export function visibleNestedWorktrees(
   return [...items.filter((item) => item.kind !== 'folder'), ...items.filter((item) => item.kind === 'folder')]
 }
 
-/** How a repository's checkouts read: ``2 worktrees · 1 folder``. */
+/** How a repository's checkouts read: ``2 worktrees, 1 folder``. */
 export function checkoutCountLabel(items: readonly CodingWorkspaceTreeWorktree[]): string {
   const folders = items.filter((item) => item.kind === 'folder').length
   const worktrees = items.length - folders
   const parts = []
   if (worktrees > 0 || folders === 0) parts.push(`${worktrees} ${worktrees === 1 ? 'worktree' : 'worktrees'}`)
   if (folders > 0) parts.push(`${folders} ${folders === 1 ? 'folder' : 'folders'}`)
-  return parts.join(' · ')
+  return parts.join(', ')
 }
 
 /**
@@ -219,12 +219,12 @@ export function groupSessionsByStatus(
 /**
  * A session's title where the row does not say what it belongs to: an
  * automation's run is titled "Run 6", so outside its automation's fold it
- * reads "PR triage · Run 6".
+ * reads "PR triage, Run 6".
  */
 export function sessionListTitle(session: Pick<SessionResponse, 'title' | 'scheduled_task_name'>): string {
   const title = session.title || 'Untitled'
   const task = session.scheduled_task_name
-  return task && /^Run( \d+)?$/.test(title) ? `${task} · ${title}` : title
+  return task && /^Run( \d+)?$/.test(title) ? `${task}, ${title}` : title
 }
 
 /** The sidebar's fold key of an automation's runs, beside lead session ids in ``unfoldedLeads``. */

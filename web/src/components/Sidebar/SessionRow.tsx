@@ -68,6 +68,7 @@ function SessionRowView({
   path,
   checkoutName,
   contextLabel = null,
+  contextShown = false,
   showDetails = true,
   mobileLongPressActions,
   onSessionSelect,
@@ -93,6 +94,8 @@ function SessionRowView({
   checkoutName: string | null
   /** Where the session lives (workspace name), for lists across workspaces. */
   contextLabel?: string | null
+  /** Keep ``contextLabel`` on the row: in Needs you it says where the question is. */
+  contextShown?: boolean
   /**
    * Show the age at rest, and the checkout's name. The workspace is in the row's
    * tooltip (on touch with long-press sheets, which has no tooltip, on the row).
@@ -165,7 +168,7 @@ function SessionRowView({
   const actionsVisibility = mobileLongPressActions ? 'hidden' : rowActionsReveal('row')
   const metaVisibility = mobileLongPressActions
     ? ''
-    : 'group-hover/row:hidden group-focus-within/row:hidden pointer-coarse:hidden'
+    : 'group-hover/row:hidden group-has-focus-visible/row:hidden pointer-coarse:hidden'
   // Touch shows ⋯ at all times and drops the meta for it, but the pin mark
   // is small and says why the row is where it is, so it stays.
   // The row's state is its leading mark (! spinner dot ✗); the word is only
@@ -178,7 +181,7 @@ function SessionRowView({
   const sentFromName = sentFrom ? workspaceLabel(sentFrom.workspace) : null
   const agents = onAgentsToggle && session.agents && session.agents.count > 0 ? session.agents : null
   // An agent's handle, and the workspace it works in when not its lead's.
-  const handle = agentRow ? [session.agent_name, contextLabel].filter(Boolean).join(' · ') || null : null
+  const handle = agentRow ? session.agent_name : null
   // An agent's title starts with its handle (`agent#2: Map the flow`); the
   // row shows the handle at the end instead, so the task leads.
   const handlePrefix = agentRow && session.agent_name ? `${session.agent_name}: ` : null
@@ -217,7 +220,7 @@ function SessionRowView({
         // A ``title``, drawn by the app's title layer: a long session list
         // mounted a full tooltip component per row.
         <LongPressButton
-                title={[automation ? `${automation.name} · ${sessionTitle}` : rowTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(' · ')}
+                title={[automation ? `${automation.name}, ${sessionTitle}` : rowTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(', ')}
                 enabled={mobileLongPressActions}
                 onLongPress={() => onSessionLongPress(session)}
                 type="button"
@@ -249,7 +252,12 @@ function SessionRowView({
                   sessionId={session.id}
                   className={`flex-auto ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
                 />
-                {handle && <span data-agent-handle className="max-w-[40%] shrink-0 truncate pl-1 font-mono phone:font-sans text-meta text-(--color-text-muted)">{handle}</span>}
+                {handle && (
+                  <span data-agent-handle className="flex max-w-[60%] shrink-0 gap-1 pl-1 text-meta text-(--color-text-muted)">
+                    <span className="shrink-0">{handle}</span>
+                    {contextLabel && <span className="min-w-0 truncate" aria-hidden="true">{contextLabel}</span>}
+                  </span>
+                )}
                 {/* Inside the button, so a click on the name opens the row. It takes
                     the width it needs up to a cap: beside a long title, a name that
                     gave way was cut to about five letters. */}
@@ -273,10 +281,10 @@ function SessionRowView({
             tooltip. Touch with
             long-press sheets has no tooltip and no hover, so there the place
             stays on the row, after the title, giving way first when narrow. */}
-        {mobileLongPressActions && contextLabel && !agentRow && !isEditing && (
+        {(mobileLongPressActions || contextShown) && contextLabel && !agentRow && !runRow && !isEditing && (
           <span
             data-context-label
-            className={`ml-1 min-w-8 max-w-24 shrink-2 truncate text-meta text-(--color-text-muted) ${ageVisibility}`}
+            className={cn('max-w-24 truncate text-meta text-(--color-text-muted)', contextShown ? `shrink-0 ${metaVisibility}` : `ml-1 min-w-8 shrink-2 ${ageVisibility}`, status === 'running' && 'pr-1')}
             aria-hidden="true"
           >
             {contextLabel}
@@ -296,7 +304,7 @@ function SessionRowView({
                 e,
               )
             }}
-            className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-md font-mono phone:font-sans text-meta text-(--color-text-muted) hover:text-(--color-text)"
+            className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-md text-meta text-(--color-text-muted) hover:text-(--color-text)"
             aria-label={`Open the session that sent this, in ${sentFromName}`}
             title={`Sent from ${sentFrom.title ? `"${sentFrom.title}" in ` : ''}${sentFromName}`}
           >
@@ -480,7 +488,11 @@ export function SessionRowsSkeleton({ rows = 3 }: { rows?: number }) {
  * The open new-session draft: current, not saved yet, so it has no actions.
  * It becomes a real row when the first message creates the session.
  */
-export function DraftSessionRow({ label = null }: { label?: string | null }) {
+export function DraftSessionRow({ label = null, code = false }: {
+  label?: string | null
+  /** The label is a worktree's name, in the code font like its rows' tags. */
+  code?: boolean
+}) {
   return (
     <div
       data-draft-session
@@ -489,7 +501,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
     >
       <span className="size-3 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">New session</span>
-      {label && <span title={label} className="max-w-[40%] shrink-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{label}</span>}
+      {label && <span title={label} className={cn('max-w-[40%] shrink-0 truncate text-meta text-(--color-text-muted)', code && 'font-mono phone:font-sans')}>{label}</span>}
     </div>
   )
 }

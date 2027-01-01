@@ -7,7 +7,6 @@ import { queryKeys } from '@/queries/keys'
 import { getSession } from '@/api/client/agent'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
 import { Collapsible } from '@/components/ui/collapsible'
-import { EmptyState } from '@/components/ui/empty-state'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivityTime } from './helpers'
 import { DraftSessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type MenuPoint, type SessionDeleteHandler } from './SessionRow'
@@ -74,9 +73,9 @@ export function WorkspaceSessionList({
   /** The workspace's name, for the Show all row's accessible name. */
   label?: string
   /**
-   * Chats already listed in another section of the page (Needs you,
-   * Running): the short list skips them and shows the next latest, so no
-   * chat is on the screen twice. "Show all" still lists every chat.
+   * Sessions already listed in Needs you or Running: the list skips them,
+   * so none is on screen twice. The short list shows the next latest
+   * instead, and its "Show all" still lists every session.
    */
   elsewhereIds?: ReadonlySet<string>
   onSessionSelect: (session: SessionResponse, workspacePath: string, event?: React.MouseEvent) => void
@@ -145,20 +144,21 @@ export function WorkspaceSessionList({
   const remaining = sessions.data?.pages.at(-1)?.remaining
   const total = typeof remaining === 'number' ? rows.length + remaining : hasNextPage ? null : rows.length
   const limited = limit !== undefined && !showAll
-  // The rows the short list shows: the latest ``limit`` of those not listed
-  // elsewhere. The others stay mounted, folded, so one that starts running
-  // leaves the card by folding away.
+  const elsewhere = limit === undefined || limited ? elsewhereIds : undefined
+  // The rows it shows: those not listed elsewhere, the latest ``limit`` of
+  // them in the short list. The others stay mounted, folded, so one that
+  // stops on a question leaves the list by folding away.
   const shownIds = new Set(
-    (limited && elsewhereIds ? rows.filter((session) => !elsewhereIds.has(session.id)) : rows)
+    (elsewhere ? rows.filter((session) => !elsewhere.has(session.id)) : rows)
       .slice(0, limited ? limit : undefined)
       .map((session) => session.id),
   )
-  const elsewhereCount = limited && elsewhereIds ? rows.filter((session) => elsewhereIds.has(session.id)).length : 0
+  const elsewhereCount = elsewhere ? rows.filter((session) => elsewhere.has(session.id)).length : 0
   const hasMore = limit !== undefined && (rows.length - elsewhereCount > limit || hasNextPage === true)
 
   return (
     <div ref={listRef} className={className ? `relative ${className}` : 'relative'}>
-      {draftActive && <DraftSessionRow label={checkoutNames?.get(draftWorkspace)} />}
+      {draftActive && <DraftSessionRow label={checkoutNames?.get(draftWorkspace)} code />}
       {!collapsed && sessions.isLoading && (limit === undefined
         ? <SessionRowsSkeleton />
         // On the page the whole tree waits behind one placeholder (index.css).
@@ -167,11 +167,8 @@ export function WorkspaceSessionList({
         <LoadError message="Couldn't load sessions." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} className="my-1" />
       )}
       {(workspaceSessions.length === 0 || (shownIds.size === 0 && hasNextPage !== true)) && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
-        // The icon sits in the status-mark slot, so the words line up with the titles.
-        // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
-        <div data-workspace-empty="" className="contents">
-          <EmptyState inline title="No sessions yet" className="px-2 py-1" />
-        </div>
+        // Nothing to say: the phone hides the whole workspace, the sidebar the list's place.
+        <div data-workspace-empty="" />
       )}
       {rows.map((session) => {
         const workspace = session.workspace || path

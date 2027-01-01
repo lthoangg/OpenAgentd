@@ -48,7 +48,7 @@ describe('SessionSearch on desktop', () => {
   it('groups matches under their workspace, in order, with counts and a summary', () => {
     const { results } = search('auth')
 
-    expect(within(results).getByText('3 results · 2 workspaces')).toBeTruthy()
+    expect(within(results).getByText('3 results in 2 workspaces')).toBeTruthy()
     const groups = within(results).getAllByRole('list')
     expect(groups.map((list) => list.getAttribute('aria-label'))).toEqual(['openagentd, 2 sessions', 'FitYourCV, 1 session'])
     // Each title as read: the plain copy beside the marked one (ui/text/match-marks).
@@ -78,7 +78,7 @@ describe('SessionSearch on desktop', () => {
   it("keeps the phone's flat list, each row naming its workspace", () => {
     const { results } = search('auth', true)
 
-    expect(within(results).queryByText('3 results · 2 workspaces')).toBeNull()
+    expect(within(results).queryByText('3 results in 2 workspaces')).toBeNull()
     expect(within(results).getAllByRole('list')).toHaveLength(1)
     expect(results.querySelector('mark')).toBeNull()
     expect(within(results).getAllByRole('button')[0].textContent).toBe('Fix flaky auth testopenagentd')

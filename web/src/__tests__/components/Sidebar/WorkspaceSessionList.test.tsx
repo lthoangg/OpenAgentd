@@ -1,6 +1,6 @@
 import { describe, it, expect, mock, afterEach, beforeEach } from 'bun:test'
 import type { ComponentProps } from 'react'
-import { screen, cleanup, fireEvent } from '@testing-library/react'
+import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import type { QueryClient } from '@tanstack/react-query'
 import { WorkspaceSessionList } from '@/components/Sidebar/WorkspaceSessionList'
 import type { SessionResponse } from '@/api/types'
@@ -71,16 +71,12 @@ describe('WorkspaceSessionList — first load', () => {
     expect(screen.queryByRole('status', { name: 'Loading sessions' })).toBeNull()
   })
 
-  it('says "No sessions yet" as an inline empty state once the list loaded empty', async () => {
+  it('says nothing once the list loaded empty, and marks itself empty', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
-    renderList({ path: '/empty/workspace' })
+    const { container } = renderList({ path: '/empty/workspace' })
 
-    // Sentence case, no trailing period, where the rows would start.
-    const title = await screen.findByText('No sessions yet')
-    const empty = title.closest('[data-empty-state="inline"]') as HTMLElement
-    expect(empty).toBeTruthy()
-    expect(empty.className).toContain('px-2')
-    expect(screen.queryByText('No sessions yet.')).toBeNull()
+    await waitFor(() => expect(container.querySelector('[data-workspace-empty]')).not.toBeNull())
+    expect(container.textContent).toBe('')
   })
 
   it('says how many sessions Show more adds: the next page, or fewer when that is all', () => {
@@ -201,7 +197,7 @@ describe('WorkspaceSessionList — agent sessions', () => {
 
     // The title's handle prefix moves to the end of the row.
     const row = screen.getByText('task').closest('[data-session-row]') as HTMLElement
-    expect(row.querySelector('[data-agent-handle]')?.textContent).toBe('code#1 · infra')
+    expect(Array.from(row.querySelector('[data-agent-handle]')!.children, (part) => part.textContent)).toEqual(['code#1', 'infra'])
     fireEvent.click(screen.getByText('task'))
     expect(handleSelect.mock.calls[0][1]).toBe('/other/infra')
   })
@@ -420,6 +416,6 @@ describe('WorkspaceSessionList — automation runs', () => {
     renderList({}, client)
     expect(screen.getByText('Weekly digest')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /runs of Weekly digest/ })).toBeNull()
-    expect(screen.getByText('PR triage · Run 4')).toBeTruthy()
+    expect(screen.getByText('PR triage, Run 4')).toBeTruthy()
   })
 })

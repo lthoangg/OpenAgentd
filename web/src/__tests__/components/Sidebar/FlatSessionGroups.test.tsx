@@ -215,12 +215,12 @@ describe('FlatSessionGroups', () => {
     expect(document.querySelector('[aria-expanded]')?.className).not.toContain('h-6')
   })
 
-  it('counts a group of sessions waiting on you in words, and the others by number', () => {
+  it('counts every group by number', () => {
     const waiting = session('s-wait', 'Migrate auth tokens', '/repo/openagentd', HOUR, { needs_input: true })
     const running = session('s-run', 'Sidebar redesign', '/repo/openagentd', 2 * HOUR, { running: true })
     setup({ all: [waiting, running], active: [waiting, running] })
 
-    expect(within(screen.getByRole('button', { name: /Needs you/ })).getByText('1 waiting')).toBeTruthy()
+    expect(within(screen.getByRole('button', { name: /Needs you/ })).getByText('1')).toBeTruthy()
     expect(within(screen.getByRole('button', { name: /Running/ })).getByText('1')).toBeTruthy()
   })
 
@@ -231,7 +231,7 @@ describe('FlatSessionGroups', () => {
     const app = session('s-app', 'Orders API', '/r/app', 2 * HOUR, { background_work: true })
     const delegate = session('s-agent', 'agent#1', '/r/app', HOUR / 4, { running: true, parent_session_id: 's-app' })
     const ownRows = (root: ParentNode = document) =>
-      Array.from(root.querySelectorAll('[data-session-row]')).map((row) => row.querySelector('[data-sidebar-session]')?.getAttribute('title')?.split(' · ')[0])
+      Array.from(root.querySelectorAll('[data-session-row]')).map((row) => row.querySelector('[data-sidebar-session]')?.getAttribute('title')?.split(', ')[0])
 
     it('group by status like any other: a question under Needs you, work under Running, an agent only under its lead', () => {
       setup({ all: [delegate, web, infra, app], active: [delegate, web, infra, app] })

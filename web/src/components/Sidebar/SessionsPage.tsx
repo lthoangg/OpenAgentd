@@ -140,7 +140,7 @@ function SessionsDashboardRow() {
   return (
     <div data-sessions-dashboard="" className="mx-2 overflow-hidden rounded-surface bg-(--bg-card)">
       {/* What waits on you is the Needs you section right under it: the line counts only what works. */}
-      <EndRow label="Dashboard" line={active && dashboardSummary(runningSessions(active).length, 0)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
+      <EndRow label="Dashboard" line={active && (dashboardSummary(runningSessions(active).length, 0) || 'Nothing running')} onClick={() => { void navigate({ to: '/dashboard' }) }} />
     </div>
   )
 }
@@ -163,14 +163,14 @@ function EndRow({ label, line, onClick }: { label: string; line?: string; onClic
   )
 }
 
-/** "Next: Nightly tests · 02:00" (the Automations list's own time), or what there is instead. */
+/** "Next: Nightly tests, 02:00" (the Automations list's own time), or what there is instead. */
 export function automationsLine(tasks: readonly ScheduledTaskResponse[] | undefined, now: Date = new Date()): string {
   if (!tasks) return 'Loading…'
   const next = tasks
     .filter((task) => task.enabled && task.next_fire_at)
     .sort((a, b) => Date.parse(a.next_fire_at!) - Date.parse(b.next_fire_at!))[0]
   if (next) {
-    return `Next: ${next.name} · ${formatCompactUpcoming(next.next_fire_at, now)}`
+    return `Next: ${next.name}, ${formatCompactUpcoming(next.next_fire_at, now)}`
   }
   return tasks.length === 0 ? 'None yet; ask in any session to set one up' : 'Nothing scheduled to run'
 }

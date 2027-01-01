@@ -92,7 +92,7 @@ describe('Sidebar helpers', () => {
     expect(repositoryCheckouts('/repo', repository, none, '/wt/gone').selected).toBeNull()
     expect(repositoryCheckouts('/repo', repository, none, '/wt/a').allPaths).toEqual(all.listPaths)
 
-    expect(checkoutCountLabel(all.worktrees)).toBe('1 worktree · 1 folder')
+    expect(checkoutCountLabel(all.worktrees)).toBe('1 worktree, 1 folder')
     expect(checkoutCountLabel([])).toBe('0 worktrees')
     expect(checkoutCountLabel([repository.worktrees[0]])).toBe('1 folder')
   })

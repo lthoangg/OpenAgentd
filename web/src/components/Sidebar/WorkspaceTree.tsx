@@ -25,8 +25,7 @@ import { Fragment, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRight, GitBranch, Loader2, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse, WorkspaceGroup } from '@/api/types'
-import { needsYouSessions, runningSessions, sessionActivity, sessionWorking } from '@/lib/active-sessions'
-import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
+import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { cn } from '@/lib/utils'
 import { useRecentInput } from '@/hooks/useRecentInput'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
@@ -62,6 +61,7 @@ const PAGE_GROUP_CHATS = 3
 
 export function WorkspaceTree({
   tree,
+  elsewhereIds,
   onOpenWorkspace,
   sessionsByWorkspace,
   removedWorktreePaths,
@@ -91,6 +91,8 @@ export function WorkspaceTree({
   sessionRowHandlers,
 }: {
   tree: WorkspaceTreeState
+  /** Sessions in Needs you or Running, which list them instead of their workspace. */
+  elsewhereIds: ReadonlySet<string>
   onOpenWorkspace: () => void
   sessionsByWorkspace: Map<string, SessionResponse[]>
   /** Worktrees deleted here, kept off the rows while a stale tree lists them. */
@@ -142,13 +144,6 @@ export function WorkspaceTree({
   } = tree
   const collapsedGroups = useSidebarViewStore((s) => s.collapsedGroups)
   const toggleGroupCollapsed = useSidebarViewStore((s) => s.toggleGroupCollapsed)
-  // The page lists a chat that waits or runs under Needs you or Running; its
-  // workspace's short list leaves it out.
-  const activeSessions = useActiveSessionsQuery().data
-  const elsewhereIds = page
-    ? new Set([...needsYouSessions(activeSessions), ...runningSessions(activeSessions)].map((session) => session.id))
-    : undefined
-
   // Chat, then repositories in a workspace group, then the rest; each part
   // most recently active first.
   const sourceWorkspaces = [
@@ -208,8 +203,8 @@ export function WorkspaceTree({
           .filter((session) => sessionActivity(session) === 'needs_input').length
         const sourceMissing = Boolean(workspaceByPath.get(path)?.missing)
         const worktreeChipHint = checkouts.selected
-          ? `Showing ${selectedWorktree?.name ?? 'the workspace'} only · change worktree`
-          : `Showing the workspace and ${checkoutCountLabel(worktrees).replace(' · ', ' and ')}`
+          ? `Showing ${selectedWorktree?.name ?? 'the workspace'} only. Change worktree`
+          : `Showing the workspace and ${checkoutCountLabel(worktrees).replace(', ', ' and ')}`
         const openActions = () => setMobileWorkspaceActions({ path, sessionPath: sessionTarget, kind: sourceIsChat ? 'chat' : 'main' })
         const worktreeChip = worktrees.length > 0 && (
           <CountChip
@@ -429,7 +424,7 @@ export function WorkspaceTree({
               {/* One level: every checkout's sessions hang off a single
                   guide under the chevron (the tree's one indent), status
                   marks under the folder. Expanding and collapsing fold the rows (height motion). */}
-              <div className="mr-2 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
+              <div className={cn('mr-2 border-l border-(--color-border-subtle) pb-1 pl-1', !checkouts.selected && 'has-data-workspace-empty:hidden')} style={{ marginLeft: TREE_INDENT_PX }}>
                 {checkouts.selected && sourceIsExpanded && (
                   // The active filter, named where its sessions are, with
                   // a one-step way back to every checkout.
@@ -446,6 +441,7 @@ export function WorkspaceTree({
                   checkoutNames={checkouts.selected ? undefined : checkouts.worktreeNames}
                   currentSessionId={currentSessionId}
                   runningSessions={sourceRunningSessions}
+                  elsewhereIds={elsewhereIds}
                   collapsed={!sourceIsExpanded}
                   showDetails={showDetails}
                   draftWorkspace={draftWorkspace}

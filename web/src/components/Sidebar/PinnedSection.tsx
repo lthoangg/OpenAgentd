@@ -16,6 +16,7 @@ import { useStableSessionHandlers, type SessionHandlers } from './SessionRow'
 export function PinnedSection({
   currentSessionId,
   workspaceName,
+  elsewhereIds,
   editingSessionId = null,
   showDetails = true,
   mobileLongPressActions = false,
@@ -23,6 +24,8 @@ export function PinnedSection({
 }: SessionHandlers & {
   currentSessionId?: string
   workspaceName: (path: string) => string
+  /** Sessions in Needs you or Running, which list them instead. */
+  elsewhereIds?: ReadonlySet<string>
   editingSessionId?: string | null
   showDetails?: boolean
   mobileLongPressActions?: boolean
@@ -32,7 +35,7 @@ export function PinnedSection({
   const setCollapsed = useSidebarViewStore((s) => s.setPinnedCollapsed)
   const stable = useStableSessionHandlers(handlers)
   const listId = useId()
-  const sessions = data?.pages.flatMap((page) => page.data) ?? []
+  const sessions = (data?.pages.flatMap((page) => page.data) ?? []).filter((session) => !elsewhereIds?.has(session.id))
   // The section folds in with the first pin and out with the last, instead
   // of pushing the list below it in one frame; while it folds out it keeps
   // showing the row that was just unpinned.

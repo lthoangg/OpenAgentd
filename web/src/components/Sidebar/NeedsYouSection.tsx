@@ -1,95 +1,59 @@
-import type React from 'react'
 import type { SessionResponse } from '@/api/types'
-import { useCompactRelative } from '@/hooks/useCompactRelative'
 import { activeRowsOf } from '@/lib/active-sessions'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
-import { formatRelativeDate } from '@/utils/format'
-import { CompactSessionRow } from './CompactSessionRow'
-import { sessionActivityTime } from './helpers'
+import { LeadSessionRow } from './LeadSessionRow'
+import { useStableSessionHandlers, type SessionHandlers } from './SessionRow'
 import { SidebarHeading } from './SidebarHeading'
 
 /**
- * Sessions stopped on a question, from every workspace, above the tree. Part
- * of the sidebar's one scroller: no scroll area of its own.
+ * Sessions stopped on a question, from every workspace, above the tree, and
+ * on the phone's Sessions screen the ones at work under them. A session is
+ * listed here instead of in its workspace, so its row is the full one
+ * (menu, rename, agents) and names the workspace. Part of the sidebar's one
+ * scroller: no scroll area of its own.
  */
-interface SectionProps {
+type SectionProps = SessionHandlers & {
   currentSessionId?: string
-  /** The phone's Sessions screen: rows in a card like its other lists, the count in plain words. */
+  editingSessionId?: string | null
+  mobileLongPressActions?: boolean
+  /** The phone's Sessions screen: rows in a card like its other lists, under a count. */
   page?: boolean
   workspaceName: (path: string) => string
-  onSessionSelect: (session: SessionResponse, workspacePath: string, event?: React.MouseEvent) => void
 }
 
-/**
- * Where it waits and for how long ("demo · 5m"): its last message is the
- * question it stopped on. Why it waits (a plan, a question) is not in the
- * session list, so the row does not guess.
- */
-function WaitingMeta({ session, workspaceName }: { session: SessionResponse; workspaceName: string }) {
-  const since = sessionActivityTime(session)
-  const age = useCompactRelative(since)
-  return (
-    <span
-      data-needs-you-meta=""
-      title={since ? `Waiting since ${formatRelativeDate(since)}` : undefined}
-      className="flex max-w-[50%] shrink-0 items-baseline gap-2"
-    >
-      <span className="min-w-0 truncate font-mono phone:font-sans text-meta text-(--color-text-muted)">{workspaceName}</span>
-      {/* The age in the tree rows' place and type, so the column lines up with theirs. */}
-      {age && <span className="w-7 shrink-0 text-right text-meta tabular-nums text-(--color-text-muted)">{age}</span>}
-    </span>
-  )
+export function NeedsYouSection(props: SectionProps) {
+  // Why it waits (a plan, a question) is not in the session list, so the row does not guess.
+  return <ActiveSection label="Needs you" sessions={activeRowsOf(useActiveSessionsQuery().data).needsYou} {...props} />
 }
 
-/** The rows' list: a card on the phone's Sessions screen, the sidebar's plain list elsewhere. */
-const listClass = (page: boolean) => (page ? 'mx-2 space-y-px overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'space-y-px px-2')
+/** What an agent is doing is the first thing asked of it on a phone. */
+export function RunningSection(props: SectionProps) {
+  return <ActiveSection label="Running" sessions={activeRowsOf(useActiveSessionsQuery().data).running} {...props} />
+}
 
-export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSelect, page = false }: SectionProps) {
-  const sessions = activeRowsOf(useActiveSessionsQuery().data).needsYou
+function ActiveSection({ label, sessions, currentSessionId, editingSessionId = null, mobileLongPressActions = false, page = false, workspaceName, ...handlers }: SectionProps & {
+  label: string
+  sessions: SessionResponse[]
+}) {
+  const stable = useStableSessionHandlers(handlers)
   if (sessions.length === 0) return null
-
   return (
-    <section aria-label="Needs you" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
-      {/* The sidebar's chip is its one waiting signal; a page's rows say it, the count is plain like Running's. */}
-      <SidebarHeading label="Needs you" count={sessions.length} countLabel={page ? undefined : `${sessions.length} waiting`} tone={page ? 'neutral' : 'warning'} />
-      <ul className={listClass(page)}>
+    <section aria-label={label} data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
+      {/* In the sidebar the rows are the count; a page's sections all have one. */}
+      <SidebarHeading label={label} count={page ? sessions.length : undefined} />
+      <ul className={page ? 'mx-2 space-y-px overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'space-y-px px-2'}>
         {sessions.map((session) => (
           <li key={session.id}>
-            <CompactSessionRow
+            <LeadSessionRow
               session={session}
-              status="needs_input"
-              isCurrent={session.id === currentSessionId}
-              workspaceName={workspaceName(session.workspace ?? '')}
-              meta={<WaitingMeta session={session} workspaceName={workspaceName(session.workspace ?? '')} />}
-              onSelect={(event) => onSessionSelect(session, session.workspace ?? '', event)}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/**
- * Sessions at work, from every workspace, under Needs you on the phone's
- * Sessions page: what an agent is doing is the first thing asked of it there.
- */
-export function RunningSection({ currentSessionId, workspaceName, onSessionSelect, page = false }: SectionProps) {
-  const sessions = activeRowsOf(useActiveSessionsQuery().data).running
-  if (sessions.length === 0) return null
-
-  return (
-    <section aria-label="Running" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
-      <SidebarHeading label="Running" count={sessions.length} />
-      <ul className={listClass(page)}>
-        {sessions.map((session) => (
-          <li key={session.id}>
-            <CompactSessionRow
-              session={session}
-              status="running"
-              isCurrent={session.id === currentSessionId}
-              workspaceName={workspaceName(session.workspace ?? '')}
-              onSelect={(event) => onSessionSelect(session, session.workspace ?? '', event)}
+              currentSessionId={currentSessionId}
+              editingSessionId={editingSessionId}
+              path={session.workspace ?? ''}
+              checkoutName={null}
+              contextLabel={workspaceName(session.workspace ?? '')}
+              contextShown
+              mobileLongPressActions={mobileLongPressActions}
+              {...stable}
             />
           </li>
         ))}

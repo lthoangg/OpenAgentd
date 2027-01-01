@@ -20,8 +20,11 @@ Workspaces header sticks to the top so its actions stay in reach. Automations
 live in the canvas and on the phone's Sessions screen, not in the sidebar.
 Every section uses one header (`Sidebar/SidebarHeading.tsx`): the name in
 sentence case, `text-xs` semibold muted, a count, and a chevron that is
-always visible when the section folds. Needs you counts in a warning chip
-with words ("2 waiting"), so colour is never the only signal. Sections are
+always visible when the section folds. Needs you has no count in the
+sidebar: its rows are the count, each marked **!**. A session listed there
+(or under Running on the phone) is not listed again in its workspace or
+Pinned, so its row is a full session row, with its menu and its agents, and
+names the workspace. Sections are
 separated by their headers, not by rules. The session list's header leads
 with the **Workspace / Status** switch (a small segmented control, the
 view's name kept as the heading for screen readers) and holds the icon
@@ -31,7 +34,9 @@ Workspace is the tree; Status is one list grouped Needs you · Running ·
 Recent. The workspace tree shows placeholder rows
 while it first loads and the one load error (`LoadError`, "Couldn't load
 workspaces." and Retry) when it fails; "No workspaces yet" means the tree
-loaded empty.
+loaded empty. An unfolded workspace without sessions shows nothing under it.
+Names start on one edge: the Dashboard, Needs you, workspaces and the
+computer; a workspace's sessions sit one indent in.
 With workspace groups, the tree has a section per group: a heading (its
 dot, name, count and fold chevron) over its workspaces, then **Other** for
 the rest; a workspace in several groups sits under the first and shows the
@@ -64,7 +69,7 @@ workspace, its newest run, named after the automation, with a count chip
 works and carries the orange dot while one waits on you. The row opens the
 newest run; the chip unfolds the runs ("Run 6", "Run 5"…, then Show N more)
 on a guide line, remembered on the device. Status lists them the same way;
-a run in Needs you or Running reads "PR triage · Run 6". Search lists every
+a run in Needs you or Running reads "PR triage, Run 6". Search lists every
 run.
 
 ## Agent sessions
@@ -76,10 +81,10 @@ carries the count chip (`CountChip`: agent icon, count, fold chevron), with
 the running spinner while an agent works and the orange dot while one waits
 on you; it stays on hover. Unfolded, the agents sit one tree indent in
 (`TREE_INDENT_PX`) on a guide line, oldest first, each with its status mark,
-title and mono handle (and the workspace's name when it works in another
+title and handle (and the workspace's name when it works in another
 one); an agent's own agents fold under it the same way. Folds start closed
 and are remembered per lead on the device; opening an agent unfolds its
-leads. An agent that waits on you is also in Needs you, and search finds
+leads. Search finds
 agents, each with "for <lead title>" after its title.
 
 ## Session menu

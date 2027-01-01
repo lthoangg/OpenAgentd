@@ -43,7 +43,8 @@ fn the_lines_name_computers_by_fingerprint_and_hold_no_secret() {
     assert!(all.contains("14 requests, 3 refused (401: 2, 403: 1)"), "{all}");
     for secret in [device_id.as_str(), "192.168", "4181", "s3cret", "_token", "https", "x.example", "?", "&", "="] {
         // `cause=… code=…` is the one place '=' may appear.
-        let scan = all.replace("cause=", "").replace("code=", "").replace("secs=", "").replace("quiet_secs=", "").replace("ponged=", "");
+        // The random fingerprint may hold "4181" by chance.
+        let scan = all.replace(&fp, "").replace("cause=", "").replace("code=", "").replace("secs=", "").replace("quiet_secs=", "").replace("ponged=", "");
         assert!(!scan.contains(secret), "{secret:?} in:\n{all}");
     }
     assert!(lines.iter().all(|l| l.at_ms > 0));

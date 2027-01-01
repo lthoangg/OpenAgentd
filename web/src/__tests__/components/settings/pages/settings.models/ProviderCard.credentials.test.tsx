@@ -643,7 +643,7 @@ describe('ProviderCard — one frame', () => {
 
     fireEvent.click(within(row).getByRole('button', { name: /^Models/ }))
     // One model needs no filter.
-    expect(within(row).queryByPlaceholderText('Filter models…')).toBeNull()
+    expect(within(row).queryByLabelText('Search models')).toBeNull()
 
     // A text field keeps its own border (the element, or the box right
     // around it); nothing else draws all four sides.

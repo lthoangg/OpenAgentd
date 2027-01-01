@@ -229,17 +229,17 @@ describe("InputComposer — submit", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("InputComposer — placeholder and disabled state", () => {
   it("uses the custom placeholder", () => {
-    render(<InputComposer onSubmit={() => {}} placeholder="Ask anything…" />)
-    expect((screen.getByLabelText("Message input") as HTMLTextAreaElement).placeholder).toBe("Ask anything…")
+    render(<InputComposer onSubmit={() => {}} placeholder="Ask anything" />)
+    expect((screen.getByLabelText("Message input") as HTMLTextAreaElement).placeholder).toBe("Ask anything")
   })
 
   it("overrides placeholder with waiting message when disabled", () => {
-    render(<InputComposer onSubmit={() => {}} disabled={true} placeholder="Ask anything…" />)
+    render(<InputComposer onSubmit={() => {}} disabled={true} placeholder="Ask anything" />)
     expect((screen.getByLabelText("Message input") as HTMLTextAreaElement).placeholder).toBe("Waiting for response…")
   })
 
   it("overrides placeholder when streaming", () => {
-    render(<InputComposer onSubmit={() => {}} isStreaming={true} placeholder="Ask anything…" />)
+    render(<InputComposer onSubmit={() => {}} isStreaming={true} placeholder="Ask anything" />)
     expect((screen.getByLabelText("Message input") as HTMLTextAreaElement).placeholder).toBe("Steer or queue a follow-up…")
   })
 

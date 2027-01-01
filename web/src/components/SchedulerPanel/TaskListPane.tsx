@@ -98,7 +98,7 @@ export function TaskListPane({
           }
         >
           <SearchBar
-            placeholder="Search automations…"
+            label="Search automations"
             value={searchQuery}
             onChange={(event) => {
               const nextQuery = event.target.value

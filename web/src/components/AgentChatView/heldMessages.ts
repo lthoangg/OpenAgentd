@@ -213,19 +213,6 @@ export async function stopTurn(composer: InputComposerHandle | null): Promise<vo
   return stopAgent({ target })
 }
 
-/**
- * After a Stop on a phone: a "Stopped" toast whose Resume sends "Continue",
- * so a stop by mistake costs one tap (mockup J5 5.2).
- */
-export function pushStoppedToast(workspace: string, composer: () => InputComposerHandle | null): string {
-  const target = sendTarget(useAgentStore.getState())
-  return useToastStore.getState().push({
-    tone: 'info',
-    title: 'Stopped',
-    action: { label: 'Resume', onAction: () => { void deliverFromComposer(workspace, composer(), { content: 'Continue' }, 'steer', target) } },
-  })
-}
-
 /** Send a composer message the way the user chose; an idle agent just starts a turn. */
 export async function deliverFromComposer(
   workspace: string,

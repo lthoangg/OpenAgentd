@@ -17,11 +17,9 @@ import {
   decideQueuedAfterFailure,
   deliverFromComposer,
   planComposerDelivery,
-  pushStoppedToast,
   stopTurn,
   useReturnQueuedAfterFailure,
 } from '@/components/AgentChatView/heldMessages'
-import { useToastStore } from '@/stores/useToastStore'
 import { composerHandle } from '@/__tests__/helpers/chatview/composer-handle'
 import { runOf } from '@/stores/useAgentStore/run-state'
 
@@ -324,20 +322,6 @@ describe('stopTurn', () => {
 })
 
 describe('deliverFromComposer', () => {
-  it('offers Resume after a Stop, which sends "Continue"', async () => {
-    const sendMessage = sendThatStartsATurn()
-    useAgentStore.setState({ sendMessage, sessionRun: runOf(false) })
-    useToastStore.setState({ toasts: [] })
-    pushStoppedToast('/repo', () => fakeComposer().ref.current)
-
-    const toast = useToastStore.getState().toasts[0]
-    expect(toast.title).toBe('Stopped')
-    expect(toast.action?.label).toBe('Resume')
-    toast.action?.onAction()
-    await Promise.resolve()
-    expect(sendMessage.mock.calls[0][0]).toBe('Continue')
-  })
-
   // Held on the server, so it still goes out if this client closes or reloads.
   it('sends a message the server holds for the end of the running turn', async () => {
     const sendMessage = sendThatStartsATurn()

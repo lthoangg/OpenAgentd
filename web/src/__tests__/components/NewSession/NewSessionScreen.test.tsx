@@ -260,7 +260,7 @@ describe('WorkspacePicker', () => {
     ])
     expect(within(listbox).getByRole('option', { name: 'openagentd' }).getAttribute('aria-selected')).toBe('true')
 
-    await user.type(screen.getByRole('combobox', { name: 'Filter workspaces' }), 'land')
+    await user.type(screen.getByRole('combobox', { name: 'Search workspaces' }), 'land')
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['web-landing', 'Open workspace…'])
     await user.keyboard('{Enter}')
     expect(onSelectWorkspace).toHaveBeenCalledWith('/work/web-landing')

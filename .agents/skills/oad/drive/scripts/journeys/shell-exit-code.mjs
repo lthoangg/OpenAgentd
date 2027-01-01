@@ -43,7 +43,7 @@ export default async function shellExitCode({ page, expect, step, newSessionInDe
     await send(`drive:shell true # ${run}`)
     await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").last()).toBeVisible()
     const okRow = page.getByRole("button", { name: /^Expand shell details/ }).last()
-    await revealMeta(okRow.getByText(/^\d+(\.\d+)? (ms|s)$/))
+    await revealMeta(okRow.getByText(/^\d+(\.\d+)?s$/))
     await expect(okRow.getByText(/^exit /)).toHaveCount(0)
   })
 }

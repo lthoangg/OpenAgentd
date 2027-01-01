@@ -65,5 +65,5 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 ## Gotchas
 
 - The model id in the journey is arbitrary on purpose: the card must never show one.
-- Signed out, the card is not in the Connected list: find it with the "Filter"
+- Signed out, the card is not in the Connected list: find it with the "Search"
   box under Add a provider.

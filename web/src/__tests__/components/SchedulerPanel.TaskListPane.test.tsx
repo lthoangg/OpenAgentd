@@ -61,12 +61,12 @@ describe('TaskListPane', () => {
 
   it('has no search over an empty list: there is nothing to find', () => {
     renderPane()
-    expect(screen.queryByPlaceholderText('Search automations…')).toBeNull()
+    expect(screen.queryByLabelText('Search automations')).toBeNull()
   })
 
   it('has none for a search with no matches, which is not an empty list', async () => {
     renderPane({ onCreate: () => {}, tasks: [TASK] })
-    fireEvent.change(screen.getByPlaceholderText('Search automations…'), { target: { value: 'nothing like this' } })
+    fireEvent.change(screen.getByLabelText('Search automations'), { target: { value: 'nothing like this' } })
     expect(await screen.findByRole('heading', { name: 'No automations match your search' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })

@@ -145,7 +145,7 @@ export default async function settings({ page, expect, step, open, phone, api })
   await step("the filter on top finds a connected provider by one of its models", async () => {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
     await pageRow("Model providers").click()
-    const filter = dialog.getByRole("searchbox", { name: /^Filter \d+ providers$/ })
+    const filter = dialog.getByRole("searchbox", { name: "Search providers" })
     await filter.fill("stub")
     const connected = dialog.getByRole("region", { name: /^Connected \d+$/ })
     await expect(connected.getByRole("button", { name: /model(s)? match/ }).first()).toBeVisible()
@@ -168,7 +168,7 @@ export default async function settings({ page, expect, step, open, phone, api })
 
   await step("AWS Bedrock asks for an optional project ID beside its region and profile", async () => {
     await pageRow("Model providers").click()
-    await dialog.getByRole("searchbox", { name: /^Filter \d+ providers$/ }).fill("bedrock")
+    await dialog.getByRole("searchbox", { name: "Search providers" }).fill("bedrock")
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
     await add.getByRole("button", { name: /^AWS Bedrock\b/ }).click()
     const project = dialog.getByRole("textbox", { name: "Bedrock Project ID" })
@@ -281,7 +281,7 @@ export default async function settings({ page, expect, step, open, phone, api })
   await step("Model providers keeps its filter in view while the list scrolls under it on a phone", async () => {
     await back()
     await openPage("Model providers")
-    const filter = dialog.getByRole("searchbox", { name: /^Filter \d+ providers$/ })
+    const filter = dialog.getByRole("searchbox", { name: "Search providers" })
     await expect(filter).toBeVisible()
     if (phone) {
       await dialog.locator("div[data-settings-page]").evaluate((el) => { el.scrollTop = el.scrollHeight })

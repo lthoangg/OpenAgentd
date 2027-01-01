@@ -31,7 +31,7 @@ import { PlanWaitingStrip } from '../PlanReview/PlanWaitingStrip'
 import { HandledByStrip } from './HandledByStrip'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { draftComposerKey } from '@/lib/new-session'
-import { deliverFromComposer, pushStoppedToast, stopTurn, useRestoreHeld } from './heldMessages'
+import { deliverFromComposer, stopTurn, useRestoreHeld } from './heldMessages'
 import { modelNeedsSetup } from './useLeadModel'
 import type { ModelReadiness } from '@/lib/model-readiness'
 import { btwSubmit, newestUserBlockId, parseBuiltInSlashCommand } from './helpers'
@@ -304,7 +304,6 @@ export function ChatComposer({
       }}
       onStop={() => {
         void stopTurn(composerRef.current)
-        if (isPhone && workspace) pushStoppedToast(workspace, () => composerRef.current)
       }}
       onSlashCommand={onSlashCommand}
       onSnippetCommand={onSnippetCommand}
@@ -326,7 +325,7 @@ export function ChatComposer({
         // While a turn runs the composer shows its own queue/stop hint.
         isDraft && needsModelSetup
           ? 'Connect a model to start'
-          : isDraft ? 'What should we work on?' : 'Ask anything…'
+          : isDraft ? 'What should we work on?' : 'Ask anything'
       }
       capabilities={capabilities}
       revertedCount={revertedCount}

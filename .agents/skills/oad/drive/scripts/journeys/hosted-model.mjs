@@ -168,7 +168,7 @@ export default async function hostedModel(ctx) {
         await dialog.getByRole("region", { name: /^Connected/ }).getByRole("button", { name: /^Hosted fixture/ }).click()
         return
       }
-      const filter = dialog.getByRole("searchbox", { name: /^Filter/ })
+      const filter = dialog.getByRole("searchbox", { name: "Search providers" })
       await filter.fill("Hosted fixture")
       const row = dialog.getByRole("region", { name: /^Add a provider/ }).getByRole("button", { name: /^Hosted fixture/ })
       // A card that was open when it changed lists stays open.

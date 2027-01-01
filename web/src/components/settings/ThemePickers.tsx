@@ -137,7 +137,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
               if (listRef.current) listRef.current.scrollTop = 0
             }}
             onKeyDown={onKeyDown}
-            placeholder="Search themes…"
+            placeholder="Search"
             aria-label={`Search ${label.toLowerCase()}s`}
             role="combobox"
             aria-expanded

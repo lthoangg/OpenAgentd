@@ -146,7 +146,7 @@ export function SessionSearch({
           wrapperClassName={cancel ? 'min-w-0 flex-1' : undefined}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Search sessions"
+          label="Search sessions"
           onKeyDown={(event) => {
             if (isImeComposing(event.nativeEvent)) return
             if (event.key === 'Escape') {

@@ -74,8 +74,7 @@ export function KeyboardShortcutsSheet() {
         {!isPhone && (
           <SearchBar
             ref={fieldRef}
-            aria-label="Search shortcuts"
-            placeholder="Search shortcuts"
+            label="Search shortcuts"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

@@ -24,8 +24,8 @@ describe('Input iOS text defaults', () => {
 
 describe('enterKeyHint', () => {
   it('SearchBar shows a search key', () => {
-    render(<SearchBar placeholder="Find" />)
-    expect(screen.getByPlaceholderText('Find').getAttribute('enterkeyhint')).toBe('search')
+    render(<SearchBar label="Find" />)
+    expect(screen.getByRole('searchbox', { name: 'Find' }).getAttribute('enterkeyhint')).toBe('search')
   })
 
   it('InlineTitleInput shows a done key', () => {

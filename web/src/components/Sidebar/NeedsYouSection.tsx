@@ -51,7 +51,7 @@ export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSele
   return (
     <section aria-label="Needs you" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
       {/* The sidebar's chip is its one waiting signal; a page's rows say it, the count is plain like Running's. */}
-      <SidebarHeading label="Needs you" count={sessions.length} countLabel={`${sessions.length} waiting`} tone={page ? 'neutral' : 'warning'} />
+      <SidebarHeading label="Needs you" count={sessions.length} countLabel={page ? undefined : `${sessions.length} waiting`} tone={page ? 'neutral' : 'warning'} />
       <ul className={listClass(page)}>
         {sessions.map((session) => (
           <li key={session.id}>
@@ -80,7 +80,7 @@ export function RunningSection({ currentSessionId, workspaceName, onSessionSelec
 
   return (
     <section aria-label="Running" data-list-section="" className={page ? 'shrink-0 pb-3' : 'shrink-0 pb-2'}>
-      <SidebarHeading label="Running" count={sessions.length} countLabel={`${sessions.length} running`} />
+      <SidebarHeading label="Running" count={sessions.length} />
       <ul className={listClass(page)}>
         {sessions.map((session) => (
           <li key={session.id}>

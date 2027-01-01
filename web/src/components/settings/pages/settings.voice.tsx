@@ -70,7 +70,7 @@ export function VoiceSettingsPage() {
       <PanelSection
         title="Languages"
         description="Each downloads once, from Hugging Face. Tested with English and Vietnamese."
-        actions={<SearchBar value={query} onSearch={setQuery} placeholder="Filter languages" aria-label="Filter languages" />}
+        actions={<SearchBar value={query} onSearch={setQuery} label="Search languages" />}
         flush
       >
         {others.length === 0

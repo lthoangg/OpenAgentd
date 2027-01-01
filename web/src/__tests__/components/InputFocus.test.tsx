@@ -20,8 +20,8 @@ describe('Input focus border suppression', () => {
   })
 
   it('SearchBar inner input has border and outline suppression classes', () => {
-    render(<SearchBar placeholder="search something" />)
-    const el = screen.getByPlaceholderText('search something')
+    render(<SearchBar label="Search something" />)
+    const el = screen.getByRole('searchbox', { name: 'Search something' })
     expect(el.className).toContain('focus:outline-none')
     expect(el.className).toContain('border-none')
   })

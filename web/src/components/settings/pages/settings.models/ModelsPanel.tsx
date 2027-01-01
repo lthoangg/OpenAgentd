@@ -175,7 +175,7 @@ export function ModelsPanel({
             <SearchBar
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Filter models…"
+              label="Search models"
             />
           )}
 

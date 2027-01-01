@@ -164,7 +164,7 @@ export function KeyboardSettingsPage() {
       error={data ? null : error}
     >
       <div className="flex flex-col gap-4">
-        <SearchBar label="Search shortcuts" placeholder="Search shortcuts" value={query} onSearch={setQuery} onChange={(e) => setQuery(e.target.value)} />
+        <SearchBar label="Search shortcuts" value={query} onSearch={setQuery} onChange={(e) => setQuery(e.target.value)} />
         <p role="status" className={status ? TEXT.hint : 'sr-only'}>{status}</p>
         {shown.map((group) => (
           <SectionCard key={group.title}>

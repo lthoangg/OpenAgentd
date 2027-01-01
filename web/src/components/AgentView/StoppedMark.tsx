@@ -1,6 +1,6 @@
 /**
  * The line a stopped turn ends on: "Stopped", and on the session's last
- * turn **Resume**, which sends "Continue" as the phone's Stopped toast does.
+ * turn **Resume**, which sends "Continue".
  * The server marks any cancelled turn (the user's Stop, a lead stopping its
  * subagent, a force stop), so the line does not say who stopped it.
  */

@@ -30,7 +30,6 @@ import { SectionCard } from '@/components/ui/section-card'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { openSignInWindow, signInToMcpServer } from '@/lib/mcp-sign-in'
 import { focusQuietly } from '@/lib/focus/quiet'
-import { plural } from '@/lib/plural'
 import { cn } from '@/lib/utils'
 import { queryKeys } from '@/queries/keys'
 import { useConnectorGalleryQuery, useEnableGalleryConnectorMutation, useUpdateGalleryConnectorMutation } from '@/queries/useMcpQuery'
@@ -263,7 +262,7 @@ export function ConnectorGallery() {
           Add a connector <span className="font-normal tabular-nums text-(--color-text-muted)">{toAdd.length}</span>
         </h2>
         <SearchBar
-          placeholder={`Filter ${plural(toAdd.length, 'connector')}`}
+          label="Search connectors"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           wrapperClassName={isPhone ? 'w-full' : 'w-56'}

@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionCard } from '@/components/ui/section-card'
 import { DisclosureButton } from '@/components/ui/link-row'
-import { plural } from '@/lib/plural'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { PINNED_FILTER, TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
@@ -114,7 +113,7 @@ export function ModelsSettingsPage() {
             // On a phone the filter stays pinned while the list scrolls (design/phone.md).
             <div data-pinned-filter={isPhone ? '' : undefined} className={cn(isPhone && PINNED_FILTER)}>
               <SearchBar
-                placeholder={`Filter ${plural(providers.length, 'provider')}`}
+                label="Search providers"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 wrapperClassName={isPhone ? 'w-full' : 'w-72'}

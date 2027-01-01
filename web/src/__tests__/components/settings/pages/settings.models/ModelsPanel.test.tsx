@@ -204,10 +204,10 @@ describe('ModelsPanel — model filter', () => {
 
   it('offers a filter only for a long list, or while one is typed', () => {
     renderPanel({ models: Array.from({ length: 10 }, (_, i) => `m${i}`) })
-    expect(screen.queryByPlaceholderText('Filter models…')).toBeNull()
+    expect(screen.queryByLabelText('Search models')).toBeNull()
     cleanup()
     renderPanel({ models: Array.from({ length: 11 }, (_, i) => `m${i}`) })
-    expect(screen.getByPlaceholderText('Filter models…')).toBeTruthy()
+    expect(screen.getByLabelText('Search models')).toBeTruthy()
   })
 })
 

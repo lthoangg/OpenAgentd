@@ -196,7 +196,7 @@ Settings adds its own shell on top:
 
 ### Counts, saving, loading, deleting and search
 
-- **Counts.** A filter or a group says its size after its name, "Connected
+- **Counts.** A group says its size after its name, "Connected
   2", "Skills 3"; nothing for none. One helper (`lib/plural`) writes "1 key"
   and "3 keys".
 - **One save rule.** A page of fields keeps a draft and saves from the save
@@ -217,7 +217,8 @@ Settings adds its own shell on top:
   label ends in "…", then a danger `ConfirmDialog` whose button says verb
   and noun ("Remove key", "Delete connector", "Remove device", "Stop
   server").
-- **Search.** "Search settings" finds single settings (`settings-index.ts`),
+- **Search.** Every search box reads "Search" (`ui/search-bar`); its whole
+  name is its label for screen readers. "Search settings" finds single settings (`settings-index.ts`),
   not only pages; a hit opens the page, scrolls to the setting and focuses
   it. The phone page list has the same field. In a mouse window below
   900px the nav is an icon rail whose search opens in a dialog; a touch

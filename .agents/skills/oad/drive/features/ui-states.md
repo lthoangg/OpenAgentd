@@ -38,8 +38,7 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
 - Phone: holding ✎ (New session) opens "New session in…" as an action sheet
   with a Cancel row.
 - A stopped turn ends on "Stopped · Resume" (Resume only on the last turn);
-  Resume sends "Continue". On a phone the Stopped toast sits just above the
-  composer, near the thumb.
+  Resume sends "Continue". No notice repeats it.
 - ✎'s sheet has no Cancel row: Back, a tap outside or a pull down closes it.
 
 ## How to get to it (user POV)

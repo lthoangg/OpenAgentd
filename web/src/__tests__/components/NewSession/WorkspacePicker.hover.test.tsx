@@ -24,7 +24,7 @@ describe('WorkspacePicker hover', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
-    const filter = await screen.findByRole('combobox', { name: 'Filter workspaces' })
+    const filter = await screen.findByRole('combobox', { name: 'Search workspaces' })
     const active = () => document.getElementById(filter.getAttribute('aria-activedescendant') ?? '')?.textContent
     const before = active()
 
@@ -52,7 +52,7 @@ describe('WorkspacePicker hover', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
-    const filter = await screen.findByRole('combobox', { name: 'Filter workspaces' })
+    const filter = await screen.findByRole('combobox', { name: 'Search workspaces' })
     const lit = () => screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted')).map((o) => o.textContent)
     expect(lit()).toEqual(['app'])
     for (const option of screen.getAllByRole('option')) expect(option.className).toContain('oa-menu-item-keyed')

@@ -160,8 +160,8 @@ export function WorkspacePicker({
               setActiveIndex(0)
             }}
             onKeyDown={onKeyDown}
-            placeholder="Filter workspaces…"
-            aria-label="Filter workspaces"
+            placeholder="Search"
+            aria-label="Search workspaces"
             role="combobox"
             aria-expanded
             aria-controls={listId}

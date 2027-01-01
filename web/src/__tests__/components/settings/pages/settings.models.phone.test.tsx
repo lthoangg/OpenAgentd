@@ -31,7 +31,7 @@ describe('Providers on a phone', () => {
     const connected = await screen.findByRole('region', { name: 'Connected 1' })
     expect(within(connected).getByText('Alpha')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Hidden from pickers 1' })).getByText('Bravo')).toBeTruthy()
-    expect(screen.getByPlaceholderText('Filter 3 providers')).toBeTruthy()
+    expect(screen.getByLabelText('Search providers')).toBeTruthy()
     const add = screen.getByRole('region', { name: 'Add a provider 1' })
     expect(within(add).getByText('Connect')).toBeTruthy()
     expect(screen.queryByRole('radiogroup', { name: 'Filter by status' })).toBeNull()

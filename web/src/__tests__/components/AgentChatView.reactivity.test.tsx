@@ -250,9 +250,9 @@ describe('AgentChatView reactive derived state', () => {
     expect(screen.getByTestId('context-meter').getAttribute('data-cost')).toBe('0.42')
   })
 
-  it('asks "Ask anything…" in the composer, without repeating the workspace name the screen already shows', () => {
+  it('asks "Ask anything" in the composer, without repeating the workspace name the screen already shows', () => {
     render(<AgentChatView sessionId="session-1" workspace="/repo/project" />)
 
-    expect(screen.getByTestId('composer-placeholder').textContent).toBe('Ask anything…')
+    expect(screen.getByTestId('composer-placeholder').textContent).toBe('Ask anything')
   })
 })

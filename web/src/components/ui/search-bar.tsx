@@ -5,11 +5,10 @@
  * left, optional trailing count badge. Focus lifts border to --focus-ring
  * with a soft /30 ring. No hover border jump.
  *
- * Usage — uncontrolled label wrapper:
- *   <SearchBar placeholder="Filter agents…" count={42} onSearch={setQuery} />
+ *   <SearchBar label="Search agents" value={query} onSearch={setQuery} />
  *
- * Usage — fully controlled:
- *   <SearchBar value={query} onChange={(e) => setQuery(e.target.value)} placeholder="…" />
+ * Every field reads "Search": what it searches is the list around it. The
+ * whole name is its label, for screen readers.
  *
  * The component wraps a plain <input> (not the Input primitive) so it can own
  * the full layout without fighting the primitive's w-full / border defaults.
@@ -21,13 +20,13 @@ import { cn } from '@/lib/utils'
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 interface SearchBarProps
-  extends Omit<ComponentPropsWithRef<'input'>, 'type'> {
+  extends Omit<ComponentPropsWithRef<'input'>, 'type' | 'placeholder' | 'aria-label'> {
   /** Optional item count displayed as a trailing badge. Hidden while loading. */
   count?: number
   /** When true, the count badge is suppressed (e.g. still fetching). */
   loading?: boolean
-  /** Visible accessible label. Falls back to `placeholder` for `<label>`. */
-  label?: string
+  /** What the field searches ("Search settings"), read by screen readers. */
+  label: string
   /** Extra className forwarded to the outer wrapper div. */
   wrapperClassName?: string
   /** Called with the trimmed query string whenever the value changes. */
@@ -50,7 +49,6 @@ function SearchBar({
   value,
   defaultValue,
   onChange,
-  placeholder,
   ref,
   ...props
 }: SearchBarProps) {
@@ -81,11 +79,7 @@ function SearchBar({
 
   return (
     <div className={cn('relative', wrapperClassName)}>
-      {/* Accessible label — sr-only unless `label` prop is explicitly provided
-          so it always exists for screen readers. */}
-      <label htmlFor={inputId} className={cn(!label && 'sr-only')}>
-        {label ?? placeholder}
-      </label>
+      <label htmlFor={inputId} className="sr-only">{label}</label>
 
       {/* Wrapper that handles the border + focus-ring so the raw <input>
           can be borderless and transparent inside it. */}
@@ -116,7 +110,7 @@ function SearchBar({
           value={value}
           defaultValue={defaultValue}
           onChange={handleChange}
-          placeholder={placeholder}
+          placeholder="Search"
           // Queries are names and paths: no autocorrect or smart quotes.
           autoCorrect="off"
           autoCapitalize="off"

@@ -363,7 +363,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     })
   }
 
-  await step("a stopped turn ends on Stopped · Resume; on a phone the Stopped toast sits just above the composer", async () => {
+  await step("a stopped turn ends on Stopped · Resume, and says so once", async () => {
     const id = await seedSession(`Stop base ${run}`)
     await open(`/${id}`)
     await send(`Stop me ${run} drive:shell ${JSON.stringify({ command: "sleep 30" })}`)
@@ -375,16 +375,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     const mark = page.getByLabel("Transcript").getByRole("note", { name: "Stopped" })
     await expect(mark).toBeVisible()
     await expect(mark.getByRole("button", { name: "Resume" })).toBeVisible()
-    if (phone) {
-      const toast = page.locator("[data-floating-notices]").getByRole("status").filter({ hasText: "Stopped" })
-      await expect(toast).toBeVisible()
-      await settled()
-      const box = await toast.boundingBox()
-      const dock = await page.locator("[data-composer-dock]").filter({ visible: true }).first().boundingBox()
-      // Near the thumb: in the lower part of the screen, ending above the composer.
-      expect(box.y).toBeGreaterThan(page.viewportSize().height / 2)
-      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1)
-    }
+    // Said once, where the turn ended: no notice repeats it.
+    await expect(page.locator("[data-floating-notices]").getByText("Stopped")).toHaveCount(0)
   })
 
   await step("Resume sends Continue, and the mark stays on the stopped turn without its Resume", async () => {

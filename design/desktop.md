@@ -239,7 +239,7 @@ this file wins.
   forward. Nothing floats over the transcript.
 - **Run control stays quiet.** Stop is the ■ in the Send slot, and Escape
   twice stops (the first shows "esc again to stop" for two seconds); there
-  is no run status line and no Stopped toast on desktop. Queued
+  is no run status line. Queued
   and steer messages wait in the chat, under the turn they follow, never
   above the composer.
 - **Trouble is told where it happens.** When the server stops answering

@@ -546,7 +546,7 @@ describe('ModelsSettingsPage', () => {
         ...['Delta', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'].map((id) => provider(id, { is_configured: false, is_saved: false, is_reachable: null })),
       ])
       renderPage()
-      const field = await screen.findByPlaceholderText('Filter 8 providers')
+      const field = await screen.findByLabelText('Search providers')
       fireEvent.change(field, { target: { value: 'ki' } })
       // A group with no match drops out; the others keep only what matches.
       expect(screen.queryByRole('region', { name: /^Connected/ })).toBeNull()
@@ -569,7 +569,7 @@ describe('ModelsSettingsPage', () => {
         provider('Bravo', { cached_models: ['gpt-5'] }),
       ])
       renderPage()
-      fireEvent.change(await screen.findByPlaceholderText('Filter 2 providers'), { target: { value: 'large' } })
+      fireEvent.change(await screen.findByLabelText('Search providers'), { target: { value: 'large' } })
       const connected = screen.getByRole('region', { name: 'Connected 1' })
       const alpha = within(connected).getByRole('button', { name: /^Alpha/ })
       expect(alpha.textContent).toContain('1 model matches')

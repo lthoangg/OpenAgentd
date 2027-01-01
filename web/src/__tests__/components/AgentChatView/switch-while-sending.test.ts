@@ -23,7 +23,7 @@ const { useAgentStore } = await import('@/stores/useAgentStore')
 const { useToastStore } = await import('@/stores/useToastStore')
 const { runOf, isRunLive } = await import('@/stores/useAgentStore/run-state')
 const { failureOf } = await import('@/stores/useAgentStore/failure-state')
-const { deliverFromComposer, stopTurn, pushStoppedToast, sendHeldNow, takeHeldForComposer } = await import('@/components/AgentChatView/heldMessages')
+const { deliverFromComposer, stopTurn, sendHeldNow, takeHeldForComposer } = await import('@/components/AgentChatView/heldMessages')
 const { composerHandle } = await import('@/__tests__/helpers/chatview/composer-handle')
 
 const INITIAL = useAgentStore.getState()
@@ -149,15 +149,6 @@ describe('Stop, then opening another session', () => {
     expect(isRunLive(store().sessionRun)).toBe(true)
     expect(returned).toEqual([])
     expect(takeHeldForComposer('A').map((m) => m.content)).toEqual(['then deploy'])
-  })
-
-  it('Resume on the notice continues the session that was stopped', async () => {
-    pushStoppedToast('/repo', () => composer)
-    open('B')
-    useToastStore.getState().toasts[0].action!.onAction()
-    await flush()
-    expect(posts[0]).toMatchObject({ sessionId: 'A', message: 'Continue' })
-    posts[0].answer({ status: 'accepted', session_id: 'A', message_id: 'm1' })
   })
 
   it('Send now goes to the session the message was held in', async () => {

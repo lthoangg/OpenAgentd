@@ -56,7 +56,7 @@ export function SettingsSearchField({
       filled={phone}
       value={search.query}
       onChange={(event) => search.setQuery(event.target.value)}
-      placeholder="Search settings"
+      label="Search settings"
       onKeyDown={onKeyDown}
       autoFocus={autoFocus}
       wrapperClassName={wrapperClassName}

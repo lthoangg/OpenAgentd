@@ -28,7 +28,7 @@ export default async function providerSignIn({ page, expect, step, open, phone, 
       await open("/")
       await page.getByRole("button", { name: "Settings", exact: true }).click()
       await settings.getByRole("button", { name: /^Model providers\b/ }).first().click()
-      await settings.getByRole("searchbox", { name: /^Filter / }).fill("chatgpt")
+      await settings.getByRole("searchbox", { name: "Search providers" }).fill("chatgpt")
       await settings.getByRole("button", { name: /^ChatGPT\b.*Connect$/ }).click()
       await settings.getByRole("button", { name: "Connect", exact: true }).click()
       await expect(card.getByText("WDJB-1")).toBeVisible()

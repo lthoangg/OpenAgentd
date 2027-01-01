@@ -29,7 +29,7 @@ async function openPicker() {
     />,
   )
   await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
-  return screen.findByRole('combobox', { name: 'Filter workspaces' })
+  return screen.findByRole('combobox', { name: 'Search workspaces' })
 }
 
 describe('WorkspacePicker autofocus', () => {

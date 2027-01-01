@@ -125,7 +125,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     })
 
     // Search input should be visible
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByLabelText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
   })
 
@@ -138,7 +138,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByLabelText(/Search automations/i)
     await user.type(searchInput, 'daily')
 
     expect(searchInput).toHaveValue('daily')
@@ -153,7 +153,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByLabelText(/Search automations/i) as HTMLInputElement
     await user.type(searchInput, 'test-search')
 
     // Verify the search input value was updated
@@ -169,7 +169,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByLabelText(/Search automations/i) as HTMLInputElement
     await user.type(searchInput, 'test')
     expect(searchInput.value).toBe('test')
 
@@ -190,7 +190,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     expect(header).toBeInTheDocument()
 
     // Search input should be present
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByLabelText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
   })
 
@@ -213,9 +213,9 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByLabelText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
-    expect(searchInput).toHaveAttribute('placeholder', 'Search automations…')
+    expect(searchInput).toHaveAttribute('placeholder', 'Search')
   })
 
   it('names the computer they run on as the header subtitle, with no count', async () => {
@@ -242,7 +242,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByLabelText(/Search automations/i) as HTMLInputElement
 
     await user.type(searchInput, 'daily')
     expect(searchInput.value).toBe('daily')
@@ -260,7 +260,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByLabelText(/Search automations/i) as HTMLInputElement
 
     await user.type(searchInput, 'a')
     expect(searchInput.value).toBe('a')
@@ -282,7 +282,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     await screen.findAllByText('Daily report')
     expect(screen.getByText('Weekly sync')).toBeInTheDocument()
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i)
+    const searchInput = screen.getByLabelText(/Search automations/i)
     await user.type(searchInput, 'daily')
 
     expect(searchInput).toHaveValue('daily')

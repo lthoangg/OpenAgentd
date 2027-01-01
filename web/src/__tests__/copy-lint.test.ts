@@ -135,6 +135,8 @@ const ONE_SPELLING: { name: string; use: string; matches: (text: string) => bool
   // ("Open workspace…"); a marker in tool output (" ... ") is not a word's end.
   { name: 'ellipsis', use: '"…"', matches: (text) => /(?<!\\)[a-z)]\.\.\.(?![./])/.test(bare(text)) },
   { name: 'copy-details', use: '"Copy details"', matches: (text) => /^Copy error(?: details)?$/.test(bare(text)) },
+  // A list is searched, never filtered: "Filter models" and "Search models" were one box under two names.
+  { name: 'search-box', use: '"Search …"', matches: (text) => /^Filter [a-z$]/.test(bare(text)) },
   { name: 'discard-changes', use: '"Discard changes"', matches: (text) => bare(text) === 'Discard' },
 ]
 
@@ -228,7 +230,8 @@ describe('the scanner', () => {
 
   it('holds the sweep words: workspace, one ellipsis, Copy details, Discard changes', () => {
     const source = [
-      "const hint = 'Filter projects'",
+      "const hint = 'Your projects'",
+      "const field = 'Filter models'",
       "const heading = 'Projects'",
       "const keywords = 'folder project repo add'",
       "const value = 'project'",
@@ -243,6 +246,7 @@ describe('the scanner', () => {
     ].join('\n')
     expect(spellingProblems('x.tsx', source).map((line) => line.split(',')[0].split(': ')[1])).toEqual([
       'workspace-name',
+      'search-box',
       'workspace-name',
       'ellipsis',
       'copy-details',
@@ -270,6 +274,13 @@ describe('the scanner', () => {
   })
 })
 
+/**
+ * A middle dot between facts is going: a comma, a space or a line of its own
+ * says the same. This is how many literals still hold one. It only falls:
+ * take some out and lower it.
+ */
+const MIDDLE_DOTS_LEFT = 192
+
 describe('wording', () => {
   const files = sourceFiles(SRC).map((path) => ({ file: relative(SRC, path), source: readFileSync(path, 'utf8') }))
 
@@ -290,6 +301,18 @@ describe('wording', () => {
 
   it('spells a failure, a retry, no way back and an unreachable server one way', () => {
     expect(files.flatMap(({ file, source }) => spellingProblems(file, source))).toEqual([])
+  })
+
+  it('calls every search box "Search" and nothing more', () => {
+    const named = files.flatMap(({ file, source }) =>
+      (stripComments(source).match(/placeholder[=:]\s*\{?["'`]Search[^"'`\n]+/g) ?? []).map((text) => `${file}: ${text}`))
+    // A ⌘K list has no heading of its own, so its field names it. The model picker keeps its look on purpose.
+    expect(named.filter((line) => !/^components\/(?:AgentChatView\/palette\w+\.ts|composer\/RunPicker\.tsx):/.test(line))).toEqual([])
+  })
+
+  it('adds no middle dot', () => {
+    const left = files.flatMap(({ source }) => literalText(source).filter((text) => text.includes('·')))
+    expect(left.length).toBe(MIDDLE_DOTS_LEFT)
   })
 
   it('has no em or en dash in text people read', () => {

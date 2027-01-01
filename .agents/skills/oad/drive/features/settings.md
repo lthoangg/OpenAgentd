@@ -41,7 +41,7 @@ Find a setting, change it, and have it stay changed.
   checked" with one listitem per language.
 - A result for a setting is named "<setting>, in <page>" ("…, in Model providers").
 - Model providers: regions "Connected", "Hidden from pickers" and "Add a
-  provider", searchbox "Filter N providers" above them, button "Show N more".
+  provider", searchbox "Search providers" above them, button "Show N more".
 - A page's row: a button whose name starts with the page's name (the
   sidebar's may carry a count, "Extensions 1 needs sign-in").
 - Theme: `html` gains the class `dark`. Text size: `html` gets

@@ -310,8 +310,9 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(within(card).getByText('Older chat')).toBeTruthy()
     const heading = screen.getByRole('button', { name: 'Actions for project' })
     expect(heading.querySelector('[data-workspace-status]')).toBeNull()
-    // The section says how many wait, in plain words like Running: no chip.
-    expect(within(needsYou).getByText('1 waiting').closest('[data-slot="chip"]')).toBeNull()
+    // A plain number after the name, as in every other section: no chip, no second word for it.
+    expect(within(needsYou).getByRole('heading', { name: 'Needs you 1' })).toBeTruthy()
+    expect(needsYou.querySelector('[data-slot="chip"]')).toBeNull()
   })
 
   it('says "needs you" once: the Dashboard row counts only what works, and the waiting rows sit in a card', async () => {
@@ -490,7 +491,7 @@ describe('Sidebar page mode: search', () => {
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Search sessions' }))
 
-    expect(screen.getByPlaceholderText('Search sessions')).toBeTruthy()
+    expect(screen.getByRole('searchbox', { name: 'Search sessions' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(scrollerEl(view.container)).toBeNull()
     // The small title takes over while the large one is gone.
@@ -498,7 +499,7 @@ describe('Sidebar page mode: search', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(screen.queryByPlaceholderText('Search sessions')).toBeNull()
+    expect(screen.queryByRole('searchbox', { name: 'Search sessions' })).toBeNull()
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
     expect(view.container.querySelector('[data-sessions-page-bar]')?.hasAttribute('data-title-visible')).toBe(false)
   })
@@ -512,7 +513,7 @@ describe('Sidebar page mode: search', () => {
     try {
       fireEvent.click(within(bar).getByRole('button', { name: 'Search sessions' }))
       act(() => { handleBackPress(false) })
-      expect(screen.queryByPlaceholderText('Search sessions')).toBeNull()
+      expect(screen.queryByRole('searchbox', { name: 'Search sessions' })).toBeNull()
       expect(leave).not.toHaveBeenCalled()
     } finally {
       unregister()
@@ -538,7 +539,7 @@ describe('Sidebar page mode: search', () => {
     expect(invalidate).not.toHaveBeenCalled()
 
     fireEvent.click(field)
-    expect(screen.getByPlaceholderText('Search sessions')).toBeTruthy()
+    expect(screen.getByRole('searchbox', { name: 'Search sessions' })).toBeTruthy()
   })
 
   it('leaves the field hidden on a pull too small to mean it', async () => {
@@ -555,7 +556,7 @@ describe('Sidebar page mode: search', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Search sessions' }))
 
-    expect(screen.getByPlaceholderText('Search sessions')).toBeTruthy()
+    expect(screen.getByRole('searchbox', { name: 'Search sessions' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
   })
 })

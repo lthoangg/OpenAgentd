@@ -60,11 +60,11 @@ fn root() -> &'static Path {
 
 /// Sends a steer the way the chat route does (`persist_queued_user_message`):
 /// the session row takes the new settings and the queued row records them.
-struct SteerWith {
-    pool: appv3_db::DbPool,
-    sid: String,
-    model: Option<&'static str>,
-    thinking: Option<&'static str>,
+pub struct SteerWith {
+    pub pool: appv3_db::DbPool,
+    pub sid: String,
+    pub model: Option<&'static str>,
+    pub thinking: Option<&'static str>,
 }
 
 #[async_trait::async_trait]

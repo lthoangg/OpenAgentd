@@ -32,8 +32,8 @@ fn result_len(request: &[ChatMessage], id: &str) -> usize {
 async fn a_summary_request_that_would_not_fit_cuts_the_newest_results() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider.clone());
-    hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
-    hook.context_window = Some(WINDOW);
+    hook.summariser.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
+    hook.summariser.context_window = Some(WINDOW);
 
     compact_with(&hook, history(70_000, 200_000)).await;
 
@@ -43,13 +43,27 @@ async fn a_summary_request_that_would_not_fit_cuts_the_newest_results() {
     assert_eq!(sent_max_tokens(&provider, 0), Some(DEFAULT_MAX_TOKEN_LENGTH), "the room the cut made goes to the summary");
 }
 
+/// A session reopened on a smaller model: the newest results are not enough,
+/// so older ones are cut too.
+#[tokio::test]
+async fn a_summary_request_still_too_long_cuts_older_results() {
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
+    let mut hook = hook_with(provider.clone());
+    hook.summariser.context_window = Some(70_000);
+
+    compact_with(&hook, history(70_000, 200_000)).await;
+
+    let request = summariser_request(&provider, 0);
+    assert!(result_len(&request, "r1") < 10_000 && result_len(&request, "r0") < 10_000);
+}
+
 /// Some models take less than their whole window as a prompt.
 #[tokio::test]
 async fn a_summary_request_over_the_prompt_limit_is_cut_too() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider.clone());
-    hook.context_window = Some(4 * WINDOW);
-    hook.longest_prompt = Some(WINDOW);
+    hook.summariser.context_window = Some(4 * WINDOW);
+    hook.summariser.longest_prompt = Some(WINDOW);
 
     compact_with(&hook, history(70_000, 200_000)).await;
 
@@ -75,7 +89,7 @@ async fn summarises_before_the_next_call(prompt_tokens: i64, chars: usize) -> bo
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider);
     hook.custom_threshold = Arc::new(|| Some(80_000));
-    hook.longest_prompt = Some(WINDOW);
+    hook.summariser.longest_prompt = Some(WINDOW);
     let mut state = AgentState::new(history(prompt_tokens, chars), String::new());
     state.last_prompt_tokens = prompt_tokens;
     let req = ModelRequest { messages: state.messages_for_llm(), system_prompt: "sys".into() };
@@ -99,8 +113,8 @@ async fn a_summary_cut_off_for_lack_of_room_gets_more_on_the_second_try() {
     half.last_mut().unwrap().choices[0].finish_reason = Some("length".into());
     let provider = Arc::new(MockProvider::new(vec![MockTurn::Chunks(half), MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider.clone());
-    hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
-    hook.context_window = Some(WINDOW);
+    hook.summariser.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
+    hook.summariser.context_window = Some(WINDOW);
 
     compact_with(&hook, history(70_000, 80_000)).await;
 

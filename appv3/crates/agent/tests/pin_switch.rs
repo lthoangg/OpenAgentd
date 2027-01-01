@@ -8,7 +8,7 @@ use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::{store, Agent};
 use appv3_core::credentials as cstore;
-use appv3_providers::mock::MockProvider;
+use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::pool::PIN_KWARG;
 use appv3_providers::{ChatMessage, ChunkStream, Kwargs, LlmProvider, ProviderResult, ToolSpec};
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
@@ -90,7 +90,7 @@ fn setup(root: &std::path::Path) -> String {
 type Built = Arc<Mutex<HashMap<Option<String>, Arc<MockProvider>>>>;
 
 /// A factory whose providers answer `script` and are keyed by the pin they carry.
-fn per_pin(script: fn() -> Vec<appv3_providers::mock::MockTurn>) -> (ProviderFactory, Built) {
+fn per_pin(script: fn() -> Vec<MockTurn>) -> (ProviderFactory, Built) {
     let built: Built = Arc::default();
     let b2 = built.clone();
     let factory: ProviderFactory = Arc::new(move |_m, kw| {
@@ -158,6 +158,32 @@ async fn an_account_picked_mid_turn_serves_the_next_call() {
     assert_eq!((extra["credential_id"].as_str(), extra["credential_label"].as_str()), (Some(work.as_str()), Some("Work")));
     let row = appv3_db::get_session(&pool, &sid).await.unwrap().unwrap();
     assert_eq!(row.credential_id.as_deref().and_then(appv3_providers::pool::credential_label_by_id).as_deref(), Some("Work"));
+}
+
+/// The summary the next call needs goes to the picked account too: the old
+/// one may be out of quota, which is often why it was left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_switch_reaches_compaction_first_with_a_new_account() {
+    let root = tempfile::tempdir().unwrap();
+    let work = setup(root.path());
+    let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
+    let ws = root.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let sid = uuid::Uuid::now_v7().to_string();
+    let MockTurn::Chunks(mut pick) = MockProvider::tool_call("c1", "pick_account", "{}") else { unreachable!() };
+    pick.last_mut().unwrap().usage.as_mut().unwrap().prompt_tokens = 300_000;
+    let agent_mock = Arc::new(MockProvider::new(vec![MockTurn::Chunks(pick)]));
+    let (factory, built) = per_pin(|| vec![MockProvider::text("Summary."), MockProvider::text("new account")]);
+    let tool: Arc<dyn Tool> = Arc::new(PickAccount { pool: pool.clone(), sid: sid.clone(), id: work.clone() });
+    let agent = Agent::new(agent_mock.clone(), "code", "You are a test agent.", vec![tool], Some("router9:m".into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
+
+    run_turn(&session, &sid).await;
+
+    assert_eq!(agent_mock.calls.lock().unwrap().len(), 1, "the old account wrote the summary");
+    assert_eq!(calls(&built, Some(&work)), 2, "the summary, then the answer");
+    let rows = appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap();
+    assert!(rows.iter().any(|r| r.kind == "summary"));
 }
 
 /// A team member has no lock of its own: it runs on its lead's. Every model

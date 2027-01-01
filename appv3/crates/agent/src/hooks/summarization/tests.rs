@@ -45,15 +45,10 @@ fn custom_threshold_is_cached_until_settings_yaml_changes() {
 
 fn hook_with(provider: Arc<MockProvider>) -> SummarizationHook {
     SummarizationHook {
-        provider,
-        model_id: None,
+        summariser: Summariser { provider, model_id: None, max_token_length: 0, context_window: None, longest_prompt: None },
         custom_threshold: Arc::new(|| Some(1)),
         summary_prompt: "test summary prompt".into(),
-        max_token_length: 0,
-        context_window: None,
-        longest_prompt: None,
         min_since_last: 0,
-        support_interrupt: true,
         at_last_summary: Mutex::new(0),
         pending: Mutex::new(false),
         plan_dir: None,
@@ -823,8 +818,8 @@ fn sent_max_tokens(provider: &MockProvider, call: usize) -> Option<i64> {
 async fn summary_budget_shrinks_to_the_room_left_in_the_context() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider.clone());
-    hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
-    hook.context_window = Some(262_144);
+    hook.summariser.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
+    hook.summariser.context_window = Some(262_144);
     let history = "x".repeat(700_000);
     compact_with(&hook, vec![ChatMessage::user(history), reply_with_usage("Done.", 246_735)]).await;
 
@@ -837,8 +832,8 @@ async fn summary_budget_shrinks_to_the_room_left_in_the_context() {
 async fn summary_budget_keeps_the_cap_when_the_context_has_room() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider.clone());
-    hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
-    hook.context_window = Some(262_144);
+    hook.summariser.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
+    hook.summariser.context_window = Some(262_144);
     compact_with(&hook, vec![ChatMessage::user("x".repeat(40_000)), reply_with_usage("Done.", 12_000)]).await;
     assert_eq!(sent_max_tokens(&provider, 0), Some(DEFAULT_MAX_TOKEN_LENGTH));
 }
@@ -849,7 +844,7 @@ async fn summary_budget_keeps_the_cap_when_the_context_has_room() {
 async fn unknown_context_window_sends_no_max_tokens() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
     let mut hook = hook_with(provider.clone());
-    hook.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
+    hook.summariser.max_token_length = DEFAULT_MAX_TOKEN_LENGTH;
     compact_with(&hook, vec![ChatMessage::user("Hi."), reply_with_usage("Hello.", 246_735)]).await;
     assert_eq!(sent_max_tokens(&provider, 0), None);
 }

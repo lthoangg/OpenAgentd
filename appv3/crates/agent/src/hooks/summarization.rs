@@ -248,19 +248,12 @@ impl Drop for CompactionPass {
 }
 
 pub struct SummarizationHook {
-    provider: Arc<dyn LlmProvider>,
-    model_id: Option<String>,
+    /// What summarises outside a run; in one, the model the turn is on does.
+    summariser: Summariser,
     /// Read on every model call so a settings change applies mid-turn.
     custom_threshold: CustomThreshold,
     summary_prompt: String,
-    /// Upper bound on the summary's `max_tokens`; 0 sends none.
-    max_token_length: i64,
-    /// Model context window (prompt + output), when the registry knows it.
-    context_window: Option<i64>,
-    /// See [`longest_prompt`].
-    longest_prompt: Option<i64>,
     min_since_last: usize,
-    support_interrupt: bool,
     at_last_summary: Mutex<usize>,
     pending: Mutex<bool>,
     /// Session artifacts directory holding `plan.md`; see [`crate::plan`].
@@ -282,28 +275,22 @@ pub struct SummarizationHook {
 const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(120);
 
 /// `build_summarization_hook`.
-pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, model_id: Option<&str>, support_interrupt: bool) -> Option<SummarizationHook> {
-    let limits = get_model_limits(model_id);
-    let max_len = limits.max_completion_tokens.map(|m| m.min(DEFAULT_MAX_TOKEN_LENGTH)).unwrap_or(DEFAULT_MAX_TOKEN_LENGTH);
+pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, model_id: Option<&str>) -> Option<SummarizationHook> {
+    let summariser = Summariser::new(provider, model_id);
     let threshold = resolve_prompt_token_threshold(model_id, custom_threshold_from_settings());
     tracing::info!(
-        "summarization_config model={:?} context_length={:?} max_input_tokens={:?} effective_threshold={}",
+        "summarization_config model={:?} context_window={:?} longest_prompt={:?} effective_threshold={}",
         model_id,
-        limits.context_length,
-        limits.max_input_tokens,
+        summariser.context_window,
+        summariser.longest_prompt,
         threshold
     );
     let coding = mode == "coding";
     Some(SummarizationHook {
-        provider,
-        model_id: model_id.map(String::from),
+        summariser,
         custom_threshold: Arc::new(custom_threshold_from_settings),
         summary_prompt: prompts::s(if coding { "summary_coding" } else { "summary_chat" }).to_string(),
-        max_token_length: max_len,
-        context_window: limits.context_length,
-        longest_prompt: longest_prompt(&limits),
         min_since_last: DEFAULT_MIN_MESSAGES_SINCE_LAST_SUMMARY,
-        support_interrupt,
         at_last_summary: Mutex::new(0),
         pending: Mutex::new(false),
         plan_dir: None,
@@ -518,15 +505,18 @@ fn carry_after_summary(state: &mut AgentState, note: Option<String>, key: &str) 
 }
 
 impl SummarizationHook {
-    /// The prompt size that starts a summary before the next model call, and
-    /// the longest prompt that call takes. A steer may have switched the
-    /// turn's model, so they are those of the model it is on.
-    fn trigger(&self, state: &AgentState) -> (i64, Option<i64>) {
-        let custom = (self.custom_threshold)();
-        match state.meta_str("effective_model") {
-            Some(m) if Some(&m) != self.model_id.as_ref() => (resolve_prompt_token_threshold(Some(&m), custom), longest_prompt(&get_model_limits(Some(&m)))),
-            _ => (resolve_prompt_token_threshold(self.model_id.as_deref(), custom), self.longest_prompt),
+    /// The model the next call goes to. A steer may have switched it since
+    /// this hook was built, and a summary goes to the same model and account.
+    fn summariser(&self, state: &AgentState) -> Summariser {
+        match &state.active {
+            Some(a) => Summariser::new(a.provider.clone(), a.named()),
+            None => self.summariser.clone(),
         }
+    }
+
+    /// The prompt size that starts a summary before a call to `next`.
+    fn threshold(&self, next: &Summariser) -> i64 {
+        resolve_prompt_token_threshold(next.model_id.as_deref(), (self.custom_threshold)())
     }
 
     pub fn with_plan_dir(mut self, dir: PathBuf) -> Self {
@@ -600,7 +590,7 @@ impl SummarizationHook {
         tracing::info!("summarization_started session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
         let mut attrs = span_identity(ctx);
         attrs.push(("summarization.prompt_tokens", json!(state.last_prompt_tokens)));
-        attrs.push(("summarization.threshold", json!(self.trigger(state).0)));
+        attrs.push(("summarization.threshold", json!(self.threshold(&self.summariser(state)))));
         let span = Span::start("summarization", SpanKind::Internal, attrs);
         let (done, cancelled) = otel::scope(Some(span.ctx()), self.summarise_inner(ctx, state, system_prompt, &span)).await;
         if cancelled {
@@ -693,16 +683,26 @@ impl SummarizationHook {
         let tools = if state.tool_defs.is_empty() { None } else { Some(state.tool_defs.as_slice()) };
         let tools_chars = tools.map_or(0, |t| serde_json::to_string(t).map_or(0, |s| s.len()));
         let visible = state.messages_for_llm();
-        let history_fits = tokens_over(state.last_prompt_tokens, &visible, self.trigger(state).1) == 0;
+        let mut by = self.summariser(state);
+        let history_fits = tokens_over(state.last_prompt_tokens, &visible, by.longest_prompt) == 0;
         let mut estimated_prompt = estimate_request_tokens(&visible, system_prompt, tools_chars, &msgs);
-        if self.longest_prompt.is_some_and(|l| estimated_prompt > l) || self.context_window.is_some_and(|w| estimated_prompt + MIN_SUMMARY_TOKENS > w) {
-            let cut = llm::cut_newest_results(&mut msgs);
+        // The turn moved to a model this history is too long for. The one it
+        // came from still takes it, so that one writes the summary.
+        if let Some(before) = state.previous.as_ref().filter(|_| !history_fits).map(|p| Summariser::new(p.provider.clone(), p.named())) {
+            if before.tokens_over(estimated_prompt) < by.tokens_over(estimated_prompt) {
+                tracing::info!("summarization_by_previous_model session_id={:?} model={:?} next={:?}", ctx.session_id, before.model_id, by.model_id);
+                by = before;
+            }
+        }
+        if by.tokens_over(estimated_prompt) > 0 {
+            let mut cut = llm::cut_newest_results(&mut msgs);
+            cut += llm::cut_results(&mut msgs, by.tokens_over(estimated_prompt - estimated_tokens(cut)), llm::LEFT_OUT_OF_SUMMARY);
             tracing::info!("summarization_results_cut session_id={:?} estimated_prompt={} chars={}", ctx.session_id, estimated_prompt, cut);
             estimated_prompt -= estimated_tokens(cut);
         }
-        let max_tokens = summary_max_tokens(self.max_token_length, self.context_window, estimated_prompt);
+        let max_tokens = summary_max_tokens(by.max_token_length, by.context_window, estimated_prompt);
         span.set_attr("summarization.estimated_prompt_tokens", estimated_prompt);
-        let llm::Summary { mut text, usage, fault } = match self.call_llm(ctx, msgs, tools, max_tokens).await {
+        let llm::Summary { mut text, usage, fault } = match by.call_llm(ctx, msgs, tools, max_tokens).await {
             Ok(r) => r,
             Err(e) if e.cancelled => return (false, true),
             Err(e) => {
@@ -785,7 +785,7 @@ impl SummarizationHook {
             if let Some(u) = &usage {
                 let int = |k: &str| u.get(k).and_then(|v| v.as_i64());
                 let mut md = json!({"agent": ctx.agent_name, "summarization": true});
-                if let Some(m) = self.model_id.clone().or_else(|| self.provider.cost_model_id()).filter(|m| !m.is_empty()) {
+                if let Some(m) = by.billed_model() {
                     md["model"] = json!(m);
                 }
                 let p = int("input").unwrap_or(0);
@@ -822,14 +822,16 @@ impl SummarizationHook {
 impl Hook for SummarizationHook {
     async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, req: &ModelRequest) -> Option<ModelRequest> {
         let force = state.mode == RunMode::Compaction;
-        let (threshold, longest) = self.trigger(state);
+        let next = self.summariser(state);
+        let threshold = self.threshold(&next);
         if threshold <= 0 && !force {
             return None;
         }
-        if state.last_prompt_tokens < threshold && !force && tokens_over(state.last_prompt_tokens, &req.messages, longest) == 0 {
+        if state.last_prompt_tokens < threshold && !force && tokens_over(state.last_prompt_tokens, &req.messages, next.longest_prompt) == 0 {
             return None;
         }
-        if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
+        // A switch is often the answer to what failed, so it is tried again.
+        if !force && state.previous.is_none() && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
             return None;
         }
         if self.min_since_last > 0 && !force {
@@ -838,7 +840,7 @@ impl Hook for SummarizationHook {
                 return None;
             }
         }
-        if !self.support_interrupt && !force && !Self::at_user_turn_boundary(state) {
+        if !next.provider.support_interrupt() && !force && !Self::at_user_turn_boundary(state) {
             return None;
         }
         tracing::info!("summarization_triggered agent={} last_prompt_tokens={}", ctx.agent_name, state.last_prompt_tokens);
@@ -860,8 +862,9 @@ mod llm;
 pub mod model_view;
 pub mod threshold;
 pub use llm::shorten_to_fit;
+use llm::Summariser;
 use model_view::for_model;
-use threshold::{custom_threshold_from_settings, longest_prompt, resolve_prompt_token_threshold, CustomThreshold};
+use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
 
 #[cfg(test)]
 mod tests;

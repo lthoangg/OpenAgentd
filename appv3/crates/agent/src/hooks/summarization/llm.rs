@@ -1,7 +1,8 @@
 //! The summariser's model call: its CLIENT span, the request, and what is
 //! left out of it when the provider refuses it over a file or its length.
 
-use super::{span_identity, SummarizationHook};
+use super::threshold::longest_prompt;
+use super::{get_model_limits, span_identity, DEFAULT_MAX_TOKEN_LENGTH, MIN_SUMMARY_TOKENS};
 use crate::events;
 use crate::hooks::otel::set_usage_span_attributes;
 use crate::hooks::RunContext;
@@ -9,8 +10,9 @@ use crate::stream_store::store;
 use crate::streaming::{RetryItem, RetryStream};
 use crate::util::{head_chars, tail_chars};
 use appv3_core::otel::{self, Span, SpanKind};
-use appv3_providers::{usage::usage_to_dict, ChatMessage, ContentBlock, Kwargs};
+use appv3_providers::{usage::usage_to_dict, ChatMessage, ContentBlock, Kwargs, LlmProvider};
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 /// A failed summariser LLM call: its error type and message.
 pub(super) struct LlmFailure {
@@ -50,12 +52,49 @@ impl Fault {
     }
 }
 
-impl SummarizationHook {
+/// A model that can write the summary, and what it takes.
+#[derive(Clone)]
+pub(super) struct Summariser {
+    pub(super) provider: Arc<dyn LlmProvider>,
+    pub(super) model_id: Option<String>,
+    /// Upper bound on the summary's `max_tokens`; 0 sends none.
+    pub(super) max_token_length: i64,
+    /// Model context window (prompt + output), when the registry knows it.
+    pub(super) context_window: Option<i64>,
+    /// See [`longest_prompt`].
+    pub(super) longest_prompt: Option<i64>,
+}
+
+impl Summariser {
+    pub(super) fn new(provider: Arc<dyn LlmProvider>, model_id: Option<&str>) -> Self {
+        let limits = get_model_limits(model_id);
+        Self {
+            provider,
+            model_id: model_id.map(String::from),
+            max_token_length: limits.max_completion_tokens.map_or(DEFAULT_MAX_TOKEN_LENGTH, |m| m.min(DEFAULT_MAX_TOKEN_LENGTH)),
+            context_window: limits.context_length,
+            longest_prompt: longest_prompt(&limits),
+        }
+    }
+
+    /// The model id its usage is counted under.
+    pub(super) fn billed_model(&self) -> Option<String> {
+        self.model_id.clone().or_else(|| self.provider.cost_model_id()).filter(|m| !m.is_empty())
+    }
+
+    /// By how many tokens a request of `prompt` is longer than it takes, the
+    /// shortest summary included; 0 when it fits or the limits are not known.
+    pub(super) fn tokens_over(&self, prompt: i64) -> i64 {
+        let past_prompt = self.longest_prompt.map_or(0, |l| prompt - l);
+        let past_window = self.context_window.map_or(0, |w| prompt + MIN_SUMMARY_TOKENS - w);
+        past_prompt.max(past_window).max(0)
+    }
+
     /// The LLM call inside the `summarization_llm_call` CLIENT span.
     pub(super) async fn call_llm(&self, ctx: &RunContext, messages: Vec<ChatMessage>, tools: Option<&[Value]>, max_tokens: Option<i64>) -> Result<Summary, LlmFailure> {
         let span = Span::start("summarization_llm_call", SpanKind::Client, span_identity(ctx));
         let t0 = std::time::Instant::now();
-        let model_id = self.model_id.clone().or_else(|| self.provider.cost_model_id()).filter(|m| !m.is_empty());
+        let model_id = self.billed_model();
         let mut provider_name = self.provider.provider_name().filter(|p| !p.is_empty()).map(String::from);
         span.set_attr("gen_ai.operation.name", "summarization");
         if let Some(p) = &provider_name {
@@ -280,6 +319,9 @@ fn cut_result(m: &mut ChatMessage, note: &str) -> usize {
     cut
 }
 
+/// The note in a result cut for the summary request.
+pub(super) const LEFT_OUT_OF_SUMMARY: &str = "the middle of this result was left out of the summary request";
+
 /// Chars per token assumed for what cutting a result saves: higher than
 /// [`super::FALLBACK_CHARS_PER_TOKEN`], so the cut is rather too long.
 const SAVED_CHARS_PER_TOKEN: usize = 4;
@@ -289,18 +331,24 @@ const SAVED_CHARS_PER_TOKEN: usize = 4;
 /// else made room: the saved history stays whole. False when the request
 /// already fits, or the model's limit is not known.
 pub fn shorten_to_fit(messages: &mut [ChatMessage], last_prompt: i64, model: Option<&str>) -> bool {
-    let mut over = super::tokens_over(last_prompt, messages, super::longest_prompt(&super::get_model_limits(model)));
-    if over <= 0 {
-        return false;
+    let over = super::tokens_over(last_prompt, messages, longest_prompt(&get_model_limits(model)));
+    if over > 0 {
+        cut_results(messages, over, "the middle of this result was left out to fit the model's limit; run the call again for the part you need");
     }
+    over > 0
+}
+
+/// Cuts long tool results, newest first, until `over` tokens are saved;
+/// returns how many characters that took out.
+pub(super) fn cut_results(messages: &mut [ChatMessage], over: i64, note: &str) -> usize {
+    let mut cut = 0;
     for m in messages.iter_mut().rev() {
-        if over <= 0 {
+        if (cut / SAVED_CHARS_PER_TOKEN) as i64 >= over {
             break;
         }
-        let cut = cut_result(m, "the middle of this result was left out to fit the model's limit; run the call again for the part you need");
-        over -= (cut / SAVED_CHARS_PER_TOKEN) as i64;
+        cut += cut_result(m, note);
     }
-    true
+    cut
 }
 
 /// Keeps only both ends of the long tool results after the last reply, and
@@ -308,7 +356,7 @@ pub fn shorten_to_fit(messages: &mut [ChatMessage], last_prompt: i64, model: Opt
 /// before that reply, so that part fits the model and is in its prompt cache.
 pub(super) fn cut_newest_results(messages: &mut [ChatMessage]) -> usize {
     let newest = messages.iter().rposition(|m| m.role() == "assistant").map_or(0, |i| i + 1);
-    messages[newest..].iter_mut().map(|m| cut_result(m, "the middle of this result was left out of the summary request")).sum()
+    messages[newest..].iter_mut().map(|m| cut_result(m, LEFT_OUT_OF_SUMMARY)).sum()
 }
 
 /// Replaces every image, audio and video block with a one-line note; false

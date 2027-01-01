@@ -36,7 +36,7 @@ async fn threshold_change_applies_to_the_running_turn() {
     // Turn starts with a 15k trigger…
     set_threshold(15_000);
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = build_summarization_hook(provider, "coding", Some("mock:mock"), true).expect("hook enabled");
+    let hook = build_summarization_hook(provider, "coding", Some("mock:mock")).expect("hook enabled");
 
     // …and the user raises it to 50k mid-turn: a 20k prompt must not compact.
     set_threshold(50_000);

@@ -16,7 +16,7 @@ use retry::RetryBudget;
 use crate::checkpointer::Checkpointer;
 use crate::errors::AgentError;
 use crate::hooks::otel::RunEnd;
-use crate::hooks::{AgentState, HookRef, ModelRequest, RunContext, RunMode};
+use crate::hooks::{ActiveModel, AgentState, HookRef, ModelRequest, RunContext, RunMode};
 use crate::streaming::{stream_and_assemble, ModelError, StreamArgs};
 use crate::util::Event;
 use appv3_providers::{usage::usage_to_dict, AssistantMessage, ChatMessage, ContentBlock, LlmProvider, MessageMeta, ToolCall, Usage};
@@ -284,38 +284,22 @@ fn too_long(e: ModelError, shortened: bool, model: &str) -> ModelError {
     }
 }
 
-/// The provider and model a run calls. A steer sent with other settings
-/// switches them mid-turn; hooks read the model through the run metadata
-/// (`effective_model`, `thinking_level`), which only [`Self::switch`] and
-/// the run's start write.
-struct ActiveModel {
-    provider: Arc<dyn LlmProvider>,
-    model: Option<String>,
-}
-
-impl ActiveModel {
-    /// The model id, or "primary" when the provider picks it.
-    fn label(&self) -> String {
-        self.model.clone().unwrap_or_else(|| "primary".into())
-    }
-
-    fn named(&self) -> Option<&str> {
-        self.model.as_deref().filter(|s| !s.is_empty())
-    }
-
-    fn switch(&mut self, sw: crate::hooks::ModelSwitch, meta: &crate::hooks::SharedMeta) {
-        self.provider = sw.provider;
-        self.model = sw.model_id;
-        let mut m = meta.lock().unwrap();
-        match self.named() {
-            Some(em) => m.insert("effective_model".into(), json!(em)),
-            None => m.shift_remove("effective_model"),
-        };
-        match sw.thinking_level.as_deref().filter(|s| !s.is_empty()) {
-            Some(t) => m.insert("thinking_level".into(), json!(t)),
-            None => m.shift_remove("thinking_level"),
-        };
-    }
+/// Move the rest of the run to `sw`. The metadata the run's spans and rows are
+/// labelled with (`effective_model`, `thinking_level`) changes only here and
+/// where the run starts.
+fn switch_model(active: &mut ActiveModel, sw: crate::hooks::ModelSwitch, state: &mut AgentState) {
+    let before = std::mem::replace(active, ActiveModel { provider: sw.provider, model: sw.model_id });
+    state.previous.get_or_insert(before);
+    state.active = Some(active.clone());
+    let mut m = state.metadata.lock().unwrap();
+    match active.named() {
+        Some(em) => m.insert("effective_model".into(), json!(em)),
+        None => m.shift_remove("effective_model"),
+    };
+    match sw.thinking_level.as_deref().filter(|s| !s.is_empty()) {
+        Some(t) => m.insert("thinking_level".into(), json!(t)),
+        None => m.shift_remove("thinking_level"),
+    };
 }
 
 /// Merge duplicate question calls into the primary call.
@@ -639,6 +623,7 @@ impl Agent {
         };
         let mut state = AgentState::new(messages, self.system_prompt.clone());
         state.mode = opts.mode;
+        state.active = Some(active.clone());
         let base_ctx = ToolContext {
             session_id: ctx.session_id.clone(),
             agent_name: self.name.clone(),
@@ -717,13 +702,14 @@ impl Agent {
                     req = r;
                     hook_updated = true;
                 }
+                // A steer moved the turn to other settings: this call already
+                // uses them, and so do the hooks after it that size it.
+                if let Some(sw) = state.model_switch.take() {
+                    switch_model(&mut active, sw, &mut state);
+                }
             }
             if hook_updated {
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
-            }
-            // A steer moved the turn to other settings: this call already uses them.
-            if let Some(sw) = state.model_switch.take() {
-                active.switch(sw, &state.metadata);
             }
             // Compaction: preparing the call compacts the history; no model
             // call follows.
@@ -893,6 +879,7 @@ impl Agent {
                 total_tokens += u.total_tokens;
                 state.last_prompt_tokens = u.prompt_tokens;
             }
+            state.previous = None;
             assistant.meta.extra = Some(extra);
             for h in &hooks {
                 h.after_model(&ctx, &mut state, &mut assistant).await;

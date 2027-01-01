@@ -44,6 +44,28 @@ pub struct AgentState {
     /// Set by a `before_model` hook to run the rest of the turn on another
     /// provider (a steer sent with another model or thinking level).
     pub model_switch: Option<ModelSwitch>,
+    /// What the next model call goes to; `None` outside a run.
+    pub active: Option<ActiveModel>,
+    /// What the calls before a switch went to, until one is answered after it.
+    pub previous: Option<ActiveModel>,
+}
+
+/// The provider and model a run's calls go to.
+#[derive(Clone)]
+pub struct ActiveModel {
+    pub provider: Arc<dyn appv3_providers::LlmProvider>,
+    pub model: Option<String>,
+}
+
+impl ActiveModel {
+    /// The model id, or "primary" when the provider picks it.
+    pub fn label(&self) -> String {
+        self.model.clone().unwrap_or_else(|| "primary".into())
+    }
+
+    pub fn named(&self) -> Option<&str> {
+        self.model.as_deref().filter(|s| !s.is_empty())
+    }
 }
 
 /// What a run is for.
@@ -76,6 +98,8 @@ impl AgentState {
             tool_defs: vec![],
             mode: RunMode::Conversation,
             model_switch: None,
+            active: None,
+            previous: None,
         }
     }
     /// Messages visible to the LLM (no system, no excluded), as the model

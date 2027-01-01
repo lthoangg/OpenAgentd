@@ -304,7 +304,7 @@ export function WorkspacePanel({
     dockMotion,
     maximizeState,
     stageSlide,
-  } = useDockFrame({ open, mobile, phone, slideIn, centerRef, centerWidth, prefersReducedMotion })
+  } = useDockFrame({ open, mobile, phone, slideIn, centerRef, centerWidth, reading: activeTab?.type === 'plan' || activeTab?.type === 'diff', prefersReducedMotion })
   // Where focus lands as the dock covers the chat or opens empty (useDockOpenFocus.ts).
   useDockOpenFocus({
     open,

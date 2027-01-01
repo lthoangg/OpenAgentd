@@ -447,6 +447,8 @@ export function useDockTabs({
     const next = closeStripTabs(show && !closing.has(show) ? activateTab(state, show) : state, ids)
     setState(next)
     for (const target of targets) onTabClosed?.(target)
+    // The last tab takes the canvas with it. A phone's empty canvas is a page that lists what it opens.
+    if (!phone && visibleTabs.every((tab) => closing.has(tab.id))) onCloseDock?.()
     if (closing.has(activeTabId)) {
       const shown = next.tabs.find((tab) => tab.id === next.active)
       onFileSelect?.(shown?.type === 'file' ? shown.file : null)

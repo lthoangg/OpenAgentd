@@ -31,6 +31,7 @@ import {
 import {
   DOCK_DEFAULT_WIDTH,
   DOCK_MIN_WIDTH,
+  DOCK_READING_WIDTH,
   STAGE_GAP,
   dockMaxWidth,
   resolveDockLayout,
@@ -58,6 +59,7 @@ export function useDockFrame({
   slideIn,
   centerRef,
   centerWidth,
+  reading,
   prefersReducedMotion,
 }: {
   open: boolean
@@ -68,6 +70,8 @@ export function useDockFrame({
   slideIn: boolean
   centerRef: React.RefObject<HTMLElement | null>
   centerWidth?: number
+  /** The tab on show is a plan or a diff. */
+  reading: boolean
   prefersReducedMotion: boolean | null
 }) {
   const phonePageWidth = usePhonePageWidth(phone)
@@ -106,7 +110,16 @@ export function useDockFrame({
   const reduced = prefersReducedMotion ?? false
 
   // ── Geometry ───────────────────────────────────────────────────────────────
-  const dockWidth = useLayoutStore((s) => s.dockWidth)
+  // A plan or a diff widens a canvas nobody has sized, and it stays wide
+  // for the tabs shown after it: a width per tab would move the chat's text
+  // on every switch. The next open starts over.
+  const [readingWidth, setReadingWidth] = useState(reading)
+  if (open && reading && !readingWidth) setReadingWidth(true)
+  else if (parked && readingWidth) setReadingWidth(false)
+  const defaultWidth = readingWidth ? DOCK_READING_WIDTH : DOCK_DEFAULT_WIDTH
+  const storedWidth = useLayoutStore((s) => s.dockWidth)
+  const dockWidth = storedWidth === DOCK_DEFAULT_WIDTH ? defaultWidth : storedWidth
+  const readingSliding = useToggleTween(readingWidth, PANEL_SLIDE_MS) && !mobile
   const dockMaximized = useLayoutStore((s) => s.dockMaximized)
   // Maximize, restore and Escape slide the width like open and close; a
   // drag-resize never sets this, so it stays instant.
@@ -135,7 +148,7 @@ export function useDockFrame({
   // width the panel's.
   const gap = overlay || mobile ? 0 : STAGE_GAP
   // The default width a drag snaps onto: where a double-click puts the edge.
-  const dockDetent = sideDockWidth(center, DOCK_DEFAULT_WIDTH, viewportWidth) + gap
+  const dockDetent = sideDockWidth(center, defaultWidth, viewportWidth) + gap
   const dockResize = {
     width: layout.width + gap,
     min: DOCK_MIN_WIDTH + gap,
@@ -177,11 +190,11 @@ export function useDockFrame({
     transition: { duration: !mobile || isResizing || prefersReducedMotion ? 0.01 : DURATIONS_S.base, ease: EASINGS.inOut },
     // The body is the panel, inside the stage gap the column holds: pinned
     // at the column's width it overhung the gap and shifted once unpinned.
-    pinWidth: !mobile && (!open || sliding || maximizeSliding) ? (overlay ? layout.width : width - gap) : undefined,
+    pinWidth: !mobile && (!open || sliding || maximizeSliding || readingSliding) ? (overlay ? layout.width : width - gap) : undefined,
     instantWidth: !mobile,
     tweenWidth: sliding && !reduced
       ? (shownOpen ? true : 'leave' as const)
-      : maximizeSliding || besideSliding,
+      : maximizeSliding || readingSliding || besideSliding,
   })
   // The toggle is meaningless while a narrow window already forces overlay.
   const maximizeState = mobile || (overlay && !dockMaximized) ? null : dockMaximized

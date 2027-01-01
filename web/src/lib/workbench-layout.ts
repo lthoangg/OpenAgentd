@@ -46,6 +46,8 @@ export function sidebarAutoExpandFrom(touchFirst: boolean): number {
 export const CHAT_MIN_WIDTH = 520
 export const DOCK_MIN_WIDTH = 360
 export const DOCK_DEFAULT_WIDTH = 470
+/** What it opens at for a plan or a diff, which are read, until you size it yourself. */
+export const DOCK_READING_WIDTH = 620
 /** The canvas takes at most this share of the window. */
 export const DOCK_MAX_WINDOW_SHARE = 0.6
 

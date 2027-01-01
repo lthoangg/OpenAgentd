@@ -640,7 +640,10 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: {
       file: 'components/WorkspacePanel/useDockFrame.ts',
-      siblings: { openMode: 'the layout mode it opened in, kept while it closes: data from the layout' },
+      siblings: {
+        openMode: 'the layout mode it opened in, kept while it closes: data from the layout',
+        readingWidth: 'a plan or a diff was shown since it opened: picks the default width',
+      },
     },
   },
   // screens

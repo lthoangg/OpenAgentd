@@ -271,15 +271,17 @@ describe('closing tabs', () => {
     expect(isActive('Terminal 3')).toBe(true)
   })
 
-  it('says no tab is open once the last tab closes, and Ctrl+W there closes the dock', async () => {
+  it('closes the dock with its last tab, and not before', async () => {
     const onRequestClose = mock(() => {})
     await renderDock({ terminals: 0, onRequestClose })
+    fireEvent.click(screen.getByRole('button', { name: 'Open in canvas' }))
+    await act(async () => { screen.getByRole('menuitem', { name: 'History' }).click() })
     await press('w')
-    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
-    expect(screen.getByText('No tab open')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Changes' })).toBeTruthy()
     expect(onRequestClose).not.toHaveBeenCalled()
 
     await press('w')
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
     expect(onRequestClose).toHaveBeenCalledTimes(1)
   })
 })

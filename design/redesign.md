@@ -19,7 +19,7 @@ hairline edge and a faint top light.
 |---|---|---|
 | Sidebar | 268 px | 220 to 360 px; ⌘B hides it completely |
 | Chat | the rest | at least 520 px; text column up to 760 px, centred |
-| Canvas | 470 px | 360 px to 60% of the window; ⌘⇧D gives it the chat's room |
+| Canvas | 470 px, 620 px for a plan or a diff | 360 px to 60% of the window; ⌘⇧D gives it the chat's room |
 
 Sizes are remembered per window. The canvas opens when something opens in it
 and closes with its ×; reopening brings back its tabs.

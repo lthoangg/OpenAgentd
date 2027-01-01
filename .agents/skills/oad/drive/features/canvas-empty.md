@@ -19,8 +19,8 @@ opens a view or a tool. It used to list every row of that menu itself.
 
 ## How to get to it (user POV)
 
-- Open the canvas (the header's Canvas button) on a chat with no tab open,
-  or close its last tab.
+- Open the canvas (the header's Canvas button) on a chat with no tab open.
+  Closing the last tab closes the canvas; on a phone it leaves this list.
 
 ## Driving it with Playwright
 

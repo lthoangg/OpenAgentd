@@ -73,6 +73,25 @@ describe('Review dock layout', () => {
     expect(useLayoutStore.getState().dockWidth).toBe(DOCK_DEFAULT_WIDTH)
   })
 
+  it('opens at 620px for a diff, keeps that for the next tab, and leaves a width you set alone', async () => {
+    const { WorkspacePanel } = await import('@/components/WorkspacePanel')
+    const diff = { path: 'src/app.ts', key: 1 }
+    const width = () => screen.getByRole('separator', { name: 'Resize canvas' }).getAttribute('aria-valuenow')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const panel = (props: { diffRequest?: typeof diff; viewRequest?: { view: 'review'; key: number } }) => (
+      <QueryClientProvider client={client}><WorkspacePanel workspace={WORKSPACE} open centerWidth={1200} {...props} /></QueryClientProvider>
+    )
+    const { rerender } = render(panel({}))
+    await act(async () => rerender(panel({ viewRequest: { view: 'review', key: 1 } })))
+    expect(width()).toBe('478')
+    await act(async () => rerender(panel({ diffRequest: diff })))
+    expect(width()).toBe('628')
+    await act(async () => rerender(panel({ viewRequest: { view: 'review', key: 2 } })))
+    expect(width()).toBe('628')
+    act(() => useLayoutStore.getState().setDockWidth(500))
+    expect(width()).toBe('508')
+  })
+
   it('maximizes into an overlay over the chat and restores', async () => {
     const user = userEvent.setup()
     const { dock } = await renderPanel({ centerWidth: 1000 })

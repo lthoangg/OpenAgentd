@@ -30,10 +30,8 @@ export default async function terminal({ page, expect, step, seedSession, open, 
       await page.keyboard.press("Enter")
       await expect(shell.locator(".xterm-rows")).toContainText(`first-2-${run}`)
       await expect(input).toHaveValue("")
-      // Close it and the panel, so the steps below start as a user with no shell does.
+      // Close it, and the canvas with it, so the steps below start as a user with no shell does.
       await shell.getByRole("button", { name: /^Close Terminal/ }).first().click()
-      await expect(shell.locator(".xterm-rows")).toHaveCount(0)
-      await page.getByRole("button", { name: "Canvas", exact: true }).click()
       await expect(shell).toBeHidden()
     })
   }

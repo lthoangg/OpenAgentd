@@ -118,7 +118,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   268px (220–360px) and opens expanded on first run at ≥1280px, or at
   ≥1180px on a touch tablet (an iPad in landscape keeps its sidebar, as
   iPadOS apps do). The canvas is 470px (360px to 60% of the window), kept
-  in pixels; the chat keeps at least 520px.
+  in pixels; the chat keeps at least 520px. A plan or a diff widens one
+  nobody has sized to 620px, until it closes. Closing the last tab closes the
+  canvas; on a phone it leaves the page that lists what the canvas opens.
   Open/closed and sizes are per window (`sessionStorage`); the tabs per
   session (`oa.dockTabs.v1`); terminals per workspace.
   Reset Layout puts the sizes back.

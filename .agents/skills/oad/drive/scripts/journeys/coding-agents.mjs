@@ -5,7 +5,7 @@
 // Stop ends the CLI and what it started. Fake CLIs in <sandbox>/bin, first on
 // the server's PATH, stand in for the real ones.
 // Feature notes: ../../features/coding-agents.md
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync, chmodSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync, chmodSync, rmSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { dirname } from "node:path"
 
@@ -166,6 +166,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
 
   await step("Stop on a running Antigravity task ends agy and the process it started", async () => {
     const pids = `${bin}/agy.pids`
+    rmSync(pids, { force: true }) // the other width's run left its own
     await send(background(`node "${script("antigravity", "agy.mjs")}" -- "Refactor everything ${run}"`, `agy: refactor ${run}`))
     await expect(waitingLine).toBeVisible()
     await expect.poll(() => existsSync(pids) && readFileSync(pids, "utf8").includes(" "), { timeout: 10_000 }).toBe(true)

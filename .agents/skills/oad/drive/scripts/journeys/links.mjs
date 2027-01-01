@@ -36,7 +36,7 @@ export default async function links({ page, expect, step, newSessionInDemo, send
 
   if (!phone) {
     await step("the bubble's local URL opens the same Preview tab", async () => {
-      await page.getByRole("button", { name: `Close Preview ${new URL(local).host}` }).click()
+      await page.getByRole("button", { name: /^Close Preview / }).click()
       await expect(frame).toHaveCount(0)
       await bubble.getByRole("link", { name: local, exact: true }).click()
       await expect(frame).toBeVisible()

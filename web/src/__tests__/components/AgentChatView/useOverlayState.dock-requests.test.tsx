@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { useOverlayState } from '@/components/AgentChatView/useOverlayState'
+import { setCanvasCloseGuard } from '@/components/WorkspacePanel/canvas-close-guard'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
@@ -81,5 +82,23 @@ describe('useOverlayState dock requests', () => {
 
     act(() => result.current.onDockRequestHandled('launcherFocus', 1))
     expect(result.current.dockLauncherFocusKey).toBe(0)
+  })
+
+  it('asks before the canvas button or its key hides a canvas that holds unsaved input', () => {
+    let close = () => {}
+    let dirty = true
+    const remove = setCanvasCloseGuard({ dirty: () => dirty, ask: (discard) => { close = discard } })
+    const { result } = renderOverlay()
+    act(() => result.current.handleWorkspaceFiles())
+    act(() => result.current.handleWorkspaceFiles())
+    expect(result.current.workspacePanel).toBe('changed')
+    act(() => close())
+    expect(result.current.workspacePanel).toBeNull()
+
+    dirty = false
+    act(() => result.current.handleWorkspaceFiles())
+    act(() => result.current.handleWorkspaceFiles())
+    expect(result.current.workspacePanel).toBeNull()
+    remove()
   })
 })

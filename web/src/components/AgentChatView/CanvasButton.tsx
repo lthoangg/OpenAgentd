@@ -12,7 +12,6 @@
  */
 import { PanelRight } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
-import { requestCanvasClose } from '@/components/WorkspacePanel/canvas-close-guard'
 import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
 import { cn } from '@/lib/utils'
 import { changedFilesLabel, shortChangeCount, useWorkspaceChangeCount } from './useWorkspaceChangeCount'
@@ -34,7 +33,7 @@ export function CanvasButton({ open, onToggle, workspace, isChat }: { open: bool
         tooltipNote={changed}
         size="md"
         pressed={open}
-        onClick={() => { if (open) requestCanvasClose(onToggle); else onToggle() }}
+        onClick={onToggle}
         className={cn('focus-visible:ring-inset', count > 0 && 'w-auto! gap-1.5 pr-2.25! pl-2!')}
       >
         {count > 0 && <span data-canvas-change-count="" aria-hidden="true" className="font-mono text-meta tabular-nums">{shortChangeCount(count)}</span>}

@@ -336,8 +336,12 @@ export function useOverlayState({
   const handleWorkspaceFiles = useCallback(() => {
     if (workspace) {
         if (isMobile) { setMobileSidebarOpen(false); closeOtherMobileOverlays('workspace-panel') }
-        if (workspacePanel === null) moveDockRequest({ slot: 'launcherFocus', type: 'post', payload: {} })
-        setWorkspacePanel((value) => (value === null ? 'changed' : null))
+        if (workspacePanel === null) {
+          moveDockRequest({ slot: 'launcherFocus', type: 'post', payload: {} })
+          setWorkspacePanel('changed')
+        } else {
+          requestCanvasClose(() => setWorkspacePanel(null))
+        }
       } else {
         revealSidebar()
         setOpenWorkspaceDialogKey((value) => value + 1)

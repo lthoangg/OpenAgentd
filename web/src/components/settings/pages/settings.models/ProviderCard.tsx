@@ -32,7 +32,7 @@ import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } fro
 import { BaseUrlField, SaveFailure } from './ProviderFormParts'
 
 /** The header of a phone's link row or page heading; ROW_PRESS is ``ui/link-row``'s wash. */
-const HEADER = 'flex w-full min-w-0 min-h-14 items-center gap-2 px-3 py-2.5 text-left md:px-4'
+const HEADER = 'flex w-full min-w-0 min-h-12 items-center gap-2 px-3 py-2.5 text-left md:px-4'
 const ROW_PRESS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)'
 
 /**
@@ -427,7 +427,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
           {heading}
         </div>
       ) : (
-        <DisclosureButton open={expanded} controls={bodyId} onClick={toggleExpanded} className="min-h-14 items-center px-3 py-2.5 md:px-4">
+        <DisclosureButton open={expanded} controls={bodyId} onClick={toggleExpanded} className="min-h-12 items-center px-3 py-2.5 md:px-4">
           {heading}
         </DisclosureButton>
       )}
@@ -443,7 +443,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
               {' '}
               <button
                 type="button"
-                className="inline text-(--color-text) underline underline-offset-2 hover:text-(--color-accent)"
+                className="touch-hit relative inline text-(--color-text) underline underline-offset-2 hover:text-(--color-accent)"
                 onClick={() => void openExternalUrl(provider.docs_url)}
               >
                 Docs<span aria-hidden="true"> ↗</span><span className="sr-only"> for {provider.label}</span>
@@ -453,14 +453,13 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
         </p>
         <div className="flex shrink-0 items-center gap-1">
           {canTestStored && (
-            <Button type="button" size="sm" variant="quiet" onClick={handleListModels} pending={listing}>
+            <Button type="button" variant="quiet" onClick={handleListModels} pending={listing}>
               Test
             </Button>
           )}
           {(isConnected || isConfiguredButUnreachable) && (
             <Button
               type="button"
-              size="sm"
               variant="quiet"
               onClick={() => void handleDisconnect(!provider.is_disconnected)}
               pending={disconnectMutation.isPending}
@@ -489,7 +488,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
                   onChange={(event) => setKeyLabel(event.target.value)}
                   placeholder="Name (e.g. Work)"
                   autoComplete="off"
-                  className="h-9 text-xs"
+                  className="text-xs"
                 />
               </label>
             )}
@@ -508,12 +507,11 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
                     : primaryCredential?.placeholder || (provider.is_configured ? 'Enter a new key to replace current key' : 'Paste API key')
                 }
                 autoComplete="off"
-                className="h-9 font-mono text-xs"
+                className="font-mono text-xs"
               />
             </label>
             <Button
               type="button"
-              size="sm"
               variant="primary"
               className="col-span-2 w-full sm:col-span-1 sm:w-auto"
               onClick={() => { void handleSaveChecked() }}
@@ -571,14 +569,13 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
         )}
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {hasStoredAccounts ? (
-            <Button type="button" size="sm" className="w-full sm:w-auto" onClick={() => signIn()}>
+            <Button type="button" className="w-full sm:w-auto" onClick={() => signIn()}>
               Add account
             </Button>
           ) : hasSavedCredentials ? (
             <>
               <Button
                 type="button"
-                size="sm"
                 className="w-full sm:w-auto"
                 onClick={() => signIn()}
               >
@@ -586,7 +583,6 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
               </Button>
               <Button
                 type="button"
-                size="sm"
                 variant="quiet"
                 className="w-full sm:w-auto text-(--color-error) hover:text-(--color-error)"
                 onClick={() => setConfirmSignOut(true)}
@@ -606,7 +602,6 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
           ) : (
             <Button
               type="button"
-              size="sm"
               className="w-full sm:w-auto"
               onClick={() => signIn()}
             >
@@ -647,13 +642,12 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
               }}
               placeholder="Leave blank if the server needs no key"
               autoComplete="off"
-              className="h-9 font-mono text-xs"
+              className="font-mono text-xs"
             />
           </Field>
           <div className="flex justify-end">
             <Button
               type="button"
-              size="sm"
               variant="primary"
               onClick={() => { void handleSaveChecked() }}
               disabled={saveBusy || !canSave}
@@ -693,7 +687,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
                     placeholder={credential.placeholder}
                     autoComplete="off"
                     aria-describedby={credential.help ? `${bodyId}-${credential.name}-help` : undefined}
-                    className="h-9 font-mono text-xs"
+                    className="font-mono text-xs"
                     spellCheck={false}
                   />
                 {credential.help && (
@@ -704,7 +698,7 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
                         {' '}
                         <button
                           type="button"
-                          className="inline-flex items-center gap-0.5 text-(--color-text) underline underline-offset-2 hover:text-(--color-accent)"
+                          className="touch-hit relative inline-flex items-center gap-0.5 text-(--color-text) underline underline-offset-2 hover:text-(--color-accent)"
                           onClick={() => void openExternalUrl(credential.help_url!)}
                         >
                           Open<span className="sr-only"> where to get the {credential.label}</span>
@@ -719,7 +713,6 @@ export function ProviderCard({ provider, defaultExpanded = true, expanded: expan
           <div className="flex pt-1 sm:justify-end">
             <Button
               type="button"
-              size="sm"
               variant="primary"
               className="w-full sm:w-auto"
               onClick={() => { void handleSaveChecked() }}

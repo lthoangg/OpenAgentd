@@ -235,10 +235,10 @@ function RenameForm({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
         onKeyDown={(e) => {
           if (e.key === 'Escape') setRenaming(null)
         }}
-        className="h-7 max-w-56 text-xs pointer-coarse:h-9"
+        className="max-w-56 text-xs pointer-coarse:h-9"
       />
-      <Button type="button" size="sm" variant="quiet" onClick={() => setRenaming(null)}>Cancel</Button>
-      <Button type="submit" size="sm" variant="primary">Save</Button>
+      <Button type="button" variant="quiet" onClick={() => setRenaming(null)}>Cancel</Button>
+      <Button type="submit" variant="primary">Save</Button>
     </form>
   )
 }
@@ -306,7 +306,7 @@ function ManageMenu({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
       aria-label={`More actions for ${c.label || c.id}`}
       trigger={<MoreHorizontal size={14} aria-hidden="true" />}
       align="end"
-      className="h-7 min-w-0 gap-1 bg-transparent px-1.5 text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+      className="min-w-0 gap-1 bg-transparent px-1.5 text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
     >
       {items}
     </Dropdown>
@@ -359,10 +359,10 @@ function CredentialRow({
         <>
           {refresh}
           {needsReconnect && ctx.onReconnect && (
-            <Button type="button" size="sm" variant="primary" onClick={() => ctx.onReconnect?.(c.id)}>Reconnect</Button>
+            <Button type="button" variant="primary" onClick={() => ctx.onReconnect?.(c.id)}>Reconnect</Button>
           )}
           {c.disabled && (
-            <Button type="button" size="sm" variant="quiet" onClick={() => ctx.toggle(c)}>Show</Button>
+            <Button type="button" variant="quiet" onClick={() => ctx.toggle(c)}>Show</Button>
           )}
           <ManageMenu c={c} ctx={ctx} />
         </>

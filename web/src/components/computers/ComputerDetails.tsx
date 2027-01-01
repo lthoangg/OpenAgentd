@@ -53,7 +53,7 @@ export function deviceFacts(device: {
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-9 items-center gap-3 py-1.5">
+    <div className="flex min-h-11 items-center gap-3 py-1.5">
       <dt className={cn('w-20 shrink-0', TEXT.hint)}>{label}</dt>
       <dd className="flex min-w-0 flex-1 items-center gap-2">{children}</dd>
     </div>
@@ -121,7 +121,7 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
               <>
                 <span className="min-w-0 flex-1 truncate text-sm text-(--color-text)"><bdi>{shownName}</bdi></span>
                 {rename ? (
-                  <Button type="button" variant="secondary" size="sm" onClick={() => move({ type: 'edit', name: rename.name })}>Rename</Button>
+                  <Button type="button" variant="secondary" onClick={() => move({ type: 'edit', name: rename.name })}>Rename</Button>
                 ) : null}
               </>
             ) : (
@@ -146,8 +146,8 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
                   }}
                 />
                 <ActionRow className="shrink-0 flex-nowrap">
-                  <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={() => move({ type: 'cancel' })}>Cancel</Button>
-                  <Button type="button" variant="primary" size="sm" disabled={saving} onClick={() => void save()}>Save</Button>
+                  <Button type="button" variant="quiet" disabled={saving} onClick={() => move({ type: 'cancel' })}>Cancel</Button>
+                  <Button type="button" variant="primary" disabled={saving} onClick={() => void save()}>Save</Button>
                 </ActionRow>
               </>
             )}

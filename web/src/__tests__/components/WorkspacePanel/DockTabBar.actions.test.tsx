@@ -78,7 +78,7 @@ describe('tab strip actions', () => {
     for (const button of buttons) {
       expect(button.hasAttribute('data-icon-button')).toBe(true)
       expect(button.querySelector('svg')?.getAttribute('width')).toBe('14')
-      expect(button.className).toContain('size-7')
+      expect(button.className).toContain('size-8')
     }
     const close = container.querySelector('[data-dock-tab="a"] [data-dock-tab-close]')!
     expect(close.querySelector('svg')?.getAttribute('width')).toBe('14')

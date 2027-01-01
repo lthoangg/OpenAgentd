@@ -203,7 +203,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
                   tone="warning"
                   title="Needs sign-in"
                   action={
-                    <Button variant="secondary" size="sm"
+                    <Button variant="secondary"
                       onClick={handleConnectOAuth} disabled={connectOAuthMut.isPending || !server.enabled}>
                       {connectOAuthMut.isPending ? 'Signing in…' : 'Sign in'}
                     </Button>
@@ -362,7 +362,7 @@ function PluginServerConfig({ server, plugin }: { server: ServerStatus; plugin: 
         </PanelRow>
       )}
       <PanelRow label="Turn on or off" description="It goes on and off with its plugin.">
-        <Button variant="secondary" size="sm" onClick={() => setSection('plugins')}>Open plugins</Button>
+        <Button variant="secondary" onClick={() => setSection('plugins')}>Open plugins</Button>
       </PanelRow>
     </PanelSection>
   )
@@ -404,9 +404,9 @@ function ProjectServerConfig({
           : 'Allowed for this workspace. Revoking stops it; it asks again before it runs.'}
       >
         {waiting ? (
-          <Button variant="secondary" size="sm" disabled={pending} onClick={() => onApproval(true)}>Allow</Button>
+          <Button variant="secondary" disabled={pending} onClick={() => onApproval(true)}>Allow</Button>
         ) : (
-          <Button variant="secondary" size="sm" disabled={pending} onClick={() => onApproval(false)}>Revoke</Button>
+          <Button variant="secondary" disabled={pending} onClick={() => onApproval(false)}>Revoke</Button>
         )}
       </PanelRow>
     </PanelSection>
@@ -447,7 +447,7 @@ function RestartCard({
         }
       >
         <Button
-          variant="secondary" size="sm"
+          variant="secondary"
           onClick={onRestart} disabled={!enabled} pending={pending}
           aria-label={pending ? 'Restarting' : 'Restart connector'}
         >
@@ -456,7 +456,7 @@ function RestartCard({
       </PanelRow>
       {signOut && (
         <PanelRow label="Sign out" description="Forgets this sign-in. The connector stays; sign in again to use it.">
-          <Button variant="secondary" size="sm" onClick={signOut.run} pending={signOut.pending}>
+          <Button variant="secondary" onClick={signOut.run} pending={signOut.pending}>
             {signOut.pending ? 'Signing out…' : 'Sign out'}
           </Button>
         </PanelRow>

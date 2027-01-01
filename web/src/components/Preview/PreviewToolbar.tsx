@@ -148,7 +148,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
         // A phone's button is plain like the tools beside it, and takes the
         // pressed keycap fill while a fixed size is chosen: the page is then
         // not at the phone's own width.
-        className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !props.fixedSize && 'bg-transparent! text-(--color-text-muted)!') : 'h-7 shrink-0 gap-1 rounded-md px-1.5 text-meta'}
+        className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !props.fixedSize && 'bg-transparent! text-(--color-text-muted)!') : 'shrink-0 gap-1 rounded-md px-1.5 text-meta'}
         trigger={null}
         // The icon always; the size's name once the panel has room for it.
         renderValue={() => (
@@ -196,7 +196,7 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
             align="end"
             dense
             trigger={<MoreHorizontal size={14} aria-hidden="true" />}
-            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>svg]:hidden')}
+            className={cn(buttonVariants({ variant: 'quiet', size: 'icon' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>svg]:hidden')}
             panelClassName="w-56"
           >
             <DropdownItem onSelect={props.onToggleConsole}>{props.consoleOpen ? 'Hide console' : props.consoleLabel}</DropdownItem>

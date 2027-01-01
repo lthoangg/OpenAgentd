@@ -258,15 +258,15 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       {isLiveGoal(goal) && (
         <div className="flex flex-wrap gap-2">
           {goal.status === 'active' ? (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => onAction('pause')} title="Let the current turn finish, then start no new one">
+            <Button variant="primary" disabled={busy} onClick={() => onAction('pause')} title="Let the current turn finish, then start no new one">
               Pause
             </Button>
           ) : (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => onAction('resume')}>
+            <Button variant="primary" disabled={busy} onClick={() => onAction('resume')}>
               Resume
             </Button>
           )}
-          <Button size="sm" variant="danger" disabled={busy} onClick={() => onAction('clear')}>
+          <Button variant="danger" disabled={busy} onClick={() => onAction('clear')}>
             Clear goal
           </Button>
         </div>

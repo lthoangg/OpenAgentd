@@ -21,7 +21,7 @@ export function EditorDeleteRow({ thing, description, onDelete, pending = false 
   return (
     <SectionCard className="mt-6 md:mt-8" data-editor-delete="">
       <PanelRow label={`Delete ${thing}`} description={description}>
-        <Button variant="danger" size="sm" onClick={onDelete} disabled={pending}>
+        <Button variant="danger" onClick={onDelete} disabled={pending}>
           {pending ? 'Deleting…' : 'Delete…'}
         </Button>
       </PanelRow>

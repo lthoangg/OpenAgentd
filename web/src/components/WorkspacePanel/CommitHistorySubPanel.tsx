@@ -161,8 +161,7 @@ function CommitHistorySubPanelView({
       {gitHistory.hasNextPage && (
         <div className="px-3 pb-3">
           <Button
-            size="sm"
-            className="w-full min-h-9 md:min-h-8"
+            className="w-full md:min-h-8"
             disabled={gitHistory.isFetchingNextPage}
             onClick={() => void gitHistory.fetchNextPage()}
           >

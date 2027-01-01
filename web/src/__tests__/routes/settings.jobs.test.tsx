@@ -158,7 +158,7 @@ describe('Sessions settings: Titles', () => {
     renderPage(<TitlesSettingsPage />)
 
     const enabled = await screen.findByRole('switch', { name: /name sessions automatically/i })
-    expect(enabled.closest('[class~="min-h-(--phone-control)"]')).not.toBeNull()
+    expect(enabled.closest('[class~="min-h-(--phone-row)"]')).not.toBeNull()
     expect(document.querySelector(`label[for="${enabled.id}"]`)?.textContent).toMatch(/name sessions automatically/i)
 
     fireEvent.click(screen.getByRole('switch', { name: /rename after a summary/i }))

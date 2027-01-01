@@ -37,13 +37,13 @@ export function JoinWithLink({ onJoin, busy, hint }: { onJoin: (link: string) =>
           placeholder={`${INVITE_PREFIX}…`}
           value={link}
           onChange={(event) => setLink(event.target.value)}
-          className="h-9 font-mono"
+          className="font-mono"
         />
       </Field>
       {trimmed !== '' && !looksRight && (
         <p role="alert" className="text-xs text-(--color-error)">That is not an invitation link. Copy it again from the inviting device.</p>
       )}
-      <Button type="submit" variant="primary" size="sm" disabled={busy || !looksRight}>Join</Button>
+      <Button type="submit" variant="primary" disabled={busy || !looksRight}>Join</Button>
     </form>
   )
 }

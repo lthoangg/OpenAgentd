@@ -243,16 +243,16 @@ function UpdatesSection() {
           </>
         }
       >
-        <Button size="sm" variant="secondary" pending={pending && action === 'check'} disabled={pending} onClick={() => void onCheck()}>
+        <Button variant="secondary" pending={pending && action === 'check'} disabled={pending} onClick={() => void onCheck()}>
           Check for updates
         </Button>
         {status?.status === 'available' && mobile ? (
-          <Button size="sm" variant="primary" pending={pending && action === 'download'} disabled={pending} onClick={() => void onDownload()}>
+          <Button variant="primary" pending={pending && action === 'download'} disabled={pending} onClick={() => void onDownload()}>
             Download
           </Button>
         ) : null}
         {status?.status === 'downloaded' ? (
-          <Button size="sm" variant="primary" disabled={pending} onClick={() => setConfirmRestart(true)}>
+          <Button variant="primary" disabled={pending} onClick={() => setConfirmRestart(true)}>
             {mobile ? 'Install update…' : 'Restart to update…'}
           </Button>
         ) : null}
@@ -365,7 +365,7 @@ function GettingStartedSection() {
   return (
     <PanelSection title="Getting started" flush>
       <PanelRow label="Take the intro again" description="Pick how you use OpenAgentd, then see the tips.">
-        <Button type="button" size="sm" variant="secondary" onClick={show}>Show again</Button>
+        <Button type="button" variant="secondary" onClick={show}>Show again</Button>
       </PanelRow>
     </PanelSection>
   )

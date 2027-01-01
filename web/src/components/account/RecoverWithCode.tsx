@@ -65,15 +65,15 @@ export function RecoverWithCode({ busy, onRecover, onCancel, device }: {
           placeholder="XXXX-XXXX-…"
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          className="h-9 font-mono"
+          className="font-mono"
         />
       </Field>
       {trimmed !== '' && !ok && (
         <p role="alert" className="text-xs text-(--color-error)">A recovery code is 13 groups of 4 letters and digits.</p>
       )}
       <ActionRow>
-        {onCancel && <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>}
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !ok}>Continue</Button>
+        {onCancel && <Button disabled={busy} onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" variant="primary" disabled={busy || !ok}>Continue</Button>
       </ActionRow>
     </form>
   )
@@ -89,7 +89,7 @@ export function RecoveredNote({ device, onDone, busy }: { device: string; onDone
           them here.
         </p>
         <p>Your recovery code stays the same. Keep it somewhere safe.</p>
-        <div><Button variant="primary" size="sm" disabled={busy} onClick={onDone}>OK</Button></div>
+        <div><Button variant="primary" disabled={busy} onClick={onDone}>OK</Button></div>
       </Body>
     </Callout>
   )

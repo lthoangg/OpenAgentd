@@ -8,7 +8,7 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 operations share one row: the content on the left, then right-aligned
 tabular mono numbers (`33 ms`, `2.4 s`, `exit 1`), so values line up down the
 transcript. The numbers take only the width they need, and the target is cut
-only when the row is full. 28px, 36px on touch. No icon gutter: the real
+only when the row is full. 32px, 36px on touch, 44px on a phone. No icon gutter: the real
 tool name in mono leads (`shell`, `read`, `team`), then the target in
 mono, then a short result summary in muted sans. A file edit's lines
 added and removed (`+12 −3`) follow its target; its time stays in the
@@ -132,8 +132,8 @@ says how the next message runs:
 [+•] [model · Level · Account ▾] (ring)          (mic)  [Send]
 ```
 
-Every control in the deck is one height, the same steps as Send: 28px on
-desktop, 32px in a narrow mouse window, 36px on touch. The run chip and the
+Every control in the deck is one height, the same steps as Send: 32px under
+a mouse, 36px on touch. The run chip and the
 ring sit by the "+" at every width, away from Send; only the microphone
 is beside it. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's

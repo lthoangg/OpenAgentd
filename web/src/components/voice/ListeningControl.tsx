@@ -42,7 +42,7 @@ export function ListeningControl({ dictation, keepKeyboard, refocusAfterTap, sto
   const [other] = others
 
   return (
-    <span role="group" aria-label="Voice input" data-voice-control="" className="flex h-7 w-75 min-w-40 shrink-9999 items-center rounded-full bg-(--bg-key) pointer-coarse:h-8 phone:w-auto phone:flex-1 phone:shrink">
+    <span role="group" aria-label="Voice input" data-voice-control="" className="flex h-8 w-75 min-w-40 shrink-9999 items-center rounded-full bg-(--bg-key) pointer-coarse:h-9 phone:w-auto phone:flex-1 phone:shrink">
       <button
         type="button"
         {...keepKeyboard}

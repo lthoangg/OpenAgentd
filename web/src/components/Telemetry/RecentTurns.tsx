@@ -66,7 +66,7 @@ export function RecentTurns({
       {status === 'error' && turns.length === 0 ? (
         <div role="alert" className="flex flex-col items-center gap-2 px-3 py-6 text-center">
           <p className="text-xs text-(--color-text-muted)">Couldn&apos;t load turns. Check the server connection.</p>
-          <Button type="button" size="sm" onClick={onRetry}>Retry</Button>
+          <Button type="button" onClick={onRetry}>Retry</Button>
         </div>
       ) : status === 'pending' && turns.length === 0 ? (
         <div aria-busy="true" aria-label="Loading turns" className="flex flex-col gap-2 p-3">
@@ -119,7 +119,7 @@ export function RecentTurns({
               Showing {formatCompact(turns.length)} of {formatCompact(total)} turns
             </span>
             {hasMore && (
-              <Button type="button" size="sm" variant="quiet" onClick={onLoadMore} pending={loadingMore}>
+              <Button type="button" variant="quiet" onClick={onLoadMore} pending={loadingMore}>
                 {`Show ${Math.min(25, Math.max(0, total - turns.length)) || 25} more`}
               </Button>
             )}
@@ -220,7 +220,7 @@ function TurnCard({
         type="button"
         onClick={() => onOpen(turn.trace_id)}
         aria-label={`Open turn from ${when}${turn.error ? ', failed' : ''}`}
-        className="flex min-h-14 w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:-outline-offset-2"
+        className="flex min-h-12 w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:-outline-offset-2"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-(--color-text-muted) tabular-nums">

@@ -42,7 +42,7 @@ export function PanelLinkRow({ label, hint, count, leading, external = false, la
       type={type}
       data-focus-ring="inset"
       data-link-row=""
-      className={cn('flex min-h-(--phone-control) w-full items-center gap-3 px-4 py-2.5 text-left', CARD_ROW_SURFACE, className)}
+      className={cn('flex min-h-(--phone-row) w-full items-center gap-3 px-4 py-2.5 text-left', CARD_ROW_SURFACE, className)}
       {...props}
     >
       {leading}

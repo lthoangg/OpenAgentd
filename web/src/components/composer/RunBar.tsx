@@ -104,7 +104,7 @@ export function RunBar() {
   // (and takes no room) between runs. Its height sits on the inner box, so
   // that is what slides.
   return (
-    <Collapsible open={shown} data-run-bar="" className="min-w-0 flex-1" innerClassName="flex min-h-7 items-center gap-2 pb-1 text-meta text-(--color-text-muted) tabular-nums">
+    <Collapsible open={shown} data-run-bar="" className="min-w-0 flex-1" innerClassName="flex min-h-6 items-center gap-2 pb-1 text-meta text-(--color-text-muted) tabular-nums">
       <span className="flex size-3 shrink-0 items-center justify-center">
         {waiting ? <WaitingDot /> : <LiveMark label={simple ? 'Working' : 'Running'} />}
       </span>
@@ -126,7 +126,7 @@ function WaitingDot() {
  */
 export function PhoneStatusLine({ children }: { children: React.ReactNode }) {
   return (
-    <div data-phone-status-line="" className="flex items-center gap-2 px-3 has-[[data-btw-pill]]:min-h-7 has-[[data-btw-pill]]:pb-1 empty:hidden">
+    <div data-phone-status-line="" className="flex items-center gap-2 px-3 has-[[data-btw-pill]]:min-h-6 has-[[data-btw-pill]]:pb-1 empty:hidden">
       {children}
     </div>
   )

@@ -131,14 +131,14 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             aria-pressed={dragging}
             title="Drag to reorder"
             className={cn(
-              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-muted) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-7',
+              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-muted) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-8',
               dragging && 'bg-(--bg-key) text-(--color-text)',
             )}
           >
             <GripVertical aria-hidden className="size-4" />
           </button>
         ) : (
-          <span aria-hidden className="-ml-1.5 size-9 shrink-0 md:size-7" />
+          <span aria-hidden className="-ml-1.5 size-9 shrink-0 md:size-8" />
         )}
         <RankBadge rank={rank} />
         <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
@@ -153,7 +153,6 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         <div className="flex shrink-0 items-center gap-2 md:gap-3">
           <Button
             type="button"
-            size="sm"
             variant="quiet"
             disabled={test.running || (source.kind === 'provider' && !source.model && !model)}
             onClick={() => void test.run({ source: source.id, model: source.kind === 'provider' && model ? model : undefined })}
@@ -189,7 +188,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
         <div className={cn('-mt-1', INDENT)}>
-          <Button type="button" size="sm" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
+          <Button type="button" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>

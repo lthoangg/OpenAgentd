@@ -28,11 +28,11 @@ export function listRowClass({ current = false }: { current?: boolean } = {}): s
  * `:focus-visible` one.
  */
 export const ROW_ACTION =
-  'flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:active:bg-(--bg-key) phone:size-(--phone-control)'
+  'flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:active:bg-(--bg-key) phone:size-(--phone-row)'
 
 /** A text action inside a list row (e.g. "Show all"), sized like `ROW_ACTION`. */
 export const ROW_TEXT_ACTION =
-  'inline-flex h-6 shrink-0 items-center rounded-md px-2 text-meta text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-2.5 phone:h-(--phone-control)'
+  'inline-flex h-6 shrink-0 items-center rounded-md px-2 text-meta text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-2.5 phone:h-(--phone-row)'
 
 /**
  * A count chip in a row (subagents, worktrees): a 20px mono pill on a soft
@@ -41,7 +41,7 @@ export const ROW_TEXT_ACTION =
  * grows the pill itself to the row's height.
  */
 export function rowChipClass(active = false): string {
-  return `relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-fine:before:absolute pointer-fine:before:inset-x-0 pointer-fine:before:-inset-y-0.5 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center pointer-coarse:rounded-md pointer-coarse:px-2.5 phone:h-(--phone-control) phone:min-w-(--phone-control) ${
+  return `relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-fine:before:absolute pointer-fine:before:inset-x-0 pointer-fine:before:-inset-y-0.5 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center pointer-coarse:rounded-md pointer-coarse:px-2.5 phone:h-(--phone-row) phone:min-w-(--phone-row) ${
     active ? 'bg-(--bg-key) text-(--color-text)' : 'bg-(--bg-key) text-(--color-text-muted)'
   }`
 }

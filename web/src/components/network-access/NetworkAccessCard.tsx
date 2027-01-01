@@ -74,7 +74,7 @@ export function FirewallHint({ os, port }: { os: OS; port: number }) {
       {hint.commands.map((command) => (
         <div key={command} className="flex items-center gap-2">
           <code className={CODE_BOX}>{command}</code>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void copy(command)} aria-label={`Copy ${command}`}>
+          <Button type="button" variant="secondary" onClick={() => void copy(command)} aria-label={`Copy ${command}`}>
             Copy
           </Button>
         </div>
@@ -261,7 +261,7 @@ export function NetworkAccessCard({ extraRows }: {
               if (networkError === PORT_RANGE_ERROR) setNetworkError(null)
             }}
             inputMode="numeric"
-            className="h-9 w-28 font-mono"
+            className="w-28 font-mono"
             disabled={pending || switchOn}
           />
         </PanelRow>
@@ -287,7 +287,7 @@ export function NetworkAccessCard({ extraRows }: {
                   status.lan_urls.map((url) => (
                     <div key={url} className="flex items-center gap-2">
                       <code className={CODE_BOX}>{url}</code>
-                      <Button type="button" variant="secondary" size="sm" onClick={() => void copy(url)} aria-label={`Copy ${url}`}>
+                      <Button type="button" variant="secondary" onClick={() => void copy(url)} aria-label={`Copy ${url}`}>
                         Copy
                       </Button>
                     </div>
@@ -300,7 +300,6 @@ export function NetworkAccessCard({ extraRows }: {
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   onClick={() => void toggleQr()}
                   disabled={pending || !status?.lan_urls.length}
                 >
@@ -328,13 +327,13 @@ export function NetworkAccessCard({ extraRows }: {
                     {revealedKey ?? '••••••••••••••••'}
                   </code>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <Button type="button" variant="secondary" size="sm" onClick={() => void toggleReveal()} disabled={pending}>
+                    <Button type="button" variant="secondary" onClick={() => void toggleReveal()} disabled={pending}>
                       {revealedKey ? 'Hide' : 'Show'}
                     </Button>
-                    <Button type="button" variant="secondary" size="sm" onClick={() => void copyKey()} disabled={pending} aria-label="Copy key">
+                    <Button type="button" variant="secondary" onClick={() => void copyKey()} disabled={pending} aria-label="Copy key">
                       Copy
                     </Button>
-                    <Button type="button" variant="danger" size="sm" onClick={() => setConfirmKey({ next: null })} disabled={pending}>
+                    <Button type="button" variant="danger" onClick={() => setConfirmKey({ next: null })} disabled={pending}>
                       Regenerate…
                     </Button>
                   </div>
@@ -347,14 +346,12 @@ export function NetworkAccessCard({ extraRows }: {
                     onChange={(event) => setCustomKey(event.target.value)}
                     placeholder="Or use your own key (16+ characters)"
                     type="password"
-                    className="h-9 min-w-0 flex-1"
+                    className="min-w-0 flex-1"
                     disabled={pending}
                   />
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
-                    className="h-9"
                     onClick={() => setConfirmKey({ next: customKey })}
                     disabled={pending || customKey.trim().length === 0}
                   >

@@ -10,7 +10,7 @@ import { CloseButton } from '@/components/ui/close-button'
 
 /** A ghost icon button sized for a find bar (also the terminal bar's Match case). */
 export function FindBarButton(props: Omit<ButtonProps, 'variant' | 'size'>) {
-  return <Button type="button" variant="quiet" size="icon-dense" {...props} />
+  return <Button type="button" variant="quiet" size="icon" {...props} />
 }
 
 export function FindBarButtons({ onPrevious, onNext, onClose, stepDisabled }: {
@@ -28,7 +28,7 @@ export function FindBarButtons({ onPrevious, onNext, onClose, stepDisabled }: {
       <FindBarButton onClick={onNext} disabled={stepDisabled} aria-label="Next match" aria-keyshortcuts="Enter">
         <ChevronDown size={14} aria-hidden="true" />
       </FindBarButton>
-      <CloseButton size="icon-dense" label="Close find" onClick={onClose} />
+      <CloseButton size="icon" label="Close find" onClick={onClose} />
     </>
   )
 }

@@ -19,7 +19,7 @@ export function ProblemStrip({ strip }: { strip: Problem }) {
     <div
       role={strip.severity === 'info' ? 'status' : 'alert'}
       data-problem-strip={strip.severity}
-      className={cn('mx-3 mt-2.5 flex min-h-9 shrink-0 items-center gap-2.5 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-1 rounded-(--radius-control) py-1 pr-1.5 pl-3 text-xs', TONE[strip.severity])}
+      className={cn('mx-3 mt-2.5 flex min-h-8 shrink-0 items-center gap-2.5 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-1 rounded-(--radius-control) py-1 pr-1.5 pl-3 text-xs', TONE[strip.severity])}
     >
       {strip.busy && (
         <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-[1.5px] border-current border-t-transparent motion-safe:animate-spin" />

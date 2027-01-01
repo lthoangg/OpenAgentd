@@ -72,7 +72,7 @@ export function TraceView({
           ? `It isn't in the last ${days === 1 ? '24 hours' : `${days} days`}. It may be older, or already removed by Settings → Sessions.`
           : 'It may have been removed by Settings → Sessions.'}
         action={days < 90 && (
-          <Button size="sm" variant="secondary" onClick={() => setDays(90)}>
+          <Button variant="secondary" onClick={() => setDays(90)}>
             Search the last 90 days
           </Button>
         )}
@@ -96,7 +96,7 @@ export function TraceView({
               <CopyButton label="Copy trace ID" text={traceId} size="toolbar" />
             </span>
             {summary.sessionId && onOpenSession && (
-              <Button size="sm" variant="secondary" onClick={() => onOpenSession(summary.sessionId!)}>
+              <Button variant="secondary" onClick={() => onOpenSession(summary.sessionId!)}>
                 Open session
               </Button>
             )}

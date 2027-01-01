@@ -89,7 +89,7 @@ export function DirectSessionsRow() {
         <div className="flex items-start gap-2 px-4 py-3">
           <Callout tone="error" role="alert">{error}</Callout>
           {directSessions.kind === 'failed' ? (
-            <Button variant="secondary" size="sm" onClick={() => send({ type: 'load' })}>Retry</Button>
+            <Button variant="secondary" onClick={() => send({ type: 'load' })}>Retry</Button>
           ) : null}
         </div>
       ) : null}

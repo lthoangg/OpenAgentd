@@ -100,6 +100,6 @@ describe('MemorySettingsPage on a phone', () => {
     const section = screen.getByRole('heading', { name: 'Pages' }).closest('section')!
     expect(within(section).getByRole('button', { name: 'New page' })).toBeTruthy()
     const row = within(section).getByRole('button', { name: /^topics\/db\.md/ })
-    expect(row.className).toContain('min-h-(--phone-control)')
+    expect(row.className).toContain('min-h-(--phone-row)')
   })
 })

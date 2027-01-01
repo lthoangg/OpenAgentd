@@ -121,7 +121,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
         onKeyDown={(event) => {
           if (open && event.key === 'Tab' && !isImeComposing(event.nativeEvent)) closeOnTab(event)
         }}
-        className={cn(buttonVariants({ variant: 'secondary', size: 'trigger' }), 'justify-between pointer-coarse:min-h-9')}
+        className={cn(buttonVariants({ variant: 'secondary', size: 'trigger' }), 'justify-between')}
       >
         <span className="min-w-0 flex-1 truncate text-left">{valueName}</span>
         <ChevronDown size={12} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')} />
@@ -146,7 +146,7 @@ function ThemeSelect({ label, value, valueName, options, onChange }: {
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="h-7 w-full bg-transparent text-xs text-(--color-text) placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control)"
+            className="h-8 w-full bg-transparent text-xs text-(--color-text) placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-row)"
           />
         </div>
         <div ref={listRef} id={listId} role="listbox" aria-label={label} className="max-h-72 scroll-y pt-1">

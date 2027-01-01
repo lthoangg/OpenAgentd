@@ -262,7 +262,7 @@ export function PlanReviewCard({
     // the tab nor the composer's strip is on screen.
     return (
       <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
-        <div className="flex min-h-9 items-center gap-3 py-1 pr-1.5 pl-3">
+        <div className="flex min-h-8 items-center gap-3 py-1 pr-1.5 pl-3">
           <span className="min-w-0 flex-1 truncate text-xs text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
           {delta(false)}
           {!shownElsewhere && openPlan}

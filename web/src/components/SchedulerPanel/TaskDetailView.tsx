@@ -146,15 +146,14 @@ export function TaskDetailView({
           </div>
           {/* A phone has one row of actions, the bottom bar, and Delete at the page's end. */}
           {!isMobile && <div className="flex shrink-0 items-center gap-1.5">
-            <Button type="button" size="sm" onClick={triggerTask} pending={triggerMutation.isPending}>
+            <Button type="button" onClick={triggerTask} pending={triggerMutation.isPending}>
               Run now
             </Button>
-            <Button type="button" size="sm" onClick={actions.edit}>
+            <Button type="button" onClick={actions.edit}>
               Edit
             </Button>
             <IconButton
               label="More actions"
-              size="md"
               aria-haspopup="menu"
               onClick={(event) => actions.openMenu(taskActionsMenuPoint(event.currentTarget))}
             >
@@ -177,7 +176,7 @@ export function TaskDetailView({
             role="status"
             title={stoppedByFailure ? 'Stopped: its last run failed' : 'Last run failed'}
             action={stoppedByFailure ? (
-              <Button type="button" size="sm" onClick={triggerTask} pending={triggerMutation.isPending}>Run again</Button>
+              <Button type="button" onClick={triggerTask} pending={triggerMutation.isPending}>Run again</Button>
             ) : undefined}
           >
             <p className="whitespace-pre-wrap break-words font-mono">{task.last_error}</p>
@@ -313,7 +312,7 @@ function DetailRow({ label, long = false, children }: { label: string; long?: bo
       className={
         long
           ? // COMPACT_ROW geometry, stacked below md (`cn` does not merge, so not layered on it).
-            'flex min-h-(--phone-control) flex-col gap-1 px-4 py-2.5 md:flex-row md:items-center md:justify-between md:gap-3'
+            'flex min-h-(--phone-row) flex-col gap-1 px-4 py-2.5 md:flex-row md:items-center md:justify-between md:gap-3'
           : cn(COMPACT_ROW, 'justify-between')
       }
     >

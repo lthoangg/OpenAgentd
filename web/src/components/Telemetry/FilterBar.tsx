@@ -126,7 +126,7 @@ export function FilterBar({
             </>
           )}
           trigger="All workspaces"
-          className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
+          className="h-8 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
         >
           <DropdownItem value={ALL}>All workspaces</DropdownItem>
           {workspaces.map(({ path, label, depth }) => (
@@ -150,7 +150,7 @@ export function FilterBar({
             </>
           )}
           trigger="All models"
-          className="h-7 max-w-64 shrink-0 text-xs pointer-coarse:min-h-9"
+          className="h-8 max-w-64 shrink-0 text-xs pointer-coarse:min-h-9"
         >
           <DropdownItem value={ALL}>All models</DropdownItem>
           {models.map((pm) => (
@@ -162,7 +162,7 @@ export function FilterBar({
       )}
 
       {session !== null && (
-        <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-control bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text) pointer-coarse:min-h-9">
+        <span className="flex h-8 max-w-64 shrink-0 items-center gap-1 rounded-control bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text) pointer-coarse:min-h-9">
           <span className="text-(--color-text-muted)">Session</span>
           {sessionLabel ? <span className="min-w-0 truncate">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the session's title" tone="filled" className="h-3 w-20" />}
           <IconButton label="Remove session filter" size="xs" onClick={() => onSessionChange(null)}>
@@ -175,18 +175,17 @@ export function FilterBar({
         // A toggle among pickers: it wears their wash at rest and the
         // selection fill when on, so it never reads as a bare label.
         <Button
-          size="sm"
           variant="secondary"
           aria-pressed={errorsOnly}
           onClick={() => onErrorsOnlyChange(!errorsOnly)}
-          className={cn('h-7 shrink-0 pointer-coarse:min-h-9', errorsOnly && 'bg-(--color-fill-selected) hover:bg-(--color-fill-selected)')}
+          className={cn('shrink-0', errorsOnly && 'bg-(--color-fill-selected) hover:bg-(--color-fill-selected)')}
         >
           Failed only
         </Button>
       )}
 
       {filtered && (
-        <Button size="sm" variant="quiet" onClick={onClear} className="h-7 shrink-0 pointer-coarse:min-h-9">
+        <Button variant="quiet" onClick={onClear} className="shrink-0">
           Clear filters
         </Button>
       )}
@@ -198,7 +197,6 @@ export function FilterBar({
       <span className="text-meta text-(--color-text-muted) max-sm:sr-only" aria-hidden="true">Range</span>
       <SegmentedControl
         label="Time range"
-        size={phone ? 'default' : 'sm'}
         value={String(days)}
         onChange={(next) => onDaysChange(Number(next) as TelemetryRange)}
         tooltipSide="bottom"
@@ -213,7 +211,6 @@ export function FilterBar({
         // A phone keeps the range in the bar and gathers the rest in a sheet (mockup J9).
         <>
           <Button
-            size="sm"
             variant={filtered ? 'secondary' : 'quiet'}
             onClick={() => setSheetOpen(true)}
             aria-haspopup="dialog"
@@ -231,7 +228,7 @@ export function FilterBar({
         <Popover>
           <PopoverTrigger
             render={(
-              <Button size="sm" variant={filtered ? 'secondary' : 'quiet'} className="h-7 shrink-0">
+              <Button variant={filtered ? 'secondary' : 'quiet'} className="shrink-0">
                 {filtersLabel}
               </Button>
             )}
@@ -246,7 +243,7 @@ export function FilterBar({
         filters
       )}
 
-      <div className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center" aria-live="polite">
+      <div className="ml-auto flex size-8 shrink-0 items-center justify-center" aria-live="polite">
         {fetching && (
           <>
             <Loader2 size={13} className="animate-spin text-(--color-text-muted)" aria-hidden="true" />

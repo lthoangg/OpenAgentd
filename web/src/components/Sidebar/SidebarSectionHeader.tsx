@@ -58,7 +58,6 @@ export function SidebarSectionHeader({
         lead={(
           <SegmentedControl
             label="Group sessions by"
-            size={page ? 'default' : 'sm'}
             value={groupBy}
             onChange={setGroupBy}
             options={SIDEBAR_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}

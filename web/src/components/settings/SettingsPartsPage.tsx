@@ -34,7 +34,7 @@ function PartState({ part }: { part: SettingsPart }) {
       <PanelSection title={part.title}>
         <div className="space-y-3" role="status" aria-label={`Loading ${part.title}`}>
           <Skeleton className="h-3 w-1/3" />
-          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-8 w-full" />
         </div>
       </PanelSection>
     )

@@ -1,7 +1,6 @@
 /**
  * The run deck (the composer's action row) is one height on each kind of
- * device: 28px on desktop, 36px on any touch screen, phones included (32px
- * in a narrow mouse window). "+", the model chip, the context ring
+ * device: 32px under a mouse, 36px on any touch screen, phones included. "+", the model chip, the context ring
  * and Send all take the same steps, and all are pills (Stage chips). On a phone the controls stay 36px (the composer is compact)
  * and their touch area grows to 44px; the text is the phone's Default:
  * 15px for the message (``text-xs``), 13px on the deck (``text-subhead``).
@@ -53,8 +52,8 @@ const settings: RunSettings = {
 }
 
 const classes = (el: Element) => el.className.toString().split(/\s+/)
-/** The 32 / 28 / 36 steps, as ``h-*`` or ``size-*``: no larger phone step. */
-const steps = (prop: 'h' | 'size') => [`${prop}-8`, `md:${prop}-7`, `pointer-coarse:${prop}-9`]
+/** The 32 / 36 steps, as ``h-*`` or ``size-*``: no larger phone step. */
+const steps = (prop: 'h' | 'size') => [`${prop}-8`, `pointer-coarse:${prop}-9`]
 const noPhoneStep = (el: Element) => classes(el).filter((c) => /^phone:(h|size|min-h)-/.test(c))
 
 function deck() {
@@ -75,7 +74,7 @@ function deck() {
 }
 
 describe('the run deck is one height per device', () => {
-  it('sizes "+" and Send as squares: 28px desktop, 36px on touch, a phone too', () => {
+  it('sizes "+" and Send as squares: 32px desktop, 36px on touch, a phone too', () => {
     const { plus } = deck()
     render(<InputComposer onSubmit={() => {}} />)
     const send = screen.getByRole('button', { name: 'Send message' })

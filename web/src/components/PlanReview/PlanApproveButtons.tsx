@@ -50,7 +50,6 @@ export function PlanApproveButtons({
       {!decision.onlyKeepGoing && (
         <Button
           type="button"
-          size="sm"
           variant="primary"
           className={cn('shrink-0', buttonClassName)}
           disabled={blocked || decision.submitting}
@@ -64,7 +63,6 @@ export function PlanApproveButtons({
         <span data-keep-going="" className="inline-flex shrink-0 items-stretch gap-px">
           <Button
             type="button"
-            size="sm"
             variant={keepGoingVariant}
             className={cn('shrink-0 rounded-r-none', buttonClassName)}
             aria-label={decision.keepGoingLabel}
@@ -82,7 +80,6 @@ export function PlanApproveButtons({
               render={
                 <Button
                   type="button"
-                  size="sm"
                   variant={keepGoingVariant}
                   className={cn('shrink-0 rounded-l-none px-1.5', buttonClassName)}
                   aria-label="Change turns"

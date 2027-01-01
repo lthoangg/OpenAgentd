@@ -197,7 +197,7 @@ export function AccountSetup(props: AccountSetupProps) {
     onCancel()
   }
 
-  const cancelButton = !readOnly && <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>
+  const cancelButton = !readOnly && <Button disabled={busy} onClick={onCancel}>Cancel</Button>
   const noApprover = !readOnly && (
     <p className="border-t border-(--color-border-subtle) pt-3">
       <Button variant="link" size="inline" className="inline! whitespace-normal! text-left" disabled={busy} onClick={useRecoveryCode}>{NO_APPROVER_LINK}</Button>
@@ -206,7 +206,6 @@ export function AccountSetup(props: AccountSetupProps) {
 
   if (step.kind === 'signed_out') {
     const shown: NoticeCopy | null = notice ? noticeCopy(notice as never, 'retry_after' in status ? status.retry_after : null) : null
-    const lg = props.large ? 'lg' : 'sm'
     return (
       <div data-account-setup="signed_out" className="space-y-3">
         {shown && <Callout tone={shown.tone ?? 'info'} title={shown.title} role="status">{shown.body}</Callout>}
@@ -217,18 +216,18 @@ export function AccountSetup(props: AccountSetupProps) {
             {!readOnly && (
               <>
                 <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', props.large && 'flex-col items-stretch')}>
-                  <Button variant="primary" size={lg} disabled={busy} onClick={signIn}>
+                  <Button variant="primary" disabled={busy} onClick={signIn}>
                     {notice === 'expired' ? 'Sign in again' : 'Sign in'}
                   </Button>
                   {props.onScan ? (
-                    <Button size={lg} disabled={busy} onClick={props.onScan}>Scan QR code</Button>
+                    <Button disabled={busy} onClick={props.onScan}>Scan QR code</Button>
                   ) : !props.openWindow && (
                     <span className="text-(--color-text-muted)">{OPENS_BROWSER}</span>
                   )}
                 </div>
                 {props.onScan && <p className={cn('text-(--color-text-muted)', props.large && 'text-center')}>Scan the code your computer shows under Add a device.</p>}
                 <div className="border-t border-(--color-border-subtle) pt-2">
-                  <Button variant="quiet" size="sm" className="-ml-2.5" aria-expanded={more} aria-controls="setup-more" onClick={() => setMore((o) => !o)}>
+                  <Button variant="quiet" className="-ml-2.5" aria-expanded={more} aria-controls="setup-more" onClick={() => setMore((o) => !o)}>
                     <FoldChevron open={more} />
                     More options
                   </Button>
@@ -295,9 +294,9 @@ export function AccountSetup(props: AccountSetupProps) {
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
               {https && (autoOpen ? (
-                <Button size="sm" onClick={() => openPage(s, !returns)}>Open page again</Button>
+                <Button onClick={() => openPage(s, !returns)}>Open page again</Button>
               ) : (
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary', size: 'sm' })}>Open page</a>
+                <a href={s.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary' })}>Open page</a>
               ))}
               {cancelButton}
             </div>
@@ -365,7 +364,7 @@ export function AccountSetup(props: AccountSetupProps) {
           <h2 className={STEP_TITLE}>Which matching number is on your phone?</h2>
           <div data-number-pick="" className="flex gap-2">
             {s.choices.map((n) => (
-              <Button key={n} size="lg" className="min-w-14 flex-1 font-mono text-stat tabular-nums sm:flex-none" disabled={busy} onClick={() => props.onPickNumber(n)}>
+              <Button key={n} className="min-w-14 flex-1 font-mono text-stat tabular-nums sm:flex-none" disabled={busy} onClick={() => props.onPickNumber(n)}>
                 {n}
               </Button>
             ))}
@@ -384,7 +383,7 @@ export function AccountSetup(props: AccountSetupProps) {
           <Callout tone="success" role="status">{`${thisOne.charAt(0).toUpperCase()}${thisOne.slice(1)} is in your account.`}</Callout>
           {props.done?.next ?? (props.done && (
             <div>
-              <Button size="sm" onClick={props.done.onClose}>OK</Button>
+              <Button onClick={props.done.onClose}>OK</Button>
             </div>
           ))}
         </>

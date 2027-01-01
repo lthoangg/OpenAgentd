@@ -270,7 +270,7 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
   }
   // Another computer is the rare road on a first launch: a link, not a button.
   const useAnotherComputer = (
-    <Button variant="link" size="sm" onClick={onChooseServer}>Use another computer</Button>
+    <Button variant="link" onClick={onChooseServer}>Use another computer</Button>
   )
 
   const back = switchingTo && onSwitchBack ? <BackendSwitchBack placement="inline" onBack={onSwitchBack} /> : null

@@ -179,7 +179,7 @@ spacing:
   app-header: 36px
   tab-bar: 37px
   toolbar: 32px
-  list-row: 28px
+  list-row: 32px
   mac-traffic-inset: 82px
   content-max: 768px
   overlay-max: 860px
@@ -193,14 +193,14 @@ components:
     textColor: "{colors.on-accent}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
-    height: 36px
+    height: 32px
     padding: 12px
   button-secondary:
     backgroundColor: "{colors.bg-key}"
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
-    height: 36px
+    height: 32px
     padding: 12px
   button-secondary-hover:     # Half way to a chosen fill; a press steps on to border-subtle
     backgroundColor: "{colors.fill-key-hover}"
@@ -223,15 +223,10 @@ components:
     rounded: "{rounded.md}"
     height: 24px
     padding: 8px
-  button-sm:
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.control}"
-    height: 32px
-    padding: 10px
-  icon-button:                # One glyph, no words (ui/icon-button): 28px, 24 in a row, 32 in a bar
+  icon-button:                # One glyph, no words (ui/icon-button): 32px, 24 in a row
     textColor: "{colors.on-surface-muted}"
     rounded: "{rounded.control}"
-    size: 28px
+    size: 32px
   button-send:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-accent}"
@@ -246,7 +241,7 @@ components:
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
-    height: 28px
+    height: 32px
     padding: 8px
   menu-item-highlighted:      # Pointer or keyboard: filled edge to edge with the highlight wash
     backgroundColor: "{colors.fill-highlight}"
@@ -305,7 +300,7 @@ components:
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
-    height: 28px
+    height: 32px
   chip:                       # Neutral; the state tones swap the pair
     backgroundColor: "{colors.bg-key}"
     textColor: "{colors.on-surface-muted}"
@@ -370,7 +365,7 @@ and distinctly *not* a generic SaaS dashboard.
 
 Three deliberate tensions define the personality:
 
-- **Dense, not cramped.** Default UI text is 13px and rows are 28–36px tall. The
+- **Dense, not cramped.** Default UI text is 13px and rows are 32px tall. The
   system earns that density with a strict 11px legibility floor and generous
   horizontal padding. Working surfaces (transcript, sidebar, canvas,
   Usage) stay dense; management surfaces (Settings, Automations,

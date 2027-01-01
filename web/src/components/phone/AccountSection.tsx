@@ -63,7 +63,7 @@ function SheetRow({ title, line, onOpen }: { title: string; line: string; onOpen
       onClick={onOpen}
       data-account-row=""
       className={cn(
-        'flex min-h-(--phone-control) w-full items-center gap-3 text-left',
+        'flex min-h-(--phone-row) w-full items-center gap-3 text-left',
         ROW_PAD,
         'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)',
         'focus-visible:-outline-offset-2',
@@ -92,7 +92,7 @@ function PendingCard({ row, onReview }: { row: PendingRow; onReview: () => void 
         <span className={cn('block', TEXT.label)}>{`A new ${kindNoun(row.kind)} wants to join`}</span>
         <span className={cn('mt-0.5 block truncate', TEXT.hint)}>{pendingLabel(row)}</span>
       </span>
-      <Button size="sm" variant="primary" onClick={onReview}>Review</Button>
+      <Button variant="primary" onClick={onReview}>Review</Button>
     </div>
   )
 }

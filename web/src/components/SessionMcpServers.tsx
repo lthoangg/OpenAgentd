@@ -114,7 +114,7 @@ function RowShell({
     <li
       aria-label={title}
       aria-busy={busy || undefined}
-      className={cn('flex items-center gap-2.5', menu ? 'min-h-11 rounded-xs px-2 py-1.5 phone:min-h-(--phone-control)' : 'min-h-12 px-4 py-2.5')}
+      className={cn('flex items-center gap-2.5', menu ? 'min-h-11 rounded-xs px-2 py-1.5 phone:min-h-(--phone-row)' : 'min-h-12 px-4 py-2.5')}
     >
       <ConnectorIcon name={title} icon={icon} size="sm" />
       <div className="min-w-0 flex-1">
@@ -331,7 +331,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
   const projectError = data?.project_error ?? null
 
   const manage = (
-    <Button type="button" variant="quiet" size={variant === 'menu' ? 'xs' : 'sm'} onClick={() => openSettings('connectors')}>
+    <Button type="button" variant="quiet" size={variant === 'menu' ? 'xs' : 'default'} onClick={() => openSettings('connectors')}>
       Manage
     </Button>
   )
@@ -360,7 +360,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
           className="space-y-2 px-4 py-3"
         >
           {agentServers.map((name) => (
-            <Skeleton key={name} className="h-9 w-full" />
+            <Skeleton key={name} className="h-8 w-full" />
           ))}
         </div>
       ) : isError ? (
@@ -368,7 +368,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
           <Callout
             tone="error"
             action={
-              <Button type="button" variant="secondary" size="sm" onClick={() => refetch()}>
+              <Button type="button" variant="secondary" onClick={() => refetch()}>
                 Retry
               </Button>
             }

@@ -110,19 +110,19 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
   ) : undefined
   const actions = explaining ? (
     <>
-      <Button type="button" size="sm" variant="quiet" disabled={sending} onClick={() => move({ type: 'back' })}>Back</Button>
-      <Button type="button" size="sm" variant="danger" pending={sending} disabled={sending} onClick={() => void send('deny')}>Deny</Button>
+      <Button type="button" variant="quiet" disabled={sending} onClick={() => move({ type: 'back' })}>Back</Button>
+      <Button type="button" variant="danger" pending={sending} disabled={sending} onClick={() => void send('deny')}>Deny</Button>
     </>
   ) : (
     <>
-      <Button type="button" size="sm" variant="quiet" disabled={sending} onClick={onReply}>Reply in chat</Button>
-      <Button type="button" size="sm" variant="danger" disabled={sending} onClick={() => move({ type: 'explain' })}>Deny…</Button>
+      <Button type="button" variant="quiet" disabled={sending} onClick={onReply}>Reply in chat</Button>
+      <Button type="button" variant="danger" disabled={sending} onClick={() => move({ type: 'explain' })}>Deny…</Button>
       {card.alwaysRule && (
-        <Button type="button" size="sm" variant="secondary" disabled={sending} pending={sending && approvalAnswer.decision === 'always_allow'} onClick={() => void send('always_allow')}>
+        <Button type="button" variant="secondary" disabled={sending} pending={sending && approvalAnswer.decision === 'always_allow'} onClick={() => void send('always_allow')}>
           Always allow
         </Button>
       )}
-      <Button type="button" size="sm" variant="primary" ref={allowOnceRef} aria-keyshortcuts={ariaChord({ key: 'Enter', mod: true }, os)} aria-describedby={allowHinted ? ALLOW_HINT_ID : undefined} onFocus={() => setAllowFocused(true)} onBlur={() => setAllowFocused(false)} disabled={sending} pending={sending && approvalAnswer.decision === 'allow_once'} onClick={() => void send('allow_once')}>
+      <Button type="button" variant="primary" ref={allowOnceRef} aria-keyshortcuts={ariaChord({ key: 'Enter', mod: true }, os)} aria-describedby={allowHinted ? ALLOW_HINT_ID : undefined} onFocus={() => setAllowFocused(true)} onBlur={() => setAllowFocused(false)} disabled={sending} pending={sending && approvalAnswer.decision === 'allow_once'} onClick={() => void send('allow_once')}>
         Allow once
       </Button>
     </>

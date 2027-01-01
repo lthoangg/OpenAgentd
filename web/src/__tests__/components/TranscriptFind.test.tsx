@@ -75,9 +75,9 @@ describe('TranscriptFind', () => {
     renderFind(onClose)
     fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Find in session' }), { key: 'Escape' })
     const close = screen.getByRole('button', { name: 'Close find' })
-    // The shared ×, 28px like the bar's other buttons.
+    // The shared ×, 32px like the bar's other buttons.
     expect(close.hasAttribute('data-close-button')).toBe(true)
-    expect(close.className).toContain('size-7')
+    expect(close.className).toContain('size-8')
     fireEvent.click(close)
     expect(onClose).toHaveBeenCalledTimes(2)
   })
@@ -91,7 +91,7 @@ describe('TranscriptFind', () => {
     const next = screen.getByRole('button', { name: /Next match/ })
     for (const button of [previous, next]) {
       expect(button.getAttribute('data-slot')).toBe('button')
-      expect(button.className).toContain('size-7')
+      expect(button.className).toContain('size-8')
       // Nothing to step through yet.
       expect((button as HTMLButtonElement).disabled).toBe(true)
     }

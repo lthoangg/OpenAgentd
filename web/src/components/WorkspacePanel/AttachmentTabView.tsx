@@ -94,7 +94,7 @@ export function AttachmentTabView({ item }: { item: FileLightboxItem }) {
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" className={buttonVariants({ variant: 'quiet', size: 'icon-dense' })}>
+                  <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" className={buttonVariants({ variant: 'quiet', size: 'icon' })}>
                     <ExternalLink size={14} aria-hidden="true" />
                   </a>
                 }

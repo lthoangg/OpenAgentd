@@ -154,22 +154,22 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
   let action
   if (entry.update_for) {
     action = (
-      <Button size="sm" pending={update.isPending} disabled={busy}
+      <Button pending={update.isPending} disabled={busy}
         onClick={() => void update.mutateAsync(entry.id).catch((err) => fail(`Couldn't update ${entry.name}`, err))}>
         Update
       </Button>
     )
   } else if (entry.auth === 'none') {
-    action = <Button size="sm" pending={enable.isPending} disabled={busy} onClick={() => void add()}>Add</Button>
+    action = <Button pending={enable.isPending} disabled={busy} onClick={() => void add()}>Add</Button>
   } else if (entry.auth === 'oauth') {
     // A phone row has no room for the long label beside the text; the name still says it.
     action = (
-      <Button size="sm" pending={busy} disabled={busy} aria-label="Add and sign in" onClick={() => void addAndSignIn()}>
+      <Button pending={busy} disabled={busy} aria-label="Add and sign in" onClick={() => void addAndSignIn()}>
         {compact ? 'Add' : 'Add and sign in'}
       </Button>
     )
   } else {
-    action = keyOpen ? null : <Button ref={keyButton} size="sm" disabled={busy} onClick={() => setKeyOpen(true)}>Add with key</Button>
+    action = keyOpen ? null : <Button ref={keyButton} disabled={busy} onClick={() => setKeyOpen(true)}>Add with key</Button>
   }
   const keyAuth = typeof entry.auth === 'object' ? entry.auth : null
   const keyLabel = keyAuth?.key_label ?? 'Key'
@@ -224,8 +224,8 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
             )}
           </p>
           <ActionRow align="end">
-            <Button type="button" size="sm" disabled={enable.isPending} onClick={cancelKey}>Cancel</Button>
-            <Button type="submit" size="sm" variant="primary" pending={enable.isPending} disabled={enable.isPending || !key.trim()}>Add</Button>
+            <Button type="button" disabled={enable.isPending} onClick={cancelKey}>Cancel</Button>
+            <Button type="submit" variant="primary" pending={enable.isPending} disabled={enable.isPending || !key.trim()}>Add</Button>
           </ActionRow>
         </form>
       )}
@@ -277,7 +277,7 @@ export function ConnectorGallery() {
             icon={Search}
             title="Nothing matches"
             body="No ready-made connector has that name."
-            action={<Button size="sm" variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
+            action={<Button variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
           />
         </SectionCard>
       ) : (

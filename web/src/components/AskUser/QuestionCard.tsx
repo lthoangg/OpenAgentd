@@ -285,7 +285,7 @@ export function QuestionCard({
                 aria-current={index === step ? 'step' : undefined}
                 onClick={() => update({ step: index })}
                 className={cn(
-                  'flex min-h-6 items-center gap-1.5 rounded-md px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3 phone:min-h-(--phone-control)',
+                  'flex min-h-6 items-center gap-1.5 rounded-md px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3 phone:min-h-(--phone-row)',
                   index === step
                     ? 'bg-(--bg-key) text-(--color-text)'
                     : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
@@ -375,14 +375,13 @@ export function QuestionCard({
       <NeedFooter hint={caption} hintId={captionId}>
         {extraAction}
         {!isFirstStep && (
-          <Button type="button" variant="quiet" size="sm" onClick={() => update({ step: step - 1 })} disabled={submitting}>
+          <Button type="button" variant="quiet" onClick={() => update({ step: step - 1 })} disabled={submitting}>
             Back
           </Button>
         )}
         <Button
           type="button"
           variant="primary"
-          size="sm"
           onClick={advance}
           pending={submitting && isLastStep}
           disabled={submitting}

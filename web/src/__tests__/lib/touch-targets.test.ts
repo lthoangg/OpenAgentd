@@ -42,7 +42,9 @@ describe('coarse-pointer touch targets', () => {
 
   it('gives inline prose links and small strip icons a 36px hit area without reflowing them', () => {
     expect(css).toMatch(/\.oa-prose a::before,\s*\[data-file-ref\]::before\s*\{\s*content:\s*"";\s*position:\s*absolute;\s*inset:\s*calc\(\(100% - 36px\) \/ 2\) 0;/)
-    expect(css).toMatch(/\.touch-hit::before\s*\{\s*content:\s*"";\s*position:\s*absolute;\s*inset:\s*min\(0px, calc\(\(100% - 36px\) \/ 2\)\);/)
+    // Every Button and ``touch-hit`` control answers at 24px under a mouse and 36px on touch.
+    expect(css).toMatch(/\.touch-hit::before,\s*\[data-slot="button"\]::before\s*\{\s*content:\s*"";\s*position:\s*absolute;\s*inset:\s*min\(0px, calc\(\(100% - 24px\) \/ 2\)\);/)
+    expect(css).toMatch(/\.touch-hit::before,\s*\[data-slot="button"\]::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 36px\) \/ 2\)\);/)
   })
 
   it('makes default tab triggers 36px on touch and keeps sm tabs inside the 32px toolbar', () => {
@@ -110,7 +112,7 @@ describe('coarse-pointer touch targets', () => {
 
 /**
  * The app's own size rule (DESIGN.md → Phone scale): a phone's rows and
- * controls read ``--phone-control`` (40px, 44px in the Android app), a
+ * controls read ``--phone-row`` (44px) and ``--phone-control`` (40px), 4px more in the Android app, a
  * tablet's are 36px, and a mouse's row actions 24px. These controls measured
  * under it; each now takes its height from the token, not a fixed number.
  */
@@ -120,14 +122,14 @@ describe('controls that measured under the size rule', () => {
   it('sizes a menu row from the phone step on a phone, so a sheet row is never the tablet 36px', () => {
     // ``cn`` does not merge: the phone height must sit in the shared class,
     // after the coarse one, or the + menu, model and folder rows stay 36px.
-    expect(MENU_ITEM_CLASS).toMatch(/pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)/)
+    expect(MENU_ITEM_CLASS).toMatch(/pointer-coarse:min-h-9 phone:min-h-\(--phone-row\)/)
   })
 
   it('sizes default segments and the row chip from the phone step on a phone', () => {
     // The track takes the phone step; a segment is that less the thumb's 3px padding above and below.
-    expect(segmentedTrackClass()).toContain('phone:min-h-(--phone-control)')
-    expect(segmentedItemClass({ active: false })).toContain('phone:min-h-[calc(var(--phone-control)-6px)]')
-    expect(rowChipClass()).toMatch(/phone:h-\(--phone-control\) phone:min-w-\(--phone-control\)/)
+    expect(segmentedTrackClass()).toContain('phone:min-h-(--phone-row)')
+    expect(segmentedItemClass({ active: false })).toContain('phone:min-h-[calc(var(--phone-row)-6px)]')
+    expect(rowChipClass()).toMatch(/phone:h-\(--phone-row\) phone:min-w-\(--phone-row\)/)
   })
 
   it('sizes the sidebar\'s Show more, workspace rows and the missing-folders row at the list row step on touch', () => {
@@ -145,20 +147,20 @@ describe('controls that measured under the size rule', () => {
 
   it('sizes the phone search fields, View options and the filter fields from the token', () => {
     const cases: Array<[string, RegExp]> = [
-      ['Sidebar/SessionsPage.tsx', /onClick=\{onSearch\}\s*className="flex h-\(--phone-control\) /],
-      ['ui/search-bar.tsx', /filled\s*\? 'flex h-\(--phone-control\) /],
-      ['ui/search-bar.tsx', /md:min-h-8 pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)'/],
-      ['NewSession/WorkspacePicker.tsx', /aria-label="Filter workspaces"[\s\S]{0,600}pointer-coarse:h-9 phone:h-\(--phone-control\)/],
+      ['Sidebar/SessionsPage.tsx', /onClick=\{onSearch\}\s*className="flex h-\(--phone-row\) /],
+      ['ui/search-bar.tsx', /filled\s*\? 'flex h-\(--phone-row\) /],
+      ['ui/search-bar.tsx', /min-h-8 [^']*pointer-coarse:min-h-9 phone:min-h-\(--phone-row\)'/],
+      ['NewSession/WorkspacePicker.tsx', /aria-label="Filter workspaces"[\s\S]{0,600}pointer-coarse:h-9 phone:h-\(--phone-row\)/],
       ['composer/RunPicker.tsx', /'h-8 text-sm pointer-coarse:h-9'/],
     ]
     for (const [file, pattern] of cases) expect([file, pattern.test(src(file))]).toEqual([file, true])
   })
 
   it('grows the segmented tabs and the review tab strip to the phone step, and their bars with them', () => {
-    expect(src('ui/tabs.tsx')).toMatch(/sm: '[^']*phone:data-\[orientation=horizontal\]:h-\(--phone-control\)'/)
+    expect(src('ui/tabs.tsx')).toMatch(/sm: '[^']*phone:data-\[orientation=horizontal\]:h-\(--phone-row\)'/)
     // The bar is the shared CanvasToolbar: at least the toolbar height, so it grows around phone-sized controls.
     expect(src('ui/toolbar.tsx')).toMatch(/'flex min-h-\(--spacing-toolbar\) /)
-    expect(css).toMatch(/--phone-control: var\(--oa-phone-control\);\s*\/\*[^*]*\*\/\s*--spacing-tab-bar: calc\(var\(--phone-control\) \+ 0\.5625rem\);/)
+    expect(css).toMatch(/--phone-control: var\(--oa-phone-control\);\s*--phone-row: var\(--oa-phone-row\);\s*\/\*[^*]*\*\/\s*--spacing-tab-bar: calc\(var\(--phone-control\) \+ 0\.5625rem\);/)
   })
 
   it('makes the status bar 37px on touch so its items are 36px', () => {
@@ -214,14 +216,14 @@ describe('controls that measured under the size rule', () => {
 
   it("sizes Usage's Show all from the phone step, with a 44px touch area", () => {
     const breakdowns = src('Telemetry/Breakdowns.tsx')
-    expect(breakdowns).toMatch(/relative touch-hit [^"]*pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)"\s*>\s*\{expanded \? 'Show fewer'/)
+    expect(breakdowns).toMatch(/relative touch-hit [^"]*pointer-coarse:min-h-9 phone:min-h-\(--phone-row\)"\s*>\s*\{expanded \? 'Show fewer'/)
   })
 
   it('keeps the run chip compact on a phone (the run deck rule) with a 44px touch area', () => {
     // index.css → the run deck stays 36px on a phone and grows its touch area, not its box.
     const chip = src('composer/RunChip.tsx')
     expect(chip).toMatch(/'relative touch-hit flex h-8 [^']*'[\s\S]{0,400}'pointer-coarse:h-9'/)
-    expect(css).toMatch(/\.touch-hit::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/)
+    expect(css).toMatch(/\.touch-hit::before,\s*\[data-slot="button"\]::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/)
   })
 })
 

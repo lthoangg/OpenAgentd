@@ -1,7 +1,7 @@
 /**
  * Phone scale (DESIGN.md → Phone scale): on a phone, the composer's size
  * at Default: 15px text in rows, buttons, menus, fields and chat, 13px
- * second lines and code, 12px times, 40px rows and buttons (4px more in the
+ * second lines and code, 12px times, 44px rows and 40px buttons (4px more in the
  * Android app), a 44px header; Compact a step under it, Large Apple's
  * 17px / 44px. Desktop, tablets and narrow mouse windows keep their dense
  * scale. happy-dom does not evaluate media queries, so this guards the
@@ -61,12 +61,12 @@ describe('phone scale', () => {
     expect(phone).toMatch(/html\[data-mobile-shell="android"\] \[data-slot="button"\]\s*\{\s*min-height:\s*calc\(var\(--oa-phone-control\) \+ 4px\);\s*min-width:\s*calc\(var\(--oa-phone-control\) \+ 4px\);/)
   })
 
-  it('keeps a 44px hit area for small icons, bar buttons and inline links', () => {
-    expect(phone).toMatch(/\.touch-hit::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/)
+  it('keeps a 44px hit area for every button, small icon and inline link', () => {
+    expect(phone).toMatch(/\.touch-hit::before,\s*\[data-slot="button"\]::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/)
     expect(phone).toMatch(/\[data-file-ref\]::before\s*\{\s*inset:\s*calc\(\(100% - 44px\) \/ 2\) 0;/)
   })
 
-  it('steps with Text size: Default the composer\'s 15px / 40px, Compact 14px / 36px, Large Apple\'s 17px / 44px', () => {
+  it('steps with Text size: Default the composer\'s 15px, 44px rows and 40px buttons, Compact 14px / 36px, Large Apple\'s 17px / 44px', () => {
     const steps = (selector: string) => {
       const body = new RegExp(`${selector.replace(/[[\]()]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
       const value = (name: string) => new RegExp(`--oa-phone-${name}:\\s*([^;]+);`).exec(body)?.[1]
@@ -75,20 +75,20 @@ describe('phone scale', () => {
         row: value('row'), control: value('control'), header: value('header'),
       }
     }
-    expect(steps(':root')).toEqual({ body: '0.9375rem', subhead: '0.8125rem', meta: '0.75rem', title: '1.75rem', row: '2.5rem', control: '40px', header: '2.75rem' })
+    expect(steps(':root')).toEqual({ body: '0.9375rem', subhead: '0.8125rem', meta: '0.75rem', title: '1.75rem', row: '2.75rem', control: '40px', header: '2.75rem' })
     expect(steps(':root[data-text-size="compact"]')).toEqual({ body: '0.875rem', subhead: '0.75rem', meta: '0.6875rem', title: '1.625rem', row: '2.25rem', control: '36px', header: '2.5rem' })
     expect(steps(':root[data-text-size="large"]')).toEqual({ body: '1.0625rem', subhead: '0.9375rem', meta: '0.8125rem', title: '2.125rem', row: '2.75rem', control: '44px', header: '2.75rem' })
   })
 
   it('sizes a touch control outside Button at 44px off a phone', () => {
-    expect(css).toMatch(/:root\s*\{\s*--oa-text-scale:\s*calc\(13 \/ 12\);\s*--phone-control:\s*44px;/)
+    expect(css).toMatch(/:root\s*\{\s*--oa-text-scale:\s*calc\(13 \/ 12\);\s*--phone-control:\s*44px;\s*--phone-row:\s*44px;/)
   })
 
-  it('leaves the desktop scale as it was', () => {
+  it('keeps the desktop text steps, with 32px rows', () => {
     expect(css).toMatch(/--text-xs:\s*calc\(0\.75rem \* var\(--oa-text-scale\)\);/)
     expect(css).toMatch(/--text-meta:\s*calc\(0\.6875rem \* var\(--oa-text-scale\)\);/)
     expect(css).toMatch(/--text-subhead:\s*calc\(0\.6875rem \* var\(--oa-text-scale\)\);/)
-    expect(css).toMatch(/--spacing-list-row:\s*1\.75rem;/)
+    expect(css).toMatch(/--spacing-list-row:\s*2rem;/)
   })
 })
 

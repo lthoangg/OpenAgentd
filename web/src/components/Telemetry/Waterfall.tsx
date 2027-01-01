@@ -136,7 +136,7 @@ export function Waterfall({
       <div className="overflow-x-auto rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
         <div>
           <div
-            className={cn(COLS, 'h-7 border-b border-(--color-border-subtle) px-3 font-mono text-meta text-(--color-text-muted) select-none')}
+            className={cn(COLS, 'h-6 border-b border-(--color-border-subtle) px-3 font-mono text-meta text-(--color-text-muted) select-none')}
           >
             <span>Span</span>
             <span
@@ -195,7 +195,7 @@ const WaterfallRow = memo(function WaterfallRow({
       aria-label={`${span.name}${summary ? `, ${summary}` : ''}, ${isError ? 'error' : 'ok'}, duration ${formatMs(span.duration_ms)}`}
       className={cn(
         COLS,
-        'min-h-9 w-full px-3 pt-1.5 text-left md:pt-0 text-xs transition-colors hover:bg-(--color-fill-hover) focus-visible:ring-inset md:min-h-7',
+        'min-h-(--phone-row) w-full px-3 pt-1.5 text-left md:pt-0 text-xs transition-colors hover:bg-(--color-fill-hover) focus-visible:ring-inset md:min-h-6',
         selected && 'bg-(--bg-key)',
       )}
     >
@@ -222,7 +222,7 @@ const WaterfallRow = memo(function WaterfallRow({
       </span>
       <span
         className={cn(
-          'relative order-last col-span-2 mb-2 h-3 md:order-none md:col-span-1 md:mb-0 md:h-full md:min-h-7 md:self-stretch',
+          'relative order-last col-span-2 mb-2 h-3 md:order-none md:col-span-1 md:mb-0 md:h-full md:min-h-6 md:self-stretch',
           QUARTER_LINES,
         )}
       >

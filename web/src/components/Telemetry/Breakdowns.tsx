@@ -251,7 +251,7 @@ function ShowAllButton({ expanded, total, noun, onToggle }: { expanded: boolean;
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="relative touch-hit w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
+      className="relative touch-hit w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
     >
       {expanded ? 'Show fewer' : `Show all ${total} ${noun}`}
     </button>

@@ -145,7 +145,7 @@ export function WorkspacePicker({
         ref={triggerRef}
         aria-haspopup="listbox"
         aria-label={`${kind ?? 'Workspace'}: ${label}. Change workspace`}
-        className="h-7 max-w-full items-center rounded-control px-2 text-sm font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)"
+        className="h-8 max-w-full items-center rounded-control px-2 text-sm font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-row)"
       >
         {kind && <span className="mr-1 shrink-0 font-normal text-(--color-text-muted)" aria-hidden="true">{kind}:</span>}
         <span className="min-w-0 truncate">{label}</span>
@@ -169,7 +169,7 @@ export function WorkspacePicker({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="h-7 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control)"
+            className="h-8 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-row)"
           />
         </div>
         <div id={listId} role="listbox" aria-label="Workspaces" className="max-h-72 scroll-y pt-1">

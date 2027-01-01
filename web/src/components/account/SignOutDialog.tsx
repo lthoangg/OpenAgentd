@@ -87,7 +87,7 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
       <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text)">
         {next && onMakeApprover && (
           <p>
-            <Button variant="primary" size="sm" pending={promoting} onClick={() => { void promote() }}>
+            <Button variant="primary" pending={promoting} onClick={() => { void promote() }}>
               <span>Let <bdi>{nextName}</bdi> add devices</span>
             </Button>
           </p>

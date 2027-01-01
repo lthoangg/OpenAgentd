@@ -69,7 +69,7 @@ export function PanelRow({
     return (
       <div
         className={cn(
-          'grid min-h-(--phone-control) grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:gap-x-8 md:min-h-14 md:gap-x-3',
+          'grid min-h-(--phone-row) grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:gap-x-8 md:min-h-12 md:gap-x-3',
           ROW_PAD,
           className,
         )}
@@ -83,7 +83,7 @@ export function PanelRow({
   return (
     <div
       className={cn(
-        'flex min-h-(--phone-control) md:min-h-14',
+        'flex min-h-(--phone-row) md:min-h-12',
         ROW_PAD,
         'flex-col gap-2 md:gap-3',
         !stack && 'sm:flex-row sm:items-center sm:justify-between sm:gap-8',

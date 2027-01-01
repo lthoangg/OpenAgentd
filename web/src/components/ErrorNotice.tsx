@@ -111,23 +111,23 @@ export function ComposerError({ message, detail, copyText = null, switchFirst = 
       onYes={yes}
       actions={(
         <>
-          <Button type="button" size="sm" variant="quiet" onClick={onReply}>Reply in chat</Button>
-          {copyText && <CopyDetailsButton text={copyText} size="sm" />}
+          <Button type="button" variant="quiet" onClick={onReply}>Reply in chat</Button>
+          {copyText && <CopyDetailsButton text={copyText} size="default" />}
           {authFailed ? (
             <>
-              {onRetry && <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
-              {onSwitchModel && <Button type="button" size="sm" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
-              <Button type="button" size="sm" variant="primary" onClick={fixKey}>Fix key</Button>
+              {onRetry && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
+              {onSwitchModel && <Button type="button" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
+              <Button type="button" variant="primary" onClick={fixKey}>Fix key</Button>
             </>
           ) : switchLeads ? (
             <>
-              {onRetry && <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
-              <Button type="button" size="sm" variant="primary" onClick={onSwitchModel}>Switch model</Button>
+              {onRetry && <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>}
+              <Button type="button" variant="primary" onClick={onSwitchModel}>Switch model</Button>
             </>
           ) : (
             <>
-              {onSwitchModel && <Button type="button" size="sm" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
-              {onRetry && <Button type="button" size="sm" variant="primary" onClick={onRetry}>Retry</Button>}
+              {onSwitchModel && <Button type="button" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
+              {onRetry && <Button type="button" variant="primary" onClick={onRetry}>Retry</Button>}
             </>
           )}
         </>

@@ -45,7 +45,7 @@ export function VoiceCard({ failure, onStart, onClose }: { failure: VoiceFailure
       <div role="alert" className="flex flex-col gap-1">
         <h2 className={TEXT.title}>{title}</h2>
         <p className={TEXT.body}>{body}</p>
-        {retry && <Button type="button" size="sm" variant="secondary" className="mt-2 self-start" onClick={onStart}>Retry</Button>}
+        {retry && <Button type="button" variant="secondary" className="mt-2 self-start" onClick={onStart}>Retry</Button>}
       </div>
     )
   }
@@ -60,8 +60,8 @@ export function VoiceCard({ failure, onStart, onClose }: { failure: VoiceFailure
         {offered().map((language) => <VoiceLanguageRow key={language.code} language={language} className="py-2.5" />)}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <Button type="button" size="sm" variant="quiet" onClick={() => { onClose(); useSettingsStore.getState().openSettings('voice') }}>More languages</Button>
-        {ready.length > 0 && <Button type="button" size="sm" onClick={onStart}>Start talking</Button>}
+        <Button type="button" variant="quiet" onClick={() => { onClose(); useSettingsStore.getState().openSettings('voice') }}>More languages</Button>
+        {ready.length > 0 && <Button type="button" onClick={onStart}>Start talking</Button>}
       </div>
     </div>
   )

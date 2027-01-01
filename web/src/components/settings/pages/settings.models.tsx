@@ -130,7 +130,7 @@ export function ModelsSettingsPage() {
                 icon={Search}
                 title="Nothing matches"
                 body="No provider or model has that name."
-                action={<Button size="sm" variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
+                action={<Button variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
               />
             </SectionCard>
           )}

@@ -122,7 +122,7 @@
     --spacing-status-bar: 1.75rem; /* 28px desktop status footer */
     --spacing-tab-bar: 2.3125rem;  /* 28px tab pills, 4px around, 1px spare */
     --spacing-toolbar: 2rem;       /* 32px view toolbar under a tab bar */
-    --spacing-list-row: 1.75rem;   /* 28px sidebar / dock list row */
+    --spacing-list-row: 2rem;      /* 32px sidebar / dock list row */
 
     /* Geometry the OS fixes in points, so it stays px while iOS Dynamic
      * Type scales the rem sizes around it. The phone switch is iOS's
@@ -196,14 +196,17 @@
  * public/theme-init.js). Default is one step above the old density.
  *
  * The phone's own steps (read only by the phone block below): Default is
- * the composer's size, 15px text and 40px rows and buttons; Compact a step
- * under it (14px, 36px); Large is Apple's (17px, 44px). Rem, so iOS Dynamic
+ * the composer's size, 15px text, 44px rows and fields, and buttons drawn at
+ * 40px that answer at 44px (``touch-hit``); Compact a step under it (14px,
+ * 36px); Large is Apple's (17px, 44px). Rem, so iOS Dynamic
  * Type still scales the text and rows; the button floor is px, as before. */
 :root {
   --oa-text-scale: calc(13 / 12);
-  /* A touch control sized outside Button (a sheet row, a bar button): 44px,
-   * and the phone's step on a phone (below). */
+  /* A touch control sized outside Button (a bar button), and a row, field or
+   * segmented track, which fills its width: 44px, and the phone's step on a
+   * phone (below). */
   --phone-control: 44px;
+  --phone-row: 44px;
   /* The status bar height the page keeps below: env() where the WebView
    * reports it, and the Android shell's measured height inline (its System
    * WebView reports none; web/src/lib/page/safe-area.ts). */
@@ -212,7 +215,7 @@
   --oa-phone-subhead: 0.8125rem;
   --oa-phone-meta: 0.75rem;
   --oa-phone-title: 1.75rem;
-  --oa-phone-row: 2.5rem;
+  --oa-phone-row: 2.75rem;
   --oa-phone-control: 40px;
   --oa-phone-header: 2.75rem;
 }
@@ -238,7 +241,7 @@
 }
 /* A narrow phone (iPhone 13 mini, SE: 375pt) shows the text one notch
  * smaller: the same sizes read large on the small screen (on-device report).
- * Rows and controls keep their step's size: 40px is the touch floor. */
+ * Rows and controls keep their step's size. */
 @media (max-width: 389px) {
   :root {
     --oa-phone-body: 0.875rem;
@@ -1136,6 +1139,11 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   }
 }
 @layer base {
+  /* Holds the button's invisible hit area (``touch-hit`` below); a utility
+   * such as ``absolute`` still wins. */
+  [data-slot="button"] {
+    position: relative;
+  }
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
@@ -1946,6 +1954,16 @@ html[data-app-hidden="true"] *::after {
   }
 }
 
+/* What a control answers to may be larger than what it draws: 24px under a
+   mouse, 36px on touch, 44px on a phone (below). Every Button has it; any
+   other small control takes ``touch-hit`` and ``relative``. */
+.touch-hit::before,
+[data-slot="button"]::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - 24px) / 2));
+}
+
 /* Touch density (DESIGN.md → Mobile Touch Parity Scaling): one compact touch size, 36px, for list rows
    and every other control, so small phones (iPhone mini) still show a
    useful amount of content. A row and its inline actions (also 36px, via
@@ -1975,23 +1993,19 @@ html[data-app-hidden="true"] *::after {
     position: absolute;
     inset: calc((100% - 36px) / 2) 0;
   }
-  /* Small icon buttons inside dense strips (code-block and tool-detail
-     headers, chips) keep their drawn size; the hit area grows to 36px
-     around them. The element must be positioned (``relative`` or more). */
-  .touch-hit::before {
-    content: "";
-    position: absolute;
+  .touch-hit::before,
+  [data-slot="button"]::before {
     inset: min(0px, calc((100% - 36px) / 2));
   }
 }
 
 /* Phone (DESIGN.md → Phone scale): the composer's size. At Default 15px
    for row titles, buttons, menus, fields, chat and bar titles; 13px for a
-   row's second line and code; 12px for times and captions. Rows and every
-   button are 40px (4px more in the Android app, Material's size); the
-   header stays 44px. Text size picks the step (the --oa-phone-* tokens
+   row's second line and code; 12px for times and captions. Rows,
+   fields and segmented tracks are 44px, and buttons are drawn at 40px (both 4px
+   more in the Android app, Material's size); the header stays 44px. Text size picks the step (the --oa-phone-* tokens
    above): Compact 14px / 36px, Large Apple's 17px / 44px; Dynamic Type adds
-   on top through rem. Bar buttons keep a 44px touch area (``touch-hit``).
+   on top through rem. Every button answers at 44px (``touch-hit``).
    Tablets and narrow mouse windows keep the dense scale. */
 @media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 580px) {
   :root {
@@ -2006,12 +2020,14 @@ html[data-app-hidden="true"] *::after {
     --spacing-app-header: var(--oa-phone-header);
     /* Controls sized outside Button (sheet rows, bar buttons). */
     --phone-control: var(--oa-phone-control);
+    --phone-row: var(--oa-phone-row);
     /* The review panel's tab pills at the same step, 4px around, 1px hairline. */
     --spacing-tab-bar: calc(var(--phone-control) + 0.5625rem);
   }
   html[data-mobile-shell="android"] {
     --spacing-list-row: calc(var(--oa-phone-row) + 0.25rem);
     --phone-control: calc(var(--oa-phone-control) + 4px);
+    --phone-row: calc(var(--oa-phone-row) + 0.25rem);
   }
   [data-slot="button"] {
     min-height: var(--oa-phone-control);
@@ -2035,7 +2051,8 @@ html[data-app-hidden="true"] *::after {
     min-height: 36px;
     min-width: 36px;
   }
-  .touch-hit::before {
+  .touch-hit::before,
+  [data-slot="button"]::before {
     inset: min(0px, calc((100% - 44px) / 2));
   }
   .oa-prose a::before,

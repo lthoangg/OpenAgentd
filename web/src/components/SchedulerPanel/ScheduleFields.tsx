@@ -42,7 +42,7 @@ export function IntervalField({
         id={id}
         enterKeyHint="next"
         fullWidth={false}
-        className={`h-9 w-20 flex-none ${FIELD_CLASS}`}
+        className={`w-20 flex-none ${FIELD_CLASS}`}
         type="number"
         inputMode="numeric"
         min="1"
@@ -66,7 +66,7 @@ export function IntervalField({
         }}
         trigger={unit}
         aria-label="Interval unit"
-        className="h-9 w-28 flex-none rounded-control px-2.5 text-xs"
+        className="w-28 flex-none rounded-control px-2.5 text-xs"
       >
         {units.map((u) => (
           <DropdownItem key={u.value} value={u.value}>
@@ -118,7 +118,7 @@ export function CronField({
       <Input
         id={id}
         enterKeyHint="next"
-        className={`h-9 font-mono ${FIELD_CLASS}`}
+        className={`font-mono ${FIELD_CLASS}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="0 9 * * 1-5"

@@ -121,9 +121,8 @@ export function CommitDetail({
       </ul>
       {hidden > 0 && (
         <Button
-          size="sm"
           variant="quiet"
-          className="mt-1 w-full min-h-9 md:min-h-7"
+          className="mt-1 w-full"
           onClick={(e) => { e.stopPropagation(); setShownCount((n) => n + COMMIT_FILES_PAGE) }}
         >
           {`Show ${nextPage} more ${nextPage === 1 ? 'file' : 'files'} (${hidden} not shown)`}

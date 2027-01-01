@@ -233,13 +233,13 @@ function MarketplaceRow({
       </div>
       <div className="flex min-h-8 shrink-0 items-center">
         {pending ? (
-          <Button size="sm" aria-label={`Update ${plugin.name}`} pending={updating} onClick={() => onUpdate(plugin, pending.rev)}>
+          <Button aria-label={`Update ${plugin.name}`} pending={updating} onClick={() => onUpdate(plugin, pending.rev)}>
             {updating ? 'Updating…' : 'Update'}
           </Button>
         ) : plugin.installed ? (
           <span className={TEXT.hint}>Installed</span>
         ) : (
-          <Button size="sm" aria-label={`Add ${plugin.name}`} onClick={() => onAdd(plugin)}>Add</Button>
+          <Button aria-label={`Add ${plugin.name}`} onClick={() => onAdd(plugin)}>Add</Button>
         )}
       </div>
     </li>

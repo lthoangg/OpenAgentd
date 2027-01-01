@@ -21,7 +21,7 @@ export const EDITOR_BODY = `${PAGE_BODY} py-6 md:py-8`
  * `PanelLinkRow`, so these lists read like every other Settings list.
  */
 export const PHONE_LIST_ROW =
-  'flex min-h-(--phone-control) w-full items-center gap-3 px-4 py-2.5 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) active:bg-(--bg-key)'
+  'flex min-h-(--phone-row) w-full items-center gap-3 px-4 py-2.5 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) active:bg-(--bg-key)'
 
 /**
  * A list's filter pinned to the top of a phone's Settings page while the

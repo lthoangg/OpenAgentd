@@ -137,7 +137,7 @@ export function HostedModelOption({ provider, fillsDefault, disabled, onChosen, 
         <p className={LINE}>No API key or card. Needs an invited account.</p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <Button size="sm" variant="primary" onClick={signIn} pending={login.isPending} disabled={disabled || login.isPending}>
+        <Button variant="primary" onClick={signIn} pending={login.isPending} disabled={disabled || login.isPending}>
           Sign in with Google
         </Button>
         <span className="min-w-0 flex-1 basis-48 text-meta text-(--color-text-muted)">
@@ -183,7 +183,7 @@ function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<Hos
       <Offer free>
         <p className={LINE}>No API key needed.</p>
         <div className="mt-2">
-          <Button size="sm" variant="primary" onClick={() => { void use() }} pending={using} disabled={disabled || using}>
+          <Button variant="primary" onClick={() => { void use() }} pending={using} disabled={disabled || using}>
             Use free model
           </Button>
         </div>
@@ -192,14 +192,14 @@ function Access({ provider, fillsDefault, choose, disabled, onChosen }: Pick<Hos
     )
   }
   const again = (label: string) => (
-    <Button size="sm" onClick={() => { void models.refetch() }} pending={models.isFetching} disabled={disabled}>{label}</Button>
+    <Button onClick={() => { void models.refetch() }} pending={models.isFetching} disabled={disabled}>{label}</Button>
   )
   if (models.data?.state === 'unavailable') {
     return (
       <Offer title="You're signed in. Free access isn't open for this account yet">
         <p role="status" className={LINE}>Join the waitlist with the same email. Until then, use any model below.</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button size="sm" variant="primary" onClick={() => { void openExternalUrl(WAITLIST_URL) }}>Join the waitlist</Button>
+          <Button variant="primary" onClick={() => { void openExternalUrl(WAITLIST_URL) }}>Join the waitlist</Button>
           {again('Check again')}
         </div>
       </Offer>

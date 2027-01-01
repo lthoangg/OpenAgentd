@@ -125,7 +125,7 @@ export function TaskListPane({
             className="px-6 py-12"
             title={searching ? 'No automations match your search' : 'No automations yet'}
             body={searching ? undefined : ASK_IN_CHAT_HINT}
-            action={!searching && onCreate ? <Button size="sm" onClick={onCreate}>New</Button> : undefined}
+            action={!searching && onCreate ? <Button onClick={onCreate}>New</Button> : undefined}
           />
         ) : (
           // One group per workspace, its name above its rows, so a row's

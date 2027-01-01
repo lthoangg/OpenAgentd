@@ -213,7 +213,7 @@ this file wins.
   (the pinned question, the plan bar, the diff's Wrap toggle, the one-line
   folder banner, the task switch) is the
   same component on desktop with its gate widened, never a second copy. It
-  takes desktop sizes: 28px list rows, 24px row actions, 36px header, the
+  takes desktop sizes: 32px list rows, 24px row actions, 36px header, the
   768px reading column; nothing grows to 44pt. Each widened gate has a
   desktop test beside the phone's, and the phone's tests do not change.
 - **Status in one second.** The session states are the same words on every

@@ -159,7 +159,7 @@ describe('AgentsSettingsPage', () => {
       const section = screen.getByRole('heading', { name: 'Agent files' }).closest('section')!
       expect(within(section).getByRole('button', { name: 'New agent' })).toBeDefined()
       const row = within(section).getByText('reviewer', { selector: 'button span' }).closest('button')!
-      expect(row.className).toContain('min-h-(--phone-control)')
+      expect(row.className).toContain('min-h-(--phone-row)')
     } finally {
       window.matchMedia = real
     }

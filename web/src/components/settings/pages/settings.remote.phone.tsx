@@ -113,7 +113,7 @@ function PendingSection({ onReview }: { onReview: (row: PendingRow) => void }) {
     <PanelSection title="Wants to join" description="Only add a device you are adding right now." flush>
       {rows.map((row) => (
         <PanelRow key={row.enrollment_id} label={pendingLabel(row)}>
-          <Button size="sm" variant="primary" onClick={() => onReview(row)}>Review</Button>
+          <Button variant="primary" onClick={() => onReview(row)}>Review</Button>
         </PanelRow>
       ))}
     </PanelSection>
@@ -144,7 +144,7 @@ export function PhoneAccountContent({ onScan, large = false }: {
   const busy = signIn.isPending || cancel.isPending || signOut.isPending || recover.isPending || pick.isPending
   const failure = signIn.error ?? cancel.error ?? signOut.error ?? recover.error ?? pick.error ?? statusQ.error
 
-  const signOutButton = <Button size="sm" disabled={busy} onClick={() => setConfirmingSignOut(true)}>Sign out</Button>
+  const signOutButton = <Button disabled={busy} onClick={() => setConfirmingSignOut(true)}>Sign out</Button>
   const self = thisDeviceName()
   const thisOne = self === 'phone' ? 'this phone' : `this ${self}`
 

@@ -259,7 +259,7 @@ export function ModelCombobox({
         ...(placement && placement.maxHeight < LIST_MAX_HEIGHT ? { maxHeight: placement.maxHeight } : null),
       }}
       className={phone
-        ? 'mt-1 max-h-72 scroll-y overscroll-contain rounded-surface border border-(--color-border) p-1 [&_[role=option]]:min-h-(--phone-control) [&_[role=option]]:text-sm'
+        ? 'mt-1 max-h-72 scroll-y overscroll-contain rounded-surface border border-(--color-border) p-1 [&_[role=option]]:min-h-(--phone-row) [&_[role=option]]:text-sm'
         : cn(
           'z-70 max-h-64 scroll-y overscroll-contain',
           MENU_PANEL_CLASS,
@@ -360,13 +360,13 @@ export function ModelCombobox({
           aria-invalid={invalid || undefined}
           autoComplete="off"
           spellCheck={false}
-          className="min-h-9 pr-9 pointer-coarse:min-h-9 pointer-coarse:pr-11"
+          className="pr-9 pointer-coarse:min-h-9 pointer-coarse:pr-11"
         />
         {query && (
           <Button
             type="button"
             variant="quiet"
-            size="icon-sm"
+            size="icon"
             tabIndex={-1}
             aria-label="Clear model"
             onMouseDown={(e) => {
@@ -380,7 +380,7 @@ export function ModelCombobox({
               setOpen(true)
             }}
             disabled={disabled}
-            className="absolute top-1/2 right-1 -translate-y-1/2 md:size-7"
+            className="absolute top-1/2 right-1 -translate-y-1/2"
           >
             <X size={12} aria-hidden="true" />
           </Button>

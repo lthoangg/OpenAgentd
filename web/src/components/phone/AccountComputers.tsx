@@ -224,7 +224,7 @@ export function AccountComputerRows({
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-xs leading-relaxed text-(--color-text)">{BUILTIN_STOPPED_COMPUTERS}</p>
         {onStartBuiltin ? (
-          <Button type="button" variant="secondary" size="sm" onClick={() => { void start() }} disabled={starting}>
+          <Button type="button" variant="secondary" onClick={() => { void start() }} disabled={starting}>
             Start
           </Button>
         ) : null}
@@ -300,17 +300,17 @@ export function AccountComputerRows({
             >
               {inUse ? (
                 openChats ? (
-                  <Button type="button" variant="secondary" size="sm" aria-label={`Open sessions on ${computer.label}`} onClick={onOpenSessions} data-open-in-use="">
+                  <Button type="button" variant="secondary" aria-label={`Open sessions on ${computer.label}`} onClick={onOpenSessions} data-open-in-use="">
                     Sessions
                     <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
                   </Button>
                 ) : (
-                  <Button type="button" variant="secondary" size="sm" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>
+                  <Button type="button" variant="secondary" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>
                     Details
                   </Button>
                 )
               ) : (
-                <Button type="button" variant="secondary" size="sm" aria-label={`Use ${computer.label}`} onClick={() => { void open(computer) }} disabled={!idle}>
+                <Button type="button" variant="secondary" aria-label={`Use ${computer.label}`} onClick={() => { void open(computer) }} disabled={!idle}>
                   Use
                 </Button>
               )}
@@ -357,7 +357,6 @@ export function AccountComputerRows({
               {onMakeApprover && !detailed.device.signer ? (
                 <Button
                   type="button"
-                  size="sm"
                   disabled={promoting}
                   onClick={() => {
                     if (!approverPromotionMachine.can(promotion.current, { type: 'promote' })) return
@@ -373,7 +372,7 @@ export function AccountComputerRows({
                 </Button>
               ) : null}
               {onRemove ? (
-                <Button type="button" variant="danger" size="sm" onClick={() => { setDetailsOpen(false); setRemoving(detailed) }}>
+                <Button type="button" variant="danger" onClick={() => { setDetailsOpen(false); setRemoving(detailed) }}>
                   Remove…
                 </Button>
               ) : null}

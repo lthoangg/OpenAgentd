@@ -52,7 +52,7 @@ export function RecoveryStep({
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
   const [kept, setKept] = useState<'idle' | 'saving' | 'copied' | 'copy_failed' | 'downloaded' | 'download_failed'>('idle')
-  const typing = { autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false, className: 'h-9 font-mono' } as const
+  const typing = { autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false, className: 'font-mono' } as const
 
   /** The saved file stands for the two typed groups. */
   const finish = () => {
@@ -116,20 +116,20 @@ export function RecoveryStep({
         <div className="flex flex-wrap gap-2">
           {savesFile ? (
             <>
-              <Button variant="primary" size="sm" pending={saved && confirm.isPending} disabled={working} onClick={() => { if (saved) finish(); else void download() }}>
+              <Button variant="primary" pending={saved && confirm.isPending} disabled={working} onClick={() => { if (saved) finish(); else void download() }}>
                 {saved && failed ? 'Retry' : 'Save recovery code'}
               </Button>
-              {!saved && <Button size="sm" disabled={working} onClick={() => { void copy() }}>Copy instead</Button>}
-              {(kept === 'copied' || kept === 'copy_failed') && <Button size="sm" onClick={() => setStep('check')}>I saved it</Button>}
+              {!saved && <Button disabled={working} onClick={() => { void copy() }}>Copy instead</Button>}
+              {(kept === 'copied' || kept === 'copy_failed') && <Button onClick={() => setStep('check')}>I saved it</Button>}
             </>
           ) : (
             <>
-              {canDownload && <Button size="sm" onClick={() => { void download() }}>Download</Button>}
-              <Button size="sm" onClick={() => { void copy() }}>Copy code</Button>
-              <Button variant="primary" size="sm" onClick={() => setStep('check')}>I saved it</Button>
+              {canDownload && <Button onClick={() => { void download() }}>Download</Button>}
+              <Button onClick={() => { void copy() }}>Copy code</Button>
+              <Button variant="primary" onClick={() => setStep('check')}>I saved it</Button>
             </>
           )}
-          <Button size="sm" disabled={working} onClick={onCancel}>Cancel</Button>
+          <Button disabled={working} onClick={onCancel}>Cancel</Button>
         </div>
         {kept === 'copied' && <p role="status" className="text-(--accent-green-text)">Copied. The clipboard is cleared in 2 minutes.</p>}
         {saved && !failed && <p role="status">Saved. Creating your account…</p>}
@@ -162,9 +162,9 @@ export function RecoveryStep({
         </Field>
         {failed}
         <ActionRow>
-          <Button size="sm" disabled={busy || confirm.isPending} onClick={onCancel}>Cancel</Button>
-          <Button size="sm" disabled={confirm.isPending} onClick={() => setStep('show')}>Show the code again</Button>
-          <Button type="submit" variant="primary" size="sm" disabled={confirm.isPending || !first.trim() || !second.trim()}>
+          <Button disabled={busy || confirm.isPending} onClick={onCancel}>Cancel</Button>
+          <Button disabled={confirm.isPending} onClick={() => setStep('show')}>Show the code again</Button>
+          <Button type="submit" variant="primary" disabled={confirm.isPending || !first.trim() || !second.trim()}>
             Confirm
           </Button>
         </ActionRow>

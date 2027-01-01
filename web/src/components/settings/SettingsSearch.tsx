@@ -87,7 +87,7 @@ export function SettingsSearchResults({
             aria-label={hit.kind === 'section' ? hit.label : `${hit.label}, in ${hit.sectionLabel}`}
             onClick={() => onOpen(hit)}
             className={cn(
-              'flex min-h-9 w-full flex-col justify-center rounded-control px-2.5 py-1 text-left transition-colors duration-(--motion-instant)',
+              'flex min-h-8 phone:min-h-(--phone-row) w-full flex-col justify-center rounded-control px-2.5 py-1 text-left transition-colors duration-(--motion-instant)',
               'text-(--color-text) hover:bg-(--color-fill-hover)',
               'focus-visible:-outline-offset-2',
             )}

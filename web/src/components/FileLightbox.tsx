@@ -609,7 +609,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button variant="quiet" size="icon-sm" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
+                <Button variant="quiet" size="icon" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
                   <Download size={14} aria-hidden="true" />
                 </Button>
               }
@@ -628,14 +628,14 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
           {/* A column the height of the view, centring each tile without a transform; clicks pass through it. */}
           <div className="pointer-events-none absolute inset-y-0 left-[max(0.75rem,env(safe-area-inset-left,0px))] z-10 hidden items-center sm:flex">
             <ScrimTile className="pointer-events-auto">
-              <IconButton size="md" label={prevLabel} onClick={(e) => { e.stopPropagation(); goPrev() }}>
+              <IconButton label={prevLabel} onClick={(e) => { e.stopPropagation(); goPrev() }}>
                 <ChevronLeft size={16} aria-hidden="true" />
               </IconButton>
             </ScrimTile>
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-[max(0.75rem,env(safe-area-inset-right,0px))] z-10 hidden items-center sm:flex">
             <ScrimTile className="pointer-events-auto">
-              <IconButton size="md" label={nextLabel} onClick={(e) => { e.stopPropagation(); goNext() }}>
+              <IconButton label={nextLabel} onClick={(e) => { e.stopPropagation(); goNext() }}>
                 <ChevronRight size={16} aria-hidden="true" />
               </IconButton>
             </ScrimTile>

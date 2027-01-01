@@ -125,13 +125,13 @@ export function SchedulerPanel({
         actions={
           <>
             {!isMobile && tasks.length > 0 && view.kind !== 'create' && (
-              <Button size="sm" className="md:h-7" onClick={handleOpenCreate}>
+              <Button onClick={handleOpenCreate}>
                 New
               </Button>
             )}
             {isMobile && view.kind === 'list' && (
               // A plain bar button beside Done, as every sheet's bar has, not a filled pill.
-              <Button type="button" variant={phone ? 'quiet' : 'secondary'} size={phone ? 'trigger' : 'sm'} onClick={handleOpenCreate} className={phone ? `${SHEET_BAR_BUTTON_CLASS} px-1 text-xs` : undefined}>
+              <Button type="button" variant={phone ? 'quiet' : 'secondary'} size={phone ? 'trigger' : 'default'} onClick={handleOpenCreate} className={phone ? `${SHEET_BAR_BUTTON_CLASS} px-1 text-xs` : undefined}>
                 New
               </Button>
             )}

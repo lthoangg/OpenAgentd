@@ -30,8 +30,7 @@ import { cn } from '@/lib/utils'
 
 const SIZE = {
   xs: { button: 'icon-xs', glyph: "[&_svg:not([class*='size-'])]:size-3" },
-  sm: { button: 'icon-dense', glyph: '' },
-  md: { button: 'icon-sm', glyph: '' },
+  default: { button: 'icon', glyph: '' },
 } as const
 
 export interface IconButtonProps extends Omit<ButtonProps, 'size' | 'children' | 'aria-label'> {
@@ -60,7 +59,7 @@ export function IconButton({
   shortcut,
   tooltipNote,
   children,
-  size = 'sm',
+  size = 'default',
   variant = 'quiet',
   disabledReason,
   pressed,

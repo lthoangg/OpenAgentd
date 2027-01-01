@@ -4,7 +4,7 @@ import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 
 /** A "Copy details" text action that says "Copied" for a moment. */
-export function CopyDetailsButton({ text, size = 'xs' }: { text: string; size?: 'xs' | 'sm' }) {
+export function CopyDetailsButton({ text, size = 'xs' }: { text: string; size?: 'xs' | 'default' }) {
   const { copied, copy } = useCopyFeedback()
   return (
     <Button type="button" size={size} variant="quiet" onClick={() => void copy(text)}>

@@ -189,7 +189,7 @@ function AudioCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
         <audio
           src={blobUrl}
           controls
-          className="h-7 w-47.5"
+          className="h-8 w-47.5"
           preload="metadata"
         />
       </div>

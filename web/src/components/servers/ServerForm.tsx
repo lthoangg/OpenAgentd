@@ -116,7 +116,7 @@ export function ServerForm({
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="next"
-            className="h-9 font-mono"
+            className="font-mono"
           />
         </Field>
         <Field label="Access key" htmlFor="app-backend-key">
@@ -128,7 +128,6 @@ export function ServerForm({
             type="password"
             autoComplete="off"
             enterKeyHint="next"
-            className="h-9"
           />
           {keyReadFailed ? (
             <p role="note" className="text-meta leading-relaxed text-(--accent-orange-text)">
@@ -145,7 +144,6 @@ export function ServerForm({
             autoComplete="off"
             autoCapitalize="words"
             enterKeyHint="go"
-            className="h-9"
           />
         </Field>
       </div>
@@ -174,10 +172,10 @@ export function ServerForm({
           </div>
         ) : (
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            <Button type="button" variant="quiet" size="sm" onClick={onCancel} disabled={pending}>
+            <Button type="button" variant="quiet" onClick={onCancel} disabled={pending}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={pending}>
+            <Button type="submit" variant="primary" disabled={pending}>
               {saveLabel}
             </Button>
           </div>

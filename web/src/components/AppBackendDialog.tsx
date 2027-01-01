@@ -64,11 +64,11 @@ export function AppBackendDialog({ open, onOpenChange, prefill = null }: AppBack
         <AppBackendPanel active={open} prefill={prefill} untitled accountRows={parts ?? signIn} addPlacement="host" controlRef={panel} />
       </div>
       <footer data-computers-footer="" className="flex shrink-0 items-center gap-2 border-t border-(--color-border-subtle) px-4 py-2.5 md:px-6">
-        <Button type="button" variant="secondary" size="sm" onClick={(event) => panel.current?.openAdd(event.currentTarget)}>
+        <Button type="button" variant="secondary" onClick={(event) => panel.current?.openAdd(event.currentTarget)}>
           <Plus size={12} aria-hidden="true" />
           Add by address
         </Button>
-        <Button type="button" variant="quiet" size="sm" className="ml-auto" onClick={() => openSettings('local_servers')}>
+        <Button type="button" variant="quiet" className="ml-auto" onClick={() => openSettings('local_servers')}>
           Local servers…
         </Button>
       </footer>

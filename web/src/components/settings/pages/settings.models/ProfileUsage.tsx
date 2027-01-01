@@ -53,7 +53,6 @@ function UsageRefresh({ query, label, cooling, needsSignIn, onRefresh }: { query
   const button = (
     <Button
       type="button"
-      size="sm"
       variant="quiet"
       aria-label={`Refresh usage for ${label}`}
       disabled={paused}
@@ -119,7 +118,7 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
         tone="error"
         role="alert"
         title="Sign-in needs attention"
-        action={onReconnect ? <Button type="button" size="sm" variant="primary" onClick={onReconnect}>Reconnect</Button> : undefined}
+        action={onReconnect ? <Button type="button" variant="primary" onClick={onReconnect}>Reconnect</Button> : undefined}
       >
         The provider asked for a new sign-in before it would report usage.
       </Callout>

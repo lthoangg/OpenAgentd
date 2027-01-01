@@ -74,12 +74,12 @@ const TABS_LIST_SIZE: Record<TabsSize, string> = {
   // view toolbar, so on touch it stays compact at 28px to fit inside it; on a
   // phone it takes the control step and its toolbar grows around it.
   default: 'rounded-control p-0.75 data-[orientation=horizontal]:h-8 pointer-coarse:data-[orientation=horizontal]:h-9',
-  sm: 'rounded-md p-0.5 data-[orientation=horizontal]:h-6 pointer-coarse:data-[orientation=horizontal]:h-7 phone:data-[orientation=horizontal]:h-(--phone-control)',
+  sm: 'rounded-md p-0.5 data-[orientation=horizontal]:h-6 pointer-coarse:data-[orientation=horizontal]:h-7 phone:data-[orientation=horizontal]:h-(--phone-row)',
 }
 // The corner is the list's minus its padding, so the curves stay concentric.
 const TABS_TRIGGER_SIZE: Record<TabsSize, string> = {
   default: 'rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm [&_svg:not([class*=size-])]:size-4',
-  sm: 'rounded-[calc(var(--radius-md)-2px)] px-2 text-xs [&_svg:not([class*=size-])]:size-3',
+  sm: 'rounded-[calc(var(--radius-md)-2px)] px-2 text-xs before:absolute before:inset-x-0 before:-inset-y-0.5 phone:min-w-11 [&_svg:not([class*=size-])]:size-3',
 }
 
 function tabsListVariants({ variant = 'default', size = 'default' }: { variant?: 'default' | 'line' | null; size?: TabsSize } = {}): string {

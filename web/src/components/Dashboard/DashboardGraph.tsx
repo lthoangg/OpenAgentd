@@ -61,7 +61,7 @@ export function DashboardGraph({
     <div data-dashboard-graph="" className="relative" style={{ width: layout.width, height: layout.height }}>
       {layout.clusters.map((c) => (
         <div key={c.path} data-dashboard-repository={c.name} className="absolute rounded-panel border border-(--color-border-subtle) bg-(--bg-key)" style={{ left: c.x, top: c.y, width: c.width, height: c.height }}>
-          <button type="button" className="absolute left-2 top-1.5 rounded-md px-1 py-0.5 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover)" onClick={() => onFilterRepository(c.path)} aria-label={`Only ${c.name}`}>
+          <button type="button" className="touch-hit absolute left-2 top-1.5 rounded-md px-1 py-0.5 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover)" onClick={() => onFilterRepository(c.path)} aria-label={`Only ${c.name}`}>
             {c.name}
           </button>
           {c.branches > 1 && <span className="absolute right-3 top-2 text-meta text-(--color-text-muted)">{c.branches} branches</span>}

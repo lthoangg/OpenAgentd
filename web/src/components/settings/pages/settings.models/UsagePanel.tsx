@@ -476,7 +476,7 @@ export function UsagePanel({
                 {resetCredits} {resetCredits === 1 ? 'reset' : 'resets'} available
               </span>
               {!isEligibleToReset && <span className="text-meta text-(--color-text-muted)">Redeem once usage reaches 99%</span>}
-              <Button variant="secondary" size="sm" disabled={!isEligibleToReset} onClick={() => setConfirmOpen(true)}>
+              <Button variant="secondary" disabled={!isEligibleToReset} onClick={() => setConfirmOpen(true)}>
                 Redeem reset
               </Button>
             </div>

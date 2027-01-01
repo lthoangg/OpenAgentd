@@ -41,7 +41,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
       <PopoverTrigger
         aria-label={label}
         data-context-meter=""
-        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
+        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
       >
         <svg className="size-4 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
           {/* A full, visible track: with a faint one, a part-filled ring read
@@ -88,7 +88,6 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
         </dl>
         <Button
           type="button"
-          size="sm"
           variant="secondary"
           disabled={!canSummarize}
           onClick={() => { void useAgentStore.getState().compactAgent() }}

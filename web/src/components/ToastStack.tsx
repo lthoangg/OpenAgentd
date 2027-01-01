@@ -142,12 +142,11 @@ function ToastItem({ t, dismiss, edge, ref }: ToastItemProps) {
       {t.action && (
         <Button
           type="button"
-          size="sm"
           onClick={() => {
             t.action?.onAction()
             dismiss(t.id)
           }}
-          className="-my-1 md:h-7"
+          className="-my-1"
         >
           {t.action.label}
         </Button>

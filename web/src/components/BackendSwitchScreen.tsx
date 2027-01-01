@@ -55,7 +55,7 @@ export function BackendSwitchBack({ onBack, placement }: { onBack: () => void; p
     )
   }
   return (
-    <Button type="button" variant="secondary" size="sm" onClick={onBack} data-backend-switch-back="">Back</Button>
+    <Button type="button" variant="secondary" onClick={onBack} data-backend-switch-back="">Back</Button>
   )
 }
 

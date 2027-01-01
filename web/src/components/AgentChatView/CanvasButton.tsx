@@ -31,7 +31,6 @@ export function CanvasButton({ open, onToggle, workspace, isChat }: { open: bool
         tooltip={`${open ? 'Hide' : 'Show'} canvas`}
         shortcut="workspaceFiles"
         tooltipNote={changed}
-        size="md"
         pressed={open}
         onClick={onToggle}
         className={cn('focus-visible:ring-inset', count > 0 && 'w-auto! gap-1.5 pr-2.25! pl-2!')}

@@ -51,7 +51,7 @@ export function MobileHeaderAction({
           <Button
             type="button"
             variant="quiet"
-            size="icon-sm"
+            size="icon"
             onClick={onClick}
             disabled={disabled || !onClick}
             aria-pressed={active}

@@ -66,17 +66,16 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
         {word && <span className="min-w-0 truncate text-meta text-(--color-text-muted)">{word}</span>}
       </button>
       {drawer && onOpenPalette && (
-        <IconButton label="Command palette" size="md" onClick={() => { onClose?.(); onOpenPalette() }}>
+        <IconButton label="Command palette" onClick={() => { onClose?.(); onOpenPalette() }}>
           <Command aria-hidden="true" />
         </IconButton>
       )}
-      <IconButton label="Usage" size="md" onClick={() => { openTelemetry(); onClose?.() }}>
+      <IconButton label="Usage" onClick={() => { openTelemetry(); onClose?.() }}>
         <Activity aria-hidden="true" />
       </IconButton>
       <IconButton
         label="Settings"
         shortcut="settings"
-        size="md"
         onClick={() => { openSettings(); onClose?.() }}
       >
         <Settings aria-hidden="true" />

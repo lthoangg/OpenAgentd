@@ -41,7 +41,7 @@ export function HostedAccountPanel({ provider }: { provider: ProviderInfo }) {
     return (
       <div className="space-y-2 pt-1">
         <p className={TEXT.hint}>No API key or card. Needs an invited account.</p>
-        <Button type="button" size="sm" variant="primary" onClick={() => openSettings('account_devices')}>
+        <Button type="button" variant="primary" onClick={() => openSettings('account_devices')}>
           Sign in
         </Button>
       </div>
@@ -61,7 +61,7 @@ export function HostedAccountPanel({ provider }: { provider: ProviderInfo }) {
       {status && <p role="status" className={TEXT.hint}>{status}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {unreachable && (
-          <Button type="button" size="sm" variant="secondary" pending={models.isFetching} onClick={() => { void models.refetch() }}>
+          <Button type="button" variant="secondary" pending={models.isFetching} onClick={() => { void models.refetch() }}>
             Retry
           </Button>
         )}

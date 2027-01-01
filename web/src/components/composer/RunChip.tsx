@@ -178,7 +178,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
 
   const partClass = cn(
     // The deck's steps (deck-sizes test): 32px, 28px from md, 36px on touch.
-    'relative touch-hit flex h-8 min-w-0 items-center gap-1 rounded-full px-2 transition-colors duration-(--motion-instant) md:h-7 pointer-coarse:h-9',
+    'relative touch-hit flex h-8 min-w-0 items-center gap-1 rounded-full px-2 transition-colors duration-(--motion-instant) pointer-coarse:h-9',
     'hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text)',
     'disabled:cursor-not-allowed disabled:opacity-50',
     // Stacked: each line is a target of its own, two in a 36px chip.

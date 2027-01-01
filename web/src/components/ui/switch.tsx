@@ -151,7 +151,7 @@ function Switch({
         // Transitions: the track's colour crossfades while the thumb slides
         'transition-colors duration-(--motion-base) ease-(--ease-in-out)',
         // Touch: a 44px hit area around the 40×22 track (51×31 on a phone), without moving the layout.
-        "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-0.5 pointer-coarse:before:-inset-y-2.75 pointer-coarse:before:content-['']",
+        "before:absolute before:-inset-x-0.5 before:-inset-y-0.5 before:content-[''] pointer-coarse:before:-inset-y-2.75",
         'phone:before:-inset-y-switch-phone-hit',
         // Focus: the app's one outline (index.css → keyboard outline).
         'outline-none',

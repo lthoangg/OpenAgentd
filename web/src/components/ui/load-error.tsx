@@ -21,7 +21,7 @@ export function LoadError({ message, onRetry, retrying = false, className }: {
       {/* Only the words are announced, not the Retry beside them. */}
       <p role="alert" className="min-w-0 flex-1">{message}</p>
       {onRetry && (
-        <Button size="sm" variant="secondary" className="bg-(--bg-card)" pending={retrying} onClick={onRetry}>
+        <Button variant="secondary" className="bg-(--bg-card)" pending={retrying} onClick={onRetry}>
           Retry
         </Button>
       )}

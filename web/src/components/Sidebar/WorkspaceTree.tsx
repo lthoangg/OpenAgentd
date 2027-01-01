@@ -295,7 +295,7 @@ export function WorkspaceTree({
                 tabIndex={-1}
                 data-sidebar-workspace-toggle=""
                 onClick={() => toggleWorkspaceExpanded(path)}
-                className="flex h-full shrink-0 items-center rounded-control pl-1.5 pr-1 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:pr-4.75"
+                className="flex h-full shrink-0 items-center rounded-control px-1.5 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:pr-4.75"
                 aria-expanded={sourceIsExpanded}
                 aria-label={`${sourceIsExpanded ? 'Collapse' : 'Expand'} workspace ${sourceLabel}`}
               >
@@ -481,7 +481,7 @@ export function WorkspaceTree({
           body="A workspace is a folder the agent works in."
           className="px-3 py-3"
           action={(
-            <Button type="button" size="sm" onClick={() => { onOpenWorkspace() }}>
+            <Button type="button" onClick={() => { onOpenWorkspace() }}>
               Open workspace…
             </Button>
           )}
@@ -540,7 +540,7 @@ export function WorkspaceTree({
           body="Start one and it shows here."
           className="px-3 py-3"
           action={(
-            <Button type="button" size="sm" onClick={() => { newSessionIn(chatWorkspace?.path ?? sourceWorkspaces[0]) }}>
+            <Button type="button" onClick={() => { newSessionIn(chatWorkspace?.path ?? sourceWorkspaces[0]) }}>
               Start a session
             </Button>
           )}

@@ -46,7 +46,7 @@ export function VoiceLanguageRow({ language, removable = false, className }: { l
           ? <IconButton label={`Remove ${name}`} onClick={() => { void voice.remove(language) }}><Trash2 aria-hidden="true" /></IconButton>
           : <span className={cn(TEXT.hint, 'shrink-0')}>Ready</span>
       ) : (
-        <Button type="button" size="sm" variant="secondary" aria-label={`${model.kind === 'ready' ? 'Add' : 'Download'} ${name}`} onClick={() => { void voice.add(language) }}>
+        <Button type="button" variant="secondary" aria-label={`${model.kind === 'ready' ? 'Add' : 'Download'} ${name}`} onClick={() => { void voice.add(language) }}>
           {model.kind === 'ready' ? 'Add' : model.kind === 'failed' ? 'Retry' : 'Download'}
         </Button>
       )}

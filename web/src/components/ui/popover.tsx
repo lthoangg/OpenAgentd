@@ -294,7 +294,7 @@ function PopoverContent({
   if (asSheet) {
     return (
       <BottomSheet open={open} onClose={() => setOpen(false)} label={sheet} title={sheet}>
-        <div id={contentId} data-slot="popover-content" className="flex flex-col gap-2 px-4 pb-3 text-sm text-(--color-text) [&_[role=option]]:min-h-(--phone-control) [&_[role=option]]:text-sm">
+        <div id={contentId} data-slot="popover-content" className="flex flex-col gap-2 px-4 pb-3 text-sm text-(--color-text) [&_[role=option]]:min-h-(--phone-row) [&_[role=option]]:text-sm">
           {children}
         </div>
       </BottomSheet>

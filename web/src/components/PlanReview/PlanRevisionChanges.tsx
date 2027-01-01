@@ -30,7 +30,7 @@ function revisionLabel(revision: number, meta: SessionPlanRevision | undefined):
   return `rev ${revision} · ${AUTHOR[meta.author]}${mark}`
 }
 
-const PICKER_CLASS = 'h-7 rounded-control px-2 font-mono text-xs tabular-nums pointer-coarse:h-9'
+const PICKER_CLASS = 'h-8 rounded-control px-2 font-mono text-xs tabular-nums pointer-coarse:h-9'
 
 /** A line under the toolbar, in the plan's column. */
 function Note({ children }: { children: string }) {

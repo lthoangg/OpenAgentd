@@ -95,7 +95,7 @@ export function BtwPanel({ sessionId, workspace, countEnabled, chipOnly = false,
                 aria-label={`Show side questions (${btw.total})`}
                 // Floats over the transcript like the jump-to-latest chip, so the
                 // composer never moves for it.
-                className="flex h-7 min-w-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-xs text-(--color-text) shadow-(--shadow-depth) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) pointer-coarse:active:scale-95 motion-reduce:active:scale-100 pointer-coarse:h-9 pointer-coarse:px-3"
+                className="flex h-8 min-w-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-xs text-(--color-text) shadow-(--shadow-depth) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) pointer-coarse:active:scale-95 motion-reduce:active:scale-100 pointer-coarse:h-9 pointer-coarse:px-3"
               >
                 <MessageCircleQuestion size={13} aria-hidden="true" className="shrink-0" />
                 <span className="min-w-0 truncate">{COPY.title}</span>

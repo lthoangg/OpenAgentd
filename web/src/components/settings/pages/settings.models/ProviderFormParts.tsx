@@ -12,8 +12,8 @@ export function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message:
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control bg-(--color-error-subtle) px-3 py-2">
       <p className="min-w-0 flex-1 basis-48 text-xs text-(--color-error)">{message}</p>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="sm" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
-        <Button type="button" size="sm" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
+        <Button type="button" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
+        <Button type="button" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
       </div>
     </div>
   )
@@ -37,7 +37,7 @@ export function BaseUrlField({ id, value, onChange, placeholder, required = fals
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-9 font-mono text-xs"
+        className="font-mono text-xs"
         spellCheck={false}
         required={required}
         aria-invalid={invalid || undefined}

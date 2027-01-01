@@ -209,7 +209,7 @@ function PendingSection({ onReview }: { onReview: (row: CloudPending) => void })
     <PanelSection title="Wants to join" description={description} flush>
       {rows.map((row) => (
         <PanelRow key={row.enrollment_id} label={pendingLabel(row)} description={rolesAsked(row)}>
-          {here && <Button size="sm" variant="primary" onClick={() => onReview(row)}>Review</Button>}
+          {here && <Button variant="primary" onClick={() => onReview(row)}>Review</Button>}
         </PanelRow>
       ))}
     </PanelSection>
@@ -278,7 +278,7 @@ export function RemoteControlSection({ around }: {
   const [roles, setRoles] = useState<Roles>(COMPUTER_ROLES)
 
   const signOutButton = (
-    <Button size="sm" disabled={busy} onClick={askSignOut}>Sign out</Button>
+    <Button disabled={busy} onClick={askSignOut}>Sign out</Button>
   )
 
   const pending = status && setupStep(status, setupDone(pairingUi))

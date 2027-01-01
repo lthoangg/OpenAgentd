@@ -387,7 +387,6 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             {!touchMenu && !find && hasSelection && (
               <Button
                 type="button"
-                size="sm"
                 className="gap-1.5 bg-(--bg-card) shadow-(--shadow-depth)"
                 title={`Add selection to chat (${addToChatShortcutLabel(getPlatform().os)})`}
                 // Keep the terminal's selection and focus while pressing.
@@ -459,7 +458,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
 
 function ReconnectButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button type="button" size="sm" onClick={onClick}>
+    <Button type="button" onClick={onClick}>
       Reconnect
     </Button>
   )

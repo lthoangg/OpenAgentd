@@ -266,7 +266,7 @@ export function MemorySettingsPage() {
   }
 
   const newPageButton = (
-    <Button variant={isPhone ? 'secondary' : 'quiet'} size="sm" onClick={() => move({ type: 'new_page' })}>
+    <Button variant={isPhone ? 'secondary' : 'quiet'} onClick={() => move({ type: 'new_page' })}>
       New page
     </Button>
   )
@@ -288,10 +288,10 @@ export function MemorySettingsPage() {
           title="No memory pages yet"
           action={(
             <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="primary" size="sm" onClick={tellAboutYou}>
+              <Button variant="primary" onClick={tellAboutYou}>
                 Tell the agent about you
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
+              <Button variant="secondary" onClick={() => move({ type: 'new_page' })}>
                 Create page
               </Button>
             </div>
@@ -338,7 +338,7 @@ export function MemorySettingsPage() {
       description="Markdown notes and standing directives that agents share across workspaces."
       draft={draft}
       actions={
-        <Button variant="secondary" size="sm" onClick={handleRunLint} pending={linting}>
+        <Button variant="secondary" onClick={handleRunLint} pending={linting}>
           {linting ? 'Checking…' : 'Check pages'}
         </Button>
       }
@@ -356,7 +356,7 @@ export function MemorySettingsPage() {
                   ? 'All memory pages and wikilinks are valid.'
                   : `${lintFindings.length} ${lintFindings.length === 1 ? 'problem' : 'problems'} found`}
               </span>
-              <Button variant="quiet" size="sm" className="font-normal" onClick={() => sendLint({ type: 'dismiss' })}>
+              <Button variant="quiet" className="font-normal" onClick={() => sendLint({ type: 'dismiss' })}>
                 Dismiss
               </Button>
             </span>
@@ -428,7 +428,7 @@ export function MemorySettingsPage() {
                     trigger="More"
                     align="end"
                     disabled={!fileData}
-                    className="h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+                    className="min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)"
                   >
                     <DropdownItem onSelect={() => move({ type: 'ask_delete' })} className="text-(--color-error)">
                       Delete page…
@@ -528,7 +528,6 @@ export function MemorySettingsPage() {
                 key={tool.label}
                 type="button"
                 variant="quiet"
-                size="sm"
                 aria-label={tool.label}
                 // Keep the keyboard up: the tap must not blur the editor.
                 onMouseDown={(e) => e.preventDefault()}

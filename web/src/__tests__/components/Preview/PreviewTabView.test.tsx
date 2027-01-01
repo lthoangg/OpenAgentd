@@ -824,7 +824,7 @@ describe('PreviewTabView', () => {
     expect(bar.className).toContain('order-last')
   })
 
-  it('on a phone, puts the address as a 40px pill on its own line over 44px round tools', async () => {
+  it('on a phone, puts the address as a 44px pill on its own line over 44px round tools', async () => {
     isMobile = true
     await renderView()
     const controls = [
@@ -834,7 +834,7 @@ describe('PreviewTabView', () => {
     ]
     for (const control of controls) expect(control.className).toMatch(/(^|\s)(size|h)-11!?(\s|$)/)
     const address = screen.getByRole('textbox', { name: 'Preview address' })
-    expect(address.className).toContain('h-10')
+    expect(address.className).toContain('h-(--phone-row)')
     expect(address.className).toContain('rounded-full')
     expect(address.closest('form')?.className).toContain('basis-full')
     expect(address.closest('form')?.parentElement?.className).toContain('min-h-10')

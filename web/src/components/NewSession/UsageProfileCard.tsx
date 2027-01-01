@@ -24,7 +24,7 @@ import { useToastStore } from '@/stores/useToastStore'
 
 const OPTION = cn(
   'flex min-w-0 flex-1 flex-col gap-0.5 rounded-control bg-(--bg-key) px-3 py-2.5 text-left transition-colors',
-  'hover:bg-(--color-fill-key-hover) disabled:opacity-50 phone:min-h-(--phone-control)',
+  'hover:bg-(--color-fill-key-hover) disabled:opacity-50 phone:min-h-(--phone-row)',
   'aria-pressed:ring-2 aria-pressed:ring-(--color-accent)',
 )
 
@@ -78,7 +78,7 @@ export function UsageProfileCard() {
         </button>
       </div>
       <div className="mt-2.5 flex justify-end">
-        <Button type="button" size="sm" variant="quiet" disabled={update.isPending} onClick={answer} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
+        <Button type="button" variant="quiet" disabled={update.isPending} onClick={answer} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           Skip
         </Button>
       </div>

@@ -121,11 +121,11 @@ export function CommentComposer({
           className="max-h-[min(6lh,calc(var(--app-vh,100svh)*0.25))]"
         />
         <ReviewDeck>
-          <Button type="button" variant="quiet" size="sm" className={REVIEW_DECK_BUTTON_CLASS} onClick={onCancel}>
+          <Button type="button" variant="quiet" className={REVIEW_DECK_BUTTON_CLASS} onClick={onCancel}>
             Cancel
           </Button>
           <span className="min-w-0 flex-1" aria-hidden="true" />
-          <Button type="button" variant="primary" size="sm" className={REVIEW_DECK_BUTTON_CLASS} onClick={onAdd} disabled={!text.trim()}>
+          <Button type="button" variant="primary" className={REVIEW_DECK_BUTTON_CLASS} onClick={onAdd} disabled={!text.trim()}>
             Add comment
           </Button>
         </ReviewDeck>

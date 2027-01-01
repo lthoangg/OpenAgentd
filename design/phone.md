@@ -217,11 +217,11 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   workspaces, and says "Needs you" once: the section names it, its rows
   sit in a card, and the Dashboard row counts only what is working. The
   connection dot is never green while the server does not answer.
-- **One thumb.** Rows and controls are 40px (44px in the Android app), and
-  bar buttons and Send keep a 44px touch area (Phone scale); the primary
+- **One thumb.** Rows and fields are 44px (48px in the Android app), and
+  every button answers at 44px, however small it is drawn (Phone scale); the primary
   action of a screen sits in its lower half; nothing depends on hover. On
   an iPhone SE or mini (375pt) only the text gets smaller; rows and
-  controls stay 40px. A segmented control's whole track picks a segment.
+  controls keep their size. A segmented control's whole track picks a segment.
 - **Motion.** Screens, sheets and pushes move on `--ease-sheet` or the
   critically damped spring of `lib/drawer-motion.ts`, carrying the finger's
   speed and never crossing their target. The overshooting

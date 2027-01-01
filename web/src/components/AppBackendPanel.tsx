@@ -576,12 +576,12 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   // The one action of the computer in use: its chats when the host can go
   // back to them (the phone's Computers screen), else its Details.
   const inUseAction = (label: string, onDetails: (() => void) | null) => onOpenInUse ? (
-    <Button type="button" variant="secondary" size="sm" aria-label={`Open sessions on ${label}`} onClick={onOpenInUse} data-open-in-use="">
+    <Button type="button" variant="secondary" aria-label={`Open sessions on ${label}`} onClick={onOpenInUse} data-open-in-use="">
       Sessions
       <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
     </Button>
   ) : onDetails ? (
-    <Button type="button" variant="secondary" size="sm" aria-label={`Details of ${label}`} onClick={onDetails}>
+    <Button type="button" variant="secondary" aria-label={`Details of ${label}`} onClick={onDetails}>
       Details
     </Button>
   ) : null
@@ -604,12 +604,12 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
         : undefined}
     >
       {builtinInUse ? inUseAction('this computer', () => showDetails('builtin')) : status?.sidecar_running ? (
-        <Button type="button" variant="secondary" size="sm" aria-label="Use this computer" onClick={() => { void connectBundled() }} disabled={pending}>
+        <Button type="button" variant="secondary" aria-label="Use this computer" onClick={() => { void connectBundled() }} disabled={pending}>
           Use
         </Button>
       ) : (
         // Stopped: Use also starts it, and says so.
-        <Button type="button" variant="secondary" size="sm" aria-label={touch ? 'Start and use' : undefined} onClick={() => { void connectBundled() }} disabled={pending}>
+        <Button type="button" variant="secondary" aria-label={touch ? 'Start and use' : undefined} onClick={() => { void connectBundled() }} disabled={pending}>
           {touch ? 'Start' : 'Start and use'}
         </Button>
       )}
@@ -675,7 +675,6 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
               }}
               type="button"
               variant="secondary"
-              size="sm"
               aria-label={`Use ${label}`}
               onClick={() => { void switchToServer(normalizedServerUrl, server.name ?? '') }}
               disabled={pending}
@@ -696,13 +695,13 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   const addRow = form?.kind === 'add' ? (phone ? null : serverForm(form)) : addPlacement === 'host' ? null : (
     <div key="add" className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
       {loaded ? (
-        <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
+        <Button ref={addButtonRef} type="button" variant="quiet" onClick={openAdd} disabled={pending}>
           <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
           Add by address
         </Button>
       ) : null}
       {canScanQr() && (
-        <Button type="button" variant="quiet" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
+        <Button type="button" variant="quiet" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
           <QrCode size={ICON_SIZE_INLINE} aria-hidden="true" />
           Scan QR code
         </Button>
@@ -760,7 +759,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
       >
         {details === 'builtin' && status?.sidecar_running ? (
           <div className="flex justify-end">
-            <Button type="button" variant="danger" size="sm" onClick={() => { setDetailsOpen(false); setConfirm({ kind: 'stop' }) }} disabled={pending}>
+            <Button type="button" variant="danger" onClick={() => { setDetailsOpen(false); setConfirm({ kind: 'stop' }) }} disabled={pending}>
               Stop…
             </Button>
           </div>
@@ -785,13 +784,12 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
               <Button
                 type="button"
                 variant="danger"
-                size="sm"
                 onClick={() => { setDetailsOpen(false); setConfirm({ kind: 'remove', baseUrl: detailsSaved.base_url, label: detailsSavedLabel }) }}
                 disabled={pending}
               >
                 Remove…
               </Button>
-              <Button type="button" variant="secondary" size="sm" onClick={() => { setDetailsOpen(false); openEdit(detailsSaved, detailsSavedActive) }} disabled={pending}>
+              <Button type="button" variant="secondary" onClick={() => { setDetailsOpen(false); openEdit(detailsSaved, detailsSavedActive) }} disabled={pending}>
                 Edit
               </Button>
             </div>

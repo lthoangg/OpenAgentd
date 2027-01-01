@@ -185,7 +185,7 @@ function GitReviewSubPanelView({
       <EmptyState
         title="Not a git repository"
         body="Run git init in this folder to review its changes here."
-        action={refetch ? <Button size="sm" onClick={() => void refetch()}>Refresh</Button> : undefined}
+        action={refetch ? <Button onClick={() => void refetch()}>Refresh</Button> : undefined}
       />
     )
   }

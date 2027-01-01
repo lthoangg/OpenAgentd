@@ -29,9 +29,6 @@ import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { SaveBar } from '@/components/settings/SaveBar'
 
-/** Every text field on the page at the phone's touch step (40px), whatever height the page gave it. */
-const PHONE_FIELDS = 'phone:[&_[data-slot=input]]:min-h-(--phone-control)'
-
 interface SettingsPageProps {
   /** Page title (the page's only `h1`). */
   title: string
@@ -101,14 +98,12 @@ export function SettingsPage({
   )
 
   const body = loading ? <SettingsSkeleton /> : error ? <SettingsError error={error} /> : children
-  // Pages size their fields for a desktop (``h-9``, 36px); on a phone every
-  // field reaches the touch step, as buttons already do (index.css).
   const header = <SettingsPageHeader title={title} description={description} actions={actions} />
 
   if (layout === 'fill') {
     return (
       <>
-        <div data-settings-page="" className={cn('flex min-h-0 flex-1 flex-col bg-(--bg-page)', PHONE_FIELDS)}>
+        <div data-settings-page="" className="flex min-h-0 flex-1 flex-col bg-(--bg-page)">
           <div className={cn(PAGE_BODY, 'shrink-0')}>{header}</div>
           <div className={cn(PAGE_BODY, 'flex min-h-0 flex-1 flex-col')}>{body}</div>
         </div>
@@ -119,7 +114,7 @@ export function SettingsPage({
 
   return (
     <>
-      <div data-settings-page="" className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)', PHONE_FIELDS)}>
+      <div data-settings-page="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)">
         <div className={cn(PAGE_BODY, 'pb-12')}>
           {header}
           <div className="space-y-6 md:space-y-8">{body}</div>
@@ -177,7 +172,7 @@ export function SettingsSkeleton({ label = 'Loading settings' }: { label?: strin
           <div className="overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
             <div className="space-y-3 px-4 py-4">
               <Skeleton className="h-3 w-1/3" />
-              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-8 w-full" />
             </div>
           </div>
         </div>
@@ -200,7 +195,7 @@ export function SettingsListSkeletonRows({ label, rows = 3 }: { label: string; r
   return (
     <div role="status" aria-label={label} className="divide-y divide-(--color-border-subtle)">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-3">
+        <div key={i} className="flex min-h-12 flex-col justify-center gap-1.5 px-4 py-3">
           <Skeleton className="h-3.5 w-40" />
           <Skeleton className="h-3 w-64 max-w-full" />
         </div>

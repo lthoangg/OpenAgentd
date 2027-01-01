@@ -77,9 +77,8 @@ and only after the names beside it.
 #### Rulebook 5: Buttons
 
 5. **Buttons.** Only the primitives (`Button`, `CloseButton`), never a
-   hand-rolled icon `<button>`. Dialog footer buttons are 36px, toolbar icon
-   buttons 32px (`icon-sm`), row buttons 24px (`icon-xs`) with the touch floor
-   widening their target. A control over a scrim or full-screen content sits
+   hand-rolled icon `<button>`. Buttons are 32px, and 24px inside a row
+   (`xs`, `icon-xs`), with the touch floor widening their target. A control over a scrim or full-screen content sits
    on a `ScrimTile`; the × on an attachment's corner is `RemoveBadge`.
 
 #### Rulebook 6: Close
@@ -131,8 +130,8 @@ Dates follow Components → Dates.
 #### Buttons
 
 **Buttons** ship four kinds and a link (`primary`, `secondary`, `quiet`,
-`danger`, `link`) across ten standard sizes (`xs`, `sm`, `default`,
-`lg`, `trigger`, `icon`, `icon-sm`, `icon-dense`, `icon-xs`, `inline`). No variant has a
+`danger`, `link`) across six standard sizes (`xs`, `default`,
+`trigger`, `icon`, `icon-xs`, `inline`). No variant has a
 border, and every label is regular weight. `primary` is filled with Bark and
 `on-accent` text; `secondary` sits on the keycap wash and steps half way to a
 chosen fill on hover (`fill-key-hover`); `quiet` is text until hovered
@@ -148,28 +147,28 @@ hand-rolled `<button>`.
 | Size Token | Control Height | Padding | Icon Size | Label Font | Radius | Primary Use |
 |---|---|---|---|---|---|---|
 | `xs` | **24px** (`h-6`) | `px-2` | 12px | `11px` (`label-sm`) | `rounded-md` (8px) | Inline table actions, compact badges |
-| `sm` | **32px** (`h-8`) | `px-2.5` | 14px | `12px` (`body-sm`) | `rounded-control` (10px) | Panel and toolbar actions, form secondary buttons |
-| `default` | **36px** (`h-9`) | `px-3` | 14px | `12px` (`body-sm`) | `rounded-control` (10px) | Standard form buttons, dialog triggers |
-| `lg` | **40px** (`h-10`) | `px-4` | 16px | `14px` (`body-md`) | `rounded-control` (10px) | Modal primary actions, main CTA |
-| `trigger` | **auto** | `px-2 py-1` | 12px | `12px` (`body-sm`) | `rounded-control` (10px) | Dropdown & select trigger |
+| `default` | **32px** (`h-8`) | `px-3` | 14px | `12px` (`body-sm`) | `rounded-control` (10px) | Every other button: forms, toolbars, dialogs |
+| `trigger` | **32px** or more | `px-3 py-1` | 12px | `12px` (`body-sm`) | `rounded-control` (10px) | Dropdown & select trigger, which may hold two lines |
 | `icon-xs` | **24×24px** | `p-0` | 12px | — | `rounded-md` (8px) | `IconButton size="xs"`: inside a row |
-| `icon-sm` | **32×32px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton size="md"`: a bar beside 32px controls |
-| `icon-dense` | **28×28px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton` (default): toolbars, headers, find bars |
-| `icon` | **36×36px** | `p-0` | 14px | — | `rounded-control` (10px) | Standard standalone icon actions |
+| `icon` | **32×32px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton` (default): headers, toolbars, find bars |
 | `inline` | **text** | none | — | the sentence's | none | A `link` inside a sentence; `touch-hit`, no touch floor |
+
+**Four heights under a mouse**: 24px inside a row, 32px for rows, buttons, fields
+and menus, 44px for a settings row, 48px or more for a row of two lines.
+`touch-floors.test.ts` fails on a third button height.
 
 #### Phone scale
 
-**Phone scale**: a phone (the `phone:` variant: touch, and narrow or a landscape phone, the same test as `useIsMobile`) reads at the composer's size. At Default: **15px** for row titles, buttons, menus, fields, chat and bar titles (`text-xs`, `text-sm`, `text-title`), **13px** for a row's second line, status words and code (`text-subhead`, `text-code`), **12px** for times and captions (`text-meta`). Rows and every `Button` are **40px** (4px more in the Android app); controls drawn outside `Button` (sheet rows, a sheet's bar buttons, ‹ Back) read the same step from `--phone-control`; the header stays **44px**; the large title is 28px. Bar buttons add `touch-hit`, so they and prose links keep a **44px** touch area; the switch is 51×31. **Text size picks the step** (the `--oa-phone-*` tokens in `index.css`): Compact 14px text and 36px rows and buttons (a 40px header, a 26px title), Large Apple's own 17px and 44px (a 34px title), with Dynamic Type on top. A narrow phone (under 390pt: iPhone 13 mini, SE) drops every step one notch: Default reads as Compact, Compact 13px and 34px, Large 15px and 40px. The composer keeps its size at Default: 15px message text (`phone:text-xs`), 13px deck labels (`phone:text-subhead`), 36px controls (Send a 32px circle, since a filled circle reads larger) whose touch area grows to 44px (Composer and run deck). Tablets and narrow mouse windows keep the dense scale below.
+**Phone scale**: a phone (the `phone:` variant: touch, and narrow or a landscape phone, the same test as `useIsMobile`) reads at the composer's size. At Default: **15px** for row titles, buttons, menus, fields, chat and bar titles (`text-xs`, `text-sm`, `text-title`), **13px** for a row's second line, status words and code (`text-subhead`, `text-code`), **12px** for times and captions (`text-meta`). What fills its width (rows, fields, segmented tracks) is **44px** (`--phone-row`) and every `Button` is drawn at **40px** and answers at 44px (both 4px more in the Android app); controls drawn outside `Button` (a sheet's bar buttons, ‹ Back) read the button's step from `--phone-control`; the header stays **44px**; the large title is 28px. Any other small control adds `touch-hit`, so it and prose links keep a **44px** touch area; the switch is 51×31. **Text size picks the step** (the `--oa-phone-*` tokens in `index.css`): Compact 14px text and 36px rows and buttons (a 40px header, a 26px title), Large Apple's own 17px and 44px (a 34px title), with Dynamic Type on top. A narrow phone (under 390pt: iPhone 13 mini, SE) drops every step one notch: Default reads as Compact, Compact 13px and 34px, Large 15px and 40px. The composer keeps its size at Default: 15px message text (`phone:text-xs`), 13px deck labels (`phone:text-subhead`), 36px controls (Send a 32px circle, since a filled circle reads larger) whose touch area grows to 44px (Composer and run deck). Tablets and narrow mouse windows keep the dense scale below.
 
 #### Mobile Touch Parity Scaling
 
-**Mobile Touch Parity Scaling**: On touch tablets (`pointer: coarse`), standalone icon actions scale up to one compact **36×36px touch target** (`size-9`), while on desktop (`md:`) they collapse to dense **28–32px** (`md:h-7 md:w-7` or `md:h-8 md:w-8`). A phone takes the 44px phone scale above instead.
+**Mobile Touch Parity Scaling**: On touch tablets (`pointer: coarse`), standalone icon actions scale up to one compact **36×36px touch target** (`size-9`), while a mouse gets **32px**, or 24px inside a row, and never less than 24px to click. A phone takes the 44px phone scale above instead.
 
 - `Button` gets this automatically: a coarse-pointer rule sets `min-height`/`min-width: 36px` on `[data-slot="button"]` (40px in the Android app). Prefer `Button` over a bare `<button>` for icon actions.
-- `--spacing-list-row` becomes 36px on coarse pointers, so sidebar and dock list rows (sessions, sub-sessions, group headers, workspaces) grow with it. Size such rows from the token (`pointer-coarse:h-(--spacing-list-row)`), not a fixed `h-9`. Inline row actions add `pointer-coarse:size-9` (36px) to fill the row. Every touch target is 36px on a tablet; a phone takes its own step (Phone scale above), with a 44px touch area on bar buttons and Send.
+- `--spacing-list-row` becomes 36px on coarse pointers, so sidebar and dock list rows (sessions, sub-sessions, group headers, workspaces) grow with it. Size such rows from the token (`pointer-coarse:h-(--spacing-list-row)`), not a fixed `h-9`. Inline row actions add `pointer-coarse:size-9` (36px) to fill the row. Every touch target is 36px on a tablet; a phone takes its own step (Phone scale above), with a 44px touch area on every button.
 - `--spacing-tab-bar` (the canvas's tab strip) grows to 45px on coarse pointers, so each tab and its close control are 36px pills with 4px around them and 1px spare. On a phone the pills take the phone's step (`--phone-control` + 9px).
-- **A phone reads one step everywhere.** Whatever is a row or a control on a phone takes `--phone-control` (40px, 44px in the Android app), not the tablet's 36px: menu and sheet rows (`MENU_ITEM_CLASS`), default segmented controls, search and filter fields, row actions and chips (`ROW_ACTION`, `rowChipClass`). Put the phone height in the shared class with `phone:`, after its `pointer-coarse:` one: `cn` does not merge, so a caller's plain `min-h-*` loses to the shared class.
+- **A phone reads one step everywhere.** Whatever is a row or a field on a phone takes `--phone-row` (44px, 48px in the Android app), not the tablet's 36px: menu and sheet rows (`MENU_ITEM_CLASS`), default segmented controls, search and filter fields, row actions and chips (`ROW_ACTION`, `rowChipClass`). Put the phone height in the shared class with `phone:`, after its `pointer-coarse:` one: `cn` does not merge, so a caller's plain `min-h-*` loses to the shared class.
 - **A target is what a finger can reach, not what is drawn.** Nothing may lie over a control's box: a sheet's bar buttons sit above its grabber strip (`z-20` over `z-10`), and two 28px icons side by side need 16px between them, or reach away from each other (Edit and Copy under a prompt), so their 44px targets do not overlap. A title that opens something takes the bar's whole title block as its target.
 - **No name may depend on a tooltip on touch.** Settings' sidebar is an icon rail only in a narrow mouse window (`settings-rail:`); every touch screen keeps the labelled list (`settings-list:`).
 - Line height tightens on coarse pointers: `leading-relaxed` is 1.5 (1.625 on desktop) and chat/plan prose (`.oa-prose`) is 1.6 (1.75 on desktop), so phone screens read denser. Text sizes do not change.
@@ -210,7 +209,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 
 **Floating Menus & Context Menus** (`ui/menu/menu-styles.ts` — dropdowns, context menus and hand-built listboxes all import it):
 - **Panel**: `rounded-menu` (14px), one 1px `border-(--color-border-subtle)` hairline, `bg-(--bg-card)`, `p-1`, `shadow-depth`.
-- **Items**: text only (no icon; a check for a chosen option, a `MenuShortcut` key at the end), `rounded-control`, 28px height (`px-2 py-1.5`), `text-xs`, text `on-surface`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
+- **Items**: text only (no icon; a check for a chosen option, a `MenuShortcut` key at the end), `rounded-control`, 32px height (`px-2 py-1`), `text-xs`, text `on-surface`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
 - **Keyed lists** (`oa-menu-item-keyed`, the command palette): only the row the list marks active (`data-highlighted`) fills; a real mouse move makes a row active (`hoverIntent`), a pointer resting over the list lights nothing, so ↑/↓ never leave two rows lit. Palette rows have no border.
 - **Destructive Items** (`MENU_ITEM_DANGER`): `text-(--color-error)`; highlighted, the fill turns `fill-danger` and the text turns `on-danger`.
 - **Ours in every shell**: context menus, dropdowns and pickers are drawn by the page in the desktop and phone apps too, never handed to the OS menu, an iOS action sheet or an Android dialog. Native is the feel (a menu opens at the pointer, arrow keys move, Escape returns focus to the opener), not the OS widget, so every menu in the app looks alike. Only the window's menu bar (the macOS menu bar; ☰ on Windows and Linux) belongs to the shell.
@@ -224,7 +223,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 - **Labels**: the chosen one in `--color-text`, the others `text-(--color-text-muted)` with hover `--color-text`, all at regular weight, so the width never jumps. The thumb's shape marks the choice, not only its colour. Keyboard focus is an inset ring with the segment's corner.
 - **Drag**: the thumb can be pressed (it pulls 1px in) and dragged across the options; held more than 24px above or below the track, the drag is cancelled and letting go changes nothing. The switch shares the thumb's hairline edge and the same cancel.
 - **Sizes**: `TabsList size="sm"` is the 24px variant for dense panel toolbars (12px label, no shadow); on touch it is 28px so it still fits the 32px toolbar (the `default` list grows to 42px on touch).
-- **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
+- **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`; on a phone its segments answer at 44px). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
 
 #### Editor Tabs
 
@@ -330,13 +329,13 @@ scrim.
 
 Modal panels open with an `OverlayHeader`: a 44px `bg-sidebar` strip with the
 title (the Title step, `text-title` semibold) and no icon, an optional one-line
-subtitle, actions, and a quiet `icon-sm` close button ("Close (Esc)").
+subtitle, actions, and a quiet 32px close button ("Close (Esc)").
 In dark mode the strip is `bg-page` with no bottom line, so it reads as the
 top of the card. An app-level panel (Settings) passes `useTauriDrag`'s
 handlers, so its bare strip moves the desktop app's window.
 A dialog that only lists (Computers) uses `OverlayHeader plain`: no strip,
 the title over its one muted line, and × as a keycap (`secondary`
-`icon-dense`) button; its `AppOverlay fit` is as tall as its content on a
+32px) button; its `AppOverlay fit` is as tall as its content on a
 desktop instead of filling the window.
 
 `Dialog` width and padding are props (`size="xs|sm|md|lg|none"`,

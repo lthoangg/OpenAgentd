@@ -93,7 +93,6 @@ export function SaveBar({
           </span>
           <ActionRow align="end" className="shrink-0">
             <Button
-              size="sm"
               variant="quiet"
               onClick={() => setConfirmDiscard(true)}
               disabled={draft.isSaving}
@@ -104,7 +103,6 @@ export function SaveBar({
               <TooltipTrigger
                 render={
                   <Button
-                    size="sm"
                     variant="primary"
                     onClick={onSave}
                     disabled={!draft.canSave}

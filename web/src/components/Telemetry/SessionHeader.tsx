@@ -48,7 +48,7 @@ export function SessionHeader({
         {row?.deleted && <p className="text-xs text-(--color-text-muted)">This session was deleted; its usage is still counted.</p>}
       </div>
       {canOpen && (
-        <Button size="sm" variant="secondary" className="shrink-0" onClick={() => onOpenSession(sessionId)}>
+        <Button variant="secondary" className="shrink-0" onClick={() => onOpenSession(sessionId)}>
           Open session
         </Button>
       )}

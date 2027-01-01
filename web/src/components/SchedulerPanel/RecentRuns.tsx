@@ -91,7 +91,7 @@ function RowButton({ onClick, label, children }: { onClick: () => void; label?: 
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={cn('flex min-h-(--phone-control) w-full min-w-0 items-center gap-2 px-4 py-2 text-left text-sm text-(--color-text) md:min-h-9', listRowSurface(false))}
+      className={cn('flex min-h-(--phone-row) w-full min-w-0 items-center gap-2 px-4 py-2 text-left text-sm text-(--color-text) md:min-h-8', listRowSurface(false))}
     >
       {children}
     </button>

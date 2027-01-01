@@ -44,7 +44,7 @@ function resolve(definition: TermProps['definition']): ReactNode {
 
 export function Term({ children, definition, className }: TermProps) {
   const touch = useTouchFirst()
-  const termClass = cn('cursor-help underline decoration-(--color-text-muted) decoration-dotted underline-offset-2', className)
+  const termClass = cn('touch-hit relative cursor-help underline decoration-(--color-text-muted) decoration-dotted underline-offset-2', className)
   if (touch) {
     return (
       <Popover>

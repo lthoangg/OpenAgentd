@@ -78,7 +78,7 @@ export function EditorSubHeader({
         // Where Settings has its bar (a phone, a narrow window) its ‹ is this
         // Back: one way up, not a second "‹ Skills" under it.
         <div className={cn(PAGE_BODY, 'pt-4 max-md:hidden')}>
-          <Button type="button" variant="quiet" size="sm" className="-ml-2" aria-label={`Back to ${parent}`} onClick={onBack}>
+          <Button type="button" variant="quiet" className="-ml-2" aria-label={`Back to ${parent}`} onClick={onBack}>
             <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
             {parent}
           </Button>
@@ -96,7 +96,7 @@ export function EditorSubHeader({
         {showToggle && (
           <div data-editor-mode="" className="max-sm:order-last max-sm:w-full">
             <Tabs value={mode} onValueChange={(v) => onModeChange(v as 'form' | 'raw')}>
-              <TabsList className="h-7 max-sm:w-full">
+              <TabsList className="max-sm:w-full">
                 <TabsTrigger value="form" className="px-2 text-xs max-sm:flex-1">Form</TabsTrigger>
                 <TabsTrigger value="raw" className="px-2 text-xs max-sm:flex-1">Source</TabsTrigger>
               </TabsList>

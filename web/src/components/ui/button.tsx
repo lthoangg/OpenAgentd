@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 // ─── Variant maps ─────────────────────────────────────────────────────────────
 
 const BASE = [
-  'inline-flex shrink-0 items-center justify-center gap-1.5',
+  'inline-flex shrink-0 items-center justify-center gap-2',
   'whitespace-nowrap select-none cursor-pointer',
   'transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out)',
   'disabled:cursor-not-allowed disabled:opacity-50',
@@ -65,21 +65,18 @@ const VARIANT = {
   ].join(' '),
 } as const
 
+// Two heights: 24px inside a row, 32px everywhere else. Touch raises both to
+// its floor (index.css), which also widens the area a button answers to.
 // Corners follow the Stage shape (design/redesign.md → Stage shape and
 // depth): 10px on controls (--radius-control), 8px on the 24px ones, whose
 // height a 10px corner would nearly round off.
 const SIZE = {
   xs:       'h-6 px-2 text-meta rounded-md gap-1',
-  trigger:  'px-2 py-1 text-xs rounded-control gap-1.5',
-  sm:       'h-8 px-2.5 text-xs rounded-control',
-  default:  'h-9 px-3 text-xs rounded-control',
-  lg:       'h-10 px-4 text-sm rounded-control',
-  icon:     'size-9 p-0 rounded-control',
+  // A control that opens a menu, drawn as a field: it may hold two lines.
+  trigger:  'min-h-8 px-3 py-1 text-xs rounded-control phone:min-h-(--phone-row)',
+  default:  'h-8 px-3 text-xs rounded-control',
+  icon:     'size-8 p-0 rounded-control',
   'icon-xs':'size-6 p-0 rounded-md',
-  'icon-sm':'size-8 p-0 rounded-control',
-  // 28px desktop-dense icon action (panel headers, detail panes). Touch still
-  // gets the 36px coarse-pointer floor like every other Button (index.css).
-  'icon-dense': 'size-7 p-0 rounded-control',
   // A link inside a sentence (variant="link"): no box of its own, the
   // sentence's own size, and a touch area around it instead of the touch
   // floor, which would stretch the line (index.css).

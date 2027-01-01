@@ -93,7 +93,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
         icon={SearchX}
         title="No turns match these filters"
         body="Try a longer range or clear the filters."
-        action={<Button size="sm" onClick={clearFilters}>Clear filters</Button>}
+        action={<Button onClick={clearFilters}>Clear filters</Button>}
       />
     ) : (
       <EmptyState

@@ -124,7 +124,7 @@ function DeviceRowsSkeleton() {
   return (
     <div role="status" aria-label="Loading devices" className="oa-fade-in-late divide-y divide-(--color-border-subtle)">
       {[['w-1/3', 'w-1/2'], ['w-2/5', 'w-1/3']].map(([name, line]) => (
-        <div key={name} aria-hidden="true" className={cn('flex min-h-(--phone-control) flex-col justify-center gap-1.5 md:min-h-14', ROW_PAD)}>
+        <div key={name} aria-hidden="true" className={cn('flex min-h-(--phone-row) flex-col justify-center gap-1.5 md:min-h-12', ROW_PAD)}>
           <Skeleton className={cn('h-3', name)} />
           <Skeleton className={cn('h-2.5', line)} />
         </div>
@@ -247,7 +247,7 @@ export function DeviceRows({
         </span>
         {next && promote && (
           // One span: the button's flex gap would space the name apart.
-          <Button className="mt-2" variant="primary" size="sm" disabled={promoting !== null} onClick={() => { void makeApprover(next.device_id) }}>
+          <Button className="mt-2" variant="primary" disabled={promoting !== null} onClick={() => { void makeApprover(next.device_id) }}>
             <span>Let <bdi>{spoken(next)}</bdi> add devices</span>
           </Button>
         )}
@@ -288,7 +288,7 @@ export function DeviceRows({
         more={touch ? [{ id: 'details', label: 'Details', afterClose: true, run: () => showDetails(device) }] : undefined}
       >
         {touch ? null : (
-          <Button size="sm" variant="quiet" aria-label={`Details of ${titleOf(device)}`} onClick={() => showDetails(device)}>
+          <Button variant="quiet" aria-label={`Details of ${titleOf(device)}`} onClick={() => showDetails(device)}>
             Details
           </Button>
         )}
@@ -302,7 +302,6 @@ export function DeviceRows({
             description={lineOf(device)}
           >
             <Button
-              size="sm"
               variant="quiet"
               aria-label={`Details of ${titleOf(device)}`}
               onClick={() => showDetails(device)}
@@ -310,10 +309,10 @@ export function DeviceRows({
               Details
             </Button>
             {device.me && onSignOut && (
-              <Button size="sm" disabled={signOutDisabled} onClick={onSignOut}>Sign out</Button>
+              <Button disabled={signOutDisabled} onClick={onSignOut}>Sign out</Button>
             )}
             {onRemove && canChange && !device.me && (
-              <Button size="sm" variant="danger" aria-label={`Remove ${titleOf(device)}`} onClick={() => setRemoving(device.device_id)}>
+              <Button variant="danger" aria-label={`Remove ${titleOf(device)}`} onClick={() => setRemoving(device.device_id)}>
                 Remove…
               </Button>
             )}
@@ -328,7 +327,7 @@ export function DeviceRows({
           title={title}
           description={meSigner && !canChange ? changeElsewhere : undefined}
           flush
-          actions={onAdd && canChange && <Button size="sm" variant="primary" onClick={onAdd}>Add a device</Button>}
+          actions={onAdd && canChange && <Button variant="primary" onClick={onAdd}>Add a device</Button>}
         >
           {loading && <DeviceRowsSkeleton />}
           {rows}
@@ -348,7 +347,7 @@ export function DeviceRows({
       >
         {detailed && !detailed.me && !detailed.signer && promote ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={promoting !== null} onClick={() => { void makeApprover(detailed.device_id) }}>
+            <Button disabled={promoting !== null} onClick={() => { void makeApprover(detailed.device_id) }}>
               Let it add devices
             </Button>
           </div>

@@ -182,7 +182,7 @@ export function ExtensionsSettingsPage({
               onClick={row.open}
             />
             {row.failure && (
-              <Button type="button" size="sm" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
+              <Button type="button" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
                 Fix
               </Button>
             )}

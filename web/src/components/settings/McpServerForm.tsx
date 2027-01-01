@@ -83,7 +83,7 @@ export function McpServerForm({
         placeholder={viaAddress ? 'Filled in from the address' : 'filesystem'}
         aria-invalid={!!errors?.name || undefined}
         aria-describedby={errors?.name ? 'mcp-name-error' : undefined}
-        className="min-h-9 font-mono"
+        className="font-mono"
       />
     </Field>
   )
@@ -127,7 +127,7 @@ export function McpServerForm({
                   placeholder="https://mcp.example.com/v1"
                   aria-invalid={!!errors?.url || undefined}
                   aria-describedby={errors?.url ? 'mcp-url-error' : undefined}
-                  className="min-h-9 font-mono"
+                  className="font-mono"
                 />
               </Field>
 
@@ -169,7 +169,7 @@ export function McpServerForm({
                   placeholder="npx"
                   aria-invalid={!!errors?.command || undefined}
                   aria-describedby={errors?.command ? 'mcp-command-error' : undefined}
-                  className="min-h-9 font-mono"
+                  className="font-mono"
                 />
               </Field>
 
@@ -235,7 +235,7 @@ export function McpServerForm({
                 placeholder="210"
                 aria-invalid={!!errors?.timeout || undefined}
                 aria-describedby={errors?.timeout ? 'mcp-timeout-error' : undefined}
-                className="min-h-9 font-mono"
+                className="font-mono"
               />
             </Field>
           </div>
@@ -265,7 +265,7 @@ export function McpServerForm({
                       value={value.oauthClientIdEnv}
                       onChange={(e) => set({ oauthClientIdEnv: e.target.value })}
                       disabled={disabled}
-                      className="min-h-9 font-mono"
+                      className="font-mono"
                     />
                   </Field>
                   <Field
@@ -278,7 +278,7 @@ export function McpServerForm({
                       value={value.oauthClientSecretEnv}
                       onChange={(e) => set({ oauthClientSecretEnv: e.target.value })}
                       disabled={disabled}
-                      className="min-h-9 font-mono"
+                      className="font-mono"
                     />
                   </Field>
                 </div>
@@ -368,7 +368,6 @@ function PairListField({
       <div className="flex items-center justify-between">
         <span className="text-xs text-(--color-text)">{label}</span>
         <Button
-          size="sm"
           variant="quiet"
           onClick={append}
           disabled={disabled}
@@ -391,7 +390,7 @@ function PairListField({
                 aria-describedby={error ? errorId : undefined}
                 disabled={disabled}
                 placeholder={keyPlaceholder}
-                className="min-h-9 font-mono"
+                className="font-mono"
               />
               <Input
                 value={pair.value}
@@ -400,12 +399,12 @@ function PairListField({
                 aria-describedby={error ? errorId : undefined}
                 disabled={disabled}
                 placeholder={valuePlaceholder}
-                className="min-h-9 font-mono"
+                className="font-mono"
               />
               <Button
                 size="icon-xs"
                 variant="quiet"
-                className="h-9 w-9 justify-self-end md:h-6 md:w-6"
+                className="w-9 justify-self-end md:h-6 md:w-6"
                 onClick={() => removeAt(idx)}
                 disabled={disabled}
                 aria-label={`Remove ${pair.key || 'entry'}`}

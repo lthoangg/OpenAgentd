@@ -25,7 +25,6 @@ export function SidebarButtons({ hideLabel = 'Hide sidebar', onToggleSidebar, on
     <>
       <span className="relative inline-flex">
         <IconButton
-          size="md"
           label={hideLabel}
           aria-description={waiting}
           shortcut="sidebar"
@@ -44,10 +43,10 @@ export function SidebarButtons({ hideLabel = 'Hide sidebar', onToggleSidebar, on
           </span>
         )}
       </span>
-      <IconButton size="md" label="Search" shortcut="commandPalette" onClick={onSearch}>
+      <IconButton label="Search" shortcut="commandPalette" onClick={onSearch}>
         <Search aria-hidden="true" />
       </IconButton>
-      <IconButton size="md" label="New session" shortcut="newSession" onClick={onNewChat}>
+      <IconButton label="New session" shortcut="newSession" onClick={onNewChat}>
         <SquarePen aria-hidden="true" />
       </IconButton>
     </>

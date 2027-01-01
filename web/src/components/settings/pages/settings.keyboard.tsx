@@ -186,7 +186,6 @@ export function KeyboardSettingsPage() {
                     {row.key ? <Kbd>{label(row.key, os)}</Kbd> : <span className={TEXT.hint}>None</span>}
                     <Button
                       type="button"
-                      size="sm"
                       variant={listening ? 'primary' : 'secondary'}
                       aria-label={listening ? `Press the new keys for ${row.label}` : `Change the shortcut for ${row.label}`}
                       disabled={!data}
@@ -197,9 +196,9 @@ export function KeyboardSettingsPage() {
                       {listening ? 'Press keys…' : 'Change'}
                     </Button>
                     {row.mine ? (
-                      <Button type="button" size="sm" variant="quiet" aria-label={`Reset ${row.label}`} disabled={!data} onClick={() => store(row.command, undefined, `${row.label}: back to its default`)}>Reset</Button>
+                      <Button type="button" variant="quiet" aria-label={`Reset ${row.label}`} disabled={!data} onClick={() => store(row.command, undefined, `${row.label}: back to its default`)}>Reset</Button>
                     ) : row.key ? (
-                      <Button type="button" size="sm" variant="quiet" aria-label={`Remove the shortcut for ${row.label}`} disabled={!data} onClick={() => store(row.command, null, `${row.label}: no shortcut`)}>Remove</Button>
+                      <Button type="button" variant="quiet" aria-label={`Remove the shortcut for ${row.label}`} disabled={!data} onClick={() => store(row.command, null, `${row.label}: no shortcut`)}>Remove</Button>
                     ) : null}
                   </li>
                 )

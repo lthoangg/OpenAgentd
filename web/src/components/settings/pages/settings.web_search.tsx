@@ -93,14 +93,13 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
             placeholder={key.saved ? `Saved (${key.hint ?? '••••'})` : meta.placeholder}
             autoComplete="off"
             spellCheck={false}
-            className="h-9 min-w-0 flex-1 basis-48 font-mono text-xs"
+            className="min-w-0 flex-1 basis-48 font-mono text-xs"
           />
-          <Button type="submit" size="sm" variant="primary" disabled={save.isPending || !draft.trim()}>
+          <Button type="submit" variant="primary" disabled={save.isPending || !draft.trim()}>
             Save
           </Button>
           <Button
             type="button"
-            size="sm"
             disabled={test.running || !canTest}
             onClick={() => void test.run({ source: service, api_key: draft.trim() || undefined })}
           >
@@ -111,7 +110,7 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
       <TestOutcome result={test.result} />
       <p className="text-meta text-(--color-text-muted)">
         Get a key at{' '}
-        <a href={meta.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+        <a href={meta.url} target="_blank" rel="noreferrer" className="touch-hit relative underline underline-offset-2">
           {meta.site}
         </a>
         . Kept with your other keys on this computer.
@@ -119,7 +118,7 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
       {meta.note && <p className="text-meta text-(--color-text-muted)">{meta.note}</p>}
       {key.saved && !key.env_pinned && (
         <div>
-          <Button type="button" size="sm" variant="danger" disabled={save.isPending} onClick={() => setConfirmRemove(true)}>
+          <Button type="button" variant="danger" disabled={save.isPending} onClick={() => setConfirmRemove(true)}>
             Remove key…
           </Button>
         </div>

@@ -85,7 +85,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
     <Button
       type="button"
       variant="secondary"
-      size="icon-sm"
+      size="icon"
       disabled={disabled}
       aria-label="Add to message"
       aria-haspopup="dialog"
@@ -93,7 +93,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
       onClick={isMobile ? () => setOpen(!open) : undefined}
       // The run deck's steps (InputComposer → Send): explicit, since the
       // popover trigger a tablet gets carries no button touch floor.
-      className="relative touch-hit rounded-full! aria-expanded:bg-(--color-border) aria-expanded:text-(--color-text) md:size-7 pointer-coarse:size-9"
+      className="relative touch-hit rounded-full! aria-expanded:bg-(--color-border) aria-expanded:text-(--color-text) pointer-coarse:size-9"
     >
       <Plus size={14} aria-hidden="true" />
       {attention.summary && (
@@ -182,7 +182,7 @@ function PlusMenuItems({
   useEffect(() => {
     if (scrollToMcp) mcpRef.current?.scrollIntoView({ block: 'nearest' })
   }, [scrollToMcp])
-  const row = cn(MENU_ITEM_CLASS, touch && 'min-h-(--phone-control) text-sm')
+  const row = cn(MENU_ITEM_CLASS, touch && 'min-h-(--phone-row) text-sm')
   const hint = 'ml-auto font-mono text-meta text-(--color-text-muted)'
   // No connector, no section: an empty heading takes no room. A typed
   // ``/connectors`` still opens it, where it says how to add one.

@@ -180,8 +180,8 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
         <>
           {error && <p role="alert" className="mb-2 max-h-24 scroll-y text-sm text-(--color-error) [overflow-wrap:anywhere]">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" size="sm" variant={error ? 'secondary' : 'quiet'} onClick={onEnd}>Cancel sign-in</Button>
-            {error && <Button type="button" size="sm" variant="primary" onClick={again}>Retry</Button>}
+            <Button type="button" variant={error ? 'secondary' : 'quiet'} onClick={onEnd}>Cancel sign-in</Button>
+            {error && <Button type="button" variant="primary" onClick={again}>Retry</Button>}
           </div>
         </>
       )}
@@ -215,7 +215,7 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
                 {deviceCodeHelp(provider.id)}
               </p>
               {deviceEvent.verification_uri && (
-                <Button className="mt-4" size="sm" variant="primary" onClick={() => void openExternalUrl(deviceEvent.verification_uri!)}>
+                <Button className="mt-4" variant="primary" onClick={() => void openExternalUrl(deviceEvent.verification_uri!)}>
                   Open the sign-in page
                 </Button>
               )}
@@ -228,7 +228,6 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
                 </p>
                 <Button
                   className="mt-3 w-full"
-                  size="sm"
                   variant="secondary"
                   onClick={() => move({ type: 'use_browser' })}
                 >
@@ -264,9 +263,9 @@ export function OAuthLoginCard({ provider, credentialId, accountLabel, renewsPro
           >
             <label className="block text-xs text-(--color-text-muted)">
               Paste the address or code your browser ended on
-              <Input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 min-h-9" autoComplete="off" />
+              <Input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1" autoComplete="off" />
             </label>
-            <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={!code.trim()} pending={login.kind === 'checking-code'}>
+            <Button type="submit" className="w-full sm:w-auto" disabled={!code.trim()} pending={login.kind === 'checking-code'}>
               Finish signing in
             </Button>
           </form>

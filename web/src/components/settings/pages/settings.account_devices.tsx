@@ -54,7 +54,7 @@ function PhoneRemoteControlRow() {
   return (
     <PanelSection title={FEATURE_NAME} flush>
       <PanelRow label="Your account's devices" description={line}>
-        <Button size="sm" onClick={() => setSection('account_devices-account')}>
+        <Button onClick={() => setSection('account_devices-account')}>
           Open
           <ChevronRight size={14} aria-hidden="true" />
         </Button>
@@ -107,7 +107,7 @@ export function AccountDevicesSettingsPage() {
             {parts?.rows}
             {parts?.addDevice && (
               <div className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
-                <Button type="button" variant="quiet" size="sm" onClick={parts.addDevice}>
+                <Button type="button" variant="quiet" onClick={parts.addDevice}>
                   Add a device
                 </Button>
               </div>

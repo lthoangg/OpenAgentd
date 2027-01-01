@@ -123,7 +123,7 @@ export function GettingStartedCard() {
         <span className="min-w-0">
           {keys ? <>All shortcuts: <Kbd>{shortcut('shortcutsHelp')}</Kbd></> : 'Change the model later in Settings → Model providers.'}
         </span>
-        <Button type="button" size="sm" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
+        <Button type="button" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           Done
         </Button>
       </div>

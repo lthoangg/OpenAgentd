@@ -439,7 +439,7 @@ function Dropdown({
                 role={value !== undefined ? 'listbox' : 'menu'}
                 aria-label={sheetTitle}
                 data-slot="dropdown-sheet"
-                className="flex flex-col p-1 pt-0 [&>[role]]:min-h-(--phone-control) [&>[role]]:text-sm"
+                className="flex flex-col p-1 pt-0 [&>[role]]:min-h-(--phone-row) [&>[role]]:text-sm"
               >
                 {items}
               </div>

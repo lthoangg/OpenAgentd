@@ -180,7 +180,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
               icon={LayoutDashboard}
               title="Nothing running"
               body="Sessions show here while they work, wait on a command or need you."
-              action={newSession && <Button size="sm" variant="primary" onClick={newSession}>New session</Button>}
+              action={newSession && <Button variant="primary" onClick={newSession}>New session</Button>}
             />
           ) : narrow ? (
             <DashboardCards {...graphProps} />

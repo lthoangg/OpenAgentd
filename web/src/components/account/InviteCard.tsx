@@ -195,7 +195,7 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
   const step = showing?.step ?? 'qr'
 
   const cancel = (
-    <Button size={inline ? undefined : 'sm'} variant={inline ? 'secondary' : 'quiet'} onClick={close}>
+    <Button variant={inline ? 'secondary' : 'quiet'} onClick={close}>
       {inline ? 'Not now' : invitation.kind === 'unstarted' ? 'Cancel' : 'Cancel invitation'}
     </Button>
   )
@@ -320,8 +320,8 @@ export function InviteCard({ actions, description, onClose, shownOn, inline, car
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          {onComputer && <Button size="sm" onClick={() => move({ type: 'go', step: 'link-warning' })}>Can&apos;t scan? Use a link</Button>}
-          <Button size="sm" onClick={() => move({ type: 'go', step: 'code' })}>Use a matching code instead</Button>
+          {onComputer && <Button onClick={() => move({ type: 'go', step: 'link-warning' })}>Can&apos;t scan? Use a link</Button>}
+          <Button onClick={() => move({ type: 'go', step: 'code' })}>Use a matching code instead</Button>
         </div>
       </div>
     ) : (invitation.kind === 'unstarted' || invitation.kind === 'starting') && (

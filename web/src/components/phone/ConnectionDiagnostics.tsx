@@ -34,7 +34,7 @@ export function ConnectionDiagnosticsRow() {
         aria-label="Copy diagnostics"
         onClick={() => { void onCopy() }}
         className={cn(
-          'flex min-h-(--phone-control) w-full items-center gap-3 text-left',
+          'flex min-h-(--phone-row) w-full items-center gap-3 text-left',
           ROW_PAD,
           // No hover fill: on touch it sticks after the tap.
           'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)',

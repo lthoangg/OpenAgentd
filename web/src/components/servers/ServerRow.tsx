@@ -112,7 +112,7 @@ export function ServerRow({
       data-in-use={inUse ? '' : undefined}
       {...(touch && hasMore ? longPress : {})}
       className={cn(
-        'flex min-h-(--phone-control) items-center gap-3 md:min-h-14',
+        'flex min-h-(--phone-row) items-center gap-3 md:min-h-12',
         ROW_PAD,
         // The server's update (`ServerUpdateOnRow`) is part of this row: the
         // list's hairline, this row's bottom edge, goes under the update.
@@ -180,7 +180,6 @@ export function ServerRow({
           {hasMore ? (
             <IconButton
               label={`More actions for ${title}`}
-              size="md"
               tip="none"
               onClick={(event) => openMore(event.currentTarget)}
               className="text-(--color-text-muted)"

@@ -79,7 +79,7 @@ export function AccountSignInRow({ onOpen }: { onOpen: () => void }) {
   return (
     <div data-account-note="" className={cn(ROW_PAD, 'flex items-center gap-3')}>
       <p className={cn('min-w-0 flex-1', TEXT.hint)}>Sign in to reach your account's computers from anywhere.</p>
-      <Button type="button" variant="secondary" size="sm" onClick={onOpen}>
+      <Button type="button" variant="secondary" onClick={onOpen}>
         Sign in…
       </Button>
     </div>

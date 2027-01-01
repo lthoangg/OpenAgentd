@@ -124,8 +124,6 @@ interface OverlayHeaderProps {
   className?: string
 }
 
-/** Icon button sizing shared by header controls: 44px on touch, 28px on desktop. */
-const OVERLAY_HEADER_BUTTON_CLASS = 'md:size-7'
 /**
  * A sheet's bar buttons are bare tint, no fill: iOS dims one when pressed.
  * Drawn at the phone's control step; ``touch-hit`` keeps a 44px target.
@@ -221,7 +219,7 @@ export function OverlayHeader({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Button type="button" variant="secondary" size="icon-dense" aria-label={closeLabel} data-close-button="" onClick={onClose}>
+                    <Button type="button" variant="secondary" size="icon" aria-label={closeLabel} data-close-button="" onClick={onClose}>
                       <X size={14} aria-hidden="true" />
                     </Button>
                   }
@@ -252,9 +250,8 @@ export function OverlayHeader({
               render={
                 <Button
                   type="button"
-                  size="icon-sm"
+                  size="icon"
                   variant="quiet"
-                  className={OVERLAY_HEADER_BUTTON_CLASS}
                   onClick={back.onBack}
                   aria-label={back.ariaLabel ?? `Back to ${back.label}`}
                   data-overlay-back=""
@@ -277,7 +274,7 @@ export function OverlayHeader({
         <div className="flex shrink-0 items-center gap-1">
           {actions}
           {onClose && (
-            <CloseButton className={OVERLAY_HEADER_BUTTON_CLASS} onClick={onClose} label={closeLabel} tooltip={closeTooltip} />
+            <CloseButton onClick={onClose} label={closeLabel} tooltip={closeTooltip} />
           )}
         </div>
       )}

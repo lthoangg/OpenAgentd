@@ -274,7 +274,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
   const { submitting, error, errorDetail, answer } = useQuestionResolver(show ? pendingQuestion : null)
   if (!show) return null
   const focusIn = () => document.querySelector<HTMLElement>('[data-question-pinned] input, [data-question-pinned] button')?.focus()
-  const reply = onReply ? <Button type="button" variant="quiet" size="sm" onClick={onReply}>Reply in chat</Button> : null
+  const reply = onReply ? <Button type="button" variant="quiet" onClick={onReply}>Reply in chat</Button> : null
   return (
     <div data-question-pinned="">
       <NeedFrame
@@ -429,7 +429,7 @@ function ClosedQuestions({
         </span>
       ))}
       {unsent.use && (
-        <Button type="button" size="sm" className="mt-1 self-start" onClick={unsent.use}>Use my answer</Button>
+        <Button type="button" className="mt-1 self-start" onClick={unsent.use}>Use my answer</Button>
       )}
     </div>
   )

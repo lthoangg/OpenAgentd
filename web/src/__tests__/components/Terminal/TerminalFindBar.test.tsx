@@ -104,7 +104,7 @@ describe('TerminalFindBar', () => {
     for (const name of [/Previous match/, 'Match case', /Next match/, 'Close find']) {
       const button = screen.getByRole('button', { name })
       expect(button.getAttribute('data-slot')).toBe('button')
-      expect(button.className).toContain('size-7')
+      expect(button.className).toContain('size-8')
     }
     expect(screen.getByRole('button', { name: 'Close find' }).hasAttribute('data-close-button')).toBe(true)
   })

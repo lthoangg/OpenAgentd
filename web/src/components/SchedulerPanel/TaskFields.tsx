@@ -68,8 +68,6 @@ const WEEKDAYS = [
   { value: 0, label: 'Sunday' },
 ] as const
 
-const DROPDOWN_CLASS = 'h-9 rounded-control px-2.5 text-xs'
-
 /** A segment whose label shortens in a narrow pane; its name is always the full one. */
 function replyOption(value: SessionType, full: string, short: string): SegmentedOption<SessionType> {
   return {
@@ -136,7 +134,7 @@ export function TaskFields({
               enterKeyHint="next"
               autoCapitalize="sentences"
               autoCorrect="on"
-              className={`h-9 ${FIELD_CLASS}`}
+              className={FIELD_CLASS}
               value={values.title}
               onChange={(e) => set('title', e.target.value)}
               placeholder={values.prompt.trim() ? titleFromPrompt(values.prompt) : undefined}
@@ -169,7 +167,7 @@ export function TaskFields({
               inputMode="numeric"
               min="1"
               fullWidth={false}
-              className={`h-9 w-24 flex-none ${FIELD_CLASS}`}
+              className={`w-24 flex-none ${FIELD_CLASS}`}
               value={values.max_runs ?? ''}
               onChange={(e) => set('max_runs', e.target.value ? Number(e.target.value) : null)}
               placeholder="No limit"
@@ -188,7 +186,7 @@ export function TaskFields({
           <Input
             id={id('timezone')}
             enterKeyHint="next"
-            className={`h-9 ${FIELD_CLASS}`}
+            className={FIELD_CLASS}
             value={values.timezone}
             onChange={(e) => set('timezone', e.target.value)}
             placeholder={localTz}
@@ -201,7 +199,7 @@ export function TaskFields({
             id={id('session-id')}
             // The last field: Enter moves to the submit button (formNavigation).
             enterKeyHint="done"
-            className={`h-9 font-mono ${FIELD_CLASS}`}
+            className={`font-mono ${FIELD_CLASS}`}
             value={values.customSessionId}
             onChange={(e) => {
               set('customSessionId', e.target.value)
@@ -265,7 +263,6 @@ export function TaskFields({
             onValueChange={(v) => set('when', v as When)}
             renderValue={(v) => WHEN_OPTIONS.find((option) => option.value === v)?.chosen}
             trigger="When?"
-            className={DROPDOWN_CLASS}
           >
             {WHEN_OPTIONS.map((option) => (
               <DropdownItem key={option.value} value={option.value}>{option.label}</DropdownItem>
@@ -278,7 +275,6 @@ export function TaskFields({
               onValueChange={(v) => set('weekday', Number(v))}
               trigger="Day"
               aria-label="Day of the week"
-              className={DROPDOWN_CLASS}
             >
               {WEEKDAYS.map((day) => (
                 <DropdownItem key={day.value} value={String(day.value)}>{day.label}</DropdownItem>
@@ -294,7 +290,7 @@ export function TaskFields({
                 type="time"
                 enterKeyHint="next"
                 fullWidth={false}
-                className={`h-9 w-28 flex-none tabular-nums ${FIELD_CLASS}`}
+                className={`w-28 flex-none tabular-nums ${FIELD_CLASS}`}
                 value={values.time}
                 onChange={(e) => set('time', e.target.value)}
                 aria-label="Time"
@@ -320,7 +316,7 @@ export function TaskFields({
                 id={id('at-datetime')}
                 value={values.at_datetime}
                 onChange={(v) => set('at_datetime', v)}
-                triggerClassName="h-9 rounded-control text-xs bg-(--bg-page)"
+                triggerClassName="rounded-control text-xs bg-(--bg-page)"
                 aria-label="Date and time"
                 aria-invalid={!!fieldErrors.at_datetime}
                 aria-describedby={id('when-hint')}
@@ -371,7 +367,7 @@ export function TaskFields({
             value={values.workspace}
             onValueChange={(v) => set('workspace', v)}
             trigger={values.workspace ? workspaceLabel(values.workspace) : 'Choose a workspace…'}
-            className={`${DROPDOWN_CLASS} w-full max-w-full`}
+            className="w-full max-w-full"
             panelClassName="max-w-[min(22rem,calc(100vw-2rem))]"
             aria-invalid={!!fieldErrors.workspace}
             aria-describedby={fieldErrors.workspace ? id('workspace-error') : undefined}

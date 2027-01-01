@@ -138,7 +138,7 @@ export function PreviewCommentList({
             type="button"
             aria-expanded={opened}
             onClick={() => setOpened((value) => !value)}
-            className="flex min-h-9 min-w-0 flex-1 items-center gap-1 text-left text-xs text-(--color-text-muted)"
+            className="flex min-h-8 phone:min-h-(--phone-row) min-w-0 flex-1 items-center gap-1 text-left text-xs text-(--color-text-muted)"
           >
             <span className="truncate">{count}</span>
             {opened ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}

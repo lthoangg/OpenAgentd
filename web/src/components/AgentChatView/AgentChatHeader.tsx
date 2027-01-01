@@ -202,7 +202,7 @@ function AppMenuButton({ hidden, altKey = true }: {
             ref={buttonRef}
             type="button"
             variant="quiet"
-            size="icon-sm"
+            size="icon"
             onClick={open}
             aria-label="Application menu"
             aria-haspopup="menu"
@@ -267,7 +267,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
       <IconButton
         label="Toggle sidebar"
         shortcut="sidebar"
-        size="md"
         tooltipSide="top"
         onClick={() => { onSidebarToggle() }}
         className={HEADER_LEAD_FOCUS}

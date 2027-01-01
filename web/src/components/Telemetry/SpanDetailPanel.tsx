@@ -60,7 +60,7 @@ function Group({ title, count, children, collapsible = false }: { title: string;
       <span className="ml-auto font-sans text-(--color-text-muted)">{count}</span>
     </>
   )
-  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-muted)'
+  const headerClass = 'flex h-8 items-center gap-1.5 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-muted)'
   if (collapsible) {
     return (
       <details className="group/grp overflow-hidden rounded-surface border border-(--color-border-subtle)">
@@ -139,7 +139,7 @@ export function SpanDetailPanel({
         </Chip>
         {/* On phones the overlay's Back arrow closes the span. */}
         {!fullWidth && (
-          <Button variant="quiet" size="icon-dense" onClick={onClose} aria-label="Close span detail">
+          <Button variant="quiet" size="icon" onClick={onClose} aria-label="Close span detail">
             <X size={14} />
           </Button>
         )}

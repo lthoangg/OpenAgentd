@@ -72,16 +72,16 @@ export function ServerUpdateButton({ onRequest, ownApp = false }: { onRequest: (
   if (ownApp) return null
   if (phase.kind === 'starting' || phase.kind === 'updating') {
     return (
-      <Button size="sm" variant="secondary" pending>
+      <Button variant="secondary" pending>
         Updating…
       </Button>
     )
   }
   if (!data?.available || !data.can_upgrade || !data.latest) return null
   if (phase.kind === 'failed') {
-    return <Button size="sm" variant="secondary" onClick={onRequest}>Retry</Button>
+    return <Button variant="secondary" onClick={onRequest}>Retry</Button>
   }
-  return <Button size="sm" variant="primary" onClick={onRequest}>Update to v{data.latest}</Button>
+  return <Button variant="primary" onClick={onRequest}>Update to v{data.latest}</Button>
 }
 
 /**

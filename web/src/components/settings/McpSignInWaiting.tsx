@@ -43,9 +43,9 @@ export function McpSignInWaiting({ onCancel, className }: { onCancel: () => void
     <div className={cn('space-y-2', className)} role="status">
       <div className="flex flex-wrap items-center gap-2">
         <span className={TEXT.hint}>Waiting for sign-in in your browser…</span>
-        <Button type="button" variant="quiet" size="sm" onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="quiet" onClick={onCancel}>Cancel</Button>
         {!pasting && (
-          <Button type="button" variant="quiet" size="sm" onClick={() => move({ type: 'open' })}>Paste address</Button>
+          <Button type="button" variant="quiet" onClick={() => move({ type: 'open' })}>Paste address</Button>
         )}
       </div>
       {pasting && (
@@ -63,7 +63,7 @@ export function McpSignInWaiting({ onCancel, className }: { onCancel: () => void
             onChange={(e) => setValue(e.target.value)}
             autoFocus
           />
-          <Button type="submit" size="sm" disabled={busy || !value.trim()}>{busy ? 'Finishing…' : 'Finish'}</Button>
+          <Button type="submit" disabled={busy || !value.trim()}>{busy ? 'Finishing…' : 'Finish'}</Button>
         </form>
       )}
       {error && <p className="text-meta text-(--color-error)">{error}</p>}

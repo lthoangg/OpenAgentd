@@ -333,7 +333,7 @@ export function AgentsSettingsPage() {
       title={selected.ref.file}
       className={isPhone
         ? cn(SHEET_BAR_BUTTON_CLASS, 'inline-flex items-center px-1.5 text-xs')
-        : 'h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)'}
+        : 'min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)'}
     >
       <DropdownItem onSelect={() => { void copyText(fileData.path).then((ok) => push(ok ? { tone: 'success', title: 'Path copied' } : { tone: 'error', title: "Couldn't copy" })) }}>
         Copy path
@@ -347,7 +347,7 @@ export function AgentsSettingsPage() {
   )
 
   const newAgentButton = (
-    <Button variant={isPhone ? 'secondary' : 'quiet'} size="sm" onClick={() => move({ type: 'new_page' })}>
+    <Button variant={isPhone ? 'secondary' : 'quiet'} onClick={() => move({ type: 'new_page' })}>
       New agent
     </Button>
   )

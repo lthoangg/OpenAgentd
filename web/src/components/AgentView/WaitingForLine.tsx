@@ -48,7 +48,7 @@ const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full ite
  * A row, as a menu row: the wash under the pointer covers the whole row,
  * Stop included, so the row and its Stop read as one thing.
  */
-const ROW_CLASS = 'flex min-h-10 min-w-0 items-center gap-1 rounded-control pr-1 transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) has-[button:active]:bg-(--bg-key) max-md:pointer-coarse:min-h-(--phone-control)'
+const ROW_CLASS = 'flex min-h-8 phone:min-h-(--phone-row) min-w-0 items-center gap-1 rounded-control pr-1 transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) has-[button:active]:bg-(--bg-key) max-md:pointer-coarse:min-h-(--phone-row)'
 /** The row's main part: words on the left, its state on the right. */
 const ROW_BODY_CLASS = 'flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-control py-1 pl-2 text-left focus-visible:-outline-offset-2'
 

@@ -110,21 +110,21 @@ function AddRuleForm({ tools, busy, onAdd }: { tools: string[]; busy: boolean; o
   return (
     <form aria-label="Add a rule" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 px-3 pt-1 pb-3 md:px-4">
       <Field label="Tool" htmlFor={ids.tool} hint="A built-in tool's name, such as shell, patch, web or mcp.">
-        <Input id={ids.tool} list={ids.list} value={form.tool} autoComplete="off" spellCheck={false} className="h-9 font-mono text-xs" onChange={(e) => patch({ tool: e.target.value })} />
+        <Input id={ids.tool} list={ids.list} value={form.tool} autoComplete="off" spellCheck={false} className="font-mono text-xs" onChange={(e) => patch({ tool: e.target.value })} />
         <datalist id={ids.list}>{tools.map((t) => <option key={t} value={t} />)}</datalist>
       </Field>
       {tool === 'shell' && (
         <Field label="Command (optional)" htmlFor={ids.command} hint="* matches any text, e.g. git push *. Empty: every shell command.">
-          <Input id={ids.command} value={form.command} autoComplete="off" spellCheck={false} placeholder="git push *" className="h-9 font-mono text-xs" onChange={(e) => patch({ command: e.target.value })} />
+          <Input id={ids.command} value={form.command} autoComplete="off" spellCheck={false} placeholder="git push *" className="font-mono text-xs" onChange={(e) => patch({ command: e.target.value })} />
         </Field>
       )}
       {tool === 'mcp' && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Server (optional)" htmlFor={ids.server} hint="A connector or plugin, or * for any. Empty: every use of mcp.">
-            <Input id={ids.server} value={form.server} autoComplete="off" spellCheck={false} placeholder="gmail" className="h-9 font-mono text-xs" onChange={(e) => patch({ server: e.target.value })} />
+            <Input id={ids.server} value={form.server} autoComplete="off" spellCheck={false} placeholder="gmail" className="font-mono text-xs" onChange={(e) => patch({ server: e.target.value })} />
           </Field>
           <Field label="Tool name (optional)" htmlFor={ids.name} hint="* matches any text, e.g. send_*.">
-            <Input id={ids.name} value={form.name} autoComplete="off" spellCheck={false} placeholder="send_*" className="h-9 font-mono text-xs" onChange={(e) => patch({ name: e.target.value })} />
+            <Input id={ids.name} value={form.name} autoComplete="off" spellCheck={false} placeholder="send_*" className="font-mono text-xs" onChange={(e) => patch({ name: e.target.value })} />
           </Field>
         </div>
       )}
@@ -136,7 +136,7 @@ function AddRuleForm({ tools, busy, onAdd }: { tools: string[]; busy: boolean; o
       )}
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl label="Action" value={form.action} onChange={(action) => patch({ action })} options={ACTIONS} />
-        <Button type="submit" size="sm" variant="primary" disabled={busy}>Add rule</Button>
+        <Button type="submit" variant="primary" disabled={busy}>Add rule</Button>
         {error && <span role="alert" className="text-meta text-(--color-error)">{error}</span>}
       </div>
     </form>
@@ -241,7 +241,7 @@ export function PermissionsSettingsPage() {
             </PanelRow>
             {inUseEdited && (
               <PanelRow label={`${label(data.preset)}'s defaults`} description={`Put back the rules ${label(data.preset)} starts with. Your edits to its list are dropped.`}>
-                <Button type="button" size="sm" disabled={update.isPending} onClick={() => setConfirmReset(true)}>Reset to defaults…</Button>
+                <Button type="button" disabled={update.isPending} onClick={() => setConfirmReset(true)}>Reset to defaults…</Button>
               </PanelRow>
             )}
           </PanelSection>

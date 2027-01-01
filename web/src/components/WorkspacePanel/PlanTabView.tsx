@@ -487,7 +487,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       bare={Boolean(barSlot)}
       className={barSlot
         ? cn(PHONE_BAR_BUTTON_CLASS, '[&>svg]:hidden')
-        : cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), '[&>svg]:hidden')}
+        : cn(buttonVariants({ variant: 'quiet', size: 'icon' }), '[&>svg]:hidden')}
       panelClassName="w-48"
     >
       {[
@@ -620,13 +620,12 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
         // selection handles and the system menu iOS draws over the text.
         <div className={FOOTER_BAND_MOBILE}>
           <div className="flex w-full items-center gap-2">
-            <Button type="button" variant="quiet" size="sm" onClick={clearMobileSelection}>
+            <Button type="button" variant="quiet" onClick={clearMobileSelection}>
               Clear
             </Button>
             <Button
               type="button"
               variant="primary"
-              size="sm"
               className="flex-1 gap-1.5"
               // Keep the selection and the hold alive through the tap.
               onPointerDown={(event) => {
@@ -706,7 +705,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
                 <Button
                   type="button"
                   variant="quiet"
-                  size="sm"
                   className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
                   title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
                   disabled={decision.submitting || !onSendPlanComments}

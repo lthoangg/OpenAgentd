@@ -530,9 +530,9 @@ export function DockTabBar({
                     sendMenu({ type: 'openList', at: { x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 } })
                   }}
                   className={cn(
-                    'h-7 gap-0.5 px-1.5 py-0 font-mono phone:font-sans text-meta tabular-nums',
-                    listMenuAt !== null && 'bg-(--bg-key) text-(--color-text)',
-                  )}
+ 'gap-0.5 px-1.5 py-0 font-mono phone:font-sans text-meta tabular-nums',
+ listMenuAt !== null && 'bg-(--bg-key) text-(--color-text)',
+ )}
                   aria-label={`All tabs (${tabs.length})`}
                   aria-description={view.hidden > 0 ? `${view.hidden} out of sight` : undefined}
                   aria-haspopup="menu"

@@ -86,7 +86,7 @@ export function FindBar({
         autoComplete="off"
         spellCheck={false}
         className={cn(
-          'h-7 min-w-0 bg-transparent text-(--color-text) placeholder-(--color-text-muted) outline-none pointer-coarse:h-9',
+          'h-8 min-w-0 bg-transparent text-(--color-text) placeholder-(--color-text-muted) outline-none pointer-coarse:h-9',
           wide ? 'flex-1 text-sm' : 'w-44 text-xs',
         )}
       />

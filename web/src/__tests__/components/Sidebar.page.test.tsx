@@ -534,7 +534,7 @@ describe('Sidebar page mode: search', () => {
     expect(field.closest('[data-sessions-page-header]')).not.toBeNull()
     expect(field.className).toContain('bg-(--bg-key)')
     // The phone's control step, like the real field it opens.
-    expect(field.className).toContain('h-(--phone-control)')
+    expect(field.className).toContain('h-(--phone-row)')
     expect(invalidate).not.toHaveBeenCalled()
 
     fireEvent.click(field)

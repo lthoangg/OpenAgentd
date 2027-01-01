@@ -61,8 +61,7 @@ export function CanvasCoverLead({
         <Button
           type="button"
           variant="quiet"
-          size="sm"
-          className="h-7 max-w-48 min-w-0 gap-0.5 pr-2 pl-1 text-(--color-text)"
+          className="max-w-48 min-w-0 gap-0.5 pr-2 pl-1 text-(--color-text)"
           aria-label={`Back to the chat: ${chatTitle}`}
           onClick={onBackToChat}
         >

@@ -40,7 +40,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
           {!loading && !empty && <DashboardCounts counts={model.counts} className="px-4 pt-1" />}
           {only && (
             <div className="px-4 pt-2">
-              <Button size="sm" variant="secondary" className="max-w-full" onClick={() => setFilter(null)} aria-label={`Show everything (now only ${only})`}>
+              <Button variant="secondary" className="max-w-full" onClick={() => setFilter(null)} aria-label={`Show everything (now only ${only})`}>
                 <span className="truncate">Only {only}</span>
                 <X aria-hidden="true" className="size-3.5" />
               </Button>
@@ -57,7 +57,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
               icon={LayoutDashboard}
               title="Nothing running"
               body="Sessions show here while they work, wait on a command or need you."
-              action={newSession && <Button size="sm" variant="primary" onClick={newSession}>New session</Button>}
+              action={newSession && <Button variant="primary" onClick={newSession}>New session</Button>}
             />
           ) : (
             <DashboardCards

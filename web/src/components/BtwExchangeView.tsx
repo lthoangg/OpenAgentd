@@ -48,11 +48,11 @@ export const SIDE_QUESTIONS_COPY = {
  * The side questions' ⋯ menu, last before Close on both surfaces. Delete
  * lives here, never as a bare icon in the header (DESIGN.md → Rulebook 8).
  */
-export function SideQuestionsMenu({ count, onDelete, size = 'icon-dense' }: {
+export function SideQuestionsMenu({ count, onDelete, size = 'icon' }: {
   count: number
   onDelete: () => void
   /** `icon-xs` in the panel's 24px header row. */
-  size?: 'icon-dense' | 'icon-xs'
+  size?: 'icon' | 'icon-xs'
 }) {
   return (
     <Dropdown

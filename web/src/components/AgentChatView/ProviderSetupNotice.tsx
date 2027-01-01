@@ -48,12 +48,12 @@ export function ProviderSetupNotice({
         title={title}
         action={
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={onOpenProviders}>Open Models</Button>
+            <Button onClick={onOpenProviders}>Open Models</Button>
             {named && onChooseModel && (
-              <Button type="button" variant="quiet" size="sm" onClick={onChooseModel}>Choose model</Button>
+              <Button type="button" variant="quiet" onClick={onChooseModel}>Choose model</Button>
             )}
             {dismissible && (
-              <Button type="button" variant="quiet" size="sm" onClick={onDismiss} aria-label="Dismiss this notice">
+              <Button type="button" variant="quiet" onClick={onDismiss} aria-label="Dismiss this notice">
                 Dismiss
               </Button>
             )}

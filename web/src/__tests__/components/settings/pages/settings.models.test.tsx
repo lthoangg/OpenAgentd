@@ -133,13 +133,13 @@ describe('ModelsSettingsPage', () => {
     expect(await screen.findByText('OpenAI')).toBeTruthy()
     await waitFor(() => expect(screen.getByText(/· 1 available/)).toBeTruthy())
     const toggle = screen.getByRole('button', { name: /Models · 1 available/i })
-    expect(toggle.className).toContain('min-h-9')
+    expect(toggle.className).toContain('min-h-(--phone-row)')
     expect(toggle.className).toContain('md:min-h-0')
 
     fireEvent.click(toggle)
     expect(screen.getByText('openai:gpt-test')).toBeTruthy()
     const copy = screen.getByLabelText('Copy openai:gpt-test')
-    expect(copy.closest('li')?.className).toContain('min-h-9')
+    expect(copy.closest('li')?.className).toContain('min-h-(--phone-row)')
     // 24px, 36px on touch (Review panel audit R12), shown at rest.
     expect(copy.className).toContain('size-6')
     expect(copy.className).toContain('pointer-coarse:size-9')

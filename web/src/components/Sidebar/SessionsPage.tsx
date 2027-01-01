@@ -121,7 +121,7 @@ export function SessionsPageHeader({
             aria-hidden="true"
             tabIndex={-1}
             onClick={onSearch}
-            className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
+            className="flex h-(--phone-row) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
           >
             <Search size={16} aria-hidden="true" className="shrink-0" />
             <span className="min-w-0 truncate">Search sessions</span>
@@ -152,7 +152,7 @@ function EndRow({ label, line, onClick }: { label: string; line?: string; onClic
       type="button"
       onClick={onClick}
       aria-label={line ? `${label}. ${line}` : label}
-      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key) focus-visible:ring-inset"
+      className="flex min-h-(--phone-row) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key) focus-visible:ring-inset"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-(--color-text)">{label}</span>

@@ -37,8 +37,8 @@ describe('Waterfall', () => {
 
     const row = screen.getByRole('button', { name: /agent\.run/ })
     expect(row.tagName).toBe('BUTTON')
-    expect(row.className).toMatch(/(^| )min-h-9( |$)/)
-    expect(row.className).toContain('md:min-h-7')
+    expect(row.className).toMatch(/(^| )min-h-\(--phone-row\)( |$)/)
+    expect(row.className).toContain('md:min-h-6')
     expect(row.className).toContain('hover:bg-(--color-fill-hover)')
     expect(row.getAttribute('aria-pressed')).toBe('false')
   })

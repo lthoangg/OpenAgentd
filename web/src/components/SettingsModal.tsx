@@ -154,7 +154,7 @@ function RailSearch({ onOpen }: { onOpen: (hit: SettingsHit) => void }) {
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button type="button" variant="quiet" size="icon-sm" aria-label="Search settings" onClick={() => setOpen(true)}>
+            <Button type="button" variant="quiet" size="icon" aria-label="Search settings" onClick={() => setOpen(true)}>
               <Search size={ICON_SIZE} aria-hidden="true" />
             </Button>
           }

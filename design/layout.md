@@ -41,7 +41,7 @@ desktop-first and walk styles back down.
   header.
 - `tab-bar` (37px) — the canvas's tab strip: 28px tab pills, 4px around.
 - `toolbar` (32px) — the single view toolbar under a tab bar.
-- `list-row` (28px) — sidebar and dock list rows (`ui/list-row.ts` holds the
+- `list-row` (32px) — sidebar and dock list rows (`ui/list-row.ts` holds the
   shared geometry and the hover / current washes). Touch has no hover, so a
   finger press shows the current-row wash (`pointer-coarse:active:`); a mouse
   press does not, because the click selects the row at once.

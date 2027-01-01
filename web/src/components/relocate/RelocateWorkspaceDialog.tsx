@@ -187,7 +187,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                     <button
                       type="button"
                       aria-label="Up one folder"
-                      className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
+                      className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
                       onClick={() => void browse(browser.parent)}
                     >
                       ..
@@ -206,7 +206,7 @@ export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder
                     <button
                       type="button"
                       key={dir.path}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
+                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-row)"
                       onClick={() => void browse(dir.path)}
                     >
                       <Folder size={14} className="shrink-0" />

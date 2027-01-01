@@ -260,7 +260,7 @@ function BundleDetails({ bundle, onRemove }: { bundle: PluginBundle; onRemove?: 
           <Detail label="Remove">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <span className={TEXT.hint}>{removeHint(bundle)}</span>
-              <Button variant="danger" size="sm" aria-label={`Remove ${bundle.name}`} onClick={() => onRemove(bundle)}>Remove plugin</Button>
+              <Button variant="danger" aria-label={`Remove ${bundle.name}`} onClick={() => onRemove(bundle)}>Remove plugin</Button>
             </div>
           </Detail>
         )}
@@ -304,7 +304,7 @@ function BundleRow({
           controls={detailsId}
           onClick={() => setExpanded((open) => !open)}
           // The row's wash is on the whole grid, so the button draws none of its own.
-          className="col-start-1 row-start-1 min-h-14 bg-transparent! pr-3 max-sm:min-h-0 max-sm:pb-1.5"
+          className="col-start-1 row-start-1 min-h-12 bg-transparent! pr-3 max-sm:min-h-0 max-sm:pb-1.5"
         >
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -413,7 +413,7 @@ export function PluginsSettingsPage() {
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="secondary" size="sm" onClick={() => void handleReload()} pending={reload.isPending}>
+              <Button variant="secondary" onClick={() => void handleReload()} pending={reload.isPending}>
                 {reload.isPending ? 'Reloading…' : 'Reload'}
               </Button>
             }

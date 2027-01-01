@@ -97,7 +97,7 @@ function ColorField({ value, onChange, onValidChange }: {
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          'flex h-9 items-center gap-2 rounded-control border bg-(--bg-page) pr-2.5 pl-2 transition-colors sm:w-36',
+          'flex h-8 phone:h-(--phone-row) items-center gap-2 rounded-control border bg-(--bg-page) pr-2.5 pl-2 transition-colors sm:w-36',
           invalid ? 'border-(--color-error) ring-2 ring-(--color-error)/20' : 'border-(--color-border) focus-within:border-(--color-text-muted)',
         )}
       >
@@ -166,7 +166,6 @@ function GroupForm({
             autoCorrect="on"
             spellCheck={false}
             autoFocus
-            className="h-9"
           />
         </Field>
         <Field label="Color">
@@ -177,8 +176,8 @@ function GroupForm({
         <Textarea value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={BRIEF_MAX} placeholder={BRIEF_PLACEHOLDER} aria-label="Notes for agents" className="min-h-20" />
       </Field>
       <div className="flex justify-end gap-2 pt-1">
-        <Button type="button" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button type="submit" size="sm" variant="primary" disabled={!canSubmit}>{submitLabel}</Button>
+        <Button type="button" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={!canSubmit}>{submitLabel}</Button>
       </div>
     </form>
   )
@@ -279,10 +278,10 @@ export function WorkspaceGroupsSettings() {
                     {group.brief && <p className={cn('mt-1 break-words', TEXT.hint)}>{group.brief}</p>}
                   </div>
                   <div className="-my-1.5 flex shrink-0 items-center gap-0.5">
-                    <Button type="button" size="icon-sm" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Edit group ${group.name}`} onClick={() => startEditing(group.id)}>
+                    <Button type="button" size="icon" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Edit group ${group.name}`} onClick={() => startEditing(group.id)}>
                       <Pencil size={ICON_SIZE_INLINE} aria-hidden="true" />
                     </Button>
-                    <Button type="button" size="icon-sm" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Delete group ${group.name}`} onClick={() => setConfirmDelete(group.id)}>
+                    <Button type="button" size="icon" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Delete group ${group.name}`} onClick={() => setConfirmDelete(group.id)}>
                       <Trash2 size={ICON_SIZE_INLINE} aria-hidden="true" />
                     </Button>
                   </div>
@@ -292,7 +291,7 @@ export function WorkspaceGroupsSettings() {
                   {members.length > 0 && (
                     <ul className="contents" aria-label={`Members of ${group.name}`}>
                       {members.map((repo) => (
-                        <li key={repo.path} title={repo.path} className="inline-flex h-7 items-center gap-1 rounded-full bg-(--bg-key) pr-1 pl-2.5 text-xs text-(--color-text) pointer-coarse:h-9 pointer-coarse:pr-0">
+                        <li key={repo.path} title={repo.path} className="inline-flex h-6 items-center gap-1 rounded-full bg-(--bg-key) pr-1 pl-2.5 text-xs text-(--color-text) pointer-coarse:h-9 pointer-coarse:pr-0">
                           <span className="max-w-40 truncate">{repo.name}</span>
                           <button
                             type="button"
@@ -310,7 +309,7 @@ export function WorkspaceGroupsSettings() {
                     <Dropdown
                       trigger={<><Plus size={ICON_SIZE_INLINE} aria-hidden="true" />Add workspace</>}
                       aria-label={`Add a workspace to ${group.name}`}
-                      className="h-7 border-dashed px-2.5 text-xs text-(--color-text-muted)"
+                      className="border-dashed px-2.5 text-xs text-(--color-text-muted)"
                     >
                       {others.map((repo) => (
                         <DropdownItem key={repo.path} title={repo.path} onSelect={() => setMember(group, repo.path, true)}>
@@ -346,7 +345,7 @@ export function WorkspaceGroupsSettings() {
           type="button"
           onClick={startCreating}
           className={cn(
-            'flex h-9 w-full cursor-pointer items-center gap-2 border-t border-(--color-border-subtle) px-4 text-left text-xs text-(--color-text-muted) md:h-10',
+            'flex h-11 w-full cursor-pointer items-center gap-2 border-t border-(--color-border-subtle) px-4 text-left text-xs text-(--color-text-muted)',
             'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
           )}
           data-focus-ring="inset"

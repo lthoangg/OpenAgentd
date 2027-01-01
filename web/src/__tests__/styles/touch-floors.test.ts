@@ -23,3 +23,10 @@ describe('touch floors', () => {
     expect(block('(pointer: coarse) and (max-width: 767px)')).toMatch(/\[data-slot="button"\]\[data-variant="primary"\]\s*\{\s*min-height: 44px;/)
   })
 })
+
+describe('two button heights', () => {
+  it('draws a button at 24px in a row and 32px everywhere else', () => {
+    const sizes = [...readSrc('components/ui/button.tsx').matchAll(/^ {2}(?:'[\w-]+'|\w+): +'((?:min-)?h|size)-(\d+) /gm)].map((m) => Number(m[2]) * 4)
+    expect([...new Set(sizes)].sort((a, b) => a - b)).toEqual([24, 32])
+  })
+})

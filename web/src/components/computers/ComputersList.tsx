@@ -73,7 +73,7 @@ export function ServerRowsSkeleton({ rows = 2, label = 'Loading computers' }: { 
       {Array.from({ length: rows }, (_, index) => {
         const [name, line] = SKELETON_COMPUTER_WIDTHS[index % SKELETON_COMPUTER_WIDTHS.length]
         return (
-          <div key={index} aria-hidden="true" className={cn('flex min-h-(--phone-control) items-center gap-3 md:min-h-14', ROW_PAD)}>
+          <div key={index} aria-hidden="true" className={cn('flex min-h-(--phone-row) items-center gap-3 md:min-h-12', ROW_PAD)}>
             <Skeleton className="size-8 shrink-0 rounded-control" />
             <span className="min-w-0 flex-1 space-y-1.5">
               <Skeleton className={cn('h-3', name)} />

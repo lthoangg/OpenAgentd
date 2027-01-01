@@ -1,7 +1,7 @@
 /**
  * CloseButton — the one × (DESIGN.md → Rulebook 6). One per surface, top
  * right: a ghost icon button with a 14px glyph, named "Close" with the
- * tooltip "Close (Esc)". `icon-sm` (32px) on overlay, dialog and panel
+ * tooltip "Close (Esc)". `icon` (32px) on overlay, dialog and panel
  * headers; `icon-xs` (24px) inside a row or a toast, where the touch floor
  * still widens the target. `shortcut` names another key (a tab's ⌘W) in
  * `aria-keyshortcuts` and after the tooltip's words.
@@ -17,7 +17,7 @@ import { ariaChord, formatChord, type KeyChord } from '@/lib/keyboard/chord'
 import { useShortcutHint, type ShortcutHint } from '@/lib/keyboard/hooks'
 
 export interface CloseButtonProps extends Omit<ButtonProps, 'variant' | 'size' | 'children'> {
-  size?: 'icon-sm' | 'icon-xs' | 'icon-dense'
+  size?: 'icon' | 'icon-xs'
   /** Accessible name; say what closes when "Close" alone is unclear ("Remove attachment"). */
   label?: string
   /** Tooltip text; `null` for none (inside a surface that already shows one). */
@@ -26,7 +26,7 @@ export interface CloseButtonProps extends Omit<ButtonProps, 'variant' | 'size' |
   shortcut?: AppShortcutName | KeyChord
 }
 
-export function CloseButton({ size = 'icon-sm', label = 'Close', tooltip = 'Close (Esc)', shortcut, type = 'button', ...props }: CloseButtonProps) {
+export function CloseButton({ size = 'icon', label = 'Close', tooltip = 'Close (Esc)', shortcut, type = 'button', ...props }: CloseButtonProps) {
   const shortcutHint = useShortcutHint()
   // The OS never changes while the app runs.
   const { os } = getPlatform()

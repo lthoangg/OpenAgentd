@@ -194,7 +194,7 @@ export function ModelSetupCard({
         onClick={() => handlePick(provider)}
         disabled={pending !== null}
         className={cn(
-          'flex h-9 min-w-0 items-center rounded-control px-2.5 text-left text-xs transition-colors phone:h-auto phone:min-h-(--phone-control)',
+          'flex h-8 min-w-0 items-center rounded-control px-2.5 text-left text-xs transition-colors phone:h-auto phone:min-h-(--phone-row)',
           'disabled:opacity-50',
           active
             ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
@@ -242,7 +242,6 @@ export function ModelSetupCard({
                   <p className="text-meta text-(--color-text-muted)">{text.detail}</p>
                 </div>
                 <Button
-                  size="sm"
                   variant="primary"
                   pending={pending === item.provider.id}
                   disabled={pending !== null}
@@ -278,7 +277,7 @@ export function ModelSetupCard({
               aria-describedby={error ? 'model-setup-error' : 'model-setup-hint'}
               className="font-mono"
             />
-            <Button type="submit" size="sm" variant="primary" pending={pending === selected.id} disabled={!apiKey.trim() || pending !== null}>
+            <Button type="submit" variant="primary" pending={pending === selected.id} disabled={!apiKey.trim() || pending !== null}>
               Connect
             </Button>
           </div>
@@ -303,7 +302,7 @@ export function ModelSetupCard({
 
       {needsProvider && needsProvider.kind === 'oauth' && (
         <div className="mt-3">
-          <Button size="sm" variant="primary" onClick={() => useTaskCardStore.getState().startSignIn({ provider: needsProvider })}>
+          <Button variant="primary" onClick={() => useTaskCardStore.getState().startSignIn({ provider: needsProvider })}>
             Sign in to {shortLabel(needsProvider)}
           </Button>
         </div>
@@ -312,7 +311,7 @@ export function ModelSetupCard({
         <div className="mt-3">
           <p className="text-xs text-(--color-text-muted)">Start the server, then check again.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="primary" pending={pending === CHECKING} disabled={pending !== null} onClick={() => { void handleCheck() }}>
+            <Button variant="primary" pending={pending === CHECKING} disabled={pending !== null} onClick={() => { void handleCheck() }}>
               Check again
             </Button>
             {stillOff && <p role="status" className="text-xs text-(--color-text-muted)">Can't reach the server yet.</p>}

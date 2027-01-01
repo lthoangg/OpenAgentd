@@ -30,21 +30,22 @@ type SegmentedSize = 'sm' | 'default'
 
 const TRACK_SIZE: Record<SegmentedSize, string> = {
   // 24px dense toolbar variant; 28px on touch so it still fits the 32px
-  // toolbar (like ``TabsList size="sm"``).
-  sm: 'h-6 pointer-coarse:h-7',
+  // toolbar (like ``TabsList size="sm"``). A phone draws it the same and lets
+  // its segments answer at 44px, so the track must not clip them.
+  sm: 'h-6 pointer-coarse:h-7 phone:overflow-visible',
   // 32px; on touch each segment is 36px, and the phone's control step on a phone.
   // The phone step is the track's; the segments sit inside its 3px padding.
-  default: 'h-8 pointer-coarse:h-auto pointer-coarse:min-h-9 phone:min-h-(--phone-control)',
+  default: 'h-8 pointer-coarse:h-auto pointer-coarse:min-h-9 phone:min-h-(--phone-row)',
 }
 
 const ITEM_SIZE: Record<SegmentedSize, string> = {
   // The corner is the track's minus its padding, so the curves stay concentric.
-  sm: 'rounded-md px-2 text-xs pointer-coarse:min-w-9 [&_svg:not([class*=size-])]:size-3',
+  sm: 'before:absolute before:inset-x-0 before:-inset-y-0.5 phone:before:-inset-y-2.5 rounded-md px-2 text-xs pointer-coarse:min-w-9 phone:min-w-11 [&_svg:not([class*=size-])]:size-3',
   // On touch the track is 36px (the phone's control step on a phone): the
   // segment is that less the 3px padding above and below. On a phone its
   // touch area takes the padding back (``before``), so it is the step's full
-  // 40px tall.
-  default: 'rounded-[calc(var(--radius-control)-3px)] px-2.5 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-h-[calc(var(--phone-control)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-3.5',
+  // 44px tall.
+  default: 'rounded-[calc(var(--radius-control)-3px)] px-2.5 text-xs pointer-coarse:min-h-7.5 pointer-coarse:min-w-9 phone:min-w-11 phone:min-h-[calc(var(--phone-row)-6px)] phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-0.75 [&_svg:not([class*=size-])]:size-3.5',
 }
 
 /** The room around the thumb: its edge and shadow show in it. */
@@ -79,7 +80,7 @@ export function segmentedItemClass({
   dimDisabled?: boolean
 }): string {
   return cn(
-    'inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap select-none',
+    'relative inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap select-none',
     'transition-colors duration-(--motion-instant)',
     'focus-visible:ring-inset',
     dimDisabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : 'disabled:cursor-default',

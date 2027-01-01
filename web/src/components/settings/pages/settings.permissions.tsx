@@ -12,15 +12,18 @@
  * the page says plainly they are not a sandbox.
  */
 import { useId, useState, type FormEvent } from 'react'
+import { MoreHorizontal } from 'lucide-react'
 
 import type { PermissionAction, PermissionPreset, PermissionRule, PermissionSettings } from '@/api/client'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
 import { Collapsible } from '@/components/ui/collapsible'
+import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { DisclosureButton } from '@/components/ui/link-row'
 import { TEXT } from '@/components/ui/panel-tokens'
@@ -28,6 +31,7 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { failureToast } from '@/lib/failure-toast'
 import { usePermissionSettingsQuery, useUpdatePermissionSettingsMutation } from '@/queries/usePermissionSettingsQuery'
 import { useToastStore } from '@/stores/useToastStore'
@@ -61,6 +65,8 @@ function RuleRow({ rule, index, count, problem, unknownTool, busy, onMove, onDel
   onMove: (from: number, to: number) => void
   onDelete: (index: number) => void
 }) {
+  const phone = useIsPhone()
+  const [sheetOpen, setSheetOpen] = useState(false)
   const action = actionOf(rule)
   const text = ruleText(rule)
   const scope = ruleScope(rule)
@@ -74,12 +80,30 @@ function RuleRow({ rule, index, count, problem, unknownTool, busy, onMove, onDel
         <code className={`font-mono text-xs [overflow-wrap:anywhere] ${note ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>{text}</code>
         {(note || scope) && <span className={`text-meta ${note ? 'text-(--color-error)' : 'text-(--color-text-muted)'}`}>{note ?? scope}</span>}
       </span>
-      {/* Narrow, the controls take their own line, so the rule keeps the row's width. */}
-      <span className="flex shrink-0 items-center justify-end gap-1 max-md:basis-full">
-        <Button type="button" size="xs" variant="quiet" disabled={busy || index === 0} aria-label={`Move ${text} up`} onClick={() => onMove(index, index - 1)}>↑</Button>
-        <Button type="button" size="xs" variant="quiet" disabled={busy || index === count - 1} aria-label={`Move ${text} down`} onClick={() => onMove(index, index + 1)}>↓</Button>
-        <Button type="button" size="xs" variant="quiet" disabled={busy} aria-label={`Delete ${text}`} onClick={() => onDelete(index)}>Delete</Button>
-      </span>
+      {phone ? (
+        <IconButton label={`Actions for ${text}`} aria-haspopup="dialog" disabled={busy} className="-mr-2" onClick={() => setSheetOpen(true)}>
+          <MoreHorizontal aria-hidden="true" />
+        </IconButton>
+      ) : (
+        // In a narrow window the controls take their own line, so the rule keeps the row's width.
+        <span className="flex shrink-0 items-center justify-end gap-1 max-md:basis-full">
+          <Button type="button" size="xs" variant="quiet" disabled={busy || index === 0} aria-label={`Move ${text} up`} onClick={() => onMove(index, index - 1)}>↑</Button>
+          <Button type="button" size="xs" variant="quiet" disabled={busy || index === count - 1} aria-label={`Move ${text} down`} onClick={() => onMove(index, index + 1)}>↓</Button>
+          <Button type="button" size="xs" variant="quiet" disabled={busy} aria-label={`Delete ${text}`} onClick={() => onDelete(index)}>Delete</Button>
+        </span>
+      )}
+      {phone && (
+        <ActionSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={text}
+          items={[
+            { id: 'up', label: 'Move up', disabled: index === 0, run: () => onMove(index, index - 1) },
+            { id: 'down', label: 'Move down', disabled: index === count - 1, run: () => onMove(index, index + 1) },
+            { id: 'delete', label: 'Delete', danger: true, separatorBefore: true, run: () => onDelete(index) },
+          ]}
+        />
+      )}
     </li>
   )
 }

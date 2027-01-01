@@ -8,6 +8,9 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import type { PermissionSettings } from '@/api/client'
 import { renderWithQuery } from '../../../helpers/settings/query'
 
+let phone = false
+mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
+
 const { PermissionsSettingsPage } = await import('@/components/settings/pages/settings.permissions')
 const { ruleFromForm, ruleText, EMPTY_RULE_FORM } = await import('@/components/settings/pages/permission-rules')
 
@@ -40,6 +43,7 @@ function settings(over: Partial<PermissionSettings> = {}): PermissionSettings {
 
 beforeEach(() => {
   puts = []
+  phone = false
   current = settings()
   globalThis.fetch = mock((...args: unknown[]) => {
     const init = args[1] as RequestInit | undefined
@@ -140,6 +144,17 @@ describe('PermissionsSettingsPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move shell up' }).hasAttribute('disabled')).toBe(true))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete read' })) })
     expect(puts.at(-1)).toEqual({ rules: [{ tool: 'shell', action: 'deny' }] })
+  })
+
+  it('keeps a rule on one line on a phone, its actions in a sheet', async () => {
+    phone = true
+    current = settings({ presets: { ...settings().presets, developer: { rules: [{ tool: 'read', action: 'ask' }, { tool: 'shell', action: 'deny' }], edited: true, problems: [] } } })
+    renderWithQuery(<PermissionsSettingsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for shell' }))
+    expect(screen.queryByRole('button', { name: 'Move shell up' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Move down' }).hasAttribute('disabled')).toBe(true)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move up' })) })
+    expect(puts.at(-1)).toEqual({ rules: [{ tool: 'shell', action: 'deny' }, { tool: 'read', action: 'ask' }] })
   })
 
   it('marks a rule for a tool that does not exist, and one that does not parse', async () => {

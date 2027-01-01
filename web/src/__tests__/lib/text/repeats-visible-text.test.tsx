@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
 import { MiddleCut } from '@/components/ui/text/middle-cut'
-import { repeatsVisibleText } from '@/lib/repeats-visible-text'
+import { repeatsVisibleText } from '@/lib/text/repeats-visible-text'
 
 afterEach(cleanup)
 

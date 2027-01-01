@@ -28,7 +28,7 @@ import { createPortal } from 'react-dom'
 import { getPlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { formatChord, parseAriaKeys } from '@/lib/keyboard/chord'
-import { repeatsVisibleText } from '@/lib/repeats-visible-text'
+import { repeatsVisibleText } from '@/lib/text/repeats-visible-text'
 import { cn } from '@/lib/utils'
 import {
   OPEN_DELAY_MS,

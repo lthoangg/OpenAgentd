@@ -54,7 +54,7 @@ import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { usePresenceMotion, type PresencePose } from '@/components/ui/_use-presence-motion'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { DURATIONS_S } from '@/lib/motion'
-import { repeatsVisibleText } from '@/lib/repeats-visible-text'
+import { repeatsVisibleText } from '@/lib/text/repeats-visible-text'
 
 export const OPEN_DELAY_MS = 500
 export const WARM_MS = 300

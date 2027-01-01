@@ -173,6 +173,8 @@ export interface DockTabBarProps {
   lead?: ReactNode
   /** The canvas covers the chat panel (maximized, or a narrow window). */
   covering?: boolean
+  /** Receives the element the open tab puts its own actions in (``StripSlot``), before "+". */
+  onActionsSlot?: (node: HTMLElement | null) => void
   /** ``useTauriDrag``'s handlers: a press on the strip's free space moves the window. */
   dragHandlers?: HTMLAttributes<HTMLElement>
 }
@@ -304,6 +306,7 @@ export function DockTabBar({
   onToggleMaximized,
   lead,
   covering = false,
+  onActionsSlot,
   dragHandlers,
 }: DockTabBarProps) {
   const shortcut = useShortcutLabel()
@@ -561,6 +564,7 @@ export function DockTabBar({
             <TooltipContent side="bottom">{view.hidden > 0 ? `All tabs · ${view.hidden} out of sight` : 'All tabs'}</TooltipContent>
           </Tooltip>
         )}
+        {onActionsSlot && <span data-dock-strip-actions="" ref={onActionsSlot} className="flex items-center gap-0.5 empty:hidden" />}
         {openItems.length > 0 && (
           <ActionButton
             label="Open in canvas"

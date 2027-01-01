@@ -91,7 +91,7 @@ import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { planReviewTarget } from '../PlanReview/plan-review-state'
-import { usePhoneBarSlot } from './phone-bar-slot'
+import { usePhoneBarSlot, useStripSlot } from './phone-bar-slot'
 
 const HTML_FILE = /\.html?$/i
 
@@ -211,6 +211,9 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // A phone's canvas page: the plan's ⋯ goes in the navigation bar, whose
   // subtitle carries the status, so the tab draws no toolbar row of its own.
   const barSlot = usePhoneBarSlot()
+  // A covering canvas on a touch tablet: the same row, in the tab strip.
+  const stripSlot = useStripSlot()
+  const compact = mobile || stripSlot !== null
   const keyboardOpen = useKeyboardOpen()
   const rootRef = useRef<HTMLDivElement>(null)
   const commentIdPrefix = useId()
@@ -475,16 +478,16 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
 
   // Phones: one More menu, so Run as goal and the actions all fit. On a
   // phone's canvas page it sits in the navigation bar, beside the "+".
-  const moreMenu = mobile ? (
+  const moreMenu = compact ? (
     <Dropdown
       trigger={<MoreHorizontal size={barSlot ? 20 : 16} aria-hidden="true" />}
       aria-label="More plan actions"
       align="end"
-      // In the phone's bar it is drawn as every bar button (PhoneBarButton).
-      bare={Boolean(barSlot)}
+      // Drawn as the icon button it stands among, not as a select.
+      bare
       className={barSlot
         ? cn(PHONE_BAR_BUTTON_CLASS, '[&>svg]:hidden')
-        : cn(buttonVariants({ variant: 'quiet', size: 'icon' }), '[&>svg]:hidden')}
+        : cn(buttonVariants({ variant: 'quiet', size: 'icon' }), 'pointer-coarse:size-9 [&>svg]:hidden')}
       panelClassName="w-48"
     >
       {[
@@ -509,13 +512,14 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       {barSlot && moreMenu && createPortal(moreMenu, barSlot)}
       {!barSlot && (
-      <CanvasToolbar className="pr-2">
+      <CanvasToolbar into={stripSlot} className="pr-2">
         {/* The tab says Plan, and the answers below say it waits for you. */}
         {!review && <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>}
         <span className="min-w-0 truncate text-xs text-(--color-text-muted)" title={`Updated ${formatRelativeDate(plan.updated_at)}`}>
-          {[plan.revision !== undefined && `Revision ${plan.revision}`, formatAgo(plan.updated_at)].filter(Boolean).join(', ')}
+          {/* The strip's room is the tabs': the revision alone there. */}
+          {[plan.revision !== undefined && `Revision ${plan.revision}`, !stripSlot && formatAgo(plan.updated_at)].filter(Boolean).join(', ')}
         </span>
-        {canDiff && !mobile && (
+        {canDiff && !compact && (
           <SegmentedControl
             label="Show"
             size="sm"
@@ -525,7 +529,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
           />
         )}
         <span className="min-w-0 flex-1" aria-hidden="true" />
-        {canRunAsGoal && !mobile && (
+        {canRunAsGoal && !compact && (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -540,12 +544,12 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
           </Tooltip>
         )}
         {moreMenu}
-        {!mobile && plan.workspace_path && onOpenFile && (
+        {!compact && plan.workspace_path && onOpenFile && (
           <IconButton label="Open file" onClick={() => onOpenFile(plan.workspace_path as string)}>
             <ExternalLink aria-hidden="true" />
           </IconButton>
         )}
-        {!mobile && <CopyButton label="Copy plan" size="toolbar" text={content} />}
+        {!compact && <CopyButton label="Copy plan" size="toolbar" text={content} />}
       </CanvasToolbar>
       )}
 

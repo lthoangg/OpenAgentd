@@ -8,6 +8,7 @@ import { Download, ExternalLink } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { CanvasToolbar } from '@/components/ui/toolbar'
+import { useStripSlot } from './phone-bar-slot'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { FileLightboxGeneric, triggerDownload, type FileLightboxItem } from '../FileLightbox'
@@ -83,9 +84,11 @@ function AttachmentBody({ item }: { item: FileLightboxItem }) {
 
 /** One 32px toolbar (name, actions) over the attachment, like a file tab. */
 export function AttachmentTabView({ item }: { item: FileLightboxItem }) {
+  const slot = useStripSlot()
   return (
     <div className="flex h-full min-h-0 flex-col">
       <CanvasToolbar
+        into={slot}
         title={item.name}
         mono
         actions={

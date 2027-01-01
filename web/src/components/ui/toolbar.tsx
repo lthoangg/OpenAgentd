@@ -9,8 +9,12 @@
  * truncated, its full text as a hint only while it is cut), `meta` (chips and counts beside the
  * title), `children` (anything else, such as a tab list) and `actions` (icon
  * buttons and small buttons, packed at the end).
+ *
+ * With ``into`` (a covering canvas's tab strip on a touch tablet) it draws no
+ * row: `meta`, `children` and `actions` go in there, and the tab is the title.
  */
 import type { ComponentPropsWithRef, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { cn } from '@/lib/utils'
 
@@ -24,9 +28,21 @@ interface CanvasToolbarProps extends Omit<ComponentPropsWithRef<'div'>, 'title'>
   mono?: boolean
   meta?: ReactNode
   actions?: ReactNode
+  /** Where to put the meta and actions instead of drawing a row. */
+  into?: HTMLElement | null
 }
 
-export function CanvasToolbar({ leading, title, mono = false, meta, actions, children, className, ...props }: CanvasToolbarProps) {
+export function CanvasToolbar({ leading, title, mono = false, meta, actions, into, children, className, ...props }: CanvasToolbarProps) {
+  if (into) {
+    return createPortal(
+      <>
+        {meta != null && <span className="flex shrink-0 items-center gap-2 pr-1">{meta}</span>}
+        {children != null && <span className="flex shrink-0 items-center gap-2">{children}</span>}
+        {actions}
+      </>,
+      into,
+    )
+  }
   return (
     <div data-canvas-toolbar="" className={cn(CANVAS_TOOLBAR_CLASS, leading != null && 'pl-1', className)} {...props}>
       {leading}

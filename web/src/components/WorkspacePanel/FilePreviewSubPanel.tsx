@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, Download, MoreHorizontal, RefreshCw, Search } from 'lucide-react'
+import { AppWindow, Download, RefreshCw, Search } from 'lucide-react'
 import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -10,7 +10,6 @@ import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmente
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
 import { LongPressButton } from '@/components/ui/long-press-button'
-import { PhoneBarButton } from '@/components/phone/PhoneNavBar'
 import { FilePreviewContent, CopyFileButton, canCopyFileContents, useCopyFile } from '../FileViewerPanel'
 import { isMarkdownFile, isTableFile, type FileView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
@@ -24,7 +23,8 @@ import { documentRefCandidates, resolveDocumentRef } from '@/utils/file-refs'
 import { formatBytes } from '@/utils/format'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { WorkspaceFileInfo } from '@/api/types'
-import { usePhoneBarSlot } from './phone-bar-slot'
+import { usePhoneBarSlot, useStripSlot } from './phone-bar-slot'
+import { TabMoreActions } from './TabMoreActions'
 import { statCodingWorkspaceFile } from '@/api/client'
 
 interface FilePreviewSubPanelProps {
@@ -191,10 +191,10 @@ function FilePathLabel({ workspace, path, deleted, mobile }: { workspace: string
 }
 
 /**
- * A phone's file actions: ⋯ in the navigation bar, and its sheet, titled with
- * the file's path. The tab names the file, so the page draws no row of its own.
+ * A file's actions behind ⋯, where the tab has no row of its own; the sheet is
+ * titled with the file's path. The tab names the file, so the page draws no row of its own.
  */
-function PhoneFileActions({ workspace, file, view, onView, onOpenPreview, onFind, onRefresh }: {
+function FileMoreActions({ workspace, file, view, onView, onOpenPreview, onFind, onRefresh }: {
   workspace: string
   file: WorkspaceFileInfo
   /** How it is shown, where there is a choice. */
@@ -204,7 +204,6 @@ function PhoneFileActions({ workspace, file, view, onView, onOpenPreview, onFind
   onFind?: () => void
   onRefresh?: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const copyContents = useCopyFile(workspace, file, copyText)
   const deleted = file.deleted === true
   const reveal = deleted ? null : revealFileLabel()
@@ -222,17 +221,10 @@ function PhoneFileActions({ workspace, file, view, onView, onOpenPreview, onFind
     { id: 'download', label: 'Download file', disabled: deleted, run: () => { void downloadWorkspaceFile(workspace, file) } },
     ...(onRefresh ? [{ id: 'refresh', label: 'Refresh file', run: onRefresh }] : []),
   ]
-  return (
-    <>
-      <PhoneBarButton label="File actions" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <MoreHorizontal aria-hidden="true" />
-      </PhoneBarButton>
-      <ActionSheet open={open} onClose={() => setOpen(false)} title={file.path} items={items} />
-    </>
-  )
+  return <TabMoreActions label="File actions" title={file.path} items={items} />
 }
 
-/** A file tab: one 32px toolbar (path, size, actions) over the preview; on a phone's page, ⋯ in its bar instead. */
+/** A file tab: one 32px toolbar (path, size, actions) over the preview; on a phone's page and a covering canvas on a tablet, ⋯ in the bar above instead. */
 export function FilePreviewSubPanel({
   workspace,
   file,
@@ -271,12 +263,14 @@ export function FilePreviewSubPanel({
 
   const find = () => setFindRequest({ path: file.path, count: findCount + 1 })
   const show = (value: FileView) => setChoice({ path: file.path, value })
-  const barSlot = usePhoneBarSlot()
+  const phoneSlot = usePhoneBarSlot()
+  const stripSlot = useStripSlot()
+  const barSlot = phoneSlot ?? stripSlot
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {barSlot ? createPortal(
-        <PhoneFileActions
+        <FileMoreActions
           workspace={workspace}
           file={file}
           view={renderable ? view : null}

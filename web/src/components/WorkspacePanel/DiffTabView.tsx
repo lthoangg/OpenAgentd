@@ -11,6 +11,9 @@
  * On desktop, Side by side lays the old file beside the new one. The choice
  * is kept for every diff tab; while the panel is narrower than two readable
  * columns the diff stays unified (and says so on the toggle).
+ *
+ * On a touch tablet whose canvas covers the chat, the counts and one ⋯ stand in
+ * the tab strip and the diff starts right under it.
  */
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -18,6 +21,8 @@ import { Columns2, ExternalLink, RefreshCw, Search, WrapText } from 'lucide-reac
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { CanvasToolbar } from '@/components/ui/toolbar'
+import { useStripSlot } from './phone-bar-slot'
+import { TabMoreActions } from './TabMoreActions'
 import { useElementWidthSelect } from '@/hooks/use-element-width'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
@@ -67,27 +72,45 @@ export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
     void diff.refetch()
     void changes.refetch()
   }
+  const find = () => setFindRequest((n) => n + 1)
+  const toggleSplit = () => setDiffLayout(splitChosen ? 'unified' : 'split')
+  const toggleWrap = () => setWrapChoice(!wrap)
+  const stripSlot = useStripSlot()
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       <CanvasToolbar
+        into={stripSlot}
         title={path}
         mono
         meta={changed && <ChangeCounts file={changed} />}
-        actions={
+        actions={stripSlot ? (
+          <TabMoreActions
+            label="Diff actions"
+            title={path}
+            items={[
+              { id: 'split', label: 'Side by side', role: 'checkbox', checked: splitChosen, hint: splitNote, run: toggleSplit },
+              ...(!split ? [{ id: 'wrap', label: 'Wrap lines', role: 'checkbox' as const, checked: wrap, run: toggleWrap }] : []),
+              // Once the sheet has gone, so the field keeps the focus it takes.
+              ...(fileDiff ? [{ id: 'find', label: 'Find in diff', afterClose: true, separatorBefore: true, run: find }] : []),
+              ...(canOpen ? [{ id: 'open', label: 'Open file', run: () => onOpenFile(path) }] : []),
+              { id: 'refresh', label: 'Refresh diff', run: refresh },
+            ]}
+          />
+        ) : (
           <>
             {!isPhone && (
               <IconButton
                 label="Side by side"
                 pressed={splitChosen}
                 aria-description={splitNote}
-                onClick={() => setDiffLayout(splitChosen ? 'unified' : 'split')}
+                onClick={toggleSplit}
               >
                 <Columns2 aria-hidden="true" />
               </IconButton>
             )}
             {!split && (
-              <IconButton label="Wrap lines" pressed={wrap} onClick={() => setWrapChoice(!wrap)}>
+              <IconButton label="Wrap lines" pressed={wrap} onClick={toggleWrap}>
                 <WrapText aria-hidden="true" />
               </IconButton>
             )}
@@ -97,7 +120,7 @@ export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
               </IconButton>
             )}
             {fileDiff && (
-              <IconButton label="Find in diff" shortcut={{ key: 'F', mod: true }} onClick={() => setFindRequest((n) => n + 1)}>
+              <IconButton label="Find in diff" shortcut={{ key: 'F', mod: true }} onClick={find}>
                 <Search aria-hidden="true" />
               </IconButton>
             )}
@@ -105,7 +128,7 @@ export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
               <RefreshCw aria-hidden="true" />
             </IconButton>
           </>
-        }
+        )}
       />
       {/* Focusable, so ⌘F reaches the diff's Find bar after a click in it. */}
       <div ref={scrollRef} tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y outline-none">

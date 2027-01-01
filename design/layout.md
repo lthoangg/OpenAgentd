@@ -145,7 +145,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   Covering, the panel covers the chat header as well, so one header row
   shows: its tab strip takes the header's lead (the traffic lights' room and,
   with the sidebar hidden, its buttons, folding in as the header's do). Never stack the chat
-  header over the canvas's strip.
+  header over the canvas's strip. On a touch tablet the strip also holds the
+  open tab's own actions, before "+": Plan, a diff, a file, an attachment and
+  Changes draw no row of their own there.
 - **Toggles slide, resizes do not.** Showing or hiding the sidebar or the
   canvas slides its width and the stage gap it holds (open at `base` on
   `ease-sheet`, shut at `fast` on `ease-in-out`) with a CSS transition

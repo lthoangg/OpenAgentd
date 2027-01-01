@@ -8,6 +8,7 @@ import { ChevronsDownUp, ChevronsUpDown, RefreshCw } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
 import { RollingNumber } from '@/components/ui/swap'
 import { CanvasToolbar } from '@/components/ui/toolbar'
+import { useStripSlot } from './phone-bar-slot'
 import { CommitSyncBadge } from './CommitDetail'
 
 /** Reloads the changes, the status and the history. */
@@ -55,10 +56,11 @@ function ChangeTotals({ additions, deletions }: { additions: number; deletions: 
 }
 
 export function ChangesToolbar({ changedCount, additions = 0, deletions = 0, allExpanded, onToggleExpandAll, onRefresh }: ChangesToolbarProps) {
+  const slot = useStripSlot()
   // With none, the list below says so, and the tab above is already named Changes.
   const title = changedCount === 0 ? undefined : `${changedCount} changed ${changedCount === 1 ? 'file' : 'files'}`
   return (
-    <CanvasToolbar title={title} meta={changedCount > 0 && (additions > 0 || deletions > 0) ? <ChangeTotals additions={additions} deletions={deletions} /> : undefined}>
+    <CanvasToolbar into={slot} title={title} meta={changedCount > 0 && (additions > 0 || deletions > 0) ? <ChangeTotals additions={additions} deletions={deletions} /> : undefined}>
       <ToolbarActions>
         {allExpanded !== null && (
           <IconButton label={allExpanded ? 'Collapse all diffs' : 'Expand all diffs'} onClick={onToggleExpandAll}>

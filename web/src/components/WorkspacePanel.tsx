@@ -36,6 +36,7 @@ import { useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useSideQuestions } from '@/queries/useSideQuestionsQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { computerMidSentence } from '@/lib/app-backend'
 import {
@@ -62,7 +63,7 @@ import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PlanCommentsBlock, PlanCommentsHandoff } from './PlanReview/plan-comments-block'
 import { DockTabBar } from './WorkspacePanel/DockTabBar'
 import { PhoneReviewBar } from './WorkspacePanel/PhoneReviewBar'
-import { PhoneBarSlot } from './WorkspacePanel/phone-bar-slot'
+import { PhoneBarSlot, StripSlot } from './WorkspacePanel/phone-bar-slot'
 import { usePlanBarStatus } from './PlanReview/plan-bar-status'
 import { useDockFrame } from './WorkspacePanel/useDockFrame'
 import { requestCanvasClose } from './WorkspacePanel/canvas-close-guard'
@@ -542,6 +543,9 @@ export function WorkspacePanel({
   // A phone's page: the bar says the plan's status and holds the open tab's
   // own actions (``PhoneBarSlot``); the strip under it shows for any open tab.
   const [phoneBarSlot, setPhoneBarSlot] = useState<HTMLElement | null>(null)
+  // A covering canvas on a touch tablet: the same actions, in its tab strip.
+  const stripHoldsActions = useTouchFirst() && !mobile && overlay
+  const [stripSlot, setStripSlot] = useState<HTMLElement | null>(null)
   const planBarStatus = usePlanBarStatus(plan, sessionId, phone && activeTab?.type === 'plan')
   const phoneStrip = visibleTabs.length > 0
 
@@ -652,12 +656,15 @@ export function WorkspacePanel({
               onToggleMaximized={() => useLayoutStore.getState().toggleDockMaximized()}
               lead={mobile ? undefined : coverLead}
               covering={!mobile && overlay}
+              onActionsSlot={stripHoldsActions ? setStripSlot : undefined}
               dragHandlers={phone ? undefined : dragHandlers}
             />
           )}
           <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">
             <PhoneBarSlot.Provider value={phone ? phoneBarSlot : null}>
-              {renderContent(activeTab)}
+              <StripSlot.Provider value={stripHoldsActions ? stripSlot : null}>
+                {renderContent(activeTab)}
+              </StripSlot.Provider>
             </PhoneBarSlot.Provider>
           </div>
           <DockPreviewPages

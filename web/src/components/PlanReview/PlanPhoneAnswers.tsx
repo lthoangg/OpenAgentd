@@ -25,9 +25,7 @@ import { KeepGoingTurns } from './KeepGoingControl'
 import type { PlanDecision } from './usePlanDecision'
 
 /**
- * A phone answer: Apple's 44px at every text size (the bar's two halves are
- * one height, and the primary's floor is 44px anyway), the phone's subhead
- * words.
+ * A phone answer: Apple's 44px at every text size, the phone's subhead words.
  */
 const ANSWER = 'h-11 phone:text-subhead'
 

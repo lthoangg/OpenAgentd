@@ -382,7 +382,6 @@ export function QuestionCard({
         <Button
           type="button"
           variant={skips ? 'secondary' : 'primary'}
-          className="phone:min-h-11"
           onClick={advance}
           pending={submitting && isLastStep}
           disabled={submitting}

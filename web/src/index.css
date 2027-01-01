@@ -1863,15 +1863,6 @@ html[data-app-hidden="true"] *::after {
     min-width: 40px;
   }
 }
-/* Phones: the primary button of a card, sheet or dialog (Approve, Send an
-   answer, Save) is a 44px target, as on iOS and Android; the rest keep the
-   36px floor so a small phone still shows content. */
-@media (pointer: coarse) and (max-width: 767px) {
-  [data-slot="button"][data-variant="primary"] {
-    min-height: 44px;
-  }
-}
-
 /* What a control answers to may be larger than what it draws: 24px under a
    mouse, 36px on touch, 44px on a phone (below). Every Button has it; any
    other small control takes ``touch-hit`` and ``relative``. */
@@ -1957,14 +1948,12 @@ html[data-app-hidden="true"] *::after {
   }
   /* The composer's run deck stays compact on a phone: its controls are
      36px, as on a tablet, and grow their touch area to 44px (``touch-hit``)
-     rather than their box. Its "+" (a Button) skips the 44px / 48px floor. */
+     rather than their box. */
   :root [data-run-deck] [data-slot="button"] {
     min-height: 36px;
     min-width: 36px;
   }
-  /* The plan review's deck (PlanReview/ReviewPill) takes the same step, its
-     Approve included: the 44px primary floor read oversized beside the 36px
-     controls in the box. */
+  /* The plan review's deck (PlanReview/ReviewPill) takes the same step. */
   :root [data-review-deck] [data-slot="button"] {
     min-height: 36px;
     min-width: 36px;

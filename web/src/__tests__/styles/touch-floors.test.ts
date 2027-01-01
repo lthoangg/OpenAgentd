@@ -19,8 +19,8 @@ describe('touch floors', () => {
     expect(block('(pointer: coarse)')).toMatch(/\[data-slot="button"\]\s*\{\s*min-height: 36px;/)
   })
 
-  it('gives a primary button 44px on a phone', () => {
-    expect(block('(pointer: coarse) and (max-width: 767px)')).toMatch(/\[data-slot="button"\]\[data-variant="primary"\]\s*\{\s*min-height: 44px;/)
+  it('draws every button of a phone at one height, the dark one too', () => {
+    expect(block('(pointer: coarse) and (max-width: 767px)')).not.toContain('[data-variant="primary"]')
   })
 })
 

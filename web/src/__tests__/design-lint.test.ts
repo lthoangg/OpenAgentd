@@ -148,7 +148,7 @@ const RULES: Rule[] = [
       'components/FileLightbox.tsx': 1,
       'components/ui/bottom-sheet.tsx': 1,
       // The phone's model, thinking and account picker keeps its feel, spacing included.
-      'components/composer/RunPicker.tsx': 3,
+      'components/composer/RunPicker.tsx': 2,
       'components/ui/expanding-tabs.tsx': 2,
     },
   },

@@ -65,28 +65,11 @@ describe('InputComposer menus on desktop', () => {
     expect(skillRow.textContent).toContain('/impeccable [command] [target]')
   })
 
-  it('ends the slash menu with the keys that drive it', async () => {
+  it('is only its rows: no line of keys under them', async () => {
     await open('/')
-    const keys = screen.getByRole('listbox', { name: 'Slash commands' }).querySelector<HTMLElement>('[data-menu-keys]')!
+    const list = screen.getByRole('listbox', { name: 'Slash commands' })
 
-    expect(keys.getAttribute('aria-hidden')).toBe('true')
-    expect(keys.textContent).toBe('↑↓navigate↵runEscclose')
-  })
-
-  it('says a file pick inserts it', async () => {
-    await open('@')
-    const keys = screen.getByRole('listbox', { name: 'Reference workspace file' }).querySelector<HTMLElement>('[data-menu-keys]')!
-
-    expect(keys.textContent).toBe('↑↓navigate↵insertEscclose')
-  })
-
-  it('scrolls the rows apart from the key line, so nothing past the rows can shift them sideways', async () => {
-    await open('@')
-    const list = screen.getByRole('listbox', { name: 'Reference workspace file' })
-    const scroller = list.querySelector<HTMLElement>('[data-menu-scroll]')!
-
-    expect(scroller.querySelectorAll('[role="option"]').length).toBeGreaterThan(0)
-    expect(scroller.querySelector('[data-menu-keys]')).toBeNull()
-    expect(list.querySelector('[data-menu-keys]')?.parentElement).toBe(list)
+    expect(list.children).toHaveLength(1)
+    expect(list.textContent).not.toContain('Esc')
   })
 })

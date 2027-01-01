@@ -243,7 +243,8 @@ stacked chip (below) is 36px: its two lines need it.
   one. ↑/↓ and Enter or a click pick and close; ←/→ and Tab move to the
   neighbouring menu as in a menu bar (from the search, Tab or → at the end
   of the text picks the highlighted model first), so `⌘. opus → 5` sets a
-  model and its level. No Reset or Make default: the agent's own model and
+  model and its level. Every menu of the composer (these, **+**, `/` and `@`)
+  is only its rows, 32px each, with no line of keys under them. No Reset or Make default: the agent's own model and
   level save no override. Every pick saves on the session; a refused save
   puts the previous choice back and says so. The search is borderless over a
   hairline like the other pickers, matches with fuzzysort and ranks in one

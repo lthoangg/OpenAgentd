@@ -95,9 +95,8 @@ export default async function composerOverlays({ page, expect, step, newSessionI
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
     const picker = page.locator("[data-run-picker]")
     await expect(picker).toBeVisible()
-    // A phone's sheet is named for what it holds; a desktop's list names its keys in the search.
+    // A phone's sheet is named for what it holds.
     if (phone) await expect(page.getByRole("dialog", { name: "Model and thinking" })).toBeVisible()
-    else await expect(picker.locator("[data-run-picker-search-hint]")).toHaveText("↑↓↵")
     await closeUp("run-picker", picker)
   })
 

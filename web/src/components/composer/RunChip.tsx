@@ -207,7 +207,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
         sideOffset={8}
         role="dialog"
         aria-label={MENU_CONTENT[part].label}
-        className={cn(MENU_CONTENT[part].className, 'gap-0 p-2')}
+        className={cn(MENU_CONTENT[part].className, 'gap-0 p-1')}
         returnFocus={returnFocus}
       >
         {part === 'model' && <RunPicker settings={settings} onDone={close} onStep={stepFrom('model')} />}

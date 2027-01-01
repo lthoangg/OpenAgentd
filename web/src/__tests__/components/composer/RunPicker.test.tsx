@@ -164,20 +164,6 @@ describe('RunPicker', () => {
       fireEvent.keyDown(search(), { key: 'ArrowRight' })
       expect(onStep).not.toHaveBeenCalled()
     })
-
-    it('says the list keys in the search and the menu keys at the foot, on a desktop only', () => {
-      const view = wrap(<RunPicker settings={settings()} onStep={() => {}} onDone={() => {}} />)
-      expect(document.querySelector('[data-run-picker-search-hint]')?.textContent).toBe('↑↓↵')
-      expect(document.querySelector('[data-run-picker-hint]')?.textContent).toBe('↵pick→thinkingEscclose')
-      view.unmount()
-      // A model with no levels and one account: nothing to move to.
-      const lone = wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet', [])] })} onStep={() => {}} onDone={() => {}} />)
-      expect(document.querySelector('[data-run-picker-hint]')?.textContent).toBe('↵pickEscclose')
-      lone.unmount()
-      wrap(<RunPicker settings={settings()} onStep={() => {}} onDone={() => {}} touch />)
-      expect(document.querySelector('[data-run-picker-hint]')).toBeNull()
-      expect(document.querySelector('[data-run-picker-search-hint]')).toBeNull()
-    })
   })
 
   it('picks a model with no levels and one account and closes', () => {

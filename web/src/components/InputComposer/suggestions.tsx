@@ -5,8 +5,10 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
-import { KeyHints, MenuShortcut } from '@/components/ui/kbd'
-import { Chip } from '@/components/ui/chip'
+import { MenuShortcut } from '@/components/ui/kbd'
+
+/** Eight and a half 32px rows: the cut one says there is more. */
+const MAX_HEIGHT = 280
 
 /**
  * Render half of the InputComposer suggestion system. The engine
@@ -48,7 +50,7 @@ export function InputComposerSuggestions({
     bottom: undefined,
     left: 0,
     right: 0,
-    maxHeight: 256,
+    maxHeight: MAX_HEIGHT,
     width: undefined,
     showBelow: false,
   })
@@ -91,13 +93,13 @@ export function InputComposerSuggestions({
       const showBelow = spaceAbove < threshold && spaceBelow > spaceAbove
       const availableSpace = showBelow ? spaceBelow : spaceAbove
       // 12px padding from the screen edge
-      const maxHeight = Math.max(80, Math.min(256, availableSpace - 12))
+      const maxHeight = Math.max(80, Math.min(MAX_HEIGHT, availableSpace - 12))
 
       const menuHeight = Math.min(menuRef.current?.scrollHeight ?? maxHeight, maxHeight)
       const canFlip = !showBelow && spaceBelow > spaceAbove && spaceBelow >= menuHeight + 12
       const resolvedShowBelow = showBelow || canFlip
       const resolvedAvailableSpace = resolvedShowBelow ? spaceBelow : spaceAbove
-      const resolvedMaxHeight = Math.max(80, Math.min(256, resolvedAvailableSpace - 12))
+      const resolvedMaxHeight = Math.max(80, Math.min(MAX_HEIGHT, resolvedAvailableSpace - 12))
 
       // Use fixed positioning so the menu escapes any overflow:hidden ancestor
       // (e.g. the <main> column which clips overflow on mobile). Coordinates are
@@ -118,7 +120,7 @@ export function InputComposerSuggestions({
 
     const spaceAbove = rect.top
     const spaceBelow = window.innerHeight - rect.bottom
-    const desiredHeight = Math.min(menuRef.current?.scrollHeight ?? 256, 256)
+    const desiredHeight = Math.min(menuRef.current?.scrollHeight ?? MAX_HEIGHT, MAX_HEIGHT)
     const fitsBelow = spaceBelow >= desiredHeight + 12
     const fitsAbove = spaceAbove >= desiredHeight + 12
     const previous = lastDesktopDirectionRef.current
@@ -136,7 +138,7 @@ export function InputComposerSuggestions({
     }
 
     const availableSpace = showBelow ? spaceBelow : spaceAbove
-    const maxHeight = Math.max(80, Math.min(256, availableSpace - 12))
+    const maxHeight = Math.max(80, Math.min(MAX_HEIGHT, availableSpace - 12))
     const GAP = 4
 
     setPositionIfChanged({
@@ -234,14 +236,12 @@ export function InputComposerSuggestions({
 
   // A phone: 44pt rows in body size, a name over a two-line description (mockup J3).
   const optionClass = (active: boolean) =>
-    `flex w-full items-center rounded-control px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1 text-xs'} ${
+    `flex w-full items-center rounded-control px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'min-h-8 py-1 text-xs pointer-coarse:min-h-9'} ${
       active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)'
     }`
 
   const categoryBadge = (category?: string) =>
-    category ? (
-      <Chip mono>{category}</Chip>
-    ) : null
+    category ? <span className="shrink-0 text-meta text-(--color-text-muted)">{category}</span> : null
 
   return (
     <div ref={containerRef} className="contents">
@@ -253,9 +253,7 @@ export function InputComposerSuggestions({
         // DESIGN.md → Motion: grows out of the composer edge it sits on, at
         // ``fast`` so typing ``/`` or ``@`` never waits on it. Closing is
         // instant: a pick or Escape should feel immediate.
-        // The rows scroll inside; off a phone the key line sits under them,
-        // outside the scroller, so nothing reaches past the rows' edges for
-        // a scroll into view to shift them sideways.
+        // The rows scroll inside.
         className={`flex flex-col overflow-hidden ${MENU_PANEL_CLASS} animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-fast) ease-(--ease-out) ${
           position.showBelow ? 'origin-top' : 'origin-bottom'
         }`}
@@ -299,7 +297,8 @@ export function InputComposerSuggestions({
                   </span>
                 ) : (
                   <>
-                    <span className="shrink-0 font-mono text-xs text-(--color-accent)">
+                    {/* One column for the names, so what they do lines up too. */}
+                    <span className="min-w-30 shrink-0 font-mono text-xs text-(--color-accent)">
                       {slash}
                       {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                       <span>{suffix}</span>
@@ -373,30 +372,13 @@ export function InputComposerSuggestions({
                 onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
                 className={`${optionClass(active)} gap-3`}
               >
-                <span className="shrink-0 font-mono text-xs text-(--color-accent)">#{cmd.label}</span>
+                <span className="min-w-30 shrink-0 font-mono text-xs text-(--color-accent)">#{cmd.label}</span>
                 <span className="min-w-0 flex-1 truncate text-(--color-text-muted)">{cmd.description}</span>
                 {categoryBadge(cmd.category)}
               </button>
             )
           })}
         </div>
-        {!isPhone && (
-          // The keys that drive the menu; hidden from assistive tech, which
-          // announces a listbox's keys itself.
-          <div
-            aria-hidden="true"
-            data-menu-keys=""
-            className="-mx-1 -mb-1 mt-1 shrink-0 border-t border-(--color-border-subtle) px-3 py-2 pointer-coarse:hidden"
-          >
-            <KeyHints
-              hints={[
-                { keys: ['↑↓'], label: 'navigate' },
-                { keys: ['↵'], label: menu.kind === 'slash' ? 'run' : menu.kind === 'action' ? 'fill in' : 'insert' },
-                { keys: ['Esc'], label: 'close' },
-              ]}
-            />
-          </div>
-        )}
       </div>
     </div>
   )

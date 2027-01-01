@@ -12,7 +12,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { Check } from 'lucide-react'
 
-import { Kbd } from '@/components/ui/kbd'
+import { MenuShortcut } from '@/components/ui/kbd'
 import { MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
 import { selectionHapticFeedback } from '@/lib/haptics'
 import { splitModelId, thinkingLevelLabel } from '@/lib/run-settings'
@@ -86,7 +86,7 @@ export function RunThinkingMenu({ settings, onDone, onStep, touch = false }: Run
     <div data-run-picker="" data-run-menu="thinking" className="flex min-w-0 flex-col">
       <div aria-hidden="true" className={cn(MENU_GROUP_HEADING_CLASS, 'flex min-w-0 gap-1')}>
         <span className="shrink-0">Thinking</span>
-        {!touch && <span className="min-w-0 truncate font-mono">· {splitModelId(model).model}</span>}
+        {!touch && <span className="min-w-0 truncate font-mono">{splitModelId(model).model}</span>}
       </div>
       <div ref={listRef} role="radiogroup" aria-label={`Thinking for ${model}`} className="flex flex-col" onKeyDown={onKeyDown}>
         {options.map((level, index) => {
@@ -106,7 +106,7 @@ export function RunThinkingMenu({ settings, onDone, onStep, touch = false }: Run
             >
               <span className="min-w-0 flex-1 truncate text-(--color-text)">{name}</span>
               {note && <span className="shrink-0 text-meta text-(--color-text-muted)">{note}</span>}
-              {!touch && index < 10 && <Kbd className="shrink-0">{index}</Kbd>}
+              {!touch && index < 10 && <MenuShortcut>{index}</MenuShortcut>}
               <Check size={12} aria-hidden="true" className={cn('shrink-0', checked ? 'opacity-100' : 'opacity-0')} />
             </button>
           )

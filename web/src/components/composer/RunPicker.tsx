@@ -21,7 +21,6 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import fuzzysort from 'fuzzysort'
 import { Check, Search } from 'lucide-react'
 
-import { Kbd, KeyHints, type KeyHint } from '@/components/ui/kbd'
 import { MENU_GROUP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
 import { MODEL_LINE_CLASS, ModelPart } from '@/components/ui/model-name'
 import { hoverIntent } from '@/hooks/use-hover-intent'
@@ -31,7 +30,6 @@ import { splitModelId } from '@/lib/run-settings'
 import { pickableThinkingLevels } from '@/lib/thinking-levels'
 import { cn } from '@/lib/utils'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { runMenuStep } from './run-menus'
 import type { RunSettings } from './useRunSettings'
 import { isImeComposing } from '@/lib/keyboard/chord'
 
@@ -77,7 +75,7 @@ export interface RunMenuProps {
   onDone: () => void
   /** Moves to the next (1) or previous (-1) run menu. */
   onStep: (dir: 1 | -1) => void
-  /** Phone sheet: taller rows, no key hints, nothing focused on open, a pick leaves it open. */
+  /** Phone sheet: taller rows, nothing focused on open, a pick leaves it open. */
   touch?: boolean
 }
 
@@ -209,19 +207,11 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
   // mark lights, so a pointer parked over the list never lights a second.
   const rowClass = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed', touch ? 'min-h-(--phone-control) text-sm' : 'min-h-8')
 
-  // The foot names the menu → leads to.
-  const next = runMenuStep(settings, 'model', 1)
-  const footKeys: KeyHint[] = [
-    { keys: ['↵'], label: 'pick' },
-    ...(next !== 'model' ? [{ keys: ['→'], label: next }] : []),
-    { keys: ['Esc'], label: 'close' },
-  ]
-
   return (
     <div className="flex min-h-0 flex-col" data-run-picker="" data-run-menu="model">
       {/* Borderless, over a hairline, like the palette and the other pickers.
           In the phone sheet it stays on top while the list scrolls under it. */}
-      <div className={cn('flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5', touch && 'sticky top-0 z-10 bg-(--bg-page)')}>
+      <div className={cn('flex items-center border-b border-(--color-border-subtle) px-2', touch ? 'sticky top-0 z-10 gap-1.5 bg-(--bg-page) pb-1.5' : 'gap-2 pb-1')}>
         <Search size={16} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
         <input
           ref={searchRef}
@@ -229,7 +219,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
           value={query}
           onChange={(e) => changeQuery(e.target.value)}
           onKeyDown={onSearchKeyDown}
-          placeholder="Search models…"
+          placeholder={touch ? 'Search models…' : 'Search'}
           aria-label="Search models"
           aria-controls="run-picker-models"
           aria-activedescendant={rows[active] ? `run-picker-model-${active}` : undefined}
@@ -244,8 +234,6 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
             touch ? 'h-(--phone-control) text-sm' : 'h-8 text-sm pointer-coarse:h-9',
           )}
         />
-        {/* The list's keys, where they act. */}
-        {!touch && <span data-run-picker-search-hint="" aria-hidden="true" className="flex shrink-0 gap-1 select-none"><Kbd>↑↓</Kbd><Kbd>↵</Kbd></span>}
       </div>
 
       <div
@@ -315,12 +303,6 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
           )
         })}
       </div>
-
-      {!touch && (
-        <div data-run-picker-hint="" className="mt-1 border-t border-(--color-border-subtle) px-2 pt-1.5 select-none">
-          <KeyHints hints={footKeys} />
-        </div>
-      )}
     </div>
   )
 }

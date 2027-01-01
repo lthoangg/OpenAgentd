@@ -103,7 +103,7 @@ describe('PlusMenu on a phone', () => {
     wrap(<PlusMenu actions={actions} workspace="/repo" canAskSideQuestion />)
     fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
     const opened = sheet('Add to message')!
-    expect(within(opened).getByRole('button', { name: /Ask aside/ })).toBeTruthy()
+    expect(within(opened).getByRole('button', { name: /Ask a side question/ })).toBeTruthy()
     expect(within(opened).queryByRole('button', { name: 'Connectors' })).toBeNull()
     expect(opened.textContent).not.toMatch(/MCP/)
     expect(opened.querySelector('[role="separator"]')).toBeNull()

@@ -16,9 +16,7 @@ keeps a close-up of each beside the full-page shot, for the eye.
 - On a phone, closing the "+" sheet does not put focus back in the message
   box unless the keyboard was up as it opened, so no keyboard comes up.
 - The "@" list's lit row keeps its inset on both sides.
-- The run picker: on a desktop the search names the list's keys (↑↓ ↵) and
-  the foot the band's (⌥←→ thinking, ⇥ account when it has one, Esc close); the phone sheet is
-  titled "Model". A search moves the band to its best match: "For <model>"
+- The run picker names no keys; the phone sheet is titled "Model". A search moves the band to its best match: "For <model>"
   (phone: "Thinking for <model>", pinned at the sheet's foot) with every
   level named in full ("Extra high", not "XHigh"). Closing without a pick
   leaves the model as it was.

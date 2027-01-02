@@ -12,7 +12,7 @@
  * neighbouring run menu (``onStep``). In the phone sheet (``touch``) it is a
  * group headed "Account", at touch size.
  */
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { type KeyboardEvent } from 'react'
 import { Check } from 'lucide-react'
 
 import type { StoredCredential } from '@/api/client'
@@ -27,10 +27,11 @@ import { useProviderUsageQuery } from '@/queries/useProvidersQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import type { RunMenuProps } from './RunPicker'
+import { radioMenuKeyDown, useRadioMenu } from './radio-menu'
 
 export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunMenuProps) {
   const setRun = useAgentStore((s) => s.setSessionRunSettings)
-  const listRef = useRef<HTMLDivElement>(null)
+  const { listRef, radios } = useRadioMenu(touch)
   const provider = settings.providerInfo
   const accounts = settings.accounts ?? []
   const locked = settings.pinnedAccount
@@ -63,42 +64,9 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
     useSettingsStore.getState().openSettings('models')
   }
 
-  const radios = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])
-  // The keys start on the checked account. Touch focuses nothing.
-  useEffect(() => {
-    if (touch) return
-    const id = requestAnimationFrame(() => {
-      const all = radios()
-      ;(all.find((r) => r.getAttribute('aria-checked') === 'true') ?? all[0])?.focus()
-    })
-    return () => cancelAnimationFrame(id)
-    // Once, on open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.metaKey || event.ctrlKey) return
-    const all = radios()
-    const at = all.indexOf(document.activeElement as HTMLElement)
-    const move = (to: number) => {
-      event.preventDefault()
-      all[(to + all.length) % all.length]?.focus()
-    }
-    if (event.key === 'ArrowDown') return move(at + 1)
-    if (event.key === 'ArrowUp') return move(at < 0 ? all.length - 1 : at - 1)
-    if (event.key === 'Home') return move(0)
-    if (event.key === 'End') return move(all.length - 1)
-    if ((event.key === 'Enter' || event.key === ' ') && at >= 0) {
-      event.preventDefault()
-      pick(accounts[at].id)
-      return
-    }
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Tab') {
-      // Reconnect is a button under the radios: Tab reaches it while one is signed out.
-      if (event.key === 'Tab' && !event.shiftKey && signedOut.length > 0 && at >= 0) return
-      event.preventDefault()
-      onStep(event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1)
-    }
+    // Reconnect is a button under the radios: Tab reaches it while one is signed out.
+    radioMenuKeyDown(event, radios(), (at) => pick(accounts[at].id), onStep, signedOut.length > 0)
   }
 
   const rowClass = cn(MENU_ITEM_CLASS, touch ? 'min-h-(--phone-control) text-sm' : 'min-h-8')

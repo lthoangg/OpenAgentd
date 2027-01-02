@@ -32,7 +32,7 @@ mock.module('@tauri-apps/api/core', () => ({
   },
 }))
 
-const { checkRouteAtLaunch, resetAccountRoute, startAccountRouteWatch } = await import('@/lib/account-route')
+const { checkRouteAtLaunch, quietReplyCheck, resetAccountRoute, startAccountRouteWatch } = await import('@/lib/account-route')
 const { openSessionOnServer } = await import('@/lib/open-on-server')
 const { takePendingSessionOpen } = await import('@/lib/pending-session-open')
 const { resetPageUnloading } = await import('@/stores/page-life')
@@ -40,6 +40,8 @@ const { reloadForBackendSwitch } = await import('@/lib/backend-switch')
 const { noteBackendStatus } = await import('@/lib/app-backend')
 const { lastRouteStorageKey } = await import('@/lib/route-restore')
 const { queryClient } = await import('@/lib/query-client')
+const { useAgentStore } = await import('@/stores/useAgentStore')
+const { runOf } = await import('@/stores/useAgentStore/run-state')
 const { queryKeys } = await import('@/queries/keys')
 const { useServersScreenStore } = await import('@/stores/useServersScreenStore')
 const { beginBackendSwitch, useBackendSwitchStore } = await import('@/stores/useBackendSwitchStore')
@@ -417,5 +419,49 @@ describe('telling the shell', () => {
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(pokes()).toEqual([])
     queryClient.removeQueries({ queryKey: queryKeys.health() })
+  })
+})
+
+describe('while a reply runs', () => {
+  const streamLiveSince = useAgentStore.getState().streamLiveSince
+  let lastFrameAt = 0
+  /** The reasons poked so far, once the calls under way have gone out. */
+  const pokes = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    return ran('cloud_poke').map((call) => call.args?.why)
+  }
+
+  beforeEach(() => {
+    setVisibility('visible')
+    useAgentStore.setState({ sessionRun: runOf(true), streamLiveSince: (since) => lastFrameAt >= since })
+  })
+  afterEach(() => {
+    restoreVisibility()
+    useAgentStore.setState({ sessionRun: runOf(false), streamLiveSince })
+  })
+
+  it('makes the link prove itself once the reply goes quiet, and not on every look', async () => {
+    lastFrameAt = 100_000
+    const check = quietReplyCheck()
+    check(103_000)
+    expect(await pokes()).toEqual([])
+    check(106_000)
+    expect(await pokes()).toEqual(['user_retry'])
+    // A long tool call is quiet too: asked now and then, not every time.
+    check(109_000)
+    expect(await pokes()).toHaveLength(1)
+    check(122_000)
+    expect(await pokes()).toHaveLength(2)
+  })
+
+  it('asks nothing with no reply running, or with nobody looking', async () => {
+    const check = quietReplyCheck()
+    lastFrameAt = 0
+    setVisibility('hidden')
+    check(100_000)
+    setVisibility('visible')
+    useAgentStore.setState({ sessionRun: runOf(false) })
+    check(100_000)
+    expect(await pokes()).toEqual([])
   })
 })

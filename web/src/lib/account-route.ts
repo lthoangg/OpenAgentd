@@ -32,6 +32,8 @@
  *   `visibilitychange` of its own unload is not reported as `background`.
  * - On an account computer, a failed health check pokes `user_retry` once
  *   (until health answers again) and checks again.
+ * - A reply that goes quiet pokes `user_retry` too, on the desktop as well:
+ *   see `quietReplyCheck`.
  */
 import {
   cloudPoke,
@@ -50,6 +52,8 @@ import { noteShellResume, watchShellResume } from '@/lib/shell-resume'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
 import { openServersScreen } from '@/stores/useServersScreenStore'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { backendSwitchActive } from '@/stores/useBackendSwitchStore'
 
 export type RouteOutcome = 'switched' | 'failed' | 'skipped'
@@ -163,6 +167,37 @@ function watchHealthFailures(): () => void {
   })
 }
 
+/** A running reply this quiet is worth asking its link about. */
+const QUIET_REPLY_MS = 5_000
+/** A long tool call is quiet too: the least time between two asks. */
+const QUIET_POKE_GAP_MS = 15_000
+const QUIET_LOOK_EVERY_MS = 3_000
+
+/**
+ * A link can die with nothing to say so (the network changed, a router
+ * dropped it), and by itself notices only after a minute. The bridge keeps
+ * the page's event stream pinged meanwhile, so the page sees a healthy
+ * stream and a reply that stopped. So while a reply runs on screen and
+ * nothing arrives, the link must prove itself (`user_retry`, seconds); a
+ * dead one reconnects and the stream attaches again with what it missed.
+ */
+export function quietReplyCheck(): (now: number) => void {
+  let pokedAt = Number.NEGATIVE_INFINITY
+  return (now) => {
+    const { sessionRun, streamLiveSince } = useAgentStore.getState()
+    if (!isRunLive(sessionRun) || document.visibilityState !== 'visible') return
+    if (now - pokedAt < QUIET_POKE_GAP_MS || streamLiveSince(now - QUIET_REPLY_MS)) return
+    pokedAt = now
+    cloudPoke('user_retry')
+  }
+}
+
+function watchQuietReply(): () => void {
+  const check = quietReplyCheck()
+  const timer = setInterval(() => check(Date.now()), QUIET_LOOK_EVERY_MS)
+  return () => clearInterval(timer)
+}
+
 /**
  * Phone only: tell the shell when the app comes back, goes away, or the
  * network changes (`cloud_poke`). Each link then checks its session and,
@@ -187,11 +222,13 @@ export function startAccountRouteWatch(): () => void {
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('online', onOnline)
   const unwatchHealth = watchHealthFailures()
+  const unwatchReply = watchQuietReply()
   if (document.visibilityState === 'visible') void resumed()
   return () => {
     stopped = true
     unwatchResume()
     unwatchHealth()
+    unwatchReply()
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('online', onOnline)
   }
@@ -200,7 +237,7 @@ export function startAccountRouteWatch(): () => void {
 /**
  * Desktop: tell the built-in server's links to the account's computers when
  * a window comes back or the network changes (`cloud_poke`), so a link
- * that died meanwhile reconnects now. Never "background": the notch keeps
+ * that died meanwhile reconnects now; and when a reply goes quiet. Never "background": the notch keeps
  * showing those computers' sessions. Returns the stop.
  */
 export function startDesktopLinkPokes(): () => void {
@@ -210,7 +247,9 @@ export function startDesktopLinkPokes(): () => void {
   const onOnline = () => cloudPoke('network_changed')
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('online', onOnline)
+  const unwatchReply = watchQuietReply()
   return () => {
+    unwatchReply()
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('online', onOnline)
   }

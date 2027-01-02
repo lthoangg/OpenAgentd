@@ -380,6 +380,32 @@ async fn a_network_change_on_a_dead_tunnel_brings_the_link_back() {
     round_trip(&link, "back").await;
 }
 
+/// A reply that stops on a dead link: the page asks the link to prove itself
+/// (`UserRetry`), and the open stream must end for the page to attach again.
+#[tokio::test]
+async fn a_user_retry_on_a_dead_tunnel_ends_its_open_streams() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let (phone, server) = account(&fake, &base).await;
+    let _host = start_host(&server, &base).await;
+    let (via, frozen) = fake_cloud::proxy::freezable(&base).await;
+    let opts = LinkOptions { check_within: Duration::from_millis(300), ..quick(Duration::from_millis(100)) };
+    let link = Link::start_with(deps(&phone, &server, &via), server.cloud.device_id(), opts);
+    wait_for(&link, Duration::from_secs(5), up).await;
+    let mut stream = link.open_stream(Duration::from_secs(1)).await.unwrap();
+    stream.write_all(b"chatty").await.unwrap();
+    stream.shutdown().await.unwrap();
+    let mut piece = [0u8; 10];
+    stream.read_exact(&mut piece).await.unwrap();
+    frozen.store(true, Ordering::Relaxed);
+    let mut rest = Vec::new();
+    let quiet = tokio::time::timeout(Duration::from_millis(700), stream.read_to_end(&mut rest)).await;
+    assert!(quiet.is_err(), "by itself the stream only goes quiet");
+    link.poke(Poke::UserRetry);
+    let end = tokio::time::timeout(Duration::from_secs(2), stream.read_to_end(&mut rest)).await;
+    assert!(end.is_ok(), "the check ends it");
+}
+
 /// A page that reloads tells the link `Background` and never `Resumed`
 /// (fault 4 of the 3.53.1 brief). The person's own retry, and the app's
 /// return, still bring a lost tunnel back.

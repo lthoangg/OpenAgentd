@@ -213,7 +213,7 @@ mod tests {
         std::fs::write(dir.path().join("shop.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
         let ws = workspace_of(dir.path());
-        let info = global().ensure(&ws, static_backend(Path::new(&ws)), None).await.unwrap();
+        let info = global().ensure(&ws, appv3_preview::Audience::Agent, static_backend(Path::new(&ws)), None).await.unwrap();
         let entry = global().get(&info.id).unwrap();
         // The page loaded earlier is on another file until it is sent to this one.
         let moved = Arc::new(Mutex::new(false));
@@ -250,7 +250,7 @@ mod tests {
         std::fs::write(dir.path().join("wide.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
         let ws = workspace_of(dir.path());
-        let info = global().ensure(&ws, static_backend(Path::new(&ws)), None).await.unwrap();
+        let info = global().ensure(&ws, appv3_preview::Audience::Agent, static_backend(Path::new(&ws)), None).await.unwrap();
         let entry = global().get(&info.id).unwrap();
         let (page, seen) = fake_page(entry.clone(), |_| Ok(snapshot_of("/wide.html")));
         while !entry.agent.connected() {

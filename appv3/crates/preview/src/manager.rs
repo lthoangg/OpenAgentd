@@ -1,4 +1,8 @@
-//! Preview registry: one listener per (workspace, backend).
+//! Preview registry: one listener per (workspace, backend, audience).
+//!
+//! The human's Preview tab and the agent never share a listener, so they
+//! never share a page: the agent's clicks cannot move the page the human
+//! reads, and only the agent's page takes the agent's commands.
 
 use crate::agent::AgentChannel;
 use crate::console::{ConsoleBuffer, ConsoleEntry};
@@ -11,7 +15,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::watch;
 
-/// Most listeners kept open at once; the least recently used one closes.
+/// Most listeners kept open at once for each [`Audience`]; its least recently
+/// used one closes, so the agent's pages never close the human's.
 pub const MAX_PREVIEWS: usize = 8;
 /// A preview with no open connection closes after this long.
 pub const IDLE_SECS: u64 = 30 * 60;
@@ -27,10 +32,21 @@ const SWEEP_EVERY_SECS: u64 = 5;
 /// Counts the agent's opens and uses of pages, so the latest can be told.
 static AGENT_ORDER: AtomicU64 = AtomicU64::new(1);
 
+/// Whose page a listener serves.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Audience {
+    /// The Preview tab, and file tabs that show a page.
+    Human,
+    /// The agent's `preview` tool, loaded out of sight.
+    Agent,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct PreviewInfo {
     pub id: String,
     pub workspace: String,
+    pub audience: Audience,
     /// `url` for a dev server, `file` for a workspace directory.
     pub kind: &'static str,
     /// The proxied origin or the served directory.
@@ -64,12 +80,14 @@ fn now_secs() -> u64 {
 pub struct Entry {
     pub id: String,
     pub workspace: String,
+    pub audience: Audience,
     pub backend: Backend,
     pub port: u16,
     last_active: AtomicU64,
     active: AtomicUsize,
     console: Mutex<ConsoleBuffer>,
-    /// Commands from the agent to the page open in the Preview tab.
+    /// Commands from the agent to its page. A human's page polls too, which
+    /// keeps its listener from closing as idle, but is never sent any.
     pub agent: AgentChannel,
     /// Ports of device relays that reach this listener through a tunnel:
     /// their pages send `Host: 127.0.0.1:<relay port>`.
@@ -120,7 +138,11 @@ impl Entry {
             Backend::Static(root) => ("file", root.display().to_string()),
         };
         let origin = format!("http://127.0.0.1:{}", self.port);
-        PreviewInfo { id: self.id.clone(), workspace: self.workspace.clone(), kind, target, port: self.port, origin }
+        PreviewInfo { id: self.id.clone(), workspace: self.workspace.clone(), audience: self.audience, kind, target, port: self.port, origin }
+    }
+
+    fn serves(&self, workspace: &str, audience: Audience, backend: &Backend) -> bool {
+        self.workspace == workspace && self.audience == audience && &self.backend == backend
     }
 
     fn touch(&self) {
@@ -216,7 +238,7 @@ impl Entry {
     }
 
     /// `session` used the page (any page action): it holds it, for longer.
-    /// A page the agent never opened (only the user's tab) gains no hold.
+    /// A page the agent never opened gains no hold.
     pub fn agent_used(&self, session: &str) {
         let mut page = self.page();
         if page.target.is_some() {
@@ -363,16 +385,16 @@ impl Manager {
         Ok(())
     }
 
-    /// The preview for `backend` in `workspace`, starting its listener if
-    /// needed. `preferred_port` keeps a target on the same origin (and so the
+    /// The preview `audience` has for `backend` in `workspace`, starting its
+    /// listener if needed. `preferred_port` keeps a target on the same origin (and so the
     /// same cookies and storage) across restarts when that port is free.
-    pub async fn ensure(&'static self, workspace: &str, backend: Backend, preferred_port: Option<u16>) -> Result<PreviewInfo, PreviewError> {
-        self.ensure_inner(workspace, backend, preferred_port, true).await
+    pub async fn ensure(&'static self, workspace: &str, audience: Audience, backend: Backend, preferred_port: Option<u16>) -> Result<PreviewInfo, PreviewError> {
+        self.ensure_inner(workspace, audience, backend, preferred_port, true).await
     }
 
-    async fn ensure_inner(&'static self, workspace: &str, backend: Backend, preferred_port: Option<u16>, reaper: bool) -> Result<PreviewInfo, PreviewError> {
+    async fn ensure_inner(&'static self, workspace: &str, audience: Audience, backend: Backend, preferred_port: Option<u16>, reaper: bool) -> Result<PreviewInfo, PreviewError> {
         self.check_target(&backend)?;
-        if let Some(e) = self.find(workspace, &backend) {
+        if let Some(e) = self.find(workspace, audience, &backend) {
             e.touch();
             return Ok(e.info());
         }
@@ -382,6 +404,7 @@ impl Manager {
         let entry = Arc::new(Entry {
             id: uuid::Uuid::new_v4().to_string(),
             workspace: workspace.to_string(),
+            audience,
             backend: backend.clone(),
             port,
             last_active: AtomicU64::new(now_secs()),
@@ -398,11 +421,16 @@ impl Manager {
         {
             let mut entries = self.lock();
             // Another request may have started the same preview meanwhile.
-            if let Some(e) = entries.iter().find(|e| e.workspace == workspace && e.backend == backend) {
+            if let Some(e) = entries.iter().find(|e| e.serves(workspace, audience, &backend)) {
                 return Ok(e.info());
             }
-            if entries.len() >= MAX_PREVIEWS {
-                let victim = entries.iter().enumerate().min_by_key(|(_, e)| (e.active.load(Ordering::SeqCst) > 0, e.last_active.load(Ordering::SeqCst))).map(|(i, _)| i);
+            if entries.iter().filter(|e| e.audience == audience).count() >= MAX_PREVIEWS {
+                let victim = entries
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.audience == audience)
+                    .min_by_key(|(_, e)| (e.active.load(Ordering::SeqCst) > 0, e.last_active.load(Ordering::SeqCst)))
+                    .map(|(i, _)| i);
                 evicted = victim.map(|i| entries.remove(i));
             }
             entries.push(entry.clone());
@@ -430,8 +458,9 @@ impl Manager {
         Ok(entry.info())
     }
 
-    fn find(&self, workspace: &str, backend: &Backend) -> Option<Arc<Entry>> {
-        self.lock().iter().find(|e| e.workspace == workspace && &e.backend == backend).cloned()
+    /// The open preview `audience` has for `backend` in `workspace`, if any.
+    pub fn find(&self, workspace: &str, audience: Audience, backend: &Backend) -> Option<Arc<Entry>> {
+        self.lock().iter().find(|e| e.serves(workspace, audience, backend)).cloned()
     }
 
     pub fn get(&self, id: &str) -> Option<Arc<Entry>> {
@@ -565,10 +594,10 @@ mod tests {
     #[tokio::test]
     async fn reuses_the_preview_for_the_same_target() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
-        let b = m.ensure_inner("/w", upstream("http://localhost:5173/other"), None, false).await.unwrap();
-        let c = m.ensure_inner("/w", upstream("http://localhost:3000"), None, false).await.unwrap();
-        let d = m.ensure_inner("/x", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let b = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173/other"), None, false).await.unwrap();
+        let c = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:3000"), None, false).await.unwrap();
+        let d = m.ensure_inner("/x", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         assert_eq!(a.id, b.id);
         assert_ne!(a.id, c.id);
         assert_ne!(a.id, d.id);
@@ -577,13 +606,39 @@ mod tests {
         m.shutdown();
     }
 
+    /// The same address opened by the human and by the agent is two pages.
+    #[tokio::test]
+    async fn the_human_and_the_agent_never_share_a_page() {
+        let m = leak();
+        let mine = m.ensure_inner("/w", Audience::Human, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let theirs = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        assert_ne!((mine.id.as_str(), mine.port), (theirs.id.as_str(), theirs.port));
+        assert_eq!((mine.audience, theirs.audience), (Audience::Human, Audience::Agent));
+        let again = m.ensure_inner("/w", Audience::Human, upstream("http://localhost:5173/login"), None, false).await.unwrap();
+        assert_eq!(again.id, mine.id);
+        m.shutdown();
+    }
+
+    #[tokio::test]
+    async fn the_agents_pages_never_close_the_humans() {
+        let m = leak();
+        let mine = m.ensure_inner("/w", Audience::Human, upstream("http://localhost:9000"), None, false).await.unwrap();
+        m.get(&mine.id).unwrap().last_active.store(1, Ordering::SeqCst);
+        for i in 0..=MAX_PREVIEWS {
+            m.ensure_inner("/w", Audience::Agent, upstream(&format!("http://localhost:{}", 9000 + i)), None, false).await.unwrap();
+        }
+        assert!(m.get(&mine.id).is_some());
+        assert_eq!(m.list(None).len(), MAX_PREVIEWS + 1);
+        m.shutdown();
+    }
+
     #[tokio::test]
     async fn refuses_the_api_port_and_other_previews() {
         let m = leak();
         m.block_port(4082);
-        assert!(m.ensure_inner("/w", upstream("http://127.0.0.1:4082"), None, false).await.is_err());
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
-        let err = m.ensure_inner("/w", upstream(&format!("http://127.0.0.1:{}", a.port)), None, false).await.unwrap_err();
+        assert!(m.ensure_inner("/w", Audience::Agent, upstream("http://127.0.0.1:4082"), None, false).await.is_err());
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let err = m.ensure_inner("/w", Audience::Agent, upstream(&format!("http://127.0.0.1:{}", a.port)), None, false).await.unwrap_err();
         assert!(err.to_string().contains("another preview"));
         m.shutdown();
     }
@@ -594,7 +649,7 @@ mod tests {
         let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = probe.local_addr().unwrap().port();
         drop(probe);
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), Some(port), false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), Some(port), false).await.unwrap();
         assert_eq!(a.port, port);
         m.shutdown();
     }
@@ -602,13 +657,13 @@ mod tests {
     #[tokio::test]
     async fn evicts_the_least_recently_used_preview() {
         let m = leak();
-        let first = m.ensure_inner("/w", upstream("http://localhost:9000"), None, false).await.unwrap();
+        let first = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:9000"), None, false).await.unwrap();
         m.get(&first.id).unwrap().last_active.store(1, Ordering::SeqCst);
         for i in 1..MAX_PREVIEWS {
-            m.ensure_inner("/w", upstream(&format!("http://localhost:{}", 9000 + i)), None, false).await.unwrap();
+            m.ensure_inner("/w", Audience::Agent, upstream(&format!("http://localhost:{}", 9000 + i)), None, false).await.unwrap();
         }
         assert!(m.get(&first.id).is_some());
-        m.ensure_inner("/w", upstream("http://localhost:9999"), None, false).await.unwrap();
+        m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:9999"), None, false).await.unwrap();
         assert!(m.get(&first.id).is_none());
         assert_eq!(m.list(None).len(), MAX_PREVIEWS);
         m.shutdown();
@@ -617,8 +672,8 @@ mod tests {
     #[tokio::test]
     async fn close_and_reap() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
-        let b = m.ensure_inner("/w", upstream("http://localhost:3000"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let b = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:3000"), None, false).await.unwrap();
         let busy = m.get(&b.id).unwrap();
         let _guard = busy.begin();
         assert_eq!(m.reap(now_secs() + IDLE_SECS + 1, IDLE_SECS), vec![a.id.clone()]);
@@ -630,7 +685,7 @@ mod tests {
     #[tokio::test]
     async fn alias_ports_and_tunnel_slots() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         let e = m.get(&a.id).unwrap();
         assert!(e.accepts_port(a.port));
         assert!(!e.accepts_port(40001));
@@ -657,7 +712,7 @@ mod tests {
     #[tokio::test]
     async fn a_page_stays_wanted_until_the_last_session_lets_go() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         let e = m.get(&a.id).unwrap();
         assert_eq!(e.agent_release("s1"), Release::NotHeld, "nobody held it yet");
         e.agent_opened("s1", page("a.html"));
@@ -679,7 +734,7 @@ mod tests {
     #[tokio::test]
     async fn using_a_page_nobody_opened_holds_nothing() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         let e = m.get(&a.id).unwrap();
         e.agent_used("s1");
         assert!(!e.held_by("s1"));
@@ -690,8 +745,8 @@ mod tests {
     #[tokio::test]
     async fn the_sweep_drops_holds_unused_past_the_ttl() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
-        let b = m.ensure_inner("/w", upstream("http://localhost:3000"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let b = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:3000"), None, false).await.unwrap();
         let (ea, eb) = (m.get(&a.id).unwrap(), m.get(&b.id).unwrap());
         ea.agent_opened("s1", page("a.html"));
         eb.agent_opened("s1", page("b.html"));
@@ -709,7 +764,7 @@ mod tests {
     #[tokio::test]
     async fn the_sweep_keeps_a_page_another_session_used_lately() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         let e = m.get(&a.id).unwrap();
         e.agent_opened("old", page("a.html"));
         e.set_hold_at("old", now_secs().saturating_sub(AGENT_PAGE_TTL_SECS + 5));
@@ -723,8 +778,8 @@ mod tests {
     #[tokio::test]
     async fn a_deleted_session_lets_go_of_all_its_pages() {
         let m = leak();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
-        let b = m.ensure_inner("/w", upstream("http://localhost:3000"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let b = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:3000"), None, false).await.unwrap();
         let (ea, eb) = (m.get(&a.id).unwrap(), m.get(&b.id).unwrap());
         ea.agent_opened("gone", page("a.html"));
         eb.agent_opened("gone", page("b.html"));
@@ -742,7 +797,7 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = seen.clone();
         m.on_agent_page_dropped(move |e: &Entry| sink.lock().unwrap().push(e.id.clone()));
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         m.get(&a.id).unwrap().agent_opened("s1", page("a.html"));
         m.sweep_and_announce(now_secs() + AGENT_PAGE_TTL_SECS + 1);
         assert_eq!(*seen.lock().unwrap(), vec![a.id.clone()]);
@@ -761,8 +816,8 @@ mod tests {
     #[tokio::test]
     async fn closing_a_held_page_announces_it_and_lets_go() {
         let (m, seen) = listening();
-        let held = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
-        let free = m.ensure_inner("/w", upstream("http://localhost:3000"), None, false).await.unwrap();
+        let held = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
+        let free = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:3000"), None, false).await.unwrap();
         let e = m.get(&held.id).unwrap();
         e.agent_opened("s1", page("a.html"));
         assert!(m.close(&held.id));
@@ -775,12 +830,12 @@ mod tests {
     #[tokio::test]
     async fn evicting_a_held_page_announces_it() {
         let (m, seen) = listening();
-        let first = m.ensure_inner("/w", upstream("http://localhost:9000"), None, false).await.unwrap();
+        let first = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:9000"), None, false).await.unwrap();
         let e = m.get(&first.id).unwrap();
         e.agent_opened("s1", page("a.html"));
         e.last_active.store(1, Ordering::SeqCst);
         for i in 1..=MAX_PREVIEWS {
-            m.ensure_inner("/w", upstream(&format!("http://localhost:{}", 9000 + i)), None, false).await.unwrap();
+            m.ensure_inner("/w", Audience::Agent, upstream(&format!("http://localhost:{}", 9000 + i)), None, false).await.unwrap();
         }
         assert!(m.get(&first.id).is_none(), "the oldest preview was evicted");
         assert_eq!(*seen.lock().unwrap(), vec![first.id.clone()]);
@@ -790,7 +845,7 @@ mod tests {
     #[tokio::test]
     async fn reaping_an_idle_held_page_announces_it() {
         let (m, seen) = listening();
-        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let a = m.ensure_inner("/w", Audience::Agent, upstream("http://localhost:5173"), None, false).await.unwrap();
         m.get(&a.id).unwrap().agent_opened("s1", page("a.html"));
         assert_eq!(m.reap(now_secs() + IDLE_SECS + 1, IDLE_SECS), vec![a.id.clone()]);
         assert_eq!(*seen.lock().unwrap(), vec![a.id.clone()]);

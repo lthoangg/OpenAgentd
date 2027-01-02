@@ -137,15 +137,6 @@ impl AgentChannel {
         s.pollers > 0 || s.last_poll.is_some_and(|t| t.elapsed() < STALE_AFTER)
     }
 
-    /// When a page last polled (`None` if never).
-    pub fn last_seen(&self) -> Option<Instant> {
-        let s = self.lock();
-        if s.pollers > 0 {
-            return Some(Instant::now());
-        }
-        s.last_poll
-    }
-
     /// Wait until a page is connected (see [`Self::connected`]); `true` as
     /// soon as one is, `false` if none connects within `within`.
     pub async fn wait_connected(&self, within: Duration) -> bool {

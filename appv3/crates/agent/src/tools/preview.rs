@@ -18,7 +18,7 @@ use super::preview_view::{
     bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER, UNTRUSTED_NOTE,
 };
 use appv3_preview::agent::AgentError;
-use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry, TargetError};
+use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Audience, Backend, Entry, TargetError};
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
@@ -146,7 +146,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
         }
     };
     let wanted = sized_target(wanted, device, orientation);
-    let info = global().ensure(ws, backend, None).await.map_err(ToolError::exec)?;
+    let info = global().ensure(ws, Audience::Agent, backend, None).await.map_err(ToolError::exec)?;
     let entry = global().get(&info.id);
     if let Some(e) = &entry {
         e.agent_opened(&holder(ctx), wanted);
@@ -166,16 +166,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
 }
 
 fn logs(ws: &str, target: Option<Target>, errors_only: bool, limit: usize, clear: bool) -> ToolResult {
-    let mut entries: Vec<Arc<Entry>> = global().list(Some(ws));
-    if let Some(t) = &target {
-        let mut kept = vec![];
-        for e in entries {
-            if matches(&e, t, ws)? {
-                kept.push(e);
-            }
-        }
-        entries = kept;
-    }
+    let entries = matching(ws, target.as_ref())?;
     if entries.is_empty() {
         return Ok(ToolOutput::text(
             "No page is open in the Preview tab for this workspace. call preview with action 'open' first; the console is recorded only while the human has the page open in the Preview tab.",
@@ -294,16 +285,9 @@ fn page_action_props() -> Map<String, Value> {
     }
 }
 
-/// Of `entries`, the page the agent opened or used last, whether or not it
-/// has loaded yet.
-pub(super) fn agents_latest(entries: &[Arc<Entry>]) -> Option<Arc<Entry>> {
-    entries.iter().filter(|e| e.agent_order() > 0).max_by_key(|e| e.agent_order()).cloned()
-}
-
-/// The preview a page action goes to, of those matching `target` (all of
-/// the workspace's without one): the one the agent opened or used last,
-/// else the one whose page polled most recently. Waits up to `connect_wait`
-/// for its page to connect.
+/// The page an action goes to, of those matching `target` (all of the
+/// workspace's without one): the one the agent opened or used last, whether
+/// or not it has loaded yet. Waits up to `connect_wait` for it to connect.
 async fn pick_page(ws: &str, holder: &str, target: Option<&Target>, connect_wait: Duration) -> Result<Arc<Entry>, ToolError> {
     let deadline = tokio::time::Instant::now() + connect_wait;
     let mut entries = matching(ws, target)?;
@@ -311,43 +295,31 @@ async fn pick_page(ws: &str, holder: &str, target: Option<&Target>, connect_wait
         tokio::time::sleep(Duration::from_millis(25)).await;
         entries = matching(ws, target)?;
     }
-    if entries.is_empty() {
-        return Err(ToolError::exec("No page is open in the Preview tab for this workspace. call preview with action 'open' first."));
-    }
-    // A page the agent closed, or left unused until it lapsed, is loaded
-    // nowhere now: ask for it again rather than wait for nothing.
-    if agents_latest(&entries).is_none() && !entries.iter().any(|e| e.agent.connected()) {
-        if let Some((e, t)) = entries.iter().find_map(|e| e.agent_target().map(|t| (e, t))) {
-            e.agent_opened(holder, t);
-            announce(e);
-        }
-    }
     // Several pages may be loaded at once, and each polls all the time: the
     // agent means the one it opened, not whichever asked last.
-    if let Some(entry) = agents_latest(&entries) {
-        if !entry.agent.connected() {
-            entry.agent.wait_connected(deadline.saturating_duration_since(tokio::time::Instant::now())).await;
+    let Some(entry) = entries.into_iter().max_by_key(|e| e.agent_order()) else {
+        return Err(ToolError::exec("No page is open for this workspace. call preview with action 'open' first."));
+    };
+    // A page the agent closed, or left unused until it lapsed, is loaded
+    // nowhere now: ask for it again rather than wait for nothing.
+    if entry.agent_page().is_none() {
+        if let Some(t) = entry.agent_target() {
+            entry.agent_opened(holder, t);
+            announce(&entry);
         }
-        if !entry.agent.connected() {
-            return Err(ToolError::exec(not_connected(&[entry], connect_wait).await));
-        }
-        entry.agent_used(holder);
-        return Ok(entry);
     }
-    let best = |entries: &[Arc<Entry>]| entries.iter().filter(|e| e.agent.connected()).max_by_key(|e| e.agent.last_seen()).cloned();
-    if best(&entries).is_none() {
-        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-        futures::future::select_all(entries.iter().map(|e| Box::pin(e.agent.wait_connected(left)))).await;
+    let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+    if !entry.agent.connected() && !entry.agent.wait_connected(left).await {
+        return Err(ToolError::exec(not_connected(&entry, connect_wait).await));
     }
-    let Some(entry) = best(&entries) else { return Err(ToolError::exec(not_connected(&entries, connect_wait).await)) };
     entry.agent_used(holder);
     Ok(entry)
 }
 
-/// The workspace's previews, narrowed to `target` when given.
+/// The agent's pages in the workspace, narrowed to `target` when given.
 pub(super) fn matching(ws: &str, target: Option<&Target>) -> Result<Vec<Arc<Entry>>, ToolError> {
     let mut kept = vec![];
-    for e in global().list(Some(ws)) {
+    for e in global().list(Some(ws)).into_iter().filter(|e| e.audience == Audience::Agent) {
         if target.map(|t| matches(&e, t, ws)).transpose()?.unwrap_or(true) {
             kept.push(e);
         }
@@ -357,14 +329,14 @@ pub(super) fn matching(ws: &str, target: Option<&Target>) -> Result<Vec<Arc<Entr
 
 /// Why no page answered: the server behind it is down, no app window loads it,
 /// or the page does not load.
-async fn not_connected(entries: &[Arc<Entry>], waited: Duration) -> String {
-    if let Some(Backend::Upstream(t)) = entries.first().map(|e| &e.backend) {
+async fn not_connected(entry: &Entry, waited: Duration) -> String {
+    if let Backend::Upstream(t) = &entry.backend {
         if !accepts(&t.authority()).await {
             return server_down(&t.origin());
         }
     }
     let followed = crate::broadcaster::broadcaster().subscriber_count() > 0;
-    why_not_connected(entries, waited, appv3_core::auth::is_desktop_session(), followed)
+    why_not_connected(entry, waited, appv3_core::auth::is_desktop_session(), followed)
 }
 
 /// Whether something listens at `authority` (`host:port`).
@@ -378,7 +350,7 @@ fn server_down(origin: &str) -> String {
 
 /// [`not_connected`] for a server the desktop app started or not (`desktop`),
 /// with an app window or the desktop app reading its events or not (`followed`).
-fn why_not_connected(entries: &[Arc<Entry>], waited: Duration, desktop: bool, followed: bool) -> String {
+fn why_not_connected(entry: &Entry, waited: Duration, desktop: bool, followed: bool) -> String {
     let secs = waited.as_secs_f32().ceil();
     match (desktop, followed) {
         (false, false) => {
@@ -390,7 +362,7 @@ fn why_not_connected(entries: &[Arc<Entry>], waited: Duration, desktop: bool, fo
         }
         _ => {}
     }
-    let shown = entries.first().map(|e| describe(e)).unwrap_or_default();
+    let shown = describe(entry);
     let loader = if desktop {
         "The OpenAgentd desktop app loads it out of sight while the Preview tab is closed."
     } else {
@@ -423,7 +395,7 @@ async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Valu
         }
         // The page that counted as connected (it polled moments ago) is
         // gone: say why nothing loads it, as when none had connected.
-        Err(AgentError::NotConnected) => return Err(ToolError::exec(not_connected(&[entry], timeout).await)),
+        Err(AgentError::NotConnected) => return Err(ToolError::exec(not_connected(&entry, timeout).await)),
         Err(e) => return Err(ToolError::exec(e.to_string())),
     };
     let text = step_text(&action, &result);
@@ -491,27 +463,27 @@ pub(super) mod tests {
     async fn a_page_nothing_loads_is_explained_by_who_could_load_it() {
         let dir = tempfile::tempdir().unwrap();
         let ws = workspace_of(dir.path());
-        let info = global().ensure(&ws, static_backend(Path::new(&ws)), None).await.unwrap();
-        let entries = vec![global().get(&info.id).unwrap()];
+        let info = global().ensure(&ws, Audience::Agent, static_backend(Path::new(&ws)), None).await.unwrap();
+        let entry = global().get(&info.id).unwrap();
         let wait = Duration::from_secs(8);
 
-        let standalone = why_not_connected(&entries, wait, false, false);
+        let standalone = why_not_connected(&entry, wait, false, false);
         assert_eq!(standalone, "This server runs without the OpenAgentd desktop app, so no hidden window can load the page. Ask the human to open the Preview tab in an OpenAgentd window, or to run the desktop app on this computer, then retry.");
-        let standalone_followed = why_not_connected(&entries, wait, false, true);
+        let standalone_followed = why_not_connected(&entry, wait, false, true);
         assert!(
             standalone_followed.starts_with(
                 "The page did not connect within 8 s. This server runs without the OpenAgentd desktop app, so only an open OpenAgentd window or the Preview tab loads it."
             ),
             "{standalone_followed}"
         );
-        let desktop = why_not_connected(&entries, wait, true, true);
+        let desktop = why_not_connected(&entry, wait, true, true);
         assert!(
             desktop.starts_with(
                 "The page did not connect within 8 s. The OpenAgentd desktop app loads it out of sight while the Preview tab is closed. Check that workspace files answers"
             ),
             "{desktop}"
         );
-        let desktop_starting = why_not_connected(&entries, wait, true, false);
+        let desktop_starting = why_not_connected(&entry, wait, true, false);
         assert!(desktop_starting.starts_with("The OpenAgentd desktop app is not connected to this server yet"), "{desktop_starting}");
         global().close(&info.id);
     }
@@ -700,6 +672,38 @@ pub(super) mod tests {
         let err = run_with(&c, json!({"action": "click", "selector": "button"}), Duration::from_secs(1)).await.unwrap_err().to_string();
         assert!(err.starts_with("The page did not connect within") && err.contains("opening it again does not help"), "{err}");
         global().close(&entry.id);
+    }
+
+    /// The human has the same file open and loaded: the agent's actions wait
+    /// for the agent's own page, and its console is not the human's.
+    #[tokio::test]
+    async fn an_action_never_reaches_the_page_the_human_has_open() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
+        let c = ctx(dir.path());
+        let ws = workspace_of(dir.path());
+        let theirs = global().ensure(&ws, Audience::Human, static_backend(Path::new(&ws)), None).await.unwrap();
+        let theirs = global().get(&theirs.id).unwrap();
+        theirs.push_console(vec![ConsoleEntry { level: "error".into(), message: "human only".into(), url: "/a.html".into(), ts: 0.0 }]);
+        let (human_page, human_saw) = fake_page(theirs.clone(), |_| Ok(json!({"text": "the human's page"})));
+        while !theirs.agent.connected() {
+            tokio::task::yield_now().await;
+        }
+        let none = PreviewTool.run(&c, json!({"action": "snapshot"})).await.unwrap_err().to_string();
+        assert!(none.contains("No page is open"), "{none}");
+
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
+        let mine = matching(&ws, None).unwrap().pop().unwrap();
+        assert_ne!(mine.id, theirs.id);
+        let (agent_page, _) = fake_page(mine.clone(), |_| Ok(json!({"text": "the agent's page"})));
+        let out = text(PreviewTool.run(&c, json!({"action": "snapshot"})).await);
+        assert!(out.contains("the agent's page"), "{out}");
+        assert!(!text(PreviewTool.run(&c, json!({"action": "logs"})).await).contains("human only"));
+        assert!(human_saw.lock().unwrap().is_empty());
+        human_page.abort();
+        agent_page.abort();
+        global().close(&mine.id);
+        global().close(&theirs.id);
     }
 
     /// Logs: an agent's pages failed whenever its session was not on screen,

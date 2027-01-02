@@ -1511,17 +1511,29 @@ async fn preview_routes(c: &Client, root: &std::path::Path) {
     let (st, _) = c.json("GET", "/api/preview/pages", None).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "workspace is required");
     assert!(list["previews"].as_array().unwrap().iter().all(|x| x["agent_page"].is_null()), "the user opened it, not the agent: {list}");
-    // What the agent opened is listed, so any app window can keep it loaded.
-    appv3_preview::global().get(p["id"].as_str().unwrap()).unwrap().agent_opened("s1", json!({"kind": "file", "path": "designs/landing.html"}));
+    // The agent's page is its own, listed so any app window can keep it loaded.
+    let landing = json!({"workspace": ws, "path": "designs/landing.html"});
+    let (st, _) = c.json("POST", "/api/preview?for=agent", Some(landing.clone())).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "the agent holds no page yet");
+    let agents = appv3_preview::global()
+        .ensure(p["workspace"].as_str().unwrap(), appv3_preview::Audience::Agent, appv3_preview::static_backend(std::path::Path::new(&ws)), None)
+        .await
+        .unwrap();
+    appv3_preview::global().get(&agents.id).unwrap().agent_opened("s1", json!({"kind": "file", "path": "designs/landing.html"}));
     let (_, list) = c.json("GET", "/api/preview", None).await;
-    let mine = list["previews"].as_array().unwrap().iter().find(|x| x["id"] == p["id"]).cloned().unwrap();
-    assert_eq!(mine["agent_page"], json!({"kind": "file", "path": "designs/landing.html"}));
-
+    let row = |id: &str| list["previews"].as_array().unwrap().iter().find(|x| x["id"] == id).cloned().unwrap();
+    assert_eq!((&row(&agents.id)["audience"], &row(&agents.id)["agent_page"]), (&json!("agent"), &json!({"kind": "file", "path": "designs/landing.html"})));
     let id = p["id"].as_str().unwrap();
-    // The user closes the Preview tab while the agent uses the page: it stays.
-    let (st, kept) = c.json("DELETE", &format!("/api/preview/{id}?keep_agent_page=1"), None).await;
+    assert_eq!((&row(id)["audience"], &row(id)["agent_page"]), (&json!("human"), &Value::Null));
+    for (query, want) in [("?for=human", id), ("?for=agent", agents.id.as_str()), ("", agents.id.as_str())] {
+        let (_, v) = c.json("POST", &format!("/api/preview{query}"), Some(landing.clone())).await;
+        assert_eq!(v["id"], want, "{query:?}: an app that does not say shares the agent's page, as before");
+    }
+
+    // An older app closes the tab it shared with the agent: the page stays.
+    let (st, kept) = c.json("DELETE", &format!("/api/preview/{}?keep_agent_page=1", agents.id), None).await;
     assert_eq!((st, kept), (StatusCode::OK, json!({"kept": true})));
-    assert!(appv3_preview::global().get(id).is_some());
+    assert!(appv3_preview::global().close(&agents.id));
     let (st, _) = c.json("DELETE", &format!("/api/preview/{id}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
     let (st, _) = c.json("DELETE", &format!("/api/preview/{id}"), None).await;

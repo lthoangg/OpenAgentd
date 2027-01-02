@@ -14,7 +14,7 @@ use crate::middleware::{ws_reject, AuthenticatedBy};
 use crate::routes::agent::helpers::validate_workspace_or_422;
 use crate::util::{json, no_content, Qs};
 use crate::AppState;
-use appv3_preview::{parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, PreviewError, PreviewInfo};
+use appv3_preview::{parse_url_target, resolve_workspace_file, static_backend, url_path, Audience, Backend, PreviewError, PreviewInfo};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::Path as AxPath;
@@ -49,6 +49,7 @@ fn preview_json(info: &PreviewInfo, path: &str) -> Value {
     json!({
         "id": info.id,
         "workspace": info.workspace,
+        "audience": info.audience,
         "kind": info.kind,
         "target": info.target,
         "port": info.port,
@@ -57,7 +58,7 @@ fn preview_json(info: &PreviewInfo, path: &str) -> Value {
         "url": format!("{}{}", info.origin, path),
         "console_errors": errors,
         // What the agent opened here and still uses (`PreviewTarget`), or
-        // null: an app window keeps it loaded while no Preview tab shows it.
+        // null: the app keeps it loaded out of sight.
         "agent_page": entry.and_then(|e| e.agent_page()),
     })
 }
@@ -69,7 +70,11 @@ fn preview_err(e: PreviewError) -> ApiError {
     }
 }
 
-async fn open_preview(raw: Bytes) -> ApiResult<Response> {
+/// `?for=` says whose page is meant: `human` (a tab) or `agent` (the app's
+/// hidden copy of a page the agent holds; 404 when it holds none). Without
+/// it the caller is an app from before the two were apart: it gets the
+/// agent's page while there is one, as it expects to share it.
+async fn open_preview(q: Qs, raw: Bytes) -> ApiResult<Response> {
     let req: OpenRequest = serde_json::from_slice(&raw).map_err(|e| ApiError::unprocessable(format!("Invalid preview request: {e}")))?;
     let workspace = validate_workspace_or_422(&req.workspace, true)?;
     let (backend, path) = match (req.url.as_deref().filter(|s| !s.trim().is_empty()), req.path.as_deref().filter(|s| !s.trim().is_empty())) {
@@ -83,7 +88,12 @@ async fn open_preview(raw: Bytes) -> ApiResult<Response> {
         }
         _ => return Err(ApiError::unprocessable("Give either url or path.")),
     };
-    let info = appv3_preview::global().ensure(&workspace, backend, req.preferred_port).await.map_err(preview_err)?;
+    let agents = appv3_preview::global().find(&workspace, Audience::Agent, &backend).filter(|e| e.agent_page().is_some());
+    let info = match (q.get("for"), agents) {
+        (Some("agent"), None) => return Err(ApiError::not_found("The agent holds no page there.")),
+        (Some("agent") | None, Some(e)) => e.info(),
+        _ => appv3_preview::global().ensure(&workspace, Audience::Human, backend, req.preferred_port).await.map_err(preview_err)?,
+    };
     Ok(json(preview_json(&info, &path)))
 }
 
@@ -104,9 +114,9 @@ async fn list_pages(q: Qs) -> ApiResult<Response> {
     Ok(json(json!({ "pages": pages, "truncated": truncated })))
 }
 
-/// `?keep_agent_page=1` (a Preview tab closing): a listener whose page the
-/// agent still uses stays open, and the answer says so (`{"kept": true}`),
-/// so the app keeps the page loaded out of sight instead.
+/// `?keep_agent_page=1` (a Preview tab closing in an app from before the
+/// agent had its own page): a page the agent still uses stays open, and the
+/// answer says so (`{"kept": true}`).
 async fn close_preview(AxPath(id): AxPath<String>, q: Qs) -> ApiResult<Response> {
     let keep = q.get("keep_agent_page").is_some_and(|v| v == "1" || v == "true");
     if keep && appv3_preview::global().get(&id).is_some_and(|e| e.agent_page().is_some()) {

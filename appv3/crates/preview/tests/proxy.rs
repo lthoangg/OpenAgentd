@@ -1,6 +1,6 @@
 //! End-to-end: a real upstream server behind a preview listener.
 
-use appv3_preview::{parse_url_target, static_backend, Backend, Manager, AGENT_PATH, INSPECTOR_PATH};
+use appv3_preview::{parse_url_target, static_backend, Audience, Backend, Manager, AGENT_PATH, INSPECTOR_PATH};
 use axum::extract::ws::{Message, WebSocketUpgrade};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::Redirect;
@@ -54,7 +54,7 @@ async fn proxies_pages_with_the_inspector_and_rewrites_headers() {
     let up = upstream().await;
     let m = manager();
     let (t, _) = parse_url_target(&format!("http://localhost:{up}")).unwrap();
-    let p = m.ensure("/w", Backend::Upstream(t), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, Backend::Upstream(t), None).await.unwrap();
     let base = format!("http://127.0.0.1:{}", p.port);
 
     let page = http().get(format!("{base}/")).send().await.unwrap();
@@ -85,7 +85,7 @@ async fn relays_websockets_with_the_subprotocol() {
     let up = upstream().await;
     let m = manager();
     let (t, _) = parse_url_target(&format!("http://127.0.0.1:{up}")).unwrap();
-    let p = m.ensure("/w", Backend::Upstream(t), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, Backend::Upstream(t), None).await.unwrap();
     let mut req = format!("ws://127.0.0.1:{}/ws", p.port).into_client_request().unwrap();
     req.headers_mut().insert(header::SEC_WEBSOCKET_PROTOCOL, "vite-hmr".parse().unwrap());
     let (mut ws, resp) = tokio_tungstenite::connect_async(req).await.unwrap();
@@ -142,7 +142,7 @@ async fn relays_secure_websockets_of_an_https_dev_server() {
     let m = manager();
     for host in ["localhost", "127.0.0.1"] {
         let (t, _) = parse_url_target(&format!("https://{host}:{up}")).unwrap();
-        let p = m.ensure("/w", Backend::Upstream(t), None).await.unwrap();
+        let p = m.ensure("/w", Audience::Agent, Backend::Upstream(t), None).await.unwrap();
         let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}/hmr", p.port)).await.unwrap_or_else(|e| panic!("{host}: the page's WebSocket opens: {e}"));
         ws.send(tokio_tungstenite::tungstenite::Message::text("ping")).await.unwrap();
         let reply = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next()).await.expect("an answer").unwrap().unwrap();
@@ -156,7 +156,7 @@ async fn shows_a_retry_page_while_the_server_is_down_and_takes_console_batches()
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let m = manager();
     let (t, _) = parse_url_target(&format!("http://localhost:{closed}")).unwrap();
-    let p = m.ensure("/w", Backend::Upstream(t), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, Backend::Upstream(t), None).await.unwrap();
     let base = format!("http://127.0.0.1:{}", p.port);
     let page = http().get(format!("{base}/")).header(header::ACCEPT, "text/html").send().await.unwrap();
     assert_eq!(page.status(), StatusCode::BAD_GATEWAY);
@@ -181,7 +181,7 @@ async fn serves_workspace_files() {
     std::fs::write(dir.path().join("designs/landing.html"), "<html><head></head><body>x</body></html>").unwrap();
     std::fs::write(dir.path().join(".env"), "SECRET=1").unwrap();
     let m = manager();
-    let p = m.ensure("/w", static_backend(dir.path()), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, static_backend(dir.path()), None).await.unwrap();
     let base = format!("http://127.0.0.1:{}", p.port);
     let page = http().get(format!("{base}/designs/landing.html")).send().await.unwrap();
     assert_eq!(page.status(), StatusCode::OK);
@@ -200,7 +200,7 @@ async fn serves_workspace_files() {
 async fn relays_agent_commands_through_the_page_long_poll() {
     let dir = tempfile::tempdir().unwrap();
     let m = manager();
-    let p = m.ensure("/w", static_backend(dir.path()), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, static_backend(dir.path()), None).await.unwrap();
     let base = format!("http://127.0.0.1:{}", p.port);
     let entry = m.get(&p.id).unwrap();
 
@@ -285,7 +285,7 @@ async fn tunnels_raw_http_for_a_relay_port() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("index.html"), "<html><head></head><body>tunnelled</body></html>").unwrap();
     let m = manager();
-    let p = m.ensure("/w", static_backend(dir.path()), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, static_backend(dir.path()), None).await.unwrap();
     let entry = m.get(&p.id).unwrap();
     let server = tunnel_server(entry.clone()).await;
     let request = |host: &str| format!("GET /index.html HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
@@ -330,7 +330,7 @@ async fn inspector_endpoints_refuse_other_origins() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("page.html"), "<html><head></head><body></body></html>").unwrap();
     let m = manager();
-    let p = m.ensure("/w", static_backend(dir.path()), None).await.unwrap();
+    let p = m.ensure("/w", Audience::Agent, static_backend(dir.path()), None).await.unwrap();
     let base = format!("http://127.0.0.1:{}", p.port);
     let batch = r#"{"entries":[{"level":"error","message":"INJECTED","url":"/"}]}"#;
     let post = |path: &'static str, origin: Option<String>, site: Option<&'static str>| {
@@ -374,8 +374,8 @@ async fn proxied_requests_refuse_other_sites_but_not_the_page_or_its_frame() {
     std::fs::write(dir.path().join("page.html"), "<html><head></head><body>hi</body></html>").unwrap();
     let m = manager();
     let (t, _) = parse_url_target(&format!("http://127.0.0.1:{up}")).unwrap();
-    let proxied = m.ensure("/w", Backend::Upstream(t), None).await.unwrap();
-    let files = m.ensure("/w2", static_backend(dir.path()), None).await.unwrap();
+    let proxied = m.ensure("/w", Audience::Agent, Backend::Upstream(t), None).await.unwrap();
+    let files = m.ensure("/w2", Audience::Agent, static_backend(dir.path()), None).await.unwrap();
 
     for (port, path) in [(proxied.port, "/data.json"), (files.port, "/page.html")] {
         let base = format!("http://127.0.0.1:{port}");

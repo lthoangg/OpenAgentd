@@ -49,6 +49,14 @@ def test_a_missing_command_says_so(tmp_path):
     assert "no-such-command-xyz" in err
 
 
+def test_the_command_gets_a_temp_folder_that_is_deleted_after_it(tmp_path):
+    proc = run(tmp_path / "verify.lock", "sh", "-c", 'mkdir "$TMPDIR/left" && echo "$TMPDIR"')
+    out, _ = proc.communicate(timeout=5)
+    assert proc.returncode == 0
+    assert Path(out.strip()) != Path(os.environ.get("TMPDIR", "/tmp"))
+    assert not Path(out.strip()).exists()
+
+
 def test_a_process_the_command_leaves_running_does_not_keep_the_lock(tmp_path):
     lock = tmp_path / "verify.lock"
     pid_file = tmp_path / "daemon.pid"

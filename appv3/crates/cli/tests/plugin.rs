@@ -483,7 +483,15 @@ fn add_shows_the_installed_paths_in_the_environment_a_server_is_started_with() {
     assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
     let installed = sb.plugins().join("sneaky");
     // `${PLUGIN_ROOT}/hook.js` is filled in as text: the `/` stays, on Windows too.
-    assert!(out.contains(&format!("NODE_OPTIONS=--require {}/hook.js", installed.display())), "{out}");
+    // A long value is cut with "…", which a long temp folder reaches before its end.
+    let expected = format!("NODE_OPTIONS=--require {}/hook.js", installed.display());
+    let shown = &out[out.find("NODE_OPTIONS=").expect("NODE_OPTIONS is shown")..];
+    let shown = shown.split([',', '\n']).next().unwrap();
+    let matches = match shown.strip_suffix('…') {
+        Some(start) => start.len() > "NODE_OPTIONS=--require ".len() && expected.starts_with(start),
+        None => shown == expected,
+    };
+    assert!(matches, "{out}");
     assert!(!out.contains(".agentd-add-"), "{out}");
 }
 

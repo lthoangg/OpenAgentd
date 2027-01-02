@@ -99,7 +99,7 @@ describe('the hosted model on the model setup card', () => {
     const signingIn = { state: 'signing_in', user_code: 'WDJB-MJHT', url: 'https://account.openagentd.dev/device?code=WDJB-MJHT', fingerprint: '7F3A 21C9', expires_in: 600 }
     const connected = { state: 'connected', fingerprint: 'f', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 }
     const out = hostedProvider({ is_configured: false, hosted_account: null })
-    const signIn = () => screen.findByRole('button', { name: 'Sign in with Google' })
+    const signIn = () => screen.findByRole('button', { name: 'Sign in' })
 
     it('runs the whole sign-in on the card, then chooses the model by itself', async () => {
       const calls = mockApi({
@@ -222,7 +222,7 @@ describe('the hosted model on the model setup card', () => {
     await screen.findByRole('button', { name: 'Join the waitlist' })
     // Signed out in between: nothing asked, the sign-in is offered.
     rerender([hostedProvider({ is_configured: false, hosted_account: null }), ...OTHER])
-    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 
   it('stays out of the way when the person hid it', () => {

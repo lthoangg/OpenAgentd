@@ -6,9 +6,9 @@ to: no key. The serving endpoint decides which models exist; the app invents non
 
 ## Sub-features
 
-- **Signed out:** an **OpenAgentd free model** block offers **Sign in with
-  Google**. The sign-in steps (the browser, the recovery code or the approval)
-  take the card's place; **Cancel** brings the other ways in back. Nothing is
+- **Signed out:** an **OpenAgentd free model** block offers **Sign in**. The
+  sign-in steps (the browser, the recovery code or the approval) take the
+  card's place; **Cancel** brings the other ways in back. Nothing is
   asked of the endpoint until then. A window on another computer opens
   Settings → Account devices instead.
 - **After a sign-in started here** the model is chosen by itself.

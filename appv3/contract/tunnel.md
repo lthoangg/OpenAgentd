@@ -288,11 +288,11 @@ disabled. Then:
   new device needs no sign-in; the person picks a 2-digit number on it at
   the end. A new phone or iPad shows this code on its first screen.
 - **Glance and tap** (4.2), the fallback when no signer phone is at hand
-  ("Sign in with Google" on a phone, the browser way on a computer): the
-  new device waits as a pending enrollment; each signer is told (section
-  4.5), shows the device's name, the roles it asked for, and the 6-digit
-  code, and the person compares the code with the new device's screen and
-  taps Approve.
+  ("Sign in", with Google or an emailed code, on a phone; the browser way
+  on a computer): the new device waits as a pending enrollment; each signer
+  is told (section 4.5), shows the device's name, the roles it asked for,
+  and the 6-digit code, and the person compares the code with the new
+  device's screen and taps Approve.
 - **Invitation** (4.3), the alternative: a signer shows a QR code or a
   link and the new device takes it. The new device needs no sign-in, and
   nobody compares a code.

@@ -99,7 +99,7 @@ export default async function hostedModel(ctx) {
 
     await step("the sign-in steps take the card's place", async () => {
       cloud.on["POST /login"] = () => ({ ...SIGNING_IN, fingerprint: account.A })
-      await option.getByRole("button", { name: "Sign in with Google" }).click()
+      await option.getByRole("button", { name: "Sign in", exact: true }).click()
       await expect(steps.getByRole("heading", { name: "Finish in your browser" })).toBeVisible()
       await expect(page.getByRole("button", { name: "Anthropic", exact: true })).toHaveCount(0)
       await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0)

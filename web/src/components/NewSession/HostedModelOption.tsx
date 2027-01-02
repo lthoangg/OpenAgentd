@@ -136,7 +136,7 @@ export function HostedModelOption({ provider, fillsDefault, leads, disabled, onC
       error={failed ? "Couldn't sign in. Check your connection, then try again." : null}
     >
       <Button variant={leads ? 'primary' : 'secondary'} onClick={signIn} pending={login.isPending} disabled={disabled || login.isPending}>
-        Sign in with Google
+        Sign in
       </Button>
     </Offer>,
   )

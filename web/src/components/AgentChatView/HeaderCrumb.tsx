@@ -1,7 +1,7 @@
 /**
- * HeaderCrumb: the chat header's one line: the session's name, then where it
- * runs in muted text, the project and the repo. The name leads, in full ink,
- * and is the last to shorten: a long folder or branch gives up its middle
+ * HeaderCrumb: the chat header's one line: the project in muted text, the
+ * session's name, then the repo, muted too. The name is in full ink and is
+ * the last to shorten: a long folder or branch gives up its middle
  * first, so the line never runs under the header's actions and still names
  * the session. The repo is the branch, or the worktree's name inside a
  * worktree, and is left out where the folder is not a git repository (and in
@@ -116,6 +116,7 @@ export function HeaderCrumb({
     : onOpenParent
   return (
     <div data-header-crumb="" className="flex min-w-0 items-baseline gap-3 overflow-hidden whitespace-nowrap text-sm text-(--color-text-muted)">
+      <Part text={projectName} hint={projectTooltip} />
       {sessionTitle && (
         <span data-header-crumb-title="" className="flex min-w-0 shrink font-semibold text-(--color-text)">
           <HeaderSessionTitle key={sessionId ?? 'new'} sessionId={sessionId} title={sessionTitle} />
@@ -127,7 +128,6 @@ export function HeaderCrumb({
           <ParentLink title={parentTitle} onOpen={openParent} />
         </span>
       )}
-      <Part text={projectName} hint={projectTooltip} />
       {repo && <Part text={repo} mono />}
     </div>
   )

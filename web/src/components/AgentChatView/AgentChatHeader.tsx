@@ -302,7 +302,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             floats over this corner (CanvasButton). The command palette has no
             button: ⌘K and the View menu open it. */}
         <div data-header-main="" className="flex min-w-0 flex-1 items-stretch">
-          {/* The session's name, then project and repo (HeaderCrumb): the name takes the
+          {/* The project, the session's name, then the repo (HeaderCrumb): the name takes the
               free width and shortens last; a double-click maximizes. */}
           <div data-header-title="" className="flex min-w-0 flex-1 items-center pr-2 pl-3">
             {workspace ? (

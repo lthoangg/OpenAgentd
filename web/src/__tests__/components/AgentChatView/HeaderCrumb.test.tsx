@@ -1,5 +1,5 @@
 /**
- * The chat header's line: the session's name, then the project and the repo,
+ * The chat header's line: the project, the session's name, then the repo,
  * the repo being the branch or the worktree's name and left out outside git;
  * a session started by another says "from" it, and its name opens it.
  */
@@ -32,19 +32,19 @@ function renderCrumb(props: Partial<ComponentProps<typeof HeaderCrumb>> = {}, st
 }
 
 describe('HeaderCrumb', () => {
-  it("leads with the session's name, then the project and the branch, with no dots", () => {
+  it("leads with the project, then the session's name and the branch, with no dots", () => {
     const { text } = renderCrumb()
-    expect(text()).toBe('Fix checkout total rounding storefront main')
+    expect(text()).toBe('storefront Fix checkout total rounding main')
   })
 
   it('names the worktree instead of the branch inside a worktree', () => {
     const { text } = renderCrumb({ checkoutName: 'fix-rounding' }, { is_git_repo: true, branch: 'oad/fix-rounding' })
-    expect(text()).toBe('Fix checkout total rounding storefront fix-rounding')
+    expect(text()).toBe('storefront Fix checkout total rounding fix-rounding')
   })
 
   it('leaves the repo out in a folder that is not a git repository', () => {
     const { text } = renderCrumb({}, { is_git_repo: false, branch: null })
-    expect(text()).toBe('Fix checkout total rounding storefront')
+    expect(text()).toBe('storefront Fix checkout total rounding')
   })
 
   it('puts the title in bold, full ink, and shortens a long folder or branch before it', () => {
@@ -70,7 +70,7 @@ describe('HeaderCrumb', () => {
   it('says which session started it, and that name opens it', () => {
     const onOpenParent = mock(() => {})
     const { text } = renderCrumb({ parentSessionId: 'parent-1', onOpenParent })
-    expect(text()).toBe('Fix checkout total rounding fromPlan the checkout storefront main')
+    expect(text()).toBe('storefront Fix checkout total rounding fromPlan the checkout main')
     fireEvent.click(screen.getByRole('button', { name: 'Open Plan the checkout, which started this session' }))
     expect(onOpenParent).toHaveBeenCalledTimes(1)
   })

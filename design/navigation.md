@@ -100,7 +100,7 @@ phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
 ## Header
 
 **Header.** Desktop: the sidebar's buttons on the left while the sidebar is
-hidden, then the session's name in bold and its workspace and branch, muted; the Canvas button in the corner. The command palette has no
+hidden, then the workspace, muted, the session's name in bold and the branch, muted; the Canvas button in the corner. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
 title. A delegated session's title starts with its handle, `<profile>#n` (`media#1`; `agent#1` when it

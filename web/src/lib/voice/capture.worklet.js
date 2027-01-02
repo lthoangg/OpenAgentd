@@ -2,8 +2,10 @@
  * The microphone as the speech engine takes it: 16 kHz mono in 80 ms
  * pieces, each with its loudness for the level bars. Resampled here from the
  * device's own rate, since a 16 kHz AudioContext on a 48 kHz microphone is
- * silent on some setups. Plain JavaScript: an AudioWorklet module is loaded
- * by address, so the bundler ships this file as it is.
+ * silent on some setups. Any message stops it: it hands over the piece it
+ * was filling, then ``null``, and takes no more sound. Plain JavaScript: an
+ * AudioWorklet module is loaded by address, so the bundler ships this file
+ * as it is.
  */
 const RATE = 16000
 const PIECE = 1280
@@ -17,9 +19,12 @@ class Capture extends AudioWorkletProcessor {
     this.at = 0
     this.lastRaw = 0
     this.lastSmooth = 0
+    this.stopped = false
+    this.port.onmessage = () => this.stop()
   }
 
   process([input]) {
+    if (this.stopped) return false
     const raw = input[0]
     if (!raw) return true
     const step = sampleRate / RATE
@@ -46,13 +51,25 @@ class Capture extends AudioWorkletProcessor {
 
   push(sample) {
     this.piece[this.filled++] = sample
-    if (this.filled < PIECE) return
+    if (this.filled === PIECE) this.send()
+  }
+
+  send() {
+    const pcm = this.filled === PIECE ? this.piece : this.piece.slice(0, this.filled)
     let sum = 0
-    for (const value of this.piece) sum += value * value
-    const pcm = this.piece
+    for (const value of pcm) sum += value * value
     this.piece = new Float32Array(PIECE)
     this.filled = 0
-    this.port.postMessage({ pcm, level: Math.sqrt(sum / PIECE) }, [pcm.buffer])
+    this.port.postMessage({ pcm, level: Math.sqrt(sum / pcm.length) }, [pcm.buffer])
+  }
+
+  stop() {
+    if (this.stopped) return
+    this.stopped = true
+    // The last input sample waited for the one after it.
+    for (; this.at < 0; this.at += sampleRate / RATE) this.push(this.lastSmooth)
+    if (this.filled > 0) this.send()
+    this.port.postMessage(null)
   }
 }
 

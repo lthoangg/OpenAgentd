@@ -14,6 +14,8 @@ this device and writes it into the message box as it is spoken.
   word rises in, a corrected one fades (not under reduced motion).
 - Escape, or × in the "+"'s place on a phone, puts the draft back; ⌘Z right after a dictation takes it all back.
 - Send while talking waits for the last words, then sends them.
+- A model still loading after 30 s of sound turns the microphone off; the words
+  kept are written once it loads, and a card says the message was cut short.
 - Settings → Voice: languages (download, remove) and the microphone.
 
 ## How to get to it (user POV)

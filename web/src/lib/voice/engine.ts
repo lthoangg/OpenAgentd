@@ -61,7 +61,7 @@ type EngineEvent =
 const ERROR_BYTES = 512
 /** The engine's default width of its second pass. */
 const BEAM = 0
-/** Half the processor time for the same accuracy, on every device. */
+/** A narrower search while a sentence is still open; its end gets the full one. */
 const LOW_CPU = 1
 
 const toWord = ({ text, join }: EngineWord): SpokenWord => ({ text, join: join === true })

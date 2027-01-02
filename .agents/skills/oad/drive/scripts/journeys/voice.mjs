@@ -119,7 +119,30 @@ export default async function voice({ page, expect, step, phone, newSessionInDem
     await expect(box).toHaveValue("")
   })
 
+  await step("a model that loads for over 30 s ends the dictation, and its words stay with the reason", async () => {
+    let load
+    const held = new Promise((resolve) => { load = resolve })
+    await page.route("**/tinyasr*.bin*", async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.reload() // a page that holds no engine yet
+    await newSessionInDemo()
+    await talk.click()
+    // Stop shows while the microphone still opens; the clock runs once sound comes in.
+    await expect(page.getByRole("group", { name: "Voice input" })).toContainText("0:01")
+    await say("Keep every word of this sentence.")
+    await expect(page.getByRole("button", { name: "Finishing the last words" })).toBeVisible({ timeout: 40_000 })
+    await expect.poll(() => page.evaluate(() => window.__microphone.readyState)).toBe("ended")
+    await expect(box).toHaveValue("")
+    load()
+    await expect(page.getByRole("alert").filter({ hasText: "Your message was cut short" })).toBeVisible({ timeout: 30_000 })
+    await expect(box).toHaveValue(/^Keep every word of this sentence\.$/i)
+  })
+
   await step("a refused microphone says so at the button", async () => {
+    await page.keyboard.press("Escape")
+    await box.fill("")
     await page.evaluate(() => { window.__denied = true })
     await talk.click()
     await expect(page.getByRole("alert").filter({ hasText: "The microphone is not allowed" })).toBeVisible()

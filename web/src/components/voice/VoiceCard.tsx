@@ -23,6 +23,7 @@ const FAILURES: Record<VoiceFailure, { title: string; body: string; retry: boole
   'no-microphone': { title: 'No microphone found', body: 'Connect one, then try again.', retry: true },
   busy: { title: 'The microphone is in use', body: 'Another app may be holding it. Close that app, then try again.', retry: true },
   silent: { title: "OpenAgentd can't hear you", body: "No sound comes from the microphone. Check the sound input in the system's settings, then try again. What was heard so far is in the message.", retry: true },
+  'slow-model': { title: 'Your message was cut short', body: 'The speech model took too long to load, so the microphone went off. What you said until then is in the message.', retry: true },
   engine: { title: 'Speech recognition stopped', body: 'What was heard so far is in the message.', retry: true },
 }
 

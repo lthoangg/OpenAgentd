@@ -3,7 +3,9 @@
  * model, joined. Loaded on the first use of the microphone button.
  *
  * Recording starts before the model is ready: the pieces wait here and go
- * to the engine once it is, so the first words are never lost. A segment is
+ * to the engine once it is, so the first words are never lost. When the wait
+ * is full the microphone goes off; the words kept are still written, and the
+ * dictation ends as ``slow-model``, never as if it were whole. A segment is
  * a run of speech the engine answers as one text; ``next`` ends one and
  * opens another (another language, or after an edit) with the microphone
  * still on. Audio goes to the worker and nowhere else.
@@ -25,6 +27,8 @@ const QUIET_MS = 60_000
 const NO_SOUND_MS = 3_000
 /** Pieces kept while a model loads: 30 s of speech. */
 const MAX_WAITING = 375
+/** The audio thread hands over its last piece within a few ms; one that does not answer must not keep the microphone on. */
+const LAST_PIECE_MS = 250
 
 export interface DictationEvents {
   /** Sound comes in: the microphone is on. */
@@ -32,7 +36,7 @@ export interface DictationEvents {
   onHeard: (heard: SegmentHeard) => void
   /** Loudness, 0 to 1, about 12 times a second. */
   onLevel: (level: number) => void
-  /** Nobody spoke for a while, or the microphone went away: time to finish. */
+  /** Nobody spoke for a while, the microphone went away, or a slow model filled the wait: time to finish. */
   onQuiet: () => void
   /** Every word was heard; nothing comes after it. */
   onDone: () => void
@@ -45,7 +49,7 @@ export interface Dictation {
   /** The segment words are taken from now. */
   segment: () => number
   next: (language: VoiceLanguage) => void
-  /** Microphone off; the last words follow, then ``onDone``. */
+  /** Microphone off; the last words follow, then ``onDone`` (``onFail`` when a slow model cut them short). */
   finish: () => void
   /** Microphone off, and nothing more is reported. */
   cancel: () => void
@@ -114,6 +118,12 @@ interface Piece {
   level: number
 }
 
+interface Microphone {
+  close: () => void
+  /** Take no more sound; resolves once every piece up to now was handed over. */
+  drain: () => Promise<void>
+}
+
 function microphoneFailure(error: unknown): VoiceFailure {
   const name = error instanceof DOMException ? error.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'denied'
@@ -122,8 +132,7 @@ function microphoneFailure(error: unknown): VoiceFailure {
   return 'engine'
 }
 
-/** Open the microphone; returns what closes it. */
-async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) => void, onLost: () => void, onBroken: () => void): Promise<() => void> {
+async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) => void, onLost: () => void, onBroken: () => void): Promise<Microphone> {
   if (!window.isSecureContext) throw new VoiceError('insecure')
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') throw new VoiceError('unsupported')
   let stream: MediaStream
@@ -146,10 +155,23 @@ async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) =
     }
     void context.close().catch(() => undefined)
   }
+  let drain: Microphone['drain']
   try {
     await context.audioWorklet.addModule(new URL('./capture.worklet.js?no-inline', import.meta.url))
     const capture = new AudioWorkletNode(context, 'oa-voice-capture', { channelCount: 1, channelCountMode: 'explicit' })
-    capture.port.onmessage = ({ data }: MessageEvent<Piece>) => onPiece(data)
+    let drained = () => {}
+    capture.port.onmessage = ({ data }: MessageEvent<Piece | null>) => {
+      if (data) onPiece(data)
+      else drained()
+    }
+    drain = () => new Promise((resolve) => {
+      const late = setTimeout(resolve, LAST_PIECE_MS)
+      drained = () => {
+        clearTimeout(late)
+        resolve()
+      }
+      capture.port.postMessage(null)
+    })
     context.createMediaStreamSource(stream).connect(capture)
     // It writes no sound; connected so every engine keeps it running.
     capture.connect(context.destination)
@@ -159,7 +181,7 @@ async function openMicrophone(deviceId: string | null, onPiece: (piece: Piece) =
     throw error
   }
   for (const track of stream.getTracks()) track.onended = onLost
-  return close
+  return { close, drain }
 }
 
 /** Loudness as the eye expects it: quiet speech already moves the bars. */
@@ -179,8 +201,12 @@ export function startDictation({ language, microphone, events }: {
   let ready = false
   let waiting: Float32Array<ArrayBuffer>[] = []
   let finishing = false
+  /** After ``finishing``: every piece was handed over, and the microphone is off. */
+  let drained = false
+  /** The wait for the model was full before the speech was over. */
+  let cutShort = false
   let over = false
-  let closeMicrophone: (() => void) | null = null
+  let mic: Microphone | null = null
   let quiet: ReturnType<typeof setTimeout> | undefined
   let deaf: ReturnType<typeof setTimeout> | undefined
   let live = false
@@ -190,8 +216,8 @@ export function startDictation({ language, microphone, events }: {
     over = true
     clearTimeout(quiet)
     clearTimeout(deaf)
-    closeMicrophone?.()
-    closeMicrophone = null
+    mic?.close()
+    mic = null
     engine.worker.onmessage = null
     engine.worker.onerror = null
     restEngine()
@@ -214,6 +240,20 @@ export function startDictation({ language, microphone, events }: {
     deaf = setTimeout(() => fail('silent'), NO_SOUND_MS)
   }
 
+  /** The engine finishes once it has the model and all the sound, whichever comes last. */
+  const finishSegment = () => {
+    if (ready && drained) post(engine, { type: 'finish', segment })
+  }
+
+  const stopMicrophone = async (open: Microphone) => {
+    await open.drain()
+    if (over) return
+    open.close()
+    mic = null
+    drained = true
+    finishSegment()
+  }
+
   const open = (spoken: VoiceLanguage) => {
     const mine = segment
     ready = false
@@ -228,7 +268,7 @@ export function startDictation({ language, microphone, events }: {
       for (const pcm of waiting) post(engine, { type: 'audio', segment, pcm }, [pcm.buffer])
       waiting = []
       ready = true
-      if (finishing) post(engine, { type: 'finish', segment })
+      finishSegment()
     }).catch((error: unknown) => fail('engine', error))
   }
 
@@ -246,30 +286,38 @@ export function startDictation({ language, microphone, events }: {
     events.onHeard({ segment: data.segment, heard: data.heard, final: data.final })
     if (finishing && data.final && data.segment === segment) {
       end()
-      events.onDone()
+      if (cutShort) events.onFail('slow-model')
+      else events.onDone()
     }
   }
   engine.worker.onerror = (event) => fail('engine', event.message)
 
   open(language)
   openMicrophone(microphone, ({ pcm, level }) => {
-    if (over || finishing) return
-    expectSound()
-    if (!live) {
-      live = true
-      stillSpeaking()
-      events.onLive()
+    if (over || drained) return
+    if (!finishing) {
+      expectSound()
+      if (!live) {
+        live = true
+        stillSpeaking()
+        events.onLive()
+      }
+      events.onLevel(shownLevel(level))
     }
-    events.onLevel(shownLevel(level))
     if (ready) post(engine, { type: 'audio', segment, pcm }, [pcm.buffer])
-    else if (waiting.length < MAX_WAITING) waiting.push(pcm)
-  }, () => { if (!over && !finishing) events.onQuiet() }, () => { if (!finishing) fail('silent') }).then((close) => {
-    if (over || finishing) {
-      close()
+    else waiting.push(pcm)
+    if (waiting.length >= MAX_WAITING && !finishing) {
+      cutShort = true
+      events.onQuiet()
+    }
+  }, () => { if (!over && !finishing) events.onQuiet() }, () => { if (!finishing) fail('silent') }).then((opened) => {
+    if (over) {
+      opened.close()
       return
     }
-    closeMicrophone = close
-    expectSound()
+    mic = opened
+    if (finishing) void stopMicrophone(opened)
+    else expectSound()
   }, (error: unknown) => fail(error instanceof VoiceError ? error.reason : 'engine', error))
 
   return {
@@ -285,9 +333,7 @@ export function startDictation({ language, microphone, events }: {
       finishing = true
       clearTimeout(quiet)
       clearTimeout(deaf)
-      closeMicrophone?.()
-      closeMicrophone = null
-      if (ready) post(engine, { type: 'finish', segment })
+      if (mic) void stopMicrophone(mic)
     },
     cancel() {
       if (over) return

@@ -299,4 +299,17 @@ describe('when it cannot listen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(session).not.toBeNull())
   })
+
+  it('keeps the words and does not send them when a slow model cut the speech short', async () => {
+    const onSubmit = mock(() => {})
+    render(<InputComposer onSubmit={onSubmit} />)
+    await talk()
+    await act(async () => session!.events.onQuiet())
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await hear('Run the tests and', '', { final: true })
+    await act(async () => session!.events.onFail('slow-model'))
+    expect((await screen.findByRole('alert')).textContent).toContain('Your message was cut short')
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(box().value).toBe('Run the tests and')
+  })
 })

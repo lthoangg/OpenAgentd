@@ -7,7 +7,7 @@
 import { defineMachine } from '@/utils/machine'
 
 /** Why the microphone or the engine could not run; ``VoiceCard`` words each. */
-export type VoiceFailure = 'insecure' | 'unsupported' | 'denied' | 'no-microphone' | 'busy' | 'silent' | 'engine'
+export type VoiceFailure = 'insecure' | 'unsupported' | 'denied' | 'no-microphone' | 'busy' | 'silent' | 'slow-model' | 'engine'
 
 export type DictationState =
   | { kind: 'off' }

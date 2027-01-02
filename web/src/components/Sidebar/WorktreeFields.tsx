@@ -9,6 +9,7 @@ import { MiddleCut } from '@/components/ui/text/middle-cut'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { worktreeNameSlug } from './utils'
 
 /** Names and branches are typed as code; 16px on a touch phone so iOS does not zoom. */
 const INPUT_CLASS = 'font-mono'
@@ -19,8 +20,7 @@ const VALUE_CLASS = 'block min-w-0 font-mono text-xs text-(--color-text)'
 
 /** The branch the server gives a worktree named ``name`` when none is sent (``worktrees.rs``: slug, then ``openagentd/``). */
 export function defaultWorktreeBranch(name: string): string {
-  const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/^-+|-+$/g, '')
-  return `openagentd/${slug || 'session'}`
+  return `openagentd/${worktreeNameSlug(name)}`
 }
 
 export function WorktreeFields({ source, name, branch, onNameChange, onBranchChange }: {

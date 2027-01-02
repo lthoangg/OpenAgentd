@@ -13,6 +13,7 @@ import { useMutation } from '@tanstack/react-query'
 import { discardCodingWorkspaceFile, revertCodingWorkspaceCommit, undoCodingWorkspaceLastCommit } from '@/api/client'
 import { outcomeHapticFeedback } from '@/lib/haptics'
 import { useToastStore } from '@/stores/useToastStore'
+import { errorMessage } from '@/utils/errors'
 
 import { NO_GIT_ACTION, gitActionsStep, type CommitAction } from './git-actions-state'
 
@@ -30,8 +31,6 @@ const COMMIT_DONE: Record<CommitAction['kind'], (action: CommitAction) => { titl
 }
 const COMMIT_FAILED: Record<CommitAction['kind'], string> = { undo: "Couldn't undo commit", revert: "Couldn't revert commit" }
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
-
 export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged }: GitActionsOptions) {
   const pushToast = useToastStore((s) => s.push)
   const [gitActions, sendGitAction] = useReducer(gitActionsStep, NO_GIT_ACTION)
@@ -47,7 +46,7 @@ export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged
     },
     onError: (err, action) => {
       outcomeHapticFeedback('error')
-      pushToast({ tone: 'error', title: COMMIT_FAILED[action.kind], description: errorText(err) })
+      pushToast({ tone: 'error', title: COMMIT_FAILED[action.kind], description: errorMessage(err) })
     },
   })
 
@@ -66,7 +65,7 @@ export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged
       onWorkingTreeChanged()
     } catch (err) {
       outcomeHapticFeedback('error')
-      pushToast({ tone: 'error', title: "Couldn't discard changes", description: errorText(err) })
+      pushToast({ tone: 'error', title: "Couldn't discard changes", description: errorMessage(err) })
     }
   }
 

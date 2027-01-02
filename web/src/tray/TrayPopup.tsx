@@ -5,6 +5,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { Plug, RefreshCw, WifiOff } from 'lucide-react'
 import { Mark, Name } from '@/components/brand/Logo'
 import { useShellEvent } from '@/hooks/use-shell-event'
+import { errorMessage } from '@/utils/errors'
 import { ProviderGroupView, ProviderSkeleton } from './ProviderList'
 import { ServerPicker } from './ServerPicker'
 import { groupProviders } from './providerGroups'
@@ -34,10 +35,6 @@ const ACTIONS: Array<{ action: TrayAction; label: string; key?: string }> = [
 
 function runAction(action: TrayAction) {
   void invoke(ACTION_COMMAND, { action })
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
 }
 
 /** What the popup calls a picker option: Auto goes by the server it stands for. */
@@ -107,7 +104,7 @@ export function TrayPopup() {
         setSelectedServer(result.selected_server_id)
       }
     } catch (err) {
-      move({ type: 'failed', n, reason: errorText(err) })
+      move({ type: 'failed', n, reason: errorMessage(err) })
     }
   }, [move])
   const load = useCallback((force = false) => request({ type: 'read', force }), [request])

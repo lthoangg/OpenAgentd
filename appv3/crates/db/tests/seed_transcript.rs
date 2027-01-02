@@ -114,7 +114,10 @@ fn seed_transcript() {
                         _ if i == turns - 1 => format!("Final turn {mark}\n\n{}", section("Final")),
                         0 => format!("Step {i}: done."),
                         1 => vec![format!("Step {i}. {}", "The billing module rounds once, at the invoice, and keeps four decimals before that. ".repeat(8)); 14].join("\n\n"),
-                        2 => format!("Step {i}\n\n| file | owner | before | after | status | note |\n|---|---|---|---|---|---|\n{}", "| billing/rounding.rs | payments | 1.2345 | 1.23 | open | keeps four decimals until the total |\n".repeat(18)),
+                        2 => format!(
+                            "Step {i}\n\n| file | owner | before | after | status | note |\n|---|---|---|---|---|---|\n{}",
+                            "| billing/rounding.rs | payments | 1.2345 | 1.23 | open | keeps four decimals until the total |\n".repeat(18)
+                        ),
                         3 => section(&format!("Step {i}")),
                         _ => format!("![Screen {i}](shots/{i}.png)\n\nStep {i}"),
                     };

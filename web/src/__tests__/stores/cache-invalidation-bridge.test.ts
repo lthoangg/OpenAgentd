@@ -32,15 +32,12 @@ function makeMockClient() {
 }
 
 describe('applyCacheInvalidations', () => {
-  it('maps `coding_workspace` event to files, Preview pages, changed paths, every diff body and status', () => {
+  it('maps `coding_workspace` event to files, changed paths, every diff body and status', () => {
     const client = makeMockClient()
     applyCacheInvalidations(client, [
       { kind: 'coding_workspace', workspace: '/Users/me/proj' },
     ])
-    expect(client.invalidateQueries).toHaveBeenCalledTimes(5)
-    expect(client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: queryKeys.coding.pages('/Users/me/proj'),
-    })
+    expect(client.invalidateQueries).toHaveBeenCalledTimes(4)
     expect(client.invalidateQueries).toHaveBeenCalledWith({
       queryKey: queryKeys.coding.files('/Users/me/proj'),
     })

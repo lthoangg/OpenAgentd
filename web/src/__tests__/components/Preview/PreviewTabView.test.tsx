@@ -36,9 +36,7 @@ mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => isMobile, MOBILE_Q
 const originalFetch = globalThis.fetch
 let previewBodies: Record<string, unknown>[] = []
 let workspaceFiles: { path: string; mtime: number }[] = []
-// What `GET /api/preview/pages` answers, most recently changed first.
-let workspacePages: string[] = []
-// Workspace paths the preview API answers as "not a file".
+// Workspace paths the server answers as "not a file".
 let missingPaths = new Set<string>()
 // Workspace paths whose preview answer waits until released (a slow start).
 let heldPaths = new Map<string, Promise<void>>()
@@ -60,7 +58,6 @@ beforeEach(() => {
   useToastStore.setState({ toasts: [] })
   isMobile = false
   previewBodies = []
-  workspacePages = []
   workspaceFiles = []
   missingPaths = new Set()
   heldPaths = new Map()
@@ -79,7 +76,11 @@ beforeEach(() => {
       const path = body.path ? `/${String(body.path)}` : '/pricing'
       return new Response(JSON.stringify({ id: 'p1', workspace: WS, kind: body.path ? 'file' : 'url', target: body.path ? WS : 'http://localhost:5173', port: 52011, origin: ORIGIN, path, url: `${ORIGIN}${path}`, console_errors: 0 }))
     }
-    if (url.includes('/api/preview/pages?')) return new Response(JSON.stringify({ truncated: false, pages: workspacePages.map((path) => ({ path, mtime: 1 })) }))
+    if (url.includes('/workspace/files/stat?')) {
+      const path = new URL(url, 'http://localhost').searchParams.get('path') ?? ''
+      if (missingPaths.has(path)) return new Response(null, { status: 404 })
+      return new Response(JSON.stringify({ path, name: path.split('/').pop(), size: 1, mtime: 1, mime: 'text/html' }))
+    }
     if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WS, truncated: false, files: workspaceFiles }))
     return new Response(null, { status: 404 })
   }) as typeof fetch
@@ -406,7 +407,7 @@ describe('PreviewTabView', () => {
     fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'TypeError: x is undefined', url: '/', ts: 0 }, { level: 'log', message: 'hi', url: '/', ts: 0 }] })
     fireEvent.click(await screen.findByRole('button', { name: 'Open the console: 1 error' }))
     fireEvent.click(within(screen.getByRole('region', { name: 'Preview console' })).getByRole('button', { name: 'Send to agent' }))
-    expect(onSendText).toHaveBeenCalledWith('The page http://localhost:5173/pricing in the Preview tab logged this error:\n\n```text\nTypeError: x is undefined\n```')
+    expect(onSendText).toHaveBeenCalledWith('The page http://localhost:5173/pricing logged this error:\n\n```text\nTypeError: x is undefined\n```')
   })
 
   it('opens the console on All when the page logged no error, and filters to warnings', async () => {
@@ -532,7 +533,6 @@ describe('PreviewTabView', () => {
   })
 
   it('with no page to offer, asks the agent to start the server instead of leaving a dead end', async () => {
-    workspacePages = []
     const onSendText = mock((..._args: unknown[]) => {})
     const { frameWindow } = await renderView(undefined, undefined, undefined, undefined, onSendText)
     fromPage(frameWindow, { type: 'ready', path: '/', title: 'Waiting for localhost:5173', status: 'down' })
@@ -544,12 +544,12 @@ describe('PreviewTabView', () => {
   })
 
   it('offers pages to open when nothing runs at the address, and opens the one chosen', async () => {
-    workspacePages = ['docs/site.html']
+    localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
     const { frameWindow, onOpenTarget } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Waiting for localhost:5173', status: 'down' })
     const pages = await screen.findByRole('navigation', { name: 'Pages to open' })
-    fireEvent.click(await within(pages).findByRole('button', { name: 'Open docs/site.html' }))
-    await waitFor(() => expect(onOpenTarget).toHaveBeenCalledWith({ kind: 'file', path: 'docs/site.html' }))
+    fireEvent.click(await within(pages).findByRole('button', { name: 'Open localhost:3000/admin' }))
+    await waitFor(() => expect(onOpenTarget).toHaveBeenCalledWith({ kind: 'url', url: 'http://localhost:3000/admin' }))
   })
 
   it('a coming back whose listener never answers does not block the next one', async () => {
@@ -763,7 +763,7 @@ describe('PreviewTabView', () => {
     await renderView()
     expect(document.querySelector('[data-frame-caption]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Device size' }))
-    fireEvent.click(await screen.findByRole('option', { name: /^Mobile/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /^Phone/ }))
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
   })
 
@@ -781,7 +781,7 @@ describe('PreviewTabView', () => {
 
   it('gives the size label room by the panel\'s width, not the window\'s', async () => {
     await renderView()
-    const label = Array.from(screen.getByRole('button', { name: 'Device size' }).querySelectorAll('span')).find((span) => span.textContent === 'Responsive' && span.children.length === 0) as HTMLElement
+    const label = Array.from(screen.getByRole('button', { name: 'Device size' }).querySelectorAll('span')).find((span) => span.textContent === 'Fit the panel' && span.children.length === 0) as HTMLElement
     expect(label.className).toContain('@lg:inline')
     expect(label.className).not.toContain('sm:inline')
     expect(label.closest('[data-preview-toolbar]')?.className).toContain('@container')
@@ -925,18 +925,13 @@ describe('PreviewTabView', () => {
     expect((onSendComments.mock.calls[0][0] as DesignFeedback).items[0].source).toBe('@web/src/Pricing.tsx#L42-L71')
   })
 
-  it('asks for the file path for workspace file previews', async () => {
-    const { iframe } = await renderView({ kind: 'file', path: 'designs/landing.html' })
-    expect(previewBodies[0]).toEqual({ workspace: WS, path: 'designs/landing.html' })
-    expect(iframe.getAttribute('src')).toBe(`${ORIGIN}/designs/landing.html`)
-  })
-
   describe('address bar', () => {
     it('opens a workspace file typed in a dev-server tab in its own tab', async () => {
       const { onOpenTarget } = await renderView()
       enterAddress('./web/.preview/index.html')
       await waitFor(() => expect(onOpenTarget).toHaveBeenCalledWith({ kind: 'file', path: 'web/.preview/index.html' }))
-      expect(previewBodies.at(-1)).toEqual({ workspace: WS, path: 'web/.preview/index.html' })
+      // The tab's own page stays as it was.
+      expect(previewBodies).toHaveLength(1)
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
@@ -988,50 +983,35 @@ describe('PreviewTabView', () => {
       expect(previewBodies.filter((b) => 'path' in b)).toHaveLength(0)
     })
 
-    it('suggests recent addresses and the workspace\'s pages when the field is focused', async () => {
+    it('suggests the addresses this session mentioned, then recent ones, when the field is focused', async () => {
       localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
-      workspacePages = ['index.html', 'docs/mockup.html']
-      const { onOpenTarget } = await renderView()
-      const address = screen.getByRole('textbox', { name: 'Preview address' })
-      expect(screen.queryByRole('listbox')).toBeNull()
-      fireEvent.focus(address)
-      const list = await screen.findByRole('listbox', { name: 'Suggested addresses' })
-      await waitFor(() => expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.getAttribute('aria-label'))).toEqual(['localhost:3000/admin', 'index.html', 'docs/mockup.html']))
-      expect(list.textContent).toContain('Recent')
-      expect(list.textContent).toContain('Pages in this workspace')
-
-      fireEvent.click(screen.getByRole('option', { name: 'docs/mockup.html' }))
-      await waitFor(() => expect(onOpenTarget).toHaveBeenCalledWith({ kind: 'file', path: 'docs/mockup.html' }))
-      expect(screen.queryByRole('listbox')).toBeNull()
-    })
-
-    it('puts the pages this session mentioned first, by name with their folder apart', async () => {
       useAgentStore.setState({
         _workspace: WS,
         leadName: 'code',
-        agentStreams: { code: { blocks: [{ id: 't1', type: 'text', content: 'Open [the mockup](.agents/plans/p/mockup.html).' }], currentBlocks: [] } as unknown as AgentStream },
+        agentStreams: { code: { blocks: [{ id: 't1', type: 'text', content: 'The docs are on http://localhost:4000/docs.' }], currentBlocks: [] } as unknown as AgentStream },
       })
       try {
-        // The server lists it too (an ignored folder): it shows once, as mentioned.
-        workspacePages = ['.agents/plans/p/mockup.html', 'index.html']
-        await renderView()
+        const { onOpenTarget } = await renderView()
+        expect(screen.queryByRole('listbox')).toBeNull()
         fireEvent.focus(screen.getByRole('textbox', { name: 'Preview address' }))
         const list = await screen.findByRole('listbox', { name: 'Suggested addresses' })
-        await waitFor(() => expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.getAttribute('aria-label'))).toEqual(['.agents/plans/p/mockup.html', 'index.html']))
+        expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.getAttribute('aria-label'))).toEqual(['localhost:4000/docs', 'localhost:3000/admin'])
         expect(list.textContent).toContain('Mentioned in this session')
-        expect(screen.getByRole('option', { name: '.agents/plans/p/mockup.html' }).textContent).toBe('mockup.html.agents/plans/p/')
+        expect(list.textContent).toContain('Recent')
+        fireEvent.click(screen.getByRole('option', { name: 'localhost:4000/docs' }))
+        await waitFor(() => expect(onOpenTarget).toHaveBeenCalledWith({ kind: 'url', url: 'http://localhost:4000/docs' }))
+        expect(screen.queryByRole('listbox')).toBeNull()
       } finally {
         useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })
       }
     })
 
     it('filters the suggestions while typing, and chooses with the arrow keys and Enter', async () => {
-      localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
-      workspacePages = ['index.html', 'docs/mockup.html']
+      localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin', 'http://localhost:4000/docs']))
       const { onOpenTarget } = await renderView()
       const address = screen.getByRole('textbox', { name: 'Preview address' })
       fireEvent.focus(address)
-      await screen.findByRole('option', { name: 'index.html' })
+      await screen.findByRole('option', { name: 'localhost:4000/docs' })
       fireEvent.change(address, { target: { value: 'admin' } })
       await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['localhost:3000/admin']))
       fireEvent.keyDown(address, { key: 'ArrowDown' })
@@ -1052,20 +1032,12 @@ describe('PreviewTabView', () => {
 
     it('on a phone, opens the suggestions upward from the pill in thumb-sized rows', async () => {
       isMobile = true
-      workspacePages = ['index.html']
+      localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
       await renderView()
       fireEvent.focus(screen.getByRole('textbox', { name: 'Preview address' }))
-      const option = await screen.findByRole('option', { name: 'index.html' })
+      const option = await screen.findByRole('option', { name: 'localhost:3000/admin' })
       expect(option.className).toContain('min-h-11')
       expect(screen.getByRole('listbox').className).toContain('bottom-full')
-    })
-
-    it('navigates in place when a file tab is given another workspace file', async () => {
-      const { frameWindow, commands, onOpenTarget } = await renderView({ kind: 'file', path: 'designs/landing.html' })
-      fromPage(frameWindow, { type: 'ready', path: '/designs/landing.html', title: 'Landing', status: 'ok' })
-      enterAddress(`${WS}/designs/pricing.html`)
-      await waitFor(() => expect(commands).toContainEqual(expect.objectContaining({ type: 'navigate', path: '/designs/pricing.html' })))
-      expect(onOpenTarget).not.toHaveBeenCalled()
     })
   })
 

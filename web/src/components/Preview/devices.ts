@@ -9,8 +9,8 @@ export interface DevicePreset {
 }
 
 export const DEVICE_PRESETS: readonly DevicePreset[] = [
-  { id: 'responsive', label: 'Responsive', width: null, height: null },
-  { id: 'mobile', label: 'Mobile', width: 390, height: 844 },
+  { id: 'responsive', label: 'Fit the panel', width: null, height: null },
+  { id: 'mobile', label: 'Phone', width: 390, height: 844 },
   { id: 'tablet', label: 'Tablet', width: 768, height: 1024 },
   { id: 'desktop', label: 'Desktop', width: 1440, height: 900 },
 ]
@@ -38,10 +38,10 @@ export function fitScale(size: { width: number; height: number } | null, availab
   return Math.min(1, available.width / size.width, available.height / size.height)
 }
 
-/** "Mobile 390×844", or "Responsive 812×640" for the fill mode. */
+/** "Phone 390×844", or "812×640" for a page that fills the panel. */
 export function deviceLabel(preset: DevicePreset, size: { width: number; height: number } | null, fallback: { width: number; height: number }): string {
   const s = size ?? fallback
-  return `${preset.label} ${Math.round(s.width)}×${Math.round(s.height)}`
+  return `${size ? `${preset.label} ` : ''}${Math.round(s.width)}×${Math.round(s.height)}`
 }
 
 /** "390 × 844 · 62%": a framed page's real size and the scale it is drawn at (left out at full size). */

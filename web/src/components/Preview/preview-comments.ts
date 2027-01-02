@@ -140,7 +140,7 @@ export function consoleErrorsForChat(errors: readonly string[], address: string)
   const more = errors.length - shown.length
   const fence = shown.some((e) => e.includes('```')) ? '````' : '```'
   return [
-    `The page ${address} in the Preview tab logged ${errors.length === 1 ? 'this error' : `these errors${more ? ` (the last ${shown.length} of ${errors.length})` : ''}`}:`,
+    `The page ${address} logged ${errors.length === 1 ? 'this error' : `these errors${more ? ` (the last ${shown.length} of ${errors.length})` : ''}`}:`,
     '',
     `${fence}text`,
     ...shown,

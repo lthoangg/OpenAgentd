@@ -7,8 +7,8 @@ lines near view are drawn, and Find in file / Find in diff reach the rest.
 
 - A file tab: line numbers, line selection and line comments, a cited
   `path:line` opening there.
-- Find in file and Find in diff (the toolbar's search button, or ⌘F / Ctrl+F
-  with the view focused).
+- Find in file and Find in diff (the toolbar's search button, in ⋯ for a table
+  or a page's source, or ⌘F / Ctrl+F with the view focused).
 - A diff tab: one file's whole diff, unified or side by side (desktop).
 - A .csv, .tsv or .psv file opens as a table (`table-files`), with Source beside
   it; a cited `path:line` opens Source.

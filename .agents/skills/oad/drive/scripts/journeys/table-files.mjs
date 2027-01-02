@@ -60,7 +60,11 @@ export default async function tableFiles({ page, expect, step, phone, newSession
   })
 
   await step("Find reaches a far row and column, and the header stays in view", async () => {
-    await act("button", "Find in file")
+    if (phone) await act("button", "Find in file")
+    else {
+      await panel.getByRole("button", { name: "File actions" }).click()
+      await page.getByRole("menuitem", { name: "Find in file" }).click()
+    }
     await panel.getByRole("searchbox", { name: "Find in file" }).fill(`needle-${run}`)
     await expect(panel.getByRole("status")).toHaveText("1 of 1")
     const table = panel.getByRole("table", { name: long })

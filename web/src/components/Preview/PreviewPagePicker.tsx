@@ -1,18 +1,15 @@
 /**
  * What the Preview tab shows when its page cannot be: nothing answers at the
- * address, or the page could not be opened. It says why, then lists pages to
- * open instead, in the address field's order (the chat's pages, recent ones,
- * the workspace's HTML pages), so the tab is never a dead end. With none
- * to offer, a server that is down can be handed to the agent to start (a
- * phone has no terminal of its own to start one in).
+ * address, or the page could not be opened. It says why, offers to have the
+ * agent start a server that is down (a phone has no terminal of its own to
+ * start one in), and lists other addresses to open, in the address field's
+ * order, so the tab is never a dead end.
  */
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { listWorkspacePages, recentPreviewUrls } from '@/api/preview'
+import { recentPreviewUrls } from '@/api/preview'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
-import { queryKeys } from '@/queries/keys'
 import { cn } from '@/lib/utils'
 import { chatMentionedPages } from './preview-mentions'
 import { addressSuggestions } from './preview-suggestions'
@@ -39,21 +36,14 @@ export function PreviewPagePicker({ workspace, current, title, body, onPick, onA
   /** Puts a request to start the server in the composer. */
   onAskAgent?: () => void
 }) {
-  const pages = useQuery({
-    queryKey: queryKeys.coding.pages(workspace),
-    queryFn: ({ signal }) => listWorkspacePages(workspace, signal),
-    staleTime: 5_000,
-  })
-  const pageData = pages.data
   const rows = useMemo(
     () => addressSuggestions({
       mentioned: chatMentionedPages(workspace),
       recent: recentPreviewUrls(workspace),
-      pages: pageData?.pages.map((p) => p.path) ?? [],
       query: '',
       current,
     }).filter((row) => !downHost || !onHost(row.value, downHost)).slice(0, MAX_ROWS),
-    [workspace, current, pageData, downHost],
+    [workspace, current, downHost],
   )
 
   return (
@@ -63,7 +53,7 @@ export function PreviewPagePicker({ workspace, current, title, body, onPick, onA
         body={body}
         action={(
           <>
-            {rows.length === 0 && onAskAgent && pageData && (
+            {onAskAgent && (
               <Button type="button" variant="secondary" onClick={onAskAgent}>Ask the agent to start it</Button>
             )}
             {rows.length > 0 && (
@@ -72,13 +62,8 @@ export function PreviewPagePicker({ workspace, current, title, body, onPick, onA
                 <ul className="rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-1">
                   {rows.map((row) => (
                     <li key={`${row.group}:${row.value}`}>
-                      <button type="button" title={row.title} aria-label={`Open ${row.title}`} onClick={() => onPick(row.value)} className={cn(MENU_ITEM_CLASS, 'w-full pointer-coarse:min-h-9')}>
-                        <span className="max-w-full shrink-0 truncate">{row.label}</span>
-                        {row.folder && (
-                          <span dir="rtl" className="min-w-0 shrink-[100] truncate text-left text-(--color-text-muted)">
-                            <bdi>{row.folder}</bdi>
-                          </span>
-                        )}
+                      <button type="button" title={row.label} aria-label={`Open ${row.label}`} onClick={() => onPick(row.value)} className={cn(MENU_ITEM_CLASS, 'w-full pointer-coarse:min-h-9')}>
+                        <span className="truncate">{row.label}</span>
                       </button>
                     </li>
                   ))}

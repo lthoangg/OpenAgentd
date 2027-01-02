@@ -241,6 +241,16 @@ describe('memory', () => {
     expect(last.active).toBe('file:x.ts')
   })
 
+  it('brings a workspace page back from a Preview tab as its file tab, once', () => {
+    const page = (path: string): DockTab => ({ id: `preview:file:${path}`, type: 'preview', title: path, target: { kind: 'file', path }, navKey: 0 }) as unknown as DockTab
+    const site: DockTab = { id: 'preview:url:http://localhost:3000', type: 'preview', title: 'app', target: { kind: 'url', url: 'http://localhost:3000' }, navKey: 0 }
+    const open = page('docs/a.html')
+    const restored = restoreDockStrip({ v: 3, tabs: [site, open, file('b.html'), page('b.html')], active: open.id, preview: null })!
+    expect(restored.tabs.map((tab) => tab.id)).toEqual([BROWSER_TAB_ID, 'file:docs/a.html', 'file:b.html'])
+    expect(restored.active).toBe('file:docs/a.html')
+    expect(restored.tabs[1]).toMatchObject({ type: 'file', title: 'a.html', file: { path: 'docs/a.html', name: 'a.html' } })
+  })
+
   it('opens the one Git tab of before as Changes', () => {
     const saved = JSON.parse(JSON.stringify(serializeDockStrip(withTabs(REVIEW_TAB))))
     saved.tabs[0].title = 'Git'

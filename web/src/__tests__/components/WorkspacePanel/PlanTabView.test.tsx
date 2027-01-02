@@ -599,51 +599,39 @@ const VISUAL_PLAN: SessionPlan = {
 describe('PlanTabView — links, images and the Appendix', () => {
   beforeEach(() => localStorage.clear())
 
-  it('opens HTML attachments in Preview and other workspace files as file tabs', async () => {
+  it('opens every linked workspace file, HTML attachments too, as a file tab', async () => {
     workspaceFiles = ['.agents/plans/ship-it-0000abcd/mockup.html', '.agents/plans/ship-it-0000abcd/b.html', 'docs/notes.md']
     const onOpenFile = mock((..._args: unknown[]) => {})
-    const onOpenPreview = mock((..._args: unknown[]) => {})
-    renderTab({ plan: VISUAL_PLAN, onOpenFile, onOpenPreview, workspace: '/repo/project' })
+    renderTab({ plan: VISUAL_PLAN, onOpenFile, workspace: '/repo/project' })
 
     fireEvent.click(screen.getByRole('link', { name: 'mockup' }))
     fireEvent.click(screen.getByRole('link', { name: 'absolute mockup' }))
     fireEvent.click(screen.getByRole('link', { name: 'notes' }))
-    await waitFor(() => expect(onOpenFile).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(onOpenPreview).toHaveBeenCalledTimes(2))
-    expect(onOpenPreview.mock.calls.map(([path]) => String(path)).sort((a, b) => a.localeCompare(b))).toEqual(['.agents/plans/ship-it-0000abcd/b.html', '.agents/plans/ship-it-0000abcd/mockup.html'])
-    expect(onOpenFile.mock.calls.map(([path]) => path)).toEqual(['docs/notes.md'])
+    await waitFor(() => expect(onOpenFile).toHaveBeenCalledTimes(3))
+    expect(onOpenFile.mock.calls.map(([path]) => String(path)).sort((a, b) => a.localeCompare(b))).toEqual(['.agents/plans/ship-it-0000abcd/b.html', '.agents/plans/ship-it-0000abcd/mockup.html', 'docs/notes.md'])
     expect(screen.getByRole('link', { name: 'the site' }).getAttribute('target')).toBe('_blank')
   })
 
   it('opens a link written from the plan file, as GitHub reads it', async () => {
     workspaceFiles = ['.agents/plans/ship-it-0000abcd/mockup.html', '.agents/mockups/side.html']
-    const onOpenPreview = mock((..._args: unknown[]) => {})
+    const onOpenFile = mock((..._args: unknown[]) => {})
     const plan = { ...PLAN, content: '# Ship it\n\n[beside](ship-it-0000abcd/mockup.html) and [up](../mockups/side.html)' }
-    renderTab({ plan, onOpenPreview, workspace: '/repo/project' })
+    renderTab({ plan, onOpenFile, workspace: '/repo/project' })
 
     fireEvent.click(screen.getByRole('link', { name: 'beside' }))
     fireEvent.click(screen.getByRole('link', { name: 'up' }))
-    await waitFor(() => expect(onOpenPreview).toHaveBeenCalledTimes(2))
-    expect(onOpenPreview.mock.calls.map(([path]) => String(path)).sort((a, b) => a.localeCompare(b))).toEqual(['.agents/mockups/side.html', '.agents/plans/ship-it-0000abcd/mockup.html'])
+    await waitFor(() => expect(onOpenFile).toHaveBeenCalledTimes(2))
+    expect(onOpenFile.mock.calls.map(([path]) => String(path)).sort((a, b) => a.localeCompare(b))).toEqual(['.agents/mockups/side.html', '.agents/plans/ship-it-0000abcd/mockup.html'])
   })
 
   it('says so when a linked file is not in the workspace', async () => {
-    const onOpenPreview = mock((..._args: unknown[]) => {})
+    const onOpenFile = mock((..._args: unknown[]) => {})
     const plan = { ...PLAN, content: '# Ship it\n\n[gone](ship-it-0000abcd/gone.html)' }
-    renderTab({ plan, onOpenPreview, workspace: '/repo/project' })
+    renderTab({ plan, onOpenFile, workspace: '/repo/project' })
 
     fireEvent.click(screen.getByRole('link', { name: 'gone' }))
     await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['File not found']))
-    expect(onOpenPreview).not.toHaveBeenCalled()
-  })
-
-  it('opens an HTML attachment as a file when previews are unavailable', async () => {
-    workspaceFiles = ['.agents/plans/ship-it-0000abcd/mockup.html']
-    const onOpenFile = mock((..._args: unknown[]) => {})
-    renderTab({ plan: VISUAL_PLAN, onOpenFile, workspace: '/repo/project' })
-    fireEvent.click(screen.getByRole('link', { name: 'mockup' }))
-    await waitFor(() => expect(onOpenFile).toHaveBeenCalledTimes(1))
-    expect(onOpenFile.mock.calls.map(([path]) => path)).toEqual(['.agents/plans/ship-it-0000abcd/mockup.html'])
+    expect(onOpenFile).not.toHaveBeenCalled()
   })
 
   it('shows an SVG diagram inline through the media route', () => {

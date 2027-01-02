@@ -1,21 +1,30 @@
 /**
- * PreviewTabView — the review dock's built-in web preview.
+ * PreviewTabView — a web page in the canvas: a local dev server in the
+ * Preview tab, or a workspace .html file in a file tab of its own.
  *
- * Frames a preview listener (`/api/preview`): a local dev server or a
- * workspace HTML file on its own loopback origin (or, when the backend is on
- * another device, the native relay's loopback origin). The toolbar drives the
- * page through the inspector script (`preview-protocol.ts`); **Comment**
- * turns on the element picker, and picked elements collect numbered
- * comments that **Send to agent** puts into the composer.
+ * Frames a preview listener (`/api/preview`) on its own loopback origin (or,
+ * when the backend is on another device, the native relay's). The bar drives
+ * the page through the inspector script (`preview-protocol.ts`); **Comment**
+ * turns on the element picker, and picked elements collect numbered comments
+ * that **Send to agent** puts into the composer.
  *
- * The tab stays mounted while another dock tab is active, so the page, its
+ * The bar is the kind's own: an address to go to for a server
+ * (`PreviewToolbar`), the file tab's for a file (`FileBar`), which reloads
+ * where it was read when its files change.
+ *
+ * It stays mounted while another canvas tab is active, so the page, its
  * state, and pending comments survive switching tabs.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ArrowLeft, MessageSquare } from 'lucide-react'
 import { useToastStore } from '@/stores/useToastStore'
-import { type PreviewInfo, type PreviewTarget, addRecentPreviewFile, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
+import { type PreviewInfo, type PreviewTarget, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { FileBar } from '../WorkspacePanel/FileBar'
+import { statCodingWorkspaceFile } from '@/api/client'
+import type { WorkspaceFileInfo } from '@/api/types'
 import { Kbd } from '@/components/ui/kbd'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
@@ -23,10 +32,11 @@ import { cn } from '@/lib/utils'
 import { usePlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { WORKSPACE_TREE_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
-import { type DevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
+import { DEVICE_PRESETS, type DevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { chatMentionedPages } from './preview-mentions'
 import { RECOVERY_IDLE, isCurrentRecovery, previewRecoveryMachine } from './preview-recovery-state'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
+import { ErrorsChip } from './ErrorsChip'
 import { PreviewConsole } from './PreviewConsole'
 import { PreviewPagePicker } from './PreviewPagePicker'
 import { PreviewToolbar } from './PreviewToolbar'
@@ -81,6 +91,10 @@ export interface PreviewTabViewProps {
   workspace: string
   tabId: string
   target: PreviewTarget
+  /** A file target's file, as it is on disk now. */
+  file?: WorkspaceFileInfo
+  /** Show the source of the page on screen (a file's Page / Source). */
+  onShowSource?: (path: string) => void
   /** Grows when the tab is asked to show ``target`` again. */
   navKey: number
   /** Tells the dock which preview listener backs this tab. */
@@ -91,13 +105,15 @@ export interface PreviewTabViewProps {
   onSendComments?: (feedback: DesignFeedback) => void
   /** Hands text (the console's errors) to the composer. */
   onSendText?: (text: string) => void
-  /** A URL on another origin was entered: open (or focus) its own tab. */
+  /** An address on another origin, or a workspace file, was entered. */
   onOpenTarget?: (target: PreviewTarget) => void
   /** The tab is the one showing; background tabs ignore shortcuts. */
   active?: boolean
   /** Close this tab: Cmd/Ctrl+W pressed while focus was in the page. */
   onRequestClose?: (tabId: string) => void
 }
+
+const fileName = (path: string) => path.split('/').pop() || path
 
 function originOf(url: string): string | null {
   try {
@@ -107,15 +123,29 @@ function originOf(url: string): string | null {
   }
 }
 
-/** Latest mtime of the files next to (and below) a previewed HTML file. */
-function siblingsSignature(files: { path: string; mtime: number }[] | undefined, path: string): number | null {
+/** What a page is made of: a change to any other file beside it leaves it as it is. */
+const PAGE_ASSET = /\.(?:html?|css|m?js|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|csv|txt|xml|wasm)$/i
+
+/** Latest mtime of an HTML file and the page files next to (and below) it. */
+function siblingsSignature(files: { path: string; mtime: number }[] | undefined, path: string, mtime: number): number | null {
   if (!files) return null
   const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : ''
-  let latest = 0
+  let latest = mtime
   for (const file of files) {
-    if (file.path.startsWith(dir) && file.mtime > latest) latest = file.mtime
+    if (file.mtime > latest && file.path.startsWith(dir) && PAGE_ASSET.test(file.path)) latest = file.mtime
   }
   return latest
+}
+
+/** The workspace file behind a path of the files' listener; null for none yet. */
+function servedFile(path: string): string | null {
+  const rel = path.split(/[?#]/)[0].replace(/^\/+/, '')
+  if (!rel) return path === '/' ? null : 'index.html'
+  try {
+    return decodeURIComponent(rel.endsWith('/') ? `${rel}index.html` : rel)
+  } catch {
+    return rel
+  }
 }
 
 /** Alt+C / ⌥C: toggle Comment picking, whether focus is in the dock or the page. */
@@ -123,7 +153,7 @@ const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 /** Chords the page forwards besides the app's own: Comment and ⌃Tab between tabs. */
 const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD]
 
-export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onPageTitle, onSendComments, onSendText, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
+export function PreviewTabView({ workspace, tabId, target, file, onShowSource, navKey, onPreviewId, onPageTitle, onSendComments, onSendText, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
   const reach = previewMode()
   const available = reach !== 'unavailable'
   const { os } = usePlatform()
@@ -493,8 +523,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   })
   filePathsRef.current = useMemo(() => files.data?.files.map((f) => f.path) ?? [], [files.data?.files])
   const signature = useMemo(
-    () => (target.kind === 'file' ? siblingsSignature(files.data?.files, target.path) : null),
-    [files.data?.files, target],
+    () => (target.kind === 'file' ? siblingsSignature(files.data?.files, target.path, file?.mtime ?? 0) : null),
+    [files.data?.files, target, file?.mtime],
   )
   const lastSignatureRef = useRef<number | null>(null)
   useEffect(() => {
@@ -510,6 +540,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   }, [signature, post, newFrame])
 
   // ── Toolbar actions ──────────────────────────────────────────────────────
+  // The file on screen: a link may have led to another page of the workspace.
+  const pagePath = target.kind === 'file' ? servedFile(path) ?? target.path : null
   const targetOrigin = target.kind === 'url' ? info?.target ?? originOf(target.url) : null
   const displayUrl = target.kind === 'url' ? `${targetOrigin ?? ''}${path}` : path
   const pageUrl = target.kind === 'url' ? `${targetOrigin ?? ''}${path}` : info ? `${info.origin}${path}` : null
@@ -520,26 +552,18 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   }
 
   /**
-   * A workspace file typed in a dev-server tab opens in its own tab, once
+   * A workspace file typed in the address bar opens in a tab of its own, once
    * the server confirms it is a file. A full path that is not one is still
    * a path on the dev server.
    */
   const openWorkspaceFile = async (path: string, fallback?: string) => {
-    const next: PreviewTarget = { kind: 'file', path }
-    try {
-      await openPreview(workspace, next)
-    } catch (err) {
-      if (fallback) {
-        navigateTo(fallback)
-        return
-      }
-      const message = err instanceof Error ? err.message : String(err)
+    const found = await statCodingWorkspaceFile(workspace, path).catch(() => null)
+    if (found) onOpenTarget?.({ kind: 'file', path: found.path })
+    else if (fallback) navigateTo(fallback)
+    else {
       const host = targetOrigin ? targetOrigin.replace(/^[a-z]+:\/\//i, '') : null
-      setAddressError(host ? `${message} Start with / for a page on ${host}.` : message)
-      return
+      setAddressError(`'${path}' is not a file in the workspace.${host ? ` Start with / for a page on ${host}.` : ''}`)
     }
-    setAddressError(null)
-    onOpenTarget?.(next)
   }
 
   const submitUrl = (raw: string) => {
@@ -561,11 +585,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         setAddressError(siteUnavailableMessage(input.url))
         return
       case 'file':
-        // A file tab's server is the workspace: its other files open in place.
-        if (target.kind === 'file') {
-          navigateTo(`/${input.path}`)
-          addRecentPreviewFile(workspace, input.path)
-        } else void openWorkspaceFile(input.path, input.fallback)
+        void openWorkspaceFile(input.path, input.fallback)
         return
       case 'url':
         try {
@@ -642,7 +662,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       comments,
       workspace,
       origin: target.kind === 'url' ? targetOrigin : null,
-      filePath: target.kind === 'file' ? target.path : null,
+      filePath: pagePath,
       device,
     }))
     setComments([])
@@ -679,6 +699,13 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     : scriptMissing
       ? `Can't go ${dir} on this page: it did not load the OpenAgentd page script`
       : `Can't go ${dir} yet: the page is still loading`
+  const errorsChip = errorCount > 0 && <ErrorsChip count={errorCount} onOpen={() => setConsoleOpen(true)} />
+  // A link in a file's page opens in the same tab: the way back to the file.
+  const backFromPage = target.kind === 'file' && pagePath !== target.path && (
+    <IconButton label="Back" className={phone ? 'size-11! rounded-full!' : undefined} disabled={!ready} onClick={() => post({ type: 'history', dir: -1 })}>
+      <ArrowLeft aria-hidden="true" />
+    </IconButton>
+  )
   toggleDesignRef.current = () => {
     if (designDisabled) return
     setMode((m) => (m === 'inspect' ? 'browse' : 'inspect'))
@@ -698,9 +725,39 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       {/* A phone's bar is last on screen (order-last); the line sits just above it. */}
       {phone && commentingLine}
       {/* A phone puts the bar at the bottom, in thumb reach, as Safari does (mockup J7). */}
-      <PreviewToolbar
+      {pagePath !== null ? <>
+        <FileBar
+          workspace={workspace}
+          file={{ ...(file ?? { size: 0, mtime: 0, mime: 'text/html' }), ...(pagePath === file?.path ? {} : { size: 0 }), path: pagePath, name: fileName(pagePath) }}
+          mobile={phone}
+          view={{ value: 'rendered', rendered: 'Page', onChange: (view) => { if (view === 'source') onShowSource?.(pagePath) } }}
+          leading={!phone && backFromPage}
+          // A phone has these at the foot of the page, in thumb reach.
+          status={!phone && errorsChip}
+          comment={!phone && (
+            <Button type="button" variant={mode === 'inspect' ? 'secondary' : 'quiet'} size="xs" className="pointer-coarse:h-9" aria-label={designLabel} title={designLabel} aria-pressed={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()}>
+              <MessageSquare aria-hidden="true" />
+              Comment
+            </Button>
+          )}
+          menuItems={[
+            ...DEVICE_PRESETS.map((p) => ({ id: p.id, label: p.label, detail: p.width ? `${p.width} × ${p.height}` : undefined, role: 'radio' as const, checked: deviceId === p.id, run: () => setDeviceId(p.id) })),
+            { id: 'open-external', label: openLabel, separatorBefore: true, disabled: openDisabled, run: () => { if (pageUrl) void openExternalUrl(pageUrl) } },
+          ]}
+          onRefresh={() => void reload()}
+        />
+        {phone && (
+          <div data-page-tools="" className="order-last flex min-h-11 shrink-0 items-center justify-center gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
+            {backFromPage}
+            <Button type="button" variant="quiet" aria-label={designLabel} aria-pressed={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()} className={cn('h-11! gap-2 rounded-full! px-4 [&_svg]:size-5!', mode === 'inspect' && 'bg-(--bg-key) text-(--color-text)')}>
+              <MessageSquare aria-hidden="true" />
+              Comment
+            </Button>
+            {errorsChip}
+          </div>
+        )}
+      </> : <PreviewToolbar
         phone={phone}
-        workspace={workspace}
         url={displayUrl}
         loading={loading && !pageDown}
         canNavigate={ready && !pageDown}
@@ -733,7 +790,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         onOpen={() => pageUrl && void openExternalUrl(pageUrl)}
         slim={slim && mode !== 'inspect' && !consoleOpen}
         onExpand={() => setSlim(false)}
-      />
+      />}
       {!phone && commentingLine}
       {(error || addressError || scriptMissing) && (
         <div role={error || addressError ? 'alert' : 'status'} className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-2 text-meta', error || addressError ? 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)' : 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-muted)')}>

@@ -609,9 +609,8 @@ describe('Table file preview', () => {
     const user = userEvent.setup()
     await renderViewer(csv)
     await waitFor(() => expect(screen.getByRole('table', { name: 'orders.csv' })).toBeTruthy())
-    expect(screen.getByRole('button', { name: 'Find in file' })).toBeTruthy()
-
-    await user.click(screen.getByRole('button', { name: 'Find in file' }))
+    await user.click(screen.getByRole('button', { name: 'File actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Find in file' }))
     await user.type(await screen.findByRole('searchbox', { name: 'Find in file' }), '{Escape}')
     await user.click(screen.getByRole('radio', { name: 'Source' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
@@ -784,38 +783,31 @@ describe('Copying the open file\'s path', () => {
 
 describe('An .html file tab', () => {
   const page: WorkspaceFileInfo = { path: 'site/index.html', name: 'index.html', size: 120, mtime: 1, mime: 'text/html' }
-  let posts: Record<string, unknown>[] = []
 
   beforeEach(() => {
-    posts = []
-    globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
-      const url = String(input)
-      const init = raw as RequestInit | undefined
-      if (url.endsWith('/api/preview?for=human') && init?.method === 'POST') posts.push(JSON.parse(String(init.body)) as Record<string, unknown>)
-      if (url.includes('/workspace/files/read')) return new Response('<h1>Hello</h1>\n<script>document.title = "x"</script>\n')
-      return new Response(null, { status: 404 })
-    }) as typeof fetch
+    globalThis.fetch = mock(async (input: unknown) => (String(input).includes('/workspace/files/read')
+      ? new Response('<h1>Hello</h1>\n<script>document.title = "x"</script>\n')
+      : new Response(null, { status: 404 }))) as unknown as typeof fetch
   })
 
-  async function renderPage(onOpenPreview?: (...args: unknown[]) => void) {
+  async function renderSource(onShowPage?: () => void) {
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-    await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={page} onOpenPreview={onOpenPreview} />)
+    await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={page} onShowPage={onShowPage} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
   }
 
-  it('shows its source, never the page itself, with Open in Preview to see it render', async () => {
-    const onOpenPreview = mock((..._args: unknown[]) => {})
-    await renderPage(onOpenPreview)
-    await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
-    expect(screen.queryByRole('radio', { name: 'Rendered' })).toBeNull()
+  it('reads as source, one press from the page', async () => {
+    const onShowPage = mock(() => {})
+    await renderSource(onShowPage)
+    expect(screen.getByRole('radio', { name: 'Source' }).getAttribute('aria-checked')).toBe('true')
     expect(document.querySelector('iframe')).toBeNull()
-    expect(posts).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Preview' }))
-    expect(onOpenPreview).toHaveBeenCalledWith('site/index.html')
+    fireEvent.click(screen.getByRole('radio', { name: 'Page' }))
+    expect(onShowPage).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no Open in Preview where no local preview can be reached', async () => {
-    await renderPage()
-    await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
-    expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
+  it('says why there is only source where no page can run', async () => {
+    await renderSource()
+    expect(screen.queryByRole('radio', { name: 'Page' })).toBeNull()
+    expect(screen.getByRole('status').textContent).toMatch(/page/i)
   })
 })

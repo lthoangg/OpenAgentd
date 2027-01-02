@@ -153,12 +153,12 @@ function rememberPort(workspace: string, target: PreviewTarget, port: number): v
 
 /**
  * The addresses previewed last in `workspace` on this device, newest first:
- * URLs (with their scheme) and workspace-relative HTML files.
+ * URLs with their scheme (older versions stored files here too).
  */
 export function recentPreviewUrls(workspace: string): string[] {
   try {
     const parsed: unknown = JSON.parse(storage()?.getItem(`${RECENT_URLS_KEY}${workspace}`) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter((url): url is string => typeof url === 'string').slice(0, MAX_RECENT_URLS) : []
+    return Array.isArray(parsed) ? parsed.filter((url): url is string => typeof url === 'string' && url.includes('://')).slice(0, MAX_RECENT_URLS) : []
   } catch {
     return []
   }
@@ -167,16 +167,7 @@ export function recentPreviewUrls(workspace: string): string[] {
 /** Put `url` first among the workspace's recent addresses (the address bar suggests them). */
 export function addRecentPreviewUrl(workspace: string, url: string): void {
   const full = url.includes('://') ? url : `http://${url}`
-  putRecent(workspace, full)
-}
-
-/** Put the workspace file `path` first among the recent addresses. */
-export function addRecentPreviewFile(workspace: string, path: string): void {
-  putRecent(workspace, path.replace(/^\.?\//, ''))
-}
-
-function putRecent(workspace: string, address: string): void {
-  const next = [address, ...recentPreviewUrls(workspace).filter((item) => item !== address)].slice(0, MAX_RECENT_URLS)
+  const next = [full, ...recentPreviewUrls(workspace).filter((item) => item !== full)].slice(0, MAX_RECENT_URLS)
   storage()?.setItem(`${RECENT_URLS_KEY}${workspace}`, JSON.stringify(next))
 }
 
@@ -200,7 +191,6 @@ export async function openPreview(workspace: string, target: PreviewTarget): Pro
   const info = (await res.json()) as PreviewInfo
   rememberPort(workspace, target, info.port)
   if (target.kind === 'url') addRecentPreviewUrl(workspace, target.url)
-  else addRecentPreviewFile(workspace, target.path)
   return reachable(info)
 }
 
@@ -270,20 +260,4 @@ export async function listAgentPages(): Promise<AgentPage[]> {
     }
   })
   return (await Promise.all(pages)).filter((page) => page !== null)
-}
-
-/** A workspace HTML page (`GET /api/preview/pages`). */
-export interface WorkspacePage {
-  path: string
-  mtime: number
-}
-
-/**
- * The workspace's HTML pages, most recently changed first, ignored folders
- * such as `.agents/plans/` included (the file listing leaves big ones out).
- */
-export async function listWorkspacePages(workspace: string, signal?: AbortSignal): Promise<{ pages: WorkspacePage[]; truncated: boolean }> {
-  const res = await fetch(`${apiBaseUrl()}/preview/pages?workspace=${encodeURIComponent(workspace)}`, { signal })
-  if (!res.ok) await parseDetailOrThrow(res, 'listWorkspacePages')
-  return (await res.json()) as { pages: WorkspacePage[]; truncated: boolean }
 }

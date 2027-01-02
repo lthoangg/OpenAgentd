@@ -13,7 +13,7 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
     await newSessionInDemo()
   })
 
-  await step("the agent opens a page and no Preview tab comes up", async () => {
+  await step("the agent opens a page and no tab comes up", async () => {
     await send(`drive:preview {"action": "open", "path": "${file}"}`)
     await expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toBeVisible()
     first = sessionId()
@@ -22,9 +22,9 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
 
   if (!phone) {
     await step("the user opens the page from the call's row, then closes it", async () => {
-      await page.getByRole("button", { name: "Open in Preview" }).click()
+      await page.getByRole("button", { name: `Open ${file}`, exact: true }).click()
       await expect(frame.getByRole("button", { name: `Ping ${run}` })).toBeVisible()
-      await page.getByRole("button", { name: `Close Preview ${file}` }).click()
+      await page.getByRole("button", { name: `Close ${file}`, exact: true }).click()
       await expect(page.locator(`iframe[title="Preview page of ${file}"]`)).toHaveCount(0)
     })
   }

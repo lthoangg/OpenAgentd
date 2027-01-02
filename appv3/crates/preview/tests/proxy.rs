@@ -242,6 +242,20 @@ async fn relays_agent_commands_through_the_page_long_poll() {
     assert!(status.map(|s| s == StatusCode::NO_CONTENT).unwrap_or(true));
 }
 
+/// Every file of a workspace is one listener, and a browser opens at most six
+/// connections to it: a human's page must not hold one waiting for commands.
+#[tokio::test]
+async fn a_humans_page_does_not_wait_for_commands() {
+    let dir = tempfile::tempdir().unwrap();
+    let m = manager();
+    let p = m.ensure("/w", Audience::Human, static_backend(dir.path()), None).await.unwrap();
+    let poll = http().get(format!("http://127.0.0.1:{}{AGENT_PATH}", p.port)).send();
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(2), poll).await.expect("answers at once").unwrap();
+    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+    assert!(!m.get(&p.id).unwrap().agent.connected());
+    m.shutdown();
+}
+
 /// A WebSocket endpoint that hands every socket to `tunnel::pipe`, as the
 /// API route does after authenticating it.
 async fn tunnel_server(entry: std::sync::Arc<appv3_preview::Entry>) -> u16 {

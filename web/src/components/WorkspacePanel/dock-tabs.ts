@@ -49,12 +49,11 @@ export type DockTab =
   | { id: string; type: 'diff'; title: string; path: string; status: ChangedFileStatus }
   | { id: string; type: 'commit'; title: string; commit: GitCommit }
   /**
-   * The one Preview tab (``BROWSER_TAB_ID``): a local dev server or a
-   * workspace file. A new page replaces the one it shows; ``navKey`` grows
+   * The one Preview tab (``BROWSER_TAB_ID``): a local dev server. A new page replaces the one it shows; ``navKey`` grows
    * each time it is asked to show a page, so a new path navigates it.
    * ``fromPage``: ``title`` is the page's own ``<title>``, not its address.
    */
-  | { id: string; type: 'preview'; title: string; target: PreviewTarget; navKey: number; fromPage?: boolean }
+  | { id: string; type: 'preview'; title: string; target: SiteTarget; navKey: number; fromPage?: boolean }
   | { id: string; type: 'terminal'; title: string; termId: string }
   /** A file attached to a sent message, shown from its upload URL. */
   | { id: string; type: 'attachment'; title: string; item: FileLightboxItem }
@@ -168,9 +167,16 @@ export function pluginPanelTab(p: { plugin: string; panel: string; title: string
   return { id: pluginTabId(p.plugin, p.panel), type: 'plugin', title: p.title, plugin: p.plugin, panel: p.panel, icon: p.icon }
 }
 
-/** Tab title: the dev server's host:port, or the file's name. */
-export function previewTabTitle(target: PreviewTarget): string {
-  if (target.kind === 'file') return basename(target.path)
+/** A local dev server's page, which the Preview tab shows. */
+type SiteTarget = Extract<PreviewTarget, { kind: 'url' }>
+
+/** The entry of a page known by its path alone; the listing has the rest (``resolveFileTabInfo``). */
+export function pageFile(path: string): WorkspaceFileInfo {
+  return { path, name: basename(path), size: 0, mtime: 0, mime: 'text/html' }
+}
+
+/** Tab title: the dev server's host:port. */
+export function previewTabTitle(target: SiteTarget): string {
   try {
     return new URL(target.url.includes('://') ? target.url : `http://${target.url}`).host
   } catch {
@@ -228,7 +234,7 @@ export function dockTabTooltip(tab: DockTab): string | null {
     case 'commit':
       return safeDecodeURIComponent(tab.commit.subject)
     case 'preview':
-      return tab.target.kind === 'file' ? `${tab.target.path} (browser)` : `${tab.target.url} (browser)`
+      return `${tab.target.url} (browser)`
     case 'attachment':
       return `${tab.item.name} (attachment)`
     case 'plugin':

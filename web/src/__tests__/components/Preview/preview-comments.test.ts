@@ -156,6 +156,7 @@ describe('device presets', () => {
     expect(devicePreset('nope').id).toBe('responsive')
     expect(fitScale({ width: 1440, height: 900 }, { width: 720, height: 900 })).toBe(0.5)
     expect(fitScale({ width: 390, height: 844 }, { width: 2000, height: 2000 })).toBe(1)
-    expect(deviceLabel(devicePreset('responsive'), null, { width: 812.4, height: 640 })).toBe('Responsive 812×640')
+    expect(deviceLabel(devicePreset('responsive'), null, { width: 812.4, height: 640 })).toBe('812×640')
+    expect(deviceLabel(mobile, { width: 390, height: 844 }, { width: 812, height: 640 })).toBe('Phone 390×844')
   })
 })

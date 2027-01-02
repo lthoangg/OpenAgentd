@@ -68,14 +68,12 @@ export function applyCacheInvalidations(
     switch (event.kind) {
       case 'coding_workspace':
         invalidate(queryKeys.coding.files(event.workspace))
-        invalidate(queryKeys.coding.pages(event.workspace))
         invalidate(queryKeys.coding.changes(event.workspace))
         invalidate(queryKeys.coding.diff(event.workspace))
         invalidate(queryKeys.coding.status(event.workspace))
         break
       case 'coding_workspace_paths':
         invalidate(queryKeys.coding.files(event.workspace))
-        invalidate(queryKeys.coding.pages(event.workspace))
         invalidate(queryKeys.coding.changes(event.workspace))
         invalidate(queryKeys.coding.status(event.workspace))
         for (const path of event.paths) invalidate(queryKeys.coding.fileDiff(event.workspace, path))

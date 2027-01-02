@@ -285,7 +285,7 @@ fn nothing_else_repeats_the_app_guide() {
     const FACTS: [&str; 14] = [
         "run in terminal",
         "copy and paste",
-        "in the viewer",
+        "in a tab of its own",
         "setup.md",
         "inline",
         "as math",

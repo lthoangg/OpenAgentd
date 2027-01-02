@@ -59,7 +59,7 @@ import { DURATIONS_S } from '@/lib/motion'
 import { buttonVariants } from '@/components/ui/button'
 import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { usePresenceMotion } from '@/components/ui/_use-presence-motion'
-import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
+import { MENU_ITEM_CLASS, MENU_PANEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu/menu-styles'
 import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/menu/_menu-blink'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { hoverIntent } from '@/hooks/use-hover-intent'
@@ -84,7 +84,10 @@ function useDropdownCtx() {
 // ─── Item ────────────────────────────────────────────────────────────────────
 
 interface DropdownItemProps extends ComponentPropsWithRef<'button'> {
+  /** Checked: the picked option, or in an action menu one of a few choices that is on. */
   active?: boolean
+  /** A hairline above: another group of rows starts here. */
+  separatorBefore?: boolean
   value?: string
   onSelect?: () => void
   /** Set by Dropdown: this item is the keyboard's active option. */
@@ -95,6 +98,7 @@ interface DropdownItemProps extends ComponentPropsWithRef<'button'> {
 
 function DropdownItem({
   active,
+  separatorBefore = false,
   value: _value,
   onSelect,
   highlighted,
@@ -104,11 +108,12 @@ function DropdownItem({
   ...props
 }: DropdownItemProps) {
   const { setOpen } = useDropdownCtx()
-  return (
+  const row = (
     <button
       type="button"
-      role={selectMode ? 'option' : 'menuitem'}
+      role={selectMode ? 'option' : active === undefined ? 'menuitem' : 'menuitemradio'}
       aria-selected={selectMode ? !!active : undefined}
+      aria-checked={selectMode ? undefined : active}
       // Focus never enters the panel (see the module docstring), so the active
       // option is conveyed by attribute rather than by focus.
       tabIndex={-1}
@@ -136,6 +141,7 @@ function DropdownItem({
       {active && <Check size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
     </button>
   )
+  return separatorBefore ? <><div aria-hidden="true" className={cn(MENU_SEPARATOR_CLASS, 'shrink-0')} />{row}</> : row
 }
 
 // ─── Root ────────────────────────────────────────────────────────────────────

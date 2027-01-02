@@ -15,7 +15,8 @@
  * of before (and from the two-group panel before them) comes back as one
  * strip, its panes' tabs in their order on screen.
  */
-import { BROWSER_TAB_ID, type DockTab, isViewTab, RESULT_TAB, terminalTabId, viewTab } from './dock-tabs'
+import type { PreviewTarget } from '@/api/preview'
+import { BROWSER_TAB_ID, type DockTab, fileTabId, isViewTab, pageFile, RESULT_TAB, terminalTabId, viewTab } from './dock-tabs'
 
 export interface DockStrip {
   /** Every open tab, in strip order within its kind (``stripTabs`` reads views first). */
@@ -247,7 +248,8 @@ function layoutPanes(node: unknown): string[] {
 /**
  * The strip from tab ids in order, keeping only tabs that exist, each once.
  * A save from when every page had a Preview tab of its own keeps one: the
- * page on show, else the last.
+ * page on show, else the last. A workspace page saved in a Preview tab
+ * (through v4.10) comes back as its file tab.
  */
 function stripFrom(tabs: readonly DockTab[], order: readonly string[], active: unknown, preview: unknown): DockStrip {
   const byId = new Map(tabs.map((tab) => [tab.id, tab]))
@@ -259,10 +261,24 @@ function stripFrom(tabs: readonly DockTab[], order: readonly string[], active: u
     seen.add(id)
     picked.push(tab)
   }
-  const pages = picked.filter((tab) => tab.type === 'preview')
+  const moved = new Map<unknown, string>()
+  for (const tab of picked) {
+    const target = tab.type === 'preview' ? tab.target as PreviewTarget : null
+    if (target?.kind === 'file') moved.set(tab.id, fileTabId(target.path))
+  }
+  const pages = picked.filter((tab) => tab.type === 'preview' && !moved.has(tab.id))
   const page = pages.find((tab) => tab.id === active) ?? pages[pages.length - 1]
-  const kept = picked.flatMap((tab): DockTab[] => (tab.type !== 'preview' ? [tab] : tab === page ? [{ ...tab, id: BROWSER_TAB_ID }] : []))
-  const renamed = (id: unknown) => (page && id === page.id ? BROWSER_TAB_ID : id)
+  const kept = picked.flatMap((tab): DockTab[] => {
+    if (tab.type !== 'preview') return [tab]
+    const target = tab.target as PreviewTarget
+    if (target.kind !== 'file') return tab === page ? [{ ...tab, id: BROWSER_TAB_ID }] : []
+    const file = pageFile(target.path)
+    const id = fileTabId(file.path)
+    if (seen.has(id)) return []
+    seen.add(id)
+    return [{ id, type: 'file', title: file.name, file }]
+  })
+  const renamed = (id: unknown) => moved.get(id) ?? (page && id === page.id ? BROWSER_TAB_ID : id)
   const shown = renamed(active)
   const reusable = renamed(preview)
   return {

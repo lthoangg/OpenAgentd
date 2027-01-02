@@ -23,6 +23,7 @@ import { pluginPanelHandledKey, usePluginPanelStore } from '@/stores/usePluginPa
 import { commandTabHandledKey, useCommandTabStore } from '@/stores/useCommandTabStore'
 
 import type { ChangedFileInfo } from './diff-helpers'
+import { isHtmlFile } from '../viewers/file-kind'
 import { useDockTabListStore } from './dock-tab-list'
 import {
   type AttachmentTabRequest,
@@ -42,6 +43,7 @@ import {
   commitTabId,
   diffTabId,
   fileTabId,
+  pageFile,
   isViewTab,
   BROWSER_TAB_ID,
   previewTabTitle,
@@ -80,6 +82,8 @@ interface DockTabsOptions {
   /** The session has a goal: only then is a Result tab in the strip. */
   hasResult?: boolean
   onFileSelect?: (file: WorkspaceFileInfo | null) => void
+  /** A workspace page was asked for as a page: its tab shows that, not its source. */
+  onPageOpened?: (path: string) => void
   terminalOpenKey: number
   /** Shell request to run a code block's command in a terminal. */
   terminalRunRequest?: TerminalRunRequest | null
@@ -154,6 +158,7 @@ export function useDockTabs({
   hasPlan = true,
   hasResult = true,
   onFileSelect,
+  onPageOpened,
   terminalOpenKey,
   terminalRunRequest,
   viewRequest,
@@ -253,7 +258,8 @@ export function useDockTabs({
   }, [])
 
   const openFileTab = useCallback((file: WorkspaceFileInfo, options?: OpenOptions) => {
-    openTab({ id: fileTabId(file.path), type: 'file', title: file.name || basename(file.path), file }, options)
+    // A page keeps its tab: replacing it would lose its state and comments.
+    openTab({ id: fileTabId(file.path), type: 'file', title: file.name || basename(file.path), file }, isHtmlFile(file) ? undefined : options)
     onFileSelect?.(file)
   }, [openTab, onFileSelect])
 
@@ -265,8 +271,13 @@ export function useDockTabs({
     openTab({ id: commitTabId(commit.sha), type: 'commit', title: commit.short_sha, commit }, options)
   }, [openTab])
 
-  /** Show ``target`` in the one Preview tab (opened if need be), in place of the page it showed. */
+  /** Show a local site in the one Preview tab (opened if need be), in place of the page it showed; a workspace page in its file tab. */
   const openPreviewTab = useCallback((target: PreviewTarget, options?: { focusOnly?: boolean }) => {
+    if (target.kind === 'file') {
+      onPageOpened?.(target.path)
+      openFileTab(pageFile(target.path))
+      return
+    }
     const id = BROWSER_TAB_ID
     setState((current) => {
       const existing = current.tabs.find((item) => item.id === id)
@@ -277,20 +288,15 @@ export function useDockTabs({
       const same = shown?.fromPage && previewTargetKey(shown.target) === previewTargetKey(target)
       return openStripTab(current, same ? { ...shown, target, navKey } : { id, type: 'preview', title: previewTabTitle(target), target, navKey })
     })
-  }, [])
+  }, [openFileTab, onPageOpened])
 
-  /**
-   * The page in the Preview tab named itself (its ``<title>``). Without one
-   * the tab says its address: the file at ``path`` for a file tab, which may
-   * have moved on from the file it opened.
-   */
-  const retitlePreviewTab = useCallback((tabId: string, pageTitle: string, path?: string) => {
+  /** The page in the Preview tab named itself (its ``<title>``). Without one the tab says its address. */
+  const retitlePreviewTab = useCallback((tabId: string, pageTitle: string) => {
     setState((current) => {
       const title = pageTitle.trim()
       const tabs = current.tabs.map((tab) => {
         if (tab.id !== tabId || tab.type !== 'preview') return tab
-        const address = tab.target.kind === 'file' && path && path !== '/' ? basename(path.split(/[?#]/)[0]) : previewTabTitle(tab.target)
-        const next = title ? { ...tab, title, fromPage: true } : { ...tab, title: address, fromPage: false }
+        const next = title ? { ...tab, title, fromPage: true } : { ...tab, title: previewTabTitle(tab.target), fromPage: false }
         return next.title === tab.title && next.fromPage === Boolean(tab.fromPage) ? tab : next
       })
       return tabs.some((tab, i) => tab !== current.tabs[i]) ? { ...current, tabs } : current

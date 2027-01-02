@@ -31,6 +31,18 @@ describe('preview tool card', () => {
     expect(screen.getByRole('button', { name: 'Open in Preview' }).querySelector('svg')).toBeNull()
   })
 
+  it('offers Open on a workspace page, which opens as a file', () => {
+    const seen: unknown[] = []
+    const listener = (event: Event) => seen.push((event as CustomEvent).detail)
+    window.addEventListener(OPEN_PREVIEW_EVENT, listener)
+    render(<ToolCall name="preview" args={JSON.stringify({ action: 'open', path: 'site/a.html' })} done result="Opening site/a.html (served at http://127.0.0.1:52011/site/a.html)." />)
+    const button = screen.getByRole('button', { name: 'Open site/a.html' })
+    expect(button.textContent).toBe('Open')
+    fireEvent.click(button)
+    window.removeEventListener(OPEN_PREVIEW_EVENT, listener)
+    expect(seen).toEqual([{ kind: 'file', path: 'site/a.html' }])
+  })
+
   it('names page actions and offers no Open button for them', () => {
     const cases: [Record<string, unknown>, string][] = [
       [{ action: 'snapshot' }, 'Page snapshot'],

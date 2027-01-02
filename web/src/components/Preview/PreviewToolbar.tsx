@@ -31,7 +31,6 @@ const PHONE_TOOL_CLASS = 'size-11! rounded-full! [&_svg]:size-5!'
 
 export interface PreviewToolbarProps {
   phone: boolean
-  workspace: string
   /** The address the tab shows. */
   url: string
   loading: boolean
@@ -118,7 +117,6 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
       </IconButton>
       <PreviewAddress
         url={props.url}
-        workspace={props.workspace}
         phone={phone}
         loading={props.loading}
         errorCount={props.errorCount}

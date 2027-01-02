@@ -30,6 +30,11 @@ export function isMarkdownFile(file: WorkspaceFileInfo): boolean {
   return MARKDOWN_EXTENSIONS.has(extOf(file.name)) && file.deleted !== true && file.size <= MAX_RENDERED_MARKDOWN_BYTES
 }
 
+/** A web page: its tab shows the page, and its source on request. */
+export function isHtmlFile(file: Pick<WorkspaceFileInfo, 'path'>): boolean {
+  return /\.html?$/i.test(file.path)
+}
+
 /** A live delimited file; its rows are windowed, so the text limit is its only one. */
 export function isTableFile(file: WorkspaceFileInfo): boolean {
   return TABLE_EXTENSIONS.has(extOf(file.name)) && file.deleted !== true && file.size <= MAX_TEXT_PREVIEW_BYTES

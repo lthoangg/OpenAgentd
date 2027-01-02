@@ -1,33 +1,23 @@
 /**
- * The Preview tab's address field. At rest it leads with what names the page
- * (a file's name, a server's host), the folder or path muted after it;
- * focused, it shows the whole address and suggests the pages
- * this chat mentioned, the ones opened here lately, and the workspace's
- * HTML pages (`preview-suggestions`).
+ * The Preview tab's address field. At rest it leads with the server's host,
+ * the path muted after it; focused, it shows the whole address and suggests
+ * the local addresses this chat mentioned and the ones opened here lately
+ * (`preview-suggestions`).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { listWorkspacePages } from '@/api/preview'
-import { chipClass } from '@/components/ui/chip'
 import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
-import { queryKeys } from '@/queries/keys'
 import { cn } from '@/lib/utils'
+import { ErrorsChip } from './ErrorsChip'
 import { type AddressSuggestion, type SuggestionGroup, addressParts, addressSuggestions, shortAddress } from './preview-suggestions'
 
 const GROUP_TITLE: Record<SuggestionGroup, string> = {
   mentioned: 'Mentioned in this session',
   recent: 'Recent',
-  page: 'Pages in this workspace',
 }
 
-/** How long a fetched page list stands before focusing the field asks again. */
-const PAGES_STALE_MS = 5_000
-const NO_PAGES: string[] = []
-
-export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0, onShowErrors, recent, mentioned, onSubmit, onEdit }: {
+export function PreviewAddress({ url, phone, loading, errorCount = 0, onShowErrors, recent, mentioned, onSubmit, onEdit }: {
   /** The address the tab shows. */
   url: string
-  workspace: string
   phone: boolean
   /** A page is on its way: a sweep runs along the field's bottom edge. */
   loading: boolean
@@ -50,25 +40,14 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
   const [active, setActive] = useState(-1)
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
-  // Fetched while the field is focused: a page the agent just wrote shows
-  // the next time it is (the query is invalidated on workspace writes).
-  const pagesQuery = useQuery({
-    queryKey: queryKeys.coding.pages(workspace),
-    queryFn: ({ signal }) => listWorkspacePages(workspace, signal),
-    enabled: focused,
-    staleTime: PAGES_STALE_MS,
-  })
-  const pagesData = pagesQuery.data
-  const pages = useMemo(() => pagesData?.pages.map((p) => p.path) ?? NO_PAGES, [pagesData])
-
   // Focus swaps the short address for the whole one; select it once it is there.
   useEffect(() => {
     if (focused) inputRef.current?.select()
   }, [focused])
 
   const suggestions = useMemo(
-    () => (focused ? addressSuggestions({ mentioned: mentionedUrls, recent: recentUrls, pages, query: draft ?? '', current: url }) : []),
-    [focused, mentionedUrls, recentUrls, pages, draft, url],
+    () => (focused ? addressSuggestions({ mentioned: mentionedUrls, recent: recentUrls, query: draft ?? '', current: url }) : []),
+    [focused, mentionedUrls, recentUrls, draft, url],
   )
   const activeIndex = active < suggestions.length ? active : -1
   const parts = addressParts(url)
@@ -157,16 +136,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
         </p>
       )}
       {errorChip && (
-        <button
-          type="button"
-          data-console-errors=""
-          aria-label={`Open the console: ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
-          onClick={onShowErrors}
-          className={cn(chipClass({ tone: 'error' }), 'touch-hit absolute top-1/2 -translate-y-1/2 cursor-pointer', phone ? 'right-3' : 'right-1.5')}
-        >
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-          {errorCount > 99 ? '99+' : errorCount} {errorCount === 1 ? 'error' : 'errors'}
-        </button>
+        <ErrorsChip count={errorCount} onOpen={onShowErrors} className={cn('absolute top-1/2 -translate-y-1/2', phone ? 'right-3' : 'right-1.5')} />
       )}
       {loading && (
         // Safari's way: a thin sweep along the field's bottom edge.
@@ -191,7 +161,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
           )}
         >
           {suggestions.map((suggestion, index) => (
-            <li key={`${suggestion.group}:${suggestion.value}`} role="presentation" title={suggestion.title}>
+            <li key={`${suggestion.group}:${suggestion.value}`} role="presentation" title={suggestion.label}>
               {suggestion.group !== suggestions[index - 1]?.group && (
                 <p role="presentation" className="px-2 pt-2 pb-1 text-meta text-(--color-text-muted)">
                   {GROUP_TITLE[suggestion.group]}
@@ -201,7 +171,7 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
                 type="button"
                 id={`${listId}-${index}`}
                 role="option"
-                aria-label={suggestion.title}
+                aria-label={suggestion.label}
                 aria-selected={index === activeIndex}
                 data-highlighted={index === activeIndex || undefined}
                 tabIndex={-1}
@@ -209,12 +179,6 @@ export function PreviewAddress({ url, workspace, phone, loading, errorCount = 0,
                 className={cn(MENU_ITEM_CLASS, 'font-mono', phone && 'min-h-11')}
               >
                 <span className="min-w-0 truncate">{suggestion.label}</span>
-                {/* The folder gives way well before the name (shrink-[100]), from its start, so the part nearest the name stays. */}
-                {suggestion.folder && (
-                  <span dir="rtl" className="min-w-0 shrink-[100] truncate text-left text-(--color-text-muted)">
-                    <bdi>{suggestion.folder}</bdi>
-                  </span>
-                )}
               </button>
             </li>
           ))}

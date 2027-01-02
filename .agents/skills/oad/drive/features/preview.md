@@ -6,8 +6,9 @@ pages of its own.
 
 ## Sub-features
 
-- No Preview tab opens when the agent opens a page. Open in Preview on the
-  call's row opens one, apart from the agent's.
+- No tab opens when the agent opens a page. The call's row opens one, apart
+  from the agent's: **Open** for a workspace file (a file tab), **Open in
+  Preview** for a local site.
 - The agent goes on while another session is on screen, or after the app
   reloads: the server lists the agent's pages (`agent_page` in
   `GET /api/preview`), so any window loads them.
@@ -24,9 +25,8 @@ pages of its own.
 - `drive:preview {"action": "open", "path": "<file>"}` makes the stub call
   `preview` with those arguments. `drive:script` runs page actions in one
   call (`tools.preview({ action: "snapshot" })`).
-- The Preview tab's page is the iframe titled `Preview page of <file>`; its close
-  button is `Close Preview <file>` while the page has no `<title>` (the tab
-  takes the title when it has one).
+- The human's page is the iframe titled `Preview page of <file>`; its tab's
+  close button is `Close <file>`.
 - The background agent turn is started through `POST /agent/chat` with the
   first session's id: the user is on another session, so nothing on screen
   can start it. Its result is read from `/agent/<session>/tool-results/<id>`.

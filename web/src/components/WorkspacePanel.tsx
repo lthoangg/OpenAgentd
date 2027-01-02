@@ -79,11 +79,15 @@ import type { CommitActionTarget, Point } from './WorkspacePanel/git-actions-sta
 import { CloseTerminalDialog } from './WorkspacePanel/CloseTerminalDialog'
 import { useGitActions } from './WorkspacePanel/useGitActions'
 import { useDockTabs } from './WorkspacePanel/useDockTabs'
+import { useCurrentFile } from './WorkspacePanel/useCurrentFile'
+import { usePageSources } from './WorkspacePanel/usePageSources'
+import { isHtmlFile } from './viewers/file-kind'
 import {
   type AttachmentTabRequest,
   type TerminalRunRequest,
   type DiffTabRequest,
   type DockTab,
+  type DockTabOf,
   type DockView,
   type DockViewRequest,
   type PreviewTabRequest,
@@ -103,6 +107,9 @@ import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTa
 
 /** Stable empty ref: with no center element the width falls back to the viewport. */
 const NO_CENTER: React.RefObject<HTMLElement | null> = { current: null }
+
+const NO_FILE: WorkspaceFileInfo = { path: '', name: '', size: 0, mtime: 0, mime: '' }
+const NO_TABS: readonly DockTab[] = []
 
 export function WorkspacePanel({
   workspace,
@@ -244,6 +251,7 @@ export function WorkspacePanel({
   const goal = goalData?.goal ?? null
   const hasGoal = goal !== null && goal.status !== 'cleared'
   // Tab state comes first: the Git queries below are gated on the active tab.
+  const { asSource, showPage, showSource } = usePageSources()
   const {
     state: strip,
     visibleTabs,
@@ -279,6 +287,7 @@ export function WorkspacePanel({
     hasPlan: plan !== null && plan !== undefined,
     hasResult: hasGoal,
     onFileSelect,
+    onPageOpened: showPage,
     terminalOpenKey,
     terminalRunRequest,
     viewRequest,
@@ -335,13 +344,15 @@ export function WorkspacePanel({
   } = useDockQueries({ workspace, open, gitKnown, noGit, historyShown })
 
   // ── Tabs ───────────────────────────────────────────────────────────────────
+  const canPreview = previewsAvailable()
   // Files, diffs and commits opened from a list or a link are previews: the
   // next one replaces them until they are kept (double-click, Keep Open).
   /** Open a changed path, synthesising file info when the listing lacks it. */
   const openChangedFile = useCallback((path: string) => {
+    showPage(path)
     const file = filesByPath.get(path) ?? { path, name: basename(path), size: 0, mtime: 0, mime: 'text/plain' }
     openFileTab(file, { preview: true })
-  }, [filesByPath, openFileTab])
+  }, [filesByPath, openFileTab, showPage])
   const isListedFile = useCallback((path: string) => filesByPath.has(path), [filesByPath])
   const openDiffPreview = useCallback((file: ChangedFileInfo) => openDiffTab(file, { preview: true }), [openDiffTab])
   const openCommitPreview = useCallback((commit: Parameters<typeof openCommitTab>[0]) => openCommitTab(commit, { preview: true }), [openCommitTab])
@@ -351,14 +362,10 @@ export function WorkspacePanel({
     if (commit) openCommitPreview(commit)
   }
 
-  const canPreview = previewsAvailable()
   const openNewPreview = useCallback(() => {
     // Loaded on use: it reads the chat, which the startup bundle need not carry.
     void import('./Preview/preview-mentions').then(({ newPreviewTarget }) => openPreviewTab(newPreviewTarget(workspace)))
   }, [openPreviewTab, workspace])
-  const openFilePreview = useCallback((path: string) => {
-    openPreviewTab({ kind: 'file', path })
-  }, [openPreviewTab])
   const openPreviewTarget = useCallback((target: PreviewTarget) => openPreviewTab(target), [openPreviewTab])
   const openQuickOpen = () => useUIStore.getState().openQuickOpen('')
   const openResult = sessionId ? () => openTab(RESULT_TAB) : undefined
@@ -394,9 +401,10 @@ export function WorkspacePanel({
       ?? (selectedFileInfo?.path === selectedFilePath ? selectedFileInfo : undefined)
     if (file) {
       handledFileOpenKeyRef.current = selectedFileOpenKey
+      showPage(file.path)
       openFileTab(file, { preview: true })
     }
-  }, [files.data?.files, openFileTab, selectedFileInfo, selectedFileOpenKey, selectedFilePath])
+  }, [files.data?.files, openFileTab, showPage, selectedFileInfo, selectedFileOpenKey, selectedFilePath])
 
   useEffect(() => {
     revealTab(tabButtonRefs.current.get(activeTabId))
@@ -472,17 +480,33 @@ export function WorkspacePanel({
     onAddComment?.(path, startLine, endLine)
   }, [keep, onAddComment])
 
+  // A file tab's file now: by the listing, else asked for by itself (useCurrentFile.ts).
+  const fileOf = (file: WorkspaceFileInfo) => ({
+    file: resolveFileTabInfo(file, filesByPath.get(file.path), changedPaths.get(file.path)),
+    listed: filesByPath.has(file.path),
+  })
+  const openFile = activeTab?.type === 'file' ? activeTab.file : null
+  const activeFile = useCurrentFile(workspace, openFile ? fileOf(openFile).file : NO_FILE, { listed: !openFile || filesByPath.has(openFile.path), listingAt: files.dataUpdatedAt })
+  const runsAsPage = (file: WorkspaceFileInfo) => canPreview && isHtmlFile(file) && file.deleted !== true
+  /** Source of the page on show: of a page a link led to, in a tab of its own. */
+  const showPageSource = (tab: DockTabOf<'file'>, path: string) => {
+    if (path !== tab.file.path) openChangedFile(path)
+    showSource(path)
+  }
+
   const renderContent = (tab: DockTab | undefined) => {
     if (!noGit && tab?.type === 'review') return changesView
     if (!noGit && tab?.type === 'history') return historyView
     switch (tab?.type) {
       case 'file':
+        // The page itself is a layer over this (DockPreviewPages).
+        if (runsAsPage(activeFile) && !asSource.has(tab.file.path)) return null
         return (
           <FilePreviewSubPanel
             workspace={workspace}
-            file={resolveFileTabInfo(tab.file, filesByPath.get(tab.file.path), changedPaths.get(tab.file.path))}
+            file={activeFile}
             onAddComment={onAddComment ? handleAddComment : undefined}
-            onOpenPreview={canPreview && !chatWorkspace ? openFilePreview : undefined}
+            onShowPage={canPreview ? () => showPage(tab.file.path) : undefined}
             onOpenFile={openChangedFile}
             isListed={isListedFile}
             listingTruncated={files.data?.truncated === true}
@@ -511,7 +535,6 @@ export function WorkspacePanel({
             plan={plan}
             sessionId={sessionId}
             onOpenFile={openChangedFile}
-            onOpenPreview={canPreview ? openFilePreview : undefined}
             workspace={workspace}
             onSendPlanComments={onSendPlanComments}
             onPostPlanComments={onPostPlanComments}
@@ -660,25 +683,29 @@ export function WorkspacePanel({
               dragHandlers={phone ? undefined : dragHandlers}
             />
           )}
-          <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">
-            <PhoneBarSlot.Provider value={phone ? phoneBarSlot : null}>
-              <StripSlot.Provider value={stripHoldsActions ? stripSlot : null}>
+          <PhoneBarSlot.Provider value={phone ? phoneBarSlot : null}>
+            <StripSlot.Provider value={stripHoldsActions ? stripSlot : null}>
+              <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">
                 {renderContent(activeTab)}
-              </StripSlot.Provider>
-            </PhoneBarSlot.Provider>
-          </div>
-          <DockPreviewPages
-            workspace={workspace}
-            open={open}
-            tabs={visibleTabs}
-            activeTabId={activeTabId}
-            onPreviewId={handlePreviewId}
-            onPageTitle={retitlePreviewTab}
-            onSendComments={onSendPreviewComments}
-            onSendText={onSendPreviewText}
-            onOpenTarget={openPreviewTarget}
-            onRequestClose={closeTab}
-          />
+              </div>
+              <DockPreviewPages
+                workspace={workspace}
+                open={open}
+                tabs={canPreview ? visibleTabs : NO_TABS}
+                activeTabId={activeTabId}
+                onPreviewId={handlePreviewId}
+                onPageTitle={retitlePreviewTab}
+                onSendComments={onSendPreviewComments}
+                onSendText={onSendPreviewText}
+                onOpenTarget={openPreviewTarget}
+                onRequestClose={closeTab}
+                fileOf={fileOf}
+                asSource={asSource}
+                onShowSource={showPageSource}
+                listingAt={files.dataUpdatedAt}
+              />
+            </StripSlot.Provider>
+          </PhoneBarSlot.Provider>
         </div>
         <CloseTerminalDialog
           open={confirmCloseOpen}

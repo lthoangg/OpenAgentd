@@ -1,53 +1,53 @@
-// The Preview tab's empty page and its address suggestions: pages this chat
-// mentioned, recent ones, and the workspace's pages, a big ignored folder
-// included. Feature notes: ../../features/preview-address.md
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
+// The Preview tab's empty page and its address suggestions: the local
+// addresses this chat mentioned and recent ones. A workspace file typed there
+// opens as a file tab. Feature notes: ../../features/preview-address.md
+import { writeFileSync } from "node:fs"
+import { createServer } from "node:http"
 
 export default async function previewAddress({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo, phone }) {
-  // A plan folder like `.agents/plans/`: gitignored and over 500 files, which
-  // the workspace file listing leaves out whole.
-  const plans = `.agents/plans/big-${run}`
-  mkdirSync(`${demo}/${plans}/notes`, { recursive: true })
-  appendFileSync(`${demo}/.gitignore`, ".agents/plans/\n")
-  for (let i = 0; i < 600; i++) writeFileSync(`${demo}/${plans}/notes/${i}.md`, "x\n")
-  const mockup = `${plans}/mockup-${run}.html`
-  writeFileSync(`${demo}/${mockup}`, `<!doctype html><html><head><title>Mockup page ${run}</title></head><body><h1>Mockup ${run}</h1></body></html>\n`)
-  const mentioned = `docs/notes-${run}.html`
-  mkdirSync(`${demo}/docs`, { recursive: true })
-  writeFileSync(`${demo}/${mentioned}`, `<!doctype html><html><body><h1>Notes ${run}</h1></body></html>\n`)
-  const long = `docs/long-${run}.html`
-  writeFileSync(`${demo}/${long}`, `<!doctype html><html><head><title>Long read ${run}</title></head><body><h1>Long ${run}</h1>${"<p>Line of text to read.</p>".repeat(200)}</body></html>\n`)
-  const broken = `docs/broken-${run}.html`
-  writeFileSync(`${demo}/${broken}`, `<!doctype html><html><body><h1>Broken ${run}</h1><script>setTimeout(() => console.error("boom ${run}"), 300)</script></body></html>\n`)
+  const body = {
+    "/notes": `<h1>Notes ${run}</h1>`,
+    "/long": `<h1>Long ${run}</h1>${"<p>Line of text to read.</p>".repeat(200)}`,
+    "/broken": `<h1>Broken ${run}</h1><script>setTimeout(() => console.error("boom ${run}"), 300)</script>`,
+  }
+  const titles = { "/long": `<title>Long read ${run}</title>` }
+  const server = createServer((req, res) => {
+    const path = req.url.split("?")[0]
+    res.writeHead(body[path] ? 200 : 404, { "content-type": "text/html" })
+    res.end(`<!doctype html><html><head>${titles[path] ?? ""}</head><body>${body[path] ?? "No page"}</body></html>`)
+  })
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const host = `localhost:${server.address().port}`
+  const [notes, long, broken] = ["notes", "long", "broken"].map((name) => `${host}/${name}`)
+  const file = `mockup-${run}.html`
+  writeFileSync(`${demo}/${file}`, `<!doctype html><html><body><h1>Mockup ${run}</h1></body></html>\n`)
+  const frame = () => page.frameLocator("iframe[title^='Preview page of http']")
 
   let panel
-  await step("the user names a page in the chat and opens Preview, which shows that page", async () => {
+  await step("the user names two addresses in the chat and opens Preview, which shows the last", async () => {
     await newSessionInDemo()
-    await send(`please look at ${mentioned}`)
-    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): please look at ${mentioned}`)).toBeVisible()
+    await send(`please look at http://${long} and http://${notes}`)
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): please look at http://${long}`)).toBeVisible()
     panel = await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
-    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
+    await expect(frame().getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
   })
 
   const address = () => panel.getByRole("textbox", { name: "Preview address" })
   const list = () => page.getByRole("listbox", { name: "Suggested addresses" })
 
-  await step("focusing the address offers the plan mockup, not the page on screen", async () => {
+  await step("focusing the address offers the other one, not the page on screen", async () => {
     await address().click()
-    await expect(list().getByText("Pages in this workspace")).toBeVisible()
-    await expect(list().getByRole("option", { name: mentioned })).toHaveCount(0)
-    await expect(list().getByRole("option", { name: mockup })).toBeVisible()
+    await expect(list().getByText("Mentioned in this session")).toBeVisible()
+    await expect(list().getByRole("option", { name: long })).toBeVisible()
+    await expect(list().getByRole("option", { name: notes })).toHaveCount(0)
   })
 
-  await step("choosing the mockup opens it in the same tab", async () => {
-    await list().getByRole("option", { name: mockup }).click()
-    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Mockup ${run}` })).toBeVisible()
-  })
-
-  await step("the tab says the page's title; the address leads with the file name", async () => {
-    await expect(page.getByRole("button", { name: `Preview Mockup page ${run}`, exact: true })).toBeVisible()
-    await expect(panel.locator("[data-address-at-rest] > span").first()).toHaveText(`mockup-${run}.html`)
-    await expect(panel.locator("[data-address-at-rest] > span").nth(1)).toHaveText(`${plans}/`)
+  await step("choosing it opens it in the same tab, which says the page's title", async () => {
+    await list().getByRole("option", { name: long }).click()
+    await expect(frame().getByRole("heading", { name: `Long ${run}` })).toBeVisible()
+    await expect(page.getByRole("button", { name: `Preview Long read ${run}`, exact: true })).toBeVisible()
+    await expect(panel.locator("[data-address-at-rest] > span").first()).toHaveText(host)
+    await expect(panel.locator("[data-address-at-rest] > span").nth(1)).toHaveText("/long")
   })
 
   if (!phone) {
@@ -62,27 +62,12 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     })
   }
 
-  await step("typing narrows the list; the chat's page opens in the same tab", async () => {
+  await step("typing narrows the list", async () => {
     await address().click()
-    await address().fill(`notes-${run}`)
+    await address().fill("notes")
     await expect(list().getByRole("option")).toHaveCount(1)
-    await list().getByRole("option", { name: mentioned }).click()
-    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
-  })
-
-  await step("the mockup opened before is now under Recent", async () => {
-    await address().click()
-    await expect(list().getByText("Recent", { exact: true })).toBeVisible()
-    // Each row with the group heading above it; the mockup shows once, in Recent.
-    const rows = await list().evaluate((ul) => {
-      let group = ""
-      return Array.from(ul.children).map((li) => {
-        group = li.querySelector("p")?.textContent ?? group
-        return [group, li.querySelector("[role=option]")?.getAttribute("aria-label")]
-      })
-    })
-    expect(rows.filter(([, name]) => name === mockup)).toEqual([["Recent", mockup]])
-    await address().press("Escape")
+    await list().getByRole("option", { name: notes }).click()
+    await expect(frame().getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
   })
 
   const pages = () => panel.getByRole("navigation", { name: "Pages to open" })
@@ -91,22 +76,22 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     await address().fill("localhost:5999")
     await address().press("Enter")
     await expect(panel.getByRole("heading", { name: "Nothing is running on localhost:5999 yet" })).toBeVisible()
-    await expect(pages().getByRole("button", { name: `Open ${mockup}` })).toBeVisible()
+    await expect(pages().getByRole("button", { name: `Open ${long}` })).toBeVisible()
   })
 
   await step("choosing one opens it", async () => {
-    await pages().getByRole("button", { name: `Open ${mentioned}` }).click()
-    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
+    await pages().getByRole("button", { name: `Open ${notes}` }).click()
+    await expect(frame().getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
   })
 
   await step("a page that logs an error shows a chip in the address bar", async () => {
     await address().click()
     await address().fill(broken)
     await address().press("Enter")
-    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Broken ${run}` })).toBeVisible()
+    await expect(frame().getByRole("heading", { name: `Broken ${run}` })).toBeVisible()
     await expect(panel.getByRole("button", { name: "Open the console: 1 error" })).toBeVisible()
-    // Without a <title>, the tab names the file it shows now.
-    await expect(page.getByRole("button", { name: `Preview broken-${run}.html`, exact: true })).toBeVisible()
+    // Without a <title>, the tab names the address.
+    await expect(page.getByRole("button", { name: `Preview ${host}`, exact: true })).toBeVisible()
   })
 
   await step("the chip opens the console; Send to agent puts the error into the message box", async () => {
@@ -130,20 +115,29 @@ export default async function previewAddress({ page, expect, step, newSessionInD
       await address().click()
       await address().fill(long)
       await address().press("Enter")
-      const frame = page.frameLocator("iframe[title^='Preview page of']")
-      await expect(frame.getByRole("heading", { name: `Long ${run}` })).toBeVisible()
-      await frame.locator("body").hover()
+      const long_ = frame()
+      await expect(long_.getByRole("heading", { name: `Long ${run}` })).toBeVisible()
+      await long_.locator("body").hover()
       await page.mouse.wheel(0, 800)
-      await expect(panel.getByRole("button", { name: /^Show the preview tools: long-/ })).toBeVisible()
+      await expect(panel.getByRole("button", { name: /^Show the preview tools: / })).toBeVisible()
       await expect(address()).toHaveCount(0)
     })
 
     await step("a tap on the line brings the tools back", async () => {
-      await panel.getByRole("button", { name: /^Show the preview tools: long-/ }).click()
+      await panel.getByRole("button", { name: /^Show the preview tools: / }).click()
       await expect(address()).toBeVisible()
       await expect(panel.getByRole("button", { name: "Comment on an element" })).toHaveText("Comment")
     })
   }
+
+  await step("a workspace file typed in the address opens as a file tab", async () => {
+    if (!(await address().isVisible())) await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
+    await address().click()
+    await address().fill(file)
+    await address().press("Enter")
+    await expect(page.frameLocator(`iframe[title="Preview page of ${file}"]`).getByRole("heading", { name: `Mockup ${run}` })).toBeVisible()
+    await expect(page.locator(`[data-dock-tab="file:${file}"]`)).toHaveCount(1)
+  })
 
   await step("an address where nothing runs says so, and offers only pages that are not on that dead server", async () => {
     if (!(await address().isVisible())) await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
@@ -164,4 +158,5 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     else await page.getByRole("button", { name: "Canvas", exact: true }).click()
     await expect(waiting).toHaveCount(0)
   })
+  server.close()
 }

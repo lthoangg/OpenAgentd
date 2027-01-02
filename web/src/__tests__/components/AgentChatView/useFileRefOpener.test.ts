@@ -15,18 +15,10 @@ function openers() {
 }
 
 describe('useFileRefOpener', () => {
-  it('opens a linked .html page in the Preview tab, where it renders', () => {
+  it('opens a linked .html page as a file, as it does any other', () => {
     const o = openers()
     const { result } = renderHook(() => useFileRefOpener(WS, true, o as never))
     result.current?.open({ path: 'docs/site.html' } as never)
-    expect(o.handleOpenPreview).toHaveBeenCalledWith({ kind: 'file', path: 'docs/site.html' })
-    expect(o.handleFileRefOpen).not.toHaveBeenCalled()
-  })
-
-  it('opens the source for a link to a line of a page, and other files as files', () => {
-    const o = openers()
-    const { result } = renderHook(() => useFileRefOpener(WS, true, o as never))
-    result.current?.open({ path: 'docs/site.html', line: 12 } as never)
     result.current?.open({ path: 'src/app.ts' } as never)
     expect(o.handleOpenPreview).not.toHaveBeenCalled()
     expect(o.handleFileRefOpen).toHaveBeenCalledTimes(2)

@@ -4,7 +4,7 @@
 use crate::agent::{AgentReply, MAX_RESULT_BYTES, POLL_WAIT};
 use crate::console::{parse_batch, MAX_BATCH_BYTES};
 use crate::inject::inject;
-use crate::manager::Entry;
+use crate::manager::{Audience, Entry};
 use crate::target::{Backend, UrlTarget};
 use crate::{AGENT_PATH, CONSOLE_PATH, INSPECTOR_JS, INSPECTOR_PATH, RESERVED_PREFIX};
 use axum::body::Body;
@@ -148,6 +148,12 @@ async fn agent_endpoint(entry: &Arc<Entry>, req: Request) -> Response {
     match *req.method() {
         Method::GET => {
             let _guard = entry.begin();
+            // The script asks again in 10 s, which keeps the listener from
+            // closing as idle. Waiting here would hold a connection per page,
+            // and a browser allows six to all the pages of one workspace.
+            if entry.audience == Audience::Human {
+                return plain(StatusCode::NOT_FOUND, "No commands come to this page.");
+            }
             match entry.agent.next(POLL_WAIT, entry.stop_rx()).await {
                 Some(cmd) => (StatusCode::OK, [(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], serde_json::to_string(&cmd).unwrap_or_default())
                     .into_response(),

@@ -10,37 +10,29 @@ const text = (content: string, type: ContentBlock['type'] = 'text'): ContentBloc
 const tool = (toolName: string, args: unknown): ContentBlock => ({ id: `b${n++}`, type: 'tool', content: '', toolName, toolArgs: typeof args === 'string' ? args : JSON.stringify(args) })
 
 describe('mentionedPages', () => {
-  it('reads HTML paths and local addresses from what was written, newest first', () => {
+  it('reads local addresses from what was written and what the agent opened, newest first', () => {
     const blocks = [
-      text('Open [the mockup](.agents/plans/x/mockup.html) or `index.html`.'),
-      text('Can you look at docs/guide.htm?', 'user'),
-      text('It runs on http://localhost:5173/pricing. And http://127.0.0.1:3000.'),
-    ]
-    expect(mentionedPages(blocks)).toEqual(['http://127.0.0.1:3000', 'http://localhost:5173/pricing', 'docs/guide.htm', 'index.html', '.agents/plans/x/mockup.html'])
-  })
-
-  it('takes the pages the agent opened and the ones it wrote', () => {
-    const blocks = [
-      tool('preview', { action: 'open', path: 'site/a.html' }),
+      text('Can you look at http://localhost:8080/admin?', 'user'),
       tool('preview', { action: 'open', url: 'http://localhost:4000/' }),
       tool('preview', { action: 'snapshot' }),
-      tool('patch', { patch_text: '*** Begin Patch\n*** Add File: mock/b.html\n+<p>\n*** Update File: src/c.ts\n*** End Patch' }),
-      // History sends a long patch short: its files only.
-      tool('patch', { files: [{ path: 'mock/c.html', kind: 'add' }, { path: 'gone.html', kind: 'delete' }, { path: 'old.html', kind: 'update', move_to: 'new.html' }] }),
+      text('It runs on http://localhost:5173/pricing. And http://127.0.0.1:3000.'),
     ]
-    expect(mentionedPages(blocks)).toEqual(['new.html', 'mock/c.html', 'mock/b.html', 'http://localhost:4000/', 'site/a.html'])
+    expect(mentionedPages(blocks)).toEqual(['http://127.0.0.1:3000', 'http://localhost:5173/pricing', 'http://localhost:4000/', 'http://localhost:8080/admin'])
   })
 
-  it('leaves out public sites, the paths inside a URL, absolute paths and other files', () => {
-    const blocks = [text('See https://example.com/a.html, http://localhost:3000/b/c.html, /Users/me/x.html and notes.md.')]
+  it('leaves out public sites and workspace files, which open as tabs of their own', () => {
+    const blocks = [
+      text('See https://example.com/a.html, docs/guide.html and http://localhost:3000/b/c.html.'),
+      tool('preview', { action: 'open', path: 'site/a.html' }),
+    ]
     expect(mentionedPages(blocks)).toEqual(['http://localhost:3000/b/c.html'])
   })
 
-  it('names each page once, at its latest mention, up to the limit', () => {
-    const blocks = [text('a.html b.html'), text('a.html'), tool('shell', { command: 'cat z.html' })]
-    expect(mentionedPages(blocks)).toEqual(['a.html', 'b.html'])
-    const many = Array.from({ length: 12 }, (_, i) => text(`p${i}.html`))
-    expect(mentionedPages(many, 3)).toEqual(['p11.html', 'p10.html', 'p9.html'])
+  it('names each address once, at its latest mention, up to the limit', () => {
+    const at = (n: number) => `http://localhost:${n}/`
+    const blocks = [text(`${at(1)} ${at(2)}`), text(at(1)), tool('shell', { command: `curl ${at(9)}` })]
+    expect(mentionedPages(blocks)).toEqual([at(1), at(2)])
+    expect(mentionedPages(Array.from({ length: 12 }, (_, i) => text(at(i))), 3)).toEqual([at(11), at(10), at(9)])
   })
 })
 
@@ -52,15 +44,16 @@ describe('newPreviewTarget', () => {
     agentStreams: { code: { blocks: [text(content)], currentBlocks: [] } as unknown as AgentStream },
   })
 
-  it("opens the chat's latest page, else the last one opened, else the usual dev server", () => {
+  it("opens the chat's latest address, else the last one opened, else the usual dev server", () => {
     localStorage.removeItem(`oa-preview-recent-urls:${WS}`)
     useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })
     expect(newPreviewTarget(WS)).toEqual({ kind: 'url', url: 'http://localhost:5173' })
-    localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/app', 'index.html']))
+    // A file kept among the recent addresses by an older version is not one to open.
+    localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['index.html', 'http://localhost:3000/app']))
     expect(newPreviewTarget(WS)).toEqual({ kind: 'url', url: 'http://localhost:3000/app' })
     try {
-      chat('see docs/site.html')
-      expect(newPreviewTarget(WS)).toEqual({ kind: 'file', path: 'docs/site.html' })
+      chat('see docs/site.html on http://localhost:8080/')
+      expect(newPreviewTarget(WS)).toEqual({ kind: 'url', url: 'http://localhost:8080/' })
     } finally {
       useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })
       localStorage.removeItem(`oa-preview-recent-urls:${WS}`)

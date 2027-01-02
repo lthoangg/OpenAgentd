@@ -22,8 +22,8 @@
  * "Approve and keep going (N turns)".
  *
  * Links and file-named code spans that point into the workspace open in the
- * dock: an HTML attachment (a mockup) in the Preview tab, anything else as a
- * file tab. Images (SVG diagrams) render inline through the media route.
+ * dock as file tabs, an HTML attachment (a mockup) as its page. Images (SVG
+ * diagrams) render inline through the media route.
  *
  * Everything from the plan's ``## Appendix`` heading on (implementation
  * detail) sits collapsed under the body. It stays in the DOM, so selecting
@@ -93,8 +93,6 @@ import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { planReviewTarget } from '../PlanReview/plan-review-state'
 import { usePhoneBarSlot, useStripSlot } from './phone-bar-slot'
 
-const HTML_FILE = /\.html?$/i
-
 /** A phone's band for the comment being written and the selection's Comment, as the chat composer's: the page under a framed box. */
 const FOOTER_BAND_MOBILE = 'shrink-0 bg-(--bg-page) px-2 pt-2 pb-safe'
 /** The review's own band: a hairline over it, as there is no framed box to set it off. */
@@ -125,8 +123,6 @@ export interface PlanTabViewProps {
   sessionId: string | null
   /** Open a workspace-relative path as a file tab. */
   onOpenFile?: (path: string) => void
-  /** Open a workspace-relative HTML file in a Preview tab. */
-  onOpenPreview?: (path: string) => void
   /** The workspace root, for links written as absolute paths. */
   workspace?: string | null
   /** Reply in chat: moves the review's comments into the chat composer and focuses it. */
@@ -161,7 +157,7 @@ async function firstExistingFile(workspace: string, paths: readonly string[]): P
 }
 
 /**
- * How plan links open workspace files: HTML in Preview, the rest as file tabs.
+ * How plan links open workspace files: as file tabs.
  * ``planFile`` is the plan's workspace-relative path, for links written from
  * its folder.
  */
@@ -169,31 +165,26 @@ export function planFileOpener(
   workspace: string | null,
   planFile: string | null,
   onOpenFile?: (path: string) => void,
-  onOpenPreview?: (path: string) => void,
 ): FileRefOpener | null {
-  if (!onOpenFile && !onOpenPreview) return null
-  const show = (rel: string) => {
-    if (HTML_FILE.test(rel) && onOpenPreview) onOpenPreview(rel)
-    else onOpenFile?.(rel)
-  }
+  if (!onOpenFile) return null
   return {
     workspace: workspace ?? undefined,
-    canOpen: (ref) => (onOpenFile !== undefined || HTML_FILE.test(ref.path)) && planLinkCandidates(ref.path, workspace, planFile).length > 0,
+    canOpen: (ref) => planLinkCandidates(ref.path, workspace, planFile).length > 0,
     open: (ref) => {
       const candidates = planLinkCandidates(ref.path, workspace, planFile)
       if (candidates.length === 1 || !workspace) {
-        if (candidates[0]) show(candidates[0])
+        if (candidates[0]) onOpenFile(candidates[0])
         return
       }
       void firstExistingFile(workspace, candidates).then((rel) => {
-        if (rel) show(rel)
+        if (rel) onOpenFile(rel)
         else useToastStore.getState().push({ tone: 'info', title: 'File not found', description: `No file in this workspace matches ${ref.path}.` })
       })
     },
   }
 }
 
-export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, workspace = null, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
+export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
   const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
   // The plan's current revision, while it is not approved (submitted or not).
   const review = planReviewTarget(plan, sessionId, agentWorking)
@@ -217,7 +208,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   const keyboardOpen = useKeyboardOpen()
   const rootRef = useRef<HTMLDivElement>(null)
   const commentIdPrefix = useId()
-  const fileOpener = useMemo(() => planFileOpener(workspace, plan?.workspace_path ?? null, onOpenFile, onOpenPreview), [workspace, plan?.workspace_path, onOpenFile, onOpenPreview])
+  const fileOpener = useMemo(() => planFileOpener(workspace, plan?.workspace_path ?? null, onOpenFile), [workspace, plan?.workspace_path, onOpenFile])
 
   // Plan or Changes, kept per session so a transcript row can open a diff.
   const changesRange = usePlanChangesView((s) => (sessionId ? s.bySession[sessionId] : undefined))

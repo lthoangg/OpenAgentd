@@ -482,8 +482,9 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             type="button"
             onClick={() => requestOpenPreview(previewTarget)}
             className={TOOL_CHIP_CLASS}
+            aria-label={previewTarget.kind === 'file' ? `Open ${previewTarget.path}` : undefined}
           >
-            Open in Preview
+            {previewTarget.kind === 'file' ? 'Open' : 'Open in Preview'}
           </button>
         )}
         {planLink && (

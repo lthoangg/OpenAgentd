@@ -124,7 +124,8 @@ pub async fn agent_host_page(AxPath(id): AxPath<String>) -> Response {
 }
 
 /// `GET /pages?workspace=`: the workspace's HTML pages, newest first, for the
-/// address bar's suggestions (`appv3_preview::pages`).
+/// address suggestions of an app from before HTML files opened as file tabs
+/// (`appv3_preview::pages`).
 async fn list_pages(q: Qs) -> ApiResult<Response> {
     let root = validate_workspace_or_422(&q.req("workspace")?, true)?;
     let (pages, truncated) = crate::util::blocking(move || appv3_preview::pages::workspace_pages(Path::new(&root))).await;

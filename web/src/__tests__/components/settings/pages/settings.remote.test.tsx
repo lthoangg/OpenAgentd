@@ -1339,10 +1339,17 @@ describe('cloudPollInterval', () => {
     expect(cloudPollInterval({ state: 'confirming', fingerprint: 'f', choices: ['1', '2', '3'] })).toBe(2000)
   })
 
+  it('polls while connected but the relay is still connecting', () => {
+    expect(cloudPollInterval({ state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'connecting' }, sessions: 0 })).toBe(2000)
+    expect(cloudPollInterval({ state: 'connected', fingerprint: 'f', signer: false, server: false, client: false, relay: { state: 'connecting' }, sessions: 0 })).toBe(2000)
+  })
+
   it.each<CloudStatus | undefined>([
     undefined,
     { state: 'guest', notice: null },
     { state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'online' }, sessions: 0 },
+    { state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'taken_over' }, sessions: 0 },
+    { state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'offline' }, sessions: 0 },
     { state: 'closing', fingerprint: 'f', deletes_at: null },
     { state: 'unavailable', fingerprint: 'f' },
   ])('does not poll for %o', (status) => {

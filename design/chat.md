@@ -65,7 +65,8 @@ part of the app people look at most, so it is set as a page, not as UI.
   over its corner on hover or focus, and on touch in a row above it, beside
   the language.
 - **Tables** have a line under each row and a muted header, no grid and no
-  fill. **Quotes** are muted and upright. **Checklists** have a tick or a ring.
+  fill. Copy shows over the corner on hover or focus, and on touch in a 28px
+  row above, across from the word "Table". **Quotes** are muted and upright. **Checklists** have a tick or a ring.
 - **What runs off the right edge fades** (`useClippedEnd`), and takes a tab
   stop so the arrow keys can reach it.
 - **Thinking** is the same font, a step smaller and muted.

@@ -434,6 +434,12 @@ describe("MarkdownBlock tables", () => {
     // the icon at 2.4:1); the button's own muted tone is its colour.
     expect(classes.some((c) => /^(?:[\w-]+:)*opacity-(?!0$|100$)\d+$/.test(c))).toBe(false);
     expect(copyBtn.className).toContain("text-(--color-text-muted)");
+    // On touch the row also names the table; a mouse never sees the name, and
+    // a copied selection leaves the row out.
+    const name = btnContainer!.querySelector("span")!;
+    expect(name.textContent).toBe("Table");
+    expect(name.className.split(/\s+/)).toEqual(expect.arrayContaining(["hidden", "pointer-coarse:inline"]));
+    expect(btnContainer!.hasAttribute("data-copy-skip")).toBe(true);
   });
 
   it("keeps copy button outside the horizontal scroll container so it stays fixed during scroll", () => {

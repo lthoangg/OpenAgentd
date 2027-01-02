@@ -63,8 +63,9 @@ the position is the combination it commits to, not a moat:
   and CI; iOS/iPadOS (App Store, TestFlight) and Android apps that connect to
   a running server and bundle no backend.
 - Works inside real repositories: Git changes and history in their own canvas
-  tabs, worktrees, a real terminal, a live web preview of local pages, and
-  language-server diagnostics after each edit.
+  tabs, worktrees, a real terminal, a live web preview of local pages,
+  comments on a page or a document sent to the agent, and language-server
+  diagnostics after each edit.
 - Three workspace kinds decide what is offered: Chat, a folder without Git,
   and a Git repository.
 - Long-running work: sub-agents, goals, scheduled tasks, and phone

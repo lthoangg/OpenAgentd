@@ -212,8 +212,9 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   (cut in the Stage redesign, v4.0.0). Along the strip a tab drags to a new
   place (mouse and pen; touch scrolls the strip) and its neighbours make
   room; Escape puts it back. Closing the open tab shows the tab used before
-  it, else its right neighbour. The Preview tab's page sits in a layer over
-  the views, so it and its unsent comments survive a switch of tab.
+  it, else its right neighbour. The Preview tab's page and each open .html
+  file's sit in a layer over the views, so they and their unsent comments
+  survive a switch of tab.
 
 #### Terminals
 

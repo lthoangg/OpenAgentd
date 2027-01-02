@@ -1,4 +1,4 @@
-# Design: Settings, panels, Automations and Preview
+# Design: Settings, panels, Automations, Preview and open files
 
 Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the map of chapters.
 
@@ -285,73 +285,80 @@ their label instead of truncating behind a hover tooltip. Task rows hide
 their inline actions on coarse pointers, because the detail and the
 long-press menu already offer them.
 
-## Preview
+## Preview and open files
 
-**Preview** (the canvas's web preview) keeps one bar: Back, Forward,
-Refresh, the address, the size, Rotate (a fixed size only), Console, Comment
-and Open in browser. On a phone the bar is at the bottom with the address
-as a pill above the tools; Console and Open in browser share "⋯", and
-Comment keeps a button of its own, a speech bubble with the word (icon only
-when Rotate shares the row). While the page is read downward a phone's bar
-shrinks to one line naming the page (and its errors); scrolling up or a tap
-brings the tools back. It stays whole while commenting or with the console
-open.
+**Preview** shows one local site (a server on this computer). A workspace
+file is not in it: an .html file opens as its page in a file tab, like a .md
+file, so several stay open. The agent works in a page of its own, out of
+sight; nothing it does opens, moves or resizes the user's.
+
+Preview's bar has five controls: Back, Refresh, the address, Comment and "⋯"
+(Forward, the page's width, Open in your browser). On a phone the bar is at
+the bottom with the address as a pill above the other four. While the page is
+read downward it shrinks to one line naming the page (and its errors);
+scrolling up or a tap brings the tools back. It stays whole while commenting
+or with the errors open.
+
+### An open file
+
+- **The bar** has the file's path, how it is shown (**Page** or **Rendered**,
+  and **Source**), Comment, and "⋯" for the rest. A file that reads one way
+  keeps its actions as icons. On a phone the bar's "⋯" holds all of it and
+  Comment sits at the foot of the file.
+- **A page** loads the first time its tab shows and keeps its state while the
+  tab is open. It reloads in place, at the same scroll position, when it or a
+  style, script or picture beside it changes. A link to another page of the
+  workspace opens in the same tab, with Back. A link to a line
+  (`page.html:40`) opens the source there. Where pages cannot run (a browser
+  on another device), the tab shows the source and says why.
+- **The tab** says the file's name, and is never the reusable italic one: a
+  page replaced would lose its state.
 
 ### The tab and the address
 
-- **The tab** says the page's `<title>`; without one, the file it shows or
-  the server's host. A new tab opens the page the chat named last, else the
-  last page opened here, else `localhost:5173`.
+- **The Preview tab** says the page's `<title>`; without one, the server's
+  host. A new tab opens the address the chat named last, else the last one
+  opened here, else `localhost:5173`.
 - **Nothing to show.** When nothing answers at the address, or the page
-  could not be opened, the tab says why and lists up to six pages to open
+  could not be opened, the tab says why and lists up to six addresses to open
   instead (the address field's groups, in order).
+- **Address.** At rest it leads with the server's host, the path muted after
+  it and cut from its start; going to an address leaves the field, as in a
+  browser. Focused, the whole address, selected, over two groups of eight rows
+  at most: **Mentioned in this session** (from the messages and the agent's
+  `preview` calls, newest first) and **Recent** (per workspace, on this
+  device). An address shows once, in its first group. Typing filters both;
+  ↑ ↓ and ↵ choose. On a phone the list opens upward in 44pt rows. A
+  workspace file typed here opens as its file tab; a public site is refused in
+  place.
 
-- **Address.** At rest it leads with what names the page, a file's name or
-  a server's host, the folder or path muted after it and cut from its start;
-  going to an address leaves the field, as in a browser. Focused, the whole address, selected, over three groups of eight
-  rows at most: **Mentioned in this session** (HTML files and local addresses
-  from the messages, the `preview` calls and the files `patch` wrote,
-  newest first), **Recent** (addresses and files, per workspace, on this
-  device) and **Pages in this workspace** (its HTML files, shallowest
-  first). A page shows once, in its first group; a file row is its name
-  with its folder muted after it. Typing filters every group by the whole
-  address; ↑ ↓ and ↵ choose. On a phone the list opens upward in 44pt
-  rows. The size's name gives way by the panel's width (`@lg`), not the
-  window's.
+### Commenting and errors
 
-### Commenting and the console
+- **Comments work the same on a page and on a document**: on an element of a
+  page, or on selected words of a rendered .md file (and of a plan). They
+  collect under it, and **Send to agent** puts them all in the message box as
+  one chip, unsent; its × gives them back. Comments on words are marked in the
+  text and kept with the file until sent, through a closed tab and a restart.
+  One whose words are gone stays in the list, without its mark.
+  The same words in several places are told apart, in the mark and for the agent.
+- **Commenting on a page says it is on.** While picking, a line in the notice
+  slot reads "Click an element to comment" (Tap on a phone) with Esc and
+  **Done**; on a phone it sits just above the bar. On a document, Comment with
+  nothing selected says "Select text to comment".
+- **The list.** A click on a comment brings its place into view. On a page,
+  Clear and the × on one comment answer with a toast and **Undo** (10
+  seconds), not a dialog. Add comment shows its keys (`⌘↵`) where there is a
+  keyboard. On a phone a page's list is one row ("3 comments ▴") that opens,
+  with Clear inside, and Send to agent returns to the chat, where the comments
+  are.
+- **Errors.** A "N errors" chip, at the end of the address or in a file's bar,
+  lists what the page logged as errors since it loaded, the newest in view
+  until the list is scrolled up. **Send to agent** puts the last 20 and the
+  page's address into the composer as a paragraph, unsent, and returns a phone
+  to the chat. Warnings and other output are not shown.
 
-- **Commenting says it is on.** While picking, a line in the notice slot
-  reads "Click an element to comment" (Tap on a phone) with Esc and
-  **Done**; on a phone it sits just above the bar.
-- **Comments.** A click on a comment brings its pin into view. Clear and
-  the × on one comment answer with a toast and **Undo** (10 seconds), not a
-  dialog. Add comment shows its keys (`⌘↵`) where there is a keyboard. On a
-  phone the list is one row ("3 comments ▴") that opens, with Clear inside,
-  and Send to agent returns to the chat, where the comments are.
-- **Console.** Errors, Warnings and All, each with its count; it opens on
-  Errors when there are any, keeps the newest line in view until the list is
-  scrolled up, and closes from its own ×. A "N errors" chip at the end of
-  the address opens it (no badge on a button). **Send to agent** puts the
-  last 20 errors and the page's address into the composer as a paragraph,
-  unsent, and returns a phone to the chat. A phone's "⋯" row reads **Hide
-  console** while open.
+### Size
 
-### Size and public sites
-
-- **Size.** A fixed size draws a caption under the page, "390 × 844 · 62%"
-  (the scale is left out at 100%); in Responsive the size button says the
-  page's size for a moment while the panel is resized (not on a phone),
-  never over the page. A phone's size button takes the pressed fill
-  while a fixed size is chosen.
-- **A public site** (desktop app on a Mac) is a tab of its own with the
-  same bar, plus the agent's access to the site (a picker beside the size:
-  the agent icon always, "Agent allowed", "Agent asks first" or "Agent
-  blocked" from `@2xl`) and a "⋯" menu for its cookies (**Import cookies…**,
-  **Sign out of this site…**). The page is a native view over the tab's page
-  area, so nothing of the app can be drawn on top of it: tooltips of the bar
-  go up, the comment composer sits in the tab's flow above the page instead
-  of floating over the element, and the view hides while a menu, a dialog or
-  another overlay covers any part of the page area. On every other client
-  the tab says "Public sites open in the desktop app" with **Open in
-  browser**.
+"⋯" lays the page out to fit the panel (its size beside it), or as a phone, a
+tablet or a desktop. A fixed size draws a caption under the page, "390 × 844 ·
+62%" (the scale is left out at 100%).

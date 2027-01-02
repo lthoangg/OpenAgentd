@@ -119,6 +119,8 @@ export const PLAIN_HIDDEN_WIDTH = 40
 /** Width of the pill on a screen without a notch: the same two wings, side by side. */
 export const PLAIN_WIDTH = 2 * WING_WIDTH
 export const EXPANDED_WIDTH = 400
+/** Room on each side of the notch for the open pill's count and Dashboard. */
+export const OPEN_WING_WIDTH = 120
 /** Concave corners where the pill meets the top of the screen (island.css --island-ear). */
 export const EAR_WIDTH = 8
 /** The canvas the pill lives in (CANVAS_* in island.rs). */
@@ -162,7 +164,7 @@ export function islandMode(
 export function islandWidth(mode: IslandMode, geometry: NotchGeometry): number {
   const { hasNotch, width } = geometry
   if (mode === 'hidden') return hasNotch ? width : PLAIN_HIDDEN_WIDTH
-  if (mode === 'expanded') return Math.min(Math.max(width, EXPANDED_WIDTH), CANVAS_WIDTH - 2 * EAR_WIDTH)
+  if (mode === 'expanded') return Math.min(Math.max(hasNotch ? width + 2 * OPEN_WING_WIDTH : width, EXPANDED_WIDTH), CANVAS_WIDTH - 2 * EAR_WIDTH)
   return hasNotch ? width + 2 * WING_WIDTH : PLAIN_WIDTH
 }
 
@@ -202,7 +204,7 @@ export function countLabel(count: number): string {
 /** The pill's height: the notch's, or that plus the session list when expanded. Without a notch the list's first line is the bar's own. */
 export function islandHeight(mode: IslandMode, geometry: NotchGeometry, listHeight: number): number {
   if (mode !== 'expanded') return geometry.height
-  return Math.min((geometry.hasNotch ? geometry.height : 0) + listHeight, CANVAS_HEIGHT)
+  return Math.min(geometry.height + listHeight, CANVAS_HEIGHT)
 }
 
 /**

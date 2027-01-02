@@ -214,7 +214,7 @@ describe('Island', () => {
     expect(trail()).toBe('2')
 
     point(true)
-    expect(lastFit()).toMatchObject({ width: 400 + 16, shift: 0 })
+    expect(lastFit()).toMatchObject({ width: 188 + 240 + 16, shift: 0 })
     expect(pill().dataset.mode).toBe('expanded')
   })
 
@@ -238,7 +238,7 @@ describe('Island', () => {
     expect(screen.getByText('Needs you')).toBeInTheDocument()
     point(true)
     expect(screen.queryByRole('list')).toBeNull()
-    expect(lastFit()).not.toMatchObject({ width: 400 + 16 })
+    expect(lastFit()).not.toMatchObject({ width: 188 + 240 + 16 })
 
     openList()
     expect(list()).toBeInTheDocument()
@@ -384,7 +384,7 @@ describe('Island', () => {
     await mount()
     push(status(2, [running('a', 'Docs')]))
     openList()
-    fireEvent.click(within(list()).getByRole('button', { name: 'Open Dashboard' }))
+    fireEvent.click(within(pill()).getByRole('button', { name: 'Open Dashboard' }))
     expect(calls).toContainEqual(['island_open_dashboard', undefined])
     expect(opened()).toEqual([])
   })
@@ -441,7 +441,18 @@ describe('Island', () => {
     openList()
     expect(rowTitles()).toEqual(['Plan', 'Fix tooltip slide', 'Docs'])
     expect(rows().map((li) => li.querySelector('.island-mark, .island-spinner')?.getAttribute('class')?.match(/island-(mark--\w+|spinner)/)?.[1])).toEqual(['mark--needs', 'mark--done', 'spinner'])
-    expect(within(list()).getByText('1 needs you, 1 working, 1 done')).toBeInTheDocument()
+    expect(within(pill()).getByText('1 needs you, 1 working, 1 done')).toBeInTheDocument()
+  })
+
+  // They had a line of their own under the notch, with the bar beside it empty.
+  it('puts the counts and Dashboard on the bar, so the first row starts right under the notch', async () => {
+    await mount()
+    push(status(2, [running('a', 'Docs'), waiting('w', 'Plan', 'Ship it?')], [done('d', 'Fix tooltip slide')]))
+    openList()
+    expect(list().firstElementChild).toHaveClass('island-row-item')
+    // Beside a notch only the most urgent count shows; a screen reader gets them all.
+    expect(within(pill()).getByText('1 needs you')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(pill()).getByText('1 needs you, 1 working, 1 done')).toHaveClass('island-sr')
   })
 
   // × on a finished row only hid it in the notch: it stayed unread in the

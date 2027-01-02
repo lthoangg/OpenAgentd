@@ -386,7 +386,7 @@ button:focus-visible {
   grid-template-columns: subgrid;
 }
 
-/* The counts and Dashboard above the rows; "+N more" and Mark all read below. */
+/* The counts and Dashboard over the bar; "+N more" and Mark all read under the rows. */
 .island-head,
 .island-foot {
   grid-column: 1 / -1;
@@ -398,22 +398,31 @@ button:focus-visible {
   color: var(--color-text-muted);
 }
 
-/* No notch, nothing to go around: the counts share the bar's line, after
- * its mark. The bar under them still takes the click. */
-.island[data-notch="false"][data-mode="expanded"] .island-list {
-  margin-top: calc(-1 * var(--notch-height));
-  padding-top: 0;
-  max-height: var(--pill-height);
-}
-
-.island[data-notch="false"] .island-head {
+/* The counts and Dashboard share the bar's line, after its mark and clear of
+ * the notch. The bar under them still takes the click. */
+.island-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--pill-width);
   height: var(--notch-height);
-  padding-left: 29px;
+  padding: 0 6px 0 35px;
   pointer-events: none;
+  animation: island-row-in var(--motion-base) var(--ease-out) both;
 }
 
-.island[data-notch="false"] .island-head button {
+.island-head button {
   pointer-events: auto;
+}
+
+.island-counts {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.island[data-notch="true"] .island-counts {
+  max-width: calc((var(--pill-width) - var(--notch-width)) / 2 - 41px);
 }
 
 .island-action {
@@ -479,6 +488,7 @@ button:focus-visible {
   }
 
   .island-swap,
+  .island-head,
   .island-list > li,
   .island-spinner {
     animation-duration: 0.01ms;

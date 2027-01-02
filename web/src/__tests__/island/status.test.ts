@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   CANVAS_HEIGHT,
+  CANVAS_WIDTH,
   DEFAULT_ISLAND_SETTINGS,
   EXPANDED_WIDTH,
   PLAIN_WIDTH,
@@ -20,6 +21,7 @@ import {
   islandHeight,
   islandMode,
   islandWidth,
+  OPEN_WING_WIDTH,
   listOrder,
   primarySessionId,
   rowPlaces,
@@ -208,15 +210,17 @@ describe('islandWidth and islandHeight', () => {
     expect(islandWidth('running', plain)).toBe(PLAIN_WIDTH)
     expect(PLAIN_WIDTH).toBe(2 * WING_WIDTH)
     expect(islandWidth('expanded', plain)).toBe(EXPANDED_WIDTH)
-    expect(islandWidth('expanded', notch)).toBe(EXPANDED_WIDTH)
+    // Room for a count and Dashboard either side of the notch, inside the canvas.
+    expect(islandWidth('expanded', notch)).toBe(188 + 2 * OPEN_WING_WIDTH)
+    expect(islandWidth('expanded', { ...notch, width: 120 })).toBe(EXPANDED_WIDTH)
+    expect(islandWidth('expanded', { ...notch, width: 260 })).toBe(CANVAS_WIDTH - 2 * EAR_WIDTH)
   })
 
   it('adds the list to the height only when expanded, up to the canvas', () => {
     expect(islandHeight('running', notch, 120)).toBe(38)
     expect(islandHeight('expanded', notch, 120)).toBe(158)
     expect(islandHeight('expanded', notch, 5_000)).toBe(CANVAS_HEIGHT)
-    // Without a notch the counts sit on the bar's own line.
-    expect(islandHeight('expanded', plain, 120)).toBe(120)
+    expect(islandHeight('expanded', plain, 120)).toBe(144)
   })
 })
 

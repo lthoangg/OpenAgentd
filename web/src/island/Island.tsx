@@ -392,6 +392,7 @@ export function Island() {
     '--notch-width': `${geometry.hasNotch ? geometry.width : 0}px`,
     '--notch-height': `${geometry.height}px`,
   } as CSSProperties
+  const counts = countsLine(sessions, unread, moreUnread)
   const primary = primarySessionId(sessions, unread)
   const ordered = listOrder(sessions, unread)
   const places = rowPlaces(ordered)
@@ -435,21 +436,28 @@ export function Island() {
               {barMode !== 'hidden' && count > 0 ? countLabel(count) : null}
             </span>
           </button>
+          {/* Over the bar, either side of the notch; the bar under it still takes the click. */}
+          {mode === 'expanded' && (
+            <div className="island-head">
+              <span className="island-counts">
+                {/* Beside a notch there is room for the most urgent count alone. */}
+                <span aria-hidden="true">{geometry.hasNotch ? counts.split(', ')[0] : counts}</span>
+                <span className="island-sr">{counts}</span>
+              </span>
+              <button
+                type="button"
+                className="island-action"
+                data-hit={OPEN_DASHBOARD_HIT}
+                data-hover={hit === OPEN_DASHBOARD_HIT ? '' : undefined}
+                aria-label="Open Dashboard"
+                onClick={() => void invoke(OPEN_DASHBOARD_COMMAND).catch(() => {})}
+              >
+                Dashboard
+              </button>
+            </div>
+          )}
           {mode === 'expanded' && (
             <ul ref={listRef} className="island-list" aria-label="Sessions">
-              <li className="island-head">
-                <span>{countsLine(sessions, unread, moreUnread)}</span>
-                <button
-                  type="button"
-                  className="island-action"
-                  data-hit={OPEN_DASHBOARD_HIT}
-                  data-hover={hit === OPEN_DASHBOARD_HIT ? '' : undefined}
-                  aria-label="Open Dashboard"
-                  onClick={() => void invoke(OPEN_DASHBOARD_COMMAND).catch(() => {})}
-                >
-                  Dashboard
-                </button>
-              </li>
               {ordered.map((session, i) => <SessionRow key={session.id} session={session} place={places[i]} actions={rowActions} />)}
               {servers.map((server) => (
                 <ServerRow

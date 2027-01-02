@@ -330,6 +330,79 @@ async fn a_command_that_ends_while_the_lead_works_is_read_in_the_same_turn() {
     assert!(l.sent(2).iter().any(|m| m.contains("[Background command 1 succeeded after") && m.contains("crashed")), "{:?}", l.sent(2));
 }
 
+/// A model started "Wait for scoring to finish" without `wait`; it read as
+/// "do not wake me", and the session stayed silent once the command ended.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_background_command_that_does_not_say_whether_to_wait_is_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let l = lead(tmp.path(), vec![]).await;
+    l.script(MockProvider::tool_call("c1", "shell", r#"{"command": "echo built", "background": true}"#));
+    l.script(MockProvider::text("ok"));
+    l.send("run the build").await;
+    l.turn_ends().await;
+    let told = l.sent(1).join("\n");
+    assert!(told.contains("background=true also needs wait") && told.contains("nothing was started"), "{told}");
+    assert!(!appv3_core::settings::settings().data_dir.join("sessions").join(&l.sid).join("commands").join("1.log").exists());
+}
+
+/// A command the lead waits for ends while the turn's last model call is
+/// failing, past the turn's last look at the queue. The report started no
+/// turn, though one that came a moment later did, and the session stayed
+/// silent until the user wrote. What the user queued still waits for them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waited_command_that_ends_as_the_turn_fails_brings_the_lead_back() {
+    let tmp = tempfile::tempdir().unwrap();
+    let release = tmp.path().join("release");
+    let l = lead(tmp.path(), vec![]).await;
+    let refused = || MockTurn::Error(appv3_providers::ProviderError::http(400, "https://api.example.test", "refused".into(), vec![]));
+    let gate = Arc::new(tokio::sync::Notify::new());
+    l.script(l.background("c1", &release, "built", true));
+    l.script(MockProvider::gated(gate.clone(), refused()));
+    l.script(MockProvider::text("It passed."));
+    l.send("run the build").await;
+    wait_until("the call that will fail", || l.calls() == 2).await;
+    std::fs::write(&release, "").unwrap();
+    wait_until_async("the report to be queued for the running turn", async || appv3_db::has_queued_user_messages(&l.pool, &l.sid).await.unwrap()).await;
+    gate.notify_one();
+    wait_until("the lead to read the command's result", || l.read("[Background command 1 succeeded after")).await;
+    l.turn_ends().await;
+    assert_eq!((l.calls(), l.session.state().as_str()), (3, "idle"));
+
+    let gate = Arc::new(tokio::sync::Notify::new());
+    l.script(MockProvider::gated(gate.clone(), refused()));
+    l.send("go on").await;
+    wait_until("the second call that will fail", || l.calls() == 4).await;
+    appv3_db::save_queued_user_message(&l.pool, &l.sid, "and then this", None).await.unwrap();
+    gate.notify_one();
+    l.turn_ends().await;
+    assert_eq!((l.calls(), l.session.state().as_str()), (4, "error"), "the user's own message started a turn after a failure");
+    assert!(appv3_db::has_queued_user_messages(&l.pool, &l.sid).await.unwrap());
+}
+
+/// The report was saved, but the database was locked when its turn was to
+/// start: read as an empty queue, it left the session idle with the report.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_report_starts_its_turn_once_a_locked_database_is_free() {
+    let tmp = tempfile::tempdir().unwrap();
+    common::setup_roots(tmp.path());
+    let db = tmp.path().join("oad.db");
+    appv3_db::create_pool(&db).await.unwrap().close().await;
+    let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&db).foreign_keys(true).busy_timeout(Duration::from_millis(20));
+    let pool = sqlx::SqlitePool::connect_with(opts.clone()).await.unwrap();
+    let other = sqlx::SqlitePool::connect_with(opts).await.unwrap();
+    let l = lead_on(pool, tmp.path(), vec![MockProvider::text("It passed.")]).await;
+    appv3_db::save_queued_user_message(&l.pool, &l.sid, "the report", None).await.unwrap();
+
+    let lock = other.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let (session, sid) = (l.session.clone(), l.sid.clone());
+    let start = tokio::spawn(async move { session.activate_queued_user_messages(&sid).await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    lock.rollback().await.unwrap();
+    assert!(start.await.unwrap(), "the report started no turn");
+    l.turn_ends().await;
+    assert!(l.read("the report"));
+}
+
 /// The user's case: a server ends while the lead writes its final answer,
 /// past its last look at the queue. The report waits for the next turn; no
 /// turn of its own follows the answer the user is reading.

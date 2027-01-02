@@ -164,6 +164,8 @@ impl Machine for Control {
         ("error+released", "claim", "error+owned"),
         ("idle+owned", "claim", "idle+owned"),
         ("working+owned", "claim", "working+owned"),
+        // A failed turn hands on to a report that came while it failed.
+        ("error+owned", "claim", "error+owned"),
         // No claim while a Stop is pending: the stopped turn hands nothing on.
         ("idle+owned", "turn_started", "working+owned"),
         ("working+owned", "turn_started", "working+owned"),
@@ -278,7 +280,7 @@ impl Machine for Control {
             (Transition::Begin, S::Idle | S::Error, false) => to(S::Working, true, Stop::Live),
             (Transition::Resume, S::WaitingInput { .. } | S::Idle | S::Error, false) => to(S::Working, true, Stop::Live),
             (Transition::Claim, S::Idle | S::Error, false) => to(s.status.clone(), true, Stop::Live),
-            (Transition::Claim, S::Idle | S::Working, true) if !stopping => Some(s.clone()),
+            (Transition::Claim, S::Idle | S::Working | S::Error, true) if !stopping => Some(s.clone()),
             (Transition::TurnStarted, S::Idle | S::Working | S::Error, true) if stopping => Some(s.clone()),
             (Transition::TurnStarted, S::Idle | S::Working | S::Error, true) => to(S::Working, true, s.stop),
             (Transition::RequestStop(_), S::Offline, _) | (Transition::RequestStop(_), S::Working, false) => None,

@@ -536,6 +536,18 @@ pub async fn has_queued_user_messages(pool: &DbPool, session_id: &str) -> Result
     Ok(sqlx::query_scalar(HAS_QUEUED_SQL).bind(db_id(session_id)).fetch_one(pool).await?)
 }
 
+const HAS_QUEUED_REPORT_SQL: &str = concat!(
+    "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ",
+    queued_kinds!(),
+    " AND kind != 'queued_passive' AND json_extract(extra, '$.from_agent') IS NOT NULL)"
+);
+
+/// [`has_queued_user_messages`], counting only what an agent or a background
+/// command sent (`extra.from_agent`), not what the user wrote.
+pub async fn has_queued_agent_report(pool: &DbPool, session_id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(HAS_QUEUED_REPORT_SQL).bind(db_id(session_id)).fetch_one(pool).await?)
+}
+
 const HAS_QUEUED_STEERS_SQL: &str =
     concat!("SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ", queued_kinds!(), " AND kind != 'queued_held')");
 const QUEUED_STEER_ROWS_SQL: &str =

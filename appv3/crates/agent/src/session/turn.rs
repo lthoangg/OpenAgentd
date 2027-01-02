@@ -389,7 +389,13 @@ impl AgentSession {
             // row waits for the next message (a member's report delivered as
             // its lead's turn closed sat queued for good).
             let _senders = self.user_message_lock.lock().await;
-            let may_continue = exit.may_activate_queue(self.is_cancelled(), !sid.is_empty());
+            let mut may_continue = exit.may_activate_queue(self.is_cancelled(), !sid.is_empty());
+            // A failed turn leaves what the user queued for their next message.
+            // A report nobody sends again (a command ended, an agent answered)
+            // starts a turn, as it does when it comes just after the failure.
+            if errored && !self.is_cancelled() && !sid.is_empty() {
+                may_continue = db::has_queued_agent_report(&self.pool, &sid).await.unwrap_or(false);
+            }
             if may_continue && self.activate_queued_user_messages(&sid).await {
                 // The late row's turn is now the active one.
                 completed = false;

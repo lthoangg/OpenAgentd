@@ -17,6 +17,8 @@ pub enum MockTurn {
     Error(ProviderError),
     Hang,
     Gated(Arc<tokio::sync::Notify>, Vec<ChatCompletionChunk>),
+    /// Fails once the gate is notified.
+    GatedError(Arc<tokio::sync::Notify>, ProviderError),
 }
 
 pub struct MockProvider {
@@ -53,10 +55,11 @@ impl MockProvider {
         MockTurn::Hang
     }
 
-    /// `turn`'s chunks, sent once `gate` is notified.
+    /// `turn`'s chunks or error, sent once `gate` is notified.
     pub fn gated(gate: Arc<tokio::sync::Notify>, turn: MockTurn) -> MockTurn {
         match turn {
             MockTurn::Chunks(chunks) => MockTurn::Gated(gate, chunks),
+            MockTurn::Error(e) => MockTurn::GatedError(gate, e),
             other => other,
         }
     }
@@ -106,6 +109,10 @@ impl LlmProvider for MockProvider {
             }
             Some(MockTurn::Error(e)) => Err(e),
             Some(MockTurn::Hang) => std::future::pending().await,
+            Some(MockTurn::GatedError(gate, e)) => {
+                gate.notified().await;
+                Err(e)
+            }
             Some(MockTurn::Gated(gate, chunks)) => {
                 gate.notified().await;
                 let content: String = chunks.iter().flat_map(|c| c.choices.iter()).filter_map(|c| c.delta.content.clone()).collect();
@@ -120,6 +127,10 @@ impl LlmProvider for MockProvider {
         match turn {
             Some(MockTurn::Chunks(chunks)) => Ok(Box::pin(futures::stream::iter(chunks.into_iter().map(Ok)))),
             Some(MockTurn::Error(e)) => Err(e),
+            Some(MockTurn::GatedError(gate, e)) => {
+                gate.notified().await;
+                Err(e)
+            }
             Some(MockTurn::Hang) => Ok(Box::pin(futures::stream::pending())),
             Some(MockTurn::Gated(gate, chunks)) => {
                 use futures::StreamExt;

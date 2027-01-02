@@ -774,7 +774,8 @@ pub async fn release_queued(pool: &appv3_db::DbPool, session_id: &str) -> anyhow
 /// [`appv3_db::Released::starts_turn`] says whether one should.
 pub async fn release_queued_for_turn(pool: &appv3_db::DbPool, session_id: &str) -> anyhow::Result<appv3_db::Released> {
     let snap = snapshot_for_queue(pool, session_id, true).await?;
-    appv3_db::release_queued_for_turn(pool, session_id, snap.as_ref()).await
+    // Given up on a locked database, the rows would wait for the user's next message.
+    appv3_db::retry_while_locked(|| appv3_db::release_queued_for_turn(pool, session_id, snap.as_ref())).await
 }
 
 /// What a running turn reads before its next step: [`release_queued`]

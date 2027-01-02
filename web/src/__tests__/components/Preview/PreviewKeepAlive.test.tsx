@@ -112,6 +112,23 @@ describe('PreviewKeepAlive', () => {
     }
   })
 
+  it('hands focus back from a page that takes it the moment it is added', async () => {
+    const input = document.createElement('textarea')
+    document.body.appendChild(input)
+    const observer = new MutationObserver(() => frames()[0]?.focus())
+    try {
+      input.focus()
+      observer.observe(document.body, { childList: true, subtree: true })
+      previews = [agentRow()]
+      render(<PreviewKeepAlive />)
+      await waitFor(() => expect(frames()).toHaveLength(1))
+      await waitFor(() => expect(document.activeElement).toBe(input))
+    } finally {
+      observer.disconnect()
+      input.remove()
+    }
+  })
+
   it('follows the server: a page opens when listed and goes when it no longer is', async () => {
     render(<PreviewKeepAlive />)
     await waitFor(() => expect(listCalls).toBe(1))

@@ -177,7 +177,8 @@ function WindowPreviewKeepAlive() {
   const pages = useServerAgentPages(usable && holder)
   const shown = usePreviewKeepAliveStore((s) => s.shown)
   const hidden = pages.filter((page) => !page.shared || !Object.values(shown).includes(page.previewId))
-  useFocusGuard(hidden.length > 0)
+  // On before the first frame is: a page can take the focus as it is added.
+  useFocusGuard(usable && holder)
   // A page that stopped answering, or whose listener moved (the relay restarted), is a new frame.
   return hidden.map((page) => <HiddenPreviewFrame key={`${page.previewId}|${new URL(page.src).origin}|${page.load}`} page={page} />)
 }

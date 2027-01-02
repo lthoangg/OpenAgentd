@@ -59,7 +59,7 @@ export function useChatPreview({ workspace, isMobile, inputRef, setWorkspacePane
     window.addEventListener(OPEN_PREVIEW_EVENT, onOpen)
     return () => window.removeEventListener(OPEN_PREVIEW_EVENT, onOpen)
   }, [handleOpenPreview])
-  usePreviewToolAutoOpen({ enabled: !isMobile && Boolean(workspace) && previewsAvailable(), onOpen: handleOpenPreview, workspace })
+  usePreviewToolAutoOpen({ enabled: !isMobile && Boolean(workspace) && previewsAvailable(), onOpen: handleOpenPreview })
 
   return { handleOpenNewPreview, handleSendPreviewComments, handleSendPreviewText, handleDesignFeedbackRemoved }
 }

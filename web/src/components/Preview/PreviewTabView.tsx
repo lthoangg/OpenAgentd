@@ -37,7 +37,7 @@ import { formatChord } from '@/lib/keyboard/chord'
 import { frameKeymap, useFrameKeys } from '@/lib/keyboard/frames'
 import { NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD } from '@/lib/app-shortcuts'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
-import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
+import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, consoleErrorsForChat, feedbackMatchesTarget, resolveSourceFile, restoreComments } from './preview-comments'
 import {
   NO_PAGE,
@@ -243,27 +243,15 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   }, [])
   const targetKey = `${previewTargetKey(target)}|${target.kind === 'url' ? target.url : target.path}`
 
-  // Tell the keep-alive that this tab shows the preview, so no hidden copy
-  // polls the same listener. The listener id sharpens the match once known.
+  // A server whose agent shares this page needs no hidden copy of it meanwhile.
   const shownToken = useId()
-  const listenerKey = previewListenerKey(workspace, target)
   const shownId = info?.id
   useEffect(() => {
-    if (!available) return
-    usePreviewKeepAliveStore.getState().showTab(shownToken, listenerKey, shownId)
-  }, [available, shownToken, listenerKey, shownId])
-  // The agent opened this page at a screen size since the tab opened (the
-  // server's list says so, before its call ends): follow it.
-  const agentTarget = usePreviewKeepAliveStore((s) => Object.values(s.agent).find((e) => (shownId !== undefined && e.previewId === shownId) || e.key === listenerKey)?.target)
-  const agentDevice = agentTarget?.device
-  const agentOrientation = agentTarget?.orientation
-  useEffect(() => {
-    const asked = agentDevicePreset(agentDevice)
-    if (!asked) return
-    setDeviceId(asked.id)
-    setRotated(agentRotated(agentDevice, agentOrientation))
-  }, [agentDevice, agentOrientation])
-  useEffect(() => () => usePreviewKeepAliveStore.getState().hideTab(shownToken), [shownToken])
+    if (!shownId) return
+    const { setShown } = usePreviewKeepAliveStore.getState()
+    setShown(shownToken, shownId)
+    return () => setShown(shownToken, null)
+  }, [shownToken, shownId])
 
   const post = useCallback((command: DockCommand) => {
     if (!info) return

@@ -52,6 +52,7 @@ pub fn router() -> Router<AppState> {
         .nest("/api/observability", misc::observability_router())
         .nest("/api/terminal", terminal::router())
         .nest("/api/preview", preview::router())
+        .route("/agent-page/{id}", axum::routing::get(preview::agent_host_page))
         .nest("/api/desktop", desktop::router())
         .nest("/api/cloud", crate::cloud::routes::router())
         .nest("/api/server", server_update::router().merge(server_name::router()))

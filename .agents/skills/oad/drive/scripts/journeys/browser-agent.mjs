@@ -1,6 +1,7 @@
 // The agent reads a page in one call per step (open and click answer with
 // the page) and lays it out at phone and desktop sizes; a password it types
-// shows as hidden in the page it reads back.
+// shows as hidden in the page it reads back. The human's tab on the same
+// address is another page: what they typed there stays.
 // Feature notes: ../../features/browser-agent.md
 import { createServer } from "node:http"
 
@@ -53,13 +54,16 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
     expect(told).toContain(`Page: /${file}`)
     expect(told).toContain("Viewport 390×844")
     expect(told).toContain(`heading(1) "Sign in ${run}"`)
-    await expect(page.getByText("390 × 844")).toBeVisible()
   })
 
   if (phone) {
     server.close()
     return
   }
+
+  await step("the human types in their own tab on the same address", async () => {
+    await frame.locator("#email").fill("human@example.com")
+  })
 
   await step("the agent fills the email and sees the page with it", async () => {
     await send(`drive:preview {"action": "fill", "selector": "#email", "value": "ada-${run}@example.com"}`)
@@ -78,13 +82,13 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
     await send(`drive:preview {"action": "click", "selector": "button[type=submit]"}`)
     await finished(4)
     expect(lastToolResult()).toContain(`heading(1) "Welcome ${run}"`)
+    await expect(frame.locator("#email")).toHaveValue("human@example.com")
   })
 
   await step("the agent opens the page again at desktop size", async () => {
     await send(`drive:preview {"action": "open", "url": "${url}", "device": "desktop"}`)
     await finished(5)
     expect(lastToolResult()).toContain("Viewport 1440×900")
-    await expect(page.getByText("1440 × 900")).toBeVisible()
   })
 
   await step("the agent closes the page and the user closes the Preview tab", async () => {

@@ -791,7 +791,7 @@ describe('An .html file tab', () => {
     globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
       const url = String(input)
       const init = raw as RequestInit | undefined
-      if (url.endsWith('/api/preview') && init?.method === 'POST') posts.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+      if (url.endsWith('/api/preview?for=human') && init?.method === 'POST') posts.push(JSON.parse(String(init.body)) as Record<string, unknown>)
       if (url.includes('/workspace/files/read')) return new Response('<h1>Hello</h1>\n<script>document.title = "x"</script>\n')
       return new Response(null, { status: 404 })
     }) as typeof fetch

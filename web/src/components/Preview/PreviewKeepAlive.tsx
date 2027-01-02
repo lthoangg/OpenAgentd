@@ -2,12 +2,11 @@
  * PreviewKeepAlive — frames the agent's preview pages out of sight.
  *
  * The `preview` tool drives a page through its injected script, which runs
- * only while the page is framed directly in the app. With the Preview tab
- * closed (or never opened, `previewOpen: 'click'`) nothing frames it and
- * every page action fails. This component, mounted once at the app root,
- * keeps one hidden frame for each page the agent opened that no
- * `PreviewTabView` shows. Opening the tab unmounts the hidden copy, so only
- * one page polls a listener.
+ * only while something loads the page. The agent's pages are its own: a
+ * Preview tab on the same address has another one. This component, mounted
+ * once at the app root, keeps one hidden frame for each page the server
+ * lists as the agent's (`listAgentPages`, re-read on `preview_agent_pages`
+ * and every minute), whether or not its session is on screen.
  *
  * The frame is laid out for real at full size, transparent, with a single
  * pixel column left on screen: the script skips hidden elements
@@ -21,45 +20,33 @@
  * keyboard focus into an invisible frame mid-typing; focus that lands on a
  * hidden frame goes straight back to where it was.
  *
- * Which pages: the ones the server lists as the agent's (`listAgentPages`,
- * re-read on `preview_agent_pages` and every minute), so a page stays
- * driveable while its session is not on screen, plus the ones this window
- * saw the agent open. With several windows, only the one holding a Web Lock
- * frames them, so one page polls a listener; a window in front takes it
- * from one out of sight (`keep-alive-lock`).
+ * With several windows, only the one holding a Web Lock frames the pages, so
+ * one page polls a listener; a window in front takes it from one out of
+ * sight (`keep-alive-lock`).
  *
  * In the desktop app on its own server none of this runs: the shell loads
  * the agent's pages in windows macOS never pauses
  * (`desktop/src-tauri/src/agent_pages.rs`), while an app window here is
- * paused whenever it is minimized or on another Space. The window only
- * tells the shell which pages its Preview tabs show while it is in sight,
- * since those tabs answer the agent and two pages must not poll one
- * listener (`ShellShownPages`).
+ * paused whenever it is minimized or on another Space.
+ *
+ * A server from before the agent had its own pages lists one the Preview tab
+ * may show too (`shared`): that tab's page answers the agent there, so it
+ * gets no second copy.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiBaseUrl } from '@/api/base-url'
-import { listAgentPages, openPreview, previewMode, reportAgentPagesShown } from '@/api/preview'
+import { type AgentPage, listAgentPages, previewMode } from '@/api/preview'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useQuery } from '@tanstack/react-query'
 import { getAppBackendStatus, isBuiltInServer } from '@/lib/app-backend'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
-import {
-  type AgentPreview,
-  isShownInTab,
-  usePreviewKeepAliveStore,
-} from '@/stores/usePreviewKeepAliveStore'
+import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { agentFrameSize } from './devices'
 import { holdKeepAliveLock } from './keep-alive-lock'
 
-/** How often unused previews are dropped. */
-const EXPIRE_CHECK_MS = 30_000
-/** How often a hidden page's listener is ensured (it may have been closed or moved). */
-const REENSURE_MS = 60_000
-/** A tab that unmounts is often closing; give its listener's close time to drop the entry. */
-const START_DELAY_MS = 1500
-/** How often the server's agent pages are re-read (they expire there too). */
+/** How often the server's agent pages are re-read: an unused page lapses there, and a relay may have moved. */
 const SERVER_PAGES_MS = 60_000
 
 const HIDDEN_FRAME_STYLE = {
@@ -82,16 +69,17 @@ export function hiddenFrameStyle(device: string | undefined, orientation?: strin
 
 const HIDDEN_FRAME_SELECTOR = 'iframe[data-preview-keep-alive]'
 
-/** Keeps the store's agent pages in step with the server's list while `active`. */
-function useServerAgentPages(active: boolean) {
+/** The server's agent pages, kept up to date while `active` (none otherwise). */
+function useServerAgentPages(active: boolean): AgentPage[] {
   const version = usePreviewKeepAliveStore((s) => s.serverPagesVersion)
+  const [pages, setPages] = useState<AgentPage[]>([])
   useEffect(() => {
     if (!active) return
     let cancelled = false
     const sync = () =>
       void listAgentPages()
-        .then((pages) => {
-          if (!cancelled) usePreviewKeepAliveStore.getState().adoptServerPages(pages)
+        .then((next) => {
+          if (!cancelled) setPages(next)
         })
         .catch(() => {})
     sync()
@@ -101,6 +89,7 @@ function useServerAgentPages(active: boolean) {
       window.clearInterval(timer)
     }
   }, [active, version])
+  return active ? pages : []
 }
 
 /**
@@ -146,43 +135,10 @@ function useFocusGuard(active: boolean) {
   }, [active])
 }
 
-function HiddenPreviewFrame({ entry }: { entry: AgentPreview }) {
-  const { key, workspace, target } = entry
-  const [src, setSrc] = useState<string | null>(null)
-  // A new agent open of the same listener keeps the frame; the effect reads the latest target.
-  const targetRef = useRef(target)
-  targetRef.current = target
-
-  useEffect(() => {
-    let cancelled = false
-    let timer: number | undefined
-    let first = true
-    let origin: string | null = null
-    const store = usePreviewKeepAliveStore.getState
-    const ensure = async () => {
-      try {
-        const info = await openPreview(workspace, targetRef.current)
-        if (cancelled) return
-        store().setAgentPreviewId(key, info.id)
-        if (info.origin !== origin) {
-          origin = info.origin
-          setSrc(`${info.origin}${info.path}`)
-        }
-      } catch {
-        // The page cannot be shown (file gone, listener refused): stop keeping it.
-        if (!cancelled && first) store().forgetKey(key)
-      }
-      first = false
-      if (!cancelled) timer = window.setTimeout(() => void ensure(), REENSURE_MS)
-    }
-    timer = window.setTimeout(() => void ensure(), START_DELAY_MS)
-    return () => {
-      cancelled = true
-      if (timer !== undefined) window.clearTimeout(timer)
-    }
-  }, [key, workspace])
-
-  if (!src) return null
+function HiddenPreviewFrame({ page }: { page: AgentPage }) {
+  const { target } = page
+  // Only the first address: the agent's later opens move the loaded page themselves.
+  const [src] = useState(page.src)
   return (
     <iframe
       title={`Background page of ${target.kind === 'url' ? target.url : target.path}`}
@@ -191,7 +147,7 @@ function HiddenPreviewFrame({ entry }: { entry: AgentPreview }) {
       tabIndex={-1}
       // Same sandbox as the Preview tab: the page's own origin, no top navigation.
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
-      data-preview-keep-alive={key}
+      data-preview-keep-alive={page.previewId}
       style={hiddenFrameStyle(target.device, target.orientation)}
     />
   )
@@ -210,59 +166,18 @@ function DesktopPreviewKeepAlive() {
   // Until the window knows its server, it frames nothing: a frame opened and
   // dropped a moment later would reload the agent's page for nothing.
   if (status.isPending) return null
-  return isBuiltInServer(status.data) ? <ShellShownPages /> : <WindowPreviewKeepAlive />
-}
-
-/** Whether this window's document is in sight (not minimized, not on another Space). */
-function useDocumentVisible(): boolean {
-  const [visible, setVisible] = useState(() => !document.hidden)
-  useEffect(() => {
-    const update = () => setVisible(!document.hidden)
-    document.addEventListener('visibilitychange', update)
-    return () => document.removeEventListener('visibilitychange', update)
-  }, [])
-  return visible
-}
-
-/**
- * Tells the shell which agent pages this window's Preview tabs show while
- * it is in sight (none while hidden: a paused tab answers nothing), so the
- * shell keeps no second copy of them.
- */
-function ShellShownPages() {
-  const tabs = usePreviewKeepAliveStore((s) => s.tabs)
-  const visible = useDocumentVisible()
-  const shown = visible ? [...new Set(Object.values(tabs).flatMap((tab) => (tab.previewId ? [tab.previewId] : [])))].sort() : []
-  const key = shown.join('\n')
-  useEffect(() => {
-    void reportAgentPagesShown(key ? key.split('\n') : [])
-  }, [key])
-  useEffect(() => () => void reportAgentPagesShown([]), [])
-  return null
+  return isBuiltInServer(status.data) ? null : <WindowPreviewKeepAlive />
 }
 
 /** A browser, or a desktop window on a saved server: this window frames the agent's pages. */
 function WindowPreviewKeepAlive() {
   const phone = useIsMobile()
   const usable = !phone && previewMode() !== 'unavailable'
-  const agent = usePreviewKeepAliveStore((s) => s.agent)
-  const tabs = usePreviewKeepAliveStore((s) => s.tabs)
-  const hasEntries = Object.keys(agent).length > 0
   const holder = useKeepAliveLock(usable)
-  useServerAgentPages(usable && holder)
-
-  useEffect(() => {
-    if (!hasEntries) return
-    const timer = window.setInterval(() => usePreviewKeepAliveStore.getState().expire(), EXPIRE_CHECK_MS)
-    return () => window.clearInterval(timer)
-  }, [hasEntries])
-
-  const hidden = holder && usable ? Object.values(agent).filter((entry) => !isShownInTab(tabs, entry)) : []
+  const pages = useServerAgentPages(usable && holder)
+  const shown = usePreviewKeepAliveStore((s) => s.shown)
+  const hidden = pages.filter((page) => !page.shared || !Object.values(shown).includes(page.previewId))
   useFocusGuard(hidden.length > 0)
-  if (hidden.length === 0) return null
-  return (
-    <>
-      {hidden.map((entry) => <HiddenPreviewFrame key={entry.key} entry={entry} />)}
-    </>
-  )
+  // A page that stopped answering, or whose listener moved (the relay restarted), is a new frame.
+  return hidden.map((page) => <HiddenPreviewFrame key={`${page.previewId}|${new URL(page.src).origin}|${page.load}`} page={page} />)
 }

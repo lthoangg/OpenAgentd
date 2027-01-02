@@ -15,9 +15,10 @@
 use super::invalid_args;
 use super::preview_args::{parse_args, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
 use super::preview_view::{
-    bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER, UNTRUSTED_NOTE,
+    bare_path, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER, UNTRUSTED_NOTE,
 };
 use appv3_preview::agent::AgentError;
+use appv3_preview::agent_page::device_size;
 use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Audience, Backend, Entry, TargetError};
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
@@ -148,12 +149,16 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     let wanted = sized_target(wanted, device, orientation);
     let info = global().ensure(ws, Audience::Agent, backend, None).await.map_err(ToolError::exec)?;
     let entry = global().get(&info.id);
+    let was_loaded = entry.as_ref().is_some_and(|e| e.agent.connected());
     if let Some(e) = &entry {
         e.agent_opened(&holder(ctx), wanted);
+        if !was_loaded {
+            e.agent_reload();
+        }
+        // Any app window loads the page now, without waiting for this call to
+        // end or for its session to be on screen.
+        announce(e);
     }
-    // Any app window loads the page now, without waiting for this call to
-    // end or for its session to be on screen.
-    crate::broadcaster::publish(AGENT_PAGES_EVENT, json!({"workspace": ws, "preview_id": info.id}));
     let errors = entry.map(|e| e.console_error_count()).unwrap_or(0);
     let text = format!(
         "Opening {shown}{} in the human's Preview tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call preview with action 'logs' after it loads.",
@@ -161,7 +166,14 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
         info.origin
     );
     let Some(entry) = global().get(&info.id).filter(|_| something_loads_pages()) else { return Ok(ToolOutput::text(text)) };
-    let view = page_view(&entry, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d, orientation).0), connect_wait).await;
+    let width = device.map(|d| device_size(d, orientation).0);
+    let mut view = page_view(&entry, Some(bare_path(&path)), Some(&path), width, connect_wait).await;
+    if view.is_none() && was_loaded {
+        // The page that was there froze, or left for another site.
+        entry.agent_reload();
+        announce(&entry);
+        view = page_view(&entry, Some(bare_path(&path)), None, width, connect_wait).await;
+    }
     Ok(ToolOutput::text(with_view(text, view, "The page has not loaded yet; take a snapshot to read it.")))
 }
 

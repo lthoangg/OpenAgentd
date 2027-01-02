@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod agent;
+pub mod agent_page;
 pub mod console;
 mod inject;
 mod log_throttle;

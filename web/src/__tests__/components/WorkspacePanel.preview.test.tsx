@@ -10,7 +10,6 @@ import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
-import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 import type { DockViewRequest, PreviewTabRequest } from '@/components/WorkspacePanel/dock-tabs'
 
@@ -28,7 +27,6 @@ if (happyDOM) {
   }
 }
 
-let keptByAgent = false
 let requests: { url: string; method: string; body: Record<string, unknown> | null }[] = []
 
 beforeEach(() => {
@@ -36,20 +34,18 @@ beforeEach(() => {
   _resetTerminalStoreForTests()
   useGitPanelStore.setState({ workspaces: {} })
   requests = []
-  keptByAgent = false
-  usePreviewKeepAliveStore.getState().reset()
   globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
     const url = String(input)
     const init = raw as RequestInit | undefined
     const method = init?.method ?? 'GET'
     requests.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
-    if (url.endsWith('/api/preview') && method === 'POST') {
+    if (url.endsWith('/api/preview?for=human') && method === 'POST') {
       const body = JSON.parse(String(init?.body)) as { url?: string; path?: string }
       const id = body.path ? 'files' : 'dev'
       const path = body.path ? `/${body.path}` : new URL(body.url ?? 'http://localhost:5173').pathname
       return new Response(JSON.stringify({ id, workspace: WORKSPACE, kind: body.path ? 'file' : 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path, url: `${ORIGIN}${path}`, console_errors: 0 }))
     }
-    if (url.includes('/api/preview/') && method === 'DELETE') return keptByAgent ? new Response(JSON.stringify({ kept: true })) : new Response(null, { status: 204 })
+    if (url.includes('/api/preview/') && method === 'DELETE') return new Response(null, { status: 204 })
     if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WORKSPACE, truncated: false, files: [] }))
     if (url.includes('/workspace/git-diff')) return gitDiffResponse(url, { workspace: WORKSPACE, is_git_repo: false, diff: '' })
     if (url.includes('/workspace/status')) return new Response(JSON.stringify({ workspace: WORKSPACE }))
@@ -77,7 +73,7 @@ async function renderPanel(previewRequest: PreviewTabRequest | null = null) {
 
 const browserTabs = () => Array.from(document.querySelectorAll('[data-dock-tab]')).filter((node) => node.getAttribute('data-dock-tab')?.startsWith('preview:'))
 
-const posts = () => requests.filter((r) => r.url.endsWith('/api/preview') && r.method === 'POST')
+const posts = () => requests.filter((r) => r.url.endsWith('/api/preview?for=human') && r.method === 'POST')
 
 describe('Review dock preview tabs', () => {
   it('opens a preview tab for a shell request and navigates it for a later one', async () => {
@@ -163,18 +159,5 @@ describe('Review dock preview tabs', () => {
     })
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Preview localhost:5173' })).toBeNull())
     await waitFor(() => expect(requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/preview/dev?keep_agent_page=1'))).toBe(true))
-  })
-
-  it('keeps the page the agent still uses when its tab closes: a hidden copy takes over', async () => {
-    keptByAgent = true
-    usePreviewKeepAliveStore.getState().registerAgent(WORKSPACE, { kind: 'url', url: 'http://localhost:5173/' })
-    await renderPanel({ target: { kind: 'url', url: 'http://localhost:5173/' }, key: 1 })
-    await screen.findByRole('button', { name: 'Preview localhost:5173' })
-    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Close Preview localhost:5173' }))
-    await waitFor(() => expect(requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/preview/dev?keep_agent_page=1'))).toBe(true))
-    await act(async () => {})
-    // The server kept the listener, so the agent's entry stays for the hidden copy.
-    expect(Object.values(usePreviewKeepAliveStore.getState().agent)).toHaveLength(1)
   })
 })

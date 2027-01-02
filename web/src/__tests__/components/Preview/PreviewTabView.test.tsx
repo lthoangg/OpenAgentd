@@ -68,7 +68,7 @@ beforeEach(() => {
   globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
     const url = String(input)
     const init = raw as RequestInit | undefined
-    if (url.endsWith('/api/preview')) {
+    if (url.endsWith('/api/preview?for=human')) {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>
       previewBodies.push(body)
       if (holdAll) await holdAll
@@ -224,13 +224,12 @@ describe('PreviewTabView', () => {
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/b.html`)
   })
 
-  it('tells the keep-alive it shows the preview while mounted, with its listener id', async () => {
+  it('says which preview it shows while mounted, for a server whose agent shares it', async () => {
     usePreviewKeepAliveStore.getState().reset()
-    const { iframe } = await renderView()
-    expect(iframe).toBeTruthy()
-    await waitFor(() => expect(Object.values(usePreviewKeepAliveStore.getState().tabs)).toEqual([{ key: `${WS}|url:http://localhost:5173`, previewId: 'p1' }]))
+    await renderView()
+    await waitFor(() => expect(Object.values(usePreviewKeepAliveStore.getState().shown)).toEqual(['p1']))
     cleanup()
-    expect(usePreviewKeepAliveStore.getState().tabs).toEqual({})
+    expect(usePreviewKeepAliveStore.getState().shown).toEqual({})
   })
 
   it('enables Comment only once the page reports ready from its own origin', async () => {
@@ -777,23 +776,6 @@ describe('PreviewTabView', () => {
     await renderView({ kind: 'url', url: 'http://localhost:5173/pricing', device: 'phone', orientation: 'landscape' })
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('844 × 390'))
     expect(screen.getByRole('button', { name: 'Rotate' }).getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('follows an orientation the agent asks for while the tab is open', async () => {
-    usePreviewKeepAliveStore.getState().reset()
-    await renderView()
-    act(() => usePreviewKeepAliveStore.getState().registerAgent(WS, { kind: 'url', url: 'http://localhost:5173/pricing', device: 'tablet', orientation: 'landscape' }))
-    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toMatch(/^1024 × 768/))
-    usePreviewKeepAliveStore.getState().reset()
-  })
-
-  it('follows a size the agent asks for while the tab is open, before its call ends', async () => {
-    usePreviewKeepAliveStore.getState().reset()
-    await renderView()
-    expect(document.querySelector('[data-frame-caption]')).toBeNull()
-    act(() => usePreviewKeepAliveStore.getState().registerAgent(WS, { kind: 'url', url: 'http://localhost:5173/pricing', device: 'tablet' }))
-    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toMatch(/^768 × 1024/))
-    usePreviewKeepAliveStore.getState().reset()
   })
 
   it('on a phone, shows the size button as pressed while a fixed size is chosen', async () => {

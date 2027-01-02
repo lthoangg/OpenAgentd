@@ -1513,8 +1513,6 @@ async fn preview_routes(c: &Client, root: &std::path::Path) {
     assert!(list["previews"].as_array().unwrap().iter().all(|x| x["agent_page"].is_null()), "the user opened it, not the agent: {list}");
     // The agent's page is its own, listed so any app window can keep it loaded.
     let landing = json!({"workspace": ws, "path": "designs/landing.html"});
-    let (st, _) = c.json("POST", "/api/preview?for=agent", Some(landing.clone())).await;
-    assert_eq!(st, StatusCode::NOT_FOUND, "the agent holds no page yet");
     let agents = appv3_preview::global()
         .ensure(p["workspace"].as_str().unwrap(), appv3_preview::Audience::Agent, appv3_preview::static_backend(std::path::Path::new(&ws)), None)
         .await
@@ -1523,9 +1521,15 @@ async fn preview_routes(c: &Client, root: &std::path::Path) {
     let (_, list) = c.json("GET", "/api/preview", None).await;
     let row = |id: &str| list["previews"].as_array().unwrap().iter().find(|x| x["id"] == id).cloned().unwrap();
     assert_eq!((&row(&agents.id)["audience"], &row(&agents.id)["agent_page"]), (&json!("agent"), &json!({"kind": "file", "path": "designs/landing.html"})));
+    assert_eq!(row(&agents.id)["url"], format!("{}/designs/landing.html", agents.origin), "ready to load");
+    let (st, _, html) = c.send(Request::builder().uri(format!("/agent-page/{}", agents.id)).body(Body::empty()).unwrap()).await;
+    let html = String::from_utf8(html).unwrap();
+    assert!(st == StatusCode::OK && html.contains("/designs/landing.html"), "{html}");
     let id = p["id"].as_str().unwrap();
+    let (st, _) = c.json("GET", &format!("/agent-page/{id}"), None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "the human's page is nobody else's to frame");
     assert_eq!((&row(id)["audience"], &row(id)["agent_page"]), (&json!("human"), &Value::Null));
-    for (query, want) in [("?for=human", id), ("?for=agent", agents.id.as_str()), ("", agents.id.as_str())] {
+    for (query, want) in [("?for=human", id), ("", agents.id.as_str())] {
         let (_, v) = c.json("POST", &format!("/api/preview{query}"), Some(landing.clone())).await;
         assert_eq!(v["id"], want, "{query:?}: an app that does not say shares the agent's page, as before");
     }

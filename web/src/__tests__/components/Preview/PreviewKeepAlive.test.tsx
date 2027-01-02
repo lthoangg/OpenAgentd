@@ -2,51 +2,47 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 
 import { PreviewKeepAlive } from '@/components/Preview/PreviewKeepAlive'
-import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
-import { useFakeTimers, useSkippableTimers } from '../../fake-timers'
-
-const WS = '/Users/me/project'
-const ORIGIN = 'http://127.0.0.1:52011'
-const TARGET = { kind: 'url', url: 'http://localhost:5173/pricing' } as const
-const KEY = previewListenerKey(WS, TARGET)
+import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 
 let isMobile = false
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => isMobile, MOBILE_QUERY: '(max-width: 767px)' }))
 
-const originalFetch = globalThis.fetch
-let openCalls = 0
-let listCalls = 0
-let failOpen = false
-/** What `GET /api/preview` lists: the server's previews, with `agent_page` when the agent opened one. */
-let serverPreviews: Record<string, unknown>[] = []
+const WS = '/Users/me/project'
+const ORIGIN = 'http://127.0.0.1:52011'
+const TARGET = { kind: 'url', url: 'http://localhost:5173/pricing' } as const
 
-// The page is not loaded from the network: answer the iframe's own load locally.
+const originalFetch = globalThis.fetch
+let listCalls = 0
+let openCalls = 0
+let previews: Record<string, unknown>[] = []
+
+/** A row of the server's list: a page the agent holds. */
+const agentRow = (over: Record<string, unknown> = {}) => ({
+  id: 'p1', workspace: WS, audience: 'agent', kind: 'url', target: 'http://localhost:5173', port: 52011,
+  origin: ORIGIN, path: '/pricing', url: `${ORIGIN}/pricing`, console_errors: 0, agent_page: TARGET, ...over,
+})
+
 type Interceptor = { beforeAsyncRequest?: (args: { request: Request }) => Promise<Response | void> }
 const happyDOM = (window as unknown as { happyDOM?: { settings: { fetch: { interceptor: Interceptor | null } } } }).happyDOM
 if (happyDOM) {
   happyDOM.settings.fetch.interceptor = {
-    beforeAsyncRequest: async ({ request }) => (request.url.startsWith(ORIGIN) ? new Response('<!doctype html><html><body></body></html>', { headers: { 'content-type': 'text/html' } }) : undefined),
+    beforeAsyncRequest: async ({ request }) => (request.url.startsWith('http://127.0.0.1:') ? new Response('<!doctype html><html><body></body></html>', { headers: { 'content-type': 'text/html' } }) : undefined),
   }
 }
 
 beforeEach(() => {
   isMobile = false
-  openCalls = 0
   listCalls = 0
-  failOpen = false
-  serverPreviews = []
+  openCalls = 0
+  previews = []
   usePreviewKeepAliveStore.getState().reset()
-  globalThis.fetch = mock(async (input: unknown, init?: unknown) => {
-    if (String(input).endsWith('/api/preview') && ((init as RequestInit | undefined)?.method ?? 'GET') === 'GET') {
+  globalThis.fetch = mock(async (_input: unknown, init?: unknown) => {
+    if (((init as RequestInit | undefined)?.method ?? 'GET') === 'GET') {
       listCalls += 1
-      return new Response(JSON.stringify({ previews: serverPreviews }))
+      return new Response(JSON.stringify({ previews }))
     }
-    if (String(input).endsWith('/api/preview')) {
-      openCalls += 1
-      if (failOpen) return new Response(JSON.stringify({ detail: 'nope' }), { status: 422 })
-      return new Response(JSON.stringify({ id: 'p1', workspace: WS, kind: 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path: '/pricing', url: `${ORIGIN}/pricing`, console_errors: 0 }))
-    }
-    return new Response(null, { status: 404 })
+    openCalls += 1
+    return new Response(JSON.stringify(agentRow({ audience: undefined })))
   }) as typeof fetch
 })
 
@@ -55,42 +51,34 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
-/** The hidden frame's start delay (``PreviewKeepAlive``'s ``START_DELAY_MS``). */
-const START_DELAY_MS = 1500
 const frames = () => Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[data-preview-keep-alive]'))
-/**
- * The hidden frame waits 1.5 s before opening, so a closing tab can drop its
- * entry first. Tests step a clock past that delay instead of waiting for it:
- * `change` runs with the clock stepped, and whatever it scheduled within the
- * delay has run when this returns.
- */
-async function pastStartDelay(change: () => void) {
-  const timers = useFakeTimers()
-  try {
-    act(change)
-    act(() => timers.tick(1800))
-  } finally {
-    timers.restore()
-  }
-  // The open is a fetch: let it settle before the caller looks.
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+/** The server says its list changed, and the app reads it again. */
+async function serverLists(rows: Record<string, unknown>[]) {
+  previews = rows
+  const before = listCalls
+  act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
+  await waitFor(() => expect(listCalls).toBe(before + 1))
+  await act(async () => {})
 }
 
 describe('PreviewKeepAlive', () => {
-  it('renders nothing while the agent opened no preview', () => {
+  it('renders nothing while the agent holds no page, whatever the human has open', async () => {
+    previews = [agentRow({ audience: 'human', agent_page: null })]
     render(<PreviewKeepAlive />)
+    await waitFor(() => expect(listCalls).toBe(1))
+    await act(async () => {})
     expect(frames()).toHaveLength(0)
   })
 
-  it('frames an agent-opened preview off-screen, as a real but inert page', async () => {
+  it("frames the agent's page off-screen, as a real but inert page", async () => {
+    previews = [agentRow()]
     render(<PreviewKeepAlive />)
-    await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
     await waitFor(() => expect(frames()).toHaveLength(1))
-    const frame = frames()[0] as HTMLIFrameElement
+    const frame = frames()[0]
     expect(frame.getAttribute('src')).toBe(`${ORIGIN}/pricing`)
+    expect(openCalls).toBe(0)
     // In the app document itself, not nested in another frame.
     expect(frame.ownerDocument).toBe(document)
-    expect(document.body.contains(frame)).toBe(true)
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads')
     expect(frame.getAttribute('aria-hidden')).toBe('true')
     expect(frame.getAttribute('tabindex')).toBe('-1')
@@ -106,120 +94,89 @@ describe('PreviewKeepAlive', () => {
     expect(frame.style.pointerEvents).toBe('none')
     expect(frame.style.display).not.toBe('none')
     expect(frame.style.visibility).not.toBe('hidden')
-    expect(usePreviewKeepAliveStore.getState().agent[KEY]?.previewId).toBe('p1')
   })
 
   it('hands focus back when the hidden page takes it (an agent fill), so typing stays in the app', async () => {
     const input = document.createElement('textarea')
     document.body.appendChild(input)
     try {
+      previews = [agentRow()]
       render(<PreviewKeepAlive />)
-      await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
       await waitFor(() => expect(frames()).toHaveLength(1))
       input.focus()
       expect(document.activeElement).toBe(input)
-      ;(frames()[0] as HTMLIFrameElement).focus()
+      frames()[0].focus()
       await waitFor(() => expect(document.activeElement).toBe(input))
     } finally {
       input.remove()
     }
   })
 
-  it('does not frame a preview a Preview tab shows, and drops its copy when a tab mounts', async () => {
+  it('follows the server: a page opens when listed and goes when it no longer is', async () => {
     render(<PreviewKeepAlive />)
-    await pastStartDelay(() => {
-      usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET)
-      usePreviewKeepAliveStore.getState().showTab('tab-1', KEY)
-    })
+    await waitFor(() => expect(listCalls).toBe(1))
+    await serverLists([agentRow()])
+    expect(frames()).toHaveLength(1)
+    await serverLists([agentRow({ agent_page: null })])
     expect(frames()).toHaveLength(0)
-    expect(openCalls).toBe(0)
-
-    await pastStartDelay(() => usePreviewKeepAliveStore.getState().hideTab('tab-1'))
-    await waitFor(() => expect(frames()).toHaveLength(1))
-
-    // The tab opens (with the listener id): exactly one page polls.
-    act(() => usePreviewKeepAliveStore.getState().showTab('tab-2', KEY, 'p1'))
-    await waitFor(() => expect(frames()).toHaveLength(0))
   })
 
-  it('stops framing an expired or closed preview', async () => {
+  it('resizes the loaded page for another device, and leaves moving it to the agent', async () => {
+    previews = [agentRow()]
     render(<PreviewKeepAlive />)
-    await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
     await waitFor(() => expect(frames()).toHaveLength(1))
-    act(() => usePreviewKeepAliveStore.getState().expire(Date.now() + 16 * 60_000))
-    await waitFor(() => expect(frames()).toHaveLength(0))
-
-    await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
-    await waitFor(() => expect(frames()).toHaveLength(1))
-    act(() => usePreviewKeepAliveStore.getState().forgetPreviewId('p1'))
-    await waitFor(() => expect(frames()).toHaveLength(0))
+    const frame = frames()[0]
+    await serverLists([agentRow({ path: '/login', url: `${ORIGIN}/login`, agent_page: { kind: 'url', url: 'http://localhost:5173/login', device: 'phone' } })])
+    expect(frames()[0]).toBe(frame)
+    expect(frame.style.width).toBe('390px')
+    expect(frame.getAttribute('src')).toBe(`${ORIGIN}/pricing`)
   })
 
-  it('drops a preview the backend cannot open', async () => {
-    failOpen = true
+  it('loads a page anew when the server says it stopped answering', async () => {
+    previews = [agentRow({ agent_load: 1 })]
     render(<PreviewKeepAlive />)
-    await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
-    await waitFor(() => expect(usePreviewKeepAliveStore.getState().agent[KEY]).toBeUndefined())
+    await waitFor(() => expect(frames()).toHaveLength(1))
+    const frame = frames()[0]
+    await serverLists([agentRow({ agent_load: 2 })])
+    expect(frames()).toHaveLength(1)
+    expect(frames()[0]).not.toBe(frame)
+  })
+
+  it('keeps its own copy of a page the human has open too', async () => {
+    previews = [agentRow()]
+    render(<PreviewKeepAlive />)
+    await waitFor(() => expect(frames()).toHaveLength(1))
+    act(() => usePreviewKeepAliveStore.getState().setShown('tab', 'human-page'))
+    expect(frames()).toHaveLength(1)
+  })
+
+  it('with an older server, whose agent shares the tab, loads a copy only while no tab shows the page', async () => {
+    previews = [agentRow({ audience: undefined, path: '/', url: `${ORIGIN}/` })]
+    render(<PreviewKeepAlive />)
+    await waitFor(() => expect(frames()).toHaveLength(1))
+    expect(frames()[0].getAttribute('src')).toBe(`${ORIGIN}/pricing`)
+    act(() => usePreviewKeepAliveStore.getState().setShown('tab', 'p1'))
     expect(frames()).toHaveLength(0)
+    act(() => usePreviewKeepAliveStore.getState().setShown('tab', null))
+    expect(frames()).toHaveLength(1)
   })
 
   it('is off on a phone', async () => {
     isMobile = true
+    previews = [agentRow()]
     render(<PreviewKeepAlive />)
-    await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
+    await act(async () => {})
     expect(frames()).toHaveLength(0)
-    expect(openCalls).toBe(0)
     expect(listCalls).toBe(0)
-  })
-
-  it("frames the agent's page when its session is not on screen, from the server's list", async () => {
-    // Logs: a page failed whenever no view of its session had seen the open.
-    serverPreviews = [{ id: 'p1', workspace: WS, kind: 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0, agent_page: TARGET }]
-    const timers = useSkippableTimers({ atLeast: START_DELAY_MS })
-    try {
-      render(<PreviewKeepAlive />)
-      // The hidden frame opens 1.5 s after the list arrives.
-      await waitFor(() => {
-        timers.skip(START_DELAY_MS)
-        expect(frames()).toHaveLength(1)
-      })
-      expect(frames()[0]?.getAttribute('src')).toBe(`${ORIGIN}/pricing`)
-      expect(usePreviewKeepAliveStore.getState().agent[KEY]).toMatchObject({ previewId: 'p1', fromServer: true })
-
-      // The server stops listing it (unused for 15 min, or closed): the frame goes.
-      serverPreviews = [{ ...serverPreviews[0], agent_page: null }]
-      act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
-      await waitFor(() => expect(frames()).toHaveLength(0))
-    } finally {
-      timers.restore()
-    }
-  })
-
-  it("re-reads the server's list when the agent opens a page", async () => {
-    const timers = useSkippableTimers({ atLeast: START_DELAY_MS })
-    try {
-      render(<PreviewKeepAlive />)
-      await waitFor(() => expect(listCalls).toBe(1))
-      serverPreviews = [{ id: 'p1', workspace: WS, kind: 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0, agent_page: TARGET }]
-      act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
-      await waitFor(() => expect(listCalls).toBe(2))
-      // The frame opens after the 1.5 s start delay.
-      await waitFor(() => {
-        timers.skip(START_DELAY_MS)
-        expect(frames()).toHaveLength(1)
-      })
-    } finally {
-      timers.restore()
-    }
   })
 
   it('is off where previews cannot work (a browser on another device)', async () => {
     ;(window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__ = 'https://oad.example.com/api'
     try {
+      previews = [agentRow()]
       render(<PreviewKeepAlive />)
-      await pastStartDelay(() => usePreviewKeepAliveStore.getState().registerAgent(WS, TARGET))
-      expect(frames()).toHaveLength(0)
-      expect(openCalls).toBe(0)
+      await act(async () => {})
+      expect(listCalls).toBe(0)
     } finally {
       delete (window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__
     }

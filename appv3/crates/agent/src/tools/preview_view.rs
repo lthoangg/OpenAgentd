@@ -3,6 +3,7 @@
 //! command's result as text ([`step_text`]).
 
 use appv3_preview::agent::AgentError;
+use appv3_preview::agent_page::device_size;
 use appv3_preview::Entry;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -15,22 +16,6 @@ const PAGE_VIEW_CHARS: usize = 4000;
 pub(super) const AFTER_ACTION_WAIT: Duration = Duration::from_secs(5);
 /// Actions whose answer includes the page as it is afterwards.
 pub(super) const SHOWS_PAGE_AFTER: [&str; 4] = ["click", "fill", "press", "navigate"];
-
-/// The width and height the Preview tab's preset of that name lays a page
-/// out at: taller than wide for `portrait`, wider for `landscape` (the
-/// tab's Rotate), else the device's own way up.
-pub(super) fn device_size(device: &str, orientation: Option<&str>) -> (u32, u32) {
-    let (w, h) = match device {
-        "phone" => (390, 844),
-        "tablet" => (768, 1024),
-        _ => (1440, 900),
-    };
-    match orientation {
-        Some("portrait") => (w.min(h), w.max(h)),
-        Some("landscape") => (w.max(h), w.min(h)),
-        _ => (w, h),
-    }
-}
 
 /// How an `open` answer names the size it asked for: ` at phone size,
 /// landscape (844×390)`, or nothing without a device.
@@ -266,13 +251,38 @@ mod tests {
         global().close(&entry.id);
     }
 
-    #[test]
-    fn orientation_makes_a_device_tall_or_wide() {
-        assert_eq!(device_size("phone", None), (390, 844));
-        assert_eq!(device_size("phone", Some("landscape")), (844, 390));
-        assert_eq!(device_size("desktop", Some("landscape")), (1440, 900));
-        assert_eq!(device_size("desktop", Some("portrait")), (900, 1440));
-        assert_eq!(device_size("tablet", Some("portrait")), (768, 1024));
+    /// A page that froze or left for another site still looks connected for a
+    /// while; `open` has the apps load it anew instead of giving up on it.
+    #[tokio::test]
+    async fn open_loads_a_page_that_no_longer_answers_anew() {
+        let _clients = crate::broadcaster::TEST_CLIENTS_LOCK.lock().await;
+        let window = global().page_loader();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
+        let c = ctx(dir.path());
+        let ws = workspace_of(dir.path());
+        let info = global().ensure(&ws, appv3_preview::Audience::Agent, static_backend(Path::new(&ws)), None).await.unwrap();
+        let entry = global().get(&info.id).unwrap();
+        // It polled just now, and never will again.
+        let (_stop, rx) = tokio::sync::watch::channel(false);
+        entry.agent.next(Duration::from_millis(1), rx).await;
+        assert!(entry.agent.connected());
+        let before = entry.agent_load();
+        let app = tokio::spawn({
+            let entry = entry.clone();
+            async move {
+                while entry.agent_load() == before {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                let _ = fake_page(entry, |_| Ok(snapshot_of("/a.html"))).0.await;
+            }
+        });
+        let out = text(run_with(&c, json!({"action": "open", "path": "a.html"}), Duration::from_millis(600)).await);
+        drop(window);
+        assert!(out.contains("Page: /a.html"), "{out}");
+        assert_eq!(entry.agent_load(), before + 1);
+        app.abort();
+        global().close(&entry.id);
     }
 
     #[tokio::test]

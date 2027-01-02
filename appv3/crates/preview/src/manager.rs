@@ -109,6 +109,8 @@ struct AgentPage {
     target: Option<serde_json::Value>,
     /// Each session using the page, with when it last did.
     holds: HashMap<String, u64>,
+    /// See [`Entry::agent_load`].
+    load: u64,
 }
 
 /// Marks a request or WebSocket as in flight; the preview is not idle while
@@ -235,6 +237,17 @@ impl Entry {
         page.target = Some(target);
         page.holds.insert(session.to_string(), now_secs());
         self.agent_order.store(AGENT_ORDER.fetch_add(1, Ordering::SeqCst), Ordering::SeqCst);
+    }
+
+    /// Which load of the page this is: an app that framed an earlier one
+    /// loads the page anew.
+    pub fn agent_load(&self) -> u64 {
+        self.page().load
+    }
+
+    /// No page answers here (it left for another site, or froze): apps load it anew.
+    pub fn agent_reload(&self) {
+        self.page().load += 1;
     }
 
     /// `session` used the page (any page action): it holds it, for longer.

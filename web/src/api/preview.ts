@@ -45,8 +45,12 @@ export interface PreviewInfo {
   path: string
   url: string
   console_errors: number
+  /** Whose page it is. Missing from a server whose agent shares the human's page. */
+  audience?: 'human' | 'agent'
   /** What the agent opened here and still uses, or null (see `listAgentPages`). */
   agent_page?: PreviewTarget | null
+  /** Changes when the agent's page must be loaded anew: it no longer answered. */
+  agent_load?: number
 }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
@@ -176,7 +180,7 @@ function putRecent(workspace: string, address: string): void {
 }
 
 /**
- * Start (or reuse) the preview for `target`. Reuses the port this target had
+ * Start (or reuse) the human's preview for `target`. Reuses the port this target had
  * last time when it is free, so the page keeps its cookies and storage.
  * In relay mode the returned `origin` and `url` point at the relay.
  */
@@ -186,7 +190,7 @@ export async function openPreview(workspace: string, target: PreviewTarget): Pro
   else body.path = target.path
   const port = preferredPort(workspace, target)
   if (port) body.preferred_port = port
-  const res = await fetch(`${apiBaseUrl()}/preview`, {
+  const res = await fetch(`${apiBaseUrl()}/preview?for=human`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -196,51 +200,45 @@ export async function openPreview(workspace: string, target: PreviewTarget): Pro
   rememberPort(workspace, target, info.port)
   if (target.kind === 'url') addRecentPreviewUrl(workspace, target.url)
   else addRecentPreviewFile(workspace, target.path)
+  return reachable(info)
+}
+
+/** `info` at an address this device can load: the relay's in relay mode. */
+async function reachable(info: PreviewInfo): Promise<PreviewInfo> {
   if (previewMode() !== 'relay') return info
   const relay = await openRelay(info)
   return { ...info, origin: relay.origin, url: `${relay.origin}${info.path}` }
 }
 
 /**
- * Close a preview's listener. With `keepAgentPage` (a Preview tab closing),
- * the server keeps a listener whose page the agent still uses, and this
- * answers false: the page stays loaded out of sight instead.
+ * Close a preview's listener (its tab closed, or shows another page). A server
+ * whose agent shares the human's page keeps it while the agent uses it
+ * (`keep_agent_page`), and so does this device's relay to it.
  */
-export async function closePreview(id: string, { keepAgentPage = false }: { keepAgentPage?: boolean } = {}): Promise<boolean> {
-  const query = keepAgentPage ? '?keep_agent_page=1' : ''
-  const res = await fetch(`${apiBaseUrl()}/preview/${encodeURIComponent(id)}${query}`, { method: 'DELETE' })
+export async function closePreview(id: string): Promise<void> {
+  const res = await fetch(`${apiBaseUrl()}/preview/${encodeURIComponent(id)}?keep_agent_page=1`, { method: 'DELETE' })
   if (!res.ok && res.status !== 404) await parseDetailOrThrow(res, 'closePreview')
   if (res.status === 200) {
     const body = (await res.json().catch(() => ({}))) as { kept?: boolean }
-    if (body.kept) return false
+    if (body.kept) return
   }
   if (previewMode() === 'relay') {
     void import('@tauri-apps/api/core')
       .then(({ invoke }) => invoke('preview_relay_close', { previewId: id }))
       .catch(() => {})
   }
-  return true
 }
 
-/**
- * Tell the shell which agent pages this window's Preview tabs show, so it
- * keeps no second copy of them. An older shell without the command simply
- * keeps its own copies, which is why a failure is silent.
- */
-export async function reportAgentPagesShown(previewIds: string[]): Promise<void> {
-  try {
-    const { invoke } = await import('@tauri-apps/api/core')
-    await invoke('agent_pages_shown', { previewIds })
-  } catch {
-    // An older shell without the command: its own copies decide.
-  }
-}
-
-/** A page the agent opened and still uses, on one of the server's listeners. */
+/** A page the agent opened and still uses. */
 export interface AgentPage {
   previewId: string
-  workspace: string
+  /** Where this device loads it from. */
+  src: string
   target: PreviewTarget
+  /** Another value loads the page anew (`PreviewInfo.agent_load`). */
+  load: number
+  /** The human's Preview tab may show the same page (a server from before the two were apart). */
+  shared: boolean
 }
 
 function isPreviewTarget(v: unknown): v is PreviewTarget {
@@ -250,22 +248,27 @@ function isPreviewTarget(v: unknown): v is PreviewTarget {
 }
 
 /**
- * The pages the agent wants loaded, whatever session opened them: the
- * server lists them, so a window keeps them driveable while no Preview tab
- * shows them and the session is not on screen.
+ * The pages the agent wants loaded, whatever session opened them: the server
+ * lists them, so a window keeps them driveable while the session is not on
+ * screen. A page this device cannot load is left out.
  */
 export async function listAgentPages(): Promise<AgentPage[]> {
   const res = await fetch(`${apiBaseUrl()}/preview`)
   if (!res.ok) await parseDetailOrThrow(res, 'listAgentPages')
   const body = (await res.json()) as { previews?: unknown }
   if (!Array.isArray(body.previews)) return []
-  const pages: AgentPage[] = []
-  for (const p of body.previews as Partial<PreviewInfo>[]) {
-    if (typeof p.id === 'string' && typeof p.workspace === 'string' && isPreviewTarget(p.agent_page)) {
-      pages.push({ previewId: p.id, workspace: p.workspace, target: p.agent_page })
+  const pages = (body.previews as PreviewInfo[]).map(async (info): Promise<AgentPage | null> => {
+    const target = info.agent_page
+    if (!isPreviewTarget(target)) return null
+    try {
+      // An older server lists no path: opening the page again answers with it.
+      const { id, url } = info.audience ? await reachable(info) : await openPreview(info.workspace, target)
+      return { previewId: id, src: url, target, load: info.agent_load ?? 0, shared: !info.audience }
+    } catch {
+      return null
     }
-  }
-  return pages
+  })
+  return (await Promise.all(pages)).filter((page) => page !== null)
 }
 
 /** A workspace HTML page (`GET /api/preview/pages`). */

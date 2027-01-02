@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
-import { addRecentPreviewFile, addRecentPreviewUrl, closePreview, isLocalBackend, isLoopbackHost, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
+import { addRecentPreviewFile, addRecentPreviewUrl, closePreview, isLocalBackend, isLoopbackHost, listAgentPages, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { type AppBackendStatus, noteBackendStatus } from '@/lib/app-backend'
 
 const invokeMock = mock(async (..._args: unknown[]) => ({ port: 61000, origin: 'http://127.0.0.1:61000' }))
@@ -22,7 +22,7 @@ describe('openPreview', () => {
     const bodies: Record<string, unknown>[] = []
     globalThis.fetch = mock(async (url: unknown, raw: unknown) => {
       const init = raw as RequestInit | undefined
-      expect(String(url)).toContain('/api/preview')
+      expect(String(url).endsWith('/api/preview?for=human')).toBe(true)
       bodies.push(JSON.parse(String(init?.body)))
       return new Response(JSON.stringify(info(52011)), { status: 200 })
     }) as typeof fetch
@@ -78,6 +78,21 @@ describe('openPreview', () => {
       expect(bodies[1].preferred_port).toBe(52011)
     })
 
+    it("loads the agent's own pages through the relay too", async () => {
+      globalThis.fetch = mock(async () => new Response(JSON.stringify({ previews: [{ ...info(52011), audience: 'agent', path: '/pricing', url: 'http://127.0.0.1:52011/pricing', agent_page: { kind: 'url', url: 'http://localhost:5173/pricing' } }] }))) as typeof fetch
+      const pages = await listAgentPages()
+      expect(invokeMock).toHaveBeenCalledWith('preview_relay_open', { previewId: 'p1', port: 52011 })
+      expect(pages).toEqual([{ previewId: 'p1', src: 'http://127.0.0.1:61000/pricing', shared: false, load: 0, target: { kind: 'url', url: 'http://localhost:5173/pricing' } }])
+      expect(recentPreviewUrls('/ws')).not.toContain('http://localhost:5173/pricing')
+    })
+
+    it('keeps the relay to a page an older server keeps for its agent', async () => {
+      globalThis.fetch = mock(async () => new Response(JSON.stringify({ kept: true }))) as typeof fetch
+      await closePreview('p1')
+      await new Promise((r) => setTimeout(r, 0))
+      expect(invokeMock).not.toHaveBeenCalled()
+    })
+
     it('closes the relay with the preview', async () => {
       globalThis.fetch = mock(async () => new Response(null, { status: 204 })) as typeof fetch
       await closePreview('p1')
@@ -88,17 +103,7 @@ describe('openPreview', () => {
 
   it('treats a missing preview as already closed', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ detail: 'Preview not found.' }), { status: 404 })) as typeof fetch
-    await expect(closePreview('gone')).resolves.toBe(true)
-  })
-
-  it('keeps a listener the agent still uses when a tab asks', async () => {
-    const urls: string[] = []
-    globalThis.fetch = mock(async (input: unknown) => {
-      urls.push(String(input))
-      return new Response(JSON.stringify({ kept: true }), { status: 200 })
-    }) as typeof fetch
-    await expect(closePreview('p1', { keepAgentPage: true })).resolves.toBe(false)
-    expect(urls[0]?.endsWith('/preview/p1?keep_agent_page=1')).toBe(true)
+    await expect(closePreview('gone')).resolves.toBeUndefined()
   })
 })
 

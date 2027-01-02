@@ -9,23 +9,13 @@ import { closePreview, type PreviewTarget, previewTargetKey } from '@/api/previe
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { lazySurface } from '@/lib/lazy-surface'
 import { cn } from '@/lib/utils'
-import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import type { DockTab } from './dock-tabs'
 
 // Kept out of the startup bundle; prefetched while the app is idle.
 const PreviewTabView = lazySurface(() => import('../Preview/PreviewTabView'), 'PreviewTabView')
 
-/**
- * Let a listener go, unless the agent still uses its page; then a hidden
- * copy keeps that page loaded. A listener that goes may not be reopened by
- * a hidden copy.
- */
 function releaseListener(previewId: string) {
-  void closePreview(previewId, { keepAgentPage: true })
-    .then((closed) => {
-      if (closed) usePreviewKeepAliveStore.getState().forgetPreviewId(previewId)
-    })
-    .catch(() => {})
+  void closePreview(previewId).catch(() => {})
 }
 
 /** The preview listener behind the Preview tab, let go when its page is replaced or the tab closes. */

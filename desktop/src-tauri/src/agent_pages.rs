@@ -2,9 +2,9 @@
 //!
 //! The agent drives a page through the page's own injected script, which
 //! runs only while something loads the page. For the bundled server the
-//! shell does it: one hidden window per page, loading `agent-page.html`,
-//! which frames the page from the server's preview listener. Framed, the
-//! page's script polls the server for the agent's commands by itself.
+//! shell does it: one hidden window per page, loading the server's
+//! `/agent-page/{id}`, which frames the page. Framed, the page's script
+//! polls the server for the agent's commands by itself.
 //!
 //! The shell, not an app window, because macOS pauses the scripts of a
 //! window that is minimized or on another Space: pages an app window
@@ -18,16 +18,16 @@
 //! its session is deleted, or it lapses unused.
 //!
 //! Rules:
-//! - No copy of a page a Preview tab shows in a window in sight: that
-//!   tab's page answers the agent, so the user watches it work, and two
-//!   pages must not poll one listener. Windows say which they show
-//!   (`agent_pages_shown`).
+//! - Only the agent's own pages. A Preview tab on the same address has a page
+//!   of its own, which the agent never touches.
+//! - A copy keeps its cookies and storage to itself, in memory: the agent and
+//!   the human cannot sign each other out of a local site.
 //! - Copies only while another window (an app window, the tray popup, the
 //!   island) keeps the app running: a hidden window must not stop closing
 //!   the last window from quitting the app where it quits today.
 //! - Local pages of the bundled server only.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -36,16 +36,10 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Label prefix of the hidden windows (no capability matches it).
 pub const AGENT_PAGE_PREFIX: &str = "agent-page/";
-/// The web page that frames an agent's page (`web/agent-page.html`).
-const HOST_PAGE: &str = "agent-page.html";
 /// The list is read again this often, as app windows do.
 const RESYNC_EVERY: Duration = Duration::from_secs(60);
 /// How long a list or open request may take.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
-/// A change is acted on this long after it is heard: a page the agent just
-/// opened often opens in a Preview tab too, and the window says so
-/// (`agent_pages_shown`) before a copy starts polling beside the tab.
-const SETTLE: Duration = Duration::from_millis(1500);
 /// A page lays out at a real desktop size.
 const PAGE_SIZE: (f64, f64) = (1280.0, 800.0);
 
@@ -61,21 +55,16 @@ fn label_of(preview_id: &str) -> String {
 #[derive(Debug, Clone, Deserialize)]
 pub struct PreviewRow {
     pub id: String,
-    pub workspace: String,
     #[serde(default)]
     pub agent_page: Option<serde_json::Value>,
+    /// Which load of the page this is: another one loads the copy anew.
+    #[serde(default)]
+    pub agent_load: u64,
 }
 
 #[derive(Deserialize)]
 struct PreviewList {
     previews: Vec<PreviewRow>,
-}
-
-/// `POST /api/preview`'s answer: where the listener serves the page.
-#[derive(Deserialize)]
-struct Opened {
-    origin: String,
-    path: String,
 }
 
 /// Whether hidden copies may run, from the labels of the windows that stay
@@ -84,116 +73,50 @@ pub fn copies_allowed<'a>(labels: impl IntoIterator<Item = &'a str>) -> bool {
     labels.into_iter().any(|label| !is_agent_page_window(label))
 }
 
-/// The pages that get a hidden copy: the local pages an agent holds that
-/// no Preview tab in sight shows (`shown`, preview ids).
-pub fn wanted<'a>(rows: &'a [PreviewRow], shown: &HashSet<String>) -> Vec<&'a PreviewRow> {
-    rows.iter().filter(|row| row.agent_page.as_ref().is_some_and(|page| !page.is_null()) && !shown.contains(&row.id)).collect()
+/// The pages that get a hidden copy: the local pages an agent holds, by
+/// preview id. The value is the reason a copy loads anew: its size, or a page
+/// that no longer answers. A new address is none: the agent's `open` moves a
+/// loaded page itself, and a reload would throw away what it just read.
+pub fn wanted(rows: &[PreviewRow]) -> HashMap<String, String> {
+    let held = |row: &PreviewRow| {
+        let page = row.agent_page.as_ref().filter(|page| !page.is_null())?;
+        Some((row.id.clone(), format!("{}|{}|{}", page["device"], page["orientation"], row.agent_load)))
+    };
+    rows.iter().filter_map(held).collect()
 }
 
-/// Most preview ids one window may name, and their longest length: a
-/// window names a few listener ids (UUIDs); more is not a real window.
-const MAX_SHOWN: usize = 64;
-const MAX_ID_LEN: usize = 64;
-
-/// The previews each app window's Preview tabs show while it is in sight.
-#[derive(Default)]
-struct Shown(HashMap<String, HashSet<String>>);
-
-impl Shown {
-    fn set(&mut self, label: &str, ids: Vec<String>) {
-        let ids: HashSet<String> = ids.into_iter().filter(|id| !id.is_empty() && id.len() <= MAX_ID_LEN).take(MAX_SHOWN).collect();
-        if ids.is_empty() {
-            self.0.remove(label);
-        } else {
-            self.0.insert(label.to_string(), ids);
-        }
-    }
-
-    fn forget(&mut self, label: &str) {
-        self.0.remove(label);
-    }
-
-    fn ids(&self) -> HashSet<String> {
-        self.0.values().flatten().cloned().collect()
-    }
-}
-
-fn shown() -> std::sync::MutexGuard<'static, Shown> {
-    static SHOWN: OnceLock<Mutex<Shown>> = OnceLock::new();
-    SHOWN.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// App window `label` now shows `ids` in Preview tabs it has in sight
-/// (none when it is hidden): those pages need no copy.
-pub fn set_shown(label: &str, ids: Vec<String>) {
-    shown().set(label, ids);
-    changed();
-}
-
-/// An app window on the bundled server says which agent pages its Preview
-/// tabs show while it is in sight (`preview_ids`, empty when hidden).
-#[tauri::command]
-pub fn agent_pages_shown(window: tauri::WebviewWindow, preview_ids: Vec<String>) {
-    if crate::window::is_overlay_window(window.label()) {
-        return;
-    }
-    set_shown(window.label(), preview_ids);
-}
-
-/// What to do to go from `current` to `wanted` copies (preview id to the
-/// address each frames).
+/// What to do to go from `current` to `wanted` copies, by preview id.
 #[derive(Debug, Default, PartialEq)]
 pub struct Changes {
-    pub open: Vec<(String, String)>,
-    pub navigate: Vec<(String, String)>,
+    pub open: Vec<String>,
+    pub reload: Vec<String>,
     pub close: Vec<String>,
 }
 
 pub fn changes(current: &HashMap<String, String>, wanted: &HashMap<String, String>) -> Changes {
     let mut out = Changes::default();
-    for (id, src) in wanted {
+    for (id, load) in wanted {
         match current.get(id) {
-            None => out.open.push((id.clone(), src.clone())),
-            Some(old) if old != src => out.navigate.push((id.clone(), src.clone())),
+            None => out.open.push(id.clone()),
+            Some(old) if old != load => out.reload.push(id.clone()),
             Some(_) => {}
         }
     }
     out.close = current.keys().filter(|id| !wanted.contains_key(*id)).cloned().collect();
     out.open.sort();
-    out.navigate.sort();
+    out.reload.sort();
     out.close.sort();
     out
 }
 
-/// Navigation a copy's window allows. The policy sees the framed page's
-/// own loads too, so web addresses pass; the frame's sandbox already stops
-/// the page from moving the window. Of the app's own pages only the host
-/// page loads: a copy never becomes an app window.
+/// Navigation a copy's window allows. The policy sees the framed page's own
+/// loads too, so web addresses pass; the frame's sandbox already stops the
+/// page from moving the window. A copy never becomes an app window.
 pub fn navigation_allowed(url: &tauri::Url) -> bool {
-    let app_origin = matches!(url.scheme(), "tauri" | "asset") || matches!(url.host_str(), Some("tauri.localhost"));
-    if app_origin {
-        return url.path().trim_start_matches('/') == HOST_PAGE;
-    }
-    matches!(url.scheme(), "http" | "https" | "about" | "data" | "blob")
+    matches!(url.scheme(), "http" | "https" | "about" | "data" | "blob") && url.host_str() != Some("tauri.localhost")
 }
 
-/// The host page's address for a copy that frames `src`, at the screen size
-/// the agent asked for (`device`: phone, tablet or desktop), if any, made
-/// tall or wide by `orientation` (portrait or landscape; only with a device).
-fn host_path(src: &str, device: Option<&str>, orientation: Option<&str>) -> String {
-    let mut query = url::form_urlencoded::Serializer::new(String::new());
-    query.append_pair("src", src);
-    if let Some(d) = device.filter(|d| matches!(*d, "phone" | "tablet" | "desktop")) {
-        query.append_pair("device", d);
-        if let Some(o) = orientation.filter(|o| matches!(*o, "portrait" | "landscape")) {
-            query.append_pair("orientation", o);
-        }
-    }
-    let query: String = query.finish();
-    format!("{HOST_PAGE}?{query}")
-}
-
-/// What each open copy loads (its host page's address, see [`host_path`]), by preview id.
+/// The open copies, as [`wanted`] had them.
 fn copies() -> &'static Mutex<HashMap<String, String>> {
     static COPIES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     COPIES.get_or_init(Default::default)
@@ -204,15 +127,13 @@ fn wake() -> &'static tokio::sync::Notify {
     WAKE.get_or_init(tokio::sync::Notify::new)
 }
 
-/// Start keeping copies in step with the server and the windows.
+/// Start keeping copies in step with the server and the open windows.
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let client = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build().unwrap_or_default();
         loop {
-            if tokio::time::timeout(RESYNC_EVERY, wake().notified()).await.is_ok() {
-                tokio::time::sleep(SETTLE).await;
-            }
+            let _ = tokio::time::timeout(RESYNC_EVERY, wake().notified()).await;
             sync(&app, &client).await;
         }
     });
@@ -238,10 +159,9 @@ const AGENT_PAGES_EVENT: &str = "preview_agent_pages";
 /// An app window is closing. When no copy may run once it is gone, the
 /// copies close first, so the app quits as it does without them.
 pub fn app_window_closing(app: &AppHandle, label: &str) {
-    shown().forget(label);
     let windows = app.webview_windows();
     if !copies_allowed(windows.keys().map(String::as_str).filter(|l| *l != label)) {
-        apply(app, &HashMap::new());
+        close_all(app);
     }
     changed();
 }
@@ -250,11 +170,11 @@ async fn sync(app: &AppHandle, client: &reqwest::Client) {
     let state: tauri::State<'_, crate::AppState> = app.state();
     let quitting = state.quitting.load(std::sync::atomic::Ordering::SeqCst);
     if quitting || !copies_allowed(app.webview_windows().keys().map(String::as_str)) {
-        apply(app, &HashMap::new());
+        close_all(app);
         return;
     }
     let Some((base, token)) = crate::servers::endpoint(app, &crate::servers::ServerId::Bundled).await else {
-        apply(app, &HashMap::new());
+        close_all(app);
         return;
     };
     let base = base.trim_end_matches('/');
@@ -266,22 +186,12 @@ async fn sync(app: &AppHandle, client: &reqwest::Client) {
             return;
         }
     };
-    let mut next = HashMap::new();
-    let shown_ids = shown().ids();
-    for row in wanted(&rows, &shown_ids) {
-        let Some(target) = row.agent_page.as_ref() else { continue };
-        match open(client, base, token.as_deref(), &row.workspace, target).await {
-            Ok(src) => {
-                next.insert(row.id.clone(), host_path(&src, target["device"].as_str(), target["orientation"].as_str()));
-            }
-            Err(e) => log::warn!("agent pages: could not open {}: {e:#}", row.id),
-        }
-    }
+    let next = wanted(&rows);
     // Windows may have opened while the server answered.
     if copies_allowed(app.webview_windows().keys().map(String::as_str)) {
-        apply(app, &next);
+        apply(app, base, &next);
     } else {
-        apply(app, &HashMap::new());
+        close_all(app);
     }
 }
 
@@ -293,27 +203,10 @@ async fn list(client: &reqwest::Client, base: &str, token: Option<&str>) -> anyh
     Ok(request.send().await?.error_for_status()?.json::<PreviewList>().await?.previews)
 }
 
-/// Where the listener serves `target` (`{"kind": "url", "url"}` or
-/// `{"kind": "file", "path"}`), as an app window's hidden frame asks.
-async fn open(client: &reqwest::Client, base: &str, token: Option<&str>, workspace: &str, target: &serde_json::Value) -> anyhow::Result<String> {
-    let mut body = serde_json::json!({"workspace": workspace});
-    match target["kind"].as_str() {
-        Some("url") => body["url"] = target["url"].clone(),
-        Some("file") => body["path"] = target["path"].clone(),
-        other => anyhow::bail!("unknown page kind {other:?}"),
-    }
-    let mut request = client.post(format!("{base}/api/preview")).json(&body);
-    if let Some(token) = token {
-        request = request.bearer_auth(token);
-    }
-    let opened: Opened = request.send().await?.error_for_status()?.json().await?;
-    Ok(format!("{}{}", opened.origin, opened.path))
-}
-
-/// Open, move and close copies until they match `next`. The lock covers
+/// Open, reload and close copies until they match `next`, from the server at `base`. The lock covers
 /// only the bookkeeping: building a window waits for the main thread, which
 /// may itself be closing an app window and calling this.
-fn apply(app: &AppHandle, next: &HashMap<String, String>) {
+fn apply(app: &AppHandle, base: &str, next: &HashMap<String, String>) {
     let current = || copies().lock().unwrap_or_else(|e| e.into_inner());
     let todo = {
         let mut current = current();
@@ -328,27 +221,28 @@ fn apply(app: &AppHandle, next: &HashMap<String, String>) {
         current().remove(id);
         log::info!("agent pages: closed the hidden copy of {id}");
     }
-    for (id, src) in &todo.navigate {
-        if let Some(window) = app.get_webview_window(&label_of(id)) {
-            if let Ok(url) = window.url().and_then(|now| now.join(&format!("/{src}")).map_err(|e| tauri::Error::Anyhow(e.into()))) {
-                let _ = window.navigate(url);
-            }
-        }
-        current().insert(id.clone(), src.clone());
-    }
-    for (id, src) in &todo.open {
-        match build(app, id, src) {
+    for id in todo.reload.iter().chain(&todo.open) {
+        let Ok(url) = tauri::Url::parse(&format!("{base}/agent-page/{id}")) else { continue };
+        let loaded = match app.get_webview_window(&label_of(id)) {
+            Some(window) => window.navigate(url),
+            None => build(app, id, url),
+        };
+        match loaded {
             Ok(()) => {
-                current().insert(id.clone(), src.clone());
+                current().insert(id.clone(), next[id].clone());
                 log::info!("agent pages: loading {id} in a hidden window");
             }
-            Err(e) => log::warn!("agent pages: could not open a hidden window for {id}: {e:#}"),
+            Err(e) => log::warn!("agent pages: could not load {id} in a hidden window: {e:#}"),
         }
     }
 }
 
-fn build(app: &AppHandle, id: &str, src: &str) -> tauri::Result<()> {
-    let builder = WebviewWindowBuilder::new(app, label_of(id), WebviewUrl::App(src.into()))
+fn close_all(app: &AppHandle) {
+    apply(app, "", &HashMap::new());
+}
+
+fn build(app: &AppHandle, id: &str, url: tauri::Url) -> tauri::Result<()> {
+    let builder = WebviewWindowBuilder::new(app, label_of(id), WebviewUrl::External(url))
         .title("OpenAgentd page")
         .inner_size(PAGE_SIZE.0, PAGE_SIZE.1)
         .position(0.0, 0.0)
@@ -363,6 +257,8 @@ fn build(app: &AppHandle, id: &str, src: &str) -> tauri::Result<()> {
         // The agent uses the page while nothing shows it: the engine would
         // otherwise slow or stop the page's timers.
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        // Its own cookies and storage, in memory: apart from the human's.
+        .incognito(true)
         .on_navigation(navigation_allowed)
         // Nobody sees this page: it opens no window and saves no file.
         .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Deny)
@@ -413,7 +309,7 @@ mod tests {
     use super::*;
 
     fn row(id: &str, page: Option<serde_json::Value>) -> PreviewRow {
-        PreviewRow { id: id.into(), workspace: "/w".into(), agent_page: page }
+        PreviewRow { id: id.into(), agent_page: page, agent_load: 1 }
     }
 
     #[test]
@@ -427,79 +323,54 @@ mod tests {
     }
 
     #[test]
-    fn only_pages_an_agent_holds_and_no_tab_shows_get_a_copy() {
+    fn only_pages_an_agent_holds_get_a_copy() {
         let rows = vec![
             row("held", Some(serde_json::json!({"kind": "url", "url": "http://localhost:5173"}))),
             row("file", Some(serde_json::json!({"kind": "file", "path": "a.html"}))),
             row("users", None),
             row("null", Some(serde_json::Value::Null)),
         ];
-        let ids: Vec<&str> = wanted(&rows, &HashSet::new()).iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(ids, ["held", "file"]);
-        // A Preview tab in sight shows "held": its page answers the agent.
-        let ids: Vec<&str> = wanted(&rows, &HashSet::from(["held".to_string()])).iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(ids, ["file"]);
+        let wanted = wanted(&rows);
+        let mut ids: Vec<&str> = wanted.keys().map(String::as_str).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, ["file", "held"]);
+
     }
 
     #[test]
-    fn shown_pages_are_kept_per_window_until_it_closes() {
-        let mut shown = Shown::default();
-        shown.set("main", vec!["a".into(), "b".into()]);
-        shown.set("main-2", vec!["b".into(), "c".into()]);
-        assert_eq!(shown.ids(), HashSet::from(["a".to_string(), "b".to_string(), "c".to_string()]));
-        shown.set("main", vec![]);
-        assert_eq!(shown.ids(), HashSet::from(["b".to_string(), "c".to_string()]));
-        shown.forget("main-2");
-        assert!(shown.ids().is_empty());
-    }
-
-    #[test]
-    fn a_window_names_a_bounded_number_of_short_ids() {
-        let mut shown = Shown::default();
-        let many: Vec<String> = (0..500).map(|i| format!("id-{i}")).chain(["x".repeat(500)]).collect();
-        shown.set("main", many);
-        let ids = shown.ids();
-        assert_eq!(ids.len(), MAX_SHOWN);
-        assert!(ids.iter().all(|id| id.len() <= MAX_ID_LEN));
-    }
-
-    #[test]
-    fn changes_open_move_and_close_copies() {
-        let current = HashMap::from([("a".to_string(), "http://127.0.0.1:1/".to_string()), ("b".to_string(), "http://127.0.0.1:2/".to_string())]);
-        let next = HashMap::from([("b".to_string(), "http://127.0.0.1:3/".to_string()), ("c".to_string(), "http://127.0.0.1:4/x".to_string())]);
+    fn changes_open_reload_and_close_copies() {
+        let copies = |list: &[(&str, &str)]| list.iter().map(|(id, load)| (id.to_string(), load.to_string())).collect::<HashMap<_, _>>();
+        let next = copies(&[("b", "phone"), ("c", "")]);
         assert_eq!(
-            changes(&current, &next),
-            Changes {
-                open: vec![("c".into(), "http://127.0.0.1:4/x".into())],
-                navigate: vec![("b".into(), "http://127.0.0.1:3/".into())],
-                close: vec!["a".into()],
-            }
+            changes(&copies(&[("a", ""), ("b", "")]), &next),
+            Changes { open: vec!["c".into()], reload: vec!["b".into()], close: vec!["a".into()] }
         );
         assert_eq!(changes(&next, &next), Changes::default());
         assert_eq!(changes(&next, &HashMap::new()).close, ["b", "c"]);
     }
 
     #[test]
-    fn a_copy_loads_the_host_page_and_web_addresses_only() {
-        let ok = |s: &str| navigation_allowed(&tauri::Url::parse(s).unwrap());
-        assert!(ok("tauri://localhost/agent-page.html?src=x"));
-        assert!(ok("http://tauri.localhost/agent-page.html"));
-        assert!(ok("http://127.0.0.1:52011/pricing"), "the framed page");
-        assert!(ok("https://www.youtube.com/embed/x"), "the page's own embeds");
-        assert!(ok("about:blank"));
-        assert!(!ok("tauri://localhost/index.html"), "never the app itself");
-        assert!(!ok("http://tauri.localhost/"));
-        assert!(!ok("file:///etc/passwd"));
+    fn a_copy_loads_anew_for_a_size_or_a_dead_page_but_not_for_an_address() {
+        let at = |path: &str, device: &str, load: u64| {
+            let page = serde_json::json!({"kind": "url", "url": format!("http://localhost:5173{path}"), "device": device});
+            wanted(&[PreviewRow { agent_load: load, ..row("a", Some(page)) }])
+        };
+        let before = at("/login", "phone", 1);
+        assert_eq!(at("/pricing", "phone", 1), before, "the agent's open moves the page");
+        assert_ne!(at("/login", "tablet", 1), before);
+        assert_ne!(at("/login", "phone", 2), before, "the page no longer answered");
     }
 
     #[test]
-    fn the_host_page_gets_the_address_encoded() {
-        assert_eq!(host_path("http://127.0.0.1:5/a?b=c&d", None, None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2Fa%3Fb%3Dc%26d");
-        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone"), None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone");
-        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone"), Some("landscape")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone&orientation=landscape");
-        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone"), Some("sideways")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone");
-        assert_eq!(host_path("http://127.0.0.1:5/", None, Some("landscape")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F");
-        assert_eq!(host_path("http://127.0.0.1:5/", Some("watch"), None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F");
+    fn a_copy_loads_web_addresses_and_never_the_app() {
+        let ok = |s: &str| navigation_allowed(&tauri::Url::parse(s).unwrap());
+        assert!(ok("http://127.0.0.1:8783/agent-page/x"), "its host page");
+        assert!(ok("http://127.0.0.1:52011/pricing"), "the framed page");
+        assert!(ok("https://www.youtube.com/embed/x"), "the page's own embeds");
+        assert!(ok("about:blank"));
+        assert!(!ok("tauri://localhost/index.html"));
+        assert!(!ok("http://tauri.localhost/"));
+        assert!(!ok("file:///etc/passwd"));
     }
 
     #[test]

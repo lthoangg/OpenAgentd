@@ -73,6 +73,7 @@ export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObje
   const at = useRef<Pan>({ x: 0, y: 0 })
   const drag = useRef<{ id: number; x: number; y: number; from: Pan; moved: boolean } | null>(null)
   // `glide`: the diagram itself changed, so it moves with its cards. A drag or the wheel moves it at once.
+  // Without `data-glide` both elements need `transition-none`: a duration alone animates every property.
   const apply = useCallback((next: Pan | null, glide = false) => {
     const view = viewRef.current
     const plane = planeRef.current

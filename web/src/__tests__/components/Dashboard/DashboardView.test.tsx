@@ -275,6 +275,18 @@ describe('Dashboard', () => {
   const plane = () => document.querySelector('[data-dashboard-plane]') as HTMLElement
   const ground = () => document.querySelector('[data-dashboard-ground]') as HTMLElement
 
+  // Their duration alone animated every property, so the diagram trailed the pointer.
+  it('animates nothing while it is moved: only a change of the diagram itself glides', async () => {
+    width = 1000
+    setup(busy)
+    await screen.findByText('Task a')
+    fireEvent.wheel(ground(), { deltaX: 30, deltaY: 120 })
+    for (const el of [ground(), plane()]) {
+      expect(el.hasAttribute('data-glide')).toBe(false)
+      expect(el.classList.contains('transition-none')).toBe(true)
+    }
+  })
+
   it('moves the whole diagram with the wheel and with a drag on empty space, and Fit brings it back', async () => {
     width = 1000
     setup(busy)

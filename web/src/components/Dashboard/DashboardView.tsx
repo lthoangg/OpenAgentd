@@ -152,7 +152,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         ref={scrollRef}
         data-dashboard-ground={diagram ? '' : undefined}
         className={cn(
-          'relative min-h-0 flex-1 duration-(--motion-base) ease-(--ease-out) motion-safe:data-glide:transition-[background-position]',
+          'relative min-h-0 flex-1 transition-none duration-(--motion-base) ease-(--ease-out) motion-safe:data-glide:transition-[background-position]',
           // The ground moves the diagram: a hand over it, a closed hand while it drags.
           diagram ? 'cursor-grab touch-none overflow-hidden select-none data-panning:cursor-grabbing' : 'overflow-y-auto overflow-x-hidden',
         )}
@@ -170,7 +170,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
         }}
         onPointerCancel={pan.end}
       >
-        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4 duration-(--motion-base) ease-(--ease-out) motion-safe:data-glide:transition-transform', narrow ? 'px-4' : 'px-6', empty ? 'h-full' : !narrow && 'w-max')}>
+        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-8 pt-4 transition-none duration-(--motion-base) ease-(--ease-out) motion-safe:data-glide:transition-transform', narrow ? 'px-4' : 'px-6', empty ? 'h-full' : !narrow && 'w-max')}>
           {loading ? (
             <div className="flex flex-col gap-2" aria-label="Loading the Dashboard">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-72 rounded-xl" />)}

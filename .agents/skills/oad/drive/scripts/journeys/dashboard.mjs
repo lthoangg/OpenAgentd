@@ -125,11 +125,17 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     const before = [await card(working).boundingBox(), await card(elsewhere).boundingBox()]
     // An empty spot: the right end of the area, above the counts.
     const from = { x: area.x + area.width - 30, y: area.y + area.height - 70 }
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     await page.mouse.move(from.x - 60, from.y - 40, { steps: 6 })
+    // In the very next frame, with motion on: it once trailed the pointer by a 240ms transition.
+    const after = await page.evaluate(async (names) => {
+      await new Promise((r) => requestAnimationFrame(r))
+      return names.map((n) => [...document.querySelectorAll("[data-dashboard-card]")].find((c) => c.getAttribute("aria-label").startsWith(n)).getBoundingClientRect().toJSON())
+    }, [working, elsewhere])
     await page.mouse.up()
-    const after = [await card(working).boundingBox(), await card(elsewhere).boundingBox()]
+    await page.emulateMedia({ reducedMotion: "reduce" })
     for (const i of [0, 1]) {
       expect(Math.round(after[i].x - before[i].x)).toBe(-60)
       expect(Math.round(after[i].y - before[i].y)).toBe(-40)

@@ -8,6 +8,8 @@
 const TARGET = process.env.TARGET
 const PORT = Number(process.env.PORT)
 if (!TARGET || !PORT) throw new Error("browser_proxy: set PORT and TARGET")
+const target = new URL(TARGET)
+const origin = `http://127.0.0.1:${PORT}`
 let delay = 0
 let forwarded = 0
 Bun.serve({
@@ -16,6 +18,10 @@ Bun.serve({
   idleTimeout: 0,
   async fetch(req) {
     const url = new URL(req.url)
+    // Vite presents this proxy's origin for its own pages. Only that exact
+    // origin may follow the Host rewrite on the second hop to the API.
+    const caller = req.headers.get("origin")
+    if (caller !== null && caller !== origin) return new Response(null, { status: 403 })
     if (url.pathname.startsWith("/__delay/")) {
       delay = Number(url.pathname.slice("/__delay/".length)) || 0
       forwarded = 0
@@ -25,7 +31,8 @@ Bun.serve({
     forwarded += 1
     if (delay) await Bun.sleep(delay)
     const headers = new Headers(req.headers)
-    headers.set("host", new URL(TARGET).host)
+    headers.set("host", target.host)
+    if (caller === origin) headers.set("origin", target.origin)
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer()
     const res = await fetch(TARGET + url.pathname + url.search, { method: req.method, headers, body, redirect: "manual", decompress: false })
     return new Response(res.body, { status: res.status, headers: res.headers })

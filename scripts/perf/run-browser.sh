@@ -43,6 +43,10 @@ wait_for() {
 PORT="$proxy_port" TARGET="http://127.0.0.1:$API_PORT" bun "$here/browser_proxy.mjs" &
 pids="$pids $!"
 wait_for "http://127.0.0.1:$proxy_port/__stats"
+# Catch a broken second proxy hop before seeding or timing a page.
+proxy_url="http://127.0.0.1:$proxy_port"
+curl -fsS -H "Origin: $proxy_url" "$proxy_url/api/agent/sessions?limit=1" >/dev/null
+test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://other.invalid' "$proxy_url/api/agent/sessions?limit=1")" = 403
 echo "[perf] seeding the sandbox (about four minutes)" >&2
 seeded="$(API="http://127.0.0.1:$API_PORT/api" WORKSPACE="$DRIVE_DIR/code/demo" bun "$here/browser_seed.mjs")"
 long="$(printf '%s\n' "$seeded" | sed -n 's/^SEEDED long=\([^ ]*\) work=.*/\1/p')"

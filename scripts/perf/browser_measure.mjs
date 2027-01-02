@@ -57,7 +57,6 @@ const LANDMARKS = {
   composer: (page) => page.getByRole("textbox", { name: "Message input" }),
   transcript: (page, marker) => page.getByText(`(chat): Final turn ${marker}`).first(),
   rows: (page) => page.getByText(/^Short session 299:/).first(),
-  workspaces: (page) => page.getByRole("button", { name: "Open workspace demo" }),
 }
 
 const round = (x) => Math.round(x * 10) / 10
@@ -76,7 +75,6 @@ function init({ marker, watch }) {
     composer: holds('textarea[aria-label="Message input"]'),
     transcript: (node) => (node.textContent ?? "").includes(`(chat): Final turn ${marker}`),
     rows: (node) => (node.textContent ?? "").includes("Short session 299:"),
-    workspaces: holds('[aria-label="Open workspace demo"]'),
   }
   // Run `done` once the frame now starting has been drawn. Queued from that
   // frame's rAF at the highest task priority: an ordinary task the app queued
@@ -315,10 +313,11 @@ if (results.meta.load_before > results.meta.cores / 2) console.error(`browser_me
 try {
   for (const [name, profile] of Object.entries(PROFILES)) {
     if (ONLY.includes("open")) {
-      // Home: the composer on a desktop, the list of workspaces on a phone.
+      // Home: the composer on a desktop, the session list on a phone (the
+      // phone's Chats screen leads with the workspaces' sessions).
       const sessionKeys = name === "desktop" ? ["composer", "transcript", "rows"] : ["composer", "transcript"]
       const pages = [
-        ["home", "/", name === "desktop" ? ["composer"] : ["workspaces"], [0], false],
+        ["home", "/", name === "desktop" ? ["composer"] : ["rows"], [0], false],
         ["session", `/${LONG}`, sessionKeys, DELAYS, false],
         ["session return", `/${LONG}`, sessionKeys, DELAYS, true],
       ]

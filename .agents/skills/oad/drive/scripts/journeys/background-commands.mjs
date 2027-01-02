@@ -4,7 +4,7 @@
 // Feature notes: ../../features/background-commands.md
 export default async function backgroundCommands({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests }) {
   const built = `built-${run}`
-  const server = { command: "sleep 600", background: true, description: `Dev server ${run}` }
+  const server = { command: "sleep 600", background: true, wait: false, description: `Dev server ${run}` }
   const build = { command: `sleep 8; echo ${built}; exit 3`, background: true, wait: true, description: `Build ${run}` }
   const waitingLine = page.getByRole("button", { name: new RegExp(`^Waiting for Build ${run} ?,`) })
   const runningLine = page.getByRole("button", { name: /^1 command running/ })

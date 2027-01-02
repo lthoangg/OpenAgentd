@@ -37,7 +37,7 @@ async fn text(ctx: &ToolContext, args: serde_json::Value) -> String {
 async fn stop_ends_a_background_command_and_returns_its_output() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, sid) = context(dir.path());
-    let started = text(&ctx, json!({"command": "echo serving; sleep 600", "background": true})).await;
+    let started = text(&ctx, json!({"command": "echo serving; sleep 600", "background": true, "wait": false})).await;
     assert!(started.contains("To end it early: call shell with stop=1."), "{started}");
     let mut outcome = jobs::outcome(&sid, 1).expect("running");
     // Wait for its output to reach the log before stopping it.

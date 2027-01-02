@@ -257,8 +257,8 @@
               "type": "boolean"
             },
             "wait": {
-              "default": false,
-              "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; a still-running message comes every 30 minutes. false for a server or watcher that keeps running.",
+              "default": null,
+              "description": "Required with background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; a check-in comes every 30 minutes. false for a server or watcher that keeps running.",
               "type": "boolean"
             },
             "stop": {

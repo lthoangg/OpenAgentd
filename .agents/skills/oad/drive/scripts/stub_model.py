@@ -62,7 +62,7 @@ message:
   tool call with those arguments, e.g. ``{"questions": [{"question": "…",
   "header": "…"}]}`` (only when the request offers ``ask_human``)
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
-  arguments, e.g. ``{"command": "sleep 5", "background": true}``
+  arguments, e.g. ``{"command": "sleep 5", "background": true, "wait": false}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
   ``Retry-After`` for a request whose API key starts with ``drive-limited``, the
   usual answer for any other key, so a provider with several keys moves on

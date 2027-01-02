@@ -8,6 +8,7 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
   const ticker = {
     command: `echo ${ready} ok; i=0; while true; do i=$((i+1)); echo tick-$i; sleep 1; done`,
     background: true,
+    wait: false,
     description: `Ticker ${run}`,
   }
   const panel = page.getByRole("complementary", { name: "Canvas" })

@@ -573,6 +573,11 @@ impl Tool for ShellTool {
             }
             return stop_background(ctx, number).await;
         }
+        // Left out, it read as "do not wake me", and a session whose model
+        // forgot it stayed silent after the very command it waited for.
+        if background && reports_ends(ctx) && args.get("wait").is_none_or(Value::is_null) {
+            return Err(ToolError::Argument(WAIT_MISSING.into()));
+        }
         let cwd = match &workdir {
             None => ctx.paths.workspace_root.clone(),
             Some(w) => {
@@ -832,6 +837,9 @@ async fn stop_background(ctx: &ToolContext, number: u64) -> ToolResult {
     }
 }
 
+/// A background call that does not say whether its end starts a turn.
+const WAIT_MISSING: &str = "shell: background=true also needs wait; nothing was started. wait=true: the command ends by itself and its result starts your next turn (a build, tests, a download, a wait loop). wait=false: a server or watcher that keeps running; its end does not wake you.";
+
 /// A foreground call that runs this long is handed to the background
 /// instead of ended: [`MAX_TIMEOUT_SECONDS`], or
 /// `OPENAGENTD_SHELL_HAND_OFF_SECONDS` when that is a whole number above 0
@@ -861,7 +869,7 @@ fn handed_off_text(job: &jobs::Job, after_s: u64, so_far: &str) -> String {
 fn timeout_hint(timeout_s: u64, command: &str) -> String {
     let advice = if timeout_s < MAX_TIMEOUT_SECONDS {
         format!(
-            "If this command legitimately takes longer, retry with a higher timeout value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
+            "If this command legitimately takes longer, retry with a higher timeout value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true and wait=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
         )
     } else {
         format!(

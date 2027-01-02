@@ -25,7 +25,7 @@ is doing without asking the agent.
 
 ## Driving it with Playwright
 
-- `drive:shell {"command": "…", "background": true, "description": "…"}`
+- `drive:shell {"command": "…", "background": true, "wait": false, "description": "…"}`
   starts one; give it a description with `ctx.run`.
 - The list row is the button `Show output of command <n>: <title>`; the call's
   row is the button `Open output of command <n>` (with `[data-tool-running]`

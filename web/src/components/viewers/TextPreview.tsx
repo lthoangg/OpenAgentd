@@ -4,7 +4,7 @@
  * text as a table (``DelimitedTable``). A long file draws only the lines near
  * view (``LineWindow``).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, memo, type ComponentProps } from 'react'
 import { Plus } from 'lucide-react'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { codingWorkspaceFileUrl } from '@/api/client'
@@ -16,6 +16,7 @@ import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { formatBytes } from '@/utils/format'
 import { highlightLines } from '@/utils/code-highlight'
 import { highlightLinesAsync, plainLines, SYNC_HIGHLIGHT_BYTES } from '@/utils/highlight-async'
+import { CommentableDocument } from '../PlanReview/CommentableDocument'
 import { MarkdownBlock } from '@/utils/markdown'
 import { parseFrontmatter } from '../file-viewer/frontmatter'
 import { FrontmatterTable } from '../file-viewer/FrontmatterTable'
@@ -183,12 +184,15 @@ function findLineElement(node: Node | null): HTMLElement | null {
   return null
 }
 
+export type DocumentComments = Pick<ComponentProps<typeof CommentableDocument>, 'onSend' | 'onCommented' | 'commenting'>
+
 export function TextPreview({
   workspace,
   file,
   onAddComment,
   view = 'source',
   findRequest = 0,
+  documentComments,
 }: {
   workspace: string
   file: WorkspaceFileInfo
@@ -197,6 +201,8 @@ export function TextPreview({
   view?: FileView
   /** Bumped to open Find in file (a toolbar button). */
   findRequest?: number
+  /** Comments on rendered Markdown (``CommentableDocument``). */
+  documentComments?: DocumentComments
 }) {
   const tooLarge = file.size > MAX_TEXT_PREVIEW_BYTES
   const table = view === 'rendered' && isTableFile(file)
@@ -221,7 +227,6 @@ export function TextPreview({
     if (findRequest > 0) setFindOpen(true)
   }, [findRequest])
   // Each view of the file keeps its own place across tab switches.
-  const renderedScrollRef = useScrollMemory(`file:${workspace}:${file.path}:rendered`)
   const sourceScrollRef = useScrollMemory(`file:${workspace}:${file.path}:source`, sourceScrollEl)
   const findRoot = useCallback(() => sourceScrollEl.current, [])
 
@@ -351,19 +356,10 @@ export function TextPreview({
   }
   if (markdown !== null) {
     return (
-      <div
-        ref={renderedScrollRef}
-        className="h-full min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-3"
-        data-scroll-capture="true"
-        tabIndex={-1}
-      >
-        {/* `oa-reading` (index.css): the Plan tab's column, max-w-reading, which
-            prose keeps in a maximized dock, so it never spans the dock. */}
-        <div className="oa-reading mx-auto max-w-reading">
-          {markdown.raw !== null && <FrontmatterTable fields={markdown.fields} raw={markdown.raw} />}
-          <MarkdownBlock content={markdown.body} resolveMediaSrc={resolveMediaSrc} allowHtml />
-        </div>
-      </div>
+      <CommentableDocument workspace={workspace} path={file.path} scrollKey={`file:${workspace}:${file.path}:rendered`} {...documentComments}>
+        {markdown.raw !== null && <FrontmatterTable fields={markdown.fields} raw={markdown.raw} />}
+        <MarkdownBlock content={markdown.body} resolveMediaSrc={resolveMediaSrc} allowHtml />
+      </CommentableDocument>
     )
   }
   const selectedStart = selection ? Math.min(selection.anchor, selection.focus) : null

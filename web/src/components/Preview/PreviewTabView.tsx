@@ -17,11 +17,12 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, MessageSquare } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useToastStore } from '@/stores/useToastStore'
 import { type PreviewInfo, type PreviewTarget, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { CommentTool, PhoneFileTools } from '../WorkspacePanel/CommentTool'
 import { FileBar } from '../WorkspacePanel/FileBar'
 import { statCodingWorkspaceFile } from '@/api/client'
 import type { WorkspaceFileInfo } from '@/api/types'
@@ -734,12 +735,7 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
           leading={!phone && backFromPage}
           // A phone has these at the foot of the page, in thumb reach.
           status={!phone && errorsChip}
-          comment={!phone && (
-            <Button type="button" variant={mode === 'inspect' ? 'secondary' : 'quiet'} size="xs" className="pointer-coarse:h-9" aria-label={designLabel} title={designLabel} aria-pressed={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()}>
-              <MessageSquare aria-hidden="true" />
-              Comment
-            </Button>
-          )}
+          comment={!phone && <CommentTool label={designLabel} active={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()} />}
           menuItems={[
             ...DEVICE_PRESETS.map((p) => ({ id: p.id, label: p.label, detail: p.width ? `${p.width} × ${p.height}` : undefined, role: 'radio' as const, checked: deviceId === p.id, run: () => setDeviceId(p.id) })),
             { id: 'open-external', label: openLabel, separatorBefore: true, disabled: openDisabled, run: () => { if (pageUrl) void openExternalUrl(pageUrl) } },
@@ -747,14 +743,11 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
           onRefresh={() => void reload()}
         />
         {phone && (
-          <div data-page-tools="" className="order-last flex min-h-11 shrink-0 items-center justify-center gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
+          <PhoneFileTools>
             {backFromPage}
-            <Button type="button" variant="quiet" aria-label={designLabel} aria-pressed={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()} className={cn('h-11! gap-2 rounded-full! px-4 [&_svg]:size-5!', mode === 'inspect' && 'bg-(--bg-key) text-(--color-text)')}>
-              <MessageSquare aria-hidden="true" />
-              Comment
-            </Button>
+            <CommentTool phone label={designLabel} active={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()} />
             {errorsChip}
-          </div>
+          </PhoneFileTools>
         )}
       </> : <PreviewToolbar
         phone={phone}

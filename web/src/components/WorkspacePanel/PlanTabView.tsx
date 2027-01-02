@@ -79,7 +79,7 @@ import { PassageDock, PassageOverlay, passageDockOpen } from '../PlanReview/Pass
 import { CommentList, showPassage } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
-import { findTextRange } from '../PlanReview/plan-comments'
+import { COMMENT_HINT, findTextRange } from '../PlanReview/plan-comments'
 import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePassageComments } from '../PlanReview/usePassageComments'
@@ -93,8 +93,6 @@ const REVIEW_BAND_MOBILE = 'shrink-0 border-t border-(--color-border-subtle) bg-
 const REVIEW_BAND_DESKTOP = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2 pb-3'
 
 export { UNSENT_COMMENTS_HINT }
-/** The footer's hint while nothing waits. */
-export const COMMENT_HINT = 'Select text to comment'
 
 export interface PlanTabViewProps {
   plan: SessionPlan | null

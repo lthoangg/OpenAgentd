@@ -1,5 +1,7 @@
 /**
- * Design feedback from the Preview tab, carried inside a chat message.
+ * Comments on a page or a file, carried inside a chat message: on elements of
+ * a page (the Preview tab, an .html file), or on words of a Markdown file,
+ * whose items have the words alone (``<text> "one week"``).
  *
  * The composer holds feedback as a chip; on send it is written into the
  * message as a tagged block the agent reads directly:
@@ -38,10 +40,13 @@ export interface DesignFeedbackItem {
 export interface DesignFeedback {
   /** ``http://localhost:5173/pricing`` or ``@designs/landing.html``. */
   where: string
-  /** ``Mobile 390×844`` */
+  /** ``Phone 390×844``; empty for a Markdown file. */
   device: string
   items: DesignFeedbackItem[]
 }
+
+/** The ``element`` of a comment on words, not on an element. */
+export const PASSAGE_ELEMENT = '<text>'
 
 const TAG = 'design-feedback'
 const BLOCK_RE = /<design-feedback\b([^>\n]*)>\n([\s\S]*?)\n?<\/design-feedback>/g
@@ -62,7 +67,7 @@ function unescapeAttr(s: string): string {
 const neutralize = (s: string) => s.replace(/<\/design-feedback/gi, '</design feedback')
 
 export function serializeDesignFeedback(feedback: DesignFeedback): string {
-  const lines = [`<${TAG} page="${escapeAttr(feedback.where)}" viewport="${escapeAttr(feedback.device)}">`]
+  const lines = [`<${TAG} page="${escapeAttr(feedback.where)}"${feedback.device ? ` viewport="${escapeAttr(feedback.device)}"` : ''}>`]
   for (const item of feedback.items) {
     const text = oneLine(item.text)
     lines.push(`${item.n}. ${oneLine(item.element)}${text ? ` ${JSON.stringify(text)}` : ''}`)
@@ -156,10 +161,10 @@ export function designFeedbackMentions(feedback: DesignFeedback): string[] {
   return [...out]
 }
 
-/** ``3 preview comments`` */
+/** ``3 comments`` */
 export function designFeedbackSummary(feedback: DesignFeedback): string {
   const n = feedback.items.length
-  return `${n} preview ${n === 1 ? 'comment' : 'comments'}`
+  return `${n} ${n === 1 ? 'comment' : 'comments'}`
 }
 
 /** ``message`` for plain-text surfaces: each block becomes a one-line summary. */

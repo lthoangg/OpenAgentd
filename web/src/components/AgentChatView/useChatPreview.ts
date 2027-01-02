@@ -9,6 +9,7 @@ import { previewsAvailable, type PreviewTarget } from '@/api/preview'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import type { InputComposerHandle } from '../InputComposer'
+import { returnFileComments } from '../PlanReview/file-comments'
 import { previewTargetForFeedback } from '../Preview/preview-comments'
 import { OPEN_PREVIEW_EVENT, isPreviewTarget } from '../Preview/preview-events'
 
@@ -39,13 +40,14 @@ export function useChatPreview({ workspace, isMobile, inputRef, setWorkspacePane
     inputRef.current?.focus()
   }, [inputRef, isMobile, setWorkspacePanel])
 
-  // A feedback chip's x sends its comments back to their Preview tab's list,
-  // opening that tab on desktop (it picks them up whenever it next mounts).
+  // The chip's x sends its comments back to the page or file they are on,
+  // opening its tab on desktop (a page picks them up whenever it next mounts).
   const handleDesignFeedbackRemoved = useCallback((feedback: DesignFeedback) => {
     if (!workspace) return
-    useReturnedFeedbackStore.getState().give({ workspace, feedback })
+    const onWords = returnFileComments(workspace, feedback)
+    if (!onWords) useReturnedFeedbackStore.getState().give({ workspace, feedback })
     const target = previewTargetForFeedback(feedback)
-    if (target && !isMobile && previewsAvailable()) handleOpenPreview(target, { focusOnly: true })
+    if (target && !isMobile && (onWords || previewsAvailable())) handleOpenPreview(target, { focusOnly: true })
   }, [handleOpenPreview, isMobile, workspace])
 
   // The `preview` tool card's Open button.

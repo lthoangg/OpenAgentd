@@ -169,16 +169,19 @@ export function CommentComposer({
 
 /** The comments so far, in the review footer. */
 export function CommentList({
+  of = 'plan',
   comments,
   onShow,
   onRemove,
 }: {
+  /** What the comments are on. */
+  of?: 'plan' | 'file'
   comments: readonly PlanComment[]
   onShow: (comment: PlanComment) => void
   onRemove: (comment: PlanComment) => void
 }) {
   return (
-    <ul aria-label="Comments on the plan" className="max-h-36 space-y-1 scroll-y overscroll-contain">
+    <ul aria-label={`Comments on the ${of}`} className="max-h-36 space-y-1 scroll-y overscroll-contain">
       {comments.map((comment, index) => (
         <li key={comment.id} className="flex items-start gap-1 rounded-control bg-(--bg-key) py-1 pr-1 pl-2">
           <div className="min-w-0 flex-1">
@@ -195,7 +198,7 @@ export function CommentList({
                   </button>
                 }
               />
-              <TooltipContent side="top">Show in the plan</TooltipContent>
+              <TooltipContent side="top">{`Show in the ${of}`}</TooltipContent>
             </Tooltip>
             <p className="mt-0.5 line-clamp-3 text-xs leading-relaxed break-words whitespace-pre-wrap text-(--color-text)">
               {comment.text}

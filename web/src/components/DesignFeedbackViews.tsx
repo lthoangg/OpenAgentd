@@ -1,11 +1,10 @@
 /**
- * Design feedback from the Preview tab: the removable chip in the composer
- * and the card a sent message shows instead of the raw block.
+ * Comments on a page or a file: the removable chip in the composer and the card a sent message shows instead of the raw block.
  */
-import { MousePointerClick } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AttachmentChip, CHIP_BODY_CLASS } from '@/components/composer/AttachmentChip'
-import { type DesignFeedback, designFeedbackSummary } from '@/lib/design-feedback'
+import { type DesignFeedback, designFeedbackSummary, PASSAGE_ELEMENT } from '@/lib/design-feedback'
 
 /** ``localhost:5173/pricing`` */
 function shortWhere(where: string): string {
@@ -20,15 +19,15 @@ function PinNumber({ n }: { n: number }) {
   )
 }
 
-/** The composer's chips, one per batch sent from a Preview tab. */
+/** The composer's chips, one per batch sent from a page or a file. */
 export function DesignFeedbackChips({ items, onRemove }: { items: readonly DesignFeedback[]; onRemove: (index: number) => void }) {
   return items.map((feedback, index) => (
-    <AttachmentChip key={index} removeLabel="Remove design feedback" onRemove={() => onRemove(index)}>
+    <AttachmentChip key={index} removeLabel="Remove comments" onRemove={() => onRemove(index)}>
       <Tooltip>
         <TooltipTrigger
           render={
             <span className={CHIP_BODY_CLASS}>
-              <MousePointerClick size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
+              <MessageSquare size={16} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
               <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
               <span className="truncate font-mono text-meta text-(--color-text-muted)">{shortWhere(feedback.where)}</span>
             </span>
@@ -57,7 +56,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
       className="w-full min-w-0 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-left text-xs text-(--color-text)"
     >
       <p className="flex min-w-0 items-center gap-2 text-(--color-text-muted)">
-        <MousePointerClick size={16} className="shrink-0" aria-hidden="true" />
+        <MessageSquare size={16} className="shrink-0" aria-hidden="true" />
         <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
         <span className="min-w-0 truncate font-mono text-meta text-(--color-text-muted)">
           {shortWhere(feedback.where)}
@@ -72,8 +71,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
               <PinNumber n={item.n} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-mono text-meta text-(--color-text-muted)">
-                  {item.element}
-                  {item.text ? ` "${item.text}"` : ''}
+                  {[item.element === PASSAGE_ELEMENT ? '' : item.element, item.text && `"${item.text}"`].filter(Boolean).join(' ')}
                   {item.page ? `, ${item.page}` : ''}
                   {item.source && ', '}
                   {fileRef && onMentionFileOpen ? (

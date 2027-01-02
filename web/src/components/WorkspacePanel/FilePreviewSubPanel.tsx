@@ -3,7 +3,7 @@
  * rendered, other text as source. An .html file is a page of its own
  * (``FilePage`` in DockPreviewPages); here it is only ever read as source.
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FilePreviewContent, canCopyFileContents } from '../FileViewerPanel'
 import { isHtmlFile, isMarkdownFile, isTableFile, type FileView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
@@ -12,12 +12,19 @@ import { useToastStore } from '@/stores/useToastStore'
 import { documentRefCandidates, resolveDocumentRef } from '@/utils/file-refs'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { statCodingWorkspaceFile } from '@/api/client'
+import type { DesignFeedback } from '@/lib/design-feedback'
+import type { DocumentCommenting } from '../PlanReview/CommentableDocument'
+import { CommentTool } from './CommentTool'
 import { FileBar } from './FileBar'
 
 interface FilePreviewSubPanelProps {
   workspace: string
   file: WorkspaceFileInfo
   onAddComment?: (path: string, startLine: number, endLine: number) => void
+  /** Hands the comments on a Markdown file to the message box. */
+  onSendComments?: (feedback: DesignFeedback) => void
+  /** A comment was added to a Markdown file. */
+  onCommented?: () => void
   /** Show an .html file as a page again; omitted where pages cannot run, which the tab then says. */
   onShowPage?: () => void
   /** Open a workspace-relative path as a file tab; enables file links in rendered markdown. */
@@ -82,6 +89,8 @@ export function FilePreviewSubPanel({
   workspace,
   file,
   onAddComment,
+  onSendComments,
+  onCommented,
   onShowPage,
   onOpenFile,
   isListed = ALWAYS_LISTED,
@@ -111,6 +120,9 @@ export function FilePreviewSubPanel({
   const findCount = findRequest.path === file.path ? findRequest.count : 0
   const findable = canCopyFileContents(file) && !(markdown && view === 'rendered')
 
+  const commentable = markdown && view === 'rendered' && onSendComments !== undefined
+  const commenting = useRef<DocumentCommenting>(null)
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <FileBar
@@ -122,6 +134,8 @@ export function FilePreviewSubPanel({
           : html && onShowPage
             ? { value: 'source', rendered: 'Page', onChange: (value) => { if (value === 'rendered') onShowPage() } }
             : undefined}
+        // A phone has it at the foot of the file.
+        comment={commentable && !mobile && <CommentTool label="Comment on the selected words" active={false} onClick={() => commenting.current?.comment()} />}
         onFind={findable ? () => setFindRequest({ path: file.path, count: findCount + 1 }) : undefined}
         onRefresh={onRefresh}
       />
@@ -132,7 +146,7 @@ export function FilePreviewSubPanel({
       )}
       <div className="min-h-0 flex-1 overflow-hidden">
         <FileRefContext.Provider value={fileOpener}>
-          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} view={view} findRequest={findCount} />
+          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} view={view} findRequest={findCount} documentComments={{ onSend: onSendComments, onCommented, commenting }} />
         </FileRefContext.Provider>
       </div>
     </div>

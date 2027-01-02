@@ -25,6 +25,7 @@ import { PdfThumbnail } from './PdfThumbnail'
 import { DeletedFilePreview } from './viewers/DeletedFilePreview'
 import { extOf, isMarkdownFile, isTableFile, MAX_GUESSED_TEXT_BYTES, MAX_TEXT_PREVIEW_BYTES } from './viewers/file-kind'
 import type { FileView } from './viewers/file-kind'
+import type { DocumentComments } from './viewers/TextPreview'
 import { lazySurface } from '@/lib/lazy-surface'
 import type { WorkspaceFileInfo } from '@/api/types'
 
@@ -232,6 +233,7 @@ export function FilePreviewContent({
   onAddComment,
   view,
   findRequest,
+  documentComments,
 }: {
   workspace: string
   file: WorkspaceFileInfo
@@ -240,6 +242,7 @@ export function FilePreviewContent({
   view?: FileView
   /** Bumped to open Find in file (a toolbar button). */
   findRequest?: number
+  documentComments?: DocumentComments
 }) {
   const kind = kindOf(file)
 
@@ -255,6 +258,7 @@ export function FilePreviewContent({
         onAddComment={onAddComment}
         view={isMarkdownFile(file) || isTableFile(file) ? view : 'source'}
         findRequest={findRequest}
+        documentComments={documentComments}
       />
     )
       : <BinaryPreview workspace={workspace} file={file} />

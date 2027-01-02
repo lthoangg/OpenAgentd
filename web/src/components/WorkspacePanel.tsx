@@ -506,6 +506,8 @@ export function WorkspacePanel({
             workspace={workspace}
             file={activeFile}
             onAddComment={onAddComment ? handleAddComment : undefined}
+            onSendComments={onSendPreviewComments}
+            onCommented={() => keep(tab.id)}
             onShowPage={canPreview ? () => showPage(tab.file.path) : undefined}
             onOpenFile={openChangedFile}
             isListed={isListedFile}

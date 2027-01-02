@@ -35,6 +35,9 @@ export interface ParsedPlanReview {
   overall: string
 }
 
+/** How to comment, while nothing else needs saying. */
+export const COMMENT_HINT = 'Select text to comment'
+
 /** Longest passage quoted back to the agent; it has the full plan. */
 const QUOTE_MAX = 300
 const COMMENT_HEADING = /^\*\*Comment \d+\*\*$/

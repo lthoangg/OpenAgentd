@@ -35,8 +35,8 @@
  * stays, so a revision can be approved from what changed in it.
  */
 import { failureToast } from '@/lib/failure-toast'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronRight, ExternalLink, MoreHorizontal } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -75,26 +75,18 @@ import { PlanCommentsSendFailed, PlanCommentsSentLine, usePlanCommentsPost } fro
 import { PlanPhoneAnswers } from '../PlanReview/PlanPhoneAnswers'
 import { PlanRevisionChanges } from '../PlanReview/PlanRevisionChanges'
 import { closePlanChanges, showPlanChanges, usePlanChangesView } from '../PlanReview/plan-revisions'
-import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
+import { PassageDock, PassageOverlay, passageDockOpen } from '../PlanReview/PassageComments'
+import { CommentList, showPassage } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
-import {
-  findTextRange,
-  passageAnchor,
-  usePlanSelection,
-  usePlanReviewDraft,
-  writePlanReviewDraft,
-  type PlanReviewDraft,
-  type PlanSelection,
-} from '../PlanReview/plan-comments'
+import { findTextRange } from '../PlanReview/plan-comments'
 import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
+import { usePassageComments } from '../PlanReview/usePassageComments'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { planReviewTarget } from '../PlanReview/plan-review-state'
 import { usePhoneBarSlot, useStripSlot } from './phone-bar-slot'
 
-/** A phone's band for the comment being written and the selection's Comment, as the chat composer's: the page under a framed box. */
-const FOOTER_BAND_MOBILE = 'shrink-0 bg-(--bg-page) px-2 pt-2 pb-safe'
 /** The review's own band: a hairline over it, as there is no framed box to set it off. */
 const REVIEW_BAND_MOBILE = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-2 pt-2 pb-safe'
 /** Desktop: the plan's own side padding (its body is ``px-4``), so the hint and the actions line up with its text. */
@@ -103,20 +95,6 @@ const REVIEW_BAND_DESKTOP = 'shrink-0 border-t border-(--color-border-subtle) bg
 export { UNSENT_COMMENTS_HINT }
 /** The footer's hint while nothing waits. */
 export const COMMENT_HINT = 'Select text to comment'
-
-/**
- * How long a touch selection is remembered after iOS collapses it, so a tap
- * on "Comment on selection" still sees it (the tap itself can clear the
- * selection before the click lands).
- */
-const SELECTION_HOLD_MS = 400
-
-interface ComposerState {
-  quote: string
-  /** Where the passage ends; null until the plan has laid out (a draft restored from storage). */
-  anchor: PlanSelection | null
-  text: string
-}
 
 export interface PlanTabViewProps {
   plan: SessionPlan | null
@@ -207,75 +185,21 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
   const compact = mobile || stripSlot !== null
   const keyboardOpen = useKeyboardOpen()
   const rootRef = useRef<HTMLDivElement>(null)
-  const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, plan?.workspace_path ?? null, onOpenFile), [workspace, plan?.workspace_path, onOpenFile])
 
   // Plan or Changes, kept per session so a transcript row can open a diff.
   const changesRange = usePlanChangesView((s) => (sessionId ? s.bySession[sessionId] : undefined))
 
-  // Comments and overall feedback belong to one review; they survive the tab
-  // unmounting (see ``usePlanReviewDraft``), the transcript card edits the
-  // same draft, and a new review starts empty.
-  const reviewDraft = usePlanReviewDraft(reviewId)
-  // A half-written comment is kept with it: the draft's ``composer`` is its
-  // one owner. Only where its passage ends on screen (the anchor, a layout
-  // measure) is held here, for the quote it was measured for.
-  const [anchored, setAnchored] = useState<{ quote: string; at: PlanSelection } | null>(null)
-  const written = reviewDraft.composer ?? null
-  const composer: ComposerState | null = written
-    ? { quote: written.quote, text: written.text, anchor: anchored?.quote === written.quote ? anchored.at : null }
-    : null
   const post = usePlanCommentsPost(reviewId, onPostPlanComments)
-  const persist = (draft: PlanReviewDraft, open: ComposerState | null) => {
-    if (!reviewId) return
-    writePlanReviewDraft(reviewId, {
-      comments: draft.comments,
-      overall: draft.overall,
-      composer: open ? { quote: open.quote, text: open.text } : null,
-    })
-  }
-  const changeDraft = (next: PlanReviewDraft) => {
-    persist(next, composer)
-  }
-  const changeComposer = (next: ComposerState | null) => {
-    setAnchored(next?.anchor ? { quote: next.quote, at: next.anchor } : null)
-    persist(reviewDraft, next)
-  }
-
   const bodyRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   // Switching to another tab unmounts this view; come back to the same place.
   const rememberScroll = useScrollMemory(sessionId ? `plan:${sessionId}:${plan?.path ?? ''}` : null, scrollRef)
-  const commentInputRef = useRef<HTMLTextAreaElement>(null)
-  const { selection, clear: clearSelection } = usePlanSelection(bodyRef, Boolean(review) && !composer)
-  useCommentHighlights(bodyRef, [...reviewDraft.comments.map((c) => c.quote), ...(composer ? [composer.quote] : [])])
-
-  // Touch: hold the last selection briefly after it collapses, so the footer's
-  // Comment action survives the tap that iOS may use to clear the selection.
-  const [heldSelection, setHeldSelection] = useState<PlanSelection | null>(null)
-  const pressingComment = useRef(false)
-  useEffect(() => {
-    if (!mobile) return
-    if (selection) {
-      setHeldSelection(selection)
-      return
-    }
-    if (pressingComment.current) return
-    const timer = window.setTimeout(() => setHeldSelection(null), SELECTION_HOLD_MS)
-    return () => window.clearTimeout(timer)
-  }, [mobile, selection])
-
-  // A comment restored from a draft has no anchor yet: find its passage once
-  // the plan has laid out (desktop floats the composer under it).
-  const composerQuote = composer?.quote ?? null
-  const composerAnchored = composer?.anchor != null
-  useLayoutEffect(() => {
-    if (!composerQuote || composerAnchored || mobile || !bodyRef.current) return
-    const anchor = passageAnchor(bodyRef.current, composerQuote)
-    if (anchor) setAnchored({ quote: composerQuote, at: anchor })
-  }, [composerQuote, composerAnchored, mobile])
-
-  usePassageInView(bodyRef, scrollRef, mobile ? composerQuote : null, keyboardOpen)
+  // Comments and overall feedback belong to one review; they survive the tab
+  // unmounting, the transcript card edits the same draft, and a new review
+  // starts empty.
+  const passages = usePassageComments({ draftKey: reviewId, bodyRef, scrollRef })
+  const { draft: reviewDraft, pending: pendingComment } = passages
 
   // While typing on a phone, saved comments fold into a chip.
   const [showComments, setShowComments] = useState(false)
@@ -343,7 +267,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
     else closePlanChanges(sessionId)
   }
   const { comments, overall } = reviewDraft
-  const pendingComment = composer?.text.trim() ? [{ quote: composer.quote, text: composer.text }] : []
   const unsentHere = comments.length + pendingComment.length
   // Approve waits for every comment to be sent: still here, or moved to the
   // chat composer and not sent yet.
@@ -359,38 +282,8 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
   // answers say why Approve waits themselves.
   const footerHint = approveHint ?? decision.keepGoingTurnsProblem ?? COMMENT_HINT
 
-  const startComment = (from: PlanSelection | null = selection) => {
-    if (!from) return
-    const next = { quote: from.text, anchor: from, text: '' }
-    window.getSelection()?.removeAllRanges()
-    clearSelection()
-    setHeldSelection(null)
-    if (mobile) {
-      // Render the docked composer and focus it inside this tap: iOS raises
-      // the keyboard only for focus that happens within a user gesture.
-      // Focus last: WebKit keeps the box's caret in the page selection, so
-      // clearing the selection after focusing would drop focus again.
-      flushSync(() => changeComposer(next))
-      // No scroll: iOS scrolling the page to the box as the keyboard rises
-      // shoved the whole shell (header and tabs) up.
-      commentInputRef.current?.focus({ preventScroll: true })
-    } else {
-      changeComposer(next)
-    }
-  }
-
-  const clearMobileSelection = () => {
-    window.getSelection()?.removeAllRanges()
-    clearSelection()
-    setHeldSelection(null)
-  }
-
   const addComment = () => {
-    if (!composer?.text.trim()) return
-    const id = `${commentIdPrefix}${Date.now().toString(36)}${comments.length}`
-    const next = { ...reviewDraft, comments: [...comments, { id, quote: composer.quote, text: composer.text.trim() }] }
-    setAnchored(null)
-    persist(next, null)
+    passages.add()
     post.reset()
   }
 
@@ -399,22 +292,20 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
   // and the draft here empties. With none, it only takes the user there.
   const replyInChat = () => {
     if (!onSendPlanComments) return
-    const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment.map(({ quote, text }) => ({ quote, text: text.trim() }))]
+    const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment]
     const block = all.length > 0
       ? { path: plan.workspace_path ?? plan.path ?? null, revision: plan.revision ?? null, comments: all }
       : null
-    setAnchored(null)
-    persist({ comments: [], overall: '' }, null)
+    passages.settle({ comments: [], overall: '' })
     onSendPlanComments({ block, text: overall })
   }
 
   // A phone's Send (PlanCommentsSend): the same comments as Reply in chat.
   const postComments = () => {
-    const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment.map(({ quote, text }) => ({ quote, text: text.trim() }))]
+    const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment]
     const block = { path: plan.workspace_path ?? plan.path ?? null, revision: plan.revision ?? null, comments: all }
     void post.send(block, () => {
-      setAnchored(null)
-      persist({ comments: [], overall }, null)
+      passages.settle({ comments: [], overall })
     })
   }
 
@@ -569,67 +460,14 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
                 </div>
               )}
             </FileRefContext.Provider>
-            {selection && review && !composer && !mobile && <CommentButton selection={selection} onComment={() => startComment()} />}
-            {composer && review && !mobile && (
-              <CommentComposer
-                anchor={composer.anchor}
-                quote={composer.quote}
-                text={composer.text}
-                onChange={(text) => changeComposer({ ...composer, text })}
-                onAdd={addComment}
-                onCancel={() => changeComposer(null)}
-                scrollRef={scrollRef}
-              />
-            )}
+            {review && <PassageOverlay comments={passages} onAdd={addComment} />}
           </div>
         </div>
       )}
 
       {mobile && post.outcome === 'sent' && <PlanCommentsSentLine />}
-      {review && mobile && composer ? (
-        // Mobile: the comment being written docks here, on the keyboard.
-        <div className={FOOTER_BAND_MOBILE}>
-          <CommentComposer
-            docked
-            anchor={null}
-            quote={composer.quote}
-            text={composer.text}
-            onChange={(text) => changeComposer({ ...composer, text })}
-            onAdd={addComment}
-            onCancel={() => changeComposer(null)}
-            scrollRef={scrollRef}
-            textareaRef={commentInputRef}
-          />
-        </div>
-      ) : review && mobile && heldSelection ? (
-        // Mobile: selected plan text offers Comment here, clear of the
-        // selection handles and the system menu iOS draws over the text.
-        <div className={FOOTER_BAND_MOBILE}>
-          <div className="flex w-full items-center gap-2">
-            <Button type="button" variant="quiet" onClick={clearMobileSelection}>
-              Clear
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              className="flex-1 gap-2"
-              // Keep the selection and the hold alive through the tap.
-              onPointerDown={(event) => {
-                event.preventDefault()
-                pressingComment.current = true
-              }}
-              onPointerCancel={() => { pressingComment.current = false }}
-              onClick={() => {
-                pressingComment.current = false
-                startComment(heldSelection)
-              }}
-              aria-label="Comment on selection"
-            >
-              Comment on selection
-            </Button>
-          </div>
-        </div>
-      ) : review && (
+      {review && <PassageDock comments={passages} onAdd={addComment} />}
+      {review && !passageDockOpen(passages) && (
         // What waits on the review sits above the actions (comments, the
         // turns, a hint). Feedback is written in the chat composer, so there
         // is no box here: Reply in chat takes the comments there. On a phone
@@ -644,7 +482,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
               <CommentList
                 comments={comments}
                 onShow={(comment) => showComment(comment.quote)}
-                onRemove={(comment) => changeDraft({ ...reviewDraft, comments: comments.filter((c) => c.id !== comment.id) })}
+                onRemove={(comment) => passages.remove(comment.id)}
               />
             )}
             {mobile && post.outcome === 'failed' && <PlanCommentsSendFailed />}

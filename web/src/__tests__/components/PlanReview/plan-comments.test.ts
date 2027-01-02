@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import {
   clearPlanReviewDrafts,
   findTextRange,
+  passageMatch,
   formatPlanReview,
   overlayLeft,
   parsePlanReview,
@@ -78,6 +79,17 @@ describe('parsePlanReview', () => {
 })
 
 describe('findTextRange', () => {
+  it('finds the occurrence asked for, and says which one a range is', () => {
+    document.body.innerHTML = '<div id="plan"><p>Run the tests</p><p>Then run the tests, <b>run</b> the tests</p></div>'
+    const plan = document.getElementById('plan')!
+    const third = findTextRange(plan, 'run the tests', 2)!
+    expect(third.startContainer.textContent).toBe('run')
+    expect(passageMatch(plan, third, 'run the tests')).toEqual({ n: 2, of: 2 })
+    expect(passageMatch(plan, findTextRange(plan, 'Then')!, 'Then')).toBeUndefined()
+    // Fewer are left than when it was written: the last one there is.
+    expect(findTextRange(plan, 'run the tests', 5)!.startContainer.textContent).toBe('run')
+  })
+
   it('finds a passage across blocks, whatever the whitespace', () => {
     document.body.innerHTML = '<div id="plan"><ul><li>Write the migration</li><li>Wire the endpoint</li></ul></div>'
     const range = findTextRange(document.getElementById('plan')!, 'the migration\nWire the')
@@ -94,9 +106,9 @@ describe('findTextRange', () => {
 
 describe('overlayLeft', () => {
   it('centres an overlay under the selection end and keeps it inside the plan', () => {
-    expect(overlayLeft({ text: 'x', top: 0, left: 200, width: 600 }, 100)).toBe(150)
-    expect(overlayLeft({ text: 'x', top: 0, left: 10, width: 600 }, 100)).toBe(8)
-    expect(overlayLeft({ text: 'x', top: 0, left: 590, width: 600 }, 100)).toBe(492)
+    expect(overlayLeft({ left: 200, width: 600 }, 100)).toBe(150)
+    expect(overlayLeft({ left: 10, width: 600 }, 100)).toBe(8)
+    expect(overlayLeft({ left: 590, width: 600 }, 100)).toBe(492)
   })
 })
 

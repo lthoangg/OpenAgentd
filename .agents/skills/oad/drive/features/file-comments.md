@@ -26,4 +26,5 @@ plan. **Send to agent** puts every comment in the message box as one chip.
 ## Gotchas
 
 - The Source view has line comments instead: there is no Comment in its bar.
-- The same words twice in a file: the mark is on the first of them.
+- The same words twice in a file: the mark is on the ones selected, and the
+  agent gets `selector: match 2 of 2`.

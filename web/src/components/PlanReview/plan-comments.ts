@@ -27,6 +27,8 @@ export interface PlanComment {
   id: string
   /** The selected plan text, as selected. */
   quote: string
+  /** Which one, when the same words are in several places. */
+  match?: PassageMatch
   text: string
 }
 
@@ -115,14 +117,14 @@ export function parsePlanReview(text: string): ParsedPlanReview {
 /** Plan overlays (the Comment button, the composer) are not plan text. */
 export const PLAN_OVERLAY_ATTR = 'data-plan-overlay'
 
-/**
- * The first place `quote` occurs in the text under `root`, ignoring
- * whitespace: a selection across blocks reads back with line breaks the text
- * nodes do not have. `null` when the plan no longer contains it.
- */
-export function findTextRange(root: Node, quote: string): Range | null {
-  const needle = quote.replace(/\s+/g, '')
-  if (!needle || typeof document === 'undefined') return null
+/** Which of several places with the same words a passage is: the ``n``th ``of`` them, from 1. */
+export interface PassageMatch {
+  n: number
+  of: number
+}
+
+/** Each character under `root` that is not whitespace, and where it is. */
+function visibleText(root: Node): { text: string; at: [Text, number][] } {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
       node.parentElement?.closest(`[${PLAN_OVERLAY_ATTR}]`) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
@@ -138,8 +140,29 @@ export function findTextRange(root: Node, quote: string): Range | null {
       at.push([node as Text, i])
     }
   }
-  const start = chars.join('').indexOf(needle)
-  if (start < 0) return null
+  return { text: chars.join(''), at }
+}
+
+const squeeze = (quote: string) => quote.replace(/\s+/g, '')
+
+function occurrences(text: string, needle: string): number[] {
+  const starts: number[] = []
+  for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + needle.length)) starts.push(i)
+  return starts
+}
+
+/**
+ * The `n`th place `quote` occurs in the text under `root` (the last, when
+ * there are fewer), ignoring whitespace: a selection across blocks reads back
+ * with line breaks the text nodes do not have. `null` when it is not there.
+ */
+export function findTextRange(root: Node, quote: string, n = 1): Range | null {
+  const needle = squeeze(quote)
+  if (!needle || typeof document === 'undefined') return null
+  const { text, at } = visibleText(root)
+  const starts = occurrences(text, needle)
+  const start = starts[Math.min(n, starts.length) - 1]
+  if (start === undefined) return null
   const first = at[start]
   const last = at[start + needle.length - 1]
   if (!first || !last) return null
@@ -149,8 +172,25 @@ export function findTextRange(root: Node, quote: string): Range | null {
   return range
 }
 
+/** Which place with the words `quote` the selected `range` is; undefined when there is only one. */
+export function passageMatch(root: Node, range: Range, quote: string): PassageMatch | undefined {
+  const needle = squeeze(quote)
+  if (!needle) return undefined
+  const { text, at } = visibleText(root)
+  const starts = occurrences(text, needle)
+  if (starts.length < 2) return undefined
+  // The last one that does not start after the selection's end.
+  const before = starts.filter((start) => {
+    const [node, offset] = at[start] ?? []
+    return node !== undefined && range.comparePoint(node, offset ?? 0) <= 0
+  }).length
+  return { n: Math.max(1, before), of: starts.length }
+}
+
 export interface PlanSelection {
   text: string
+  /** The selection itself, which outlives its highlight on screen. */
+  range: Range
   /** Bottom edge and end of the selection's last line, relative to `body`. */
   top: number
   left: number
@@ -176,7 +216,7 @@ export function usePlanSelection(bodyRef: RefObject<HTMLDivElement | null>, enab
     const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0)
     const end = rects[rects.length - 1] ?? range.getBoundingClientRect()
     const box = body.getBoundingClientRect()
-    const next = { text, top: Math.max(0, end.bottom - box.top), left: Math.max(0, end.right - box.left), width: box.width }
+    const next = { text, range: range.cloneRange(), top: Math.max(0, end.bottom - box.top), left: Math.max(0, end.right - box.left), width: box.width }
     setSelection((prev) =>
       prev && prev.text === next.text && prev.top === next.top && prev.left === next.left && prev.width === next.width ? prev : next,
     )
@@ -190,7 +230,7 @@ export function usePlanSelection(bodyRef: RefObject<HTMLDivElement | null>, enab
 }
 
 /** Where an overlay of `overlayWidth` sits under a selection, kept inside the body. */
-export function overlayLeft(selection: PlanSelection, overlayWidth: number, margin = 8): number {
+export function overlayLeft(selection: Pick<PlanSelection, 'left' | 'width'>, overlayWidth: number, margin = 8): number {
   const max = Math.max(margin, selection.width - overlayWidth - margin)
   return Math.min(Math.max(margin, selection.left - overlayWidth / 2), max)
 }
@@ -200,18 +240,19 @@ export function overlayLeft(selection: PlanSelection, overlayWidth: number, marg
  * comment restored from a draft can anchor its composer again. `null` when
  * the plan no longer contains the passage.
  */
-export function passageAnchor(body: HTMLElement, quote: string): PlanSelection | null {
-  const range = findTextRange(body, quote)
+export function passageAnchor(body: HTMLElement, quote: string, n?: number): PlanSelection | null {
+  const range = findTextRange(body, quote, n)
   if (!range) return null
   const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0)
   const end = rects[rects.length - 1] ?? range.getBoundingClientRect()
   const box = body.getBoundingClientRect()
-  return { text: quote, top: Math.max(0, end.bottom - box.top), left: Math.max(0, end.right - box.left), width: box.width }
+  return { text: quote, range, top: Math.max(0, end.bottom - box.top), left: Math.max(0, end.right - box.left), width: box.width }
 }
 
 /** The comment being written, kept with the review so leaving mid-comment loses nothing. */
 interface PlanCommentDraft {
   quote: string
+  match?: PassageMatch
   text: string
 }
 
@@ -227,7 +268,13 @@ export interface PlanReviewDraft {
  * (switching dock tabs, closing the mobile sheet) and a reload or crash.
  */
 const MAX_DRAFTS = 20
-const drafts = createPersistedDraftMap<PlanReviewDraft>({ storageKey: 'oa.drafts.planReview.v1', max: MAX_DRAFTS })
+const MAX_FILE_DRAFTS = 100
+const planDrafts = createPersistedDraftMap<PlanReviewDraft>({ storageKey: 'oa.drafts.planReview.v1', max: MAX_DRAFTS })
+/** Files' comments apart, so many of them never push a plan's out. */
+const fileDrafts = createPersistedDraftMap<PlanReviewDraft>({ storageKey: 'oa.drafts.fileComments.v1', max: MAX_FILE_DRAFTS })
+/** What the draft id of a file's comments starts with (``file-comments``). */
+export const FILE_DRAFT_PREFIX = 'file:'
+const draftsOf = (id: string) => (id.startsWith(FILE_DRAFT_PREFIX) ? fileDrafts : planDrafts)
 
 /**
  * The Plan tab and the transcript card edit one review at the same time, so a
@@ -252,7 +299,7 @@ const EMPTY_PLAN_REVIEW_DRAFT: PlanReviewDraft = { comments: [], overall: '' }
 
 /** The stored draft, or the shared empty one; safe as a ``useSyncExternalStore`` snapshot. */
 export function snapshotPlanReviewDraft(questionId: string | null): PlanReviewDraft {
-  return (questionId && drafts.get(questionId)) || EMPTY_PLAN_REVIEW_DRAFT
+  return (questionId && draftsOf(questionId).get(questionId)) || EMPTY_PLAN_REVIEW_DRAFT
 }
 
 /** The review's draft, live: it follows edits made in the Plan tab or on the card. */
@@ -265,27 +312,28 @@ export function usePlanReviewDraft(questionId: string | null): PlanReviewDraft {
 }
 
 export function readPlanReviewDraft(questionId: string | null): PlanReviewDraft {
-  return (questionId && drafts.get(questionId)) || { comments: [], overall: '' }
+  return (questionId && draftsOf(questionId).get(questionId)) || { comments: [], overall: '' }
 }
 
 export function writePlanReviewDraft(questionId: string, draft: PlanReviewDraft): void {
   if (draft.comments.length === 0 && !draft.overall && !draft.composer) {
-    drafts.delete(questionId)
+    draftsOf(questionId).delete(questionId)
     draftsChanged()
     return
   }
-  drafts.set(questionId, draft)
+  draftsOf(questionId).set(questionId, draft)
   draftsChanged()
 }
 
 export function forgetPlanReviewDraft(questionId: string): void {
-  drafts.delete(questionId)
+  draftsOf(questionId).delete(questionId)
   draftsChanged()
 }
 
 /** Test seam. */
 export function clearPlanReviewDrafts(): void {
-  drafts.clear()
+  planDrafts.clear()
+  fileDrafts.clear()
   draftsChanged()
 }
 

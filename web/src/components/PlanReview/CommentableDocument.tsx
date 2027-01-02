@@ -87,7 +87,7 @@ export function CommentableDocument({ workspace, path, scrollKey, onSend, onComm
                   <CommentList
                     of="file"
                     comments={comments}
-                    onShow={(item) => showPassage(bodyRef.current, scrollRef.current, item.quote, reducedMotion)}
+                    onShow={(item) => showPassage(bodyRef.current, scrollRef.current, item, reducedMotion)}
                     onRemove={(item) => passages.remove(item.id)}
                   />
                 )}

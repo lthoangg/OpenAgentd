@@ -24,6 +24,9 @@ import { isImeComposing } from '@/lib/keyboard/chord'
 /** Longest single comment; the whole review must also fit the answer limit. */
 export const PLAN_COMMENT_MAX_CHARS = 2000
 
+/** The words a comment is on, and which of several places with them. */
+type Passage = Pick<PlanComment, 'quote' | 'match'>
+
 const overlay = { [PLAN_OVERLAY_ATTR]: '' }
 const COMMENT_BUTTON_WIDTH = 96
 const COMPOSER_MAX_WIDTH = 320
@@ -216,17 +219,17 @@ export function CommentList({
  * plan changes (Markdown can re-render code blocks after the first paint).
  * Browsers without the CSS Custom Highlight API simply show no marks.
  */
-export function useCommentHighlights(bodyRef: RefObject<HTMLElement | null>, quotes: readonly string[]) {
-  const key = quotes.join('\u0000')
+export function useCommentHighlights(bodyRef: RefObject<HTMLElement | null>, passages: readonly Passage[]) {
+  const key = JSON.stringify(passages.map(({ quote, match }) => [quote, match?.n]))
   useEffect(() => {
     const api = highlightApi()
     const body = bodyRef.current
     if (!api || !body) return
-    const list = key ? key.split('\u0000') : []
+    const list = JSON.parse(key) as [string, number | undefined][]
     let frame = 0
     const paint = () => {
       frame = 0
-      const ranges = list.map((quote) => findTextRange(body, quote)).filter((range): range is Range => range !== null)
+      const ranges = list.map(([quote, n]) => findTextRange(body, quote, n ?? undefined)).filter((range): range is Range => range !== null)
       if (ranges.length) api.registry.set(PLAN_COMMENT_HIGHLIGHT, api.create(ranges))
       else api.registry.delete(PLAN_COMMENT_HIGHLIGHT)
     }
@@ -247,8 +250,8 @@ export function useCommentHighlights(bodyRef: RefObject<HTMLElement | null>, quo
  * Scroll the plan to a commented passage and flash it. Returns false when the
  * plan no longer contains the passage.
  */
-export function showPassage(body: HTMLElement | null, scroller: HTMLElement | null, quote: string, reducedMotion: boolean): boolean {
-  const range = body ? findTextRange(body, quote) : null
+export function showPassage(body: HTMLElement | null, scroller: HTMLElement | null, { quote, match }: Passage, reducedMotion: boolean): boolean {
+  const range = body ? findTextRange(body, quote, match?.n) : null
   if (!range || !scroller) return false
   const rect = range.getBoundingClientRect()
   const view = scroller.getBoundingClientRect()
@@ -262,7 +265,7 @@ export function showPassage(body: HTMLElement | null, scroller: HTMLElement | nu
 }
 
 /**
- * A phone: keep the passage being commented on (``quote``) in view above
+ * A phone: keep the ``passage`` being commented on in view above
  * the docked composer, again once the keyboard has resized the plan. Its
  * flash goes with the box: once the comment is added, sent or dropped, the
  * passage keeps only the comment's own mark, or none.
@@ -270,16 +273,18 @@ export function showPassage(body: HTMLElement | null, scroller: HTMLElement | nu
 export function usePassageInView(
   bodyRef: RefObject<HTMLElement | null>,
   scrollRef: RefObject<HTMLElement | null>,
-  quote: string | null,
+  passage: Passage | null,
   keyboardOpen: boolean,
 ) {
+  const quote = passage?.quote ?? null
+  const n = passage?.match?.n
   useEffect(() => {
     if (!quote) return
     const frame = requestAnimationFrame(() => {
-      showPassage(bodyRef.current, scrollRef.current, quote, true)
+      showPassage(bodyRef.current, scrollRef.current, { quote, match: n === undefined ? undefined : { n, of: n } }, true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [bodyRef, scrollRef, quote, keyboardOpen])
+  }, [bodyRef, scrollRef, quote, n, keyboardOpen])
   useEffect(() => {
     if (!quote) return
     return () => highlightApi()?.registry.delete(PLAN_COMMENT_ACTIVE_HIGHLIGHT)

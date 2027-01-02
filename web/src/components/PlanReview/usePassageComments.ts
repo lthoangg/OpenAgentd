@@ -11,9 +11,11 @@ import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { useCommentHighlights, usePassageInView } from './PlanComments'
 import {
   passageAnchor,
+  passageMatch,
   usePlanReviewDraft,
   usePlanSelection,
   writePlanReviewDraft,
+  type PassageMatch,
   type PlanReviewDraft,
   type PlanSelection,
 } from './plan-comments'
@@ -27,6 +29,7 @@ const SELECTION_HOLD_MS = 400
 
 interface ComposerState {
   quote: string
+  match?: PassageMatch
   /** Where the passage ends; null until the document has laid out (a draft restored from storage). */
   anchor: PlanSelection | null
   text: string
@@ -51,14 +54,14 @@ export function usePassageComments({ draftKey, bodyRef, scrollRef }: {
   const [anchored, setAnchored] = useState<{ quote: string; at: PlanSelection } | null>(null)
   const written = draft.composer ?? null
   const composer: ComposerState | null = written
-    ? { quote: written.quote, text: written.text, anchor: anchored?.quote === written.quote ? anchored.at : null }
+    ? { quote: written.quote, match: written.match, text: written.text, anchor: anchored?.quote === written.quote ? anchored.at : null }
     : null
   const persist = (next: PlanReviewDraft, open: ComposerState | null) => {
     if (!draftKey) return
     writePlanReviewDraft(draftKey, {
       comments: next.comments,
       overall: next.overall,
-      composer: open ? { quote: open.quote, text: open.text } : null,
+      composer: open ? { quote: open.quote, match: open.match, text: open.text } : null,
     })
   }
   const changeComposer = (next: ComposerState | null) => {
@@ -68,7 +71,7 @@ export function usePassageComments({ draftKey, bodyRef, scrollRef }: {
 
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const { selection, clear: clearSelection } = usePlanSelection(bodyRef, draftKey !== null && !composer)
-  useCommentHighlights(bodyRef, [...draft.comments.map((c) => c.quote), ...(composer ? [composer.quote] : [])])
+  useCommentHighlights(bodyRef, [...draft.comments, ...(composer ? [composer] : [])])
 
   // Touch: hold the last selection briefly after it collapses, so the
   // Comment action survives the tap that iOS may use to clear the selection.
@@ -88,14 +91,15 @@ export function usePassageComments({ draftKey, bodyRef, scrollRef }: {
   // A comment restored from a draft has no anchor yet: find its passage once
   // the document has laid out (desktop floats the composer under it).
   const composerQuote = composer?.quote ?? null
+  const composerMatch = composer?.match?.n
   const composerAnchored = composer?.anchor != null
   useLayoutEffect(() => {
     if (!composerQuote || composerAnchored || mobile || !bodyRef.current) return
-    const anchor = passageAnchor(bodyRef.current, composerQuote)
+    const anchor = passageAnchor(bodyRef.current, composerQuote, composerMatch)
     if (anchor) setAnchored({ quote: composerQuote, at: anchor })
-  }, [bodyRef, composerQuote, composerAnchored, mobile])
+  }, [bodyRef, composerQuote, composerMatch, composerAnchored, mobile])
 
-  usePassageInView(bodyRef, scrollRef, mobile ? composerQuote : null, keyboardOpen)
+  usePassageInView(bodyRef, scrollRef, mobile ? composer : null, keyboardOpen)
 
   const dropSelection = () => {
     window.getSelection()?.removeAllRanges()
@@ -105,7 +109,8 @@ export function usePassageComments({ draftKey, bodyRef, scrollRef }: {
 
   const start = (from: PlanSelection | null = selection) => {
     if (!from) return
-    const next = { quote: from.text, anchor: from, text: '' }
+    const match = bodyRef.current ? passageMatch(bodyRef.current, from.range, from.text) : undefined
+    const next = { quote: from.text, match, anchor: from, text: '' }
     dropSelection()
     if (mobile) {
       // Render the docked composer and focus it inside this tap: iOS raises
@@ -130,14 +135,14 @@ export function usePassageComments({ draftKey, bodyRef, scrollRef }: {
   const add = () => {
     if (!composer?.text.trim()) return
     const id = `${commentIdPrefix}${Date.now().toString(36)}${draft.comments.length}`
-    settle({ ...draft, comments: [...draft.comments, { id, quote: composer.quote, text: composer.text.trim() }] })
+    settle({ ...draft, comments: [...draft.comments, { id, quote: composer.quote, match: composer.match, text: composer.text.trim() }] })
   }
 
   return {
     draft,
     composer,
     /** The comment being written, once it says something. */
-    pending: composer?.text.trim() ? [{ quote: composer.quote, text: composer.text.trim() }] : [],
+    pending: composer?.text.trim() ? [{ quote: composer.quote, match: composer.match, text: composer.text.trim() }] : [],
     selection,
     /** A phone: the selection Comment acts on, a moment longer than the page keeps it. */
     held: heldSelection,

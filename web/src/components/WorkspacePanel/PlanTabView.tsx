@@ -79,7 +79,7 @@ import { PassageDock, PassageOverlay, passageDockOpen } from '../PlanReview/Pass
 import { CommentList, showPassage } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
-import { COMMENT_HINT, findTextRange } from '../PlanReview/plan-comments'
+import { COMMENT_HINT, findTextRange, type PlanComment } from '../PlanReview/plan-comments'
 import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePassageComments } from '../PlanReview/usePassageComments'
@@ -227,22 +227,23 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
     writeAppendixOpen(sessionId, open)
   }
   // A comment on Appendix text: open the Appendix, then scroll once it shows.
-  const [pendingQuote, setPendingQuote] = useState<string | null>(null)
+  const [pendingPassage, setPendingPassage] = useState<PlanComment | null>(null)
   useEffect(() => {
-    if (!pendingQuote || !appendixOpen) return
+    if (!pendingPassage || !appendixOpen) return
     const frame = requestAnimationFrame(() => {
-      showPassage(bodyRef.current, scrollRef.current, pendingQuote, reducedMotion)
-      setPendingQuote(null)
+      showPassage(bodyRef.current, scrollRef.current, pendingPassage, reducedMotion)
+      setPendingPassage(null)
     })
     return () => cancelAnimationFrame(frame)
-  }, [pendingQuote, appendixOpen, reducedMotion])
-  const showComment = (quote: string) => {
-    if (!appendixOpen && appendixRef.current && findTextRange(appendixRef.current, quote)) {
+  }, [pendingPassage, appendixOpen, reducedMotion])
+  const showComment = (comment: PlanComment) => {
+    const at = bodyRef.current && findTextRange(bodyRef.current, comment.quote, comment.match?.n)
+    if (!appendixOpen && at && appendixRef.current?.contains(at.startContainer)) {
       toggleAppendix(true)
-      setPendingQuote(quote)
+      setPendingPassage(comment)
       return
     }
-    showPassage(bodyRef.current, scrollRef.current, quote, reducedMotion)
+    showPassage(bodyRef.current, scrollRef.current, comment, reducedMotion)
   }
 
   if (!plan) {
@@ -479,7 +480,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, workspace = null, onS
             {comments.length > 0 && (!compactFooter || showComments) && (
               <CommentList
                 comments={comments}
-                onShow={(comment) => showComment(comment.quote)}
+                onShow={showComment}
                 onRemove={(comment) => passages.remove(comment.id)}
               />
             )}

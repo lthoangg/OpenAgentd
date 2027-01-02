@@ -1,7 +1,8 @@
 /**
  * Comments on a page or a file, carried inside a chat message: on elements of
  * a page (the Preview tab, an .html file), or on words of a Markdown file,
- * whose items have the words alone (``<text> "one week"``).
+ * whose items have the words alone (``<text> "one week"``), and in ``selector``
+ * which ones when the same words are in several places (``match 2 of 3``).
  *
  * The composer holds feedback as a chip; on send it is written into the
  * message as a tagged block the agent reads directly:

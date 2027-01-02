@@ -7,8 +7,8 @@ let isMobile = false
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => isMobile, MOBILE_QUERY: '(max-width: 767px)' }))
 
 import { CommentableDocument, type DocumentCommenting } from '@/components/PlanReview/CommentableDocument'
-import { returnFileComments } from '@/components/PlanReview/file-comments'
-import { clearPlanReviewDrafts } from '@/components/PlanReview/plan-comments'
+import { fileCommentsKey, returnFileComments } from '@/components/PlanReview/file-comments'
+import { clearPlanReviewDrafts, readPlanReviewDraft, writePlanReviewDraft } from '@/components/PlanReview/plan-comments'
 import { type DesignFeedback, composeWithDesignFeedback, designFeedbackMentions, splitDesignFeedback } from '@/lib/design-feedback'
 
 const WS = '/repo/project'
@@ -131,6 +131,38 @@ describe('Comments on a Markdown file', () => {
     expect(screen.getByRole('button', { name: 'Send to agent (1)' })).toBeTruthy()
     // A comment on a page's element is not this file's.
     expect(returnFileComments(WS, { ...sent(), items: [{ ...sent().items[0], element: '<h1>' }] })).toBe(false)
+  })
+
+  it('tells the same words in two places apart, for the mark and for the agent', () => {
+    const onSend = mock((..._args: unknown[]) => {})
+    render(
+      <CommentableDocument workspace={WS} path={PATH} scrollKey="s" onSend={onSend}>
+        <p data-testid="first">Run the tests</p><p>Deploy</p><p data-testid="second">Run the tests</p>
+      </CommentableDocument>,
+    )
+    act(() => {
+      const range = document.createRange()
+      range.selectNodeContents(screen.getByTestId('second'))
+      const selection = window.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
+    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'On staging' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send to agent (1)' }))
+    const sent = onSend.mock.calls[0][0] as DesignFeedback
+    expect(composeWithDesignFeedback('', [sent])).toContain('1. <text> "Run the tests"\n   selector: match 2 of 2\n   comment: On staging')
+    // Taken back, it is still on the second.
+    act(() => { returnFileComments(WS, sent) })
+    expect(readPlanReviewDraft(fileCommentsKey(WS, PATH)).comments[0].match).toEqual({ n: 2, of: 2 })
+  })
+
+  it("never pushes a plan's unsent comments out, however many files have some", () => {
+    writePlanReviewDraft('plan-1', { comments: [{ id: 'c', quote: 'q', text: 'keep me' }], overall: '' })
+    for (let i = 0; i < 60; i++) writePlanReviewDraft(fileCommentsKey(WS, `docs/${i}.md`), { comments: [{ id: 'c', quote: 'q', text: 'x' }], overall: '' })
+    expect(readPlanReviewDraft('plan-1').comments[0]?.text).toBe('keep me')
   })
 
   it('on a phone, has Comment at the foot and writes there', () => {
